@@ -14,8 +14,14 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, repo, task
-from forge.repo import git, refuse, run
+from forge import __version__
+from forge.git import transport as repo
+from forge.git.item_records import branch_item, merged as item_merged
+from forge.git.settings import _pin, config
+from forge.git.transport import git, run
+from forge.state import Refused, refuse
+from forge.state.item_records import ITEM
+from forge.state.settings import REFUSALS as SETTINGS_REFUSALS, VERSION
 
 LIMIT = 5  # code files a fix may change before it has to become a story
 PYTHON_SOURCE = {".py", ".pyi", ".pyw"}
@@ -188,7 +194,7 @@ def ships(top: Path, cfg: dict[str, Any], *, husky: str | None = None) -> dict[s
     folder = husky_folder(top) if husky is None else top / husky if husky else None
     if folder:
         if not folder.resolve().is_relative_to(top.resolve()):
-            repo.refuse(sync.REFUSALS["outside"], path=folder)
+            refuse(sync.REFUSALS["outside"], path=folder)
         for hook in ("pre-commit", "pre-push"):
             path = folder / hook
             current = sync.read(path)
@@ -230,14 +236,16 @@ def pre_commit(args: argparse.Namespace) -> None:
     top = repo.root()
     branch = repo.current_branch(top)
     if branch == repo.default_branch(top):
-        refuse(repo.REFUSALS["default_branch"], branch=branch)
-    found = task.branch_item(branch, top) if branch else None
+        refuse(SETTINGS_REFUSALS["default_branch"], branch=branch)
+    found = branch_item(branch, top) if branch else None
     if found is None:
         refuse(REFUSALS["not_forge"], branch=branch or "A detached HEAD")
     item, state = found
     merging = run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode == 0
     if os.environ.get("FORGE_WORKER") and git(
             "diff", "--cached", "--name-only", "--no-renames", "--", "forge.toml", cwd=top):
+        from forge import task
+
         if not task.settings_allowed(item, top, state):
             if not merging or git("diff", "--cached", "MERGE_HEAD", "--", "forge.toml", cwd=top):
                 refuse(REFUSALS["worker_settings"])
@@ -246,12 +254,14 @@ def pre_commit(args: argparse.Namespace) -> None:
         # Finishing a merge: the default branch's changes coming in don't count against the fix.
         # A merge may change the pin before this process can read its new settings.
         if merging:
-            release = "v" + repo._pin((top / "forge.toml").read_text(encoding="utf-8"))  # pyright: ignore[reportPrivateUsage]
-            if (release != f"v{__version__}" and repo.VERSION.fullmatch(release)
+            release = "v" + _pin((top / "forge.toml").read_text(encoding="utf-8"))
+            if (release != f"v{__version__}" and VERSION.fullmatch(release)
                     and os.environ.get("FORGE_PINNED_RUN") != release):
-                sys.exit(repo.run_release(release, sys.argv[1:], top))
+                from forge.repo import run_release
+
+                sys.exit(run_release(release, sys.argv[1:], top))
         heads = ("HEAD", "MERGE_HEAD") if merging else ("HEAD",)
-        synced = _promote(item, state, repo.config(top), _base(state, *heads), "")
+        synced = _promote(item, state, config(top), _base(state, *heads), "")
     _check_suppressions(top, synced)
     if not merging:
         paths = run("git", "diff", "--cached", "--no-renames", "--name-only", "--diff-filter=AM",
@@ -341,7 +351,7 @@ def _check_suppressions(top: Path, synced: set[str]) -> None:
     if managed:
         from forge import sync
 
-        shipped = sync.synced(top, repo.config(top), "HEAD", "", managed)
+        shipped = sync.synced(top, config(top), "HEAD", "", managed)
     messages = [f"{path}:{number}: {message}"
                 for path, number, message in found if path not in shipped]
     if messages:
@@ -365,7 +375,7 @@ def pre_push(args: argparse.Namespace) -> None:
             release.check_push(top, production, updates, args.args)
             return
         if pinned:
-            raise repo.Refused("The release branch setting changed before the push.", release.TRY_AGAIN)
+            raise Refused("The release branch setting changed before the push.", release.TRY_AGAIN)
     release_main: str | None = None
     release_history: set[str] = set()
     shown_ideas = False
@@ -385,7 +395,7 @@ def pre_push(args: argparse.Namespace) -> None:
                     next_step = (fullrun.next_run(top) if tagged == release_main else
                                  "use a release commit with its own passing full run")
                     refuse((reason, next_step))
-                if repo.config(top)["repo"] == "forge-source":  # never a client's files
+                if config(top)["repo"] == "forge-source":  # never a client's files
                     from forge import release_notes
 
                     if reason := release_notes.check(top, tag, tagged):
@@ -413,9 +423,9 @@ def fix_base(top: Path, state: dict[str, Any], base: str, *tips: str) -> str:
     # With several tips, git takes the merge base with a merge of all of them.
     fork = git("merge-base", base, *tips, cwd=top)
     start, parent = str(state.get("base", "")), str(state.get("stacked_on", ""))
-    if not (repo.ITEM.fullmatch(parent) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", start)
+    if not (ITEM.fullmatch(parent) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", start)
             and run("git", "merge-base", "--is-ancestor", start, tips[0], cwd=top).returncode == 0
-            and not task._merged(fork, parent, top)):
+            and not item_merged(fork, parent, top)):
         return fork
     if run("git", "merge-base", "--is-ancestor", fork, start, cwd=top).returncode == 0:
         return start
