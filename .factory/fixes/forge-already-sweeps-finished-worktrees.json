@@ -1,7 +1,14 @@
 {
+  "amendments": [
+    {
+      "at": "2026-12-12T13:20:24.734412+00:00",
+      "because": "Owner clarified the cleanup must work across macOS, Linux, and Windows.",
+      "done_when": "On new, adopted, and upgraded clients, an existing cleanup pass removes eligible finished or merged story worktrees and stale temporary chat worktrees while keeping active checkouts and folders with uncommitted files or unpushed commits."
+    }
+  ],
   "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
   "branch": "fix/forge-already-sweeps-finished-worktrees",
-  "done_when": "On new, adopted, and upgraded clients, an existing cleanup pass removes eligible finished or merged story worktrees and stale temporary chat worktrees while keeping active checkouts and folders with uncommitted files or unpushed commits.",
+  "done_when": "On new, adopted, and upgraded clients, an existing cleanup pass removes eligible finished or merged story worktrees and stale temporary chat worktrees while keeping active checkouts and folders with uncommitted files or unpushed commits. Works across macOS, Linux, and Windows, handling platform temp folders and in-use files safely.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "human_touches": 0,
