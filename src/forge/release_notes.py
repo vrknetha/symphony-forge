@@ -78,7 +78,7 @@ def check(top: Path, tag: str, commit: str) -> str:
     wheel = (tomllib.loads(shown.stdout)["tool"]["hatch"]["build"]["targets"]["wheel"]
              if shown.returncode == 0 else {})
     shipped = ["src/forge", "pyproject.toml", "scripts/install-mac.sh", "scripts/install-windows.ps1",
-               *wheel.get("force-include", {})]
+               "companions", *wheel.get("force-include", {})]
     last = repo.git("log", "-1", "--format=%H", commit, "--", *shipped, cwd=top)
     if last and repo.git("log", "-1", "--format=%H", last, "--", notes, cwd=top) != last:
         return (f"Shipped Forge files changed after the notes of {tag}: {last[:7]} "

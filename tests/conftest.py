@@ -62,6 +62,15 @@ def _track_process_launch(event: str, args: tuple[Any, ...]) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     if os.name == "posix":
         sys.addaudithook(_track_process_launch)
+    for marker, description in (
+        ("forge_companion", "a test of an optional Forge companion"),
+        ("forge_starters", "starter and feature companion checks"),
+        ("forge_setup", "optional setup delivery checks"),
+        ("forge_ui", "UI companion checks"),
+        ("forge_aws", "AWS companion checks"),
+        ("forge_wheels", "installed-wheel integration checks"),
+    ):
+        config.addinivalue_line("markers", f"{marker}: {description}")
     directory = os.environ.get("FORGE_TEST_TOOLS_DIR")
     if directory is None:
         return
@@ -77,6 +86,92 @@ def pytest_configure(config: pytest.Config) -> None:
     for name, value in prepared.items():
         environment.setenv(name, value)
         environment.setitem(_prepared_tools, name, value)
+
+
+_STARTER_FILES = {
+    "test_starter_app.py", "test_python_starter.py", "test_polish_parts.py",
+    "test_libs_layout.py", "test_starter_lint_settings.py", "test_one_company.py",
+    "test_feature_projects.py", "test_feature_command.py", "test_feature_access.py",
+    "test_starter_tree.py", "test_module_schemas.py", "test_mcp.py", "test_agent_ready.py",
+    "test_request_log.py", "test_mcp_resources.py", "test_proxy_error_pages.py",
+    "test_noscreens_rules.py", "test_notifications.py", "test_member_removal.py",
+    "test_mcp_guide.py", "test_mcp_resources_guide.py", "test_member_removal_guide.py",
+    "test_request_log_guide.py", "test_noscreens_guide.py", "test_react_starter.py",
+    "test_python_feature_service_source.py", "test_feature_remove.py",
+    "test_feature_nx_project_files.py", "test_feature_member_default.py",
+    "test_affected_ts_starter.py", "test_affected_py_starter.py",
+    "test_database_starters.py", "test_database_money.py", "test_database_kinds.py",
+    "test_defaults_soft_delete.py", "test_one_company_guide.py", "test_noscreens_starters.py",
+    "test_starter_timed_groups.py", "test_gencommit_starter.py", "test_calm_parts.py",
+    "test_javascript_test_changes_choose_one_group.py", "test_chromium_package_refresh.py",
+    "test_shipped_scripts_lint.py", "test_release_bench_steps.py",
+    "test_pnpm_bootstrap_order.py", "test_zod_starter.py", "test_render_check.py",
+    "test_close_refuses_owner_design_rules.py",
+}
+_SETUP_FILES = {
+    "test_live_adopt.py", "test_client_setup_and_migration.py", "test_client_setup_matches_stack.py",
+    "test_init_ships_playwright_rules.py", "test_init_uses_signed_in_tools.py",
+    "test_init_requires_git_identity.py", "test_host_setup.py", "test_setup_proposes_a_fast_test.py",
+}
+_UI_FILES = {"test_polish_checks.py", "test_theme_check.py", "test_theme_guide.py"}
+_AWS_FILES = {"test_aws_setup.py", "test_aws_switch.py", "test_aws_webhook.py"}
+_COMPANION_TESTS = {
+    ("test_companion_starters.py", "test_2_starters_install_on_use_and_generate_features_offline"): "forge_starters",
+    ("test_design_skills.py", "test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them"): "forge_setup",
+    ("test_design_skills.py", "test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor"): "forge_ui",
+    ("test_design_skill_selection.py", "test_2_setup_installs_only_the_companion_skills_for_the_app"): "forge_setup",
+    ("test_upgrade_to_installed_release.py", "test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel"): "forge_ui",
+    ("test_fix_app_baseline.py", "test_1_installed_sync_ships_app_baseline_to_both_agents"): "forge_ui",
+    ("test_trim_skills.py", "test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable"): "forge_ui",
+    ("test_setup.py", "test_28_sync"): "forge_setup",
+    ("test_client_package_cache.py", "test_1_new_client_reuses_packages_and_dependency_layers"): "forge_starters",
+    ("test_companion_release.py", "test_4_built_wheels_support_core_and_all_companion_entry_points"): "forge_wheels",
+}
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_collection_modifyitems(items: list[pytest.Item]):
+    """Assign each companion test before pytest applies its marker selection."""
+    for item in items:
+        filename = Path(str(item.path)).name
+        test_name = item.originalname or item.name
+        group = _COMPANION_TESTS.get((filename, test_name))
+        if filename == "test_companion_starters.py" and test_name == "test_3_core_closes_work_offline":
+            if getattr(item, "callspec", None) and item.callspec.params.get("flow") == "canvas-signoff":
+                group = "forge_starters"
+        if filename == "test_setup.py" and test_name == "test_29_doctor":
+            if getattr(item, "callspec", None) and item.callspec.params.get("case") in {
+                    "no impeccable", "impeccable only for codex",
+                    "impeccable only in the repo's .agents", "impeccable in CLAUDE_CONFIG_DIR"}:
+                group = "forge_ui"
+        if filename == "test_upgrade_skips_model_review.py" and test_name == "test_2_pure_upgrade_in_a_repo_with_a_lockfile_skips_review":
+            if getattr(item, "callspec", None) and item.callspec.params.get("case") == "starter-pnpm":
+                group = "forge_setup"
+        if filename == "test_services_list.py" and test_name == "test_1_new_apps_list_one_main_service":
+            if getattr(item, "callspec", None) and item.callspec.params.get("kind") in {"react", "python"}:
+                group = "forge_starters"
+        if filename == "test_faster_checks_suggestions.py" and test_name == "test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks":
+            if getattr(item, "callspec", None) and item.callspec.params.get("init_args"):
+                group = "forge_starters"
+        if filename == "test_calm_guidance.py" and test_name == "test_1_starter_guidance_adds_controls_only_when_needed":
+            group = "forge_starters"
+        if filename == "test_calm_guidance.py" and test_name in {
+                "test_2_close_accepts_a_folding_shell_without_search_and_delivers_skill_rules",
+                "test_3_guide_explains_three_rules_and_review_gets_the_one_motion_standard"}:
+            group = "forge_ui"
+        if filename.startswith("test_defaults_") or filename.startswith("test_assistant_") \
+                or filename in _STARTER_FILES:
+            group = "forge_starters"
+        if filename in _SETUP_FILES:
+            group = "forge_setup"
+        if filename in _UI_FILES:
+            group = "forge_ui"
+        if filename in _AWS_FILES:
+            group = "forge_aws"
+        if group:
+            item.add_marker("forge_companion")
+            item.add_marker(group)
+    yield
 
 
 def prepared_npm_environment(tmp_path: Path) -> dict[str, str]:

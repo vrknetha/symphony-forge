@@ -348,6 +348,12 @@ until a version tag on `main` includes it. Anyone with write access can push dir
 unprotected release branch by skipping local Git hooks. A refusal from GitHub's branch
 protection API gives no release proof.
 
+For Forge itself, follow the release procedure in `docs/guide.md`. When the cut contains
+`companions/starters/pyproject.toml`, require both `forge-full-suite` and `forge-companion-suite`
+to succeed on that exact commit. Use the four wheels from its successful Starter smoke run.
+Record and check their SHA-256 digests. Publish and verify all three companions on PyPI
+before the matching core wheel. Verify a fresh public install. Client releases keep their usual check.
+
 ## Merges and settings
 
 Open [Merges and settings](settings-reference.md#merges-and-settings) for merge holds, check reuse, retests, and settings changes.

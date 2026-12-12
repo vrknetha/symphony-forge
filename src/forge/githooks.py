@@ -392,9 +392,7 @@ def pre_push(args: argparse.Namespace) -> None:
                 if tagged not in release_history:
                     refuse(REFUSALS["release_tag"], tag=tag, default=default)
                 if reason := fullrun.green(top, exact=tagged):
-                    next_step = (fullrun.next_run(top) if tagged == release_main else
-                                 "use a release commit with its own passing full run")
-                    refuse((reason, next_step))
+                    refuse((reason, fullrun.next_step(top, reason, latest_cut=tagged == release_main)))
                 if config(top)["repo"] == "forge-source":  # never a client's files
                     from forge import release_notes
 

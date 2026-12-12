@@ -137,17 +137,28 @@ def test_4_forges_own_fast_command_works_with_an_older_release_on_path(repo, tmp
     repo.git("checkout", "-q", "--detach", "HEAD", cwd=source)
     (source / "tests").mkdir(exist_ok=True)
     (source / witness).write_text(
-        "from pathlib import Path\n\n"
+        "from pathlib import Path\nimport pytest\n\n"
         "def test_always():\n"
+        "    Path('.git/always-witness').touch()\n\n"
+        "@pytest.mark.forge_companion\n"
+        "def test_proof():\n"
         "    Path('.git/picker-witness').touch()\n\n"
         "def test_unselected():\n"
-        "    raise AssertionError('A no-change run must select only the always-run test')\n",
+        "    Path('.git/core-witness').touch()\n",
         encoding="utf-8",
     )
     always = ".forge/always-tests.txt"
     (source / always).write_text(f"{witness}::test_always\n", encoding="utf-8")
     repo.git("add", always, witness, cwd=source)
     repo.git("commit", "-qm", "Set up an isolated picker witness", cwd=source)
+    base = repo.git("rev-parse", "HEAD", cwd=source)
+    repo.git("switch", "-qc", "fix/picker-proof", cwd=source)
+    record = ".factory/fixes/picker-proof.json"
+    (source / record).parent.mkdir(parents=True, exist_ok=True)
+    (source / record).write_text('{"branch":"fix/picker-proof"}', "utf-8")
+    repo.git("add", record, cwd=source)
+    repo.git("commit", "-qm", f"Check proof\n\nProof list:\n- Done when: {witness}::test_proof (reuse)",
+             cwd=source)
     old = tmp_path / "release"
     shutil.copytree(ROOT / "tests/fixtures/forge-v1.2.2/src/forge", old / "forge")
     (old / "forge/cli-py.txt").rename(old / "forge/cli.py")
@@ -166,12 +177,24 @@ def test_4_forges_own_fast_command_works_with_an_older_release_on_path(repo, tmp
     monkeypatch.setenv("PYTHONPATH", str(cold) + os.pathsep + os.environ.get("PYTHONPATH", ""))
     _install(cold, "forge", FORGE_SHIM.format(python=sys.executable, src=str(old)))
     monkeypatch.setenv("PATH", str(cold) + os.pathsep + os.environ["PATH"])
-    command = tomllib.loads((source / "forge.toml").read_text("utf-8"))["fast_test"]
-    command = command.replace("{base}", repo.git("rev-parse", "HEAD", cwd=source))
+    settings = tomllib.loads((source / "forge.toml").read_text("utf-8"))
+    # The nightly command excludes companions. A picked node must run even with that filter.
+    monkeypatch.setenv("PYTEST_XDIST_AUTO_NUM_WORKERS", "1")
+    full = subprocess.run(settings["test"], shell=True, cwd=source, capture_output=True,
+                          text=True, timeout=90)
+    assert full.returncode == 0, full.stdout + full.stderr
+    assert (source / ".git/always-witness").is_file()
+    assert (source / ".git/core-witness").is_file()
+    assert not (source / ".git/picker-witness").exists()
+    (source / ".git/core-witness").unlink()
+    (source / ".git/always-witness").unlink()
+    command = settings["fast_test"].replace("{base}", base)
     result = subprocess.run(command, shell=True, cwd=source, capture_output=True,
                             text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
     assert (source / ".git/picker-witness").is_file(), result.stdout
+    assert (source / ".git/always-witness").is_file(), result.stdout
+    assert not (source / ".git/core-witness").exists()
 
 
 def _client_tests(client, python):

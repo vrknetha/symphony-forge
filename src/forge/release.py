@@ -82,7 +82,7 @@ def _proof(top: Path, cut: str, tag: str | None = None) -> None:
     from forge import fullrun
 
     if reason := fullrun.green(top, exact=cut):
-        raise repo.Refused(reason, fullrun.next_run(top))
+        raise repo.Refused(reason, fullrun.next_step(top, reason))
     if tag and repo.default_config(top, at=f"origin/{repo.default_branch(top)}")["repo"] == "forge-source":
         from forge import release_notes
 
