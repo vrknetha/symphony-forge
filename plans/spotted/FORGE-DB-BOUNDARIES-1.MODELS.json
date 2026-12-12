@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/db_model_access.py\tPython 3.14 starter syntax causes db_model_access to skip feature services on Python 3.11\tFORGE-DB-BOUNDARIES-1/MODELS",
+      "kind": "bug",
+      "path": "src/forge/db_model_access.py",
+      "line": 34,
+      "text": "Python 3.14 starter syntax causes db_model_access to skip feature services on Python 3.11",
+      "from": "blocking",
+      "item": "FORGE-DB-BOUNDARIES-1/MODELS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/db_boundaries.py\tFollow-up: resolve Python models re-exported via package __init__.py",
+      "kind": "edge",
+      "path": "src/forge/db_boundaries.py",
+      "line": 94,
+      "text": "Follow-up: resolve Python models re-exported via package __init__.py",
+      "from": "review",
+      "item": "FORGE-DB-BOUNDARIES-1/MODELS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
