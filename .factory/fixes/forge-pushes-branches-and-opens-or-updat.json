@@ -55,7 +55,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/checks.py",
     "src/forge/close.py",
@@ -66,7 +66,7 @@
     "tests/test_close_reuses_review_after_ci_repair.py",
     "tests/test_land_checks.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T14:09:34.582367+00:00",
@@ -80,13 +80,18 @@
     {
       "at": "2026-12-12T15:42:09.314987+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-12T16:51:51.820503+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "6c979e5bb73a1e2bd3578a74fc46dc6ca64dad1b",
+    "close": "48a35f47-d3ed-4fb9-aba4-e96b066f2daa",
+    "head": "5bc68f5a50d288f7e796d5a250cc812f1e19e798",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge pushes branches and opens or updates pull requests even when local review finds a blocker, so GitHub Actions can spend 30 minutes testing code the builder already needs to change.",
