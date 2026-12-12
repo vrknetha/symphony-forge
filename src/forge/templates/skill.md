@@ -401,6 +401,9 @@ starts or hands back a round. Antigravity returns its result directly.
 **Native plan reads.** With both tools and no `reviews` setting, the first read uses the other tool
 and later reads keep it while installed. If it is missing, run `forge doctor --fix`. An Antigravity
 chat with neither other tool installed reads through `agy acp` when `reviews` is unset.
+If `reviews` names the family that wrote a story plan, Forge tries `review_backup` first,
+then other families. Each reader must come from a different family, be installed and signed in,
+and have permission under `tools`. If none qualifies, Forge explains what is missing.
 For its own tool, `forge read <target>` prints a JSON instruction for the `reader` role in that
 checkout. Run it in the background, read only. Continue with `prompt` or start with `fresh_prompt`.
 Forge checks for changed files, numbers and records findings.
