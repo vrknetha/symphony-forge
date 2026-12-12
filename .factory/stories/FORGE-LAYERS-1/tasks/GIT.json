@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-LAYERS-1-GIT",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T09:13:47.007460+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T09:15:27.448387+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5434778cbd6351bc75620ec7c18f002df6d1a940",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
