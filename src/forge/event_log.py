@@ -1,5 +1,6 @@
 """Connect event storage to repository paths, process identity and machine lanes."""
 
+import json
 import os
 import subprocess
 import uuid
@@ -248,16 +249,21 @@ def _maintain(top: Path, folder: Path, only: str | None = None) -> None:
         if path in builds.get(item, ()) and (item in finished or (folder / "ready" / f"{item}.json").exists()):
             continue
         lock = path.with_suffix(".lock")
-        with suppress(OSError), _idle(path.with_suffix(".guard")) as idle:
+        with suppress(OSError, ValueError), _idle(path.with_suffix(".guard")) as idle:
             if idle and native.lock_alive(lock) is False:
                 record = read_record(path.with_suffix(".json"))
-                if not any(record.get(k) for k in ("pending", "question", "conversation", "claude", "native_round")):
-                    # Older build logs can be the only source of archive IDs.
-                    if path in builds.get(item, ()):
-                        with path.open("rb") as log:
-                            if any(b'"conversation"' in line for line in log):
-                                continue
-                    trim_thread(path)
+                if any(record.get(k) for k in ("pending", "question", "native_round")):
+                    continue
+                # The saved chat survives trimming. Only build logs can hold
+                # additional conversations that merge still needs to archive.
+                if path in builds.get(item, ()):
+                    saved = record.get("conversation")
+                    with path.open("rb") as log:
+                        turns = (json.loads(line) for line in log if line.endswith(b"\n"))
+                        if any(not isinstance(turn, dict) or turn.get("conversation") not in (None, saved)
+                               for turn in turns):
+                            continue
+                trim_thread(path)
     if oversized and not only:
         clean_test_output(top)
         output_ids = {path.stem.partition("-")[2] for pattern in ("review-*.log", "test-*.log")
