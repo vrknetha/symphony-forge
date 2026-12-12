@@ -1,0 +1,64 @@
+{
+  "branch": "task/FORGE-DB-BOUNDARIES-1-KEYS",
+  "chat": {
+    "approval": "14cb76d0fca12a6e8b6b1892dcf32eae0e02b90f2e7cd821c1f5ceece9f7917e",
+    "claude": null,
+    "conversation": "01a26978-4361-7012-9af6-d28be5373800",
+    "head": null,
+    "start": "47c4619415264ecf4a731400473115bfce0baa0e"
+  },
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9f4efa84a6dafe1aec28a0d5eb3450ff932a8fc12d3e446c46e2c13a065a236a",
+    "changed": "af7fe9b07308120f73fe282f4be0a0aabb647b5a081a01261052ddae9fdf0f67",
+    "commit": "a37d47ec5c5adaf5a87ba0176d4b092c2710c6e9",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nCheck: Run or read the starter-smoke and python-starter-smoke jobs of .github/workflows/starter-smoke.yml on main (or run FORGE_STARTER_LIVE=1 pytest tests/test_module_schemas.py::test_4_each_module_keeps_its_tables_in_its_own_schema for both react and python) to confirm apps/api/test/database.e2e-spec.ts:124-157 and apps/api/tests/test_module_schemas.py:64-99 pass against Postgres 18 with starter lint and typechecks.\nOwner: Repo maintainer\n\nPull request CI (.github/workflows/forge.yml:64-72) does not set FORGE_STARTER_LIVE=1, so tests/test_module_schemas.py:72-74 skips live_run and live_python_run during PR checks, and the worker's local live run timed out at docker info before startup (only isolated Postgres 17 SQL verification ran). Full live starter execution for both stacks runs only via .github/workflows/starter-smoke.yml:3-6,20-30,41-48 on schedule or workflow_dispatch after merge.",
+        "file": "src/forge/templates/starter/apps/api/test/database.e2e-spec.ts",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 124,
+        "priority": "P2",
+        "title": "After merge: Both starter foreign-key tests discover non-core schemas and reject cross-schema foreign keys",
+        "work": 1
+      }
+    ],
+    "id": "35df40d4-dc08-4228-9ed8-fde9fb20bb8a",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T08:56:20.162249+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T08:56:52.684278+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T09:10:32.731802+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "2bd32f9d0db93eee981baafc93864cddbaf81cc7",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}
