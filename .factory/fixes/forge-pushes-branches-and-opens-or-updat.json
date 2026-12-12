@@ -1,0 +1,28 @@
+{
+  "base": "aa015f78b5d87675598c87a54229efa27a25f8ef",
+  "branch": "fix/forge-pushes-branches-and-opens-or-updat",
+  "done_when": "In CI-test repos, close and land send blocking findings to the builder without pushing the blocked revision or opening or updating its pull request, then publish and wait for CI after review clears, preserving review reuse and sending CI failures back to the builder. This applies automatically at setup, adoption, and upgrade on macOS, Linux, and Windows.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/checks.py",
+    "src/forge/close.py",
+    "src/forge/land.py",
+    "tests/test_close.py",
+    "tests/test_close_flushes_saved_records.py",
+    "tests/test_close_overlaps_review_and_ci.py",
+    "tests/test_close_reuses_review_after_ci_repair.py",
+    "tests/test_land_checks.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T14:09:34.582367+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge pushes branches and opens or updates pull requests even when local review finds a blocker, so GitHub Actions can spend 30 minutes testing code the builder already needs to change."
+}
