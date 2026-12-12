@@ -66,7 +66,7 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 6,
+  "round": 7,
   "scope": [
     "src/forge/init.py",
     "src/forge/review_skip.py",
@@ -89,7 +89,7 @@
     "tests/test_upgrade_codex_review_models.py",
     "tests/test_which_worker_builds.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T20:45:46.569516+00:00",
@@ -132,13 +132,18 @@
     {
       "at": "2026-12-12T00:37:17.520912+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-12T01:26:36.524058+00:00",
+      "round": 7,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "c06ee69d-b2b0-4a6d-877d-a572eb2f7ff4",
-    "head": "60c51f6fa0ea219a696973cfe699fc6781c3958a",
+    "close": "bc5abaf9-aa86-4e57-8e6c-4ce00055b25b",
+    "head": "098fd546f806cf8bc285108d079847c178249068",
     "keys": {},
-    "round": 4
+    "round": 6
   },
   "touch_ids": [
     "40c3c3783520c5a3a4617e4a"
