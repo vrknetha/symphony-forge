@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-LEANINSTR-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-12T07:37:33.573874+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Give Forge agents leaner instructions",
+  "touch_tracking": true,
+  "touches": 0
+}

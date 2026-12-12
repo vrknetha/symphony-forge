@@ -1093,6 +1093,11 @@
       "key": "FORGE-HEAVYMERGES-1",
       "title": "See which recent merges used the most tokens",
       "order": 140
+    },
+    {
+      "key": "FORGE-LEANINSTR-1",
+      "title": "Give Forge agents leaner instructions",
+      "order": 141
     }
   ],
   "epics": [
