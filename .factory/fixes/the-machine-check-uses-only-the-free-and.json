@@ -34,12 +34,12 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/machine.py",
     "tests/test_machine_memory_budget.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T12:48:42.879611+00:00",
@@ -53,13 +53,18 @@
     {
       "at": "2026-12-12T15:36:45.590977+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-12T16:35:01.979461+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "e43339080a4fbfbcc2ad5e6a193f72e2b07b08ed",
+    "close": "957d310b-3767-4476-80a0-a3d07df9bce7",
+    "head": "7ea1824c68661c19224fa69b148a55e83a619319",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "The machine check uses only the free and inactive page counts, which can leave Forge waiting even when macOS can reclaim enough cache to run.",
