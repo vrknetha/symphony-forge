@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import prepared_npm_environment
+from conftest import patient, prepared_npm_environment
 from test_close import STORY_DOC, approve_story
 from test_close import env as env
 from test_land import ITEM, RUNS, _agent, _fix, _queue, _runs, _workers, land
@@ -334,6 +334,10 @@ def test_2_client_failures_hold_only_when_main_matches_every_case(land, case, mo
         _queue(land, RUNS, *_runs(RED, GREEN))
     if case == "matches":
         _failing(land, *checks, attempts=())
+        # Multi-item land starts Python children directly, bypassing the launcher's idle load reading.
+        patient(lambda: (repo.bin / "sitecustomize.py").write_text(
+            "import os\nif hasattr(os, 'getloadavg'):\n"
+            "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8"))
         done = repo.forge("land", ITEM, "second-change")
         assert done.returncode == 0, done.stdout + done.stderr
         first_state = json.loads((first / ".factory/fixes/tidy-readme.json").read_text("utf-8"))
