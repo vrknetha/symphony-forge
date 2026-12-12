@@ -13,13 +13,55 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 404,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "skill.md edit exceeds its 63,000-byte and 40-line Tools limits",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5d6bda9800622767bffcf74562dc5ec2c66861ef1f9025b3ddc9e71d26a0f34b",
+    "changed": "e8399ba50b458694fab5b6e04a25096fcbd5ac48c7cd7fd244949a7fa14cd253",
+    "commit": "f5eb1a8ca4afa69288c54e687132a5a714f11dfa",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - pull request CI runs the always-run guide budget checks in .forge/always-tests.txt on this branch.\nAdding lines 404-406 to src/forge/templates/skill.md breaks two always-run tests listed in .forge/always-tests.txt:\n1. src/forge/templates/skill.md grew from 62,951 bytes at base c588f3447c00394e19dedf41ebf979b438639336 to 63,223 bytes, exceeding the 63,000-byte limit enforced by tests/test_prompt_template_byte_limits.py:8 (test_1_routine_prompt_templates_fit_their_byte_limits).\n2. The `## Tools` section (src/forge/templates/skill.md:376-418) grew from 39 lines to 42 lines, exceeding the 40-line limit enforced by tests/test_tools_guide.py:30-32 (test_9_synced_guides_explain_tools_and_the_session_handoff).\nKeep the coordinator rule update in skill.md within both budgets (for example, by tightening existing prose in `## Tools` and elsewhere in skill.md, or keeping only a short sentence in skill.md and putting the fuller rule in src/forge/templates/settings-reference.md:188).",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 404,
+        "priority": "P1",
+        "title": "skill.md edit exceeds its 63,000-byte and 40-line Tools limits",
+        "work": 1
+      }
+    ],
+    "id": "96c84454-9556-4034-bedf-487bd677e6c3",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/roles.py",
     "src/forge/story.py",
     "tests/test_thinreview_family.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T12:49:31.790784+00:00",
@@ -29,6 +71,10 @@
       "at": "2026-12-12T15:22:19.604659+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:38:36.500285+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
