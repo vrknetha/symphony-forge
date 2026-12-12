@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2693d-3bae-72a0-acae-410a5e28130e",
+    "head": null,
+    "start": "ceda8da5b77f957474188db112730fe469b5c89e"
+  },
   "doc": "plans/FORGE-NOTES-1.md",
   "human_touches": 0,
   "status": "read",
