@@ -2,13 +2,26 @@
   "base": "1cdec11080d5dedf34df680a7b4af5bad514e02d",
   "branch": "task/FORGE-ROUNDTEST-1-PRECHECK",
   "human_touches": 0,
+  "round": 1,
   "stacked_on": "FORGE-ROUNDTEST-1/WORKER",
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T10:42:24.710576+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T10:45:44.094705+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "e846f59df5b2a95cd2eba9d63059088db245b0a7",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
