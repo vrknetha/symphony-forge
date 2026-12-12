@@ -28,10 +28,31 @@ _SESSION = {"get", "get_one", "query", "add", "add_all", "merge", "delete", "ref
             "bulk_insert_mappings", "bulk_update_mappings", "bulk_save_objects"}
 
 
+def parse_python(source: str) -> ast.Module | None:
+    """Read the starter's newer Python syntax without shifting query or waiver lines."""
+    while True:
+        try:
+            return ast.parse(source)
+        except SyntaxError as error:
+            if not error.lineno:
+                return None
+            lines = source.split("\n")
+            index = error.lineno - 1
+            line = lines[index]
+            # Python 3.14 allows multiple exception types without parentheses.
+            fixed = re.sub(r"^(\s*except\s+)([\w.]+(?:\s*,\s*[\w.]+)+)\s*:", r"\1(\2):", line)
+            # Python 3.12 added type aliases and generic function and class headers.
+            fixed = re.sub(r"^(\s*(?:async\s+)?(?:def|class|type)\s+\w+)\[[^]]+\]", r"\1", fixed)
+            fixed = re.sub(r"^(\s*)type\s+(\w+\s*=)", r"\1\2", fixed)
+            if fixed == line:
+                return None
+            lines[index] = fixed
+            source = "\n".join(lines)
+
+
 def python(path: str, source: str, models: Tables) -> Iterator[Reference]:
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
+    tree = parse_python(source)
+    if tree is None:
         return
     imports = {node.name: package(path) + "." + node.name for node in tree.body
                if isinstance(node, ast.ClassDef)}

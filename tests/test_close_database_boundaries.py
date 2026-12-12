@@ -61,6 +61,7 @@ def test_2_close_checks_model_and_raw_data_access_in_both_stacks(env):
             '    __table_args__ = {"schema": "core"}\n'
         ),
         "apps/api/app/organisations/models.py": (
+            'type Roles[T] = list[T]\n'
             'class Membership(Base):\n    __tablename__ = "memberships"\n'
             '    __table_args__ = {"schema": "core"}\n'
         ),
@@ -120,11 +121,16 @@ def test_2_close_checks_model_and_raw_data_access_in_both_stacks(env):
         {
             "path": "apps/api/app/orders/service.py",
             "source": "\n".join([
+                "import binascii",
                 "from sqlalchemy import select, text, update",
                 "from app.organisations.models import Membership as Member",
                 "from app.orders.models import Sale",
                 "from app.auth.models import Account",
-                "def save(session, account: Account):",
+                "def save[T](session, account: Account, value: T):",
+                "    try:",
+                "        int(value)",
+                "    except binascii.Error, ValueError, TypeError:",
+                "        return",
                 "    remote = session.scalars(select(Member))",
                 "    local = session.scalars(select(Sale))",
                 '    session.execute(update(Member).values(name="changed"))',
@@ -138,8 +144,8 @@ def test_2_close_checks_model_and_raw_data_access_in_both_stacks(env):
                 "    auth_service.delete(row)",
                 '    session.execute(text(f"SELECT * FROM {table}"))',
             ]),
-            "bad": {6: "core.memberships", 8: "core.memberships", 10: "core.memberships",
-                    11: "core.memberships", 15: "core.account"},
+            "bad": {11: "core.memberships", 13: "core.memberships", 15: "core.memberships",
+                    16: "core.memberships", 20: "core.account"},
         },
     ]
     for case in cases:

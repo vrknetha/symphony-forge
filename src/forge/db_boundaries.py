@@ -23,10 +23,9 @@ def _module(path: str) -> str:
 
 
 def _python_tables(source: str) -> Iterator[tuple[str, str, str]]:
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return  # Client code can use a newer Python syntax than Forge.
+    tree = db_model_access.parse_python(source)
+    if tree is None:
+        return
     for model in tree.body:
         if not isinstance(model, ast.ClassDef):
             continue
