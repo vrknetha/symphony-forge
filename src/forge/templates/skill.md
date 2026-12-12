@@ -475,10 +475,7 @@ After each clone, install the pinned `version` in `forge.toml` with
 `uv tool install symphony-forge==<release>` (use the pin, such as `v1.2.4`).
 Run `forge sync` to refresh files and install Git hooks. Then run `forge doctor --fix`.
 In Husky repos, sync preserves the team's hooks and adds Forge's checks to the committed
-`.husky/pre-commit` and `.husky/pre-push`, through `.forge/hooks.sh`. Commit those additions;
-`npm install` can rebuild `.husky/_` without removing Forge's checks.
-The team's commands run first in a child shell; successful `exit` or `exec` cannot skip
-Forge, both pre-push checks receive Git's input, and a team hook failure still blocks Git.
+`.husky/pre-commit` and `.husky/pre-push`, through `.forge/hooks.sh`. Commit those additions.
 Follow Doctor's repair steps before starting work.
 
 Doctor warns about committed edits to the Playwright skill. `forge doctor --fix` can
