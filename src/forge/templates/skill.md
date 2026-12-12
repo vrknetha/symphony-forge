@@ -217,7 +217,7 @@ Every client repo moves through seven steps. `forge next` names the current step
    When a release adds a migration file, Mainline takes a backup at Promote. Mainline runs one test restore before the first launch. Mainline checks the release for the added file itself and does both; the agent does neither and writes no mark. The migration rule belongs to FORGE-EXPAND-1.
 7. **Run and improve.** People use the app, and each new request or problem goes back to step 5. Follow [After a demo](#after-a-demo) for demo notes. You can say: "Users asked for <request>" or "This is broken: <problem>".
 
-**The cold read loop.** An independent reader finds gaps. The runner answers blocking notes in the plan, records choices in Notes and repeats the read. At the limit (default two), builders must prove open story notes. After a pass the runner asks the owner once for approval. Forge never approves. It exists because catching gaps here saves a build round.
+**The cold read loop.** An independent reader finds gaps. The runner answers blocking notes in the plan, records choices in Notes and repeats the read. At the limit (default two), open story notes become checks the builders must prove. After a pass the runner asks the owner once for approval. Forge never approves. It exists because catching gaps here saves a build round.
 
 **The build and review loop.** Workers build and test. A separate reviewer checks fixes once and story parts up to twice. At the limit, ordinary findings become follow-ups. After two reviews an open P0 or unmet approved requirement can stop for the owner. It exists because workers miss their own mistakes.
 
