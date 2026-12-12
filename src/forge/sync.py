@@ -1045,7 +1045,7 @@ def sync(args: argparse.Namespace) -> None:
         print("Installed the git hooks that check each commit and push.")
     elif not changed:
         print(f"Nothing to change: the adapters and git hooks already match Forge {cfg['version']}.")
-    if "test_place" not in raw_config:
+    if "test_place" not in tomllib.loads(text):
         if repo.test_place(cfg) == "ci":
             print('Forge runs change tests in CI because forge.toml names checks. To run them on this '
                   'machine, write test_place = "local".')
