@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a26b1f-1e82-7403-946a-da878f996c89",
+    "conversation": "01a26b51-52f5-7ac1-bc08-719f62c77f48",
     "head": null,
-    "start": "ea84b18741744aa33675a96661400306fb98bbf3"
+    "start": "a5ad37f478959a12f3515dfd0233b439b7df5bb7"
   },
   "doc": "plans/FORGE-AGY-APPROVAL.md",
   "human_touches": 0,
