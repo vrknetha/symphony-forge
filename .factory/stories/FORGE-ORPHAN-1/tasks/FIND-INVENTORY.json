@@ -145,7 +145,7 @@
     "last_finding_number": 5,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -160,13 +160,20 @@
     {
       "at": "2026-12-12T19:49:06.275345+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-12T19:49:57.417767+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "521f2f3cee40da554f5a5bd34822d9e04ce3230f",
-    "keys": {},
-    "round": null
+    "close": "f5c6b556-1844-4916-bcf7-986fc8afdec9",
+    "head": "f296a5f8abc820bf07778fe677a3d4183aff9d23",
+    "keys": {
+      "the open P0 approved stories without a local checkout are hidden and story branches add bogus queue rows in src/forge/nextstep.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "codex"
