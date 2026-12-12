@@ -125,6 +125,13 @@ REPO_FORGE_SHIM = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")
 )
 
 
+def idle_land_children(repo):
+    """Multi-item land starts Python directly, bypassing the Forge shim's idle load reading."""
+    (repo.bin / "sitecustomize.py").write_text(
+        "import os\nif hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8")
+
+
 def machine_cores(repo, count, system_count=None):
     """Report a machine's CPU count at the command boundary, without a production test flag."""
     override = (f"import os\nos.cpu_count = lambda: {count if system_count is None else system_count!r}\n"
