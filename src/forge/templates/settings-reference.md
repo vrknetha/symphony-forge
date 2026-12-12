@@ -7,7 +7,7 @@ In a prototype repo, `--kind <kind>` means `--kind ui`, `--kind backend`, or `--
 
 | The human says | Run |
 |---|---|
-| "Ask Codex, Claude or Gemini" | `forge ask "<question>" [--model <model>] [--effort <level>]` runs one read-only turn in an agent place. `--model` overrides `[models.ask]`. Without a model, Forge asks a family other than the session’s. Effort applies to this turn. Gemini defaults to high. |
+| "Ask Codex, Claude or Gemini" | `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` continues the last conversation in the same checkout and model family. Use `--new` or switch model families to start fresh. Every ask is read-only. |
 | "Read the plan cold by hand" | `forge read <KEY>`; a started story is read and updated by the runner. Use `forge read <slug>` for a spec or decision |
 | "I've amended a plan" | Commit the story plan and record for the runner. For a spec or decision, use `forge read <slug>` |
 | "Name this fix" | `forge fix start "<why>" --done "<done when>" --kind <kind> --slug <name>` |
@@ -271,7 +271,44 @@ only `forge.toml`'s top-level `merge = "agent"` may change, with all other parse
 to the fix's merge base. Extra changes are refused without review. Tests and CI still run;
 every other item keeps its model review.
 
+## Compare builders on a past fix
+
+1. Choose a fix merged as one commit. Get the original request, including its acceptance
+   criteria, from the fix record. Find the acceptance test and its command in the merged
+   fix's Proof list. In a separate control copy, check that the merged test fails for the
+   original problem on the parent and passes on the merged commit. Pick another case if
+   you cannot reproduce those results. Keep the merged change and its test files out of
+   the builder inputs.
+2. From a trusted checkout, export two fresh copies of the merged commit's parent with
+   `git archive <merged-commit>^1`. Extract them into separate scratch directories outside
+   the checkout. Run each candidate in a fresh session with access to its own copy only,
+   without the source repository's history or the other candidate's work. Give both the
+   original request verbatim. Use the same environment, permissions and time limit. Record
+   the builder, model and effort for each run. When comparing models, keep the other
+   settings the same.
+3. Time each builder from request submission to completion or timeout. Once both sessions
+   end, put the exact acceptance test and its required fixtures from the merged commit in
+   each copy at their original paths, replacing any candidate versions. Run the same
+   command in each copy. Record a pass only when the acceptance test runs and passes.
+   For a fail, include the test failure or the reason the test could not run.
+4. Report the results side by side. Use elapsed minutes for the build, and take token
+   counts from the builder's usage report. Use the same token categories where the
+   reports provide them and write “unavailable” for a count the builder does not report.
+
+| Measure | Candidate A | Candidate B |
+| --- | --- | --- |
+| Builder, model and effort | | |
+| Acceptance test (pass or fail) | | |
+| Elapsed minutes | | |
+| Reported tokens | | |
+
+Name the fix and test command so another agent can repeat the comparison. One case can
+catch a regression. Run several cases that represent the team's work before changing a
+default. New repos get this guide at setup. Existing repos get it with upgrade or sync.
+
 ## Worker models and routing
+
+Before changing a default, [compare builders on a past fix](#compare-builders-on-a-past-fix).
 
 See [worker steering and session recovery](run-reference.md#steering-a-codex-worker) for questions, notes and resume errors.
 
@@ -297,23 +334,24 @@ and any question. Forge sets these for each thread, including resumed threads; n
 
 For a code question that needs a read across many files, use the session's `explorer`
 subagent role. It uses the explore entry in `forge.toml`.
-To ask Codex, Claude or Gemini (for example a stronger model or a second opinion), run `forge ask "<question>" [--model <model>] [--effort <level>]`.
+To ask Codex, Claude or Gemini, run `forge ask "<question>" [--model <model>] [--effort <level>] [--new]`.
+Forge continues the last conversation in the same checkout and model family. Use `--new` to start a fresh conversation.
+Switch model families to start a fresh conversation in the selected family.
+Every ask runs one read-only turn in an agent place and prints the answer.
 The model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session.
 Use `--effort low|medium|high|xhigh|max` to replace the configured thinking level for that question only.
 If Gemini does not offer the requested level, Forge refuses to send the question and lists the available levels.
 Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` entry.
 Gemini asks use high when neither the flag nor the chosen entry sets effort.
-Follow-up questions resume in the same checkout and model family. Use `--new` to start fresh.
-It runs one read-only turn in an agent place and prints the answer.
 
 Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigravity entry.
 A single entry uses the model name to pick the family. Names starting with `gpt` use Codex,
 names starting with `gemini` use Antigravity, and other names use Claude. Workers use their selected tool's entry,
 and explorers use their host's entry. Workers and plan readers with no entry use Forge's defaults.
-Codex build, fix and lite default to `gpt-6.2-sol` at low effort; design uses its design default.
-Codex plan reads default to `gpt-6.2-sol` at medium effort. New repos pin Codex reviews,
-including working-prototype reviews, to `gpt-6.2-sol` at high effort. Upgrade and sync keep
-existing model settings unchanged.
+Codex build, fix, lite and design default to `gpt-6.3-astra` at medium effort.
+Codex plan reads default to `gpt-6.3-astra` at high effort. New repos use the same model
+and effort for Codex reviews. Upgrade replaces
+`gpt-6.1-terra` with Astra at high effort for normal and working-prototype Codex reviews.
 Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
 `claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
 and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
@@ -356,7 +394,7 @@ Existing model entries stay unchanged on upgrade. To opt in, start a settings fi
 names `forge.toml` and set each of
 `[models.build.claude]`, `[models.fix.claude]`, `[models.lite.claude]` to Sonnet at low.
 Set `[models.design.claude]`, `[models.grill.claude]` and `[models.review.claude]` to Sonnet
-at high, and `[models.grill.codex]` to `gpt-6.2-sol` at medium.
+at high, and `[models.grill.codex]` to `gpt-6.3-astra` at high.
 For a missing implementation entry,
 add a top-level line before the first table, replacing `build` with each kind:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.

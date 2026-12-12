@@ -23,7 +23,7 @@ from conftest import StubGh
 pytestmark = pytest.mark.platform
 
 STORY = "FORGE-PROTO-1"
-PIN = "ce14dcca09b3affb922ddcca11465619e67f5114"
+PIN = "cde3fcb2cbc032eeed269f975979f09ed023d8fe"
 SOL_HIGH = "model: gpt-6.1-sol\nthinking: high\nautoreview done"
 MUST = ("Sign-off person", "Demo workflow", "Users and roles", "Existing systems",
         "Sign-in", "Personal data", "Production host")
@@ -70,7 +70,7 @@ def _review_tools(repo, tmp_path, monkeypatch):
     codex = tmp_path / "codex-stub"
     codex.write_text(f"#!{sys.executable}\nimport json, pathlib, subprocess, os, sys\n"
                      "if sys.argv[1:] == ['--version']:\n"
-                     "    print('codex-cli 0.171.0')\n"
+                     "    print('codex-cli 0.177.1')\n"
                      "    sys.exit(0)\n"
                      "tree = pathlib.Path.cwd()\n"
                      "names = subprocess.check_output(['git', 'diff', '--name-only', 'HEAD^', 'HEAD'], cwd=tree, text=True, encoding='utf-8')\n"

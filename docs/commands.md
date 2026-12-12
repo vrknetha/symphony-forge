@@ -23,6 +23,7 @@
 | `forge read <KEY or spec or decision>` | Reads a story doc, spec or decision. At the round limit, open story notes become checks for the builders. Specs and decisions keep open notes as accepted risks. An earlier high-harm stop still takes `--resolve more`, `split` or `accept` with `--reason "<human's choice>"`. |
 | `forge assign <KEY or KEY/TASK> <login>` | Gives a story or part to a developer and publishes the plan |
 | `forge task start <KEY>/<TASK>` | Starts a task in its own branch and worktree; `--tool <family>` chooses its builder |
+| `forge task withdraw <KEY>/<TASK>` | Saves a started part locally and removes its branch and worktree |
 | `forge task feature <plural> --one <singular> --field '<name>:<kind>'` | Builds a feature from the starter |
 | `forge task feature-check <plural>` | Checks that a removed feature left nothing behind |
 | `forge fix start "<why>" --done "<done when>"` | Starts a fix from the freshly fetched remote default branch. `--parent <branch>` uses a local Forge work branch, `--slug <name>` names the fix, and `--tool <family>` chooses its builder |

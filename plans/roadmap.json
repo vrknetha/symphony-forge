@@ -1083,6 +1083,26 @@
       "key": "FORGE-DB-BOUNDARIES-1",
       "title": "Enforce module database boundaries at close",
       "order": 140
+    },
+    {
+      "key": "FORGE-ITEMTIME-1",
+      "title": "See where every minute of an item went",
+      "order": 137
+    },
+    {
+      "key": "FORGE-TESTCPU-1",
+      "title": "Run Forge\u2019s full test suite with less CPU time",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PARTWITHDRAW-1",
+      "title": "Withdraw a story part that started too early",
+      "order": 139
+    },
+    {
+      "key": "FORGE-HEAVYMERGES-1",
+      "title": "See which recent merges used the most tokens",
+      "order": 140
     }
   ],
   "epics": [

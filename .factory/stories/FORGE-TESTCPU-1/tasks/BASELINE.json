@@ -1,0 +1,97 @@
+{
+  "branch": "task/FORGE-TESTCPU-1-BASELINE",
+  "chat": {
+    "approval": "e7d32802fe993ceaf8016f635a068acdd4926580b78c888dde8981dece616b9c",
+    "claude": null,
+    "conversation": "01a263ef-21a9-79a1-b911-ea9e1d9d2c36",
+    "head": null,
+    "start": "c711cfcd67189a9c837cdb4ceedde02029dbf510"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "ships() in src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 729,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Report runner CPU writes only to GITHUB_STEP_SUMMARY, hiding CPU seconds from gh and GitHub APIs",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d47f45951b63c291b9bfa0ff7794ace689fbb9d7a90f78cff2595cc5e7232454",
+    "changed": "fe4b8e7f4acc8705379c0d0865d4252f95c5ad7ba8c71dcef3543ab6ee2c913f",
+    "commit": "f7a9ac049c9c76004c4a8a01270ac9239c9e5fa8",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 2,
+      "2": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 1, Work 1, Harm 1\nCheck: Run `workflow_dispatch` on the default branch at a commit that includes this CPU reporting and precedes the pilot, capture two green complete six-group attempts at the same revision, and comment on the BASELINE pull request with links to both attempts, the commit, runner image and CPU count, cache state, Python and worker settings, each group's CPU seconds and elapsed job time, total CPU seconds, slowest group time and group count.\nOwner: Forge coordinator",
+        "file": ".github/workflows/forge.yml",
+        "follow_up": "Pending after merge",
+        "gain": 1,
+        "harm": 1,
+        "line": 196,
+        "priority": "P2",
+        "title": "After merge: Record a six-group baseline on the default branch after the reporting merges",
+        "work": 1
+      },
+      {
+        "body": "Check: Record two complete six-group attempts on the default branch in the BASELINE pull request because task-branch dispatches are refused. The plan uses the same post-merge method for SUITE and puts the pre-pilot inventory in the BASELINE commit proof.\nOwner: Forge coordinator",
+        "file": "plans/FORGE-TESTCPU-1.read.md",
+        "follow_up": "Pending after merge",
+        "line": 1,
+        "plan_pending": true,
+        "priority": "P2",
+        "title": "After merge: Plan check 1"
+      }
+    ],
+    "id": "31354ee8-5cf9-4092-a4bc-b6d116a5b61d",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T06:27:54.253893+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T07:08:57.333181+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:23:32.528239+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T07:24:16.982420+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:28:20.719061+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "209ee546-11dc-4124-8d88-52630b33a698",
+    "head": "5a8d21bab9179d2658e1115ffa06623322292535",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

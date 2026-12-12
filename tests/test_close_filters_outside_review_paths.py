@@ -23,7 +23,7 @@ pytestmark = pytest.mark.platform
 def close_review(env):
     def run(inside):
         item, _ = env.start_fix()
-        fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
+        fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
         assert (fixture / ".upstream-sha").read_text("utf-8").strip() == PIN
         shutil.copyfile(fixture / "scripts/autoreview", Path(os.environ["AUTOREVIEW"]))
         calls = env.tmp / "review-calls"
