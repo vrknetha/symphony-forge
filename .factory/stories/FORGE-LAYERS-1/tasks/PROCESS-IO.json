@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-LAYERS-1-PROCESS-IO",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T16:09:17.199859+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
