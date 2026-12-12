@@ -210,6 +210,14 @@ def clean_old_data(top: Path) -> None:
                                 if re.fullmatch(r"[a-f0-9]{12}", path.name) and path.name not in keep))
 
 
+FULL_FLAGS = ("--dangerously-skip-permissions",)
+READ_BLOCKS = {
+    "direct write tools": ("write_file(*)",),
+    "built-in web tools": ("execute_url(*)", "read_url(*)"),
+    "connected tool servers": ("mcp(*)",),
+}
+
+
 def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
     checkout = (checkout or top).resolve()
     root = home(top)
@@ -252,11 +260,24 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
         if shared:
             (folder / "config/skills.json").unlink(missing_ok=True)
         settings.update(toolPermission="strict", permissions={
-            "deny": ["write_file(*)", "execute_url(*)", "read_url(*)", "mcp(*)"],
+            "deny": [tool for group in READ_BLOCKS.values() for tool in group],
             "ask": ["read_file(*)"],
         })
     write("antigravity-cli/settings.json", settings)
     return folder
+
+
+def access(mode: str) -> str:
+    if mode == "full":
+        prompts = " skips permission prompts and" if "--dangerously-skip-permissions" in FULL_FLAGS else ""
+        return (f"The full profile{prompts} allows file reads and writes beyond the checkout, built-in web "
+                "tools and shell network access under Forge's command guard. Forge loads no "
+                "connected tool servers.")
+    blocked = list(READ_BLOCKS)
+    return ("Forge starts in a disposable checkout copy. Antigravity can read files outside the copy. "
+            f"Its {', '.join(blocked[:-1])} and {blocked[-1]} are blocked. "
+            "Allowed shell commands can write files outside the copy and reach the network "
+            "within host permissions and Forge's command guard.")
 
 
 @contextmanager
@@ -586,7 +607,7 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
             raise FileNotFoundError(PROGRAM)
         command = [str(Path(program).absolute()), "acp", "--gemini-dir", str(folder)]
         if mode == "full":
-            command.append("--dangerously-skip-permissions")
+            command.extend(FULL_FLAGS)
         env = machine.worker_env()
         if mode == "read":
             # Git settings used to prepare evidence must not change the agent's shell.
