@@ -21,19 +21,23 @@ pytestmark = pytest.mark.platform
 def installed(tmp_path_factory):
     top = tmp_path_factory.mktemp("installed-forge")
     dist = top / "wheels"
-    for source in (ROOT, ROOT / "companions/starters"):
+    for source in (ROOT, ROOT / "companions/starters", ROOT / "companions/ui"):
         subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=source,
                        check=True, capture_output=True, timeout=120)
     [core] = dist.glob("symphony_forge-[0-9]*.whl")
     [starters] = dist.glob("symphony_forge_starters-*.whl")
+    [ui] = dist.glob("symphony_forge_ui-*.whl")
     with zipfile.ZipFile(core) as archive:
         assert "forge/feature_remove.py" in archive.namelist()
         assert not any(name.startswith(("forge/templates/starter/", "forge/templates/feature/",
                                         "forge/feature_")) and name != "forge/feature_remove.py"
                        for name in archive.namelist())
+        assert "forge/templates/skills/impeccable/SKILL.md" not in archive.namelist()
     with zipfile.ZipFile(starters) as archive:
         assert "symphony_forge_starters/templates/starter/package.json" in archive.namelist()
         assert "symphony_forge_starters/templates/feature/kinds.toml" in archive.namelist()
+    with zipfile.ZipFile(ui) as archive:
+        assert "symphony_forge_ui/templates/skills/impeccable/SKILL.md" in archive.namelist()
     venv = top / "venv"
     subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True, timeout=120)
     scripts = venv / ("Scripts" if os.name == "nt" else "bin")
@@ -140,7 +144,12 @@ def test_2_starters_install_on_use_and_generate_features_offline(repo, gh, wheel
     assert invalid.returncode != 0 and "origin" in invalid.stderr
     assert not (tmp_path / "data/forge/companions").exists()
 
-    repo.git("remote", "add", "origin", str(remote), cwd=client)
+    repo.git("remote", "add", "origin", "https://example.invalid/team/client", cwd=client)
+    invalid = run(*args, cwd=client)
+    assert invalid.returncode != 0 and "GitHub" in invalid.stderr
+    assert not (tmp_path / "data/forge/companions").exists()
+
+    repo.git("remote", "set-url", "origin", str(remote), cwd=client)
     missing = run(*args, cwd=client)
     assert missing.returncode != 0 and "symphony-forge-starters==" in missing.stderr
     assert "run the command again" in missing.stderr
