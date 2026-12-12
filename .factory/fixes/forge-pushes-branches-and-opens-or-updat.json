@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/checks.py",
     "src/forge/close.py",
@@ -16,13 +17,25 @@
     "tests/test_close_reuses_review_after_ci_repair.py",
     "tests/test_land_checks.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T14:09:34.582367+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:13:49.868537+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "6c979e5bb73a1e2bd3578a74fc46dc6ca64dad1b",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge pushes branches and opens or updates pull requests even when local review finds a blocker, so GitHub Actions can spend 30 minutes testing code the builder already needs to change."
+  "why": "Forge pushes branches and opens or updates pull requests even when local review finds a blocker, so GitHub Actions can spend 30 minutes testing code the builder already needs to change.",
+  "worker": "codex"
 }
