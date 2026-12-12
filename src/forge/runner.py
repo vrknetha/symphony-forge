@@ -867,6 +867,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 live = {run.get("item") for run in live_entries if run.get("repo_root") == top.as_posix()}
                 # The recency window picks new work; a full-run wait already accepted outlives it.
                 current_items = [(item, branch, tree, state) for item, branch, tree, state in local_items
+                                 if item not in merged_by_repo.get(top, [])
                                  if (top, item) in resumed or "full_run" in polling.get((top, item), {})
                                  or stops.recovery(top, item).get("kind") == "routine"
                                  or (item.split("/", 1)[0] in current if "/" in item else _current(cutoff, state))]
