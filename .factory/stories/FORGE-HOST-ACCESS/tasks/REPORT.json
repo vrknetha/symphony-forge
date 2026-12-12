@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-HOST-ACCESS-REPORT",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T10:40:42.984610+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T10:41:21.509185+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "83486381c2842b715b9ab61d52888020df07521f",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
