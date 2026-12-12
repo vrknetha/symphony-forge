@@ -13,10 +13,11 @@ STORY = "accept-continues-into-close-after-saving"
 def test_1_resolution_saves_the_choice_while_checks_are_pending(env, choice):
     if choice in ("switch", "same", "narrow"):
         item, where = env.start_fix(stop={"question": "Try again?", "tool": "claude"})
-        env.repo.git("push", "-q", "origin", f"fix/{item}", cwd=where)
     else:
         item, where = stopped(env, "fix")
     branch = f"fix/{item}"
+    # Earlier releases could already have published this code before the stop.
+    env.repo.git("push", "-q", "origin", branch, cwd=where)
     env.open_pr("")
     env.checks([run("tests", None, "in_progress"), run("forge-pr-check")])
     published = env.repo.git("rev-parse", f"origin/{branch}", cwd=where)

@@ -1,0 +1,89 @@
+{
+  "base": "aa015f78b5d87675598c87a54229efa27a25f8ef",
+  "branch": "fix/forge-pushes-branches-and-opens-or-updat",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26ad1-5234-7962-9e44-1eba706af4ec",
+    "head": null,
+    "start": "7b3d43bc666eba53ccfc91b6b2eec268058b031d"
+  },
+  "done_when": "In CI-test repos, close and land send blocking findings to the builder without pushing the blocked revision or opening or updating its pull request, then publish and wait for CI after review clears, preserving review reuse and sending CI failures back to the builder. This applies automatically at setup, adoption, and upgrade on macOS, Linux, and Windows.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_close() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 469,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Three unmodified tests still expect blocked CI closes to push or edit pull requests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c266440f07139dddb90b72682af174bb9bf36ca085fc42e185f4a96d5b839f95",
+    "changed": "668dbcf9f7ca9f5c6a410747838cba4921d46bcf37715fff200b08c2d931b469",
+    "commit": "8f34c6d415bf17e2109ab59b904a3c9dd5231a89",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1d8c3ee1-8705-40ba-9c10-6c4b57cbb510",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/checks.py",
+    "src/forge/close.py",
+    "src/forge/land.py",
+    "tests/test_close.py",
+    "tests/test_close_flushes_saved_records.py",
+    "tests/test_close_overlaps_review_and_ci.py",
+    "tests/test_close_reuses_review_after_ci_repair.py",
+    "tests/test_land_checks.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T14:09:34.582367+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:13:49.868537+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:42:09.314987+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T16:51:51.820503+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T17:07:37.720711+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "48a35f47-d3ed-4fb9-aba4-e96b066f2daa",
+    "head": "5bc68f5a50d288f7e796d5a250cc812f1e19e798",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Forge pushes branches and opens or updates pull requests even when local review finds a blocker, so GitHub Actions can spend 30 minutes testing code the builder already needs to change.",
+  "worker": "codex"
+}

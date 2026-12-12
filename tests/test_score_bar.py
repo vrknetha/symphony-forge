@@ -63,6 +63,7 @@ def test_2_only_notes_at_the_bar_hold_work_and_the_rest_are_listed(env, tmp_path
         passed = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
         assert passed.returncode == 0, passed.stdout + passed.stderr
         return
+    env.use_local_tests()
     _client_on_this_release(env, tmp_path, case)
 
     # Read persists one example of each below-bar outcome.
@@ -96,7 +97,8 @@ def test_2_only_notes_at_the_bar_hold_work_and_the_rest_are_listed(env, tmp_path
     assert repo.forge("read", "SHOP").returncode == 0
     where = _approve(env, STORY_DOC, f"core.hooksPath={tmp_path / 'no-hooks'}")
     item = "SHOP/T1"
-    env.commit(where, "app.py", "print('hello')\n")
+    env.commit(where, "app.py", "print('hello')\n",
+               "Save a basket\n\nProof list:\n- 1: check: A shopper can save a basket.")
     log = install_claude(repo)
 
     # Stop and fix-this-round scores hold, regardless of the reviewer's priority.

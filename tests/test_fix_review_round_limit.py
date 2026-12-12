@@ -40,8 +40,6 @@ def test_1_fix_reaches_second_blocked_review_before_owner_choice(env, clean_befo
     assert finding["title"] in first.stdout + first.stderr
     assert "One more round, split or accept?" not in first.stdout + first.stderr
     assert "The review left serious findings open" in first.stdout + first.stderr
-    if not clean_before_conflict:
-        env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
     env.commit(where, "app.py", "print('a repair that still misses the greeting')\n")
     env.reviews(blocked(finding))
     second = env.close(item)

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/close.py\tThree unmodified tests still expect blocked CI closes to push or edit pull requests",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 469,
+      "text": "Three unmodified tests still expect blocked CI closes to push or edit pull requests",
+      "from": "review",
+      "item": "forge-pushes-branches-and-opens-or-updat",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\tsrc/forge/templates/settings-reference.md\tThe settings guide still describes publishing records for blocked reviews in CI.",
+      "kind": "improve",
+      "path": "src/forge/templates/settings-reference.md",
+      "line": 237,
+      "text": "The settings guide still describes publishing records for blocked reviews in CI.",
+      "from": "worker",
+      "item": "forge-pushes-branches-and-opens-or-updat",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

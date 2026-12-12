@@ -15,6 +15,7 @@ APP = "".join(f"line{n} = {n}\n" for n in range(1, 21))
 ], ids=["raw-p0", "scored-p0"])
 def test_1_dismissed_p1_does_not_settle_a_more_serious_finding_with_the_same_title_and_file(env, serious):
     client(env, False)
+    env.use_local_tests()
     item, where = env.start_task(changes={"app.py": APP})
     demo = {**finding("P1", "Handler skips the check", line=3),
             "body": "Gain 4, Work 1, Harm 2\nThe demo handler skips the check."}

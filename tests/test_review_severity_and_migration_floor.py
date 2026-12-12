@@ -14,6 +14,7 @@ STORY = "FORGE-REVIEWPROOF-1"
                                               ("P0", "Gain 1, Work 5, Harm 1")])
 def test_3_close_shows_reviewer_severity_and_merge_status(env, tmp_path, priority, scores):
     _prepare_client(env, tmp_path, "new-client")
+    env.use_local_tests()
     title = "Saving drops the basket"
     item, where = env.start_fix(steps=[])
     env.reviews(blocked(_scored(priority, title, scores)))

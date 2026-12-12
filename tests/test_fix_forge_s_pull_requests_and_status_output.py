@@ -46,6 +46,8 @@ def test_2_fix_title_is_at_most_seventy_characters(env, why, expected):
 
 @pytest.mark.parametrize("blocked_review", [False, True])
 def test_3_review_block_opens_with_plain_verdict_and_no_hash(env, blocked_review):
+    if blocked_review:
+        env.use_local_tests()
     item, where = env.start_task()
     reviewed = env.repo.git("rev-parse", "HEAD", cwd=where)
     env.reviews(blocked(finding("P1", "A greeting is missing")) if blocked_review else CLEAN)

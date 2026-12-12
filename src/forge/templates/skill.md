@@ -221,9 +221,10 @@ Every client repo moves through seven steps. `forge next` names the current step
 
 **The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. After two reviews, an open P0 or unmet approved requirement can stop for the owner. It exists because a reviewer sees problems that the worker cannot see in its own work.
 
-**The CI checks.** They exist because pull requests need the same tests on a clean machine.
-Close and merge wait for CI. Failures go straight to the worker. Test time excludes queue time.
+**CI tests.** In CI-test repos, close and land keep blocked changes local. After review
+clears, they publish and wait for CI. Workers get findings and failures. Unchanged code keeps its review.
 CI streams test output, reports progress at most every five minutes and retries uv setup once.
+Test time excludes queue time.
 
 For CI-test repos, run `forge test --round <base>` before handback. Use a clean checkout and the
 commit at the start of the round. Forge uses CI selection and has 120 seconds from lane admission.

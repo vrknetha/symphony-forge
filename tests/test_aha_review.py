@@ -39,6 +39,8 @@ def test_7_prototype_fix_close_uses_light_review_only_before_signoff(
     env.repo.git("add", "-A")
     env.repo.git("commit", "-q", "-m", "Set client review policy")
     env.repo.git("push", "-q", "origin", "main")
+    if not ready and not problem:
+        env.use_local_tests()
     item, _ = env.start_fix(allow_large=allowance)
     found = finding(priority.split()[0], "Prototype review finding")
     if priority.endswith("Harm 4"):
