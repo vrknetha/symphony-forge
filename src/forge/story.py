@@ -27,6 +27,7 @@ from string import Template
 from typing import Any
 
 from forge import claude_sdk, codex, design, machine, native, plan_scope, read_notes, repo, review, review_process, score, task, worker
+from forge.git.transport import landed_ref as landed_ref
 from forge.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
     _notes, _record as _record, passed as passed, read_question as read_question, stopped as stopped,
@@ -899,16 +900,6 @@ def add_worktree(top: Path, branch: str, start: str) -> Path:
     return path
 
 
-def landed_ref(top: Path) -> str:
-    """Where merged work lands: origin/<default> as last fetched; the local default with no remote."""
-    def read():
-        default = repo.default_branch(top)
-        fetched = f"origin/{default}"
-        found = repo.run("git", "rev-parse", "-q", "--verify", f"{fetched}^{{commit}}", cwd=top).returncode
-        return default if found else fetched
-    return repo.command_fact("landed ref", top, read)
-
-
 def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> str:
     """One line with the command that merges ref into story/<KEY> when ref's plans/<KEY>.md differs
     from the story branch's content history, as when a fix edits the plan; else ""."""
@@ -1029,7 +1020,7 @@ def _find_spec(top: Path, key: str) -> tuple[str, str, str] | None:
 def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prompt: str,
               resume: str | None, why: str, round_number: int,
               on_thread: Callable[[str], None], *,
-              on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
+              on_answer: Callable[[str], None] | None = None, kind: str = "read") -> subprocess.CompletedProcess[str]:
     """Continue session `resume`; else, or when Claude no longer has it, start one with a known id."""
     command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
     log = codex._item_file(top, target, ".sdk.log", "Grill")
@@ -1038,7 +1029,7 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
         selection = {"model": None, "effort": None} | {flag[2:]: value for flag, value in zip(models[::2], models[1::2])}
         request = {"prompt": text, "cwd": str(top), **selection,
                    "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
-        with repo.record_run(top, target, "read", family="claude", round=round_number, **selection) as ran:
+        with repo.record_run(top, target, kind, family="claude", round=round_number, **selection) as ran:
             with log.open("a", encoding="utf-8", buffering=1) as output, \
                     tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(
                                   command,

@@ -1,7 +1,8 @@
 """The test harness: a temp repo with a bare remote, a stub gh, and hook payload builders.
 
-Tests drive the real `forge` command and look only at its output, git, the files a
-human reads and the calls the stubs recorded (spec criterion 4).
+Subprocess tests drive the real `forge` command and check its output, git, files a
+human reads and calls the stubs recorded (spec criterion 4). Pure scoring tests
+can import from `forge.score` and check deterministic return values.
 """
 from __future__ import annotations
 
@@ -29,10 +30,15 @@ import _pytest.tmpdir
 ROOT = Path(__file__).resolve().parents[1]
 REAL_UV = shutil.which("uv")  # Capture before any test adds a command stub to PATH.
 REAL_CODEX_HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-CODEX_PIN = "0.171.0"
+CODEX_PIN = "0.177.1"
 CLAUDE_PIN = "0.2.187"
 CODEX_SDK = Path("forge/codex-sdk") / f"openai-codex-{CODEX_PIN}"
 CLAUDE_SDK = Path("forge/claude-sdk") / f"claude-agent-sdk-{CLAUDE_PIN}"
+
+
+def source_version() -> str:
+    source = (ROOT / "src/forge/__init__.py").read_text(encoding="utf-8")
+    return re.search(r'^__version__\s*=\s*"([^"]+)"', source, re.MULTILINE).group(1)
 
 
 _prepared_tools: dict[str, str] = {}
@@ -117,6 +123,13 @@ REPO_FORGE_SHIM = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")
     "if sys.argv[1:2] in (['next'], ['upgrade']):\n    import forge_test_pypi\n"
     "from forge.cli import main",
 )
+
+
+def idle_land_children(repo):
+    """Multi-item land starts Python directly, bypassing the Forge shim's idle load reading."""
+    (repo.bin / "sitecustomize.py").write_text(
+        "import os\nif hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8")
 
 
 def machine_cores(repo, count, system_count=None):

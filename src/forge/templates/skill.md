@@ -38,8 +38,9 @@ Use `forge next --offline` for local runner status and saved owner stops.
 Use plain `forge next` for current GitHub status.
 Use `forge next --watch` in a Forge repo terminal for live work. Close with `q` or `Ctrl+C`.
 Use `forge next --queue` or Now > Queue for every approved part and started fix, with its next step.
-If a plan removes a started part, `forge next` names its branch once. The part releases its files.
-The owner decides when to delete the branch. If `forge next` names another coordinator, use one chat to coordinate the repo.
+A part removed from the plan frees its files. `forge next` names its branch once.
+Add missing After entries first so the runner waits. `forge task withdraw <KEY>/<TASK>` saves work and frees files.
+If `forge next` names another coordinator, use one chat to coordinate the repo.
 
 You can start ideas and continue work in Claude Code, Codex or Antigravity.
 
@@ -76,13 +77,11 @@ not commitments." Never put real customer data in a demo, because anyone with it
 link can open it. Deploy through Mainline from the GitHub repo only when the person
 asks. Follow the Mainline setup and deployment rules below.
 
-When the customer converts, write one handover page in the repo for the named FDE
-(the developer who will work with the customer). Include the customer, what they
-liked, what you showed, and what the FDE must confirm. Tell the person where the
-page is. The FDE decides for each feature to use it, change it, or build it from
-scratch. Anything that goes into real use gets the normal tests and review.
-Conversion is not the client sign-off. The FDE continues discovery and gets that
-sign-off through the normal flow.
+When the customer converts, write one repo handover page for their named developer (FDE).
+Name the customer, what they liked, what you showed, and what the FDE must confirm.
+Tell the person where to find it. The FDE decides which features to use, change, or rebuild.
+Real use requires the usual tests and review. The FDE continues discovery and still gets the
+client's sign-off through the usual flow.
 
 ### Mainline Deploy
 
@@ -93,6 +92,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 |---|---|
 | "What now?" | `forge next` |
 | "Show me progress" | `forge board` |
+| "Show me the heaviest merges" | Open `forge board`. Direct the owner to Insights → Heaviest merges. |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
 | Hold or resume a story | `forge story drop <KEY> --later` to hold or `forge story drop <KEY> --undo` to resume |
@@ -388,7 +388,8 @@ a helper's final message.
 With both tools, Autoreview uses Codex for Claude and Antigravity builds.
 Codex reviews its builds until Claude passes the recorded cases. Missing review tools stop review.
 Claude code reviews and design builds default to `claude-sonnet-5-5` at high effort.
-Codex plan reads default to `gpt-6.2-sol` at medium. New repos pin Sol high for Codex reviews.
+Codex plan reads default to `gpt-6.3-astra` at high effort. New repos use the same model
+and effort for Codex reviews.
 Pins stay. Codex reviews use Autoreview's default model and effort where unset.
 
 **Running a handed-out round.** Start the named role in the background. Keep the item's chat
@@ -662,9 +663,9 @@ shares its cache across worktrees, and stays silent when GitHub cannot be reache
 Upgrade and sync move client CI setup steps once to `.github/actions/forge-setup/action.yml`.
 Add setup there. Forge calls the action before tests and leaves it alone.
 The new release's sync installs missing required Codex and Claude Agent SDKs before the next turn.
-Upgrade reports and replaces `gpt-6.1-terra` with `gpt-6.2-sol` at high effort for normal and
-working-prototype Codex reviews. Repos on `gpt-6.1-sol` or default Codex models get the Sol notice.
-Use this release or newer for `gpt-6.2-sol`. Older SDKs reject it.
+Upgrade replaces `gpt-6.1-terra` with `gpt-6.3-astra` at high effort for normal and
+working-prototype Codex reviews. The upgrade notice explains how to set the model and effort
+for other Codex roles.
 Close checks upgrade fixes mechanically when only the version and Terra review pins change in
 `forge.toml` and other changes match sync output in content and mode. Other changes or open review
 blockers get model review.

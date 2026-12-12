@@ -16,7 +16,7 @@ from string import Template
 from typing import Any
 
 from forge import agent_tools, antigravity, box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
-from forge import round_notes
+from forge import fasttest, round_notes
 from forge.repo import git, refuse
 
 HERE = Path(__file__).parent
@@ -748,7 +748,6 @@ def _fix_round(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[
 
 
 def _failing(branch: str) -> list[tuple[str, str]]:
-    """Each failing check, with its log tail and complete named failure report."""
     try:  # gh exits non-zero when a check fails, so read what it printed either way
         checks = json.loads(repo.run("gh", "pr", "checks", branch, "--json", "name,bucket,link").stdout)
     except ValueError:  # no pull request yet
@@ -771,8 +770,9 @@ def _failing(branch: str) -> list[tuple[str, str]]:
                           if "Failed tests:" in lines[n]), len(lines))
             end = next((n + 1 for n in range(start, len(lines))
                         if "Full test log:" in lines[n]), start)
-            picked = sorted(set(range(max(0, len(lines) - 30), len(lines))) | set(range(start, end))
-                            | {n for n, line in enumerate(lines) if "Done-when proof:" in line})
+            picked = sorted(set(range(max(0, len(lines) - 30), len(lines))) | set(range(start, end)) |
+                            {n for n, line in enumerate(lines)
+                             if fasttest.CASE_REPORT in line or "Done-when proof:" in line})
             failing.append((check.get("name", "a check"), "\n".join(lines[n] for n in picked)))
     return failing
 

@@ -1083,6 +1083,26 @@
       "key": "FORGE-ROUNDTEST-1",
       "title": "Catch related test failures before builders hand back work",
       "order": 137
+    },
+    {
+      "key": "FORGE-DB-BOUNDARIES-1",
+      "title": "Enforce module database boundaries at close",
+      "order": 140
+    },
+    {
+      "key": "FORGE-ITEMTIME-1",
+      "title": "See where every minute of an item went",
+      "order": 137
+    },
+    {
+      "key": "FORGE-TESTCPU-1",
+      "title": "Run Forge\u2019s full test suite with less CPU time",
+      "order": 137
+    },
+    {
+      "key": "FORGE-HEAVYMERGES-1",
+      "title": "See which recent merges used the most tokens",
+      "order": 140
     }
   ],
   "epics": [

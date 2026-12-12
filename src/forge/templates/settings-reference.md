@@ -247,7 +247,7 @@ does not support Ubuntu 26.04. Sync preserves explicit runner settings.
 Optional `test_runner` selects a different label for pull-request and nightly full-suite test jobs,
 with one group or several groups. All other jobs use `runner`.
 Without `test_runner`, all jobs use `runner`. Set the label in `forge.toml` in a settings fix whose `--done` names `forge.toml`, then run `forge sync`.
-`runners` names the CI runner provider: `"off"` (the default) or `"aws"`, for private repos with Linux tests only. To turn it on, ask the owner; a first settings fix whose `--done` names `forge.toml` sets `runners = "aws"`, `aws_account = "<12-digit account>/<region>"` and optionally `aws_spend_stop = <dollars>` to stop new machines. A person then runs `forge lanes --runners setup` (first run `--budget` and `--email`, whose email later runs keep; `--max-machines` 1-4, default 2; not with `--box`). It checks the repo, Node, AWS sign-in, quota and IT ops' policy (`forge/templates/aws/forge-setup-policy.json`), makes the AWS stack and prints the cost and budget email step. `forge lanes --runners status` and `forge lanes --runners off` name this clone's stack; with `runners = "off"`, all three refuse. Before a settings fix changes `aws_account`, run `forge lanes --runners off` in the old account. Only after setup reports verified does a second settings fix set `test_runner = "forge-aws"`. Forge refuses the retired `aws_runners` setting, even empty, and the `forge lanes --aws` flag: before you upgrade, remove `aws_runners` in a settings fix, keeping its account and region for `aws_account` if wanted; if the newer release is already installed, start that fix from the default checkout, which pins the older release.
+`runners` names the CI runner provider: `"off"` (the default) or `"aws"`, for private repos with Linux tests only. To turn it on, ask the owner; a first settings fix whose `--done` names `forge.toml` sets `runners = "aws"`, `aws_account = "<12-digit account>/<region>"` and optionally `aws_spend_stop = <dollars>` to stop new machines. A person then runs `forge lanes --runners setup` (first run `--budget` and `--email`, whose email later runs keep; `--max-machines` 1-4, default 2; not with `--box`). It checks the repo, Node, AWS sign-in, quota and IT ops' policy (`symphony_forge_aws/templates/aws/forge-setup-policy.json`), makes the AWS stack and prints the cost and budget email step. `forge lanes --runners status` and `forge lanes --runners off` name this clone's stack; with `runners = "off"`, all three refuse. Before a settings fix changes `aws_account`, run `forge lanes --runners off` in the old account. Only after setup reports verified does a second settings fix set `test_runner = "forge-aws"`. Forge refuses the retired `aws_runners` setting, even empty, and the `forge lanes --aws` flag: before you upgrade, remove `aws_runners` in a settings fix, keeping its account and region for `aws_account` if wanted; if the newer release is already installed, start that fix from the default checkout, which pins the older release.
 For self-hosted Linux runners, initialise with
 `forge init --runner self-hosted`, or set `runner = "self-hosted"` (or a custom label) in an
 existing repo's fix whose `--done` names `forge.toml`, then run `forge sync`. The jobs set up uv and Python, and install
@@ -348,10 +348,10 @@ Each kind in `forge.toml`'s `[models]` table may have a Codex, Claude or Antigra
 A single entry uses the model name to pick the family. Names starting with `gpt` use Codex,
 names starting with `gemini` use Antigravity, and other names use Claude. Workers use their selected tool's entry,
 and explorers use their host's entry. Workers and plan readers with no entry use Forge's defaults.
-Codex build, fix and lite default to `gpt-6.2-sol` at low effort; design uses its design default.
-Codex plan reads default to `gpt-6.2-sol` at medium effort. New repos pin Codex reviews,
-including working-prototype reviews, to `gpt-6.2-sol` at high effort. Upgrade reports and replaces
-`gpt-6.1-terra` with that same model and effort in those two review settings.
+Codex build, fix, lite and design default to `gpt-6.3-astra` at medium effort.
+Codex plan reads default to `gpt-6.3-astra` at high effort. New repos use the same model
+and effort for Codex reviews. Upgrade replaces
+`gpt-6.1-terra` with Astra at high effort for normal and working-prototype Codex reviews.
 Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
 `claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
 and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
@@ -394,7 +394,7 @@ Existing model entries stay unchanged on upgrade. To opt in, start a settings fi
 names `forge.toml` and set each of
 `[models.build.claude]`, `[models.fix.claude]`, `[models.lite.claude]` to Sonnet at low.
 Set `[models.design.claude]`, `[models.grill.claude]` and `[models.review.claude]` to Sonnet
-at high, and `[models.grill.codex]` to `gpt-6.2-sol` at medium.
+at high, and `[models.grill.codex]` to `gpt-6.3-astra` at high.
 For a missing implementation entry,
 add a top-level line before the first table, replacing `build` with each kind:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.

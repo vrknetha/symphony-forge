@@ -29,18 +29,25 @@
   }
 }
 
-.releases, .insights {
+.releases {
   height: calc(100vh - 96px); /* the window less the header and main's padding: a laptop page, no scroll */
   display: flex;
   gap: var(--space-6);
 }
 
 .releases > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-.insights { flex-direction: column; gap: 20px; }
+main > div.insights { height: auto; display: flex; flex-direction: column; gap: 20px; }
+.insights .merge-usage h3 { margin: 0 0 var(--space-2); font-size: var(--size-body); overflow-wrap: anywhere; }
+.insights .merge-usage a { color: var(--moving); overflow-wrap: anywhere; }
+.insights .merge-usage .num { font-variant-numeric: tabular-nums; }
+
+@media (min-width: 1100px) {
+  .insights .panel .chart { flex: none; height: 180px; }
+}
 
 /* Half a screen (under about 1,100 pixels): the known issues go under the releases and the page scrolls. */
 @media (max-width: 1099px) {
-  .releases, .insights { height: auto; }
+  .releases { height: auto; }
   .releases { flex-direction: column; }
 }
 

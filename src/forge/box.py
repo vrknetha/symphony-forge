@@ -3,7 +3,7 @@ import importlib
 import json
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, cast
 
 from forge import repo
 from forge.state.settings import PROVIDERS as PROVIDERS, config_problem as config_problem
@@ -21,6 +21,9 @@ RUNNERS_OFF = ('This repo\'s forge.toml has runners = "off", so Forge manages no
 
 
 def provider(name: str) -> ModuleType:
+    if name == "aws":
+        from forge.companion import load
+        return cast(ModuleType, load(name))
     return importlib.import_module(f"forge.{PROVIDERS[name][1]}")
 
 
