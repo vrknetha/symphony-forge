@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Forge: one small tool that takes a story from approval to a merged pull request."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["pillow>=12.3.0"]
+dependencies = ["pillow>=12.3.0", "pyyaml>=6.0.2", "slack-sdk>=3.35.0"]
 
 [project.urls]
 Repository = "https://github.com/vrknetha/symphony-forge"
@@ -20,13 +20,48 @@ dev = ["pytest", "pytest-xdist", "pytest-split", "pytest-timeout"]
 
 [project.scripts]
 forge = "forge.cli:main"
+forge-slack = "forge.slack:main"
 
 [tool.hatch.version]
 path = "src/forge/__init__.py"
 
-# The wheel ships every file under src/forge: the code plus its Markdown and data files.
+# Optional starters, UI skills and AWS setup ship in companions.
 [tool.hatch.build.targets.wheel]
 packages = ["src/forge"]
+exclude = [
+    "/src/forge/templates/starter/",
+    "/src/forge/templates/starter-python/",
+    "/src/forge/templates/feature/",
+    "/src/forge/templates/starter/.env.example",
+    "/src/forge/templates/starter-python/.env.example",
+    "/src/forge/feature_build.py",
+    "/src/forge/feature_api.py",
+    "/src/forge/feature_python.py",
+    "/src/forge/feature_python_contracts.py",
+    "/src/forge/feature_python_tests.py",
+    "/src/forge/feature_schema.py",
+    "/src/forge/feature_tests.py",
+    "/src/forge/design_payload.py",
+    "/src/forge/aws.py",
+    "/src/forge/aws_install.py",
+    "/src/forge/templates/aws/",
+    "/src/forge/templates/skills/animate/",
+    "/src/forge/templates/skills/animate-expo/",
+    "/src/forge/templates/skills/animation-performance/",
+    "/src/forge/templates/skills/break-ui/",
+    "/src/forge/templates/skills/choreograph/",
+    "/src/forge/templates/skills/emil-design-eng/",
+    "/src/forge/templates/skills/find-animation-opportunities/",
+    "/src/forge/templates/skills/fix-layout-shift/",
+    "/src/forge/templates/skills/gestures/",
+    "/src/forge/templates/skills/impeccable/",
+    "/src/forge/templates/skills/improve-animations/",
+    "/src/forge/templates/skills/mobile-native/",
+    "/src/forge/templates/skills/pick-ui-library/",
+    "/src/forge/templates/skills/remove-animations/",
+    "/src/forge/templates/skills/review-animations/",
+    "/src/forge/templates/skills/write-swift/",
+]
 [tool.hatch.build.targets.wheel.force-include]
 "src/forge/mod/.claude-plugin/plugin.json" = "forge/mod/.claude-plugin/plugin.json"
 ".codex/skills/app-baseline/SKILL.md" = "forge/templates/skills/app-baseline/SKILL.md"

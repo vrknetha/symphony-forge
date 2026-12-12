@@ -12,6 +12,20 @@ from pathlib import Path
 from forge import repo, review, story
 
 STATUS = "forge-full-suite"
+FALLBACK_PATH = ".github/workflows/forge-nightly-fallback.yml"
+
+
+def fallback_eligible(top: Path, cfg: dict) -> bool:
+    return (repo.test_place(cfg) == "ci" and not cfg.get("full_suite_workflow")
+            and not repo.sample_data(top, cfg))
+
+
+def ships(top: Path, cfg: dict) -> dict[str, str]:
+    if not fallback_eligible(top, cfg):
+        return {FALLBACK_PATH: ""} if (top / FALLBACK_PATH).is_file() else {}
+    template = Path(__file__).with_name("templates") / "nightly-fallback.yml"
+    return {FALLBACK_PATH: template.read_text("utf-8").replace(
+        "<runner>", json.dumps(cfg.get("runner", repo.DEFAULTS["runner"])))}
 
 
 @contextmanager

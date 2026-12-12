@@ -12,6 +12,7 @@ import pytest
 
 from test_antigravity_build import install_agy
 from test_close import CLEAN, GREEN, PIN, Forge
+from test_host_access import without_host_access
 from test_setup import _fresh_client
 from test_task import story as seed_story
 
@@ -100,7 +101,7 @@ def test_5_doctor_reports_antigravity(repo, gh, tmp_path, monkeypatch):
             assert ("run agy and sign in" if case == "signed out"
                     else "run agy to check it, then forge doctor") in output
         if case == "signed in":
-            assert "Antigravity" not in output, output
+            assert "Antigravity" not in without_host_access(output), output
         if case == "unknown":
             assert "Everything checks out for Forge" not in output, output
 
@@ -123,7 +124,7 @@ def test_5_doctor_reports_antigravity(repo, gh, tmp_path, monkeypatch):
     monkeypatch.delenv("STUB_AGY_SIGNED_OUT_FULL", raising=False)
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
     checked = repo.forge("doctor", cwd=client)
-    assert "Antigravity" not in checked.stdout + checked.stderr
+    assert "Antigravity" not in without_host_access(checked.stdout) + checked.stderr
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
 
     # Init already installed the workspace files. Bring the story and its worker settings to main.
@@ -182,7 +183,7 @@ def test_6_new_repo_says_antigravity_is_installed_and_other_repos_are_unchanged(
         assert "Antigravity 1.5.14 is installed. Ask your agent if you want it to build or review; " \
                "forge doctor checks its sign-in." in initialized.stdout
     else:
-        assert "Antigravity" not in initialized.stdout
+        assert "Antigravity" not in without_host_access(initialized.stdout)
     config = tomllib.loads((client / "forge.toml").read_text(encoding="utf-8"))
     assert config["workers"] == "claude"
     assert "reviews" not in config

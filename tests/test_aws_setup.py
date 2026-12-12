@@ -3,11 +3,13 @@ limit, the pinned image, the permissions boundary, the budget email and the opti
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -15,6 +17,7 @@ from aws_fakes import (aws_calls, aws_client, aws_state, clear_aws_calls, cross_
                        set_aws_state)
 
 STORY = "FORGE-PROVIDER-1"
+ROOT = Path(__file__).resolve().parents[1]
 pytestmark = [pytest.mark.platform, pytest.mark.skipif(sys.platform == "win32", reason="AWS runner tests skip on Windows")]
 ACCOUNT, REGION, STACK = "123456789012", "ap-south-1", "forge-runners-42"
 IDENTITY = {"Account": ACCOUNT, "Arn": f"arn:aws:sts::{ACCOUNT}:assumed-role/ForgeSetup/owner"}
@@ -526,3 +529,99 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     assert stack["params"]["SpendStop"] == "0" and blocked() == []
     assert not {"StopPolicy", "BudgetsRole", "SpendStopAction"} & set(stack["resources"])
     assert aws_state(repo.bin)["actions"]["it-guard"]["Status"] == "EXECUTION_SUCCESS"
+    _aws_installed_companion_runs_all_runner_commands(repo, gh, tmp_path, monkeypatch)
+
+
+def _aws_installed_companion_runs_all_runner_commands(repo, gh, tmp_path, monkeypatch):
+    monkeypatch.delenv("AWS_REGION", raising=False)
+    monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
+    install_fake_aws(repo.bin, {"region": REGION, "identity": IDENTITY})
+    client = aws_client(repo, gh, tmp_path / "installed-client", f"{ACCOUNT}/{REGION}")
+    clear_aws_calls(repo.bin)
+
+    wheels = tmp_path / "wheels"
+    wheels.mkdir()
+    for source in (ROOT, ROOT / "companions/aws"):
+        subprocess.run(["uv", "build", "--wheel", "--out-dir", str(wheels)], cwd=source,
+                       check=True, capture_output=True, timeout=120)
+    [core] = wheels.glob("symphony_forge-[0-9]*.whl")
+    [aws_wheel] = wheels.glob("symphony_forge_aws-*.whl")
+    with zipfile.ZipFile(core) as archive:
+        core_files = archive.namelist()
+        assert "forge/box.py" in core_files
+        assert "forge/aws.py" not in core_files
+        github_app = archive.read("forge/templates/github_app.mjs")
+    with zipfile.ZipFile(aws_wheel) as archive:
+        aws_files = archive.namelist()
+        assert "symphony_forge_aws/aws.py" in aws_files
+        assert "symphony_forge_aws/aws_install.py" in aws_files
+        assert "symphony_forge_aws/templates/aws/stack.yml" in aws_files
+        assert "symphony_forge_aws/templates/aws/forge-setup-policy.json" in aws_files
+        assert "symphony_forge_aws/templates/aws/github_app.mjs" not in aws_files
+
+    venv = tmp_path / "venv"
+    subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True, timeout=120)
+    scripts = venv / ("Scripts" if os.name == "nt" else "bin")
+    python = scripts / ("python.exe" if os.name == "nt" else "python")
+    subprocess.run([str(python), "-m", "pip", "install", "--no-index", "--no-deps", str(core)],
+                   check=True, capture_output=True, timeout=120)
+    executable = scripts / ("forge.exe" if os.name == "nt" else "forge")
+    monkeypatch.setenv("PATH", os.pathsep.join([str(scripts), str(repo.bin), os.environ["PATH"]]))
+    data = tmp_path / "xdg-data"
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
+    monkeypatch.setenv("UV_NO_INDEX", "1")
+    monkeypatch.setenv("UV_NO_CACHE", "1")
+    monkeypatch.delenv("UV_FIND_LINKS", raising=False)
+
+    def run(*args):
+        return subprocess.run([str(executable), *args], cwd=client, capture_output=True, text=True,
+                              encoding="utf-8", timeout=240)
+
+    settings = client / "forge.toml"
+    configured = settings.read_text(encoding="utf-8")
+    core_only = configured.replace('runners = "aws"\n', 'boxes = "ssh"\n')
+    settings.write_text(core_only, encoding="utf-8")
+    off = run("lanes", "--runners", "status")
+    assert off.returncode != 0 and 'runners = "off"' in off.stderr
+    ssh = run("lanes", "--box", "setup")
+    assert ssh.returncode != 0 and "Name your machine" in ssh.stderr
+    settings.write_text('aws_runners = true\n' + core_only, encoding="utf-8")
+    retired = run("lanes", "--runners", "status")
+    assert retired.returncode != 0 and "remove aws_runners" in retired.stderr
+    assert not (data / "forge/companions").exists()
+    settings.write_text(configured, encoding="utf-8")
+
+    missing = run("lanes", "--runners", "setup", *FIRST)
+    assert missing.returncode != 0
+    assert "Forge could not load symphony-forge-aws==" in missing.stderr
+    assert "Check that uv can reach a package index with this version" in missing.stderr
+    assert aws_calls(repo.bin) == []
+    assert not (client / ".git/forge/aws-stack.json").exists()
+
+    monkeypatch.setenv("UV_FIND_LINKS", str(wheels))
+    set_aws_state(repo.bin, {"region": REGION, "identity": IDENTITY,
+                             "decisions": {"iam:CreateRole": "allowed"}})
+    setup_policy = run("lanes", "--runners", "setup", *FIRST)
+    assert setup_policy.returncode != 0
+    target = data / "forge/companions/aws" / aws_wheel.name.split("-")[1]
+    policy = (target / "symphony_forge_aws/templates/aws/forge-setup-policy.json").resolve()
+    assert str(policy) in setup_policy.stderr
+    assert not [call for call in aws_calls(repo.bin) if " ".join(call[:2]) in WRITES]
+    assert not (client / ".git/forge/aws-stack.json").exists()
+
+    set_aws_state(repo.bin, {"region": REGION, "identity": IDENTITY})
+    clear_aws_calls(repo.bin)
+    monkeypatch.delenv("UV_FIND_LINKS")
+    made = run("lanes", "--runners", "setup", *FIRST)
+    assert made.returncode == 0, made.stderr
+    assert (target / "symphony_forge_aws/aws.py").is_file()
+    assert (target / "symphony_forge_aws/templates/aws/stack.yml").is_file()
+    assert f"Made the AWS stack {STACK} in {ACCOUNT} ({REGION})." in made.stdout
+    assert any(call[:2] == ["cloudformation", "create-stack"] for call in aws_calls(repo.bin))
+    with zipfile.ZipFile(repo.bin / f"{STACK}-webhook.zip") as packaged:
+        assert packaged.read("github_app.mjs") == github_app
+
+    for action in ("status", "off"):
+        done = run("lanes", "--runners", action)
+        assert done.returncode == 0, done.stderr
+        assert f"This repo's AWS stack {STACK} is in {ACCOUNT} ({REGION})." in done.stdout

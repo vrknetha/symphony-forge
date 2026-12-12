@@ -3,9 +3,10 @@ import importlib
 import json
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, cast
 
 from forge import repo
+from forge.state.settings import PROVIDERS as PROVIDERS, config_problem as config_problem
 
 
 class ProviderError(Exception):
@@ -14,27 +15,16 @@ class ProviderError(Exception):
         self.code, self.message = code, message
 
 
-# Each provider's name: the use it supports (forge.toml's boxes or runners) and its module.
-PROVIDERS = {"ssh": ("boxes", "box_ssh"), "aws": ("runners", "aws")}
 RUNNERS_OFF = ('This repo\'s forge.toml has runners = "off", so Forge manages no CI runners.',
                'ask the owner, then choose a provider in a settings fix: runners = "aws" and '
                'aws_account = "<12-digit account>/<region>"')
 
 
 def provider(name: str) -> ModuleType:
+    if name == "aws":
+        from forge.companion import load
+        return cast(ModuleType, load(name))
     return importlib.import_module(f"forge.{PROVIDERS[name][1]}")
-
-
-def config_problem(use: str, name: Any) -> str:
-    """forge.toml's problem with a boxes or runners value, or "" for off or a provider of that use."""
-    if use == "aws_runners":
-        from forge import aws
-        repo.refuse(aws.REFUSALS["retired"])
-    names = ["off", *(key for key, (supports, _) in PROVIDERS.items() if supports == use)]
-    if isinstance(name, str) and name in PROVIDERS and name not in names:
-        raise repo.Refused(f'Provider "{name}" does not support {use}.',
-                           f'in a settings fix, set {use} = "{names[1]}" or {use} = "off".')
-    return "" if name in names else f"{use} must be one of {', '.join(names)}"
 
 
 def _file(top: Path) -> Path:

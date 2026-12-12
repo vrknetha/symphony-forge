@@ -294,6 +294,19 @@ fi''')
         return Result("failed", "", "", "")
 
 
+def plan_request(saved: dict[str, Any], retry: str) -> Request:
+    try:
+        received = box_ssh.ssh(saved["host"], f"cat {shlex.quote(posixpath.join(folder(saved), 'request.json'))}")
+        if received.returncode:
+            raise box.ProviderError("request", "the saved request is unavailable")
+        request = Request(**json.loads(received.stdout))
+        if not isinstance(request.inputs, dict):
+            raise ValueError("invalid plan inputs")
+        return request
+    except (box.ProviderError, OSError, ValueError, TypeError) as error:
+        raise repo.Refused(f"Forge cannot load the plan request on {saved['host']}: {error}.", retry) from error
+
+
 def collect(top: Path, saved: dict[str, Any]) -> tuple[Result, str]:
     run = shlex.quote(folder(saved))
     clone = shlex.quote(saved["clone"])

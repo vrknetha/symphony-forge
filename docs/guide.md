@@ -19,7 +19,7 @@ reader while available. A native read uses a separate `reader` subagent.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install symphony-forge==1.2.58
+uv tool install symphony-forge==1.2.61
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -496,13 +496,17 @@ A prototype without the sample-data mark also needs its strict whole-product rev
    At the round limit, Forge turns open story notes into checks the builders must prove and
    sends the plan for approval.
 4. The human approves once, and sees only the top of the story doc: from its title down to
-   `## For the builders`, or the whole doc when it has no such heading. In Claude Code, exit
+   `## For the builders`, or the whole doc when it has no such heading. From Antigravity,
+   Claude Code or Codex, the agent can give the owner the `forge story approve <KEY>` command
+   printed by `forge next`. The owner runs it in a separate terminal in the same repo,
+   reads the current plan and confirms. If the plan changes during confirmation, run the
+   command again to read and confirm the new text. In Claude Code, exit
    Plan Mode with that part as the plan. In Codex, show it and ask the owner to type the
    `approve <KEY> <code>` line from `forge next`. In Codex Plan Mode, you can use the question
    from `forge next`. The approval binds "What changes for you" and "Done when", so tightening
    the details, tasks or notes below needs no new approval. Do this from one main chat for
    stories in every Forge repo this machine has used, including its worktrees. Forge remembers
-   those repos automatically. `forge hook approval` records the approval in the story's repo.
+   those repos automatically for native approvals. Forge records the approval in the story's repo.
 5. For each task `forge next` lists as ready: `forge task start <KEY>/<TASK>`, then
    `forge work <KEY>/<TASK>`. Tasks with separate Scopes run at
    the same time, but one machine runs agents on half its available cores (at least one; work rounds, plan reads and
@@ -556,17 +560,18 @@ Build, fix, lite and explore can also set the subagents' model and effort. Build
 instead hold one entry per family, such as `[models.build.codex]` and `[models.build.claude]`. A
 single entry counts for its model's family: a gpt model is Codex's, any other is Claude's. When a
 build, fix or lite kind has no Claude entry, Forge uses `claude-sonnet-5-5` at low effort.
-Claude plan reads default to `claude-opus-5-5` at high effort, including when Claude is the only
+Claude plan reads default to `claude-sonnet-5-5` at high effort, including when Claude is the only
 installed tool. Claude planner and architect roles use that plan-read entry; debugger,
-security and performance use Opus 5.5 at high effort. Codex build, fix and lite workers with
-no entry use Forge's `gpt-6.2-sol` at low effort; Codex design uses its design default.
+security and performance use Sonnet 5.5 at high effort. Codex build, fix, lite and design use
+`gpt-6.3-astra` at medium effort by default. Codex exploration uses `gpt-6.1-terra` at medium effort.
 Ask your agent to change these settings in a fix.
 
-`forge init` writes low effort for Codex and Claude build, fix and lite.
-It pins Codex cold reads and reviews, including working-prototype reviews, to `gpt-6.2-sol` at high effort.
-Claude design keeps Sonnet at xhigh. New repos use Sonnet at high for Claude plan reads
-and `claude-opus-5-5` at high for Claude reviews.
-Existing model and effort entries stay unchanged after upgrade and sync.
+`forge init` writes these Codex defaults and sets Claude build, fix and lite to low effort.
+Codex plan reads default to `gpt-6.3-astra` at high effort.
+Claude design, frontend builds and plan reads default to `claude-sonnet-5-5` at high effort.
+New repos pin Claude reviews to the same model and effort.
+On upgrade, Forge replaces Terra in Codex review entries with Astra at high effort.
+Forge keeps other configured models and efforts. To switch a role, set both its `model` and `effort`.
 After a red close test, a blocking review finding or a failed required check named
 in `checks`, the next build, fix or lite round uses at least high on Codex and
 xhigh on Claude, keeping a higher configured effort. Optional failed checks and
@@ -588,7 +593,8 @@ other Claude sessions or settings. Codex helpers keep their pair, defaulting to
 `gpt-6-luna` at max. Neither tool's helpers change effort after a failure.
 
 To opt in, set `model` to `"claude-sonnet-5-5"` and `effort` to `"low"` in the three
-Claude implementation entries. Set Sonnet at high in grill and Opus at high in review. A missing implementation entry
+Claude implementation entries. Set Sonnet at high in Claude design, grill and review, and
+`gpt-6.3-astra` at high in Codex grill. A missing implementation entry
 can be added before the first table with one line per kind, replacing `build` below:
 `models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
 For plan reads, use this line:
@@ -602,24 +608,27 @@ keeps its Codex review until Claude passes the recorded cases. A missing reviewe
 review. Prototype sign-off still uses Codex when installed and Claude otherwise.
 If all three families built the item, close selects an installed family that did not build
 the latest round. If merge needs another review, it uses the family that reviewed at close.
-New repos use Sol at high effort for Codex code reviews. Existing repos keep their review
-settings. With no Claude review entry, Forge uses `claude-opus-5-5` at high effort.
+New repos use Astra at high effort for Codex code reviews, including working-prototype reviews.
+With no Claude review entry, Forge uses `claude-sonnet-5-5` at high effort.
 Unset Codex model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
 uses its selected tool's design entry: `[models.design.codex]` on Codex and
 `[models.design.claude]` on Claude. Claude's default is
-`claude-sonnet-5-5` at xhigh effort. With `tools = "both"` and `workers = "split"`, the
+`claude-sonnet-5-5` at high effort. With `tools = "both"` and `workers = "split"`, the
 fallback applies only to Claude design rounds run through its kit. If the `claude` command
 is missing, or Claude fails before changing the checkout,
-Forge uses `[models.design.codex]` instead: `gpt-6.2-sol` at high effort by default. Forge prints
-and logs the fallback reason. If Claude changed the checkout before failing, Forge reports the
+Forge uses `[models.design.codex]` instead. The default is `gpt-6.3-astra` at medium effort.
+Forge prints and logs the fallback reason. If Claude changed the checkout before failing, Forge reports the
 failure without a Codex retry. When Claude Code coordinates without the SDK, design work runs as
 its native `frontend` subagent; a failed native round gets no automatic Codex retry.
 With one tool selected, Forge reports the failure without a Codex retry.
 Split routing also applies to User-facing story tasks in
 Forge's own repo. Other work keeps its usual worker and model settings. Set either design table's `model` and `effort` in `forge.toml`
 to change that choice.
+
+If you choose Claude for a frontend item with `--tool claude`, Forge uses the Claude build and
+fix settings for their respective rounds. Forge prints the source of the model.
 
 Forge names task conversations `Build · <story>/<task> · <task name>` and later turns
 `Fix · <story>/<task> · <task name>`. Quick fixes use `Lite · <fix name> · <why>` and cold reads
@@ -652,8 +661,14 @@ If that round fails or is interrupted, answer again with `--note`; the question 
 
 For a quick read-only question about this checkout, hand it to the session's `explorer`
 subagent role. It uses the explore entry in `forge.toml`; no separate Forge command is needed.
-To ask Codex itself (for example a stronger model), run `forge ask "<question>" [--model <model>]`.
-It runs one read-only turn in an agent place and prints the answer.
+To ask Codex, Claude or Gemini, run `forge ask "<question>" [--model <model>] [--effort <level>] [--new]`.
+Forge continues the last conversation in the same checkout and model family. Use `--new` to start a fresh conversation.
+Switch model families to start a fresh conversation in the selected family.
+Every ask runs one read-only turn in an agent place and prints the answer.
+Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` settings.
+The model and effort flags apply to one question.
+
+`forge init` installs the guidance for new repos. For an existing repo, run `forge sync` after the upgrade to refresh the guidance.
 
 New repos get explore on Claude with `claude-haiku-5-5` at high effort and on Codex with the
 initial lite settings. Upgrading and syncing an existing repo preserves its settings: without
@@ -936,7 +951,14 @@ Skip the day when nothing merged since the last release or the cut commit has no
 
 1. In a fix, set `__version__` in `src/forge/__init__.py` to the new version (without the `v`)
    and add `src/forge/release-notes/v<version>.md` for everything merged since the previous
-   release. Before each cut, run `uv run --frozen --python 3.11 python scripts/refresh_readme_results.py`
+   release. Run these commands from the Forge checkout.
+
+   ```sh
+   uv run --frozen --python 3.11 python scripts/refresh-release-pins.py
+   uv run --frozen forge sync
+   ```
+
+   Before each cut, run `uv run --frozen --python 3.11 python scripts/refresh_readme_results.py`
    from the Forge checkout. The script uses the signed-in GitHub CLI to refresh the README for
    the last nine complete UTC days. Review the results and include the README in the release fix.
    Merge it last: the cut commit is this fix's merge commit. A fix that must join the

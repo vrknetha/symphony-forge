@@ -45,10 +45,10 @@ def test_1_workers_codex_builds_user_facing_and_plain_tasks_on_codex(repo, monke
     assert calls(claude_log) == []
     # User-facing work on Codex uses the design model's codex entry (its default here).
     assert _sent(codex_log, "thread/start")[-1]["config"] == {
-        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.2-sol", "model_reasoning_effort": "high",
+        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.3-astra", "model_reasoning_effort": "medium",
         "agents.default_subagent_model": "gpt-6-luna",
         "agents.default_subagent_reasoning_effort": "max"}
-    assert ("Building BOARD/PAGE with Codex (gpt-6.2-sol, high) because workers = codex, "
+    assert ("Building BOARD/PAGE with Codex (gpt-6.3-astra, medium) because workers = codex, "
             "with the design model as it is user-facing") in page.stdout
 
     _help(repo, "codex")
@@ -70,9 +70,9 @@ def test_2_workers_split_builds_user_facing_on_claude_and_the_rest_on_codex(repo
     page = repo.forge("work", "BOARD/PAGE")
     assert page.returncode == 0, page.stdout + page.stderr
     [call] = calls(claude_log)
-    assert (call["options"]["model"], call["options"]["effort"]) == ("claude-sonnet-5-5", "xhigh")
+    assert (call["options"]["model"], call["options"]["effort"]) == ("claude-sonnet-5-5", "high")
     assert _sent(codex_log, "turn/start") == []
-    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, xhigh) because it is user-facing "
+    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, high) because it is user-facing "
             "(workers = split)") in page.stdout
 
     _help(repo, "split")
@@ -92,8 +92,8 @@ def test_3_workers_claude_builds_user_facing_and_plain_tasks_on_claude(repo, mon
     _workers(repo, folder, "claude", CLAUDE_BUILD)
     page = repo.forge("work", "BOARD/PAGE")
     assert page.returncode == 0, page.stdout + page.stderr
-    assert (calls(claude_log)[-1]["options"]["model"], calls(claude_log)[-1]["options"]["effort"]) == ("claude-sonnet-5-5", "xhigh")
-    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, xhigh) because workers = claude, "
+    assert (calls(claude_log)[-1]["options"]["model"], calls(claude_log)[-1]["options"]["effort"]) == ("claude-sonnet-5-5", "high")
+    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, high) because workers = claude, "
             "with the design model as it is user-facing") in page.stdout
 
     _help(repo, "claude", CLAUDE_BUILD)
@@ -218,8 +218,8 @@ def test_7_the_launch_line_names_the_default_models_a_worker_runs_with(repo, mon
     again = repo.forge("work", "BOARD/HELP")
     assert again.returncode == 0, again.stdout + again.stderr
     assert _sent(codex_log, "thread/start")[-1]["config"] == {
-        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.2-sol", "model_reasoning_effort": "low"}
-    assert ("Building BOARD/HELP with Codex (gpt-6.2-sol, low) because workers = codex"
+        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.3-astra", "model_reasoning_effort": "medium"}
+    assert ("Building BOARD/HELP with Codex (gpt-6.3-astra, medium) because workers = codex"
             in again.stdout)
 
 

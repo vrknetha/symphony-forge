@@ -35,7 +35,7 @@ def test_3_user_facing_task_uses_design_claude_with_split_workers(repo, monkeypa
     result = repo.forge("work", "BOARD/PAGE")
     assert result.returncode == 0, result.stdout + result.stderr
     [call] = calls(claude_log)
-    assert (call["options"]["model"], call["options"]["effort"]) == ("claude-sonnet-5-5", "xhigh")
+    assert (call["options"]["model"], call["options"]["effort"]) == ("claude-sonnet-5-5", "high")
     assert call["cwd"] == str(folder)
     assert "| PAGE | The page |" in call["brief"]
     assert _sent(codex_log, "turn/start") == []
@@ -122,6 +122,7 @@ def test_3_user_facing_task_uses_design_claude_with_split_workers(repo, monkeypa
 def test_4_missing_or_cleanly_failed_claude_falls_back_to_sol(repo, monkeypatch,
                                                                             sdk_data):
     # A two-tool fallback needs both kits, so run without a coordinating session.
+    repo.enable_claude_sdk()
     monkeypatch.delenv("CODEX_THREAD_ID")
     folder, codex_log = _codex_repo(repo, monkeypatch, sdk_data, client=True)
     claude_log = install_claude(repo)
@@ -164,7 +165,7 @@ def test_4_missing_or_cleanly_failed_claude_falls_back_to_sol(repo, monkeypatch,
     assert missing.returncode == 0, missing.stdout + missing.stderr
     assert "fell back to Codex" in missing.stdout and "exit code 3" in missing.stdout
     assert _sent(codex_log, "thread/start")[-1]["config"] == {
-        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.2-sol", "model_reasoning_effort": "high"}
+        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.3-astra", "model_reasoning_effort": "medium"}
     install_claude(repo)
     assert len(calls(claude_log)) == 2
     # The round started on Claude after a round that ended on Codex, so its fallback starts a new

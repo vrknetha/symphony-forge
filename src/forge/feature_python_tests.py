@@ -8,7 +8,7 @@ from pathlib import Path
 from pprint import pformat
 from typing import Any
 
-from forge.feature_api import MARKER, _replace, _sample_values, _snake
+from .feature_api import MARKER, _replace, _sample_values, _snake
 
 
 def _camel(value: str) -> str:
@@ -46,7 +46,7 @@ def _mcp_case_source(
     fields: list[dict[str, Any]], one: str, plural: str, kinds: dict[str, Any],
     linked_fields: dict[str, tuple[dict[str, Any], ...]],
 ) -> str:
-    from forge.feature_python import _python_rename
+    from .feature_python import _python_rename
 
     template = (Path(__file__).parent / "templates/starter-python/apps/api/tests/test_projects.py").read_text(
         encoding="utf-8"

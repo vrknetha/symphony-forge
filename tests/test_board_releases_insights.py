@@ -42,8 +42,10 @@ def opened(browser, scheme, page_name):
 """
 
 RELEASES_AND_INSIGHTS = PRELUDE + r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = opened(browser, 'light', 'releases')
         upcoming = page.get_by_role('region', name='Next release')
@@ -89,9 +91,11 @@ with sync_playwright() as p:
 """
 
 WORDS_KEYS_AND_CONTRAST = PRELUDE + r"""
+import os
 from axe_playwright_python.sync_playwright import Axe
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         for scheme in ('light', 'dark'):
             for name in ('releases', 'insights'):

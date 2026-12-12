@@ -13,6 +13,7 @@ import pytest
 from conftest import _install, machine_cores
 
 from test_doctor_fix_files import _land, _set
+from test_host_access import without_host_access
 from test_setup import _autoreview, _fresh_client, _stub_forge, _version
 from test_setup import doctor_sdks, sdk_data  # noqa: F401
 from test_runs_wait_for_machine_load import runner_process_list
@@ -82,7 +83,7 @@ def test_5_doctor_says_which_forge_version_it_compares_with(repo, gh, tmp_path, 
     if case == "all is well":
         assert done.returncode == 0, done.stdout + done.stderr
         # The Claude-only verdict includes comparison and machine details without Codex speed.
-        assert done.stdout == (f"Everything checks out for Forge {installed}.\n"
+        assert without_host_access(done.stdout) == (f"Everything checks out for Forge {installed}.\n"
                                + _compared(installed, installed)
                                + "This machine: 6 cores, so 3 agents at once and 3 test processes shared by all runs.\n"
                                + "Memory: 8.0 GB free, floor 1.6 GB.\n"

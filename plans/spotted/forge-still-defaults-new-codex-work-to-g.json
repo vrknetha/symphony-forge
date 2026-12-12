@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_codex_review_defaults.py\tNot done: move this repo's forge.toml review.codex and grill.codex to gpt-6.3-astra high\tforge-still-defaults-new-codex-work-to-g",
+      "kind": "bug",
+      "path": "tests/test_codex_review_defaults.py",
+      "line": 25,
+      "text": "Not done: move this repo's forge.toml review.codex and grill.codex to gpt-6.3-astra high",
+      "from": "blocking",
+      "item": "forge-still-defaults-new-codex-work-to-g",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/state/settings.py\tCodex review-kind roles fall back to medium effort when models.review is omitted",
+      "kind": "edge",
+      "path": "src/forge/state/settings.py",
+      "line": 99,
+      "text": "Codex review-kind roles fall back to medium effort when models.review is omitted",
+      "from": "review",
+      "item": "forge-still-defaults-new-codex-work-to-g",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_design_docs.py\ttest_design_docs.py fails against stale docs/guide.md and asserts high instead of medium",
+      "kind": "edge",
+      "path": "tests/test_design_docs.py",
+      "line": 34,
+      "text": "test_design_docs.py fails against stale docs/guide.md and asserts high instead of medium",
+      "from": "review",
+      "item": "forge-still-defaults-new-codex-work-to-g",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "base": "702c65916cf32a1f45e7248efffbf58a38b7fe58",
+  "branch": "fix/a-fix-can-lose-hand-written-commits-befo",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25934-e73f-77a0-a1d7-55ab1dff3379",
+    "head": null,
+    "start": "a64cf53f0988bf3cbe36c4ffa659f880167c9e3a"
+  },
+  "done_when": "Reproduce the two unpushed docs commits in a command test and verify that handback names the open round, land preserves both commits or stops and names them, and Forge suggests dropping the fix only after verifying its changes reached the default branch.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "replay_lease() in src/forge/close_remote.py",
+      "file": "src/forge/close_remote.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 29,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Replay lease blocks normal unpushed stacked fixes and breaks land queue",
+      "work": 2
+    },
+    {
+      "area": "handback() in src/forge/native.py",
+      "file": "src/forge/native.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 415,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Stale handback refusal drops replaced-round message and lane cleanup",
+      "work": 1
+    },
+    {
+      "area": "require_fix_changes() in src/forge/task.py",
+      "file": "src/forge/task.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 923,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Unverified empty-fix refusal omits no-change-left message and breaks test",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ede3810035a228126b3a44b3e595a1cc342685290cf820882509d971ffa82889",
+    "changed": "d709c6a34cd5a6dd8f5370b84bc49ec624e4264738e0df6c737306a56ceb4e72",
+    "commit": "c7de59df62625493ee822f4e4c948f8fcc8331a9",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "470fe715-4e9e-4eb7-8c5b-98bb3c8669cc",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 5,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/close_remote.py",
+    "src/forge/native.py",
+    "src/forge/task.py",
+    "tests/test_close_replays_followup_after_squash_merge.py",
+    "tests/test_close_reviews_only_product_changes.py",
+    "tests/test_handback_message_retry.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T05:07:40.244711+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T05:09:15.067713+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T05:44:48.354977+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T06:23:03.789656+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T07:24:27.060951+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T08:18:23.565699+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T08:26:21.904019+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T09:27:43.838466+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T09:36:50.363891+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T10:08:50.743823+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T10:15:30.967150+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "5d7e873c-88cf-47f3-a5ee-727b03a6f477",
+    "head": "1759e8a8e1b2762b46500421ad2f0dfb30826faa",
+    "keys": {},
+    "round": 4
+  },
+  "touch_tracking": true,
+  "why": "A fix can lose hand-written commits before its first push, and close can suggest dropping it without proving the changes reached the default branch.",
+  "worker": "codex"
+}

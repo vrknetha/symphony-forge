@@ -13,7 +13,6 @@ STORY = "FORGE-PLANQUEUE-1"
 # A writer's question parks only its own story until the owner answers.
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -83,15 +82,12 @@ def test_3_runner_sends_a_plan_to_approval_at_its_read_limit(
     assert _reader_count(bin_dir, second_folder) == 1
 
     notices = _notices(notice_log)
-    if os.name == "nt":
-        assert notices == []
-    else:
-        first_notices = [" ".join(args) for args in notices if "The first plan needs an outcome" in " ".join(args)]
-        ready_notices = [" ".join(args) for args in notices if "The second plan can be approved" in " ".join(args)]
-        assert len(first_notices) == 1, notices
-        assert "ready" in first_notices[0].lower()
-        assert len(ready_notices) == 1, notices
-        assert "ready" in ready_notices[0].lower()
+    first_notices = [" ".join(args) for args in notices if "The first plan needs an outcome" in " ".join(args)]
+    ready_notices = [" ".join(args) for args in notices if "The second plan can be approved" in " ".join(args)]
+    assert len(first_notices) == 1, notices
+    assert "ready" in first_notices[0].lower()
+    assert len(ready_notices) == 1, notices
+    assert "ready" in ready_notices[0].lower()
 
     # A new runner process leaves both completed reads alone while approval waits.
     before = _runner_pids(tmp_path)
@@ -125,11 +121,10 @@ def test_3_runner_sends_a_plan_to_approval_at_its_read_limit(
     asked_plan = asked_plan_path.read_text("utf-8")
     assert "### Question for the owner" in asked_plan
     assert _reader_count(bin_dir, asked_folder) == 0
-    if os.name != "nt":
-        asked_notices = [" ".join(args) for args in _notices(notice_log)
-                         if "The writer needs one owner answer" in " ".join(args)]
-        assert len(asked_notices) == 1, _notices(notice_log)
-        assert "Which measure should the plan use?" in asked_notices[0]
+    asked_notices = [" ".join(args) for args in _notices(notice_log)
+                     if "The writer needs one owner answer" in " ".join(args)]
+    assert len(asked_notices) == 1, _notices(notice_log)
+    assert "Which measure should the plan use?" in asked_notices[0]
 
     monkeypatch.setenv("FORGE_NO_RUNNER", "1")
     asked_plan_path.write_text(

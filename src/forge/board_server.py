@@ -252,8 +252,8 @@ class Snapshots:
                 if not self.viewers:
                     continue
             # Not repo.run: its command cache belongs to the rebuild running now.
-            subprocess.run(["git", "fetch", "-q", "--prune", "--tags", "origin"], cwd=self.top,
-                           stdin=subprocess.DEVNULL, capture_output=True)
+            repo.fetch_tags(cwd=self.top, prune=True, execute=lambda *args, **kw: subprocess.run(
+                args, stdin=subprocess.DEVNULL, capture_output=True, text=True, **kw))
             with self.done:
                 if self.viewers:  # a fetch already in progress can finish after the last page closes
                     self.forced = True

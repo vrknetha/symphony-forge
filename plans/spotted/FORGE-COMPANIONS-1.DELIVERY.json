@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_design_skills.py\tGate: tests/test_design_skills.py::test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor runs sync without SDK stubs",
+      "kind": "edge",
+      "path": "tests/test_design_skills.py",
+      "line": 174,
+      "text": "Gate: tests/test_design_skills.py::test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor runs sync without SDK stubs",
+      "from": "review",
+      "item": "FORGE-COMPANIONS-1/DELIVERY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_design_skills.py\tUV_NO_INDEX is ignored by uv, so installed-wheel tests still query PyPI",
+      "kind": "edge",
+      "path": "tests/test_design_skills.py",
+      "line": 138,
+      "text": "UV_NO_INDEX is ignored by uv, so installed-wheel tests still query PyPI",
+      "from": "review",
+      "item": "FORGE-COMPANIONS-1/DELIVERY",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -20,6 +20,7 @@ import time
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -46,12 +47,12 @@ class Address(str):
 
 
 @contextmanager
-def live(repo, **env):
+def live(repo, command=None, **env):
     """Run `forge board` until the test ends, and give its page address. A request waits for its
     rebuild unless the test sets a shorter wait, so every answer is fresh on a slow test machine."""
-    process = subprocess.Popen([sys.executable, str(repo.bin / "forge"), "board"], cwd=repo.path,
-                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                               text=True, encoding="utf-8",
+    process = subprocess.Popen([sys.executable, str(command or repo.bin / "forge"), "board"],
+                               cwd=repo.path, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, text=True, encoding="utf-8",
                                env={**os.environ, "FORGE_BOARD_REBUILD_WAIT": "120", **env})
     lines: queue.Queue[str | None] = queue.Queue()
     threading.Thread(target=lambda: [*map(lines.put, process.stdout), lines.put(None)], daemon=True).start()
@@ -125,6 +126,15 @@ def clone(repo, tmp_path):
     return teammate
 
 
+def capture_board(repo, path):
+    full_path = path / "full-board.json"
+    full = repo.forge("board", "--out", str(full_path))
+    assert full.returncode == 0, full.stdout + full.stderr
+    trimmed = repo.forge("board", "--json")
+    assert trimmed.returncode == 0, trimmed.stdout + trimmed.stderr
+    return json.loads(full_path.read_text("utf-8")), json.loads(trimmed.stdout)
+
+
 def pushed(teammate, message, files):
     """A teammate's change, landed on the default branch the way a merged pull request lands."""
     for rel, text in files.items():
@@ -132,6 +142,146 @@ def pushed(teammate, message, files):
     teammate.git("add", "-A")
     teammate.git("commit", "-qm", message)
     teammate.git("push", "-q", "origin", "HEAD:main")
+
+
+def _dated_git(repo, monkeypatch, at, *args):
+    stamp = at.astimezone(timezone.utc).isoformat()
+    with monkeypatch.context() as dated:
+        dated.setenv("GIT_AUTHOR_DATE", stamp)
+        dated.setenv("GIT_COMMITTER_DATE", stamp)
+        return repo.git(*args)
+
+
+def released_story_and_fix(repo, monkeypatch, key="SHOP", tag="v8.7.6"):
+    """Build released board facts with real squash commits and the story-completion trailer."""
+    repo.git("config", "core.hooksPath", (repo.path.parent / "no-hooks").as_posix())
+    now = datetime.fromisoformat(os.environ["FORGE_NOW"].replace("Z", "+00:00"))
+    now = now.replace(tzinfo=now.tzinfo or timezone.utc)
+    plan_at, tag_at = now - timedelta(days=3), now - timedelta(minutes=30)
+    title = "Shoppers can save a basket" if key == "SHOP" else "Readers can keep an archive"
+    doc = DOC.replace("Shoppers can save a basket", title)
+    repo.git("switch", "-q", "main")
+    plan_path = repo.path / f"plans/{key}.md"
+    plan_path.parent.mkdir(parents=True, exist_ok=True)
+    plan_path.write_bytes(doc.encode("utf-8"))
+    repo.write(f".factory/stories/{key}/story.json", json.dumps({
+        "doc": f"plans/{key}.md", "title": title, "status": "approved"}))
+    repo.git("add", "-A")
+    _dated_git(repo, monkeypatch, plan_at, "commit", "-q", "-m", f"Approve {key}")
+
+    task_seconds = {"SAVE": 900, "SHOW": 1200, "SHARE": 1800}
+    for offset, (tid, seconds) in enumerate(task_seconds.items(), start=1):
+        branch = f"task/{key}-{tid}"
+        repo.git("switch", "-q", "-c", branch, "main")
+        merged_at = now - timedelta(minutes=60 - offset * 5)
+        started_at = merged_at - timedelta(seconds=seconds)
+        repo.write(f".factory/stories/{key}/tasks/{tid}.json", json.dumps({
+            "kind": "task", "branch": branch, "status": "merged", "round": 1,
+            "steps": [{"step": "start", "at": started_at.isoformat()}]}))
+        repo.write(f"src/{key.lower()}-{tid.lower()}.py", f"# {tid}\n")
+        repo.git("add", "-A")
+        _dated_git(repo, monkeypatch, merged_at - timedelta(seconds=1),
+                   "commit", "-q", "-m", f"Finish {key} {tid}")
+        repo.git("switch", "-q", "main")
+        repo.git("merge", "-q", "--squash", branch)
+        message = f"Merge {branch}"
+        if tid == "SHARE":
+            message += (f"\n\nForge-story-done: "
+                        + json.dumps({"key": key, "outcome": title + " for later."}))
+        _dated_git(repo, monkeypatch, merged_at, "commit", "-q", "-m", message)
+        repo.git("branch", "-q", "-D", branch)
+
+    branch = "fix/release-history"
+    repo.git("switch", "-q", "-c", branch, "main")
+    fix_at = now - timedelta(minutes=40)
+    repo.write(".factory/fixes/release-history.json", json.dumps({
+        "kind": "fix", "branch": branch, "status": "merged",
+        "why": "Keep release history available", "done_when": "The board keeps the saved history",
+        "review": {"id": "saved-review", "status": "blocked", "findings": [
+            {"priority": "P2", "title": "Keep the release history visible", "file": "history.py"}]},
+        "steps": [{"step": "start", "at": (fix_at - timedelta(minutes=45)).isoformat()}]}))
+    repo.write("src/release_history.py", "# Release history fixture\n")
+    repo.git("add", "-A")
+    _dated_git(repo, monkeypatch, fix_at - timedelta(seconds=1), "commit", "-q", "-m", "Save the fix")
+    repo.git("switch", "-q", "main")
+    repo.git("merge", "-q", "--squash", branch)
+    _dated_git(repo, monkeypatch, fix_at, "commit", "-q", "-m", "Merge saved history fix")
+    repo.git("branch", "-q", "-D", branch)
+    _dated_git(repo, monkeypatch, tag_at, "tag", "-a", tag, "-m", tag)
+    repo.git("push", "-q", "origin", "main", "--tags")
+    return doc, tag
+
+
+def board_facts(data, key):
+    rows = {row["id"]: row for parent in data["items"] for row in (parent, *parent.get("children", []))}
+    ids = [key, *(f"{key}/{tid}" for tid in ("SAVE", "SHOW", "SHARE")), "release-history"]
+    chosen = {}
+    for item in ids:
+        row = rows.get(item)
+        if row is not None:
+            chosen[item] = {name: row.get(name) for name in
+                            ("kind", "title", "stage", "status", "outcome", "released_in",
+                             "plan_to_release_seconds", "merged_at", "total_seconds")}
+            if item == "release-history":
+                chosen[item]["findings"] = row.get("findings")
+    return {"rows": chosen, "releases": data.get("releases"),
+            "daily_start_to_merge": data.get("daily_start_to_merge")}
+
+
+def assert_released_history(data, key, tag):
+    facts = board_facts(data, key)
+    story = facts["rows"][key]
+    assert story["stage"] == "done"
+    assert story["outcome"] == story["title"] + " for later."
+    assert story["released_in"] == tag
+    assert story["plan_to_release_seconds"] == 257400
+    assert facts["daily_start_to_merge"]["median_seconds"] == 1500
+    assert set(facts["rows"]) == {
+        key, f"{key}/SAVE", f"{key}/SHOW", f"{key}/SHARE", "release-history"}
+    assert facts["rows"]["release-history"]["findings"]["titles"] == [
+        "Keep the release history visible"]
+    assert facts["rows"]["release-history"]["total_seconds"] == 2700
+    assert set(next(row for row in facts["releases"] if row["tag"] == tag)["items"]) == {
+        key, f"{key}/SAVE", f"{key}/SHOW", f"{key}/SHARE", "release-history"}
+    return facts
+
+
+def assert_released_http(url, key, tag, approved_plan):
+    facts = assert_released_history(snapshot(url), key, tag)
+    expected = {key, *(f"{key}/{tid}" for tid in ("SAVE", "SHOW", "SHARE")), "release-history"}
+    status, _, body = get(url, "/board.json?page=releases")
+    assert status == 200
+    releases = json.loads(body)["releases"]
+    assert set(next(row for row in releases if row["tag"] == tag)["items"]) == expected
+    status, _, body = get(url, "/board.json?page=item&id=release-history")
+    assert status == 200
+    assert json.loads(body)["item"]["findings"]["titles"] == ["Keep the release history visible"]
+    status, _, plan = get(url, f"/plan/{key}")
+    assert status == 200 and plan == approved_plan
+    return facts
+
+
+def test_91_released_plan_and_history_survive_a_fresh_offline_clone(
+        client, gh, tmp_path, monkeypatch):
+    monkeypatch.setenv("FORGE_NOW", "2026-11-20T12:00:00+00:00")
+    doc, tag = released_story_and_fix(client, monkeypatch)
+    approved_plan = subprocess.check_output(
+        ["git", "show", f"{tag}:plans/SHOP.md"], cwd=client.path)
+    assert approved_plan.decode("utf-8") == doc
+
+    baseline_full, baseline_trimmed = capture_board(client, tmp_path)
+    baseline = assert_released_history(baseline_full, "SHOP", tag)
+    assert assert_released_history(baseline_trimmed, "SHOP", tag) == baseline
+
+    fresh = clone(client, tmp_path)
+    assert not (fresh.path / ".git/forge").exists()
+    gh.respond(exit=1)
+    offline_full, offline_trimmed = capture_board(fresh, tmp_path / "offline")
+    assert assert_released_history(offline_full, "SHOP", tag) == baseline
+    assert assert_released_history(offline_trimmed, "SHOP", tag) == baseline
+
+    with live(fresh) as url:
+        assert assert_released_http(url, "SHOP", tag, approved_plan) == baseline
 
 
 def test_1_the_board_answers_only_on_this_computer_and_only_with_its_token(client, tmp_path):
@@ -166,7 +316,8 @@ def test_1_the_board_answers_only_on_this_computer_and_only_with_its_token(clien
 def test_2_the_board_rebuilds_only_what_changed(client, tmp_path):
     teammate = clone(client, tmp_path)
     alpha, _ = fix(client, "alpha"), fix(client, "beta")
-    with live(client) as url:
+    # After the nightly cutoff the board also reads the nightly run from GitHub.
+    with live(client, FORGE_NOW="2026-12-11T04:00:00+00:00") as url:
         first = snapshot(url)
         assert {"alpha", "beta"} <= set(first["snapshot"]["rows_rebuilt"])
         # Nothing changed: the same snapshot, with no rebuild.

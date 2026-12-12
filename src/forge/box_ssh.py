@@ -19,6 +19,52 @@ NAME = re.compile(r"[A-Za-z0-9_.@:%\[\]-]+")
 PATH = 'PATH="$HOME/.local/bin:$PATH"; '
 KIT = f'"${{XDG_DATA_HOME:-$HOME/.local/share}}/forge/codex-sdk/openai-codex-{codex.SDK_PIN}"'
 CONFIG = '"${CODEX_HOME:-$HOME/.codex}/config.toml"'
+SETUP_REVIEW_AND_TRUST = """
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+clone, pin = sys.argv[1:]
+skill = Path.home() / ".codex/skills/autoreview"
+helper = skill / "scripts/autoreview"
+stamp = skill / ".upstream-sha"
+if not (helper.is_file() and os.access(helper, os.X_OK) and stamp.is_file()
+        and stamp.read_text(encoding="utf-8").strip() == pin):
+    helper.parent.mkdir(parents=True, exist_ok=True)
+    url = f"https://raw.githubusercontent.com/openclaw/agent-skills/{pin}/skills/autoreview/scripts/autoreview"
+    with TemporaryDirectory(dir=skill) as staging:
+        download = Path(staging) / "autoreview"
+        with download.open("wb") as out:
+            result = subprocess.run(["curl", "-fsSL", "--max-time", "60", url], stdout=out)
+        if result.returncode or not download.stat().st_size:
+            sys.exit("Could not download the pinned Autoreview helper.")
+        download.chmod(0o755)
+        downloaded_pin = Path(staging) / stamp.name
+        downloaded_pin.write_text(pin + "\\n", encoding="utf-8")
+        download.replace(helper)
+        downloaded_pin.replace(stamp)
+
+config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home()) / ".claude.json"
+config = config.resolve()
+try:
+    settings = json.loads(config.read_text(encoding="utf-8"))
+except FileNotFoundError:
+    settings = {}
+except (UnicodeError, ValueError):
+    sys.exit(f"Claude Code settings in {config} are not valid JSON. Repair the file and run setup again.")
+project = settings.setdefault("projects", {}).setdefault(str(Path(clone).resolve()), {})
+if project.get("hasTrustDialogAccepted") is not True:
+    project["hasTrustDialogAccepted"] = True
+    config.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=config.parent) as staging:
+        pending = Path(staging) / config.name
+        pending.touch(mode=0o600)
+        pending.write_text(json.dumps(settings, indent=2) + "\\n", encoding="utf-8")
+        pending.replace(config)
+"""
 PROBE_TOOLS = """
 from pathlib import Path
 import subprocess
@@ -109,6 +155,8 @@ def _refuse(problem: str, next_step: str) -> NoReturn:
 
 
 def setup(top: Path, args: Any) -> int:
+    from forge import review
+
     cfg = repo.config(top)
     saved = box.record(top) or {}
     host = args.host or saved.get("host")
@@ -184,6 +232,10 @@ echo "CONFIG $(echo {CONFIG})"; cat {CONFIG} 2>/dev/null; true''')
                '&& git -C "$C" config core.hooksPath "$C/.git/hooks"', "Making Forge's folder", hook if make else None)
     if done.returncode:
         _refuse(f"Forge could not make its folder on {host}: {_last(done.stderr)}.", again)
+    setup_args = shlex.join([SETUP_REVIEW_AND_TRUST, clone, review.AUTOREVIEW_PIN])
+    done = remote(f"python3 -I -c {setup_args}", "Finishing box setup")
+    if done.returncode:
+        _refuse(f"Forge could not finish setup on {host}. {_last(done.stderr)}", again)
     try:
         trusted = tomllib.loads(config).get("projects", {}).get(clone, {}).get("trust_level") == "trusted"
     except tomllib.TOMLDecodeError:

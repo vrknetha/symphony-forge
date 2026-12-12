@@ -9,6 +9,9 @@ from claude_agent_sdk import (
     query,
 )
 
+MESSAGE_BUFFER_MIB = 16
+MESSAGE_BUFFER_BYTES = MESSAGE_BUFFER_MIB * 1024 * 1024
+
 
 def emit(event):
     if event.get("type") == "result":
@@ -35,7 +38,7 @@ async def turn(request):
         cwd=request["cwd"], model=request["model"], effort=request["effort"],
         permission_mode=request["permission_mode"], resume=request.get("resume"),
         session_id=request.get("session_id"), add_dirs=request["add_dirs"],
-        env={"FORGE_WORKER": "1"},
+        env={"FORGE_WORKER": "1"}, max_buffer_size=MESSAGE_BUFFER_BYTES,
         system_prompt={"type": "preset", "preset": "claude_code"},
         setting_sources=[] if read_only else ["user", "project", "local"],
         disallowed_tools=["Bash", "Edit", "Write", "NotebookEdit"] if read_only else [],
@@ -58,6 +61,10 @@ if __name__ == "__main__":
     try:
         status = asyncio.run(turn(json.load(sys.stdin)))
     except Exception as error:
+        # The pinned SDK puts its overflow diagnostic in the decode error's line field.
+        if getattr(error, "line", None) == (
+                f"JSON message exceeded maximum buffer size of {MESSAGE_BUFFER_BYTES} bytes"):
+            emit({"type": "buffer_limit", "mib": MESSAGE_BUFFER_MIB})
         # ResultError retains CLI diagnostics, including a missing resume session.
         if isinstance(getattr(error, "data", None), dict):
             emit({"type": "result", **error.data})

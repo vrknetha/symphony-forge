@@ -24,6 +24,8 @@ REFUSALS = {
                   "run it again without skipping the hooks, and fix what they report"),
     "merge": ('Forge blocks "{found}" because only a human merges a pull request.',
               "forge close <item>, then ask the human to merge"),
+    "approval": ("Only a person can approve, in their own terminal. Nothing changed.",
+                 "show the plan and ask the owner to approve it in their terminal"),
 }
 
 OPERATORS = set(";&|()<>")
@@ -156,6 +158,8 @@ def _rule(program: str, args: list[str], alone: bool = False) -> str | None:
         return "destructive"
     if program == "gh" and any(args[i:i + 2] == ["pr", "merge"] for i in range(len(args))):
         return "merge"
+    if program in {"forge", "forge.exe"} and args[:2] == ["story", "approve"]:
+        return "approval"
     return None
 
 

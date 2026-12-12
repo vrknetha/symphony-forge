@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-import conftest
 from test_close import GREEN, env  # noqa: F401
 from test_setup import _fresh_client
 from test_story import prototype_design, worktree
@@ -25,7 +24,7 @@ def test_1_prototype_allowance_covers_size_and_interfaces_without_diff_check(env
               + '\nrepo = "client"\nstage = "prototype"\n')
     client, made = _fresh_client(repo, env.gh, tmp_path)
     assert made.returncode == 0, made.stderr
-    repo = env.repo = conftest.Repo(client, repo.bin)
+    repo = env.repo = repo.at(client)
     repo.git("switch", "-q", "-c", "fix/refresh-client")
     repo.write(".factory/fixes/refresh-client.json", json.dumps({
         "kind": "fix", "status": "working", "branch": "fix/refresh-client",

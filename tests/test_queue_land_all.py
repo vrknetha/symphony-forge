@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import GH_STUB, ROOT, _install, machine_cores, patient
+from conftest import GH_STUB, ROOT, _install, idle_land_children, machine_cores
 from test_close import CLEAN, GREEN, blocked, env, finding, run  # noqa: F401
 from test_conflicting_pull_requests_stop_check_waits import _publish_default
 from test_setup import _fresh_client
@@ -25,7 +25,7 @@ from test_story import worktree
 # GitHub would, and every other call answered by the stub's queued responses.
 GH = '''#!PYTHON
 import json, pathlib, subprocess, sys, tempfile, time, zlib
-from json_log import append_json
+from json_log import append_json, write_snapshot
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
 remote = REMOTE
@@ -69,7 +69,7 @@ def pr(key):
 
 def save(found, **change):
     found = {**found, **change}
-    (here / ("pr-%d.json" % found["number"])).write_text(json.dumps(found))
+    write_snapshot(here / ("pr-%d.json" % found["number"]), json.dumps(found))
 
 
 def checks_file(key):
@@ -225,10 +225,7 @@ SHARED = "".join(f"line {n}\n" for n in range(1, 8))
 @pytest.fixture(params=["new"])
 def client(env):
     repo = env.repo
-    # Land's direct Python children bypass the command shim's idle-machine override.
-    patient(lambda: (repo.bin / "sitecustomize.py").write_text(
-        "import os\nif hasattr(os, 'getloadavg'):\n"
-        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8"))
+    idle_land_children(repo)
     config = (repo.path / "forge.toml").read_text("utf-8") + 'merge = "agent"\n'
     path, made = _fresh_client(repo, env.gh, env.tmp)
     assert made.returncode == 0, made.stderr
@@ -435,7 +432,8 @@ def test_1_one_run_starts_changes_oldest_first_and_merges_each(client, monkeypat
     assert env.repo.git("rev-parse", "HEAD", cwd=started) == untouched, out + err + refused
     assert len(env.gh_calls("pr", "merge")) == 3, out + err + refused
     assert not cherry.exists(), out + err + refused
-    assert re.fullmatch(r"Merged \(3\): .+ · Ready to merge \(0\): none · Needs you \(0\): none", lines[-1]), out + err + refused
+    assert re.fullmatch(r"Merged \(3\): .+ · Ready to merge \(0\): none · Needs you \(0\): none"
+                        r" · Left out \(3\): busy, draft, gone", lines[-1]), out + err + refused
     # The close waiting for CI was killed: the next run takes its change again.
     (env.repo.bin / "checks-fix-busy.txt").unlink()
     again = _all(env)
@@ -519,10 +517,11 @@ def test_3_a_failed_check_naming_none_of_the_files_runs_again_once(client, monke
     assert "flaky merged." in lines, done.stdout
     assert not env.gh_calls("pr", "merge", _number("fix/broken"))
     summary = next(n for n, line in enumerate(lines) if line.startswith("Merged ("))
-    # Previously the batch stopped before work. It now spends its one repair round,
-    # then gives work as the next step if CI still fails.
-    assert lines[summary:] == ["Merged (1): flaky · Ready to merge (0): none · Needs you (1): broken",
-                               "- broken: Checks failed on the pull request: tests.", "  Next: forge work broken"], done.stdout
+    # A second runner interruption leaves the item waiting for fresh checks.
+    assert "Fix round " not in done.stdout
+    assert lines[summary:] == ["Merged (1): flaky · Ready to merge (0): none · Needs you (0): none · Waiting (1): broken",
+                               "- broken: Evidence is pending: fresh GitHub checks for this revision are missing.",
+                               "  Next: forge land broken"], done.stdout
 
 
 def test_4_a_change_that_needs_you_stops_alone(client, monkeypatch):
@@ -697,3 +696,46 @@ def test_7_batches_leave_merged_worktrees_with_local_files_alone(client, monkeyp
         assert "Starting kept." not in done.stdout.splitlines(), done.stdout
         assert "Merged (0): none" in done.stdout, done.stdout
     assert note.read_text(encoding="utf-8") == "Keep my work\n"
+
+
+@pytest.mark.parametrize("merger", ["agent", "human"])
+def test_8_ready_changes_keep_their_place_in_land_all(client, monkeypatch, merger):
+    env = client
+    machine_cores(env.repo, 2)
+    if merger == "human":
+        _settings(env, merge="human")
+    _fix(env, monkeypatch, "older", 1, {"older.py": "value = 1\n"})
+    for day, slug in enumerate(("first", "second"), 2):
+        _fix(env, monkeypatch, slug, day, {f"{slug}.py": "value = 1\n"})
+        closed = env.close(slug)
+        assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
+
+    done = _all(env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    if merger == "agent":
+        assert (lines.index("first merged.") < lines.index("second merged.")
+                < lines.index("Starting older.") < lines.index("older merged.")), done.stdout
+    else:
+        assert [line for line in lines if line.startswith("Starting ")] == [
+            "Starting older.", "Starting first.", "Starting second."], done.stdout
+        assert "Ready to merge (3)" in done.stdout, done.stdout
+
+
+def test_9_ready_stacked_fix_does_not_hold_its_unready_base(client, monkeypatch):
+    env = client
+    base = _fix(env, monkeypatch, "base", 1, {"base.py": "value = 1\n"})
+    main = env.repo.path
+    try:
+        env.repo.path = base
+        _fix(env, monkeypatch, "child", 2, {"child.py": "value = 2\n"}, parent="fix/base")
+    finally:
+        env.repo.path = main
+    closed = env.close("child")
+    assert closed.returncode == 0 and "Ready: child " in closed.stdout, closed.stdout + closed.stderr
+
+    done = env.repo.forge("land", "--all", timeout=90)
+    assert done.returncode == 0, done.stdout + done.stderr
+    lines = done.stdout.splitlines()
+    assert (lines.index("Starting base.") < lines.index("base merged.")
+            < lines.index("Starting child.") < lines.index("child merged.")), done.stdout
