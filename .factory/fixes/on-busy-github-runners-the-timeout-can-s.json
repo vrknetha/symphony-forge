@@ -1,6 +1,13 @@
 {
   "base": "ffd0c4153bae5826cfa9067ab08852218ef39b3d",
   "branch": "fix/on-busy-github-runners-the-timeout-can-s",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a268fd-07e7-7072-b692-ade7dba136f2",
+    "head": null,
+    "start": "a99e92af6188bfe5ff8cc8677a78a4b9ac8e1dad"
+  },
   "done_when": "The release replay passes on a busy GitHub runner with a four-minute timeout for this call alone and still requires Forge to exit successfully and select between 1 and 70 test files.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
