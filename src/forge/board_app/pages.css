@@ -66,7 +66,7 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
   }
 
   .panel h2 { margin: 0; font-size: var(--size-region); line-height: 24px; font-weight: 600; }
-  .panel .sub, .panel thead th, .legend { font-size: var(--size-label); color: var(--ink-2); font-weight: 400; }
+  .panel .sub, .legend { font-size: var(--size-label); color: var(--ink-2); font-weight: 400; }
   .panel p { margin: 0; color: var(--ink-2); }
   .fill { flex: 1; min-height: 0; overflow: auto; }
 
@@ -123,11 +123,15 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
   .parts [data-stage="merged"] { background: var(--ready); }
   .parts [data-stage="moving"] { background: var(--moving); }
 
-  table { border-collapse: collapse; width: 100%; }
-  th { text-align: left; padding: 0 var(--space-4) 6px 0; }
-  td { border-top: 1px solid var(--line-soft); padding: var(--space-2) var(--space-4) var(--space-2) 0; }
-  .num { text-align: right; }
-  tbody th { font-weight: 600; padding: var(--space-2) var(--space-4) var(--space-2) 0; border-top: 1px solid var(--line-soft); }
+  table:not(.time-breakdown table) {
+    border-collapse: collapse;
+    width: 100%;
+    thead th { font-size: var(--size-label); color: var(--ink-2); font-weight: 400; }
+    th { text-align: left; padding: 0 var(--space-4) 6px 0; }
+    td { border-top: 1px solid var(--line-soft); padding: var(--space-2) var(--space-4) var(--space-2) 0; }
+    .num { text-align: right; }
+    tbody th { font-weight: 600; padding: var(--space-2) var(--space-4) var(--space-2) 0; border-top: 1px solid var(--line-soft); }
+  }
 
   .known { width: 360px; flex: none; min-height: 0; overflow-y: auto; } /* a long list scrolls in the rail, never the page */
   .known header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

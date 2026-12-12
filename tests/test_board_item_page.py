@@ -195,6 +195,23 @@ with sync_playwright() as p:
             assert button.evaluate('e => e.getBoundingClientRect().height') >= 40, scheme
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), scheme
             scan(page, f'phone item page, {scheme}')
+
+            # Render the shared table in a real Insights panel with the page's own table styles loaded.
+            page.get_by_role('link', name='Insights', exact=True).click()
+            panel = page.get_by_role('region', name='Merged per week')
+            panel.evaluate('''async panel => {
+                const {Board} = await import('./app.js' + location.search);
+                const {timeBreakdown} = await import('./item.js' + location.search);
+                panel.prepend(timeBreakdown(Board.snapshot.items.find(row => row.id === 'alpha').item_time));
+            }''')
+            table = panel.get_by_role('table', name='Where the time went')
+            for label in ('Time', 'Share'):
+                expect(table.get_by_role('columnheader', name=label, exact=True)).to_have_css('text-align', 'right')
+            share = table.get_by_role('cell', name='100%')
+            expect(share).to_have_css('padding-right', '0px')
+            expect(share).to_have_css('padding-left', '8px')
+            # A cell border wins over the continuous divider above Total when borders collapse.
+            expect(share).to_have_css('border-top-width', '0px')
             page.close()
             assert not broken, broken
     finally:
