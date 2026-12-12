@@ -12,6 +12,7 @@ from pathlib import Path
 from forge import repo, review, story
 
 STATUS = "forge-full-suite"
+COMPANION_STATUS = "forge-companion-suite"
 FALLBACK_PATH = ".github/workflows/forge-nightly-fallback.yml"
 
 
@@ -76,6 +77,12 @@ def next_run(top: Path) -> str:
     return "forge test --full in the main checkout"
 
 
+def next_step(top: Path, reason: str, *, latest_cut: bool = True) -> str:
+    if "companion test run" in reason:
+        return "run the Starter smoke workflow for this release commit"
+    return next_run(top) if latest_cut else "use a release commit with its own passing full run"
+
+
 def latest(top: Path) -> str:
     """Refresh the default branch once before a full run or a gate reads its commit."""
     default = repo.default_branch(top)
@@ -93,6 +100,7 @@ def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:
     default = repo.default_branch(top)
     subject = f"latest commit on {default}" if exact is None else "release commit"
     missing = f"The {subject} has no green full test run."
+    companion_required = exact is not None and needs_companion_proof(top, sha)
 
     def forge_only(base: str, target: str) -> bool:
         from forge import sync
@@ -118,6 +126,10 @@ def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:
         try:
             statuses = json.loads(done.stdout)
             status = next((row for row in statuses if row.get("context") == STATUS), None)
+            companion = None
+            if companion_required:
+                companion = next((row for row in statuses
+                                  if row.get("context") == COMPANION_STATUS), None)
         except (ValueError, TypeError, AttributeError):
             return missing
         if status and status.get("state") == "failure":
@@ -125,8 +137,22 @@ def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:
         if reuse and not forge_only(commit, sha):
             return missing
         if status and status.get("state") == "success":
+            if companion_required:
+                if companion and companion.get("state") == "failure":
+                    return "The companion test run on the release commit failed."
+                if not companion or companion.get("state") != "success":
+                    return "The release commit has no green companion test run."
             return ""
     return missing
+
+
+def needs_companion_proof(top: Path, commit: str) -> bool:
+    """Whether this Forge release commit includes the starter companion package."""
+    marker = "companions/starters/pyproject.toml"
+    if repo.run("git", "cat-file", "-e", f"{commit}:{marker}", cwd=top).returncode:
+        return False
+    config = repo.read_blob(top, f"{commit}:forge.toml")
+    return config is not None and repo._config_text(config)["repo"] == "forge-source"
 
 
 def run(top: Path) -> int:
