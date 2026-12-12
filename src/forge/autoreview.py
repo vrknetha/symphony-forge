@@ -14,6 +14,7 @@ PRIORITIES = ("P0", "P1", "P2", "P3")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
 REPAIR_FOLLOWUP = "Follow-up: new finding below P0 in a repair review"
 UNREADABLE_ANTIGRAVITY_REPLY = "Unreadable Antigravity reply: "
+CODEX_DOTTED_TRUST_FAILURE = "Codex rejected the review folder's trust setting because the folder path contains a dot"
 
 
 def repair_findings(findings: list[dict[str, Any]], previous: dict[str, Any],
@@ -141,9 +142,12 @@ def spent(folder: Path) -> dict[str, Any]:
                 usage = event.get("usage")
                 if event.get("type") == "thread.started":
                     calls.append({"chat": event.get("thread_id")})
-                elif event.get("type") == "turn.completed" and isinstance(usage, dict) and calls:
-                    # Codex's last turn holds this process's running token total.
-                    calls[-1].update({key: usage.get(key) for key in TOKENS})
+                elif event.get("type") in ("turn.completed", "turn.failed") and isinstance(usage, dict) and calls:
+                    # Codex's last turn holds this process's running token total, including failures.
+                    calls[-1].update({key: usage[key] for key in TOKENS if type(usage.get(key)) is int})
+                elif event.get("type") == "forge.usage" and isinstance(usage, dict):
+                    calls.append({"chat": event.get("session_id"),
+                                  **{key: usage.get(key) for key in TOKENS}})
                 elif event.get("type") == "result" and isinstance(usage, dict):
                     calls.append({"chat": event.get("session_id"), **repo.claude_tokens(usage)})
             runs.extend(calls)
@@ -151,7 +155,7 @@ def spent(folder: Path) -> dict[str, Any]:
     if not runs:
         return {}
     return {"chat": runs[0]["chat"], **{key: sum(counts) if (counts := [
-        run[key] for run in runs if isinstance(run.get(key), int)]) else None for key in TOKENS}}
+        run[key] for run in runs if type(run.get(key)) is int]) else None for key in TOKENS}}
 
 
 def interruption(reason: str, log: Path) -> str:
@@ -207,7 +211,7 @@ def capture(argv: list[str], cwd: Path, out: Path, selected: dict[str, str], top
             last = line.decode("utf-8", "replace").strip() or last
             if "codex" in argv and re.match(
                     r"Error: unknown configuration field `projects\.\*\.[^`]+` for -c/--config\.", last):
-                launch_failure = "Codex rejected the review folder's trust setting because the folder path contains a dot"
+                launch_failure = CODEX_DOTTED_TRUST_FAILURE
             if match := re.fullmatch(r"(model|thinking): (.*)", last):
                 selected[{"model": "model", "thinking": "effort"}[match[1]]] = match[2]
             elif match := re.fullmatch(
