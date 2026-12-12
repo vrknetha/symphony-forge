@@ -1,0 +1,14 @@
+{
+  "base": "fabdc0f4348361df46c2a289c32f6c4155e6d2d3",
+  "branch": "task/FORGE-LAYERS-1-GITHUB",
+  "human_touches": 0,
+  "stacked_on": "FORGE-LAYERS-1/GIT",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T10:42:02.695484+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
