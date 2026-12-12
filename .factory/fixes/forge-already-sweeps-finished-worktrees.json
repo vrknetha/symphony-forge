@@ -53,7 +53,7 @@
       "gain": 4,
       "harm": 3,
       "line": 49,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -63,53 +63,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "725d5929184c53de4f4ebcb43409043efa5d259082b2cf7af2502b6cc5ce90dc",
-    "changed": "219332658a35edf6d92b3252a56bba916c920e8b737d2053e089278b5c36fc80",
-    "commit": "6c1287d08610c29d22cf2e1dc359cafa532d80f0",
+    "branch_diff": "f79d7a978542960cb2cda2889c767fa51b8fb12eb7ed3eb810252c82cd09e812",
+    "changed": "223d659dc95b9a5b1fb676aad6c2ab0fc652e2754716ccfc93b163db454e4539",
+    "commit": "5d7e8b9ee5e485d28fd671b46248b91c51c3ffa2",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running forge next or forge doctor when GitHub API fails/times out while story/<KEY> has an open PR, or after pushing a story/<KEY> commit whose story.json is marked done locally before landing on the default branch.\n\nIn src/forge/doctor.py:189-193, the new state = \"done\" branch has two fail-open gaps:\n1. Lines 161-165 leave by_head = [] both when _cleanup_prs (lines 75-113) fails (non-zero exit, GraphQL errors, malformed rows, 10s timeout) and when gh is unavailable. Because open_branches is silently empty and state = \"done\" does not check that GitHub answered (unlike merged/closed), a story/<KEY> checkout with an open PR and unmerged file differences from origin/main gets held = False and is removed along with its local branch.\n2. Line 191 matches (repo.read_state(branch[6:], Path(folder)) or {}).get(\"status\") == \"done\" even when _story_done(top, branch[6:]) is False on the default branch. Previously that local-status check only ran at line 312 after _finished() had already proven the branch was merged, closed, or in main; moving it into _finished() as an independent trigger deletes an unmerged story/<KEY> worktree and local branch once pushed to origin before a PR is opened.\n\nFix by distinguishing _cleanup_prs failure (None) from no PRs ([]), requiring PR lookup success for state = \"done\", and requiring _story_done(top, branch[6:]) on the default branch rather than local-only status == \"done\".",
-        "file": "src/forge/doctor.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 189,
-        "priority": "P1",
-        "title": "Completed-story cleanup deletes worktrees with open PRs when gh fails or when status is only done locally",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - an interrupted forge sync leaves a completed temporary chat checkout under the platform temp folder, and a reboot or OS temp purge deletes the temp folder before the next Forge command runs.\n\nIn src/forge/codex.py:306-312, when a temporary chat checkout reached a valid HEAD (head.returncode == 0) before sync was interrupted and the OS later removes <temp>/forge-chats-*/item (Linux /tmp reboot cleanup, macOS dirhelper, Windows temp cleanup), gitfile.exists() is False and clear_incomplete_chat_checkouts calls _clear_complete_chat(top, owner, admin, head). At src/forge/codex.py:265, (owner / \".git\").stat().st_mtime raises FileNotFoundError, which line 320 catches and skips.\n\nUnlike the incomplete-checkout path (lines 313-319), which runs shutil.rmtree(admin) when owner is already gone, the completed-checkout path leaves .git/worktrees/item* registered indefinitely. The borrowed branch remains blocked from checkout, work, and preserve_chats (via story.missing_worktree at src/forge/codex.py:405) until a user manually runs git worktree prune.\n\nWhen not owner.exists(), verify the temp-root parent, unlocked state, stale admin/HEAD mtime, dead/absent .sync lease, and land.worktree_cleanup, then remove admin (and owner.parent if empty).",
-        "file": "src/forge/codex.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 265,
-        "priority": "P1",
-        "title": "Chat worktree recovery never prunes .git/worktrees/item* after OS temp cleanup deletes the checkout folder",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - breaking the new temp-folder check, .sync lease protocol, or active/in-use checkout protection in _clear_complete_chat still passes test_2 while violating the owner-approved Done-when.\n\nThe amended Done-when explicitly requires keeping active checkouts and working across macOS, Linux, and Windows while handling platform temp folders and in-use files safely. In tests/test_finished_story_and_temporary_chat_cleanup.py:49-73, test_2_next_recovers_only_stale_saved_chat_checkouts only tests stale, fresh, dirty, local, and locked folders placed directly under tmp_path with no .sync file and no active process:\n1. No case creates a .sync lease (neither a live locked lease from an active preserve_chats run older than 60s, nor a dead .sync file left by an interrupted sync that must be unlinked before owner.parent.rmdir() at src/forge/codex.py:280).\n2. No case checks an active/in-use checkout (a process with cwd or an open file inside the stale temporary chat checkout, or running forge from inside it) to prove _clear_complete_chat's active-use guards and doctor._remove_finished keep it safely across platforms.\n3. No case checks a forge-chats-*/item checkout outside the platform temp folder (which src/forge/codex.py:263 must keep) or a resolved/aliased temp folder path.\n\nExtend test_2 (or add cases in the same file) to prove live vs dead .sync leases, an active/in-use chat checkout, and the temp-folder boundary.",
-        "file": "tests/test_finished_story_and_temporary_chat_cleanup.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 49,
-        "priority": "P1",
-        "title": "Test: chat cleanup test misses active/in-use checkouts, .sync leases, and platform temp-folder boundaries",
-        "work": 2
-      }
-    ],
-    "id": "317a7c48-78bf-4f04-b8a3-6c3710c636da",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "43a89e00-dda1-4e35-871d-9cb02a112bb9",
     "last_finding_number": 3,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "scope": [
@@ -118,7 +81,7 @@
     "tests/test_abandoned_chat_checkout.py",
     "tests/test_tidy_finished_folders.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T12:49:21.662818+00:00",
@@ -149,6 +112,10 @@
       "at": "2026-12-12T16:07:02.580507+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T16:14:37.343991+00:00",
+      "step": "review"
     }
   ],
   "stop": {
