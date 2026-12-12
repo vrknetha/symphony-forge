@@ -59,6 +59,7 @@ def _board_consumes_current_round_times_from_real_runs(env, tests):
 
 
 def _board_shows_recorded_live_agent_metadata(env, kind):
+    env.repo.enable_claude_sdk()
     from test_run_records import configure
     from test_story import new_story, DOC
     repo = env.repo
@@ -112,6 +113,7 @@ def _board_shows_recorded_live_agent_metadata(env, kind):
 
 
 def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priority):
+    env.repo.enable_claude_sdk()
     from test_run_records import configure, records
     from test_close import blocked, finding, report, CLEAN
     repo = configure(env)

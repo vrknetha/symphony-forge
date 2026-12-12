@@ -24,13 +24,15 @@ FORGE_RUNS = ("api", "repos/{owner}/{repo}/actions/workflows/forge.yml/runs", "-
 WHY = "The scheduled forge (forge.yml) run fails on main"
 
 BROWSER = r"""
+import os
 import json, re, sys
 from playwright.sync_api import expect, sync_playwright
 url, mode, run_url = sys.argv[1], sys.argv[2], sys.argv[3]
 title = "The latest full test run on main failed"
 words = "Fix in progress" if mode == "fixing" else "Full test run"
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel="chrome", headless=True, args=["--no-sandbox"])
+    browser = p.chromium.launch(channel="chrome", executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=["--no-sandbox"])
     try:
         context = browser.new_context(viewport={"width": 1440, "height": 900})
         context.route("https://github.com/**", lambda route: route.fulfill(

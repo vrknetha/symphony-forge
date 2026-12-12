@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from forge.feature_api import _column, _label, _sample_values, _snake
+from .feature_api import _column, _label, _sample_values, _snake
 
 
 def _field_cases(fields: list[dict[str, Any]], kinds: dict[str, Any]) -> str:

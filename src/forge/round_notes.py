@@ -127,6 +127,19 @@ def acquire(lock: Path, owner: dict[str, Any], *, notes: bool = False) -> tuple[
         alive = native.lock_alive(lock)
         if alive is not False:
             if not (notes and owner.get("native_run") and borrowed(lock)):
+                if alive and current.get("native_run") and (notes or owner.get("saves_chat")):
+                    pending = codex._json(lock.with_suffix(".json")).get("pending") or {}
+                    entry = pending.get("entry", {})
+                    if ("role" in pending
+                            and entry.get("process", {}).get("native_run") == current["native_run"]):
+                        brief = lock.with_suffix(".fresh.md")
+                        subagent = pending.get("subagent") or "<its id>"
+                        repo.refuse(
+                            (codex.REFUSALS["busy"][0] + "\nSaved brief: {brief}",
+                             "forge handback {item} --round {round} --subagent {subagent}, "
+                             "with its last message on stdin."),
+                            command="work", item=entry["item"], pid=current["pid"],
+                            brief=brief.as_posix(), round=entry["round"], subagent=subagent)
                 return current, alive
             owner["saves_chat"] = False
             if current.get("note_phase") != "closed":

@@ -5,17 +5,17 @@
 | `forge start "<idea>"` | Choose a fix, a plan, discovery or the idea list |
 | `forge init` | Sets up a new repo: `forge.toml`, the docs skeleton, the first commit, then `forge sync` |
 | `forge sync` | Writes the generated files for both hosts, the CI workflow and the git hooks |
-| `forge ask "<question>" [--model <model>] [--effort <level>]` | Asks Codex, Claude or Gemini one question in a read-only turn that waits for an agent place and prints the answer. The model name picks the family, `--model` wins over `[models.ask]`, and with no model Forge asks the other family of the session. `--effort` sets the thinking level for that question only. Gemini asks default to high. |
+| `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` | Continues the last conversation in the same checkout and model family. Use `--new` or switch families to start fresh. Every turn is read-only, waits for an agent place and prints the answer. `--model` overrides `[models.ask]`. Without a model, Forge asks a family other than the session’s. `--effort` sets the thinking level for that question only. Gemini asks default to high. |
 | `forge doctor` | Checks tools, versions, hooks, generated-file drift and CI; one row per problem, each with a fix; `--fix` repairs what it safely can |
 | `forge test` | Run fast_test (else test) in the machine test lane; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |
 | `forge handback <target>` | Records a session subagent result and frees its held place |
-| `forge migrate` | Moves a client from the copied-in Forge in one pull request |
 | `forge upgrade [release]` | Upgrades Forge to the release, or the newest: installs it, has it refresh Forge's files in a fix, and closes that fix |
-| `forge next [--wait \| --offline]` | Shows current GitHub status, waits for new stops, merges, and failures, or shows local runner status and saved owner stops |
+| `forge next [--queue \| --wait \| --offline \| --watch]` | Shows current GitHub status and a queue preview, the full work queue, new stops, merges and failures as they happen, saved local status, or live runner progress in a terminal |
 | `forge board` | Opens the live board page on this computer; stops after 30 minutes with no page open or Ctrl-C (`--out <path>` writes every item's facts as JSON instead) |
 | `forge lanes --json` | Runs from every repo, with the host name for SSH runs, and items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for supported rounds (see SSH setup), `--box off` turns it off; `--runners setup`, `--runners status` or `--runners off` manages the CI runners of the provider that forge.toml's `runners` names |
 | `forge stop <item>` | Person only: stops the item's runs in this repo (`--repo <root>` or `--id <id>`) |
 | `forge story new <KEY> "<title>"` | Starts a story's branch, worktree and doc (`--from-fix <fix>` promotes a fix) |
+| `forge story approve <KEY>` | Read and approve the current story plan in your own terminal |
 | `forge story drop <KEY> --because "<reason>"` | Drops a story, keeps its merged work and remote branches, and closes open pull requests for remaining parts |
 | `forge story drop <KEY> --later` | Holds a story and its parts |
 | `forge story drop <KEY> --undo` | Restores a held or dropped story |

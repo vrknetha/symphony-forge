@@ -326,8 +326,10 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
                head=repo.git("rev-parse", "HEAD", cwd=top), started=time.time(), at=repo.now(),
                model=chosen, run_id=run_id)
         notes = round_notes.drain(lock)
-        brief = round_notes.append(brief, notes)
-        fresh_brief = round_notes.append(fresh_brief, notes)
+        report = ("\n\nWait for all background commands from this round to finish. "
+                  "End your turn with the final report. Start that message with `Report:`.\n")
+        brief = round_notes.append(brief, notes).rstrip() + report
+        fresh_brief = round_notes.append(fresh_brief, notes).rstrip() + report
         whole.write_text(fresh_brief, encoding="utf-8")
         short.write_text(brief, encoding="utf-8")
         place = top.resolve().as_posix()
@@ -408,6 +410,8 @@ def handback(args: Any) -> int:
     with codex._one_at_a_time(lock):
         pending = codex._json(path).get("pending")
         held = codex._json(lock)
+        owned = pending and pending["session"] == owner["id"] and round_notes.owned(
+            lock, pending["entry"]["process"])
         if not pending or args.round != pending["result"]["round"]:
             root = machine.main_checkout(top).as_posix()
             for entry in machine.entries():
@@ -415,9 +419,15 @@ def handback(args: Any) -> int:
                         and entry.get("repo_root") == root and entry.get("item") == args.item
                         and entry.get("round") == args.round):
                     machine.leave(entry)
-            raise repo.Refused("That round was stopped or replaced, so Forge recorded nothing.", "")
-        if pending["session"] != owner["id"] or not round_notes.owned(
-                lock, pending["entry"]["process"]):
+            message = "That round was stopped or replaced, so Forge recorded nothing."
+            if owned:
+                number = pending["result"]["round"]
+                subagent = pending.get("subagent") or "<id>"
+                raise repo.Refused(f"{message} Round {number} is open in this session.",
+                                   f"forge handback {args.item} --round {number} "
+                                   f'--subagent {subagent} --text "<its final report>"')
+            raise repo.Refused(message, "")
+        if not owned:
             what, command = ("build round", "work") if "role" in pending else ("read", "read")
             raise repo.Refused(f"This session has no pending {what} for that target.",
                                f"forge {command} {args.item}")
@@ -433,6 +443,11 @@ def handback(args: Any) -> int:
                                "--text or pipe it on stdin.",
                                f"forge handback {args.item} --round {args.round} "
                                f'--subagent {args.subagent} --text "<its last message>"')
+        if "role" in pending and not (said.startswith("Report:") and said[7:].strip()):
+            raise repo.Refused("The build round stays open. Wait for the subagent to finish. "
+                               "Submit its final message starting with Report:.",
+                               f"forge handback {args.item} --round {args.round} "
+                               f'--subagent {args.subagent} --text "<its final report>"')
         try:
             if "intake" in pending["result"]:
                 from forge import intake
@@ -541,10 +556,14 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                           "rounds": pending["result"]["round"], "outcome": outcome})
     repo.record_event(top, item, "run end", kind="work", round=pending["result"]["round"],
                       run_id=pending["run_id"], outcome=outcome)
+    receipt = f"Accepted the report for {item}, round {pending['result']['round']}."
     if asked:
-        print(f"{asked}\nNext: forge work {item} --note \"<answer>\"")
+        print(f"{asked}\n{receipt} Next: forge work {item} --note \"<answer>\"")
         from forge import close
         close.share_wait(top, item, state)
+    else:
+        step = f"forge close {item}"
+        print(f"{receipt} Next: " + (f"commit the remaining changes, then run {step}" if left else step))
     repo.record_timing(top, item, "worker round", pending["at"],
                        time.monotonic() - (time.time() - pending["started"]), outcome, pending["model"])
     if left:

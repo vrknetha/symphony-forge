@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_ssh_part_review_base.py\tGate: test_1_close_records_a_codex_part_review_against_the_fetched_default fails in setup on empty SSH clone",
+      "kind": "edge",
+      "path": "tests/test_ssh_part_review_base.py",
+      "line": 25,
+      "text": "Gate: test_1_close_records_a_codex_part_review_against_the_fetched_default fails in setup on empty SSH clone",
+      "from": "review",
+      "item": "ssh-reviews-of-story-parts-try-to-read-a",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ssh_part_review_base.py\tTest: test_1_close_records_a_codex_part_review_against_the_fetched_default updates origin/main before close",
+      "kind": "edge",
+      "path": "tests/test_ssh_part_review_base.py",
+      "line": 40,
+      "text": "Test: test_1_close_records_a_codex_part_review_against_the_fetched_default updates origin/main before close",
+      "from": "review",
+      "item": "ssh-reviews-of-story-parts-try-to-read-a",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

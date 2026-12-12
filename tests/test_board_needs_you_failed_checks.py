@@ -68,12 +68,14 @@ def test_1_failed_checks_idle_for_a_day_need_you(env, monkeypatch, previous):
 
 
 BROWSER = r"""
+import os
 import json, sys
 from playwright.sync_api import expect, sync_playwright
 url, mine, theirs = sys.argv[1], json.loads(sys.argv[2]), sys.argv[3]
 REASON = 'Checks failed, no activity for 7 days'
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         for width, height in ((1440, 900), (768, 900)):
             page = browser.new_page(viewport={'width': width, 'height': height})

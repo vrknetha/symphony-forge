@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/nextstep.py\tforge next checks merged repairs before fetching origin/main, suggesting a duplicate repair",
+      "kind": "edge",
+      "path": "src/forge/nextstep.py",
+      "line": 445,
+      "text": "forge next checks merged repairs before fetching origin/main, suggesting a duplicate repair",
+      "from": "review",
+      "item": "a-merged-repair-can-leave-tasks-waiting",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

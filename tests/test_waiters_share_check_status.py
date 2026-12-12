@@ -95,8 +95,8 @@ def test_1_waiters_share_one_status_read_per_minute(client, monkeypatch):
             while not started.exists() and first.poll() is None and time.monotonic() < deadline:
                 time.sleep(0.1)
             assert started.exists(), output.read_text("utf-8") + error.read_text("utf-8")
-            assert started.read_text("utf-8") == "read\n"
             first.wait(timeout=90)
+            assert started.read_text("utf-8") == "read\n"
         finally:
             (env.repo.bin / "status-read-release").touch()
             if first.poll() is None:

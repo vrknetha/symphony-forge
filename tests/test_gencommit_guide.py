@@ -110,8 +110,9 @@ def test_4_an_earlier_python_app_keeps_its_committed_files(unsynced_up):
     new = set((repo.path / ".gitignore").read_text("utf-8").splitlines())
     # Every old rule stays (the earlier starter's `.env` rule keeps secrets out of git).
     assert old <= new, old - new
-    # Forge may also keep its generated screenshots out of git.
-    assert new - old <= {"forge.local.toml", ".forge/screens/"}, new - old
+    # Upgrade also keeps local wait receipts out of git.
+    assert ".forge/wait/" in new
+    assert new - old <= {"forge.local.toml", ".forge/screens/", ".forge/wait/"}, new - old
 
 
 @pytest.mark.platform

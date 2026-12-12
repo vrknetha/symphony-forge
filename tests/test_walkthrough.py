@@ -130,7 +130,8 @@ def walk(env, claude_payload, monkeypatch) -> dict:
     # fix real documentation work so close does not reject a records-only result.
     # The command-wide tests still check default-branch isolation and state ownership.
     env.commit(worktree(repo, "fix/cart-done"), "docs/cart-outcome.md",
-               f"# Cart outcome\n\n{OUTCOME}\n", "Describe the cart outcome")
+               f"# Cart outcome\n\n{OUTCOME}\n", "Describe the cart outcome\n\nProof list:\n"
+               "- Done when: check: I read the cart outcome page and found the recorded outcome.")
     seen["done"] = step("23T11:00", "story", "done", "CART", OUTCOME,
                         cwd=worktree(repo, "fix/cart-done"))
     step("23T11:10", "close", "cart-done")

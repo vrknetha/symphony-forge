@@ -1,0 +1,59 @@
+{
+  "base": "0819796fba890dc44ae0d75c4df6521b722ea269",
+  "branch": "fix/the-brief-leaves-room-for-duplicate-scen",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25680-2f5e-7ef2-ad2a-6ac4dca63291",
+    "head": null,
+    "start": "08bfd9e00ec58dadba775e2715868b96d782762f"
+  },
+  "done_when": "In the first release after v1.2.59, generated briefs for new, adopting, and upgrading clients call for one primary test per behaviour at the strongest boundary, limit duplicate scenarios without a test-to-code line ratio, and rule out assertions that pass when the behaviour never occurs or pin exact counts of incidental text.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "51ccdc696bd2c5fa0d880b1284191560a73e891466e06b2cee03b5e78c6a4c5b",
+    "changed": "9a90d6e0b5b4ac46476c626e2828fa52db06fb5473582bf827267cf996d4290f",
+    "commit": "a7b3863e2ef08c1cf55e38f3cd565675d3e0645b",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9e86c725-3438-4a62-990b-ec295842df2e",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "tests/test_builder_brief_limits_duplicate_scenarios.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T16:28:39.644350+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T16:32:24.157689+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T16:46:50.106717+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "93c068c2a0b8a8afde9b17c555bf089fbdf09451",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The brief leaves room for duplicate scenarios, ordering checks that pass without sending the message, and checks that pin the exact count of incidental prompt text.",
+  "worker": "codex"
+}

@@ -26,7 +26,9 @@ def test_3_ci_events_name_each_workflow_and_result_once_per_commit(
     made = repo.forge("fix", "start", "The basket saves", "--done", "It saves", "--slug", "basket")
     assert made.returncode == 0, made.stderr
     folder = worktree(repo, "fix/basket")
-    env.commit(folder, "README.md", "Save the basket.\n")
+    env.commit(folder, "README.md", "Save the basket.\n",
+               "Describe how to save a basket\n\nProof list:\n"
+               "- Done when: check: I read the README and found the instruction to save the basket.")
     for _ in range(2):
         closed = env.close("basket")
         assert closed.returncode == 0, closed.stderr

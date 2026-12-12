@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 
 wait_for_reset = False  # Shared command setup enables this only for close, merge and land.
+CONNECTION_FAILED = 75  # A retryable connection failed even after the read retries.
 
 
 def _quota(cwd, fresh=False):
@@ -187,8 +188,12 @@ def run(args, execute, cwd):
                     wake=lambda: failed_at + due - failed_time)
 
 
-def read(args: tuple[str, ...], execute) -> subprocess.CompletedProcess[str]:
-    """Retry reads only: replaying a write after an unreadable receipt could duplicate it."""
+DIAL_FAILURE = re.compile(
+    r'\b(?:Get|Post|Patch|Put|Delete) "[^"\r\n]+": (?:proxyconnect tcp: )?dial tcp[46]?:')
+
+
+def request(args: tuple[str, ...], execute) -> subprocess.CompletedProcess[str]:
+    """Retry reads, and writes only when the connection could not be opened."""
     from forge import repo
 
     if args[1:3] == ("api", "rate_limit"):
@@ -205,13 +210,20 @@ def read(args: tuple[str, ...], execute) -> subprocess.CompletedProcess[str]:
         if "--method" in args or "-X" in args:
             flag = "--method" if "--method" in args else "-X"
             read = args[args.index(flag) + 1].upper() == "GET"
-    if not read:
+    if not read and not wait_for_reset:
         return execute()
     jq = args[args.index("--jq") + 1] if "--jq" in args else None
     job_log = api and re.fullmatch(r"repos/[^/]+/[^/]+/actions/jobs/\d+/logs", args[-1])
     structured = (api and not job_log) or "--json" in args
     for pause in (1, 2, 4, None):
         done = execute()
+        could_not_connect = done.returncode and DIAL_FAILURE.search(done.stderr)
+        if not read:
+            # An unreadable response could hide a successful write.
+            if not could_not_connect or pause is None:
+                return done
+            time.sleep(pause)
+            continue
         said = done.stderr + done.stdout
         if done.returncode and re.search(r"\bHTTP\s+(?:401|403|404)\b", said, re.I):
             return done
@@ -231,16 +243,17 @@ def read(args: tuple[str, ...], execute) -> subprocess.CompletedProcess[str]:
                     unreadable = text.startswith("<")
             except ValueError:
                 unreadable = True
-        transient = unreadable or (structured and (done.stdout.lstrip().startswith("<")
+        # A subprocess timeout already exhausted the caller's time limit for the read.
+        connection_failed = could_not_connect or (done.returncode and any(text in said for text in repo.NETWORK))
+        transient = connection_failed or unreadable or (structured and (done.stdout.lstrip().startswith("<")
                                                    or done.stderr.lstrip().startswith("<"))) or (done.returncode and (
             re.search(r"\bHTTP\s+5\d\d\b", said, re.I)
             or re.search(r"\bunexpected EOF\b|\binvalid character\b", said, re.I)
             or "looking for beginning of value" in said
-            or "unexpected end of JSON input" in said
-            or any(text in said for text in repo.NETWORK)))
+            or "unexpected end of JSON input" in said))
         if not transient:
             return done
         if pause is None:
-            return subprocess.CompletedProcess(done.args, 1, "",
+            return subprocess.CompletedProcess(done.args, CONNECTION_FAILED if connection_failed else 1, "",
                                                repo.REFUSALS["no_github"][0] + "\n")
         time.sleep(pause)

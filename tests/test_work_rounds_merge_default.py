@@ -86,7 +86,7 @@ def test_1_every_work_round_merges_the_latest_default(rounds):
         assert repo.git("diff", "--name-status", "origin/main...HEAD", cwd=where).splitlines() == [
             f"A\t.factory/fixes/{ITEM}.json", "A\titem.txt"]
         handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1",
-                            input="The work is committed.")
+                            input="Report: The work is committed.")
         assert handed.returncode == 0, handed.stdout + handed.stderr
 
 
@@ -98,7 +98,7 @@ def test_2_conflicts_keep_the_full_brief_and_coordinator_answers(rounds, continu
     if continued:
         number, _ = _handout(host)
         handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1",
-                            input="Question:\nShould I keep the item's text?")
+                            input="Report: The worker needs an answer.\n\nQuestion:\nShould I keep the item's text?")
         assert handed.returncode == 0, handed.stdout + handed.stderr
     environment.commit(where, "shared.txt", "The item's text\n")
     _advance(environment, remote, "shared.txt", "The default's text\n")
@@ -124,7 +124,7 @@ def test_2_conflicts_keep_the_full_brief_and_coordinator_answers(rounds, continu
     # Work aborts its trial before handing out a round, so its records can commit.
     assert not (where / repo.git("rev-parse", "--git-path", "MERGE_HEAD", cwd=where)).exists()
     handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1",
-                        input="The full build contract was delivered.")
+                        input="Report: The full build contract was delivered.")
     assert handed.returncode == 0, handed.stdout + handed.stderr
 
 
@@ -154,7 +154,7 @@ def test_3_merge_precedes_settings_validation_and_worker_model_selection(rounds)
     assert (where / "forge.toml").read_text("utf-8") == incoming
     number = re.search(r"forge handback " + ITEM + r" --round (\d+) --subagent", given.stdout)[1]
     handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1",
-                        input="The current worker settings were used.")
+                        input="Report: The current worker settings were used.")
     assert handed.returncode == 0, handed.stdout + handed.stderr
 
 

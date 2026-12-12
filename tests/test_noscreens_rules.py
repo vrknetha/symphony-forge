@@ -8,6 +8,8 @@ import sys
 
 import pytest
 
+from conftest import prepared_pnpm_environment
+
 from test_setup import _fresh_client
 
 STORY = "FORGE-NOSCREENS-1"
@@ -79,8 +81,11 @@ def _install_client(client: Path, tmp_path: Path):
     })
     if sys.platform == "win32":
         env["USERPROFILE"] = str(user_home)
+    offline = prepared_pnpm_environment("PNPM_CONFIG_STORE_DIR")
+    env.update(offline)
+    options = ["--offline"] if offline else []
     installed = subprocess.run(
-        [corepack, "pnpm", "install", "--frozen-lockfile"], cwd=client, env=env,
+        [corepack, "pnpm", "install", "--frozen-lockfile", *options], cwd=client, env=env,
         capture_output=True, text=True, timeout=1800, shell=sys.platform == "win32",
     )
     assert installed.returncode == 0, installed.stdout + installed.stderr

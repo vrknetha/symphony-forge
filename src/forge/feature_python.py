@@ -8,7 +8,7 @@ import textwrap
 from pathlib import Path
 from typing import Any
 
-from forge.feature_api import _feature_mcp, _replace, _snake
+from .feature_api import _feature_mcp, _replace, _snake
 
 STARTER_PYTHON = Path(__file__).parent / "templates/starter-python"
 
@@ -788,8 +788,8 @@ def render_feature_python(
     root: Path,
     *, include_mcp: bool = True,
 ) -> dict[str, str]:
-    from forge.feature_python_contracts import _schema_source, render_python_contracts
-    from forge.feature_python_tests import render_python_tests
+    from .feature_python_contracts import _schema_source, render_python_contracts
+    from .feature_python_tests import render_python_tests
 
     module = _snake(plural)
     migration_name, migration = _migration_source(fields, one, plural, kinds, root)

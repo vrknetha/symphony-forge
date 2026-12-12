@@ -1,0 +1,64 @@
+{
+  "branch": "task/FORGE-PART-SIZING-SHIP",
+  "chat": {
+    "approval": "afd4dc2f17b47fa0fc5b398f9753f6bcd0a10bd6126eef417ae2129ad0d5bce0",
+    "claude": null,
+    "conversation": "01a25a31-d3f8-7b01-a447-56ed7b3c51ea",
+    "head": null,
+    "start": "2c0df41ff82541f7ec9acfc07c8b4453c026eeeb"
+  },
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f3efb334645d740e042912a9bc10c83e1c95c02af5a5f1b7059bed497424c5a7",
+    "changed": "25c4bd56fc8d68cb1e408367c7aa398b7e5d8d968b97f40e40ee5be3915ee99f",
+    "commit": "36e8afb10cfe8ff8f3cd7d54e7f33a40bfc85dc6",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe branch updates `src/forge/templates/plan-reference.md`, regenerates both `.claude/skills/forge/plan-reference.md` and `.codex/skills/forge/plan-reference.md`, and verifies fresh init, sync byte-for-byte output, and upgrade sync execution via pre-merge tests. Because verifying the packaged wheel and upgrade delivery for both merged parts requires a release cut after v1.2.59, the proof list records that final check as post-merge.\nCheck: At the release cut after both parts merge, upgrade a disposable client pinned to an earlier release and check that both refreshed plan-reference.md guides and both updated prompts (plan-run.md and cold-read.md) are present in the installed package.\nOwner: Release owner",
+        "file": "tests/test_story_part_size.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 64,
+        "priority": "P2",
+        "title": "After merge: The updated templates reach new clients at setup or adoption and existing clients on upgrade in a release after v1.2.59.",
+        "work": 1
+      }
+    ],
+    "id": "f10d67fe-f913-4253-aea1-1be08c36f80d",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T09:42:37.538353+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T09:45:41.499227+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T09:54:11.998352+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "59ae1cbbe72076c04bad1a306520905c3fc3c90b",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

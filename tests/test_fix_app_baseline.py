@@ -16,6 +16,7 @@ BASELINE_SHA256 = "c467f9c3418742d8c943faae882e50dcc7624e6e2667ed9a0d8b60f659498
 
 @pytest.mark.platform
 def test_1_installed_sync_ships_app_baseline_to_both_agents(repo, tmp_path):
+    repo.enable_sdks()
     # Each package must run its own installed Forge, without the outer checkout's PYTHONPATH.
     # Pin the intended text so a shared source and package change cannot silently rewrite it.
     source = (ROOT / ".codex/skills/app-baseline/SKILL.md").read_text(

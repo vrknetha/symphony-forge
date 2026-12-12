@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/release_notes.py\tShort forge-source guide entries break two existing guide tests\tFORGE-SOURCES-1/GUIDE",
+      "kind": "bug",
+      "path": "src/forge/release_notes.py",
+      "line": 61,
+      "text": "Short forge-source guide entries break two existing guide tests",
+      "from": "blocking",
+      "item": "FORGE-SOURCES-1/GUIDE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

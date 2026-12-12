@@ -23,8 +23,10 @@ STORY = "FIX-ITEM-PAGE-KEEPS-ITS-TAB"
 pytestmark = pytest.mark.platform
 
 TABS = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         def tab(name):
@@ -101,8 +103,10 @@ def waiting_for_a_choice(client, gh, tmp_path):
 
 
 ESCAPE = r"""
+import os
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url + '#item/SHOP')
@@ -151,6 +155,7 @@ def test_2_escape_does_nothing_on_a_full_item_page_and_closes_only_the_drawer(cl
 
 
 FOCUS = r"""
+import os
 def advance(page, part, **more):
     # A real change on the part's own branch, which the board reads from the repo; the page takes the new snapshot.
     # By default the owner's choice is recorded, so the part's ask goes.
@@ -168,7 +173,8 @@ def advance(page, part, **more):
     page.evaluate('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.goto(url)

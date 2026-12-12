@@ -3,8 +3,8 @@ from __future__ import annotations
 STORY = "FORGE-RUNNER-1"
 # Done-when 3 & 4: an item that needs the owner stops alone while other ready work keeps going,
 # the owner gets one desktop notice with its question (worker question, review-limit question, or
-# pull request link) and one summary notice at the end (excluding resolved items), Windows sends no
-# pop-up, and repeated wakes or a restart send no duplicate notice and no summary when idle.
+# pull request link) and one summary notice at the end on macOS and Linux (excluding resolved
+# items). Windows sends the owner stop with its next step first. Wakes send no duplicates.
 
 import json
 import os
@@ -36,7 +36,34 @@ with log.open("a", encoding="utf-8") as out:
 
 def _install_notifier(land) -> Path:
     log = land.repo.bin / "notices.jsonl"
-    if os.name != "nt":
+    if os.name == "nt":
+        # Extend the active startup hook so the fake clock still runs when installed.
+        startup = next(
+            (path for folder in os.environ["PYTHONPATH"].split(os.pathsep) if folder
+             if (path := Path(folder) / "sitecustomize.py").exists()),
+            land.repo.bin / "sitecustomize.py",
+        )
+        with startup.open("a", encoding="utf-8") as out:
+            out.write(f'''
+import json, subprocess, sys
+from pathlib import Path
+
+_notice_popen_init = subprocess.Popen.__init__
+
+def _capture_notice(process, args, *positional, **options):
+    if isinstance(args, (list, tuple)) and len(args) > 1 and Path(args[1]).name == "windows_notice.py":
+        assert Path(args[0]) == Path(sys.executable) and Path(args[1]).is_absolute()
+        assert len(args) == 4 and not options.get("shell")
+        assert options.get("creationflags", 0) & subprocess.CREATE_NO_WINDOW
+        with Path({json.dumps(log.as_posix())}).open("a", encoding="utf-8") as log:
+            log.write(json.dumps(args[2:]) + "\\n")
+        return None
+    return _notice_popen_init(process, args, *positional, **options)
+
+# Forge uses Popen as a generic type at import time.
+subprocess.Popen.__init__ = _capture_notice
+''')
+    else:
         name = "osascript" if sys.platform == "darwin" else "notify-send"
         _install(land.repo.bin, name, NOTIFIER_STUB.format(python=sys.executable, log=str(log)))
     return log
@@ -72,7 +99,9 @@ def test_3_4_runner_stops_one_item_and_tells_the_owner(case, land, tmp_path, mon
 
         sent_after_first = _notices(notice_log)
         if os.name == "nt":
-            assert sent_after_first == []
+            [(title, body)] = sent_after_first
+            assert title == f"{land.repo.path.name}: human-fix"
+            assert body.startswith("Next: merge https://"), body
         else:
             human_notices = [a for a in sent_after_first if any("human-fix" in x for x in a)
                              and not any("Forge runner done" in x for x in a)]
@@ -89,7 +118,11 @@ def test_3_4_runner_stops_one_item_and_tells_the_owner(case, land, tmp_path, mon
 
         sent_after_review = _notices(notice_log)
         if os.name == "nt":
-            assert sent_after_review == []
+            assert len(sent_after_review) == 2, sent_after_review
+            title, body = sent_after_review[-1]
+            assert title == f"{land.repo.path.name}: review-fix"
+            assert body.startswith("Next: "), body
+            assert "Missing error check on empty input" in body, body
         else:
             review_notices = [a for a in sent_after_review if any("review-fix" in x for x in a)
                               and not any("Forge runner done" in x for x in a)]
@@ -141,7 +174,12 @@ def test_3_4_runner_stops_one_item_and_tells_the_owner(case, land, tmp_path, mon
 
     sent = _notices(notice_log)
     if os.name == "nt":
-        assert sent == []
+        assert len(sent) == 2, sent
+        notices_by_title = dict(sent)
+        body = notices_by_title[f"{land.repo.path.name}: ask-fix"]
+        assert body.splitlines()[0] == 'Next: forge work ask-fix --note "<answer>"', body
+        assert "Should ask-fix keep the old default?" in body, body
+        assert "allow-large" in notices_by_title[f"{land.repo.path.name}: size-fix"]
     else:
         ask_notices = [args for args in sent if any("ask-fix" in a for a in args)
                        and not any("Forge runner done" in a for a in args)]
