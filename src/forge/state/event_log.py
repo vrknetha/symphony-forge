@@ -1,9 +1,10 @@
-"""Append-only event history and atomic live records in the shared Forge directory."""
+"""Bounded event history and atomic live records in the shared Forge directory."""
 
 import json
 import os
 import time
 import uuid
+from collections import deque
 from collections.abc import Callable, Iterable
 from contextlib import suppress
 from datetime import datetime
@@ -12,7 +13,108 @@ from typing import Any
 
 from forge.state.item_records import ITEM, now
 from forge.state.locks import _one_at_a_time
+from forge.state.retention import complete_end
 from forge.state.run_files import read_record, write_record
+
+EVENT_LIMIT = 16 * 1024 * 1024
+
+
+def _lines(folder: Path):
+    history = folder / "events.jsonl"
+    if history.is_file():
+        with history.open("rb") as source:
+            end = complete_end(source, os.fstat(source.fileno()).st_size)
+            source.seek(0)
+            offset = 0
+            while offset < end and (line := source.readline()):
+                with suppress(ValueError):
+                    row = json.loads(line)
+                    if isinstance(row, dict):
+                        yield offset, len(line), row
+                offset += len(line)
+
+
+def history_rows(folder: Path):
+    for _, _, row in _lines(folder):
+        yield row
+
+
+def compact(folder: Path, preserve: set[str], output_ids: set[str]) -> None:
+    """Budget completed groups by their last event. Open groups stay recoverable."""
+    path = folder / "events.jsonl"
+    if not path.is_file() or path.stat().st_size <= EVENT_LIMIT:
+        return
+    with _one_at_a_time(folder / "events.lock"):
+        if path.stat().st_size <= EVENT_LIMIT:
+            return
+        # Index byte ranges only. Even a run that spans the entire file can end
+        # near the tail, so a fixed tail read would lose its start.
+        pending: dict[str, list[tuple[int, int]]] = {}
+        recent: deque[list[tuple[int, int]]] = deque()
+        required = set()
+        size = 0
+        for offset, length, row in _lines(folder):
+            kind = row.get("event")
+            span = (offset, length)
+            if kind in ("run start", "worker question", "owner wait start", "lane joined"):
+                key = row.get("lane_id") if kind == "lane joined" else row.get("id")
+                if key:
+                    pending[key] = [span]
+                    continue
+            if kind in ("run end", "progress"):
+                key = row.get("run_id")
+            elif kind == "owner wait end":
+                key = row.get("wait_id")
+            else:
+                key = row.get("lane_id")
+            if key in pending and kind not in ("run end", "owner wait end", "lane left"):
+                pending[key].append(span)
+                continue
+            group = pending.pop(key, []) + [span]
+            cost = sum(n for _, n in group)
+            if cost > EVENT_LIMIT and kind == "run end" and len(group) > 2:
+                # A verbose run can exceed the entire budget. Keep its endpoints
+                # and the newest progress that fits between them.
+                cost = group[0][1] + length
+                first = len(group) - 1
+                while first > 1 and cost + group[first - 1][1] <= EVENT_LIMIT:
+                    first -= 1
+                    cost += group[first][1]
+                group = [group[0], *group[first:]]
+            if (kind == "item finished" and row.get("item") in preserve
+                    or kind in ("run end", "lane left") and key in output_ids):
+                # Retry needs ownership and completion, not all the old output.
+                required.update((group[0], span))
+            if cost > EVENT_LIMIT:
+                continue
+            recent.append(group)
+            size += cost
+            while size > EVENT_LIMIT:
+                size -= sum(n for _, n in recent.popleft())
+
+        for group in pending.values():
+            required.update(group)
+        for group in recent:
+            required.update(group)
+
+        def selected():
+            with path.open("rb") as source:
+                for start, length in sorted(required):
+                    source.seek(start)
+                    yield start, length, json.loads(source.read(length))
+
+        # Materialize live progress at its original position. Its live copy
+        # still supplies newer fields by id, even across a crash during rename.
+        temp = path.with_suffix(".jsonl.tmp")
+        try:
+            with temp.open("wb") as out:
+                for row in _ordered(folder, selected()):
+                    out.write((json.dumps(row, separators=(",", ":"), ensure_ascii=False) + "\n").encode())
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
 
 
 def record_timing(folder: Path, item: str, step: str, start: str, clock: float,
@@ -32,18 +134,7 @@ def _append(path: Path, event: dict[str, Any]) -> None:
         if end:
             out.seek(end - 1)
             if out.read(1) != b"\n":
-                # An interrupted append can leave only its final line unfinished.
-                cursor = end
-                while cursor:
-                    length = min(cursor, 8192)
-                    cursor -= length
-                    out.seek(cursor)
-                    chunk = out.read(length)
-                    newline = chunk.rfind(b"\n")
-                    if newline >= 0:
-                        cursor += newline + 1
-                        break
-                out.truncate(cursor)
+                out.truncate(complete_end(out, end))
         out.write((json.dumps(event) + "\n").encode("utf-8"))
         out.flush()
         os.fsync(out.fileno())  # Persist history before replacing or removing its live copy.
@@ -75,7 +166,7 @@ def append(folder: Path, event: dict[str, Any]) -> bool:
         if event["event"] == "run end":
             if not _live(folder, event["run_id"]).exists() and any(
                     row.get("event") == "run end" and row.get("run_id") == event["run_id"]
-                    for row in _read(folder)):
+                    for row in history_rows(folder)):
                 return False
             _end(folder, event)
         else:
@@ -98,7 +189,8 @@ def clean_test_output(folder: Path, item: str | None, active: set[str], live: se
     events = []
     if logs:
         with _one_at_a_time(folder / "events.lock"):
-            events = _read(folder)
+            events = [row for row in history_rows(folder) if row.get("kind") == "test"
+                      and (f"test-{row.get('id')}.log" in logs or f"test-{row.get('lane_id')}.log" in logs)]
     for event in events:
         name = event.get("item")
         if (event.get("kind") != "test" or not isinstance(name, str)
@@ -157,35 +249,30 @@ def record_progress(folder: Path, item: str, run_id: str, **fields: Any) -> None
 
 
 def _read(folder: Path) -> list[dict[str, Any]]:
-    history = folder / "events.jsonl"
+    return _ordered(folder, _lines(folder))
+
+
+def _ordered(folder: Path, lines: Iterable[tuple[int, int, dict[str, Any]]]) -> list[dict[str, Any]]:
     rows, positions, progress_ids = [], [], {}
-    offset = 0
-    for line in history.read_bytes().splitlines(keepends=True) if history.is_file() else []:
-        try:
-            event = json.loads(line)
-            if isinstance(event, dict):
-                position = event.pop("_position", [offset, float("inf")])
-                identity = event.get("id") if event.get("event") == "progress" else None
-                if identity and identity in progress_ids:
-                    rows[progress_ids[identity]] = event
-                else:
-                    if identity:
-                        progress_ids[identity] = len(rows)
-                    positions.append(position)
-                    rows.append(event)
-        except ValueError:
-            pass
-        offset += len(line)
-    for path in (folder / "progress").glob("*.json"):
-        event = read_record(path).get("progress")
-        if not event:
-            continue
+
+    def add(event: dict[str, Any], offset: int) -> None:
         position = event.pop("_position", [offset, float("inf")])
-        if event["id"] in progress_ids:
-            rows[progress_ids[event["id"]]] = event
+        identity = event.get("id") if event.get("event") == "progress" else None
+        if identity and identity in progress_ids:
+            rows[progress_ids[identity]] = event
         else:
+            if identity:
+                progress_ids[identity] = len(rows)
             positions.append(position)
             rows.append(event)
+
+    offset = 0
+    for start, length, event in lines:
+        add(event, start)
+        offset = start + length
+    for path in (folder / "progress").glob("*.json"):
+        if event := read_record(path).get("progress"):
+            add(event, offset)
     return [event for _, event in sorted(zip(positions, rows), key=lambda pair: pair[0])]
 
 

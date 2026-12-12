@@ -486,7 +486,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     ended_at = story.merged_at(top, f"origin/{default}", repo.state_path(item))
     print(time_records.merge_line(top, item, local,
                                   body if pr["state"] == "OPEN" else pr.get("body") or "", ended_at))
-    from forge import land
+    from forge import event_log, land
 
     with land.worktree_cleanup(top, item, own_merge=True) as allowed:
         if allowed:
@@ -495,6 +495,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             receipt["tidied"] = True  # The normal finished-folder cleanup can try again.
             _save_ready(path, receipt)
             print(f"Merged {item}. Forge kept its worktree while another command uses it.")
+    event_log.clean_finished_item(top, item)
     if failed_archives:
         print(f"Forge could not archive these Codex conversations for {item}: "
               f"{', '.join(failed_archives)}. Codex can archive them later.")
@@ -505,7 +506,8 @@ def _tidy_worktree(top: Path, item: str, branch: str, worktree: Path, head: str,
                    path: Path, receipt: dict) -> None:
     if not worktree.exists():
         print(f"Merged {item}. Its worktree was already removed.")
-        path.unlink(missing_ok=True)
+        if not receipt.get("pending_archives"):
+            path.unlink(missing_ok=True)
         return
     status = repo.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all",
                       cwd=worktree).split("\0")
@@ -533,7 +535,7 @@ def _tidy_worktree(top: Path, item: str, branch: str, worktree: Path, head: str,
             if repo.run("git", "show-ref", "--verify", f"refs/heads/{branch}", cwd=top).returncode == 0:
                 repo.git("branch", "-D", branch, cwd=top)
             print(f"Merged {item} and removed its worktree and local branch.")
-    if dirty or advanced:
+    if dirty or advanced or receipt.get("pending_archives"):
         receipt["tidied"] = True
         _save_ready(path, receipt)
     else:
@@ -656,10 +658,11 @@ def _conversations(top: Path, item: str) -> set[str]:
     base = repo.forge_dir(top) / "threads" / ("task" if "/" in item else "fix") / item
     found = {saved} if isinstance(saved := codex.record(top, item).get("conversation"), str) else set()
     try:
-        for line in base.with_suffix(".log").read_text(encoding="utf-8").splitlines():
-            thread = json.loads(line).get("conversation")
-            if isinstance(thread, str):
-                found.add(thread)
+        with base.with_suffix(".log").open(encoding="utf-8") as log:
+            for line in log:
+                thread = json.loads(line).get("conversation")
+                if isinstance(thread, str):
+                    found.add(thread)
     except (OSError, ValueError):
         pass
     return found

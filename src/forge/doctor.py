@@ -300,6 +300,7 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
     kept = dict.fromkeys(path for path, *_ in finished)
     for path, branch, head, state, held, pr in finished:
         ref = f"refs/heads/{branch}"
+        confirmed = None
         try:
             if held or path in live: continue
             item = task.branch_item(branch, path)
@@ -322,7 +323,10 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                             or not isinstance(pr.get("body"), str)
                             or not time_records.when(pr.get("mergedAt"))):
                         continue
-                    event_log.clean_test_output(top, name)
+                    confirmed = name
+                    if not any(row.get("event") == "item finished" for row in events.get(name, [])):
+                        repo.record_event(top, name, "item finished", at=pr["mergedAt"],
+                                          round=state_record.get("round"))
                     close._refresh_record(top, name, state_record, pr)
                 receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
                 if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
@@ -344,12 +348,17 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                 continue
             count += 1
             del kept[path]
-            if item:
+            if item and not confirmed:
                 event_log.clean_test_output(top, item[0])
             if repo.git("show-ref", "--hash", "--verify", ref, cwd=main) != head: continue
             deleted = repo.run("git", "branch", "-D", branch, cwd=main)
         except (OSError, ValueError, subprocess.SubprocessError, repo.Refused):
             continue
+        finally:
+            if confirmed:
+                with suppress(OSError, subprocess.SubprocessError, repo.Refused):
+                    event_log.clean_test_output(top, confirmed)
+                    event_log.clean_finished_item(top, confirmed)
         if report is not None:
             if deleted.returncode:
                 report(f"Removed {path}, but its branch {branch} is still here: "
