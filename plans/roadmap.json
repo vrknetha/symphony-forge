@@ -1098,6 +1098,16 @@
       "key": "FORGE-LEANINSTR-1",
       "title": "Give Forge agents leaner instructions",
       "order": 141
+    },
+    {
+      "key": "FORGE-DB-BOUNDARIES-1",
+      "title": "Enforce module database boundaries at close",
+      "order": 140
+    },
+    {
+      "key": "FORGE-ITEMTIME-1",
+      "title": "See where every minute of an item went",
+      "order": 137
     }
   ],
   "epics": [

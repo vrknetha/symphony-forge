@@ -197,7 +197,6 @@
     "tests/test_board_status_and_times.py::test_4_running_worker_or_review_overrides_old_needs_fixes[new-review]": 4.651184710000052,
     "tests/test_board_status_and_times.py::test_4_running_worker_or_review_overrides_old_needs_fixes[new-work]": 4.720047210000075,
     "tests/test_board_status_and_times.py::test_5_ready_receipt_agrees_with_card_header_and_next[new]": 3.380676085000232,
-    "tests/test_board_status_and_times.py::test_6_live_plan_read_is_planning_then_clean_read_waits_for_approval[new]": 5.08224071099994,
     "tests/test_board_status_and_times.py::test_7_prose_and_timeline_use_recorded_stage_durations[new]": 2.335252543000024,
     "tests/test_board_status_and_times.py::test_8_header_separates_stories_and_fixes_and_titles_stay_whole[new]": 2.500155667999934,
     "tests/test_board_status_and_times.py::test_9_one_person_has_one_display_name_across_approval_history[new]": 4.0090488349999305,
