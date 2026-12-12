@@ -147,16 +147,17 @@ def test_4_forges_own_fast_command_works_with_an_older_release_on_path(repo, tmp
         "    Path('.git/core-witness').touch()\n",
         encoding="utf-8",
     )
-    always = ".forge/always-tests.txt"
-    (source / always).write_text(f"{witness}::test_always\n", encoding="utf-8")
-    repo.git("add", always, witness, cwd=source)
+    repo.git("add", witness, cwd=source)
     repo.git("commit", "-qm", "Set up an isolated picker witness", cwd=source)
     base = repo.git("rev-parse", "HEAD", cwd=source)
     repo.git("switch", "-qc", "fix/picker-proof", cwd=source)
     record = ".factory/fixes/picker-proof.json"
     (source / record).parent.mkdir(parents=True, exist_ok=True)
     (source / record).write_text('{"branch":"fix/picker-proof"}', "utf-8")
-    repo.git("add", record, cwd=source)
+    # Forge ignores proof on record-only commits. Change the basic selection in this fix.
+    always = ".forge/always-tests.txt"
+    (source / always).write_text(f"{witness}::test_always\n", encoding="utf-8")
+    repo.git("add", record, always, cwd=source)
     repo.git("commit", "-qm", f"Check proof\n\nProof list:\n- Done when: {witness}::test_proof (reuse)",
              cwd=source)
     old = tmp_path / "release"

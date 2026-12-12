@@ -325,34 +325,29 @@ recommendation first. Save the answer before moving to the next question.
   with start, hold or drop choices. Ask the owner. Do not hold or drop the item yourself. A daily
   notice gives the same choices.
 
-## Switch a live repo to a separate production branch
+## Switch to a production branch
 
-New and newly adopted repos use one branch. Forge leaves the setting unset until the owner asks to switch.
+Keep one branch until the owner requests a switch.
 
-1. Pause the runner and routine merges. Have the owner identify and point production automation
-   at `main` before changing the default branch.
-2. Create `develop` at the current production commit on `main` and push it to GitHub. Then
+1. Pause the runner and routine merges. Have the owner point production automation at `main`.
+2. Create `develop` at the current production commit on `main`, push it, then
    change the default branch on GitHub to `develop`.
-3. In each coordinator and worker clone, run `git fetch origin` and then
-   `git remote set-head origin --auto`.
+3. In each clone run `git fetch origin` then `git remote set-head origin --auto`.
 4. Retarget open pull requests from `main` to `develop` in place. Keep stacked pull requests
    on their parent branches.
-5. Configure the checks on `develop`, including the pull request check and the nightly full run.
-   Use a settings fix to add `release_branch = "main"` to `forge.toml` and run `forge sync` on
-   that fix. Review and merge the setting and the synced workflow through the normal checked path
-   into `develop`. Then resume the runner and routine merges.
+5. Configure the checks on `develop` (PR and nightly). In a settings fix, add
+   `release_branch = "main"` to `forge.toml`. Run `forge sync`, review and merge the setting and
+   the synced workflow through the normal checked path into `develop`. Resume merges and the runner.
 
-Run `forge release <tag>` only on the owner's explicit release instruction. The newest
-`develop` commit needs a passing full test run. Work merged into `develop` waits for a release
-until a version tag on `main` includes it. Anyone with write access can push directly to an
-unprotected release branch by skipping local Git hooks. A refusal from GitHub's branch
-protection API gives no release proof.
+Run `forge release <tag>` only on the owner's explicit release instruction. The full suite must
+pass on the `develop` tip. A version tag on `main` releases it. Anyone with write access
+can push directly to an unprotected release branch by skipping hooks. A refusal from GitHub's
+branch protection API gives no release proof.
 
-For Forge itself, follow the release procedure in `docs/guide.md`. When the cut contains
-`companions/starters/pyproject.toml`, require both `forge-full-suite` and `forge-companion-suite`
-to succeed on that exact commit. Use the four wheels from its successful Starter smoke run.
-Record and check their SHA-256 digests. Publish and verify all three companions on PyPI
-before the matching core wheel. Verify a fresh public install. Client releases keep their usual check.
+For Forge with `companions/starters/pyproject.toml`, require green `forge-full-suite` and
+`forge-companion-suite` on the cut commit. Use its successful Starter smoke artifact.
+Record and check all four wheel SHA-256 digests. Publish and verify all three companions
+on PyPI before core. Verify a fresh public install. See `docs/guide.md`.
 
 ## Merges and settings
 
