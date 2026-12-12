@@ -316,9 +316,17 @@ def history_events(events: list[Row]) -> list[Row]:
             and (e.get("event") != "progress" or progress.get(e.get("run_id")) is e)]
 
 
-def fold(summary: Row) -> None:
+def prefix_to_fold(rows: list, excess: int) -> int:
+    for count, row in enumerate(rows, 1):
+        excess -= len(json.dumps(row, separators=(",", ":"))) + 1
+        if excess <= 0:
+            return count
+    return len(rows)
+
+
+def fold(summary: Row, excess: int) -> None:
     spans = summary["accounted"]
-    count = max(1, len(spans) // 2)
+    count = prefix_to_fold(spans, excess)
     totals = summary.setdefault("accounting_folded", {})
     for a, b, cause in intervals({"accounted": spans[:count]}):
         totals[cause] = totals.get(cause, 0) + int((b - a).total_seconds())

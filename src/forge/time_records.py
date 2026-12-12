@@ -927,13 +927,13 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
     def kept() -> list[dict[str, Any]]:
         return [r for r in clean if not summary or not _settled(r, summary["round"], when(summary["until"]))]
 
-    while len(json.dumps({**base, "clean_reviews": kept(), **rows, "summary": summary}, separators=(",", ":"))) \
-            > RECORD_BUDGET:
+    while (excess := len(json.dumps({**base, "clean_reviews": kept(), **rows, "summary": summary},
+                                    separators=(",", ":"))) - RECORD_BUDGET) > 0:
         if summary and len(summary["rounds"]) > 2:  # The newest summarised line stays its own.
             summary["rounds"][:2] = [_fold(*summary["rounds"][:2])]
         elif summary and summary["intervals"]:
             # Dropped intervals keep their range and per-kind seconds for the story's time.
-            dropped = summary["intervals"][:max(1, len(summary["intervals"]) // 2)]
+            dropped = summary["intervals"][:item_time.prefix_to_fold(summary["intervals"], excess)]
             del summary["intervals"][:len(dropped)]
             folded = summary.get("folded") or {"start": dropped[0]["start"]}
             for span in dropped:
@@ -941,7 +941,7 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
                                              + (when(span["end"]) - when(span["start"])).total_seconds(), 3)
             summary["folded"] = {**folded, "end": dropped[-1]["end"]}
         elif summary and summary.get("accounted"):
-            item_time.fold(summary)
+            item_time.fold(summary, excess)
         else:
             if summary and not rows["timings"] and all(r.get("at") == summary["until"] and
                     r.get("reason") == "merge" for r in rows["events"]):
@@ -1102,14 +1102,14 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
             else:
                 summary["intervals"].insert(0, {"start": recovered.isoformat(), "end": previous.isoformat(),
                                                "category": "unknown", "kind": "unknown"})
-        state = {**state, "steps": [{"step": "start", "at": summary["until"]}, *(
-            s for s in state.get("steps", []) if s.get("step") != "start")]}
-    data = item(Path("."), "", state, events=[{**r, "item": ""} for r in rows["events"]],
+    # The suffix starts at the cut. Its lifecycle events already went through the filter above.
+    recent_state = {**state, "steps": [{"step": "start", "at": summary["until"]}]} if summary else state
+    data = item(Path("."), "", recent_state, events=[{**r, "item": ""} for r in rows["events"]],
                 timings=[{**r, "item": ""} for r in rows["timings"]],
                 ended_at=local.get("ended_at") or published.get("ended_at"),
                 summary=summary)
     if summary:
-        data = {**_summed(summary, data), "summary": summary}
+        data = {**_summed(summary, data), "state": state, "summary": summary}
     data.update(rows, source="pull request and local" if local.get("events") or local.get("timings")
                 else "pull request", rebuilt=bool(local.get("rebuilt") or published.get("rebuilt")),
                 start_checked=bool(local.get("start_checked") or published.get("start_checked")))

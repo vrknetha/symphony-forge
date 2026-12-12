@@ -402,8 +402,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         state = nextstep.at_ref(top, item, state, pr) if kind != "story" else state
         finished = state.get("status") in ("done", "merged")
         finished_at = (merged_details.get(branch, {}).get("mergedAt") or state.get("finished")
-                       or item_time.finished_event(by_item.get(item, []))
-                       or (history["dates"].get(repo.state_path(item)) if finished and kind != "story" else None))
+                       or (history["dates"].get(repo.state_path(item)) if finished and kind != "story" else None)
+                       or item_time.finished_event(by_item.get(item, [])))
         read_key = item.split("/")[0] if kind != "fix" else None
         plan_read, assignments = story_read(read_key) if read_key else ("none", {})
         owner = (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None) or owners.get(read_key)

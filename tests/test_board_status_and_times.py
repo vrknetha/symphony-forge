@@ -374,6 +374,7 @@ def test_5_ready_receipt_agrees_with_card_header_and_next(client, tmp_path):
     assert row["next"]["command"] in ("forge merge correct-state", None)
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("family", ["claude", "antigravity"], ids=["claude", "antigravity"])
 def test_6_live_plan_read_is_planning_then_clean_read_waits_for_approval(client, tmp_path, family):
     configured = _fix(client)
