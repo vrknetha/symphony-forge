@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26ac4-b6c1-7f03-adce-4075749cde1e",
+    "head": null,
+    "start": "3ace8b8b303af7b01a895cf9daa378058d049e6f"
+  },
   "doc": "plans/FORGE-MERGEBATCH-1.md",
   "human_touches": 0,
   "status": "planning",
