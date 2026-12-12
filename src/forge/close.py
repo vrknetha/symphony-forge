@@ -22,7 +22,7 @@ from typing import Any, Literal
 
 from forge.close_remote import gh as _gh
 from forge.close_remote import push_replay, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
-from forge import __version__, app_baseline, autoreview, checks, codex, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
+from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 REFUSALS = {
@@ -311,6 +311,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     baseline = repo.git("merge-base", base, head, cwd=top)
     changed_files = repo.git("diff", "--name-only", "-z", "--no-renames", baseline, head, cwd=top).split("\0")
     app_baseline.check(top, cfg, baseline, changed_files)
+    if cfg.get("repo") == "client":
+        db_boundaries.check(top, head, changed_files)
     app_baseline.services(top, cfg)
     app_baseline.migrations(top, cfg, baseline)
     if not adopting:
@@ -324,9 +326,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     changed = review.fingerprint(head, item, top, state, base)
     branch_diff = review.fingerprint(head, item, top, state, base,
                                      branch_diff=True)
-    ancestor = repo.git("merge-base", base, head, cwd=top)
-    # The immutable read above is reused unless reconciliation merged remote work into HEAD.
-    files = repo.git("diff", "--name-only", "-z", "--no-renames", ancestor, head, cwd=top).split("\0")
+    ancestor, files = baseline, changed_files
     if all(path.startswith(review.BOOKKEEPING) for path in files if path):
         scope = (review.cells(review.task(top, item, head)[2].get("scope", "")) if "/" in item
                  else state.get("scope", []))
