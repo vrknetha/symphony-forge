@@ -1,11 +1,15 @@
 {
   "doc": "plans/FORGE-NOTES-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-12T07:33:38.620276+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T07:45:49.580320+00:00",
+      "step": "read"
     }
   ],
   "title": "A coordinator's note reaches a running worker at once",
