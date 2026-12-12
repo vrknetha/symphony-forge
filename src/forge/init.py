@@ -76,8 +76,8 @@ NODE_TEST = "[ ! -f package.json ] || (npm ci && npm test)"
 # Implementation, cold-read and review models for each host.
 MODELS = """
 [models.build.codex]
-model = "gpt-6.2-sol"
-effort = "low"
+model = "gpt-6.3-astra"
+effort = "medium"
 
 [models.build.claude]
 model = "claude-sonnet-5-5"
@@ -86,8 +86,8 @@ subagents = "claude-haiku-5-5"
 subagent_effort = "high"
 
 [models.fix.codex]
-model = "gpt-6.2-sol"
-effort = "low"
+model = "gpt-6.3-astra"
+effort = "medium"
 
 [models.fix.claude]
 model = "claude-sonnet-5-5"
@@ -96,8 +96,8 @@ subagents = "claude-haiku-5-5"
 subagent_effort = "high"
 
 [models.lite.codex]
-model = "gpt-6.2-sol"
-effort = "low"
+model = "gpt-6.3-astra"
+effort = "medium"
 subagents = "gpt-6-luna"
 subagent_effort = "max"
 
@@ -122,7 +122,7 @@ model = "gemini-4-neon"
 effort = "low"
 
 [models.grill.codex]
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 effort = "high"
 
 [models.grill.claude]
@@ -130,24 +130,24 @@ model = "claude-sonnet-5-5"
 effort = "high"
 
 [models.review.codex]
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 effort = "high"
 
 [models.light_review.codex]
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 effort = "high"
 
 [models.review.claude]
-model = "claude-opus-5-5"
+model = "claude-sonnet-5-5"
 effort = "high"
 
 [models.design.claude]
 model = "claude-sonnet-5-5"
-effort = "xhigh"
+effort = "high"
 
 [models.design.codex]
-model = "gpt-6.2-sol"
-effort = "high"
+model = "gpt-6.3-astra"
+effort = "medium"
 
 """
 
@@ -212,7 +212,10 @@ def _settings(stage: str, test_place: str, test: str, checks: list[str], interfa
 
 def _starter_files(starter: str) -> dict[str, Path]:
     """The selected starter's source files, keyed by their client-relative paths."""
-    react = sync.TEMPLATES / "starter"
+    from forge import companion
+
+    templates = companion.load("starters").TEMPLATES
+    react = templates / "starter"
     if starter == "python":
         sources = {path.relative_to(react).as_posix(): path
                    for path in sorted((react / "apps/web").rglob("*")) if path.is_file()}
@@ -222,7 +225,7 @@ def _starter_files(starter: str) -> dict[str, Path]:
             sources.update({path.relative_to(react).as_posix(): path
                             for path in sorted(library.rglob("*")) if path.is_file()})
         sources.update({name: react / name for name in ("tsconfig.base.json", ".npmrc")})
-        root = sync.TEMPLATES / "starter-python"
+        root = templates / "starter-python"
     else:
         sources = {}
         root = react
@@ -234,13 +237,13 @@ def _starter_files(starter: str) -> dict[str, Path]:
 
 
 def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
-              starter: str | None = None) -> dict[str, str]:
+              starter: str | None = None, sources: dict[str, Path] | None = None) -> dict[str, str]:
     """forge.toml, the docs skeleton and an empty roadmap: repo-relative path -> text."""
     skeleton = sync.TEMPLATES / "skeleton"
     test = ("node scripts/test.mjs" if starter else
             next((command for marker, command in STACKS if (top / marker).is_file()), NODE_TEST))
-    fast_test = ("node scripts/test.mjs {base}"
-                 if starter and "scripts/affected.mjs" in _starter_files(starter) else "")
+    sources = sources or {}
+    fast_test = "node scripts/test.mjs {base}" if "scripts/affected.mjs" in sources else ""
     if starter == "react":
         test += " --group {group}/{groups}"
         fast_test += " --group {group}/{groups}"
@@ -252,23 +255,25 @@ def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
         **{path.relative_to(skeleton).as_posix(): path.read_text(encoding="utf-8")
            for path in sorted(skeleton.rglob("*")) if path.is_file()
            and (starter or test == NODE_TEST or path.name not in ("Dockerfile", ".dockerignore", "services.toml"))},
-        **({rel: path.read_bytes().decode("utf-8")
-            for rel, path in _starter_files(starter).items()}
-           if starter else {}),
+        **{rel: path.read_bytes().decode("utf-8") for rel, path in sources.items()},
         "plans/roadmap.json": ROADMAP,
     }
 
 
-def protect(top: Path, branch: str, checks: list[str]) -> None:
-    """Require pull requests, live checks and admin enforcement while keeping other rules."""
+def _protection_endpoint(top: Path, branch: str) -> str:
     origin = repo.git("remote", "get-url", "origin", cwd=top)
     # Local bare remotes are used by Forge's command tests; gh resolves their placeholders.
     match = re.fullmatch(r"(?:https?://github\.com/|ssh://git@(?:ssh\.)?github\.com(?::443)?/|"
                          r"git@github\.com:)([^/]+)/([^/]+?)(?:\.git)?", origin)
     if not match and not Path(origin).is_absolute():
         repo.refuse(REFUSALS["origin_repo"])
-    endpoint = f"repos/{match[1]}/{match[2]}/branches/{branch}/protection" if match else (
+    return f"repos/{match[1]}/{match[2]}/branches/{branch}/protection" if match else (
         f"repos/{{owner}}/{{repo}}/branches/{branch}/protection")
+
+
+def protect(top: Path, branch: str, checks: list[str]) -> None:
+    """Require pull requests, live checks and admin enforcement while keeping other rules."""
+    endpoint = _protection_endpoint(top, branch)
     read = ["gh", "api", endpoint]
     done = repo.run(*read, cwd=top)
     if no_protection_plan(done):
@@ -400,9 +405,6 @@ def init(args: argparse.Namespace) -> None:
         for marker in ("package.json", "pyproject.toml", "go.mod"):
             if (top / marker).exists():
                 repo.refuse(REFUSALS["starter_app"], path=marker)
-        for rel in _starter_files(args.starter):
-            if (top / rel).exists():
-                repo.refuse(REFUSALS["starter_app"], path=rel)
     if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode:
         repo.refuse(REFUSALS["no_origin"])
     if not shutil.which("gh"):
@@ -411,16 +413,22 @@ def init(args: argparse.Namespace) -> None:
         return _adopt(top, args)
     repo.check_pin(top)
     branch = repo.current_branch(top)
-    scaffold = _scaffold(top, args.actions, args.runner, args.starter)
+    _protection_endpoint(top, branch)
+    sources = _starter_files(args.starter) if args.starter else {}
+    for rel in sources:
+        if (top / rel).exists():
+            repo.refuse(REFUSALS["starter_app"], path=rel)
+    scaffold = _scaffold(top, args.actions, args.runner, args.starter, sources)
+    sync.preflight_ui(repo._config_text(scaffold["forge.toml"]))  # pyright: ignore[reportPrivateUsage]
     if (top / "Dockerfile").exists():
         scaffold.pop("services.toml", None)
     for rel, text in scaffold.items():
         if not (top / rel).exists():  # init never overwrites a file that is already there
             sync.write_file(top, rel, text)
     cfg = repo.config(top)
-    sync.write(top, cfg)
+    written = sync.write(top, cfg)
     # The one first commit holds the scaffold and the sync output. The git hooks go in after it.
-    repo.commit_state("Set up Forge", *scaffold, *sync.files(top, cfg), top=top)
+    repo.commit_state("Set up Forge", *dict.fromkeys([*scaffold, *sync.files(top, cfg), *written]), top=top)
     repo.git("push", "-q", "-u", "origin", branch, cwd=top)
     repo.git("remote", "set-head", "origin", branch, cwd=top)
     sync.install_shims(top, cfg)

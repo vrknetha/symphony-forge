@@ -1,6 +1,6 @@
-// The Now screen: what needs you, the parts and fixes in flight as one-line cards in five stages, the
-// stories with their parts and owners (or, in Me, this laptop's live runs), and four figures. Every
-// item stays reachable: a long stage or list ends in a button that opens all of it beside the cards.
+// The Now screen: what needs you, the parts and fixes in flight as one-line cards in five stages or a
+// queue, the stories with their parts and owners (or, in Me, this laptop's live runs), and four figures.
+// Every item stays reachable: a long stage or list ends in a button that opens all of it beside the cards.
 
 const STAGES = [['planned', 'Planned'], ['building', 'Building'], ['review', 'Review'], ['ready', 'Ready'],
   ['merged', 'Merged']];
@@ -66,9 +66,14 @@ function facts(snapshot) {
   const planned = maps.filter((map) => map.stage !== 'done').flatMap((map) => map.parts)
     .filter((part) => !known.has(part.id) && STAGE_OF[part.status] === 'planned')
     .map((part) => ({ id: part.id, kind: 'task', title: part.title, owner: part.owner, stage: part.status }));
+  const owners = new Map([
+    ...maps.flatMap((map) => map.parts.map((part) => ({ ...part, owner: part.owner || map.owner }))),
+    ...rows.filter((row) => row.owner || row.developer_login || row.started_by_login),
+  ].map((row) => [row.id, row]));
   const cards = [...rows, ...planned].map((row) => row.stage === 'unstarted'
     ? { ...row, stage: readiness.get(row.id) || row.stage } : row)
     .filter(mine).filter((row) => kind === 'all' || row.kind === kind);
+  const queue = (snapshot.queue || []).filter((row) => viewer === null || mine(owners.get(row.key) || {}));
   const stages = Object.fromEntries(STAGES.map(([name]) => [name, []]));
   for (const row of cards) stages[STAGE_OF[row.stage] || 'planned'].push(row);
   stages.planned.sort((a, b) => (b.stage === 'Can start now') - (a.stage === 'Can start now'));
@@ -84,8 +89,9 @@ function facts(snapshot) {
     || row.time_breakdown.nothing_running != null);
   const ids = new Set([...stories.filter(mine), ...cards].map((row) => row.id));
   return {
-    viewer, stages, signoff: snapshot.signoff || { line: '', open: [] },
+    viewer, stages, queue, owners, signoff: snapshot.signoff || { line: '', open: [] },
     asks: snapshot.team.needs_you.filter((ask) => viewer === null || ask.kind === 'run' || ids.has(ask.id)), // a failed run has no owner
+    nightlyFullRun: snapshot.team.nightly_full_run || null,
     merged: viewer === null ? (kind === 'all' ? counted.parts + counted.fixes : counted[kind === 'task' ? 'parts' : 'fixes'])
       : recent.length,
     dailyMedian: snapshot.daily_start_to_merge?.[Board.view === 'me' ? 'me' : 'team']?.[kind]?.line
@@ -142,6 +148,16 @@ function ask(entry) {
     entry.reason === 'checks failed' && el('span', { class: 'ask-why' }, entry.detail));
 }
 
+function nightly(shown) {
+  const status = shown.nightlyFullRun;
+  if (!status?.title) return null;
+  return el('section', { class: 'ask', 'aria-label': status.title },
+    el('span', { class: 'ask-title' }, status.title),
+    el('span', { class: 'ask-why' }, status.detail),
+    status.url && el('a', { class: 'now-more', href: status.url, target: '_blank', rel: 'noopener noreferrer',
+      'data-focus': 'nightly-full-run-link' }, status.link_label || 'Open GitHub Actions'));
+}
+
 function strip(shown) {
   const count = shown.asks.length;
   return el('section', { class: 'needs', 'aria-label': 'Needs you' },
@@ -166,6 +182,72 @@ function switcher() {
   return el('div', { role: 'group', 'aria-label': 'Show', class: 'kinds' }, KINDS.map(([name, words]) =>
     el('button', { type: 'button', 'aria-pressed': String(kind === name), 'data-focus': `kind:${name}`,
       onclick: () => { kind = name; Board.screens.now(...last); } }, words)));
+}
+
+function viewSwitcher(view) {
+  return el('div', { role: 'group', 'aria-label': 'View', class: 'views' },
+    [['now', 'Stages'], ['queue', 'Queue']].map(([name, label]) =>
+      el('button', { type: 'button', 'aria-pressed': String(view === name), 'data-focus': `view:${name}`,
+        onclick: () => Board.navigate(name) }, label)));
+}
+
+function queueActionLabel(row) {
+  return row.state === 'Needs you' ? 'Needs you:' : row.state === 'Held' ? 'Held:'
+    : row.state === 'Waiting' ? 'Blocked:' : 'Next:';
+}
+
+function queueFallback(row, owner) {
+  if (!row) return null;
+  return {
+    id: row.key, kind: row.kind === 'Story part' ? 'task' : 'fix', title: row.title,
+    owner: owner?.owner || owner?.developer || owner?.developer_login || owner?.started_by_login,
+    status: row.state, queue_only: true, full: true,
+    queue_action_label: queueActionLabel(row), queue_action: row.action,
+  };
+}
+
+function queueRow(row) {
+  const storyKey = row.kind === 'Story part' ? row.key.split('/')[0] : '';
+  const stateTone = {
+    Building: 'moving',
+    'Can start now': 'ready',
+    'In review': 'moving',
+    Waiting: 'waiting',
+    'Needs you': 'needs-you',
+    'Testing together': 'moving',
+    Held: 'stuck',
+    Merged: 'ready',
+  }[row.state] || 'waiting';
+  const actionLabel = queueActionLabel(row);
+  return el('li', { class: 'queue-row', 'data-group': row.group || null },
+    el('span', { class: 'queue-place', 'aria-label': `Position ${row.place}` }, String(row.place)),
+    el('div', { class: 'queue-item' },
+      el('button', { type: 'button', class: 'queue-title', 'data-focus': `queue:${row.key}`,
+        onclick: () => {
+          const snapshot = Board.snapshot || last[1];
+          const current = snapshot?.queue?.find((one) => one.key === row.key);
+          Board.openDrawer(row.key, queueFallback(current, lastFacts?.owners.get(row.key)));
+        } }, row.title),
+      el('p', { class: 'queue-meta' }, row.kind === 'Story part' ? 'Part' : row.kind,
+        storyKey ? [' · ', el('span', { class: 'key' }, storyKey)] : null),
+      row.group && el('p', { class: 'queue-group' }, `Test group ${row.group}`)),
+    el('span', { class: 'queue-state', 'data-tone': stateTone }, row.state),
+    el('p', { class: 'queue-action' }, el('strong', {}, actionLabel), ' ', row.action));
+}
+
+function queue(shown) {
+  const rows = shown.queue.filter((row) => kind === 'all'
+    || (kind === 'task' && row.kind === 'Story part') || (kind === 'fix' && row.kind === 'Fix'));
+  return el('section', { class: 'queue', 'aria-label': 'Queue', tabindex: '0', 'data-focus': 'queue:rows' },
+    el('h2', {}, 'Queue ', el('span', { class: 'count' }, `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`)),
+    rows.length ? el('div', { class: 'queue-list' },
+      el('div', { class: 'queue-columns', 'aria-hidden': 'true' },
+        el('span', {}, '#'), el('span', {}, 'Item'), el('span', {}, 'State'), el('span', {}, 'What happens next')),
+      el('ol', { class: 'queue-rows', role: 'list' }, rows.map(queueRow)))
+      : el('p', { class: 'queue-empty' }, shown.viewer === ''
+        ? 'Your GitHub login is unknown, so the Queue cannot show your items.'
+        : shown.viewer !== null ? 'No queued items are assigned to you.'
+          : kind === 'all' ? 'No items are in the queue.' : 'No items match this filter.'));
 }
 
 function stage([name, title], shown) {
@@ -237,21 +319,29 @@ function refocus(name, options) {
 }
 
 let last = [];
+let lastFacts = null;
 
 function render(main, snapshot) {
+  const view = location.hash === '#queue' ? 'queue' : 'now';
+  if (view === 'queue') list = null;
+  const scroll = snapshot !== last[1] ? main.querySelector('.queue')?.scrollTop : null;
   last = [main, snapshot];
   const focused = document.activeElement?.dataset?.focus;
   const opening = list && !document.querySelector('.now .list');
   const shown = facts(snapshot);
+  lastFacts = shown;
   const screen = el('div', { class: 'now' },
     strip(shown),
+    nightly(shown),
     signoff(shown),
     el('div', { class: 'work' },
-      el('section', { class: 'pipeline', 'aria-label': 'In flight' }, switcher(),
-        el('div', { class: 'stages' }, STAGES.map((entry) => stage(entry, shown)))),
+      el('section', { class: 'pipeline', 'aria-label': 'In flight' },
+        el('div', { class: 'queue-controls' }, viewSwitcher(view), switcher()),
+        view === 'queue' ? queue(shown) : el('div', { class: 'stages' }, STAGES.map((entry) => stage(entry, shown)))),
       full(shown) || rail(shown)),
     figures(shown));
   Board.show(screen);
+  if (scroll) screen.querySelector('.queue').scrollTop = scroll;
   if (opening) refocus('list');
   else if (focused && document.activeElement?.dataset?.focus !== focused) refocus(focused, { preventScroll: true }); // a redraw replaced it
 }

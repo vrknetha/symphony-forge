@@ -1,0 +1,66 @@
+{
+  "branch": "task/FORGE-RETIREMIGRATE-1-COMMAND",
+  "chat": {
+    "approval": "ab9abca9e72e22dc3e76710885896e6cd6db48231df252cd215f1802a628cf8a",
+    "claude": null,
+    "conversation": "01a2518f-384d-7bb3-8846-d8be8820d4fe",
+    "head": null,
+    "start": "8f1833d2c2552eb1574b4480abde67eb57dff588"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "244cc1d351b6659c2f2879e41a6b19078f459d3a6ab2d6c000912221ce722ac3",
+    "changed": "780bedb9f40593f9cab35b242050f4d1ca490e56bda5b5f55efbc075d5a05be3",
+    "commit": "5d184f3dad9863e90730569ee2a45f1420ec8d25",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "69562b62-d543-4551-967a-677e0f60ba3e",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T17:30:58.731861+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T17:31:08.927042+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T17:55:54.630306+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-07T18:29:30.302361+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T18:44:06.416286+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-07T19:35:12.939081+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T19:47:06.366579+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7c940cba-8a8c-45e0-86a9-89fe61b135e8",
+    "head": "c1e8b2e3c48a24c31df0ee4473352e5276a25f2e",
+    "keys": {},
+    "round": 2
+  },
+  "worker": "codex"
+}

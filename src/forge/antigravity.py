@@ -1,7 +1,7 @@
 """Antigravity's newline-delimited Agent Client Protocol."""
 from __future__ import annotations
 
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, suppress
 import hashlib
 import json
 import os
@@ -40,18 +40,174 @@ def _key(path: Path) -> str:
     return hashlib.sha256(os.fsencode(path.resolve())).hexdigest()[:12]
 
 
-def home(top: Path) -> Path:
+def _data_folder(top: Path) -> Path:
     common = repo.forge_dir(top).parent
     main = common.parent if common.name == ".git" else top
     default = Path.home() / ".local/share"
     for data in (Path(os.environ.get("XDG_DATA_HOME") or default), default):
         folder = (data / "forge" / "antigravity" / _key(main)).resolve()
         if not any((parent / ".git").exists() for parent in (folder, *folder.parents)):
-            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            if os.name != "nt":
-                folder.chmod(0o700)  # Also protect copies made by earlier releases.
             return folder
     raise ValueError("Forge needs an Antigravity data folder outside Git checkouts")
+
+
+def home(top: Path) -> Path:
+    folder = _data_folder(top)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if os.name != "nt":
+        folder.chmod(0o700)  # Also protect copies made by earlier releases.
+    return folder
+
+
+def _remove_readonly(remove, path, error):
+    if os.name != "nt" or not isinstance(error[1], PermissionError):
+        raise error[1]
+    os.chmod(path, stat.S_IWRITE)
+    remove(path)
+
+
+def _remove_data(root: Path, paths) -> None:
+    shared = os.environ.get("FORGE_BOX_AGY_PROFILE")
+    shared = Path(shared).resolve() if shared else None
+    for path in paths:
+        with suppress(OSError):
+            # Stay in this repo's data, even if a folder was replaced with a link.
+            if path.resolve() == path and path.is_relative_to(root) and (
+                    shared is None or not shared.is_relative_to(path) and not path.is_relative_to(shared)):
+                shutil.rmtree(path, onerror=_remove_readonly)
+
+
+def _item_branches(item: str) -> tuple[str, ...]:
+    if "/" in item:
+        return (f"task/{item.replace('/', '-')}",)
+    if item[0].isupper():
+        return (f"story/{item}",)
+    return f"fix/{item}", f"forge/{item}"
+
+
+def _branch_folder(main: Path, branch: str) -> Path:
+    name = branch.removeprefix("task/").replace("/", "-")
+    return main.parent / f"{main.name}-{name}"
+
+
+def clean_item(top: Path, item: str, checkout: Path | None = None) -> None:
+    """Remove a finished item's copies, private worker profile and work log."""
+    from forge import story
+
+    if not repo.ITEM.fullmatch(item):
+        return
+    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        root = _data_folder(top)
+        branches = _item_branches(item)
+        trees = story.worktrees(top) if checkout is None else {}
+        folders = [checkout] if checkout is not None else [trees[b] for b in branches if b in trees]
+        main = repo.forge_dir(top).parent.parent
+        folders.extend(_branch_folder(main, branch) for branch in branches)
+        paths = [root / "review" / item, root / "read" / item,
+                 *(root / "full" / _key(folder) for folder in folders if folder != main)]
+        if any(path.is_dir() for path in paths):
+            _remove_data(root, paths)
+            repo.work_log(top, item).unlink(missing_ok=True)
+
+
+def clean_finished_data(top: Path, item: str, *, merged: bool) -> None:
+    """Clear item data at the same finish points as its test output."""
+    from forge import story, task
+
+    if not repo.ITEM.fullmatch(item):
+        return
+    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        if not _data_folder(top).is_dir():
+            return
+        landed = story.landed_ref(top)
+        if story.KEY.fullmatch(item):
+            if story.completed(top, item, landed).get("status") == "done":
+                clean_item(top, item)
+            return
+        # The folder sweep calls before removal only for a confirmed merged PR.
+        # After removal, a closed PR alone is insufficient evidence.
+        if not (merged or task._merged(landed, item, top)
+                or story.worktrees(top).keys() & _item_branches(item)):
+            return
+        clean_item(top, item)
+        if "/" in item:
+            key, part = item.split("/")
+            # A direct merge can confirm the final part before origin/main is fetched again.
+            plan = story.show(top, story.plan_ref(top, key), f"plans/{key}.md") or ""
+            parts = {row["id"] for row in story.parse(plan)["tasks"]}
+            if (part in parts and all(task._merged(landed, f"{key}/{other}", top)
+                                      for other in parts - {part})):
+                clean_item(top, key)
+
+
+def clean_old_data(top: Path) -> None:
+    """Clear old item data when a repo moves to a newer release."""
+    from forge import records, story, task
+
+    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        root = _data_folder(top)
+        if not root.is_dir():
+            return
+        main = repo.forge_dir(top).parent.parent
+        landed = story.landed_ref(top)
+        refs = set(repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin",
+                            cwd=top).splitlines())
+        branches = {ref.removeprefix("origin/") for ref in refs}
+        live = {run["item"] for run in machine.entries()
+                if run.get("repo_root") == main.as_posix() and run.get("item")}
+        candidates = set()
+        for kind in ("read", "review"):
+            folder = root / kind
+            if folder.resolve() == folder:
+                candidates.update(path.relative_to(folder).as_posix() for path in folder.glob("*"))
+                candidates.update(path.relative_to(folder).as_posix() for path in folder.glob("*/*")
+                                  if repo.ITEM.fullmatch(path.relative_to(folder).as_posix()))
+        entries = story.worktree_entries(top)
+        full = root / "full"
+        if full.resolve() == full:
+            for entry in entries:
+                folder = Path(entry["worktree"])
+                branch = entry.get("branch", "").removeprefix("refs/heads/")
+                if (full / _key(folder)).is_dir() and folder.is_dir():
+                    if owned := task.branch_item(branch, folder):
+                        candidates.add(owned[0])
+        finished = set()
+        for item in sorted(candidates - live, reverse=True):
+            if not repo.ITEM.fullmatch(item):
+                continue
+            names = _item_branches(item)
+            state = next((text
+                          for name in names for ref in (f"origin/{name}", name)
+                          if ref in refs and (text := repo.read_blob(top, f"{ref}:{repo.state_path(item)}"))),
+                         None)
+            record = story.json_of(state)
+            parent = {}
+            if "/" in item:
+                key = item.partition("/")[0]
+                parent = story.state_of(top, key, story.plan_ref(top, key))
+            if (record.get("drop") or {}).get("later") or (parent.get("drop") or {}).get("later"):
+                continue
+            is_story = story.KEY.fullmatch(item)
+            ended = (record.get("status") in ("dropped", "done")
+                     or (story.completed(top, item, landed).get("status") == "done" if is_story
+                         else task._merged(landed, item, top))
+                     or parent.get("status") == "dropped")
+            if not ended:
+                if "/" not in item and any(other.startswith(item + "/") for other in candidates):
+                    continue  # Keep the containing folder for the story's parts.
+                if branches.intersection(names) or is_story and story.show(top, landed, f"plans/{item}.md"):
+                    continue
+                with suppress(repo.Refused):
+                    records.read_path(top, item)  # A spec or decision can also have a read copy.
+                    continue
+            clean_item(top, item)
+            finished.update(names)
+        keep = {_key(Path(entry["worktree"])) for entry in entries
+                if entry.get("branch", "").removeprefix("refs/heads/") not in finished}
+        keep.update(_key(_branch_folder(main, branch)) for branch in branches - finished)
+        if full.resolve() == full:
+            _remove_data(root, (path for path in full.glob("*")
+                                if re.fullmatch(r"[a-f0-9]{12}", path.name) and path.name not in keep))
 
 
 def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
@@ -199,14 +355,8 @@ def clone_for_reading(source: Path, dest: Path, paths: list[str], drop: set[str]
                 and not {part.lower() for part in path.parts} &
                 {".git", ".agents", ".agent", "_agents", "_agent", ".gemini"})
 
-    def remove_readonly(remove, path, error):
-        if os.name != "nt" or not isinstance(error[1], PermissionError):
-            raise error[1]
-        os.chmod(path, stat.S_IWRITE)
-        remove(path)
-
     if dest.exists():
-        shutil.rmtree(dest, onerror=remove_readonly)
+        shutil.rmtree(dest, onerror=_remove_readonly)
     dest.mkdir(mode=0o700, parents=True)
     with TemporaryDirectory() as tmp, clean_git(Path(tmp), checkout=source):
         # Fill the index without materializing files that the overlay must exclude.
@@ -277,14 +427,12 @@ def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
             if ran["effort"]:
                 print(f"thinking: {ran['effort']}", flush=True)
         if chat := ran.get("chat"):
-            usage = {}
-            if (total := ran.get("input_tokens")) is not None:
-                cached = ran["cached_input_tokens"] or 0
-                usage = {"input_tokens": total - cached, "cache_read_input_tokens": cached,
-                         "output_tokens": ran["output_tokens"]}
             spent.mkdir(exist_ok=True)
             (spent / f"{copy.name}.jsonl").write_text(json.dumps({
-                "type": "result", "session_id": chat, "usage": usage,
+                "type": "forge.usage", "session_id": chat,
+                "usage": {key: ran.get(key) for key in (
+                    "input_tokens", "cached_input_tokens", "output_tokens",
+                )},
             }) + "\n", encoding="utf-8")
     if tool := result.get("refused_tool"):
         refusal = f'{REVIEW_TOOL_REFUSED} "{tool}"'
@@ -316,7 +464,8 @@ def require_unfiltered(top: Path, paths: list[str]) -> None:
 
 def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
          kind: str = "grill", again: str | None = None,
-         exact_effort: bool = False) -> subprocess.CompletedProcess[str]:
+         exact_effort: bool = False, ask_key: str | None = None, resume: str | None = None,
+         on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
     """Run a read-only turn against a filtered copy of the checkout."""
     from forge import review, story
     helper = Path(__file__).with_name("review_process.py")
@@ -328,14 +477,21 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
                                input=json.dumps(paths), encoding="utf-8",
                                capture_output=True, check=True)
     folder = home(top)
-    rules = story.agents_section(top, "Review rules")
-    suffix = "\n\nThis repo's Review rules, from its AGENTS.md on the default branch:\n" + rules
+    suffix = ""
+    if not ask_key:
+        rules = story.agents_section(top, "Review rules")
+        suffix = "\n\nThis repo's Review rules, from its AGENTS.md on the default branch:\n" + rules
     path = codex._item_file(top, target, ".json", "Grill")
-    saved = codex.record(top, target, "Grill") if kind == "grill" else {}
-    resume = (saved.get("antigravity") or {}).get("id")
-    with (TemporaryDirectory(dir=folder, prefix="explore-") if kind in ("explore", "ask") else nullcontext()) as scratch, \
-            repo.record_run(top, target, "read", family="antigravity", **models) as ran:
-        cwd = Path(scratch) / "checkout" if scratch else folder / "read" / target
+    if kind == "grill":
+        resume = (codex.record(top, target, "Grill").get("antigravity") or {}).get("id")
+    temporary = kind in ("explore", "ask") and not ask_key
+    with (TemporaryDirectory(dir=folder, prefix="explore-") if temporary else nullcontext()) as scratch, \
+            repo.record_run(top, target, "ask" if kind == "ask" else "read",
+                            family="antigravity", **models) as ran:
+        if ask_key:
+            cwd = folder / "ask" / ask_key
+        else:
+            cwd = Path(scratch) / "checkout" if scratch else folder / "read" / target
         clone_for_reading(top, cwd, paths, set(json.loads(sensitive.stdout)))
         ran["model_kind"] = kind
         kwargs = dict(cwd=cwd, mode="read", model=models["model"], effort=models["effort"],
@@ -343,11 +499,19 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
         try:
             result = turn(top, target, (prompt if resume else fresh) + suffix, resume=resume, **kwargs)
         except NoSession:
+            ran["model_kind"] = kind
+            if kind == "grill" and resume:
+                codex._record(path, antigravity=None)
+            if resume:
+                ran.pop("chat", None)
+                print("Antigravity could not load the saved conversation. Starting a fresh read.", flush=True)
             result = turn(top, target, fresh + suffix, **kwargs)
         finally:
             if kind == "grill" and ran.get("chat"):
                 codex._record(path, antigravity={"id": ran["chat"]})
         ran["outcome"] = "completed"
+        if on_answer and ran.get("chat"):
+            on_answer(ran["chat"])
     said = result["text"].replace(str(cwd), str(top)).replace(cwd.as_posix(), top.as_posix())
     return subprocess.CompletedProcess([PROGRAM], 0, said, "")
 
@@ -570,27 +734,37 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
                 select("thought_level", effort)
             elif exact_effort:
                 repo.refuse(("Antigravity's {model} cannot use thinking level {effort}. Available levels: {values}.",
-                             "run forge ask again with an available --effort level or omit --effort"),
-                            model=current, effort=effort, values=", ".join(levels) or "none")
+                             "{retry}. Use an available --effort level or omit --effort."),
+                            model=current, effort=effort, values=", ".join(levels) or "none",
+                            retry=again.replace(f" and --effort {effort}", ""))
             elif effort:
                 print(f"Antigravity's {current} has no thinking level {effort}; it runs at its own level.")
             level = options.get("thought_level", {}).get("currentValue")
             print(f"Antigravity runs {current} at {level or 'its own level'}.", flush=True)
             ran.update(model=current, effort=level)
-            usage: dict[str, int] = {}
+            usage: dict[str, int | None] = {
+                "inputTokens": None, "cachedReadTokens": None,
+                "outputTokens": None, "thoughtTokens": None,
+            }
             tokens: dict[str, int | None] = {}
 
             def ask(text: str) -> dict:
                 result = call("session/prompt", {
                     "sessionId": chat, "prompt": [{"type": "text", "text": text}],
                 })
-                for key, value in (result.get("usage") or {}).items():
-                    if isinstance(value, int):
-                        usage[key] = usage.get(key, 0) + value
-                cached = usage.get("cachedReadTokens", 0)
-                tokens.update(input_tokens=usage["inputTokens"] + cached if "inputTokens" in usage else None,
-                              cached_input_tokens=cached if usage else None, output_tokens=usage.get("outputTokens"),
-                              reasoning_output_tokens=usage.get("thoughtTokens"))
+                reported = result.get("usage")
+                for key in usage:
+                    value = reported.get(key) if isinstance(reported, dict) else None
+                    previous = usage[key]
+                    if type(value) is int:
+                        usage[key] = (previous if previous is not None else 0) + value
+                cached = usage["cachedReadTokens"]
+                input_tokens = usage["inputTokens"]
+                total_input = (input_tokens + cached
+                               if input_tokens is not None and cached is not None else input_tokens)
+                tokens.update(input_tokens=total_input,
+                              cached_input_tokens=cached, output_tokens=usage["outputTokens"],
+                              reasoning_output_tokens=usage["thoughtTokens"])
                 ran.update(tokens)
                 return result
 

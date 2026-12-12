@@ -11,7 +11,7 @@ Coordinate in Claude Code, Codex or Antigravity. Workers and cold readers follow
 - In Claude Code, keep one background `forge next --wait` in the coordinator chat. Restart there after results. Wait after `No work is left.` Plain `forge next`
    shows the full list on demand.
 - Follow `workers` in `forge.toml`. `forge work` and `forge next` name the builder.
-- Show the story unchanged from its title up to `## For the builders`. In Claude Code, exit Plan Mode with that text as the plan. In Codex, use the printed approval line or Plan Mode question. Owner approves What changes for you and Done when. Builder details need no reapproval.
+- Show the story unchanged from its title up to `## For the builders`. For terminal approval, give the owner the `forge story approve <KEY>` command from `forge next` to run in their own terminal. In Claude Code, exit Plan Mode with that text as the plan. In Codex, use the printed approval line or Plan Mode question. Owner approves What changes for you and Done when. Builder details need no reapproval.
 - Commit on work branches with hooks enabled. Use only `forge merge <item>` after close says Ready. Agents merge client prototypes until the default branch records accepted sign-off. Otherwise follow `merge = "agent"` or default `merge = "human"` there. Final task merge records the outcome.
 
 ### When interviewing the owner (discovery, grilling, setup)
@@ -75,6 +75,8 @@ Each version bump adds `src/forge/release-notes/v<version>.md` for changes since
 ### Tests for Forge
 
 - Every round, including CI test mode, run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`. Fix failures, rerun and commit. Checks catch duplicate or missing rule labels and files over 1,200 lines.
-- Run the Forge command in tests and never import Forge. Use the new-repo and upgrade coverage rules above.
+- Keep at least one subprocess test for each CLI command, hook and refusal message.
+  Pure logic tests can use `from forge.score import …` for deterministic inputs and return values.
+  Use the new-repo and upgrade coverage rules above.
 - Real Codex calls require `FORGE_LIVE_CODEX=1` from codex-smoke. Leave it unset locally.
 - P1 for reusable process rules added only to this repo; ship them in templates or commands.

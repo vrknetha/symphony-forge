@@ -15,7 +15,7 @@ SOURCE = Path(__file__).resolve().parents[1] / "src" / "forge"
 # Git's list merger used a Python snippet; its PATH command now appears as merge-roadmap.
 # forge land joins the list after merge (FORGE-LAND-1), and forge roadmap retire after add.
 # Machine views deliberately add --json to next and board (FORGE-MOD-1).
-# forge upgrade joins after migrate (FORGE-UPGRADECMD-1).
+# forge upgrade joins the list (FORGE-UPGRADECMD-1).
 # Test adds the lane and picker; stop adds cancellation; FORGE-BOARD-3 adds assign.
 # Dropping and restoring a fix adds a fix subcommand, with no new top-level command.
 # Amend now offers --append alongside --done and describes the preview of both texts.
@@ -23,6 +23,7 @@ SOURCE = Path(__file__).resolve().parents[1] / "src" / "forge"
 # Sign-off review stops add owner choices to decision accept, keeping the exact help contract.
 # Root help used to show one list, including internal routes. The public
 # sections replace that list, and direct help remains in this same matrix.
+# Ask now describes same-family continuation and read-only turns.
 HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
                    '\n'
                    'Forge takes a story from approval to a merged pull request.\n'
@@ -36,7 +37,8 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
                    '  next      Say where things stand and give the exact next command\n'
                    '  board     Open the live board page on this computer\n'
                    "  lanes     Show this release's machine-wide runs\n"
-                   '  ask       Ask Codex, Claude or Gemini a question in a read-only turn\n'
+                   '  ask       Continue the last conversation in this checkout and model family.\n'
+                   '            Every turn is read-only.\n'
                    '  work      Run the configured worker on a task or fix\n'
                    '  test      Run tests in the machine test lane; --change selects related tests\n'
                    '            and checks\n'
@@ -51,7 +53,6 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
                    '            version\n'
                    '  doctor    Check tools, versions, hooks, adapter drift and the named CI\n'
                    '            checks\n'
-                   '  migrate   Move a client from the copied-in Forge to v1 in one pull request\n'
                    '  upgrade   Upgrade Forge in this repo to a release, or the newest, through\n'
                    '            one fix\n'
                    '  stop      Stop a running or waiting run (only a person)\n'
@@ -144,20 +145,22 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
          '                        Success measure; it stays confirmed\n'
          '    payback             Say whether a build pays back: build, smallest slice\n'
          "                        first, don't build or find out first\n",
- 'story': 'usage: forge story [-h] {drop,new,done} ...\n'
+ 'story': 'usage: forge story [-h] {drop,new,done,approve} ...\n'
           '\n'
           'Start a story, or record its outcome\n'
           '\n'
           'options:\n'
-          '  -h, --help       show this help message and exit\n'
+          '  -h, --help            show this help message and exit\n'
           '\n'
           'commands:\n'
-          '  {drop,new,done}\n'
-          '    drop           Drop or hold a story and keep its branches\n'
-          '    new            Start a story branch, worktree and story doc, or promote a\n'
-          '                   fix\n'
-          "    done           Record a finished story's outcome sentence and dates\n",
- 'task': 'usage: forge task [-h] {start,feature,feature-check} ...\n'
+          '  {drop,new,done,approve}\n'
+          '    drop                Drop or hold a story and keep its branches\n'
+          '    new                 Start a story branch, worktree and story doc, or\n'
+          '                        promote a fix\n'
+          "    done                Record a finished story's outcome sentence and dates\n"
+          '    approve             Read and approve the current story plan in your own\n'
+          '                        terminal\n',
+ 'task': 'usage: forge task [-h] {start,withdraw,feature,feature-check} ...\n'
           '\n'
           'Start a task\n'
           '\n'
@@ -165,8 +168,9 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
           '  -h, --help            show this help message and exit\n'
           '\n'
           'commands:\n'
-          '  {start,feature,feature-check}\n'
+          '  {start,withdraw,feature,feature-check}\n'
           '    start               Start a task in its own branch and worktree\n'
+          '    withdraw            Save a started part and remove its branch and worktree\n'
           '    feature             Build a feature from the starter.\n'
           '    feature-check       Check that a removed feature left nothing behind.\n',
  # The starter adds an opt-in flag; keep runner selection and the remaining CLI contract.
@@ -206,13 +210,6 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
            '  --fix       repair what doctor safely can: the pinned Forge, the agent SDKs,\n'
            '              the git hooks, the folders of finished work and the files forge\n'
            '              sync writes\n',
- 'migrate': 'usage: forge migrate [-h] [--dry-run]\n'
-            '\n'
-            'Move a client from the copied-in Forge to v1 in one pull request\n'
-            '\n'
-            'options:\n'
-            '  -h, --help  show this help message and exit\n'
-            '  --dry-run   print the full plan and change nothing\n',
  'upgrade': 'usage: forge upgrade [-h] [release]\n'
             '\n'
             'Upgrade Forge in this repo to a release, or the newest, through one fix\n'
@@ -222,14 +219,16 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
             '\n'
             'options:\n'
             '  -h, --help  show this help message and exit\n',
- 'next': 'usage: forge next [-h] [--wait] [--offline]\n'
+ 'next': 'usage: forge next [-h] [--wait] [--offline] [--queue] [--watch]\n'
          '\n'
          'Say where things stand and give the exact next command\n'
          '\n'
          'options:\n'
          '  -h, --help  show this help message and exit\n'
          '  --wait      Wait for new stops, merges, and failures\n'
-         '  --offline   Show local runner status and saved owner stops\n',
+         '  --offline   Show local runner status and saved owner stops\n'
+         '  --queue     Show all items in the work queue\n'
+         '  --watch     Show live runner progress in a terminal\n',
  'board': 'usage: forge board [-h] [--json] [--out PATH]\n'
           '\n'
           'Open the live board page on this computer\n'

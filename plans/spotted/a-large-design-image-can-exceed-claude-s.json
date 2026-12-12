@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_runner_claude_image_buffer.py\tGate: tests/test_runner_claude_image_buffer.py::test_1_runner_claude_image_buffer skips in pull request CI",
+      "kind": "edge",
+      "path": "tests/test_runner_claude_image_buffer.py",
+      "line": 50,
+      "text": "Gate: tests/test_runner_claude_image_buffer.py::test_1_runner_claude_image_buffer skips in pull request CI",
+      "from": "review",
+      "item": "a-large-design-image-can-exceed-claude-s",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
