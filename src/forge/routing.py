@@ -15,9 +15,9 @@ REVIEW_REFRESH_REFUSAL = ("Forge could not check the latest reader settings.",
                           "check origin, then forge read {target}")
 
 
-def _tried(read, top: Path):
+def _default_config(top: Path, default_ref: str | None):
     try:
-        return read(top)
+        return repo.default_config(top, default_ref)
     except (repo.Refused, subprocess.CalledProcessError):
         return None
 
@@ -49,12 +49,14 @@ def _review_selector(top: Path, keys: tuple[str, ...]) -> dict[str, Any]:
     return selected
 
 
-def routed(top: Path, cfg: dict[str, Any], ref: str = "HEAD") -> dict[str, Any]:
+def routed(top: Path, cfg: dict[str, Any], ref: str = "HEAD", *,
+           default_ref: str | None = None) -> dict[str, Any]:
     """cfg with each of tools, workers and models taken from the default branch's forge.toml, then
     this clone's forge.local.toml, unless the branch at ref changed that key itself since it left
     the default branch. So a change on main reaches open stories and tasks before they merge main."""
     # Fetched once per command, even when it fails, whatever the worktree.
-    main = repo.command_fact("routing main", top, lambda: _tried(repo.default_config, top))
+    main = repo.command_fact(("routing main", default_ref), top,
+                             lambda: _default_config(top, default_ref))
     shared = cfg.get("shared", cfg)
     if main is None or all(shared[key] == main[key] for key in ROUTING):
         return cfg  # nothing to take from main, so no fork lookup
