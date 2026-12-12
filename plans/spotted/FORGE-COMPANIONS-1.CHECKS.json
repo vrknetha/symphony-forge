@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tStripping the companion filter in pytest_tests breaks release function-map selection on every grouped Forge PR\tFORGE-COMPANIONS-1/CHECKS",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 1094,
+      "text": "Stripping the companion filter in pytest_tests breaks release function-map selection on every grouped Forge PR",
+      "from": "blocking",
+      "item": "FORGE-COMPANIONS-1/CHECKS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/migrate-skill.md\tThe guide still asks clients to run a retired command.",
+      "kind": "bug",
+      "path": "src/forge/templates/migrate-skill.md",
+      "line": 19,
+      "text": "The guide still asks clients to run a retired command.",
+      "from": "worker",
+      "item": "FORGE-COMPANIONS-1/CHECKS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
