@@ -73,6 +73,20 @@ def test_1_next_names_merged_items_and_their_worktree_cleanup(repo, gh):
     assert queue.stdout.count("[tidy-up]") == 1, queue.stdout
     assert "Merged · Finish cleaning up the checkout." in queue.stdout
 
+    # Windows can require administrator rights for directory symlinks.
+    if os.name != "nt":
+        forge_dir = repo.path / ".git" / "forge"
+        real_forge_dir = repo.path / ".git" / "forge-data"
+        forge_dir.rename(real_forge_dir)
+        forge_dir.symlink_to(real_forge_dir.name, target_is_directory=True)
+        saved_copy = forge_dir / "recovery" / "tidy-up" / "saved-copy"
+        saved_copy.write_text("recoverable local change", encoding="utf-8")
+        repo.write(pending, json.dumps({**record, "saved_copy": saved_copy.name}))
+        result = repo.forge("next")
+        assert result.returncode == 0, result.stderr
+        assert "The fix tidy-up is merged. Its cleanup is still pending." in result.stdout
+        assert "forge work tidy-up" not in result.stdout
+
     repo.write(pending, json.dumps({**record, "saved_copy": "../outside"}))
     result = repo.forge("next")
     assert result.returncode == 0, result.stderr
