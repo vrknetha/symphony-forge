@@ -5,6 +5,9 @@ from typing import Literal
 
 from forge import antigravity, claude_sdk, codex, native
 
+CODEX_BUILD = "full-access"
+CODEX_READ = "read-only"
+
 Route = Literal["native", "sdk", "cli"]
 Operation = Literal["start", "resume", "read_only", "health"]
 BUILD: frozenset[Operation] = frozenset({"start", "resume", "health"})
@@ -45,7 +48,7 @@ class AgentTool:
         if self.route == "native":
             return native.hand_out(top, item, brief=prompt, resume=resume, family=self.family, **options)
         if self.family == "codex":
-            return codex.run(top, item, prompt=prompt, sandbox="full-access", thread=resume, **options)
+            return codex.run(top, item, prompt=prompt, sandbox=CODEX_BUILD, thread=resume, **options)
         if self.family == "claude":
             return worker._run(item, top, prompt, resume=resume, **options)
         return worker._agy_turn(item, top, prompt, resume=resume, **options)
@@ -53,7 +56,7 @@ class AgentTool:
     def read_only(self, top: Path, item: str, prompt: str, **options):
         self._require("read_only")
         if self.family == "codex":
-            return codex.run(top, item, prompt=prompt, sandbox="read-only", **options)
+            return codex.run(top, item, prompt=prompt, sandbox=CODEX_READ, **options)
         if self.family == "claude":
             from forge import story
 
@@ -73,3 +76,26 @@ TOOLS = {
 def tool(family: str, *, native: bool = False) -> AgentTool:
     route = "native" if native else "cli" if family == "antigravity" else "sdk"
     return TOOLS[family, route]
+
+
+def access(family: str, *, build: bool) -> str:
+    """Access for a background turn, using the same profiles as the launchers above."""
+    if family == "codex":
+        sandbox = CODEX_BUILD if build else CODEX_READ
+        reach = {
+            "full-access": "It can read and write files beyond the checkout and use the network from the shell. "
+                           "Forge accepts permission requests.",
+            "read-only": "It can read host files beyond the checkout. The sandbox blocks file writes "
+                         "and normally blocks shell network access. Forge declines permission requests.",
+        }
+        return (f"The Codex app server uses the {sandbox} sandbox. {reach[sandbox]} "
+                "Built-in web and connected tools follow Codex settings.")
+    if family == "claude":
+        if build:
+            return ("The Claude Agent SDK bypasses permission prompts. It can read and write host files "
+                    "beyond the checkout and use the network from the shell. Claude settings control "
+                    "built-in web and connected tools.")
+        return ("The Claude Agent SDK uses plan mode. File reads can reach beyond the checkout. "
+                "Shell commands, file writes and connected tool servers are disabled. Built-in web "
+                "tools follow plan permissions.")
+    return antigravity.access("full" if build else "read")

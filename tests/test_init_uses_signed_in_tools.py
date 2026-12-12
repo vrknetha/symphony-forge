@@ -8,6 +8,7 @@ import pytest
 
 from conftest import _install
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
+from test_host_access import host_access_block, without_host_access
 
 STORY = "FIX-INIT-DETECTS-CLAUDE-ONLY"
 
@@ -40,6 +41,9 @@ def test_1_init_uses_signed_in_tools(repo, gh, tmp_path, claude, codex, tools, w
     client = _new_repo(repo, gh, tmp_path)
     done = repo.forge("init", "--actions", "yes", cwd=client)
     assert done.returncode == 0, done.stdout + done.stderr
+    block = host_access_block(done.stdout)
+    assert all(f"  {row}: " in block for row in ("Builds", "Reviews", "Cold reads", "Asks"))
+    assert block.startswith("  Builds: " + ("Claude Code" if workers == "claude" else "Codex"))
     cfg = tomllib.loads((client / "forge.toml").read_text(encoding="utf-8"))
     assert cfg.get("tools", "both") == tools
     assert cfg["workers"] == workers
@@ -57,6 +61,8 @@ def test_2_doctor_reports_codex_sign_in_without_changing_existing_settings(
     _auth(repo, True, codex)
     if adopted:
         old = Path(__file__).parent / "fixtures/adopted-v1.2.2/client/forge.toml"
+        for rel in (".claude/settings.json", ".codex/config.toml"):
+            repo.write(rel, (old.parent / rel).read_text(encoding="utf-8"))
         text = old.read_text(encoding="utf-8").replace('workers = "codex"', f'workers = "{workers}"')
         settings = repo.write("forge.toml", text)
         client = repo.path
@@ -67,9 +73,14 @@ def test_2_doctor_reports_codex_sign_in_without_changing_existing_settings(
         done = repo.forge("init", "--actions", "yes", cwd=client)
         assert done.returncode == 0, done.stdout + done.stderr
         settings = client / "forge.toml"
+    permission_paths = [client / ".claude/settings.json", client / ".codex/config.toml"]
+    permissions_before = [path.read_bytes() for path in permission_paths]
     done = repo.forge("doctor", cwd=client)
-    assert ("Codex is not signed in.\n  Fix: codex login" in done.stdout) is warns, done.stdout
+    diagnostics = without_host_access(done.stdout)
+    assert ("Codex is not signed in.\n  Fix: codex login" in diagnostics) is warns, diagnostics
+    assert "  Builds: " in host_access_block(done.stdout)
     assert settings.read_text(encoding="utf-8") == text
+    assert [path.read_bytes() for path in permission_paths] == permissions_before
 
 
 def test_3_doctor_reports_claude_sign_out_in_a_two_tool_repo(repo, gh, tmp_path):
