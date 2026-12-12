@@ -1103,6 +1103,11 @@
       "key": "FORGE-HEAVYMERGES-1",
       "title": "See which recent merges used the most tokens",
       "order": 140
+    },
+    {
+      "key": "FORGE-HOST-ACCESS",
+      "title": "Show what each Forge tool can access",
+      "order": 140
     }
   ],
   "epics": [
