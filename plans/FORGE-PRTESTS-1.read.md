@@ -37,6 +37,7 @@ Only a genuine trade-off goes to the human, as a question with options.
 ## Round 1
 
 1. Blocking: Unusable-map fallback does not say whether it honors or overrides `forge.toml`'s `test_select = "small"`
+Disposition: keep Honor the configured picker in Forge and clients. The existing small setting limits broad runs on central edits. Test both modes with the same unusable map.
    Raise: Plan gap
    Case: normal use - Every Forge pull request with a missing, stale, or unclassified release map runs under Forge's own `forge.toml:11` (`test_select = "small"`).
    `plans/FORGE-PRTESTS-1.md:18, 31` requires an unusable release map to reuse the related-path picker and keep "changed test files, tests that the path picker relates to the diff, both existing sources of always-run entries, and tests named as proof", while `plans/FORGE-PRTESTS-1.md:39` treats `small` selection only as a client setting.
@@ -46,6 +47,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Gain 4, Work 1, Harm 3
 
 2. Blocking: Pull request event base handling leaves unset, invalid, and stale-base cases unpinned and untested
+Disposition: keep Use the existing default-branch comparison for older workflows and invalid inputs. Prefer a newer default-branch commit already in the checkout so its changes stay out of the pull request tests. Cover each case in the rerun test.
    Raise: Plan gap
    Case: normal use - `forge test --change` runs on `GITHUB_EVENT_NAME == "pull_request"` with an unset PR base variable (unsynced client workflows and existing tests), a mismatched checkout, or an event base older than a default-branch commit the branch already merged.
    `plans/FORGE-PRTESTS-1.md:35` directs `SELECT` to pass the pull request event's base from the generated workflow to `forge test --change` and "compare it with the checkout for that run", while keeping `merge_group`'s explicit base and validation (`src/forge/fasttest.py:385-393`).
