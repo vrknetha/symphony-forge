@@ -1,4 +1,14 @@
 {
+  "approval": {
+    "at": "2026-12-12T18:36:03.307741+00:00",
+    "by": "human-via-Terminal",
+    "event": "e9c99b67061b4b3fbc507c3bc4d0e67d",
+    "hash": "cb03c9ae066cb5b2b45e2cd4e6fc0984cd85c492fa418a8d172974a2994b7729",
+    "login": "vrknetha",
+    "round": 2,
+    "runtime": "terminal",
+    "session": "e9c99b67061b4b3fbc507c3bc4d0e67d"
+  },
   "chat": {
     "approval": null,
     "claude": null,
@@ -7,8 +17,8 @@
     "start": "a5ad37f478959a12f3515dfd0233b439b7df5bb7"
   },
   "doc": "plans/FORGE-AGY-APPROVAL.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-12T16:12:31.695292+00:00",
@@ -21,9 +31,16 @@
     {
       "at": "2026-12-12T18:04:31.384593+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-12T18:36:10.498868+00:00",
+      "step": "approved"
     }
   ],
   "title": "Approve story plans in Antigravity chat",
+  "touch_ids": [
+    "ecefd34bc0a87e2cdf222c05"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
