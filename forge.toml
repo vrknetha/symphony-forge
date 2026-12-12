@@ -1,5 +1,5 @@
 # Forge's settings. Your coding agent keeps this file: ask it to change a setting or upgrade Forge.
-version = "v1.2.60"
+version = "v1.2.61"
 repo = "forge-source"
 workers = "codex"
 review_backup = "claude"
