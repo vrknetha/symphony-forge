@@ -1,5 +1,13 @@
 /* An item's drawer and full page, from the approved Drawer and Item artboards (docs/board-design). */
 
+/* Scroll the overview below the header and notice. Other tabs keep window scrolling. */
+@media (min-width: 1100px) {
+  body:has(> .item-page .time-breakdown) {
+    height: 100vh;
+    > .item-page { overflow-y: auto; }
+  }
+}
+
 /* Scoped so these short class names never restyle the other screens. */
 @scope (.drawer, .item-page) {
 
