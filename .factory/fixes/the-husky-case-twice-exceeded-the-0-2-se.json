@@ -6,16 +6,29 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "tests/test_hook_generated_check_speed.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T05:25:53.581296+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T05:26:35.239066+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "39369f7fb29e3826b6c9e51297eef03e4f21a9e1",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The Husky case twice exceeded the 0.2-second Unix budget with a median of 0.206 seconds, blocking the v1.2.61 release."
+  "why": "The Husky case twice exceeded the 0.2-second Unix budget with a median of 0.206 seconds, blocking the v1.2.61 release.",
+  "worker": "codex"
 }
