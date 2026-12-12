@@ -93,15 +93,18 @@ KINDS = ("build", "fix", "lite", "explore", "grill", "design", "review", "light_
 SUBAGENTS = ("subagents", "subagent_effort")
 # A worker's models when forge.toml has no entry for its family, so Forge always names them.
 WORKER_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "low"},
-                   "codex": {"model": "gpt-6.2-sol", "effort": "low"},
+                   "codex": {"model": "gpt-6.3-astra", "effort": "medium"},
                    "antigravity": {"model": "default", "effort": "low"}}
-DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "xhigh"},
-                   "codex": {"model": "gpt-6.2-sol", "effort": "high"},
+DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "high"},
+                   "codex": {"model": "gpt-6.3-astra", "effort": "medium"},
                    "antigravity": {"model": "default", "effort": "high"}}
 EXPLORE_DEFAULTS = {"claude": {"model": "claude-haiku-5-5", "effort": "high"},
                     "codex": {"model": "gpt-6.1-terra", "effort": "medium"},
                     "antigravity": {"model": "gemini-4-neon", "effort": "low"}}
 CLAUDE_GRILL_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
+GRILL_DEFAULTS = {"claude": CLAUDE_GRILL_DEFAULT,
+                  "codex": {"model": "gpt-6.3-astra", "effort": "high"}}
+CLAUDE_REVIEW_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
 SUBAGENT_DEFAULT = {"model": "claude-haiku-5-5", "effort": "high"}
 
 
@@ -162,20 +165,34 @@ def _config_text(text: str) -> dict[str, Any]:
         refuse(REFUSALS["models"], problem=problem)
     config = {**DEFAULTS, **data}
     config["test_place"] = test_place(config)
+    # Native Codex loads the reader role from shared settings. Give sync the same default as forge read.
+    configured = config["models"]
+    config["models"] = {**configured, "grill": {"codex": GRILL_DEFAULTS["codex"], **configured.get("grill", {})}}
     return config
 
 
-def models(cfg: dict[str, Any], kind: str, family: str) -> dict[str, str]:
-    """One kind's entry for a family from forge.toml's [models] table: its own entry or a single
-    entry for that family. Explore and Claude plan reads have their own defaults."""
-    chosen = cfg.get("models", {}).get(kind) or {}
-    fallback = EXPLORE_DEFAULTS[family] if kind == "explore" else {}
+def _model_entry(chosen: dict[str, Any], family: str) -> dict[str, str]:
     if "model" not in chosen:
-        return chosen.get(family) or (CLAUDE_GRILL_DEFAULT
-                                     if kind == "grill" and family == "claude" else fallback)
+        return chosen.get(family) or {}
     model = chosen["model"]
     owner = "codex" if model.startswith("gpt") else "antigravity" if model.startswith("gemini") else "claude"
-    return chosen if owner == family else fallback
+    return chosen if owner == family else {}
+
+
+def models(cfg: dict[str, Any], kind: str, family: str) -> dict[str, str]:
+    """The configured model entry for this kind and family, or its built-in default."""
+    table = cfg.get("models", {})
+    entry = _model_entry(table.get(kind) or {}, family)
+    if family == "claude" and not entry.get("model"):
+        # A light review falls back to the normal review's model if the repo named one.
+        if kind == "review" or (kind == "light_review"
+                                and not _model_entry(table.get("review") or {}, family).get("model")):
+            return CLAUDE_REVIEW_DEFAULT
+    if kind == "explore":
+        return entry or EXPLORE_DEFAULTS[family]
+    if kind == "grill":
+        return entry or GRILL_DEFAULTS.get(family, {})
+    return entry
 
 
 def user_facing(cfg: dict[str, Any], row: dict[str, str]) -> bool:
@@ -199,9 +216,16 @@ def subagent_budget(cfg: dict[str, Any], kind: str) -> dict[str, str]:
 def worker(cfg: dict[str, Any], kind: str, design: bool,
            tool: str | None = None) -> tuple[str, dict[str, str], str]:
     """One tool overrides workers; both keeps workers' tool or split's design routing, unless the
-    owner chose a tool for this item. Design work uses the family's design model. forge work and
-    forge next both ask this."""
+    owner chose a tool for this item. An explicit Claude choice uses the round's model for design
+    work. Other design work uses the family's design model. forge work and forge next both ask this."""
     family = tool or worker_family(cfg, design)
+    if design and tool == "claude":
+        source = model_source(cfg, kind, family)
+        entry = cfg.get("models", {}).get(kind, {})
+        table = f"models.{kind}" + (f".{family}" if family in entry else "")
+        origin = f"{source} [{table}]" if source != "built-in default" else "Forge's built-in default"
+        return family, worker_models(cfg, kind, family), (
+            f"Claude is the selected builder family; model from {origin}")
     chosen = design_models(cfg, family) if design else worker_models(cfg, kind, family)
     why = ("the owner chose it for this item" if tool else f"tools = {family}"
            + (", with the design model as it is user-facing" if design else "")

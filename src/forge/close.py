@@ -18,7 +18,7 @@ import time
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from forge.close_remote import gh as _gh
 from forge.close_remote import push_replay, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
@@ -84,7 +84,7 @@ def close(args: argparse.Namespace) -> int:
 
 
 def _close(args: argparse.Namespace, top: Path) -> int:
-    from forge import backfill, nextstep, records, review_retry, routing
+    from forge import backfill, land, nextstep, records, review_retry, routing
     from forge.merge import ENABLE
 
     item = args.item
@@ -230,7 +230,9 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     try:
         _merge_default(top, item, branch, default, pr, cfg, refreshed=refreshed, publish=False)
     except repo.Refused as error:
-        if error.entry in (REFUSALS["conflict"], REFUSALS["replay_conflict"]):
+        worker_can_repair = (error.entry is REFUSALS["conflict"] and getattr(args, "words", None) == "land"
+                             and land.conflict_base(top, item, default) is not None)
+        if error.entry in (REFUSALS["conflict"], REFUSALS["replay_conflict"]) and not worker_can_repair:
             if not time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "", reason="merge conflict"):
                 repo.record_event(top, item, "owner wait start", reason="merge conflict")
             checks.push_after_checks(top, branch)
@@ -319,7 +321,6 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     light = review.blocking_level(top, item, state, review_ref) == "P0"
     result = previous
     classified = review.bound_review(top, item, state, result)
-    head = repo.resolve_commit(top, "HEAD")
     changed = review.fingerprint(head, item, top, state, base)
     branch_diff = review.fingerprint(head, item, top, state, base,
                                      branch_diff=True)
@@ -350,8 +351,11 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     if choice != "accept" and (review.blocking(result) or
                                any(d.get("accepted") for d in result.get("dismissals", []))):
         fresh = fresh and result.get("changed") == changed
-    if fresh and choice != "accept" and autoreview.stale_migration_floor(result, top, f"origin/{default}", head):
+    ci_repair = None
+    if (fresh or not local_tests) and choice != "accept" and autoreview.stale_migration_floor(result, top, f"origin/{default}", head):
         fresh = False
+    elif not (fresh or local_tests or repairs or replayed or switch or skip or records_only):
+        fresh = (ci_repair := review.ci_repair_review(top, item, state, base, head, (pr or {}).get("body") or "")) is True
     refreshed = classified or fresh and (result.get("changed") != changed or
                                          result.get("branch_diff") != branch_diff)
     if fresh:
@@ -403,7 +407,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                               **({"skipped": skip} if skip else {})}
                 else:
                     # Git retains earlier rounds; replay needs a full review of the integrated change.
-                    result = review.run(top, item, state, cfg, review_ref, selected, {} if replayed or previous.get("skipped") else previous,
+                    result = review.run(top, item, state, cfg, review_ref, selected, {} if replayed or ci_repair is False or previous.get("skipped") else previous,
                                         light=light, tested=test_note)
                 areas = _areas(top, result)
                 outcome = "blocked" if review.blocking(result) else "clean"
@@ -545,6 +549,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
              **({"skipped": result["skipped"]} if result.get("skipped") else {})}
     if "/" in item and state.get("stacked_on"):
         ready["base"] = base
+    _publish(top, item, state, branch, default, pr, result, evidence, ready=ready)
     temp = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False)
     try:
         with temp:
@@ -552,7 +557,6 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         os.replace(temp.name, path)
     finally:
         Path(temp.name).unlink(missing_ok=True)
-    _publish(top, item, state, branch, default, pr, result, evidence)
     proof = "no tests or CI in sample-data mode" if repo.sample_data(top, cfg) else "its tests passed on this machine" if local_tests else "green checks"
     if merge == "agent":
         from forge import land
@@ -704,6 +708,11 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
     parent_branch = f"task/{parent.replace('/', '-')}" if parent else ""
     if "/" in item and parent and not task._merged(target, parent, top):
         return
+    if ((state.get("land") or {}).get("conflict")
+            and not repo.run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode):
+        files = repo.git("diff", "--name-only", "--diff-filter=U", "-z", cwd=top).rstrip("\0")
+        repo.refuse(REFUSALS["conflict"], item=item, default=default, branch=branch,
+                    files=", ".join(files.split("\0")) if files else "the unfinished merge")
     stacked_part = "/" in item and bool(parent) and task._merged(target, parent, top)
     if (stacked_part and not task.forge_merged(target, parent, top)
             and (pr or {}).get("baseRefName") == parent_branch):
@@ -932,25 +941,31 @@ def _pull_request(top: Path, branch: str) -> dict[str, Any] | None:
 
     production = release.setting(top)
     prs = json.loads(_gh(top, "pr", "list", "--head", branch, "--state", "all",
-                         "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt,mergeCommit,mergedBy"))
+                         "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt,mergeCommit,mergedBy,headRefOid"))
     return next((pr for state in ("OPEN", "MERGED") for pr in prs
                  if pr.get("state") == state and (production is None or pr.get("baseRefName") != production)),
                 None)
 
 
-def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None = None) -> str:
+def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None = None,
+                    *, runner_stop: dict[str, Any] | None | Literal[False] = False) -> str:
     from forge import owner_touches
 
     pr = pr or _pull_request(top, state.get("branch") or repo.current_branch(top))
     if not pr:
         return ""
-    if (repo.forge_dir(top) / "backfill-pending").exists() and not time_records.from_body(pr.get("body") or ""):
+    if runner_stop is False and (repo.forge_dir(top) / "backfill-pending").exists() and not time_records.from_body(pr.get("body") or ""):
         return pr.get("body") or ""  # A partial local record would make the retry skip older evidence.
     ended_at = pr.get("mergedAt") if pr.get("state") == "MERGED" else None
     if ended_at:
         state = {**state, "status": "merged", "touch_merge": owner_touches.merge_status(top, item, pr)}
-    body = time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at)
-    if not ended_at:
+    if runner_stop is False:
+        body = time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at)
+    else:
+        from forge import runner_recovery
+
+        body = runner_recovery.stop_body(pr.get("body") or "", runner_stop)
+    if not ended_at and runner_stop is False:
         body = _bounded_body(body)
     elif len(body.encode("utf-8")) > 65536:
         repo.refuse(REFUSALS["publish"], problem="the pull request description is too long",
@@ -964,7 +979,7 @@ def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, A
 
 def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: str,
              pr: dict[str, Any] | None, result: dict[str, Any],
-             evidence: tuple[str, str]) -> dict[str, Any]:
+             evidence: tuple[str, str], *, ready: dict[str, Any] | None = None) -> dict[str, Any]:
     """Open the pull request, or refresh its contract and Forge's block. While the review is
     blocked or the local tests failed, the pull request is a draft."""
     check, proof = evidence
@@ -984,7 +999,7 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
         rebuilt = repo.command_fact(("first publish history", branch, head), top, reconstruct)
         if rebuilt:
             published = backfill.seed(published, rebuilt)
-    history = time_records.how_it_went(top, item, state, published)
+    history = time_records.how_it_went(top, item, state, published, ready=ready)
     if rebuilding and rebuilt is None:
         # Keep rendered local observations, but no record that would retire the missing-history retry.
         history = re.sub(r"\n<!-- forge:time-record \{.*?\} -->", "", history, flags=re.S)
@@ -1010,7 +1025,8 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
         # Share the publication event, which did not exist when the initial body was rendered.
         return _publish(top, item, state, branch, default,
                         {"number": number, "state": "OPEN",
-                         "body": body_file.read_text(encoding="utf-8"), "isDraft": is_draft}, result, evidence)
+                         "body": body_file.read_text(encoding="utf-8"), "isDraft": is_draft},
+                        result, evidence, ready=ready)
     if not any(event.get("item") == item and event.get("event") == "pull request published"
                and event.get("number") == pr["number"] for event in time_records.read(top, "events")):
         repo.record_event(top, item, "pull request published", number=pr["number"])

@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, approval, board_facts, board_graph, codex, machine, native, repo, review_skip, story, task
+from forge import __version__, approval, board_facts, board_graph, codex, item_time, machine, native, plan_scope, repo, review_skip, story, task
 
 COMMANDS = [{
     "words": "board", "run": "board", "changes_state": False,
@@ -65,8 +65,7 @@ def board(args: Any) -> int:
             if args.json:
                 reads = pool.submit(_machine_prs, top), pool.submit(board_facts.prs, top)
                 local = pool.submit(local_history)
-            if (args.json or args.out) and repo.run(
-                    "git", "fetch", "-q", "--prune", "--tags", "origin", cwd=top).returncode:
+            if (args.json or args.out) and repo.fetch_tags(cwd=top, prune=True).returncode:
                 print("Could not refresh work from GitHub; showing the local git records.", file=sys.stderr)
             if args.json:
                 view = machine_board(top, reads=reads)
@@ -187,9 +186,10 @@ def active_runs(top: Path, item: str, activity: list[Item] | None = None,
                 and event["round"] != round_number):
             continue
         kind = event.get("kind")
-        if kind in ("work", "worker") or kind == "read" and event.get("family") == "codex":
-            if not native.worker_alive(top, item, kind, event.get("round")):
-                continue
+        if kind in ("work", "worker") and not native.worker_alive(top, item, kind, event.get("round")):
+            continue
+        if kind in ("test", "read") and not item_time.live_step(item, event, activity, item_time.live_lanes(top)):
+            continue
         runs.append(event)
     return runs
 
@@ -201,7 +201,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
     from forge import backfill, intake, known_issues, nextstep, releases, time_records, workqueue
-
+    snapshot = _when(repo.now())
+    lanes = item_time.live_lanes(top)
     repo.forge_dir(top)
     repo.default_branch(top)
     trees = story.worktrees(top)
@@ -360,12 +361,15 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             [(rel, part) for rel, (part, _) in best.items() if own in rel],
             [(name, e) for name, e in by_item.items() if own in str(name)],
             [(name, t) for name, t in timings_by_item.items() if own in str(name)],
-            [f for f in files if own in f[0]]], sort_keys=True, default=str)  # hashed below, kept small to save
+            [f for f in files if own in f[0]], [lane for lane in lanes.values() if own in str(lane.get("item"))]], sort_keys=True, default=str)
         kept, inputs = cache["rows"].get(item), repo.blob_hash(inputs)
         if kept and kept[0] == inputs:
             made, ready, waits, owner = copy.deepcopy(kept[1])
             if owner is not None:  # the story's owner, which its unstarted parts read after the rows
                 owners.setdefault(own, owner)
+            if facts := made.get("accounting_facts"):
+                made.update(item_time.account(top, item, *facts[:3], now=snapshot, ended_at=None,
+                                              summary=facts[3], dependency_phase=item_time.dependency_phase(item, readiness)))
             if made["idle_since"] and (now := _when(repo.now())) and _when(made["idle_since"]):
                 made["idle_seconds"] = max(0, (now - _when(made["idle_since"])).total_seconds())
                 made["stalled"] = made["idle_seconds"] > 86400
@@ -373,7 +377,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             made = derive(item, kind, title, state, where)
             ready, waits = readiness.get(item), person_waits.get(item)
             cache["rebuilt"].append(item)
-            running = made["worker"] or made["tests"] or made["activity"]["status"] == "running"  # times move
+            running = made["worker"] or made["tests"] or made["activity"]["status"] == "running"
             kept = [made, ready, waits, owners.get(own)]
             cache["rows"][item] = None if running else (inputs, copy.deepcopy(kept))
         if ready is not None:
@@ -398,7 +402,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         state = nextstep.at_ref(top, item, state, pr) if kind != "story" else state
         finished = state.get("status") in ("done", "merged")
         finished_at = (merged_details.get(branch, {}).get("mergedAt") or state.get("finished")
-                       or (history["dates"].get(repo.state_path(item)) if finished and kind != "story" else None))
+                       or (history["dates"].get(repo.state_path(item)) if finished and kind != "story" else None)
+                       or item_time.finished_event(by_item.get(item, [])))
         read_key = item.split("/")[0] if kind != "fix" else None
         plan_read, assignments = story_read(read_key) if read_key else ("none", {})
         owner = (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None) or owners.get(read_key)
@@ -435,9 +440,10 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         findings = [{"title": f.get("title") or "Untitled finding", "priority": f.get("priority")} for n, f in
                     enumerate(review.get("findings", []), 1)
                     if isinstance(f, dict) and n not in dismissed]
-        worker = None
-        if not finished and native.lock_alive(codex._item_file(
-                top, item, ".lock", "Grill" if kind == "story" else "Build")) is not False:
+        worker, activity = None, by_item.get(item, [])
+        if (not finished and not (kind == "story" and any(e.get("kind") == "read" for e in activity))
+                and native.lock_alive(codex._item_file(
+                    top, item, ".lock", "Grill" if kind == "story" else "Build")) is not False):
             family = state.get("worker")
             role = "grill" if kind == "story" else "build" if kind == "task" else "lite"
             if family == "codex" and kind != "story":
@@ -467,7 +473,6 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 model = None
             worker = {"kind": "read" if kind == "story" else "build", "model": model,
                       "started_at": None}
-        activity = by_item.get(item, [])
         active = [] if finished else active_runs(top, item, activity, state.get("round") if kind != "story" else None)
         agents = [e for e in active if e.get("kind") in ("work", "worker", "read", "review")
                   and (kind == "story" or "round" not in state or e.get("round") == state["round"])]
@@ -482,7 +487,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             for key in ("model", "effort"):
                 worker[key] = next((e[key] for e in reversed(activity)
                                     if e.get("run_id") == agent["id"] and key in e), worker[key])
-        now = _when(repo.now())
+        now = snapshot
         elapsed = lambda at: max(0, (now - _when(at)).total_seconds()) if now and _when(at) else None
         if worker:
             worker["elapsed"] = elapsed(worker.get("started_at"))
@@ -617,6 +622,9 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         approver = board_facts.person(recorded_people, field="approved_by", names=names)
         if not approver["name"] and read_key:
             approver = board_facts.person(approval.author(top, read_key), names=names)
+        data = time_records.combined(top, item, state, (pr or {}).get("body") or "",
+            events=activity, timings=item_timings, ended_at=finished_at if finished else None, snapshot=snapshot,
+            dependency_phase=item_time.dependency_phase(item, readiness))
         return {"id": item, "kind": kind, "title": title, "stage": stage, "status": status,
                 "started_by": starter["name"], "started_by_login": starter["login"],
                 "approved_by": approver["name"], "approved_by_login": approver["login"],
@@ -645,16 +653,16 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                              "dismissed": len(dismissed & set(range(1, len(review.get("findings", [])) + 1)))}, "round": round_number,
                 "merged_by": board_facts.person(people_pr["mergedBy"], names=names) if people_pr.get("mergedBy") else None,
                 "merged_at": finished_at if finished else None,
-                **({k: v for k, v in time_records.combined(
-                    top, item, state, (pr or {}).get("body") or "", events=activity, timings=item_timings,
-                    ended_at=finished_at if finished else None).items()
-                    if k not in ("events", "timings", "state", "ended_at", "seen", "known", "summary")}
-                   if kind != "story" or time_records.view_body((pr or {}).get("body") or "") else {}),
+                "accounting_facts": [data[k] for k in ("state", "events", "timings")] + [data.get("summary")]
+                                    if cache is not None and not finished else None,
+                **{k: v for k, v in data.items() if k in ("item_time", "accounted", "accounting_start") or
+                   ((kind != "story" or data["source"] != "local")
+                    and k not in ("events", "timings", "state", "ended_at", "seen", "known", "summary"))},
                 "stages": stages, "occurrences": events, "next": board_facts.machine_next(lines),
                 "children": []}
 
     items, children = {}, {}
-    for rel, (state, where) in best.items():
+    for rel, (state, where) in sorted(best.items(), key=lambda pair: bool(STATE.fullmatch(pair[0])["task"])):
         if rel in history["expired"]:
             continue
         match = STATE.fullmatch(rel)
@@ -718,7 +726,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         older_parts.setdefault(key, []).append(time_records.combined(
             top, f"{key}/{tid}", state, by_branch.get(branch, {}).get("body") or "",
             events=by_item.get(f"{key}/{tid}", []), timings=timings_by_item.get(f"{key}/{tid}", []),
-            ended_at=by_branch.get(branch, {}).get("mergedAt")))
+            ended_at=by_branch.get(branch, {}).get("mergedAt") or state.get("finished") or history["dates"].get(rel), snapshot=snapshot))
     notes_by_story = {key: _read(top, landed if key in completed else story.plan_ref(top, key, history),
                                  f"plans/{key}.read.md", history)
                       for key, current in items.items() if not summary and current["kind"] == "story"}
@@ -733,7 +741,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 seconds = float(record["seconds"])
             except (KeyError, ValueError):
                 seconds = None
-            read_rounds.append({"read_at": record.get("read_at"), "seconds": seconds})
+            read_rounds.append({**record, "seconds": seconds})
             previous = record.get("notes_seen")
             if not previous or previous in seen:
                 break
@@ -746,7 +754,10 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                                           unfinished=current["stage"] != "done",
                                           started_at=started.isoformat() if started else None,
                                           finished_at=completed.get(key, {}).get("finished")))
-    # Maps keep the whole plan, including dependencies too old for the active rows.
+        current["item_time"] = item_time.story_account(
+            [current, *current["children"], *older_parts.get(key, [])], read_rounds,
+            end=_when(current["merged_at"]) if current["stage"] == "done" else snapshot,
+            approval_pending=readiness.get(key, {}).get("stage") == "waiting for approval")
     maps = []
     active_parts = {p["id"]: p for parts in children.values() for p in parts if p["stage"] != "unstarted"}
     for rel, (state, where) in best.items():
@@ -762,7 +773,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         for tid, spec in specs.items():
             tid = tid.strip("` ")
             item = f"{key}/{tid}"
-            waits = task.waits_for(item, task.cell_list(spec.get("After", "")))
+            waits = task.waits_for(item, plan_scope.after_parts(top, key, spec, specs, history))
             current = active_parts.get(item, {})
             task_state = {} if key in completed else nextstep._task(top, key, tid, trees, merged_prs, history)
             waits = list(dict.fromkeys(waits + readiness.get(key, {}).get("waits", {}).get(tid, [])))
@@ -799,6 +810,9 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     part_titles = {part["id"]: part["title"] for entry in maps for part in entry["parts"]}
     for parent in items.values():
         for item in [parent, *parent["children"]]:
+            item.pop("accounted", None)
+            item.pop("accounting_start", None)
+            item.pop("accounting_facts", None)
             if item["waits_on"]:
                 item["waits_on"] = re.sub(r"(?<![\w/-])[A-Z][A-Z0-9-]*/[A-Z0-9][A-Z0-9-]*(?![\w/-])",
                     lambda match: part_titles.get(match[0], "A part with no name yet"), item["waits_on"])
@@ -836,7 +850,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             "queue": workqueue.rows(top, history, github, prs,
                                     any(entry["reason"] == "failed run" for entry in team["needs_you"])),
             "dependency_maps": maps, "team": team, "events": recent,
-            "lanes": machine.view(), "machine": machine.load()}
+            "lanes": machine.view(read_only=True), "machine": machine.load()}
 
 
 def numbers_line(top: Path, checks: list[str], history: Item | None, facts: Item | None) -> str:

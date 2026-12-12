@@ -76,8 +76,8 @@ NODE_TEST = "[ ! -f package.json ] || (npm ci && npm test)"
 # Implementation, cold-read and review models for each host.
 MODELS = """
 [models.build.codex]
-model = "gpt-6.2-sol"
-effort = "low"
+model = "gpt-6.3-astra"
+effort = "medium"
 
 [models.build.claude]
 model = "claude-sonnet-5-5"
@@ -86,8 +86,8 @@ subagents = "claude-haiku-5-5"
 subagent_effort = "high"
 
 [models.fix.codex]
-model = "gpt-6.2-sol"
-effort = "low"
+model = "gpt-6.3-astra"
+effort = "medium"
 
 [models.fix.claude]
 model = "claude-sonnet-5-5"
@@ -96,8 +96,8 @@ subagents = "claude-haiku-5-5"
 subagent_effort = "high"
 
 [models.lite.codex]
-model = "gpt-6.2-sol"
-effort = "low"
+model = "gpt-6.3-astra"
+effort = "medium"
 subagents = "gpt-6-luna"
 subagent_effort = "max"
 
@@ -122,7 +122,7 @@ model = "gemini-4-neon"
 effort = "low"
 
 [models.grill.codex]
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 effort = "high"
 
 [models.grill.claude]
@@ -130,24 +130,24 @@ model = "claude-sonnet-5-5"
 effort = "high"
 
 [models.review.codex]
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 effort = "high"
 
 [models.light_review.codex]
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 effort = "high"
 
 [models.review.claude]
-model = "claude-opus-5-5"
+model = "claude-sonnet-5-5"
 effort = "high"
 
 [models.design.claude]
 model = "claude-sonnet-5-5"
-effort = "xhigh"
+effort = "high"
 
 [models.design.codex]
-model = "gpt-6.2-sol"
-effort = "high"
+model = "gpt-6.3-astra"
+effort = "medium"
 
 """
 
@@ -420,9 +420,9 @@ def init(args: argparse.Namespace) -> None:
         if not (top / rel).exists():  # init never overwrites a file that is already there
             sync.write_file(top, rel, text)
     cfg = repo.config(top)
-    sync.write(top, cfg)
+    written = sync.write(top, cfg)
     # The one first commit holds the scaffold and the sync output. The git hooks go in after it.
-    repo.commit_state("Set up Forge", *scaffold, *sync.files(top, cfg), top=top)
+    repo.commit_state("Set up Forge", *dict.fromkeys([*scaffold, *sync.files(top, cfg), *written]), top=top)
     repo.git("push", "-q", "-u", "origin", branch, cwd=top)
     repo.git("remote", "set-head", "origin", branch, cwd=top)
     sync.install_shims(top, cfg)

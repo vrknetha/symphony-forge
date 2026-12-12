@@ -1,0 +1,60 @@
+{
+  "base": "014a0ca4750d14cb1c86b2dc7ee4e9ab0bcd58ea",
+  "branch": "fix/the-commit-hook-refuses-the-sixth-code-f",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a262c1-cfb3-7370-ac75-fc6cb00670f3",
+    "head": null,
+    "start": "49a61209f2f463eb6154c9ce51b8105ee28b8376"
+  },
+  "done_when": "After the hook refuses the sixth file, the coordinator can record the allowance during the open round and the worker can commit the same staged changes.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f5f5cf397977bf86930651a6c1f35ee4b1f1be3b61f5967d4d44e8f9e38d5b06",
+    "changed": "98184361ef14e06fb49391ab2077921b9b3d0eeffcd4d63192b6eb4bcea591cc",
+    "commit": "6289c5b3a0f214dbb4333ad14756971518d2d0e5",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "7e312eb6-72eb-4cdc-a52e-00b4c3e9fd54",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/task.py",
+    "tests/test_worker_cannot_record_fix_allowance.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T01:39:11.707273+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T01:39:55.513492+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T01:54:03.337416+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "8371a1d5ea88b61df00ff5963b392edf4ee2ea44",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The commit hook refuses the sixth code file, the allowance command refuses the coordinator while the round is open, and handback requires a commit.",
+  "worker": "codex"
+}

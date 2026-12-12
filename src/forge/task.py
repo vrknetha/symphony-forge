@@ -48,8 +48,8 @@ REFUSALS = {
                  'forge fix start "<why>" --done "<done when>" --kind <kind>'),
     "not_fix": ("{branch} is not a fix, and allow-large works only inside a fix's folder.",
                 'cd <the fix folder> && forge fix allow-large "<reason>"'),
-    "worker_allow": ("A worker cannot allow a fix past the five-file limit: stop and report this refusal "
-                     "to the coordinator, who records the allowance between rounds.", "forge next"),
+    "worker_allow": ("A worker cannot record this allowance. Stop and report this refusal "
+                     "to the coordinator.", "forge next"),
     "no_reason": ("The permission needs a one-line reason.", 'forge fix allow-large "<reason>"'),
     "bad_slug": ("{slug!r} is not a fix name; a fix name is lowercase words joined by hyphens.",
                  'forge fix start "<why>" --done "<done when>" --slug <name>'),
@@ -203,15 +203,14 @@ def branch_item(branch: str, top: Path) -> tuple[str, dict[str, Any]] | None:
 
 def check_settings_change(item: str, top: Path, state: dict[str, Any], default: str) -> None:
     """Refuse unlisted settings changes without editing the branch."""
+    from forge import review_skip
+
     if state.get("kind") == "adopt" or settings_allowed(item, top, state) or not git(
             "diff", f"origin/{default}...HEAD", "--", "forge.toml", cwd=top):
         return
     head = git("show", "HEAD:forge.toml", cwd=top)
-    current = tomllib.loads(head)
-    incoming = tomllib.loads(git("show", f"origin/{default}:forge.toml", cwd=top))
-    current.pop("version", None)
-    incoming.pop("version", None)
-    if current == incoming:
+    text = git("show", f"origin/{default}:forge.toml", cwd=top)
+    if review_skip.generated_settings(item, state, text, head):
         return
     refuse(REFUSALS["task_settings" if repo.ITEM.fullmatch(item)["task"] else "settings"], item=item)
 
@@ -235,7 +234,7 @@ def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
 
 def main_ref() -> str:
     """The default branch as the remote has it, freshly fetched: merged work lives there."""
-    git("fetch", "-q", "--prune", "--tags", "origin")
+    repo.fetch_tags(prune=True).check_returncode()
     return f"origin/{repo.default_branch()}"
 
 
@@ -381,12 +380,13 @@ def starters(top: Path, ref: str = "--all") -> dict[str, str]:
     return found
 
 
-def github_login(top: Path) -> str | None:
+def github_login(top: Path, *, warn: bool = True) -> str | None:
     def read() -> str | None:
         result = run("gh", "api", "user", "--jq", ".login", cwd=top)
         if not result.returncode and result.stdout.strip():
             return result.stdout.strip()
-        print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
+        if warn:
+            print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
         return None
     return repo.command_fact("GitHub login", top, read)
 
@@ -466,7 +466,7 @@ def start(args: argparse.Namespace) -> None:
     if not match or not match["task"]:
         refuse(REFUSALS["bad_task"], item=item)
     key, task = match["key"], match["task"]
-    from forge import design, owner_touches, story  # story imports this module's helpers
+    from forge import design, merge_records, owner_touches, story  # story imports this module's helpers
     main = main_ref()
     top, doc_rel, story_branch = repo.root(), f"plans/{key}.md", f"story/{key}"
     published = story.plan_ref(top, key)
@@ -491,7 +491,7 @@ def start(args: argparse.Namespace) -> None:
     if preview is None:
         text = story._plan(top, key)
     try:
-        story.parse(text, repo.root(), key=key)
+        parsed = story.parse(text, repo.root(), key=key)
     except ValueError as exc:
         refuse(story.REFUSALS["bad_doc"], doc=doc_rel, problem=exc)
     design_folder = design.check(top, text, source, required=False)
@@ -502,8 +502,8 @@ def start(args: argparse.Namespace) -> None:
             story.check_read(key, checkout)
         digest = run("git", "hash-object", "--stdin", cwd=top, input=text).stdout.strip()
         story.gate(key, doc_rel, notes or "", digest, text)
-    tasks = rows(sections(text))
-    if task not in tasks:
+    spec = next((row for row in parsed["tasks"] if row["id"] == task), None)
+    if spec is None:
         refuse(REFUSALS["no_task"], key=key, task=task)
     record = json.loads(show(source, repo.state_path(key)) or "{}")
     if record.get("status") == "dropped":
@@ -525,16 +525,15 @@ def start(args: argparse.Namespace) -> None:
         command = "land" if item in started and state.get("status") == "started" else "work"
         refuse(REFUSALS["started"], item=item, branch=branch, command=command,
                person=f" by {name}" if name else "")
-    waiting = [dep if "/" in dep else f"{key}/{dep}" for dep in cell_list(tasks[task].get("After", ""))]
-    waiting = [dep for dep in waiting if not _merged(main, dep)]
-    scope = cell_list(tasks[task].get("Scope", ""))
+    waiting = [dep for dep in waits_for(item, spec["after"]) if not _merged(main, dep)]
+    scope = spec["scope"]
     stacked, refusal = can_start(item, waiting, scope, started, main, top)
     if refusal:
         raise refusal
     blockers = waits_for(item, waiting, scope, started)
     tool = getattr(args, "tool", None)
     if tool:
-        check_tool(top, item, tool, ref=stacked or start_base(main, key, tasks[task]), allow_native=False)
+        check_tool(top, item, tool, ref=stacked or start_base(main, key, spec), allow_native=False)
 
     if (published != main and not git("branch", "--list", story_branch)
             and show(f"origin/{story_branch}", doc_rel) is not None):
@@ -555,7 +554,7 @@ def start(args: argparse.Namespace) -> None:
                 run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=folder).returncode):
             if published != story_branch:
                 git("merge", "-q", "--ff-only", published, cwd=folder)
-            merged = run("git", "merge", "-q", "--no-edit", main, cwd=folder)
+            merged = merge_records.update_story(folder, main)
             if not merged.returncode:
                 reason = "updated its Forge release" if old_pin else "only the story doc differs"
                 print(f"Merged {main} into {story_branch}; {reason}.")
@@ -572,10 +571,10 @@ def start(args: argparse.Namespace) -> None:
         sys.exit(behind)  # the same one line forge next prints
     source = story.plan_ref(top, key)
 
-    assigned = developer(tasks[task]) or owner(text)
+    assigned = developer(spec) or owner(text)
     if assigned and (login := github_login(top)) and assigned.casefold() != login.casefold():
         print(f"This part was assigned to {assigned}; starting it anyway.", file=sys.stderr)
-    base = stacked or start_base(main, key, tasks[task])
+    base = stacked or start_base(main, key, spec)
     carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
              ) if source != base else None
     state = owner_touches.begin({"tool": tool} if tool else {})
@@ -593,7 +592,6 @@ def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str
     """The shared waiting-part admission rule, returning its base or refusal."""
     try:
         key = item.split("/", 1)[0]
-        waiting = [dep if "/" in dep else f"{key}/{dep}" for dep in waiting]
         waiting = [dep for dep in waiting if not _merged(main, dep, top)]
         blockers = waits_for(item, waiting, scope, started)
         if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
@@ -678,12 +676,11 @@ def stack_base(item: str, blockers: list[str], main: str, top: Path | None = Non
     return ref
 
 
-def start_base(main: str, key: str, row: dict[str, str], history: dict[str, Any] | None = None,
+def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any] | None = None,
                top: Path | None = None) -> str:
-    """Where forge task start branches a task, so the task takes that branch's forge.toml: the
-    default branch once the story doc is there, or when the task comes after another story's
-    task, whose merged code is only there; else the story branch."""
+    """Branch from the default once it has the story plan or the required work from another story."""
     if (any("/" in dep for dep in cell_list(row.get("After", "")))
+            or any(not dep.startswith(f"{key}/") for dep in row.get("after", []))
             or (history["docs"].get(f"{main}:plans/{key}.md") is not None if history is not None
                 else show(main, f"plans/{key}.md") is not None)):
         return main
@@ -692,7 +689,10 @@ def start_base(main: str, key: str, row: dict[str, str], history: dict[str, Any]
 
 
 def _merged(main: str, item: str, top: Path | None = None) -> bool:
-    """An item's state reaches the default branch only with its merged pull request."""
+    """A story waits for every part. A part or fix waits for its state on the default branch."""
+    if "/" not in item and item.isupper():
+        parts = rows(sections(show(main, f"plans/{item}.md", top) or ""))
+        return bool(parts) and all(_merged(main, f"{item}/{part}", top) for part in parts)
     return repo.read_blob(top or repo.root(), f"{main}:{repo.state_path(item)}") is not None
 
 
@@ -739,11 +739,9 @@ def waits_for(part: str, after: list[str], scope: list[str] | None = None,
               busy: dict[str, list[str]] | None = None) -> list[str]:
     """Published prerequisites and started parts whose scopes block the part KEY/TASK; a part
     never waits for itself."""
-    key = part.split("/", 1)[0]
-    waits = [item if "/" in item else f"{key}/{item}" for item in after]
     blockers = [item for item, owned in (busy or {}).items()
                 if any(_overlap(a, b) for a in (scope or []) for b in owned)]
-    return [item for item in dict.fromkeys(waits + blockers) if item != part]
+    return [item for item in dict.fromkeys(after + blockers) if item != part]
 
 
 def _patch_changes(patch: str) -> list[tuple[set[str], set[str]]]:
@@ -877,8 +875,8 @@ def allow_large(args: argparse.Namespace) -> None:
         refuse(REFUSALS["not_fix"], branch=branch or "A detached HEAD")
     name, state = found
     from forge import board, close, owner_choices, owner_touches, stops
-    if os.environ.get("FORGE_WORKER") or any(
-            run.get("kind") in ("work", "worker") for run in board.active_runs(top, name)):
+    if os.environ.get("FORGE_WORKER") or ("/" in name and any(
+            run.get("kind") in ("work", "worker") for run in board.active_runs(top, name))):
         refuse(REFUSALS["worker_allow"])
     state["allow_large"] = args.reason.strip()
     size_stop = state.get("stop") or {}

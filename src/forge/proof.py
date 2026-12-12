@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import collections
+import fnmatch
+import glob
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +27,58 @@ CI_DOCS_ONLY = ("CI treats this change as docs only and skips tests; "
                 "only test names on the branch are checked.")
 DOCS_FIX_PROOF = ('Done-when proof: Add "- Done when: check: <what you checked and found>" '
                   'to the Proof list in a commit message.')
+
+
+def junit_results(top: Path, report: Path) -> str:
+    if not report.is_file():
+        return ""
+    try:
+        root = ET.parse(report).getroot()
+    except (ET.ParseError, OSError):
+        return ""
+    lines = []
+    root_path = top.resolve().as_posix().rstrip("/") + "/"
+    for case in root.iter("testcase"):
+        classname, name = case.get("classname", ""), case.get("name", "")
+        classname = classname.replace("\\", "/").replace(root_path, "")
+        name = name.replace("\\", "/").replace(root_path, "")
+        combined = f"{classname} {name}"
+        path_match = re.search(r"[^\s›>]+\.[cm]?[jt]sx?", combined)
+        if not path_match:
+            continue
+        path = Path(path_match.group()).as_posix().lstrip("/")
+        while path.startswith("../"):
+            path = path[3:]
+        in_class = path_match.end() <= len(classname)
+        if in_class:
+            start, end = path_match.start(), path_match.end()
+            class_before, class_after = classname[:start], classname[end:]
+            name_after = name
+        else:
+            start = path_match.start() - len(classname) - 1
+            end = path_match.end() - len(classname) - 1
+            class_before, class_after = classname, ""
+            name_after = name[end:]
+
+        def split_selectors(value: str) -> list[str]:
+            return [part.strip() for part in re.split(r"\s*(?:›|>|::)\s*", value.strip(" ›>")) if part.strip()]
+
+        names = split_selectors(class_before)
+        names += split_selectors(class_after)
+        names += split_selectors(name_after)
+        selected = list(dict.fromkeys(names))
+        if not selected:
+            continue
+        if case.find("error") is not None:
+            status = "error"
+        elif case.find("failure") is not None:
+            status = "failed"
+        elif case.find("skipped") is not None:
+            status = "skipped"
+        else:
+            status = "passed"
+        lines.append(f"{status} {path}::{'::'.join(selected)}\n")
+    return "".join(lines)
 
 
 def _test(rest: str) -> tuple[str, int, int] | None:
@@ -154,6 +209,47 @@ def _blob(top: Path, commit: str, path: str) -> str:
     return result.stdout if result.returncode == 0 else ""
 
 
+_JS_STRING = r"""(?P<quote>['"\x60])(?P<value>(?:\\[\s\S]|(?![\\]|(?P=quote))[\s\S])*)(?P=quote)"""
+_JS_COMMENT = r"//[^\n]*|/\*[\s\S]*?\*/"
+_JS_ARGUMENT_TOKEN = re.compile(_JS_COMMENT + "|" + _JS_STRING + r"|[()]")
+_EACH_CALL = re.compile(_JS_COMMENT + "|" + _JS_STRING + r"|\b(?:it|test)\.each\s*(?:(?P<args>\()|(?=\x60))")
+_EACH_TITLE = re.compile(r"\s*\(\s*" + _JS_STRING + r"\s*,")
+_EACH_FIELD = re.compile(r"(%%|%[sdifjo#$]|\$\w+(?:\.\w+)*)")
+
+
+def _matches_each_title(source: str, cases: list[str]) -> bool:
+    # This is a source check. Case tables can come from runtime code, so only
+    # the fixed parts of each literal title can be verified here.
+    for each in _EACH_CALL.finditer(source):
+        if each["quote"] or each[0].startswith("/"):
+            continue
+        end = each.end()
+        if not each["args"]:
+            table = _JS_ARGUMENT_TOKEN.match(source, end)
+            if not table:
+                continue
+            end = table.end()
+        else:
+            depth = 1
+            for token in _JS_ARGUMENT_TOKEN.finditer(source, end):
+                if token[0] == "(":
+                    depth += 1
+                elif token[0] == ")":
+                    depth -= 1
+                    if not depth:
+                        break
+            else:
+                continue
+            end = token.end()
+        if title := _EACH_TITLE.match(source, end):
+            parts = _EACH_FIELD.split(title["value"])
+            pattern = "".join(glob.escape(part) if index % 2 == 0 else "%" if part == "%%" else "*"
+                              for index, part in enumerate(parts))
+            if len(parts) > 1 and any(fnmatch.fnmatchcase(case, pattern) for case in cases):
+                return True
+    return False
+
+
 def _on_branch(top: Path, commit: str, name: str) -> bool:
     path = re.split(r"::| > ", name, maxsplit=1)[0]
     if path not in _tree(top, commit):
@@ -165,7 +261,11 @@ def _on_branch(top: Path, commit: str, name: str) -> bool:
         return not case or bool(re.search(rf"\b{re.escape(case)}\b", source))
     case = (name.rsplit(" > ", 1)[-1] if " > " in name else
             name.rsplit("::", 1)[-1] if "::" in name else "")
-    return not case or case in source
+    if not case or case in source:
+        return True
+    # A printed title can itself contain a suite separator.
+    cases = [name[separator.end():] for separator in re.finditer(r"::| > ", name)]
+    return bool(JS_PATH.fullmatch(path) and _matches_each_title(source, cases))
 
 
 def _matches(name: str, node: str, files: set[str]) -> bool:

@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from collections.abc import Callable
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -364,6 +365,36 @@ def git(*args: str, cwd: str | os.PathLike[str] | None = None,
     return done.stdout.strip()
 
 
+def fetch_tags(
+    *, cwd: Path | None = None, prune: bool = False,
+    execute: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Update moved Forge tags with Git's usual protection for other tags."""
+    execute = execute or run
+    options = ("--prune",) if prune else ()
+    fetched = execute("git", "fetch", "-q", *options, "--tags", "origin", cwd=cwd)
+    if fetched.returncode != 1:
+        return fetched
+    # An explicit tag refspec with --prune would delete unpublished local claims.
+    refs = tuple(f"+refs/tags/{name}/*:refs/tags/{name}/*" for name in ("forge-start", "forge-plan"))
+    return execute("git", "fetch", "-q", "--no-prune", "--tags", "origin", *refs, cwd=cwd)
+
+
+def checkout_changes(top: Path, start: str) -> str:
+    """List file changes including untracked files without changing the real index."""
+    with tempfile.TemporaryDirectory() as folder:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(folder) / "index")}
+        shutil.copy(git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=top),
+                    env["GIT_INDEX_FILE"])
+
+        def cached(*args: str) -> str:
+            return subprocess.run(["git", *args], cwd=top, env=env, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", check=True).stdout
+
+        cached("add", "-A")
+        return cached("diff", "--cached", "--name-status", start)
+
+
 def generated_files(top: Path, paths: list[str], head: str = "") -> set[str]:
     """Read generated marks from the staged index, or a committed head without checking it out."""
     if not paths:
@@ -475,24 +506,29 @@ def claude_output(top: Path, item: str, ran: dict[str, Any], event: dict[str, An
                    if isinstance(c, dict) and c.get("type") == "text")
 
 
-def claude_tokens(usage: dict[str, Any]) -> dict[str, Any]:
+def claude_tokens(usage: dict[str, Any]) -> dict[str, int | None]:
     """Claude's token use in Codex's terms: input counts cached input too; Claude has no
     reasoning count."""
-    if not isinstance(usage.get("input_tokens"), int):
-        return {}
-    return {"input_tokens": sum(usage.get(key) or 0 for key in (
-                "input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")),
-            "cached_input_tokens": usage.get("cache_read_input_tokens") or 0,
-            "output_tokens": usage.get("output_tokens"), "reasoning_output_tokens": None}
+    reported = {key: count for key, count in usage.items() if type(count) is int}
+    total = reported.get("input_tokens")
+    if total is not None:
+        total += sum(reported.get(key, 0) for key in (
+            "cache_read_input_tokens", "cache_creation_input_tokens"))
+    return {"input_tokens": total, "cached_input_tokens": reported.get("cache_read_input_tokens"),
+            "output_tokens": reported.get("output_tokens"), "reasoning_output_tokens": None}
 
 
 # --- forge.toml, the pin and the roadmap -----------------------------------------------
 
-def config(top: Path | None = None) -> dict[str, Any]:
-    """Read and check forge.toml and apply the clone's settings and sample-mode rules."""
+def config(top: Path | None = None, *, ref: str | None = None) -> dict[str, Any]:
+    """Read and check forge.toml and apply the clone's settings and sample-mode rules.
+
+    `ref` reads forge.toml at that commit, so an open merge's conflicted file is never parsed."""
     from forge.state import settings
 
     top = top or root()
+    if ref:
+        return _with_local(default_config(top, ref), top)
     cfg = settings.config(top)
     return _sample_settings(top, _with_local(cfg, top))
 
@@ -630,6 +666,21 @@ def route(cfg: dict[str, Any], tool: str, *, command: str, item: str) -> str:
     return "native" if tool == here and here != "antigravity" else "kit"
 
 
+def merge_open(top: Path) -> bool:
+    return run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode == 0
+
+
+def require_finished_merge(top: Path, item: str) -> None:
+    from forge.state.settings import Refused
+
+    if merge_open(top):
+        files = git("diff", "--name-only", "--diff-filter=U", cwd=top).splitlines()
+        detail = (" Files with conflicts: " + ", ".join(files) + "." if files
+                  else " The merge still needs a commit.")
+        raise Refused(f"The merge is still open in {top}.{detail}",
+                      f"forge work {quote(item)}" if item else "Resolve and commit the merge in this checkout.")
+
+
 def start_base(top: Path) -> str:
     """Keep runtime selection and branch creation on the same fetched commit."""
     def fetch() -> str:
@@ -642,13 +693,20 @@ def start_base(top: Path) -> str:
     return command_fact("start base", top, fetch)
 
 
+def _item_file(checkout: Path, item: str, suffix: str, kind: str, *, create: bool = True) -> Path:
+    from forge.state.run_files import item_file
+
+    folder = forge_dir(checkout) if create else _common_path(checkout) / "forge"
+    return item_file(folder, item, suffix, kind, create=create)
+
+
 def _starts_work(words: str, item: str, top: Path) -> bool:
     if words == "fix start":
         return not any(arg.partition("=")[0] == "--parent" for arg in sys.argv[3:])
     if words == "handback" and re.fullmatch(r"intake-[0-9a-f]{64}", item):
-        from forge import codex
+        from forge.state.run_files import read_record
 
-        pending = codex._json(codex._item_file(top, item, ".json", "Grill")).get("pending") or {}  # pyright: ignore[reportPrivateUsage]
+        pending = read_record(_item_file(top, item, ".json", "Grill")).get("pending") or {}
         return "intake" in pending.get("result", {})
     return words in ("story new", "start")
 
@@ -704,12 +762,25 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     if words == "work":
         from forge.worker import prepare
         _, top, _, _ = prepare(item, tool)
+        if merge_open(top):
+            return  # The installed Forge must recover this merge before reading its pin.
         cwd = top  # Select the release in the refreshed item, even from another checkout.
     else:
         done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
         if done.returncode:
             return
         top = Path(done.stdout.strip())
+    if words == "land":
+        from forge import story
+
+        if ITEM.fullmatch(item):
+            branches = ((f"task/{item.replace('/', '-')}",) if "/" in item
+                        else (f"fix/{item}", f"forge/{item}"))
+            trees = story.worktrees(top)
+            for branch in branches:
+                if branch in trees:
+                    require_finished_merge(trees[branch], item)
+        require_finished_merge(top, item)
     if not (top / "forge.toml").is_file():
         return
     try:
@@ -878,7 +949,12 @@ def write_state(item: str, data: dict[str, Any], top: Path | None = None) -> str
 
     top = top or root()
     _work_branch(top)
-    item_records.date_transitions(data, read_state(item, top) or {})
+    previous = read_state(item, top) or {}
+    if not previous:
+        data.setdefault("accounting_since", item_records.now())
+    elif previous.get("accounting_since"):
+        data.setdefault("accounting_since", previous["accounting_since"])
+    item_records.date_transitions(data, previous)
     rel = item_records.state_path(item)
     path = top / rel
     path.parent.mkdir(parents=True, exist_ok=True)

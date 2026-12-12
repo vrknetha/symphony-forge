@@ -44,14 +44,22 @@ def snapshot(top: Path, *, isolated: bool = False) -> str:
 # tool option, so the `claude` one adds the read-only file tools; --restricted keeps them inside
 # the checkout and leaves out every tool that runs commands.
 LAUNCHER = '''\
-import os, subprocess, sys, time
+import json, os, subprocess, sys, time
 from pathlib import Path
 argv = sys.argv[1:]
 if {engine!r} == "codex":
-    for i in range(len(argv) - 1):
-        if argv[i] in ("-C", "--cd"):
-            argv[i + 1] = {tree!r}
-    if "exec" in argv:
+    if argv[:1] == ["sandbox"] and argv[-1] == "--version":
+        # Autoreview tests whether Codex can re-execute inside its Linux sandbox.
+        # Probe the installed executable instead of this temporary Forge launcher.
+        argv[argv.index("--") + 1: -1] = {real!r}
+    elif "exec" in argv:
+        for i in range(len(argv) - 1):
+            if argv[i] in ("-C", "--cd"):
+                argv[i + 1] = {tree!r}
+            elif argv[i] == "-c" and argv[i + 1].startswith("projects="):
+                # The override must follow the workspace moved by -C.
+                path = json.dumps(str(Path({tree!r}).resolve()), ensure_ascii=False)
+                argv[i + 1] = 'projects={{%s={{trust_level="untrusted"}}}}' % path
         i = argv.index("exec")
         argv[i:i] = {quiet!r}
 elif "--tools" in argv:
@@ -60,12 +68,13 @@ elif "--tools" in argv:
     argv.append("--restricted")
 # Each engine needs its own stream so parallel calls cannot mix chat and token use.
 log = Path({spent!r}) / (str(time.time_ns()) + "-" + str(os.getpid()) + ".jsonl")
-with log.open("ab") as spent, subprocess.Popen(
+with log.open("ab", buffering=0) as spent, subprocess.Popen(
         [*{real!r}, *argv], cwd={tree!r}, stdout=subprocess.PIPE) as engine:
     for line in engine.stdout:
         sys.stdout.buffer.write(line)
         sys.stdout.buffer.flush()
-        if any(kind in line for kind in (b"thread.started", b"turn.completed", b"session_id")):
+        if any(kind in line for kind in (b"thread.started", b"turn.completed", b"turn.failed",
+                                         b"forge.usage", b"session_id")):
             spent.write(line)
 sys.exit(engine.returncode)
 '''
@@ -133,6 +142,7 @@ def main() -> None:
         return
     implementation = entry.__globals__
     validate = implementation["validate_report"]
+    is_antigravity = os.environ.get("FORGE_REVIEW_ENGINE") == "antigravity"
     review_pass = threading.local()  # Parallel sign-off passes validate on their own threads.
     if os.name != "nt":
         def terminate_engine(proc: subprocess.Popen[Any], *args: Any, **kwargs: Any) -> None:
@@ -146,6 +156,7 @@ def main() -> None:
         # Translate checkout and disposable review-tree paths before the helper rejects absolute paths.
         changed = args[0] if args and isinstance(args[0], (set, frozenset)) else set()
         dropped_all = False
+        long_bodies = []
         if isinstance(report, dict) and isinstance(report.get("findings"), list):
             kept = []
             for finding in report["findings"]:
@@ -158,6 +169,16 @@ def main() -> None:
                         print("Forge dropped a review finding because its file is outside the review checkout.",
                               file=sys.stderr)
                         continue
+                if is_antigravity and isinstance(finding, dict):
+                    body = finding.get("body")
+                    if isinstance(body, list) and all(isinstance(part, str) for part in body):
+                        text = "\n".join(body)
+                        if text.strip():
+                            finding["body"] = body = text
+                    if isinstance(body, str) and len(body) > 2000:
+                        # The helper caps body length. Check the finding and retain its full text.
+                        long_bodies.append((finding, body))
+                        finding["body"] = body[:2000]
                 kept.append(finding)
             dropped_all = bool(report["findings"]) and not kept
             report["findings"] = kept
@@ -167,12 +188,15 @@ def main() -> None:
             if refusal := getattr(review_pass, "tool_refusal", ""):
                 raise SystemExit(f"{refusal}. {' '.join(str(error).split())}") from None
             raise
+        finally:
+            for finding, body in long_bodies:
+                finding["body"] = body
         if dropped_all and report["overall_correctness"] == "patch is incorrect":
             report["overall_correctness"] = "patch is correct"
             report["overall_explanation"] = "The review cited only files outside the review checkout."
 
     implementation["validate_report"] = validate_paths
-    if os.environ.get("FORGE_REVIEW_ENGINE") == "antigravity":
+    if is_antigravity:
         from forge import antigravity, autoreview
         context = json.loads(os.environ["FORGE_REVIEW_CONTEXT"])
         top, item = Path(context["top"]), context["item"]
