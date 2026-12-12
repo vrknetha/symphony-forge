@@ -697,7 +697,10 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     count = len(touches) if tracked and (data["state"].get("status") != "merged" or merge) else "unknown"
     base = {**_capped({**{name: data.get(name) for name in ("ready", "rebuilt", "start_checked", "truncated", "ended_at")},
                        "state": {"status": data["state"].get("status"),
-                                 "steps": start_steps, "touch_tracking": tracked,
+                                 "steps": [*start_steps, *[s for s in data["state"].get("steps", [])
+                                            if s.get("step") in ("dependency wait", "default branch hold", "default branch release")]],
+                                 **{k: data["state"][k] for k in ("accounting_since", "approval") if k in data["state"]},
+                                 "touch_tracking": tracked,
                                  "touch_ids": sorted(touches), "touch_merge": merge}}),
             "legacy_text": legacy[:7999] + "…" if legacy and len(legacy) > 8000 else legacy}
     clean = [{k: r[k] for k in ("id", "commit", "at", "round", "outcome") if k in r} for r in data["clean_reviews"]]
@@ -786,7 +789,8 @@ def view_body(body: str) -> dict[str, Any]:
 def _validation_cache(top: Path | None = None) -> dict[str, Any]:
     def read():
         try:
-            code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+            source = Path(__file__)
+            code = hashlib.sha256(source.read_bytes() + source.with_name("item_time.py").read_bytes()).hexdigest()
             path = repo.forge_dir(top) / "body-validation-cache.json"
         except OSError:
             return {"path": None, "bodies": {}, "dirty": False}
@@ -847,7 +851,11 @@ def _from_body(body: str) -> dict[str, Any]:
         cache = _validation_cache()
         digest = hashlib.sha256(match[1].encode("utf-8")).hexdigest()
         if digest not in cache["bodies"]:
-            _board_rounds(merged({}, data))
+            from forge import item_time
+            item_time.validate_record(data)
+            validated = _board_rounds(merged({}, data))
+            item_time.account(Path("."), "", validated["state"], validated["events"], validated["timings"],
+                              now=when(repo.now()), ended_at=validated["ended_at"], summary=validated.get("summary"))
         "".join((data.get("summary") or {}).get(field) or "" for field in ("started_by", "approved_by"))
         (data.get("ready") or {}).get("commit")
         "".join([data.get("legacy_text") or ""])
@@ -912,26 +920,28 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
     """Keep the published record under a fixed size: fold the oldest sentences, then
     intervals, then raw rows into the totals."""
     summary = json.loads(json.dumps(data["summary"])) if data.get("summary") else None
-    # Progress is live-only: the board reads it locally, and a long round records it every ten
-    # seconds. Stage events stay.
-    rows = {"events": [_capped(e) for e in data["events"] if e.get("event") not in ("progress", "owner touch")],
+    # Keep only the final progress observation per run; leave stage events intact.
+    from forge import item_time
+    rows = {"events": [_capped(e) for e in item_time.history_events(data["events"])],
             "timings": [_capped(t) for t in data["timings"]]}
     def kept() -> list[dict[str, Any]]:
         return [r for r in clean if not summary or not _settled(r, summary["round"], when(summary["until"]))]
 
-    while len(json.dumps({**base, "clean_reviews": kept(), **rows, "summary": summary}, separators=(",", ":"))) \
-            > RECORD_BUDGET:
+    while (excess := len(json.dumps({**base, "clean_reviews": kept(), **rows, "summary": summary},
+                                    separators=(",", ":"))) - RECORD_BUDGET) > 0:
         if summary and len(summary["rounds"]) > 2:  # The newest summarised line stays its own.
             summary["rounds"][:2] = [_fold(*summary["rounds"][:2])]
         elif summary and summary["intervals"]:
             # Dropped intervals keep their range and per-kind seconds for the story's time.
-            dropped = summary["intervals"][:max(1, len(summary["intervals"]) // 2)]
+            dropped = summary["intervals"][:item_time.prefix_to_fold(summary["intervals"], excess)]
             del summary["intervals"][:len(dropped)]
             folded = summary.get("folded") or {"start": dropped[0]["start"]}
             for span in dropped:
                 folded[span["kind"]] = round(folded.get(span["kind"], 0)
                                              + (when(span["end"]) - when(span["start"])).total_seconds(), 3)
             summary["folded"] = {**folded, "end": dropped[-1]["end"]}
+        elif summary and summary.get("accounted"):
+            item_time.fold(summary, excess)
         else:
             if summary and not rows["timings"] and all(r.get("at") == summary["until"] and
                     r.get("reason") == "merge" for r in rows["events"]):
@@ -991,14 +1001,21 @@ def _summarised(data: dict[str, Any], summary: dict[str, Any] | None, rows: dict
                 and (merged_at is None or until < merged_at)):
             # Keep the unfinished part of the wait after folding its earlier interval.
             remaining["events"].append({**wait, "round": number, "at": until.isoformat()})
-    return ({**kept, **people, "until": until.isoformat(), "round": number, "folded": (summary or {}).get("folded")},
+    from forge import item_time
+    return ({**kept, **people, **item_time.checkpoint(data, summary, past, until),
+             "until": until.isoformat(), "round": number, "folded": (summary or {}).get("folded")},
             remaining)
 
 
 def combined(top: Path, key: str, state: dict[str, Any], published: str, *,
              events: list[dict[str, Any]] | None = None, timings: list[dict[str, Any]] | None = None,
-             ended_at: str | None = None) -> dict[str, Any]:
-    return _board_rounds(_combined(top, key, state, published, events=events, timings=timings, ended_at=ended_at))
+             ended_at: str | None = None, snapshot: datetime | None = None,
+             dependency_phase: str | None = None) -> dict[str, Any]:
+    from forge import item_time
+    data = _combined(top, key, state, published, events=events, timings=timings, ended_at=ended_at)
+    return {**_board_rounds(data), **item_time.account(top, key, data["state"], data["events"], data["timings"],
+            now=snapshot or when(repo.now()), ended_at=data["ended_at"], summary=data.get("summary"),
+            dependency_phase=dependency_phase)}
 
 
 def _combined(top: Path, key: str, state: dict[str, Any], published: str, *,
@@ -1031,6 +1048,7 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
     """Union observations, then derive once so overlapping snapshots never add time."""
     if not published:
         return {**local, "source": "local"}
+    from forge import item_time
     # A reconstructed review and its original local observation are the same review.
     # Accepting findings can commit a clean snapshot of the same blocked review.
     events = [*local.get("events", []), *published.get("events", [])]
@@ -1070,12 +1088,9 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
         saved = earlier.get("touch_merge")
         if saved == "automated" or (isinstance(saved, str) and saved in state["touch_ids"]):
             state["touch_merge"] = saved
-    starts = [step for data in (local, published) for step in data.get("state", {}).get("steps", [])
-              if step.get("step") == "start" and when(step.get("at"))]
-    if starts:
-        state = {**state, "steps": [min(starts, key=lambda step: step["at"])]}
+    state["steps"] = item_time.merge_steps(latest, earlier)
     if summary:
-        recovered = min((when(step["at"]) for step in starts), default=None)
+        recovered = next((when(step["at"]) for step in state["steps"] if step.get("step") == "start"), None)
         previous = until - timedelta(seconds=summary["total_seconds"]) if summary["total_seconds"] is not None else None
         if recovered and previous and recovered < previous:
             summary = copy.deepcopy(summary)
@@ -1087,13 +1102,14 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
             else:
                 summary["intervals"].insert(0, {"start": recovered.isoformat(), "end": previous.isoformat(),
                                                "category": "unknown", "kind": "unknown"})
-        state = {**state, "steps": [{"step": "start", "at": summary["until"]}]}
-    data = item(Path("."), "", state, events=[{**r, "item": ""} for r in rows["events"]],
+    # The suffix starts at the cut. Its lifecycle events already went through the filter above.
+    recent_state = {**state, "steps": [{"step": "start", "at": summary["until"]}]} if summary else state
+    data = item(Path("."), "", recent_state, events=[{**r, "item": ""} for r in rows["events"]],
                 timings=[{**r, "item": ""} for r in rows["timings"]],
                 ended_at=local.get("ended_at") or published.get("ended_at"),
                 summary=summary)
     if summary:
-        data = {**_summed(summary, data), "summary": summary}
+        data = {**_summed(summary, data), "state": state, "summary": summary}
     data.update(rows, source="pull request and local" if local.get("events") or local.get("timings")
                 else "pull request", rebuilt=bool(local.get("rebuilt") or published.get("rebuilt")),
                 start_checked=bool(local.get("start_checked") or published.get("start_checked")))

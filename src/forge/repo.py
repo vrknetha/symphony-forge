@@ -949,7 +949,12 @@ def write_state(item: str, data: dict[str, Any], top: Path | None = None) -> str
 
     top = top or root()
     _work_branch(top)
-    item_records.date_transitions(data, read_state(item, top) or {})
+    previous = read_state(item, top) or {}
+    if not previous:
+        data.setdefault("accounting_since", item_records.now())
+    elif previous.get("accounting_since"):
+        data.setdefault("accounting_since", previous["accounting_since"])
+    item_records.date_transitions(data, previous)
     rel = item_records.state_path(item)
     path = top / rel
     path.parent.mkdir(parents=True, exist_ok=True)
