@@ -1,11 +1,19 @@
 {
   "doc": "plans/FORGE-LEANINSTR-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-12T07:37:33.573874+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T07:53:53.417747+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-12T08:00:06.761842+00:00",
+      "step": "read"
     }
   ],
   "title": "Give Forge agents leaner instructions",

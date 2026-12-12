@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-12T07:53:53.387779+00:00
-seconds: 464.628
-read_hash: d83f4af71f3e1453a31724df492bd735d686510b
-round: 1
-passed: no
-doc_seen: d83f4af71f3e1453a31724df492bd735d686510b
+read_at: 2026-12-12T08:00:06.721248+00:00
+seconds: 133.453
+read_hash: 89929be76ebfa688f5640692eb483309833d2641
+round: 2
+passed: yes
+doc_seen: 89929be76ebfa688f5640692eb483309833d2641
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 9d90da41dfb5b5fc9aeaef68acba042f2d98d501
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -82,3 +82,12 @@ Only a genuine trade-off goes to the human, as a question with options.
    `plans/FORGE-LEANINSTR-1.md:74,111` include deduplicating prompt evidence in `src/forge/story.py:324-339` and `src/forge/review.py:450-452,529-530` under `CONTEXT`, but `tests/test_leaninstr_context.py::test_3_a_continued_session_gets_changed_design_documents_only` only runs `forge work` on a UI fix and never invokes `forge read` or `forge close` (note `tests/test_signoff_keeps_reported_priorities.py:38` also splits review prompts on `Settled findings:` from `src/forge/review.py:451`). Either cover the deduplicated read and review prompts in `CONTEXT`'s tests or omit the `story.py`/`review.py` edits from `CONTEXT`.
    Gain 2, Work 1, Harm 1
    Disposition: cut - CONTEXT no longer edits story.py or review.py; its scope is worker.py only.
+
+## Round 2
+
+8. Not fixed 4: Four of the six commits named in `COMPARE` do not match the task type or acceptance test the plan specifies.
+   Raise: Plan gap
+   Case: normal use - the COMPARE builder tries to run the six named commits and cannot reproduce the cold-read defects, find a dismissed finding, run a sample-data prototype fix, or reproduce the Windows-only failure on macOS/Linux.
+   In `plans/FORGE-LEANINSTR-1.md:82`, `ed075c0ff` is the merged commit of `FORGE-AFFECTED-1/OWN` after round 3 of cold read (`plans/FORGE-AFFECTED-1.read.md:6-7`, `round: 3`, `passed: yes`), so the round-1 blocking defects in `plans/FORGE-AFFECTED-1.read.md:36-45` are already fixed in `ed075c0ff:plans/FORGE-AFFECTED-1.md:70-71`; the pre-round-1 draft commit in git history is `fd8ef10cc`. In `plans/FORGE-LEANINSTR-1.md:81`, neither `fd8b32470` (`fd8b32470:.factory/fixes/close-does-not-say-which-dismissals-it-r.json`) nor its fallback `82b5f7aa9` (`82b5f7aa9:.factory/fixes/close-treats-test-and-workflow-repairs-a.json`) has any dismissed finding (`"dismissals": []` and every `known` entry has `"outcome": "follow-up"`), so there is no dismissed finding for round two. In `plans/FORGE-LEANINSTR-1.md:80`, neither `354f56d95` (a Python fix in `src/forge/gaps.py`) nor `e3e60b39d` (`FORGE-PRODGAP-1/GUIDE`, a docs/guide story task) is a `sample_data = true` prototype fix (`forge-source` has no sample-data mode). In `plans/FORGE-LEANINSTR-1.md:77`, `2972b2cb8` is a Windows-only 3-line fix in `src/forge/land.py` with no new test (`2972b2cb8:.factory/fixes/forge-merges-the-fix-on-windows-but-leav.json` `done_when` requires `windows-latest`), so its test cannot fail on the parent commit on macOS/Linux as `src/forge/templates/settings-reference.md:278-280` requires. Replace `ed075c0ff` with `fd8ef10cc` and replace the other three commits with verified commits (or specify an explicit synthetic fixture/wrong finding for the sample-data and wrong-finding cases) whose pre-fix failures reproduce locally.
+   Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
