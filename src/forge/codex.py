@@ -273,6 +273,9 @@ def _clear_complete_chat(top: Path, owner: Path, admin: Path, head: str) -> None
     ref = repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=owner)
     if not doctor.saved_commit(top, head) or not doctor._removable(owner, ref, head):
         return
+    # Moving a busy checkout back can rewrite .git and restart the 60-second grace period.
+    if doctor._checkout_in_use(owner):
+        return
     with land.worktree_cleanup(top, ref.removeprefix("refs/heads/").partition("/")[2]) as allowed:
         if not allowed: return
         removed = doctor._remove_finished(top, owner, ref, head, None, restore_lock=False)
