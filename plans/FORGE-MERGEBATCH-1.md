@@ -1,15 +1,17 @@
 # Check ready pull requests together before merging
 
-<n> parts · Risks: ... · New moving parts: ...
+4 parts · Risks: none · New moving parts: one temporary Git branch per batch
 
 ## What changes for you
 
-- The runner automatically groups ready pull requests that merge cleanly into one combined CI check and follows the repo’s existing merge permissions.
-- A clean catch-up reuses passing checks when the default branch changed only unrelated files.
+- The runner automatically groups ready pull requests that merge cleanly into one combined automated check in GitHub Actions (CI) and follows the repo’s existing merge permissions. (Source: your request of 12 Dec 2026)
+- A clean catch-up reuses passing checks when the default branch changed only unrelated files and the repo allows it. (Source: your request of 12 Dec 2026)
+
+Design: none (the runner works in the background and the steps for reviewing and merging stay the same)
 
 ## Why
 
-The runner starts ready items one at a time, so each merge can move the default branch and make waiting pull requests run CI again.
+The runner starts ready items one at a time, so each merge can move the default branch and make waiting pull requests run CI again. Naming several items together still checks each separately. That costs time and can miss a problem that appears only when the changes run together.
 
 ## Done when
 
@@ -20,49 +22,40 @@ The runner starts ready items one at a time, so each merge can move the default 
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Before changing behavior, start two ready fixes from the same default commit in the runner fixture. Follow both through land and merge with the queue off and on. Record the sequence in the trace test and the observed calls and commit relationships in its pull request. Distinguish the reviewed head, the pull request event’s test checkout, the commit whose checks Forge waits for, any refreshed head after the first squash and the head submitted to GitHub. Follow queue admission through the generated workflow’s merge-group base and checkout. Identify who chooses group membership. Label simulated events and use distinct commits so the test can detect a wrong checkout.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+2. For a repo with Forge CI, take eligible ready items for the same target in land order. Respect locks, stops, dependencies, pending work, review receipts and merge authority. Keep an incompatible change out without losing a compatible pair. Single items keep their normal path. Human-only items stay ready for the human. Leave already queued heads alone.
+
+   CI owns the shared contract. Publish a clean combination of the fetched default and ordered ready heads on a unique temporary branch under `forge-batch/`. A push there starts one run of the generated Forge workflow testing the combined checkout with the configured setup and groups. Use the existing full test command to cover interactions across members. Skip record and docs shortcuts. Keep ordinary pushes and default-branch status reporting unaffected. Verify the producer and workflow agree on the ref, commit and successful test jobs. Clean up only the temporary ref created for this run.
+
+   RUNNER reserves all members before launching the check. Wait for success from that workflow on that exact ref and commit before the first direct merge or queue admission. Failed, cancelled, missing or stale results authorize none. Keep members stopped or waiting through the next scan with the existing failure or retry action. Never fall through to individual merges on failure. Recheck heads, permissions and target before acting. Accept the expected results of the batch’s own ordered merges. Rebuild the remaining combination if outside changes invalidate it.
+
+   After success preserve per-item land checks, expected heads, outcomes and cleanup after confirmed merge. GitHub controls its queue groups and required runs. Checking the set before admission protects all members even if GitHub separates them. Exercise two individually green changes that fail together, then a corrected set, on both paths. Count combined runs and observe merge or enqueue calls, including a changed head during the wait.
+
+3. Extend the existing direct-merge reuse decision in `merge.py`. Keep the original passing head without a push only when the merge is clean, incoming files are independent and branch rules permit it. Compare both sides from their common base on every default move. Preserve related-test and import checks. Include shared templates even when the pull request edits another file. Exercise a clean overlap, shared settings, locks, workflows, templates and strict protection in the existing parameterized command case. Require a fresh checked head before merge and no merge on a failed refresh. Keep local retests, queue checks and late permission changes intact. Apply this rule between batch members too.
+
+4. Ship through the installed runner and existing workflow generator. Verify Forge’s checked-in workflow matches sync. Check fresh init and adoption output and extend the single earlier-to-installed upgrade check for automatic delivery. No manual setting, command or record conversion. Run the same runner and catch-up cases on macOS, Linux and Windows using the existing platform checks. Keep local-test repos on their current path.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| TRACE | Follow two ready changes | The trace identifies what CI tests and what Forge submits on both paths. | 1 | `tests/test_runner_moves_approved_work_to_merge.py`, `tests/test_testplace_workflow.py` | Trace two ready fixes with the runner fixture and compare recorded calls with the generated checkout case. | — | no | |
+| REUSE | Avoid an unnecessary catch-up | An unrelated move keeps the passing head. A shared input or required refresh gets new checks. | 3 | `src/forge/merge.py`, `tests/test_merge_skips_ci_without_overlap.py` | Extend the independent catch-up command case. Run the repeated default move and local retest cases. | TRACE | yes | |
+| CI | Test one combined commit | One temporary branch runs the combined tests once. Forge and clients receive the same workflow. | 2, 4 | `src/forge/merge_batch.py`, `src/forge/prcheck.py`, `.github/workflows/forge.yml`, `tests/test_testplace_workflow.py`, `tests/test_merge_batch.py`, `tests/test_live_adopt.py`, `tests/test_upgrade_to_installed_release.py` | Push two real fixture heads together and exercise the emitted workflow against their combined tree. Compare sync, fresh setup, adoption and installed upgrade output. | TRACE, FORGE-COMPANIONS-1/CHECKS | no | |
+| RUNNER | Hold merges for the shared result | The runner groups compatible changes automatically. A failed check blocks every member. A pass preserves the repo’s merge rules. | 2, 3, 4 | `src/forge/runner.py`, `src/forge/runner_batch.py`, `tests/test_runner_moves_approved_work_to_merge.py`, `tests/test_train_land_all.py` | Run the two-fix failure and recovery through direct and queued runner cases on all three systems. Count refresh pushes after the first merge and verify human-only, singleton and incompatible items. Run named-land and queue-removal regressions. | CI, REUSE, FORGE-LANDOUTCOME-1/RESULT | yes | |
 
-New moving parts: none
+New moving parts: One temporary Git branch per batch gives CI the combined commit to test before any member merges (2).
 
 ## Notes
+
+- TRACE goes first. Keep its record of the original behavior when updating runner assertions. Reuse real Git fixtures and the GitHub stub in `test_queue_land_all.py`. Avoid a second scheduler and draft pull requests.
+- CI owns the branch lifecycle and check result interface in `merge_batch.py`. Pin the callable, ordered inputs, tested commit and result with the producer-to-workflow test. RUNNER consumes it and owns selection and per-item scheduling.
+- TRACE and REUSE avoid all listed active edits. CI waits for the companion workflow changes. RUNNER waits for land outcomes and uses their per-item reporting. Use existing GitHub, checks and land interfaces. No shared fixture, coordinator guide or operator step changes.
+- Estimated hand-edited production files and new test lines respectively are TRACE 0 and 80, REUSE 1 and 40, CI 2 and 150, RUNNER 2 and 180. Aim for under 400 changed production lines each. Share the two-change setup and vary the GitHub responses.
