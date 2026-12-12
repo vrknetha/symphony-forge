@@ -74,14 +74,14 @@
     "last_finding_number": 3,
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/codex.py",
     "src/forge/doctor.py",
     "tests/test_abandoned_chat_checkout.py",
     "tests/test_tidy_finished_folders.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T12:49:21.662818+00:00",
@@ -116,6 +116,11 @@
     {
       "at": "2026-12-12T16:14:37.343991+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-12T19:44:59.917343+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -128,10 +133,10 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": "c76e79bc-c4aa-49cd-af78-d4f97fe5e0a0",
-    "head": "677299699f882a833e60e61223902d56c8f94cf4",
+    "close": "d59ffd7b-b8ed-4d44-ab42-30a26019d3d4",
+    "head": "e017de033c82414914f932e57ceb00efb8fa06b2",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_ids": [
     "2c530b32c131aa5be447e558"
