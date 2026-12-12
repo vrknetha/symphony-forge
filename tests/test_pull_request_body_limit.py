@@ -79,7 +79,7 @@ def test_1_every_pull_request_write_fits_github_and_keeps_current_review_facts(e
         item, where = env.start_fix(round=1, **state)
     message = "Improve the basket"
     if oversized == "contract-and-proof":
-        message += "\n\nProof list:\n- Basket quantities: " + "checked the basket. " * 4_000
+        message += "\n\nProof list:\n- Done when: check: Basket quantities survive. " + "checked the basket. " * 4_000
         message += "\n\nFunctional check: " + "opened and saved the basket. " * 4_000
     env.commit(where, "app.py", "print('keep basket quantities')\n")
     if oversized == "contract-and-proof":

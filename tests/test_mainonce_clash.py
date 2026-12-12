@@ -205,7 +205,8 @@ def test_3_close_stops_after_github_refuses_one_pull_request_body_update(env, pr
     assert stopped.returncode != 0, stopped.stdout + stopped.stderr
     assert "Ready:" not in stopped.stdout
     assert len(env.gh_calls("pr", "edit")) - before == 1
-    assert stopped.stderr == (
+    # Review now finishes before the first edit, so its output can precede the refusal.
+    assert stopped.stderr.endswith(
         "GitHub refused to update this pull request, so this command stopped.\n"
         f"{problem}\nNext: {next_action}, then retry this command\n"
     )

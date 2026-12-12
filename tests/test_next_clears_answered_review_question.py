@@ -12,6 +12,8 @@ STORY = "FIX-FORGE-CAN-SAY-AN-ITEM-IS-READY-DESPITE-A"
 
 
 def test_3_needs_you_clears_recorded_review_choice_with_stale_pull_request(env, tmp_path):
+    # This scenario keeps a blocked pull request snapshot to test stale cross-machine reads.
+    env.use_local_tests()
     item, where = env.start_approved_task(STORY_DOC)
     stopped = rounds(env, item, where, ["src/a.py", "src/a.py"])
     assert "One more round, split or accept?" in stopped.stderr

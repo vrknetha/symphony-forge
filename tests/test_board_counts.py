@@ -355,6 +355,8 @@ def newer_findings(env, monkeypatch, previous):
     worktree here shows what the newer review on another machine found."""
     client(env, previous)
     configure(env, "human")
+    # This scenario shares a blocked review from machine B through its pull request.
+    env.use_local_tests()
     item, _ = env.start_fix(round=1)
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
