@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-MERGEBATCH-1-TRACE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T18:50:15.029665+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T19:37:56.418740+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "648d81277be7bd65c78b23045be975a1e3566e28",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
