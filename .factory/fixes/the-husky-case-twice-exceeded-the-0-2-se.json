@@ -1,0 +1,21 @@
+{
+  "base": "5d81ef19a37af91a0b94387fa2d2d30c4f50574a",
+  "branch": "fix/the-husky-case-twice-exceeded-the-0-2-se",
+  "done_when": "Both hook cases pass on busy GitHub runners with a less brittle timing limit and still fail if the check parses source or lists the whole worktree.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "tests/test_hook_generated_check_speed.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T05:25:53.581296+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The Husky case twice exceeded the 0.2-second Unix budget with a median of 0.206 seconds, blocking the v1.2.61 release."
+}
