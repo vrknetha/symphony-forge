@@ -1,0 +1,73 @@
+{
+  "branch": "task/FORGE-LEANINSTR-1-RULES",
+  "chat": {
+    "approval": "d06e0ec9bd786fc432f8d7b58d1700a76ea356a9cdba5d5d6d661b56158fbafb",
+    "claude": null,
+    "conversation": "01a269d8-1561-7d31-a1f3-e2ed12872932",
+    "head": null,
+    "start": "a95cd98fa892de2e73b57b0e4fa10d8c37118d28"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_4_sync_gives_both_agents_the_prototype_route_and_signoff_topics() in tests/test_proto_topics.py",
+      "file": "tests/test_proto_topics.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 11,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Renaming test_proto_topics test leaves obsolete entry in .test_durations, breaking CI timing inventory",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ce498cc007e2be87024494ce0e29a23bc13e8fcd879b455079675b73ae81bcbe",
+    "changed": "b027ce2215b094962455d42b59c04d3e1b94f03439d5a8d05717fd1bce449e39",
+    "commit": "5e4f4570f8728a8f0a0602ffe5c62a15266111e6",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "862f5bcf-eeca-4afa-a052-7712a5b48bee",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T10:41:02.203031+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T10:41:34.595051+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T12:35:18.396987+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T12:35:59.945823+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T12:38:23.300988+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "5c592d27-3c80-439a-8834-a9ea0eb22645",
+    "head": "7ad6d30a2d57e5054259c3487ce44078e38bd05b",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

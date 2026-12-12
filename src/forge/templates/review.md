@@ -147,6 +147,8 @@ explanations when evidence changes the approach. Report missing lines or unjusti
 complexity under the normal Simpler rule.
 
 <!-- rules -->
+Within scope, test your assumptions, find the cause of failures and try another approach if the first fails.
+
 ## Tests on the close run
 $test_run
 
@@ -240,13 +242,13 @@ whether it can be cut: Is it needed at all? Deleting beats fixing. Report it as 
 `Cut or defer: <what>` in a cold read or `Simpler: <what> → cut` in a review, scored Gain 1 or 2.
 
 ## What blocks the merge
-A finding blocks only when it names a case that happens in normal use. Include
-`Case: normal use - <the scenario>` or `Case: rare - <the scenario>` in each finding that
-would block. A rare case never blocks. A security hole or data loss that any user can reach
-is normal use. Do not raise a finding that this repo's Review rules or a recorded owner decision
+Include `Case: normal use - <the scenario>` or `Case: rare - <the scenario>` in each finding
+that would block. A rare case is a follow-up unless you rate it P0 or a required rule applies.
+A security hole or data loss that any user can reach is normal use.
+Do not raise a finding that this repo's Review rules or a recorded owner decision
 (a decision in `docs/decisions/`, a `Decided:` line or a `Ruling:` line) already settles.
 
-Your scores decide, whatever the priority: Harm 4 or 5, or Gain 5 blocks the merge. Otherwise,
+For normal use, P0, Harm 4 or 5, or Gain 5 blocks the merge. Otherwise,
 Gain 4, or Gain 3 with Harm 3, blocks the merge only with Work 1 or 2. Every other Gain 3 or 4
 finding is a follow-up fix, even a Gain 3 finding with Harm 1 or 2 and Work 1 or 2.
 Gain 1 or 2 is lived with. Findings below the bar let the merge go on.
@@ -276,8 +278,8 @@ rare-case label or light review. Only the owner's recorded choice can accept tha
 Missing tests this branch owns and the functional check stay P1.
 Report a test weakened to hide a real defect as a P1 finding.
 
-Report a fix that hides a symptom and leaves the root cause in place. Check the first place the
-code goes wrong, the shared function, and sibling callers with the same fault.
+Report a fix that hides a symptom and leaves the root cause in place.
+Which other paths share the same cause? Check that the repair covers them.
 A guard is a fix only when it handles a valid state.
 Report code that only makes tests pass: hard-coded expected values, a branch that detects a test,
 or a silent default that hides a broken rule.
@@ -444,8 +446,6 @@ branch already has.
 
 <!-- review-footer -->
 ## How to report
-Name the scenario with `Case: normal use - <the scenario>` or `Case: rare - <the scenario>`
-in each finding that would block. A rare case is a follow-up, whatever its scores.
 Report every blocking gap you see in this round, together, even when one finding already blocks.
 When you find a kind of defect, look for every other place in the change with the same defect and
 report them all in one finding that names each place, not one place per round.
@@ -506,6 +506,8 @@ $previous
 
 The coordinator's rulings and dismissals on this branch so far, with their reasons:
 $rulings
+The owner decides P0 or required findings. The coordinator may dismiss other findings only
+with file:line proof that they are wrong or outside the review boundary.
 Raise a ruled or dismissed point again only with new evidence the ruling or dismissal didn't
 weigh, and name that evidence in the finding's body and a distinct title. Settled findings stay
 settled: Forge ignores a finding with the same title and file as a fixed or dismissed finding,
@@ -645,7 +647,7 @@ The exact docs/product/BRIEF.md answers page section reviewed and quoted by the 
 
 $answers
 
-The twelve topics and their suggested timing. They are prompts, not gates:
+Use the topics in the table at the suggested times. They are prompts, not gates:
 
 $topics
 

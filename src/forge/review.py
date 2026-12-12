@@ -512,12 +512,12 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     if user_facing:
         values["theme_file"] = " (`apps/web/src/index.css`)" if (top / "apps/web/src/index.css").is_file() else ""
         chosen.append("design-theme")
-    prompt = (string.Template((Path(__file__).parent / "templates" / "review-light.md").read_text(
-        encoding="utf-8")).substitute(values) if prototype else
-        "\n\n".join(blocks[name].substitute(values) for name in chosen))
-    if prototype and "screens" in chosen:
-        prompt += "\n\n" + blocks["screens"].substitute(values)
-    prompt += "\n\n" + blocks["approach"].substitute(values)
+    if prototype:
+        light = Path(__file__).parent / "templates" / "review-light.md"
+        blocks["prototype"] = string.Template(light.read_text(encoding="utf-8"))
+        chosen = ["prototype"] + (["screens"] if "screens" in chosen else [])
+    chosen.append("approach")
+    prompt = "\n\n".join(blocks[name].substitute(values) for name in chosen)
     settings = repo.review_settings(top)
     if "added_work_min_gain" in settings:
         prompt += "\n\n" + blocks["added-work"].substitute(minimum=settings["added_work_min_gain"])

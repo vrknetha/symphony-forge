@@ -198,6 +198,7 @@ def test_4_clients_get_the_owner_decides_at_the_round_limit_guide(unsynced_up, a
             "When two rounds in a row leave close's tests failing or the same P0 open, `forge work` stops the item.",
         ),
         "plan-reference.md": (
+            "New notes hold only at Harm 4 or 5, even in rare cases.",
             "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
         ),
     }
