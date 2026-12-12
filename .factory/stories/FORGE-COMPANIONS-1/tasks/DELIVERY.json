@@ -8,7 +8,12 @@
     "start": "b82acc22ce959a5e62eeaa6a1226aa166fb5c3e1"
   },
   "human_touches": 0,
-  "round": 1,
+  "land": {
+    "conflict": "282632d31cc5d35e14ab5f749d0ce5e57be0da92",
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 2,
   "status": "working",
   "steps": [
     {
@@ -19,13 +24,18 @@
       "at": "2026-12-11T18:20:48.557586+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T08:47:29.395431+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "5e92a6564604a57d928c77817f99b286dba0adda",
+    "close": "eb17e7d8-829a-49b3-a54c-f3c1e496eb3b",
+    "head": "0f05b8842084b449ab33b20d5a8de0d71eaf0aa1",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "codex"
