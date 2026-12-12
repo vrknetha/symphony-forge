@@ -1,6 +1,13 @@
 {
   "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
   "branch": "fix/forge-stops-and-asks-the-owner-to-edit-f",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26ad9-37bd-7f53-adc2-49ffc6bea915",
+    "head": null,
+    "start": "909635f5ba12022b611696e52b1aa4e3d8331431"
+  },
   "done_when": "After setup, adoption, or upgrade, a story cold read with this conflict uses the configured backup if it is installed, signed in, allowed by tools, and from a different family than the author. Otherwise Forge tries another reader that meets those conditions and explains what is missing if none qualifies.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
