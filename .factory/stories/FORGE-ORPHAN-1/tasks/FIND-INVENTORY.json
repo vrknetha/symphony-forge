@@ -15,7 +15,7 @@
       "gain": 5,
       "harm": 3,
       "line": 329,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -28,7 +28,7 @@
       "gain": 4,
       "harm": 3,
       "line": 239,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -41,7 +41,7 @@
       "gain": 4,
       "harm": 3,
       "line": 187,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -54,7 +54,7 @@
       "gain": 4,
       "harm": 3,
       "line": 107,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -67,7 +67,7 @@
       "gain": 4,
       "harm": 3,
       "line": 70,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -77,76 +77,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2635917e8f63d6c23e500e595131ed0c77c323cd5faceb04e67e5ca2170f2fbf",
-    "changed": "f5ce91f9650d81eb4b5252f53c607881f20c8b701c0c3b92d5a66e76f8c31c1a",
-    "commit": "ae0005ade92f0faa1e14d78f976cb463cdf81691",
+    "branch_diff": "953316c8eb8bdecb1f88face3092d0f7b2a8e2b265e5044032850c4d08ece141",
+    "changed": "da2345b0789f607f3b0673d8192336bb2f05ef55ddef73d5f57a0662df8dae32",
+    "commit": "f0cb16d139b59de85bd88f53c967daabc9401ca9",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a teammate or fresh clone runs forge next or forge next --queue after an approved story is pushed to origin/story/<KEY> before its first part merges, or runs forge next --queue while a story/<KEY> worktree exists.\n\nApproved stories are published by pushing origin/story/<KEY> with no pull request (src/forge/approval.py:371) and do not appear in history[\"stories\"] on main until their first part merges. In src/forge/recovery.py:241-248, recovery.inventory queries recovery_pr_history for story/<KEY> (marking it conflicted if gh is unavailable or fails) and returns action=\"pickup\" (or \"wait\"). Then src/forge/nextstep.py:328-331 skips _story() whenever entry.action == \"pickup\" and key is not yet in history[\"stories\"] (or story.completed(...) is empty), without checking whether entry.state is already approved (status == \"approved\" or approval). This suppresses all Next: forge task start lines in forge next and nextstep.startable() (breaking teammate flows such as tests/test_assign.py:40-46, tests/test_started_branches_claim_the_work.py:150-165, and tests/test_story_hold.py:57-62).\n\nIn src/forge/recovery.py:102-117, queue_rows also adds every worktree-less unlanded story/<KEY> to plans\u2014removing all unstarted parts of that approved story from forge next --queue\u2014and because workqueue.rows() (src/forge/workqueue.py:102-132) emits only Story part and Fix rows, queue_rows appends an extra Story row (In progress or Waiting) for every approved story (and checked-out planning story) that has a story/<KEY> branch or worktree.",
-        "file": "src/forge/nextstep.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 329,
-        "priority": "P1",
-        "title": "Approved stories without a local checkout are hidden and story branches add bogus queue rows",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - holding or dropping a story with a started part (forge story drop <KEY> --later) or removing a started part from a story plan leaves its task/<KEY>-<PART> branch/worktree in place, and forge next / forge next --queue now resurface it as active work.\n\nforge story drop records status=\"dropped\" only in story/<KEY>'s story.json (src/forge/intake.py:382-385), leaving plans/roadmap.json and each started part's task JSON unchanged. src/forge/recovery.py:239 checks only (landed_state or {}).get(\"status\") == \"dropped\" or roadmap.get(item.split(\"/\")[0]) == \"dropped\" and never checks whether the parent story is dropped (task._dropped) or whether the part was removed from its story plan (task.part_removed, checked by src/forge/doctor.py:308 and src/forge/machine.py:619-620).\n\nBecause src/forge/nextstep.py:363-372 now renders every unshown inventory entry rather than only fix/ and forge/ branches, started parts of a held/dropped story (omitted by _stories()) and retained branches of removed parts (omitted from doc[\"tasks\"], already reported by machine.removed_part_lines) are printed with active build steps in forge next (breaking tests/test_story_hold.py:63-70, 103-105) and added as In progress rows in forge next --queue (src/forge/recovery.py:106-117).",
-        "file": "src/forge/recovery.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 239,
-        "priority": "P1",
-        "title": "Parts of held/dropped stories and parts removed from plans resurface as active work",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Scale\nCase: normal use - in a repo with 100-300 historical forge-start/* tags (such as symphony-forge itself), every forge next and forge next --queue run serially fetches uncached tag commits before filtering landed/expired items and repeats uncached per-branch gh pr list calls.\n\ntask.publish_start (src/forge/task.py:321-325) and story.new (src/forge/story.py:164) push permanent refs/tags/forge-start/<branch> tags that are never deleted. src/forge/recovery.py:187-198 runs a separate serial git fetch -q --no-tags origin *missing for every branch in tags whose commit is missing locally before checking pending, invalid, promoted, history[\"expired\"], or landed records. Because squash-merged start commits created on other machines (or pruned by git gc, since --no-tags creates no local ref) are absent locally, a fresh clone executes one serial network fetch per historical tag, and each successful fetch clears _command_cache commit snapshots (src/forge/git/transport.py:207-208, 264-269), repeating git for-each-ref and git rev-parse.\n\nThen, for every unlanded forge-start/* tag (closed-without-merge PRs, deleted dropped branches, or stories not yet done), src/forge/recovery.py:242 calls unbatched, uncached board_facts.recovery_pr_history (gh pr list --state all --head <branch>, src/forge/board_facts.py:299-308) on every run. In addition, src/forge/recovery.py:234 reads history[\"states\"].get(rel) instead of history.get(\"landed_fixes\", history[\"states\"]) (src/forge/board_facts.py:91, src/forge/board.py:955, 984), so fixes released more than 7 days ago with a leftover local worktree miss local landed proof, triggering redundant gh calls online and misclassifying them as active local work instead of cleanup when remote=False or offline.",
-        "file": "src/forge/recovery.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 187,
-        "priority": "P1",
-        "title": "Unbounded serial git fetch and gh pr list calls for every permanent forge-start tag on each queue read",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a started item is paused by the owner (forge stop) or a remote PR without a local checkout is ready to merge or has failed checks/review findings, and forge next --queue overwrites its Held or Can start now queue row to Waiting.\n\nWhen an owner pauses a started item (stops.stopped(top, item)), src/forge/recovery.py:253-255 sets entry.action = \"wait\". src/forge/workqueue.py:80-81, 225-226 emits that item with state=\"Held\" and action=\"You paused this work.\", but src/forge/recovery.py:107-117 does not preserve existing wait rows and overwrites state=\"Held\" with \"Waiting\", making forge next --queue disagree with workqueue.rows / forge board.\n\nLikewise, for a remote fix or part without a local checkout whose open PR is ready to merge (Merge the changes.), has blocking review findings (Fix the problems found in review.), or failed checks (Fix the failed checks.), src/forge/workqueue.py:248-254 emits state=\"Can start now\". Because src/forge/recovery.py:108 checks queue[item][\"state\"] != \"Can start now\" instead of replacing only unstarted story parts (action == \"Start building.\"), queue_rows overwrites those actionable rows to Waiting \u00b7 Continue from a checkout of this work., also dropping them from workqueue.runner_advice (src/forge/workqueue.py:329-331).",
-        "file": "src/forge/recovery.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 107,
-        "priority": "P1",
-        "title": "recovery.queue_rows overwrites Held paused items and actionable Can start now remote PRs to Waiting",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a repo lives under a symlinked parent directory (e.g. /tmp or a symlinked workspace folder on macOS/Linux) or a Windows 8.3 short path/junction, so repo.forge_dir(top) differs from its resolved path and every valid pending.json is rejected as invalid.\n\nsrc/forge/recovery.py:52-54, 70 builds root = repo.forge_dir(top) / \"recovery\" from unresolved git rev-parse --path-format=absolute --git-common-dir (src/forge/git/transport.py:412; compare src/forge/doctor.py:53-54) and rejects the record whenever root.resolve() != root or path.resolve() != path. Whenever any ancestor of the repository is a symlink or Windows 8.3 short path/junction, root.resolve() != root is always true, causing pending_cleanups(top) to return {} and forge next to flag every valid pending cleanup record as malformed.\n\nIn the same validation block, src/forge/recovery.py:71-75 compares resolved original_folder, moved_folder, and (path.parent / copy).resolve() against unresolved git_dir, path.parent, and path, which both breaks valid saved_copy checks and weakens the is_relative_to(git_dir) guard unless git_dir and path.parent are resolved while symlink checks target only the recovery subtree itself.",
-        "file": "src/forge/recovery.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 70,
-        "priority": "P1",
-        "title": "_read_pending rejects all valid cleanup records when the repo path has a symlink or Windows short path",
-        "work": 1
-      }
-    ],
-    "id": "614f7e4b-f5ad-4e1a-bdce-2499024daaf9",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "23cfeebf-df9d-483c-a5d2-9ffbe376aa56",
     "last_finding_number": 5,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T12:40:08.144590+00:00",
@@ -165,6 +108,10 @@
       "at": "2026-12-12T19:49:57.417767+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T20:13:50.375225+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
