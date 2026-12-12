@@ -697,7 +697,10 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     count = len(touches) if tracked and (data["state"].get("status") != "merged" or merge) else "unknown"
     base = {**_capped({**{name: data.get(name) for name in ("ready", "rebuilt", "start_checked", "truncated", "ended_at")},
                        "state": {"status": data["state"].get("status"),
-                                 "steps": start_steps, "touch_tracking": tracked,
+                                 "steps": [*start_steps, *[s for s in data["state"].get("steps", [])
+                                            if s.get("step") in ("dependency wait", "default branch hold", "default branch release")]],
+                                 **{k: data["state"][k] for k in ("accounting_since", "approval") if k in data["state"]},
+                                 "touch_tracking": tracked,
                                  "touch_ids": sorted(touches), "touch_merge": merge}}),
             "legacy_text": legacy[:7999] + "…" if legacy and len(legacy) > 8000 else legacy}
     clean = [{k: r[k] for k in ("id", "commit", "at", "round", "outcome") if k in r} for r in data["clean_reviews"]]
@@ -847,7 +850,10 @@ def _from_body(body: str) -> dict[str, Any]:
         cache = _validation_cache()
         digest = hashlib.sha256(match[1].encode("utf-8")).hexdigest()
         if digest not in cache["bodies"]:
-            _board_rounds(merged({}, data))
+            from forge import item_time
+            validated = _board_rounds(merged({}, data))
+            item_time.account(Path("."), "", validated["state"], validated["events"], validated["timings"],
+                              now=None, ended_at=validated["ended_at"], summary=validated.get("summary"))
         "".join((data.get("summary") or {}).get(field) or "" for field in ("started_by", "approved_by"))
         (data.get("ready") or {}).get("commit")
         "".join([data.get("legacy_text") or ""])
@@ -912,9 +918,9 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
     """Keep the published record under a fixed size: fold the oldest sentences, then
     intervals, then raw rows into the totals."""
     summary = json.loads(json.dumps(data["summary"])) if data.get("summary") else None
-    # Progress is live-only: the board reads it locally, and a long round records it every ten
-    # seconds. Stage events stay.
-    rows = {"events": [_capped(e) for e in data["events"] if e.get("event") not in ("progress", "owner touch")],
+    # Keep only the final progress observation per run; leave stage events intact.
+    from forge import item_time
+    rows = {"events": [_capped(e) for e in item_time.history_events(data["events"])],
             "timings": [_capped(t) for t in data["timings"]]}
     def kept() -> list[dict[str, Any]]:
         return [r for r in clean if not summary or not _settled(r, summary["round"], when(summary["until"]))]
@@ -932,6 +938,8 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
                 folded[span["kind"]] = round(folded.get(span["kind"], 0)
                                              + (when(span["end"]) - when(span["start"])).total_seconds(), 3)
             summary["folded"] = {**folded, "end": dropped[-1]["end"]}
+        elif summary and summary.get("accounted"):
+            item_time.fold(summary)
         else:
             if summary and not rows["timings"] and all(r.get("at") == summary["until"] and
                     r.get("reason") == "merge" for r in rows["events"]):
@@ -991,14 +999,21 @@ def _summarised(data: dict[str, Any], summary: dict[str, Any] | None, rows: dict
                 and (merged_at is None or until < merged_at)):
             # Keep the unfinished part of the wait after folding its earlier interval.
             remaining["events"].append({**wait, "round": number, "at": until.isoformat()})
-    return ({**kept, **people, "until": until.isoformat(), "round": number, "folded": (summary or {}).get("folded")},
+    from forge import item_time
+    return ({**kept, **people, **item_time.checkpoint(data, summary, past, until),
+             "until": until.isoformat(), "round": number, "folded": (summary or {}).get("folded")},
             remaining)
 
 
 def combined(top: Path, key: str, state: dict[str, Any], published: str, *,
              events: list[dict[str, Any]] | None = None, timings: list[dict[str, Any]] | None = None,
-             ended_at: str | None = None) -> dict[str, Any]:
-    return _board_rounds(_combined(top, key, state, published, events=events, timings=timings, ended_at=ended_at))
+             ended_at: str | None = None, snapshot: datetime | None = None,
+             dependency_blocked: bool = False) -> dict[str, Any]:
+    from forge import item_time
+    data = _combined(top, key, state, published, events=events, timings=timings, ended_at=ended_at)
+    return {**_board_rounds(data), **item_time.account(top, key, data["state"], data["events"], data["timings"],
+            now=snapshot or when(repo.now()), ended_at=data["ended_at"], summary=data.get("summary"),
+            dependency_blocked=dependency_blocked)}
 
 
 def _combined(top: Path, key: str, state: dict[str, Any], published: str, *,
@@ -1073,7 +1088,8 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
     starts = [step for data in (local, published) for step in data.get("state", {}).get("steps", [])
               if step.get("step") == "start" and when(step.get("at"))]
     if starts:
-        state = {**state, "steps": [min(starts, key=lambda step: step["at"])]}
+        state = {**state, "steps": [min(starts, key=lambda step: step["at"]), *(
+            s for data in (local, published) for s in data.get("state", {}).get("steps", []) if s.get("step") != "start")]}
     if summary:
         recovered = min((when(step["at"]) for step in starts), default=None)
         previous = until - timedelta(seconds=summary["total_seconds"]) if summary["total_seconds"] is not None else None
@@ -1087,7 +1103,8 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
             else:
                 summary["intervals"].insert(0, {"start": recovered.isoformat(), "end": previous.isoformat(),
                                                "category": "unknown", "kind": "unknown"})
-        state = {**state, "steps": [{"step": "start", "at": summary["until"]}]}
+        state = {**state, "steps": [{"step": "start", "at": summary["until"]}, *(
+            s for s in state.get("steps", []) if s.get("step") != "start")]}
     data = item(Path("."), "", state, events=[{**r, "item": ""} for r in rows["events"]],
                 timings=[{**r, "item": ""} for r in rows["timings"]],
                 ended_at=local.get("ended_at") or published.get("ended_at"),

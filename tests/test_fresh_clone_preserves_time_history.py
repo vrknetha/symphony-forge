@@ -3,6 +3,7 @@
 Audit: existing history proofs retain the original logs. This uses real closes,
 a remote clone and a real squash; only GitHub and the reviewer are external fakes.
 """
+import json
 import re
 from datetime import datetime, timezone
 
@@ -19,7 +20,7 @@ STORY = "FIX-WHERE-TIME-WENT"
 
 
 @pytest.mark.parametrize("previous", [False], ids=["new-client"])
-@pytest.mark.parametrize("checkpoint", [True], ids=["recorded-checkpoint"])
+@pytest.mark.parametrize("checkpoint", [True, False], ids=["recorded-checkpoint", "older-record-without-marker"])
 def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(
         env, previous, checkpoint, claude_payload):
     client(env, previous)
@@ -55,9 +56,16 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(
     assert "Keep the basket label clear" in earlier_round
     assert "review" in earlier_round.lower()
     assert "Round 2:" in published
-    if not checkpoint:
-        # Already published histories from before provenance was recorded remain evidence.
-        published = re.sub(r"\n<!-- forge:(?:history|time-record) \{.*\} -->", "", published)
+    record_block = re.search(r"<!-- forge:time-record (\{.*?\}) -->", published, re.S)
+    assert record_block
+    time_record = json.loads(record_block[1])
+    if checkpoint:
+        assert time_record["state"].get("accounting_since")
+    else:
+        # Older published records can carry history without the optional start marker.
+        time_record["state"].pop("accounting_since", None)
+        replacement = "<!-- forge:time-record " + json.dumps(time_record, separators=(",", ":")) + " -->"
+        published = published[:record_block.start()] + replacement + published[record_block.end():]
     before = "## How it went\n\nThe owner checked the basket with Ana.\n\n"
     after = "\n\n## Owner notes\n\nCheck again next Tuesday.\n"
     published = before + published + after
@@ -71,7 +79,18 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(
                  f"origin/fix/{item}")
     assert not (clone / ".git/forge/events.jsonl").exists()
     assert not (clone / ".git/forge/timings.jsonl").exists()
+    if not checkpoint:
+        state_path = resumed / ".factory" / "fixes" / f"{item}.json"
+        state = json.loads(state_path.read_text("utf-8"))
+        state.pop("accounting_since", None)
+        state_path.write_text(json.dumps(state), "utf-8")
     env.open_pr(published)
+    board = env.repo.forge("board", "--json")
+    assert board.returncode == 0, board.stderr
+    items = json.loads(board.stdout)["items"]
+    row = next(current for current in items if current["id"] == item)
+    accounting = row["item_time"]
+    assert accounting["total_seconds"] == sum(accounting["seconds"].values())
     reviewed = len(env.review_calls())
     continued = env.close(item)
     assert continued.returncode == 0, continued.stdout + continued.stderr
@@ -111,5 +130,5 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(
                 fragment = re.search(rf"(?:^|; )({category}: [^;]+)", earlier_times)[1]
                 assert fragment in managed
         else:
-            # Without interval evidence, legacy snapshots remain separate and unchanged.
+            # The older markerless record keeps the published duration summary.
             assert earlier_times in managed
