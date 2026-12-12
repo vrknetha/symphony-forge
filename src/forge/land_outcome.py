@@ -95,7 +95,8 @@ def refused(item: str, error: Refused) -> None:
     if runner._transient(str(error)):
         publish(item, "wait", "network", message=str(error))
     elif error.entry in (close.REFUSALS["question"], worker.REFUSALS["question"]):
-        question = codex.record(Path.cwd(), item).get("question_id") or ""
-        publish(item, "owner", "question", question, message=str(error))
+        saved = codex.record(Path.cwd(), item)
+        publish(item, "owner", "question", saved.get("question_id") or "",
+                message=saved.get("question") or str(error))
     else:
         publish(item, "owner", "refusal", message=str(error))
