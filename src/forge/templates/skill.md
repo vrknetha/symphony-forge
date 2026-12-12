@@ -597,9 +597,12 @@ unless they ask. Note each one in the handoff so a new session doesn't repeat it
 ## New directions
 
 For more than one reasonable reading or no stated done-when, look up facts in the repo
-before starting a fix or story. Apply the decision rule in AGENTS.md. If the owner must
-decide how a direction, principle or value applies, ask one question at a time with your
-recommendation and why. Wait for agreement. A clear request can go straight ahead.
+before starting a fix or story. Base your recommendation on those facts.
+Apply the decision rule in AGENTS.md. A clear request can go straight ahead.
+
+If the owner must decide how a new direction, principle or value applies, grill it
+before changing anything. Ask one question at a time with your recommended answer and why.
+Wait until the plan for applying it is agreed, then make the changes.
 
 ## Discovery
 
