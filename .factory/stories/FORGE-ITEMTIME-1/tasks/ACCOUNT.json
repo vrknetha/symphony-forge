@@ -8,8 +8,169 @@
     "start": "9244f956b44ac6d95ef8a9ec69dbf8f6b260156c"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "test_29_board_item_time_counts_overlaps_once_and_keeps_finished_totals_stable() in tests/test_item_time_history.py",
+      "file": "tests/test_item_time_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 511,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 1. test_29 fails on second_part because staggered inherits reviewing: 5 from expected",
+      "work": 1
+    },
+    {
+      "area": "machine_board() in src/forge/board.py",
+      "file": "src/forge/board.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 204,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Dead test runs and Claude/Antigravity reads stay active in board.active_runs, and live pre-LOCAL tests never match in item_time",
+      "work": 2
+    },
+    {
+      "area": "machine_board.derive() in src/forge/board.py",
+      "file": "src/forge/board.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 624,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Ongoing stacked_merge dependency waits are never marked dependency_blocked on the board",
+      "work": 2
+    },
+    {
+      "area": "merged() in src/forge/time_records.py",
+      "file": "src/forge/time_records.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1091,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "time_records.merged duplicates dependency and default-branch state steps on every publish and drops them when start is absent",
+      "work": 1
+    },
+    {
+      "area": "test_28_fresh_clone_preserves_published_rounds_findings_and_durations() in tests/test_fresh_clone_preserves_time_history.py",
+      "file": "tests/test_fresh_clone_preserves_time_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 93,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 5. Older time stays marked as unmeasured where records cannot establish a cause",
+      "work": 1
+    },
+    {
+      "area": "_from_body() in src/forge/time_records.py",
+      "file": "src/forge/time_records.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 855,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "_from_body skips item_time validation on open PR records and _validation_cache ignores item_time.py changes",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "987f9a84bb47a667d2e90b243b46cf917a0f3b36412871c7d9e8af3de2f5d02e",
+    "changed": "ec801cb2e6235b841a995b62f064f24ccb5ae6b5d6c63416291d7afb73ca7864",
+    "commit": "672d83aa620ff7ab5103c5a4cfeaa848d058b43a",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - running tests/test_item_time_history.py::test_29_board_item_time_counts_overlaps_once_and_keeps_finished_totals_stable fails unconditionally at line 513.\n\nIn tests/test_item_time_history.py:481-501, `second_part` sets `is_staggered_part = True`, so line 499 (`if not is_staggered_part:`) omits the 5-second review timing for `second_part`. Its actual `item_time` is `own_tests: 10, building: 10, reviewing: 0, between_steps: 0, unmeasured: 10` (sum 30). However, line 511 defines `staggered = {**expected, \"own_tests\": 10, \"building\": 10, \"between_steps\": 0, \"unmeasured\": 10}` without overriding `\"reviewing\": 0`, so `staggered` keeps `\"reviewing\": 5` from `expected` (summing to 35 != 30) and breaks the assertion on line 513. Override `\"reviewing\": 0` in `staggered` (and verify the test passes in pytest).",
+        "file": "tests/test_item_time_history.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 511,
+        "priority": "P1",
+        "title": "Test: 1. test_29 fails on second_part because staggered inherits reviewing: 5 from expected",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a test run or Claude/Antigravity cold read stops without recording run end and stays shown as running on the board and in forge next, or a currently running test without lane started is miscounted as interrupted unmeasured time.\n\n1. `src/forge/board.py:177-193` (`active_runs`, immediately above the changed `machine_board` wiring at line 204) was left unchanged and still checks `native.worker_alive` only for `kind in (\"work\", \"worker\")` or `kind == \"read\" and event.get(\"family\") == \"codex\"` (line 189):\n- For `kind == \"test\"`, `src/forge/review.py:673` records the enclosing Forge process PID on `run start` rather than the spawned test process. If a test attempt's machine lane dies or ends (`test attempt end` / `lane left`) without `run end`, `item_time.account` stops accruing `own_tests`, but `board.active_runs` still returns the dead test run, leaving `board.py:513-520, 603-606, 637` showing `Tests running` and `nextstep.py:1105` blocking `forge next`. `LOCAL` does not have `src/forge/board.py` in Scope.\n- For `kind == \"read\"` with `family` `claude` or `antigravity`, `src/forge/native.py:275-280` records the long-lived coordinator session as `process`, so `event_log.read` does not auto-end it when the lock/lane disappears. Because `board.py:189` checks liveness only for `family == \"codex\"`, abandoned Claude/Antigravity reads stay reported as `Plan read running` (`board.py:476-480, 600`) and block `forge next` (`nextstep.py:654`). `READS` does not have `src/forge/board.py` in Scope.\n2. In `src/forge/item_time.py:135-143`, a live `kind == \"test\"` `run start` without `lane started` (current Forge before `LOCAL` and in-flight tests across upgrade) has no `lane_id` (`review.py:673`), fails `kind != \"test\"` on lines 138 and 141, and always fails `lane.get(\"agent\") == run[\"process\"]` because `machine.py:392, 397` stores 3 keys (`pid`, `started`, `command`) for the child test PID while `event_log.py:60` stores 2 keys (`pid`, `started`) for the parent Forge PID. Thus `live` is always False and live tests are marked interrupted (`unmeasured`).",
+        "file": "src/forge/board.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 204,
+        "priority": "P1",
+        "title": "Dead test runs and Claude/Antigravity reads stay active in board.active_runs, and live pre-LOCAL tests never match in item_time",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a stacked part finishes building and waits for its earlier part to merge; board snapshots drop its ongoing stacked_merge dependency wait into unmeasured time instead of waiting_for_dependency.\n\n`src/forge/board.py:624` computes `blocked = readiness.get(read_key, {}).get(\"parts\", {}).get(item.split(\"/\")[-1]) == \"Waiting\"`. However:\n- `src/forge/nextstep.py:727-729, 755` populates `readiness[key][\"parts\"]` only for unstarted parts (`if not states[row[\"id\"]]`). A started stacked part waiting for its base part to merge is recorded in `readiness[key][\"stacked\"][tid] = f\"Waiting for {base_title} to merge\"` (`nextstep.py:710`), never in `readiness[key][\"parts\"]`.\n- `src/forge/board.py:665-692` iterates `best.items()` without guaranteeing that a story (`story.json`, which can be appended later via `best.update(story_states)` at line 273) is derived before its started tasks, so `readiness.get(read_key)` can still be empty when deriving a task.\n- `src/forge/item_time.py:219-225` takes only a single boolean `dependency_blocked` instead of matching `e.get(\"phase\")` (`pre_start` vs `stacked_merge`), so it cannot keep an active `stacked_merge` wait open without also re-opening an unclosed `pre_start` event.\nBecause `DEPS` has neither `src/forge/board.py` nor `src/forge/item_time.py` in Scope, ongoing `stacked_merge` waits cannot appear in board snapshots unless ACCOUNT wires stacked readiness and phase matching here.",
+        "file": "src/forge/board.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 624,
+        "priority": "P1",
+        "title": "Ongoing stacked_merge dependency waits are never marked dependency_blocked on the board",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Scale\nCase: normal use - a part with a dependency wait or default-branch hold goes through multiple close rounds or refreshes; each publish duplicates those steps inside base.state.steps, which compaction cannot shrink.\n\n`src/forge/time_records.py:700-701` persists `dependency wait`, `default branch hold`, and `default branch release` entries in `base[\"state\"][\"steps\"]` of the published `forge:time-record`. When `time_records.merged` (`src/forge/time_records.py:1090-1092`) combines local and published state, it concatenates all non-`start` steps from both sources without deduplication:\n`*(s for data in (local, published) for s in data.get(\"state\", {}).get(\"steps\", []) if s.get(\"step\") != \"start\")`.\nEvery subsequent `forge close` or `refresh_record` appends another copy of each local step onto the already-published copies inside `base[\"state\"][\"steps\"]`. Because `_compact` (`time_records.py:928-966`) only compacts `rows`, `clean_reviews`, and `summary`\u2014never `base`\u2014these duplicates grow unboundedly within the 20,000-byte `RECORD_BUDGET`, squeezing out real event history. Additionally, if `starts` is empty, `if starts:` (`line 1090`) is skipped and `state = {**earlier, **latest}` (`line 1077`) overwrites published steps with local steps, dropping published `dependency wait` or `default branch hold` steps.",
+        "file": "src/forge/time_records.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 1091,
+        "priority": "P1",
+        "title": "time_records.merged duplicates dependency and default-branch state steps on every publish and drops them when start is absent",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - an older published record without accounting_since or an in-flight pre-upgrade item has unattributed stretches; all three Done-when 5 proof tests would still pass if item_time falsely counted that older time as between_steps.\n\nNone of the three tests listed under Done-when 5 in the Proof list asserts that older unattributed time stays in `item_time[\"seconds\"][\"unmeasured\"]` when `accounting_since` is absent:\n- `tests/test_fresh_clone_preserves_time_history.py:88-93` (`test_28`) does not advance `FORGE_NOW` to create an unattributed gap between steps and checks only `assert accounting[\"total_seconds\"] == sum(accounting[\"seconds\"].values())`, which passes regardless of whether markerless older gaps are placed in `between_steps` or `unmeasured`. (Note also that lines 132-134 still run the old legacy text-only assertion `assert earlier_times in managed` for `checkpoint=False`, even though `checkpoint=False` now keeps `forge:time-record` and recomputes `waiting for CI` on the resumed close.)\n- `tests/test_outstanding_adopted_item_time.py:45-49` (`test_22`) and `tests/test_upgrade_to_installed_release.py` (`test_1`) are reused unchanged and never read `item_time`.\nAdd a real unattributed gap in the markerless/pre-upgrade test case and assert that `item_time[\"seconds\"][\"between_steps\"] == 0` while the unattributed seconds remain in `item_time[\"seconds\"][\"unmeasured\"]`.",
+        "file": "tests/test_fresh_clone_preserves_time_history.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 93,
+        "priority": "P1",
+        "title": "Test: 5. Older time stays marked as unmeasured where records cannot establish a cause",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - an edited or malformed open PR time-record passes _from_body and crashes forge board/next/close in time_records.combined, or an upgrade that edits item_time.py reuses stale body-validation-cache.json entries.\n\n`_from_body` (`src/forge/time_records.py:828-830, 854-856`) is the guard ensuring user-editable PR bodies never crash readers, but line 855 calls `item_time.account(Path(\".\"), \"\", ..., now=None, ended_at=validated[\"ended_at\"], ...)`:\n- For an open PR (`status` not in `(\"merged\", \"done\")`, `ended_at=None`), `now=None` causes `item_time.resolve` (`src/forge/item_time.py:22-24`) to return `seconds=None`, skipping `folded.get(cause, 0)` at `item_time.py:235`. Passing `key=\"\"` also skips `process_control._alive(run[\"process\"])` at `item_time.py:134, 142`. A PR body with a non-dict `summary.accounting_folded` or non-dict `run[\"process\"]` therefore passes `_from_body` and then raises `AttributeError` when `time_records.combined` (`time_records.py:1014`) runs `item_time.account` with a real `snapshot` and `key` outside `try/except`.\n- `_validation_cache` (`src/forge/time_records.py:792`) hashes only `time_records.py` (`Path(__file__).read_bytes()`), not `item_time.py`, so edits to `item_time.py` in later releases will not invalidate `.git/forge/body-validation-cache.json`.",
+        "file": "src/forge/time_records.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 855,
+        "priority": "P1",
+        "title": "_from_body skips item_time validation on open PR records and _validation_cache ignores item_time.py changes",
+        "work": 1
+      }
+    ],
+    "id": "c82e9d6b-58a6-4efc-b068-a9fa522441e8",
+    "last_finding_number": 6,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T21:04:52.645578+00:00",
@@ -19,6 +180,10 @@
       "at": "2026-12-12T01:37:12.960365+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T02:04:13.540828+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
