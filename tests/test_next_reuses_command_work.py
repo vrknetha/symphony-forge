@@ -109,7 +109,16 @@ sys.exit(subprocess.run([{json.dumps(real_git)}, *sys.argv[1:]]).returncode)
     assert len(calls) <= 250, f"next made {len(calls)} git calls"
     # Eight PR lists plus release, schedules, machine PRs, history and login. This GitHub answers nothing,
     # so nothing is cached: the board's failed full run reads the schedule lists once more.
-    # Plain next reads GitHub live, so its measured count (22) is higher than the board's cached 17.
-    assert len(gh.calls()) - before <= (17 if command == "board" else 22), "next repeated network reads"
+    # The board also reads the current night's two run lists, the fallback history and the Actions link.
+    network = gh.calls()[before:]
+    nightly = []
+    if command == "board":
+        workflows = {f"repos/{{owner}}/{{repo}}/actions/workflows/{name}/runs"
+                     for name in ("forge.yml", "forge-nightly-fallback.yml")}
+        nightly = [call for call in network if call == ["repo", "view", "--json", "url", "--jq", ".url"]
+                   or (call[0] == "api" and call[1] in workflows
+                       and any(arg.startswith("created=") for arg in call))]
+    assert len(nightly) == len({tuple(call) for call in nightly}) <= 4, nightly
+    assert len(network) - len(nightly) <= (17 if command == "board" else 22), "next repeated network reads"
     budget = 90 if os.name == "nt" else 30
     assert elapsed < budget, f"next took {elapsed:.2f}s (budget {budget}s)"

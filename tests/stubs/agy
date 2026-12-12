@@ -77,6 +77,7 @@ record(argv=sys.argv[1:], cwd=str(Path.cwd()))
 profile = Path(sys.argv[sys.argv.index("--gemini-dir") + 1])
 model = "gemini-4-argon"
 review_session = None
+prompt_counts = {}
 effort = "low"
 models = [model, "gemini-3.8-flash"]
 if os.environ.get("STUB_AGY_PLAN") != "plus":
@@ -140,6 +141,8 @@ for line in sys.stdin:
             effort = params["value"]
         result = options()
     elif method == "session/prompt":
+        prompt_counts[session] = prompt_counts.get(session, 0) + 1
+        prompt_count = prompt_counts[session]
         if gate := os.environ.get("STUB_AGY_HOLD_GATE"):
             Path(os.environ["STUB_AGY_HOLD_STARTED"]).touch()
             deadline = time.monotonic() + 60
@@ -193,7 +196,10 @@ for line in sys.stdin:
             record(**permission)
             if permission["result"]["outcome"].get("optionId") == "yes":
                 record(outside_read={"path": outside, "text": Path(outside).read_text("utf-8")})
-        if refusal := os.environ.get("STUB_AGY_REVIEW_PERMISSION"):
+        refusal = os.environ.get("STUB_AGY_REVIEW_PERMISSION")
+        if os.environ.get("STUB_AGY_REVIEW_PERMISSION_ONCE") and prompt_count > 1:
+            refusal = None
+        if refusal:
             if not ask_file:
                 update(sessionUpdate="agent_message_chunk", content={
                     "type": "text", "text": "I will inspect the patch.",
@@ -300,7 +306,8 @@ for line in sys.stdin:
         if text:
             update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": text})
         usage = {"inputTokens": 200, "outputTokens": 300, "thoughtTokens": 120}
-        if not os.environ.get("STUB_AGY_NO_CACHE"):
+        if (not os.environ.get("STUB_AGY_NO_CACHE") and not (
+                os.environ.get("STUB_AGY_OMIT_CACHE_AFTER_FIRST_PROMPT") and prompt_count > 1)):
             usage["cachedReadTokens"] = 1000
         result = {"stopReason": "end_turn", "usage": usage}
     else:

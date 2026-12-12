@@ -25,21 +25,26 @@ from forge import machine, repo, routing, sync
 from forge import sdk_env as sdk
 from forge.process_control import GROUP as GROUP
 from forge.process_control import _alive as _alive
-from forge.process_control import _dropped_if_dead as _dropped_if_dead
 from forge.process_control import _group_alive as _group_alive
 from forge.process_control import _legacy_identity as _legacy_identity
-from forge.process_control import _one_at_a_time as _one_at_a_time
 from forge.process_control import _stop as _stop
 from forge.process_control import _stop_tree as _stop_tree
-from forge.process_control import _try_lock as _try_lock
-from forge.process_control import _unlock as _unlock
 from forge.process_control import identity as identity
 from forge.process_control import kill_driver_group
+from forge.repo import _item_file as _item_file
 from forge.sdk_env import READY as READY
+from forge.state.locks import _dropped_if_dead as _dropped_if_dead
+from forge.state.locks import _one_at_a_time as _one_at_a_time
+from forge.state.locks import _try_lock as _try_lock
+from forge.state.locks import _unlock as _unlock
+from forge.state.run_files import RECORD_REFUSAL
+from forge.state.run_files import append_turn as _append
+from forge.state.run_files import read_record as _json
+from forge.state.run_files import write_record as _record
 
 # The one SDK version Forge drives. Moving it is a deliberate change that reruns the contract and
 # smoke tests.
-SDK_PIN = "0.171.0"
+SDK_PIN = "0.177.1"
 # Written last by the install, so a half-finished install never looks ready.
 # Loads the SDK and makes its client, which starts no server, to see it has the approval handler
 # Forge replaces. Then runs its bundled Codex program with --version (a missing program, a failing
@@ -119,11 +124,12 @@ REFUSALS = {
                 "one.", "wait for it to end in the Codex app, then forge {command} {item}"),
     "unread": ("Codex didn't say how the last turn of {item} ended, so Forge starts no second one; "
                "its log is {log}.", "forge {command} {item}"),
-    "record": ("Forge couldn't update {record} because another program kept it open.",
-               "close whatever reads {record}, then run the command again"),
+    "record": RECORD_REFUSAL,
 }
 # The token counts an end line carries, blank when Codex reports none.
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
+USAGE_FIELDS = {"inputTokens": "input_tokens", "cachedInputTokens": "cached_input_tokens",
+                "outputTokens": "output_tokens", "reasoningOutputTokens": "reasoning_output_tokens"}
 
 
 def sdk_env() -> Path:
@@ -635,6 +641,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
     continued: dict[str, Any] = {}
     result: dict[str, Any] = {"conversation": None, "turn": None, "status": None, "text": None,
                               "usage": None}
+    turn_usage: dict[str, int] = {}
     refused, server, untrusted = "", None, {}
     before_selection = []
     selected = read or archive_thread or attach_request is not None
@@ -755,6 +762,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                     if not said["continued"] and fresh != "first turn":
                         text = f"Starting a new Codex conversation, because {fresh}.\n{text}"
                 elif "turn" in said:
+                    turn_usage.clear()
                     result["turn"] = said["turn"]
                     started = {"conversation": result["conversation"], "turn": said["turn"],
                                "kind": kind, "started": repo.now(),
@@ -764,6 +772,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                     _record(record, start=begun, pending=None, **continued)
                     text = ""
                 elif "retry" in said:  # Codex was at capacity: the driver sends the turn again
+                    result.update(status=None, text=None, usage=None)
                     _record(record, pending=pending)
                     recorded()
                     if ran.get("run_id"):
@@ -775,17 +784,25 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                     text = f"Declined Codex's request {said['declined']}"
                 elif "accepted" in said:
                     text = f"Accepted Codex's request {said['accepted']}"
+                elif "usage" in said:
+                    # The driver reports cumulative counts for this turn. Keep the difference
+                    # so repeated updates and retries contribute only the usage they incurred.
+                    changed = {}
+                    for source, key in USAGE_FIELDS.items():
+                        count = said["usage"].get(source)
+                        previous = turn_usage.get(key)
+                        if count is not None and count != previous:
+                            turn_usage[key] = count
+                            ran[key] = (ran.get(key) or 0) + count - (previous or 0)
+                            changed[key] = ran[key]
+                    if changed:
+                        ran["chat"] = result["conversation"]
+                        repo.record_progress(checkout, item, ran["run_id"], **changed)
+                    text = ""
                 elif "status" in said:
-                    usage = said.get("usage") or {}
                     result.update(status=said["status"], text=said.get("text"), usage={
-                        "input_tokens": usage.get("inputTokens"),
-                        "cached_input_tokens": usage.get("cachedInputTokens"),
-                        "output_tokens": usage.get("outputTokens")})
+                        key: turn_usage.get(key) for key in TOKENS})
                     ran.update(chat=result["conversation"])
-                    for key, count in {**result["usage"], "reasoning_output_tokens":
-                                       usage.get("reasoningOutputTokens")}.items():
-                        ran[key] = ((ran.get(key) or 0) + count if isinstance(count, int)
-                                    else ran.get(key))
                     _append(turns, {**started, **continued, "status": said["status"],
                                     "ended": repo.now(), **result["usage"]})
                     _record(record, head=repo.git("rev-parse", "HEAD", cwd=checkout))
@@ -852,48 +869,6 @@ def _event(said: dict[str, Any]) -> str:
         paths = ", ".join(change.get("path", "") for change in item.get("changes") or [])
         return f"Changed {paths} ({item.get('status')})"
     return ""
-
-
-def _append(path: Path, line: dict[str, Any]) -> None:
-    with path.open("a", encoding="utf-8") as out:
-        out.write(json.dumps(line) + "\n")
-
-
-def _item_file(checkout: Path, item: str, suffix: str, kind: str, *, create: bool = True) -> Path:
-    """The item's record (.json), lock (.lock) or turn log (.log), in git's folder that every
-    worktree shares: threads/task/<STORY>/<TASK>, threads/fix/<name>, threads/read/<item>,
-    threads/story/<STORY>."""
-    # A cold read's item is its story key or spec slug, so reads get their own folder: a spec and
-    # a fix of one name never share a conversation.
-    folder = {"Grill": "read", "Ask": "ask", "Plan": "story"}.get(kind) or ("task" if "/" in item else "fix")
-    forge_dir = repo.forge_dir(checkout) if create else repo._common_path(checkout) / "forge"
-    path = forge_dir / "threads" / folder / f"{item}{suffix}"
-    if create:
-        path.parent.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def _json(path: Path) -> dict[str, Any]:
-    """A record or lock, or {} when it is missing or unreadable."""
-    try:
-        data = json.loads(sync.read(path) or "{}")
-    except (FileNotFoundError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
-
-
-def _record(path: Path, **fields: Any) -> None:
-    """Add fields to the item's record through a temporary file and a rename, so it stays whole."""
-    tmp = path.with_suffix(".lock.tmp" if path.suffix == ".lock" else ".tmp")
-    tmp.write_text(json.dumps({**_json(path), **fields}, indent=2) + "\n", encoding="utf-8")
-    for wait in (0.05,) * 40 + (0,):  # Windows refuses the rename while a reader has the file open
-        try:
-            return os.replace(tmp, path)
-        except PermissionError:
-            if not wait:  # nothing unwritten counts as recorded: refuse, and let the caller clean up
-                tmp.unlink(missing_ok=True)
-                repo.refuse(REFUSALS["record"], record=path)
-            time.sleep(wait)
 
 
 def _stop_leftover(record: Path) -> tuple[bool, int | None]:

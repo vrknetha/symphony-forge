@@ -248,7 +248,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         parsed = _parsed(text, rel, warn=lambda problem: print(f"Warning: {rel}: {problem}.", file=sys.stderr))
         approval = (repo.read_state(target, top) or {}).get("approval") or {}
         if approval.get("hash") != approval_hash(text):
-            plan_scope.check(parsed["tasks"])
+            plan_scope.check(parsed["tasks"], target)
         if (later and doc_hash != record["read_hash"] and passed(record, findings)
                 and not changed_since_read(record["read_hash"], doc_hash, text, top)):
             repo.refuse(REFUSALS["builders_only"], doc=rel)  # an edit that needs no new approval
@@ -569,8 +569,8 @@ def parse(text: str, top: Path | None = None, ref: str | None = None,
           history: dict[str, Any] | None = None, key: str | None = None,
           *, warn: Callable[[str], None] | None = None) -> dict[str, Any]:
     """A story doc's Done-when items, their details and its task rows, once its shape is sound.
-    With the checkout `top`, an After entry KEY/TASK must name a task in story KEY's plan, read
-    first at the commit `ref` when given. Cold reads can warn when a dependency plan is unreadable.
+    With the checkout `top`, resolve After entries against other stories, reading first at `ref`
+    when given. A dependency can point to a roadmap story whose plan is still pending.
 
     Raises ValueError naming what is malformed, and the task row when a row is wrong.
     """
@@ -613,8 +613,8 @@ def parse(text: str, top: Path | None = None, ref: str | None = None,
         if not scope:
             raise ValueError(f"Tasks row {task}: Scope is empty")
         tasks[task] = {**row, "id": task, "covers": covers, "scope": scope,
-                       "after": plan_scope.after_ids(task, row["After"], key)}
-    plan_scope.validate_after(tasks, (lambda other: _plan(top, other, ref, history)) if top else None, warn)
+                       "after": plan_scope.after_ids(task, row["After"])}
+    plan_scope.validate_after(tasks, top, key, ref, history, warn)
     return {"done": done, "details": notes, "tasks": list(tasks.values())}
 
 
@@ -761,7 +761,7 @@ def check_read(target: str, top: Path | None = None) -> None:
         parsed = _parsed(_text(doc), rel)
         approval = (repo.read_state(target, top) or {}).get("approval") or {}
         if approval.get("hash") != approval_hash(_text(doc)):
-            plan_scope.check(parsed["tasks"])
+            plan_scope.check(parsed["tasks"], target)
         design.check(top, _text(doc), required=False)
     gate(target, rel, _text(notes), repo.git("hash-object", "--", str(doc), cwd=top), _text(doc), top)
 
@@ -820,7 +820,7 @@ def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
         if text is None:
             continue
         try:
-            parse(text, top, head)
+            parse(text, top, head, key=match[1])
         except ValueError as exc:
             return f"The story doc {path} is malformed: {exc}."
         notes = show(top, head, f"plans/{match[1]}.read.md")
@@ -1029,7 +1029,7 @@ def _find_spec(top: Path, key: str) -> tuple[str, str, str] | None:
 def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prompt: str,
               resume: str | None, why: str, round_number: int,
               on_thread: Callable[[str], None], *,
-              on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
+              on_answer: Callable[[str], None] | None = None, kind: str = "read") -> subprocess.CompletedProcess[str]:
     """Continue session `resume`; else, or when Claude no longer has it, start one with a known id."""
     command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
     log = codex._item_file(top, target, ".sdk.log", "Grill")
@@ -1038,7 +1038,7 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
         selection = {"model": None, "effort": None} | {flag[2:]: value for flag, value in zip(models[::2], models[1::2])}
         request = {"prompt": text, "cwd": str(top), **selection,
                    "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
-        with repo.record_run(top, target, "read", family="claude", round=round_number, **selection) as ran:
+        with repo.record_run(top, target, kind, family="claude", round=round_number, **selection) as ran:
             with log.open("a", encoding="utf-8", buffering=1) as output, \
                     tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(
                                   command,
