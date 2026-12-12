@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/quicktest.py\tHandback lint extraction skips forge test --pytest and launcher-option commands\tFORGE-ROUNDTEST-1/PRECHECK",
+      "kind": "bug",
+      "path": "src/forge/quicktest.py",
+      "line": 107,
+      "text": "Handback lint extraction skips forge test --pytest and launcher-option commands",
+      "from": "blocking",
+      "item": "FORGE-ROUNDTEST-1/PRECHECK",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

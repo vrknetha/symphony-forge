@@ -9,9 +9,50 @@
     "start": "d2cc6b143bfd917a44a091adb1c686c7dace5f31"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "lint_steps() in src/forge/quicktest.py",
+      "file": "src/forge/quicktest.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 107,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Handback lint extraction skips forge test --pytest and launcher-option commands",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "16afbe0cb8e94a4e0c9b4d635d27b5a561dad4334d9f8142067f0959086e2690",
+    "changed": "220852d896795efa902bd3c80af1528b5a324de44da1bf52342d8f081b768c5c",
+    "commit": "ec77e4055137ffa1cb27f8affa19a15f371fca37",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a Python repo configured with Forge's recommended `fast_test = \"forge test --pytest {base}\"` and a standalone lint step in `test` (e.g. `test = \"ruff check && uv run pytest\"`), or any repo whose lint step passes options to `uv`, `npx`, `npm`, `pnpm`, `yarn`, or `bun` (e.g. `uv run --frozen ruff check`, `uv --directory apps/api run ruff check`, `npx --no-install eslint .`), runs `forge test --handback`.\n\n`lint_steps` silently skips standalone lint in two common Forge configurations, leaving lint failures unreported until close or CI:\n1. At `src/forge/quicktest.py:107`, `lint_steps` reads `cfg[\"fast_test\"] or cfg[\"test\"]` instead of unwrapping `forge test --pytest` through `group_command(cfg)` (`src/forge/quicktest.py:15-18`), unlike `roundtest.py:201`, `fasttest.py:403`, and `prcheck.py:634`. Because `quicktest.suggest` (`src/forge/quicktest.py:361-362`) and `brief.md:262` instruct Python repos to set `fast_test = \"forge test --pytest {base}\"` while `fasttest.py:442` executes `cfg[\"test\"]` (including its lint step), `lint_steps` sees only `forge test --pytest <base>` and returns `[]`.\n2. At `src/forge/quicktest.py:133-136`, `lint_steps` strips only the launcher word (`uv`, `npx`, `npm`, `pnpm`, `yarn`, `bun`, `poetry`) and an immediate `run`/`run-script`/`exec` token without skipping launcher options or `--`. Standard Forge commands such as `uv run --frozen ruff check` (`forge.toml:7-8`), `uv --directory apps/api run ruff check` (`src/forge/templates/starter-python/package.json:11`), `npx --no-install eslint .`, or `npm exec -- eslint .` leave a flag in `words[0]`, fail the check at lines 144-145, and return `[]`.\n\nThis is distinct from the branch ruling to leave ambiguous shell commands to regular checks: `forge test --pytest {base}` is Forge's own picker indirection already resolved by `group_command`, and the launcher flags precede explicit linters `lint_steps` already targets.",
+        "file": "src/forge/quicktest.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 107,
+        "priority": "P1",
+        "title": "Handback lint extraction skips forge test --pytest and launcher-option commands",
+        "work": 1
+      }
+    ],
+    "id": "09e8ec57-d31b-4d3b-8a35-b46e301f07fd",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
   "stacked_on": "FORGE-ROUNDTEST-1/WORKER",
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T10:42:24.710576+00:00",
@@ -21,6 +62,10 @@
       "at": "2026-12-12T10:45:44.094705+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T11:16:27.266275+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
