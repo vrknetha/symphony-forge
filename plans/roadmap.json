@@ -1108,6 +1108,11 @@
       "key": "FORGE-HOST-ACCESS",
       "title": "Show what each Forge tool can access",
       "order": 140
+    },
+    {
+      "key": "FORGE-LEANINSTR-1",
+      "title": "Give Forge agents leaner instructions",
+      "order": 141
     }
   ],
   "epics": [
