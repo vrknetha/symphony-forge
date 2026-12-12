@@ -17,6 +17,10 @@
     {
       "at": "2026-12-12T07:45:49.580320+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-12T07:53:28.602448+00:00",
+      "step": "read"
     }
   ],
   "title": "A coordinator's note reaches a running worker at once",

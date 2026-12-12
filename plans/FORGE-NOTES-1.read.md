@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-12T07:45:49.536754+00:00
-seconds: 392.343
-read_hash: dfe7baf3db72156d639f3813937585b6686dfbab
-round: 1
-passed: no
-doc_seen: dfe7baf3db72156d639f3813937585b6686dfbab
+read_at: 2026-12-12T07:53:28.551550+00:00
+seconds: 30.947
+read_hash: 46bad3505b67ac8db0e27ae6bd6692f95e33dd96
+round: 2
+passed: yes
+doc_seen: 46bad3505b67ac8db0e27ae6bd6692f95e33dd96
 spec_seen: b7f95a05820820cc96737975d43e42f04fafd376
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: e53960b83d6b7a7fa4553cc985aaa189856d11b1
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -82,3 +82,15 @@ Only a genuine trade-off goes to the human, as a question with options.
   Raise: Plan gap
   `NOTE` covers Done-when items 1, 2, 3, 4 and 5 (above the three-item ceiling) and bundles two separately demonstrable outcomes that do not both edit `src/forge/codex.py` or `src/forge/codex_turn.py`: `CHANNEL` (Done-when 2 plus the Codex channel core in `src/forge/codex_turn.py`, `src/forge/codex.py`, `src/forge/live_note.py`, `src/forge/round_notes.py`, `src/forge/templates/brief.md`, `tests/stubs/codex-app-server`, `tests/test_round_notes.py`, `tests/test_live_note.py`) and `CMD` (`After: CHANNEL`, adding `forge note`, its refusals, `src/forge/cli.py` + `HELP_GOLDEN` wiring, and `src/forge/templates/skill.md` + `forge sync` outputs).
   Gain 3, Work 2, Harm 1
+
+## Round 2
+
+7. Advisory: `live_note.find` cannot filter open runs to those with a channel file, and non-Codex `ask` runs record no `checkout` in `run start`
+  Raise: Plan gap
+  Builder details 1 (`plans/FORGE-NOTES-1.md:44`) says `live_note.find(top, item)` reads open `run start` events "and keeps those whose run has a channel file for this checkout", which would discard the no-channel runs (Claude, Gemini, code reviews, and pre-upgrade Codex turns) that Builder details 4 (`plans/FORGE-NOTES-1.md:48`) requires `forge note` to recognize and refuse by kind. In addition, `repo.record_run` (`src/forge/event_log.py:41-52`, called by `src/forge/story.py:1041` and `src/forge/antigravity.py:489`) does not write a `checkout` field on `run start` events, so matching a non-Codex `ask` to the current checkout requires either not filtering no-channel runs by channel file or checking `checkout_root` from `machine.entries()` (`src/forge/machine.py:267`).
+  Gain 2, Work 1, Harm 1
+
+8. Advisory: `CHANNEL` changes `forge work --note` for running Codex builds without updating `src/forge/templates/brief.md` until `CMD`
+  Raise: Gate
+  `CHANNEL` (`plans/FORGE-NOTES-1.md:55`) enables live mid-turn note delivery for running Codex builds via `forge work <item> --note`, while the matching update to `src/forge/templates/brief.md` (telling builders a note can arrive mid-turn inside Scope) sits in `CMD` (`plans/FORGE-NOTES-1.md:56`). `AGENTS.md` marks it P1 when changed commands or steps for coordinators or builders lack a matching update in `src/forge/templates/skill.md` or `src/forge/templates/brief.md`, so moving the `brief.md` edit into `CHANNEL` avoids a review stop on `CHANNEL`'s pull request.
+  Gain 3, Work 1, Harm 1
