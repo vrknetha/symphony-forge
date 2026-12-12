@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 2,
       "line": 11,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -25,32 +25,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "96a38bbe87c4280cf1269341749e135612de161e290892a1d86fec89d600a8c4",
-    "changed": "284ec60fa95d4ee5372d9de5b47bf38a0db93b6dfee8ecd29e076ceb16427388",
-    "commit": "20c10d3f88acd7499d9bbbd9467f93aadfbc9478",
+    "branch_diff": "ce498cc007e2be87024494ce0e29a23bc13e8fcd879b455079675b73ae81bcbe",
+    "changed": "b027ce2215b094962455d42b59c04d3e1b94f03439d5a8d05717fd1bce449e39",
+    "commit": "5e4f4570f8728a8f0a0602ffe5c62a15266111e6",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - running the full test suite executes `tests/test_ci_timing_inventory.py::test_1_recorded_timings_name_existing_tests`, which fails when `.test_durations` lists a renamed test, breaking the nightly full run on `main` and holding subsequent story merges.\n\n`tests/test_proto_topics.py:11` renames `test_4_sync_gives_both_agents_the_prototype_route_and_twelve_topics` to `test_4_sync_gives_both_agents_the_prototype_route_and_signoff_topics`, but `.test_durations:2091` still records `\"tests/test_proto_topics.py::test_4_sync_gives_both_agents_the_prototype_route_and_twelve_topics\"`. `tests/test_ci_timing_inventory.py:25-27` checks `obsolete = sorted(timings.keys() - nodeids)` against `pytest tests --collect-only` and fails if any key in `.test_durations` is missing from collected tests. Because `forge.toml:11` sets `test_select = \"small\"`, PR CI can skip `tests/test_ci_timing_inventory.py` when `.test_durations` is untouched, letting the failure land on `main`. Update `.test_durations:2091` to the new test name (or remove the obsolete entry).",
-        "file": "tests/test_proto_topics.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 11,
-        "priority": "P1",
-        "title": "Renaming test_proto_topics test leaves obsolete entry in .test_durations, breaking CI timing inventory",
-        "work": 1
-      }
-    ],
-    "id": "37663760-ce5d-47ee-bd2d-60b267ebe83e",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "862f5bcf-eeca-4afa-a052-7712a5b48bee",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T10:41:02.203031+00:00",
@@ -69,6 +56,10 @@
       "at": "2026-12-12T12:35:59.945823+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T12:38:23.300988+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
