@@ -23,7 +23,7 @@
   "done_when": "After the Codex SDK 0.177.1 fix merges, every Forge-supplied gpt-6.2-sol default uses gpt-6.3-astra at medium effort, the explorer still uses Terra, and upgrading preserves configured models and prints one notice explaining how to switch. The release notes describe what new and existing repos get. This repo's forge.toml sets models.review.codex and models.grill.codex to gpt-6.3-astra with effort high, and its role files are refreshed to match. Exception: Forge's Codex review and cold-read defaults use gpt-6.3-astra at high effort, and upgrading replaces gpt-6.1-terra in Codex review entries with gpt-6.3-astra at high effort instead of gpt-6.2-sol.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -157,7 +157,11 @@
     "keys": {},
     "round": 4
   },
+  "touch_ids": [
+    "40c3c3783520c5a3a4617e4a"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Forge still defaults new Codex work to gpt-6.2-sol, so new repos would miss the owner\u2019s choice of gpt-6.3-astra at medium effort.",
   "worker": "codex"
 }
