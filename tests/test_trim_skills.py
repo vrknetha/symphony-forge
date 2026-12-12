@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+import conftest
 from guide_text import client_guide
 from test_design_skill_selection import BASE, WEB
 
@@ -66,6 +67,12 @@ def test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable(repo, tmp_path
     dist = tmp_path / "dist"
     subprocess.run(["uv", "build", "--wheel", "--sdist", "--out-dir", str(dist), str(ROOT)],
                    check=True, capture_output=True, text=True)
+    # Installed copies load the UI skills from the matching companion wheel in a local feed.
+    subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist), str(ROOT / "companions/ui")],
+                   check=True, capture_output=True, text=True)
+    feed = {**os.environ, "XDG_DATA_HOME": str(tmp_path / "data"), "LOCALAPPDATA": str(tmp_path / "data"),
+            "UV_NO_INDEX": "1", "UV_FIND_LINKS": str(dist),
+            "PATH": str(Path(conftest.REAL_UV).parent) + os.pathsep + os.environ["PATH"]}
 
     repo.git("checkout", "-q", "-b", "fix/skills")
     version = repo.forge("--version").stdout.split()[-1]
@@ -74,7 +81,7 @@ def test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable(repo, tmp_path
     repo.write("apps/web/package.json", "{}")
     assert {f"{host}/skills/{name}/SKILL.md" for host in (".claude", ".codex") for name in WEB} <= expected.keys()
     repo.enable_sdks()
-    packages = (next(dist.glob("*.whl")), next(dist.glob("*.tar.gz")), ROOT)
+    packages = (next(dist.glob("symphony_forge-*.whl")), next(dist.glob("*.tar.gz")), ROOT)
     for kind, package in zip(("wheel", "sdist", "editable"), packages):
         env = tmp_path / kind
         subprocess.run(["uv", "venv", "--python", f"{sys.version_info.major}.{sys.version_info.minor}",
@@ -88,6 +95,6 @@ def test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable(repo, tmp_path
         for target in expected:
             (repo.path / target).unlink(missing_ok=True)
         synced = subprocess.run([str(forge), "sync"], cwd=repo.path,
-                                capture_output=True, text=True)
+                                capture_output=True, text=True, env=feed)
         assert synced.returncode == 0, synced.stderr
         assert {target: (repo.path / target).read_bytes() for target in expected} == expected

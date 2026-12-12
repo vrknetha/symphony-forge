@@ -633,6 +633,8 @@ def doctor(args: argparse.Namespace) -> int:
             said = _last(done) if done.returncode else "no forge is on PATH after uv installed it"
             add(f"{problem} Installing it failed: {said}", install)
         else: add(problem, REPAIR if repairs and not args.fix else install)
+    if args.fix and pinned == f"v{__version__}":
+        sync.preflight_ui(cfg)
     antigravity_selected = cfg["workers"] == "antigravity" or cfg.get("reviews") == "antigravity"
     workers = cfg["workers"] if cfg["tools"] == "both" else cfg["tools"]
     if cfg["workers"] == "antigravity":
@@ -700,7 +702,9 @@ def doctor(args: argparse.Namespace) -> int:
         review.helper()
     except repo.Refused as refused: add(str(refused).partition("\nNext: ")[0], INSTALL["autoreview"])
     try:
-        wanted = sync.files(top, cfg)
+        wanted = sync.files(top, cfg, ui_install=False)
+        if cfg.get("repo") == "client" and not sync.ui_candidates(wanted):
+            print("- Note: Skipped UI skill verification. Run forge sync to install the matching UI skills.")
         compared = ("- Note: doctor compared the synced files with the installed Forge " f"v{__version__}")
         compared += "." if pinned == f"v{__version__}" else (
             f", not the pinned {pinned}.\n  To check with {pinned}: {install}, then run forge " "doctor again.")

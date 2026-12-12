@@ -2,8 +2,10 @@
 import json
 import os
 import subprocess
+from collections.abc import Collection
 from pathlib import Path, PurePosixPath
-from typing import Any
+
+from forge import companion
 
 WEB_FOLDERS = {"frontend/package.json", "web/package.json", "apps/web/package.json"}
 WEB_DEPS = {"react", "react-dom", "vue", "svelte", "@angular/core", "next", "vite"}
@@ -16,6 +18,7 @@ SKIP_DIRS = {
     "node_modules", "vendor", "Pods", "Carthage", ".venv", ".git",
     ".build", "build", "dist", ".next", ".expo", "DerivedData",
 }
+SKILLS = frozenset(("impeccable", "emil-design-eng", *WEB_SKILLS, "animate-expo", "write-swift"))
 
 
 def stack_input(name: str) -> bool:
@@ -62,14 +65,27 @@ def required(top: Path) -> tuple[str, ...]:
             *(("animate-expo",) if expo else ()), *(("write-swift",) if swift else ()))
 
 
-def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge import sync
+def managed_path(path: str) -> bool:
+    parts = path.split("/")
+    return (len(parts) >= 4 and parts[0] in (".claude", ".codex")
+            and parts[1] == "skills" and parts[2] in SKILLS)
 
-    if cfg.get("repo") != "client":
+
+def files(top: Path, paths: Collection[str] | None, *, install: bool) -> dict[str, str]:
+    selected = required(top)
+    if paths is not None:
+        paths = {path for path in paths if managed_path(path) and path.split("/")[2] in selected}
+        if not paths:
+            return {}
+    payload = companion.load("ui", install=install)
+    if payload is None:
         return {}
-    source = sync.TEMPLATES / "skills"
+    source = payload.TEMPLATES / "skills"
+    if paths is not None:
+        return {rel: path.read_bytes().decode("utf-8") for rel in paths
+                if (path := source / rel.split("/", 2)[2]).is_file()}
     return {f"{host}/skills/{path.relative_to(source).as_posix()}":
             path.read_bytes().decode("utf-8")
-            for name in required(top)
+            for name in selected
             for path in sorted((source / name).rglob("*")) if path.is_file()
             for host in (".claude", ".codex")}
