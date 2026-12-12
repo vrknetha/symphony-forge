@@ -1,4 +1,11 @@
 {
+  "amendments": [
+    {
+      "at": "2026-12-12T02:20:48.777275+00:00",
+      "because": "The owner approved updating all release pins together.",
+      "done_when": "Forge reports v1.2.61 with matching install and upgrade references, and .github/release-notes-check.py passes on the cut commit with notes that cover all client-visible changes since v1.2.60, explain what to do, give known issues a symptom and Workaround line, and repeat resolved titles verbatim under Fixed known issues."
+    }
+  ],
   "base": "875186ff24ccb2fd9a4ec14f464aaae1b8bccfd7",
   "branch": "fix/forge-still-reports-v1-2-60-and-the-draf",
   "chat": {
@@ -8,7 +15,7 @@
     "head": null,
     "start": "24471efb92917f150c72199b94ebc7c9fdd775e9"
   },
-  "done_when": "Forge reports v1.2.61 with matching install and upgrade references, and .github/release-notes-check.py passes on the cut commit with notes that cover all client-visible changes since v1.2.60, explain what to do, give known issues a symptom and Workaround line, and repeat resolved titles verbatim under Fixed known issues.",
+  "done_when": "Forge reports v1.2.61 with matching install and upgrade references, and .github/release-notes-check.py passes on the cut commit with notes that cover all client-visible changes since v1.2.60, explain what to do, give known issues a symptom and Workaround line, and repeat resolved titles verbatim under Fixed known issues. The forge.toml version pin and the installer, plugin, and CI release pins match v1.2.61.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "human_touches": 1,
