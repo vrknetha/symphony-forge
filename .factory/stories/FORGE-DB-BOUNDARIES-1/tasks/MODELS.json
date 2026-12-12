@@ -8,8 +8,73 @@
     "start": "62c7b9a57479fc1984e205d6f42bde8b374f281a"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "python() in src/forge/db_model_access.py",
+      "file": "src/forge/db_model_access.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 34,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Python 3.14 starter syntax causes db_model_access to skip feature services on Python 3.11",
+      "work": 2
+    },
+    {
+      "area": "check() in src/forge/db_boundaries.py",
+      "file": "src/forge/db_boundaries.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 94,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: resolve Python models re-exported via package __init__.py",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "447de8779b8364da59a0541fc05785784714cd71e4823450785a0eea7d205a8f",
+    "changed": "aaa416dcbe2c3a773e162e857cbd3761036f8e01771fa0c0d5cc5d9ec1507823",
+    "commit": "39f2c05c26bd1142c0ca32cd208e9f9c8698c516",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - running forge close on Forge's Python 3.11 runtime after adding a cross-module SQLAlchemy model query to apps/api/app/projects/service.py or any forge task feature service in starter-python.\n\n`src/forge/db_model_access.py:32-35` (and the sibling `ast.parse` in `src/forge/db_boundaries.py:26-29`) catches `SyntaxError` and silently returns no references. However, Forge installs, upgrades, and runs CI on Python 3.11 (`README.md:20`, `src/forge/upgrade.py:37`, `pyproject.toml:10`), while Forge's Python starter targets Python 3.14 (`src/forge/templates/starter-python/apps/api/.python-version:1`) and ships Python 3.14 PEP 758 syntax in `src/forge/templates/starter-python/apps/api/app/projects/service.py:100` (`except binascii.Error, ValueError, TypeError:`), which `src/forge/feature_python.py:643,705` also emits into every generated feature's `apps/api/app/<feature>/service.py`. Starter core modules also use Python 3.12+ PEP 695 syntax (`src/forge/templates/starter-python/apps/api/app/core/tools.py:201`, `prompts.py:31`, `csv.py:8,26`, `principal.py:4`, `envelope.py:7`). Under Python 3.11 (and 3.12/3.13 for PEP 758), `ast.parse` fails on `projects/service.py` and every generated feature service, so `forge close` silently skips all SQLAlchemy model boundary checks for those files. `tests/test_close_database_boundaries.py:121-140` missed this because its synthetic `orders/service.py` uses only Python 3.11 syntax. Normalize newer syntax (such as unparenthesized `except A, B:` and PEP 695 type parameters/aliases while preserving line numbers) before retrying `ast.parse`, or fall back when `ast.parse` raises `SyntaxError`, in both `db_model_access.python` and `db_boundaries._python_tables`, and include a Python 3.14 `except A, B:` line in `test_2_close_checks_model_and_raw_data_access_in_both_stacks`.",
+        "file": "src/forge/db_model_access.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 34,
+        "priority": "P1",
+        "title": "Python 3.14 starter syntax causes db_model_access to skip feature services on Python 3.11",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nAdds work: resolve package __init__.py model re-exports; F 1 x H 2 = 2; 2 x C = 2.\n\n`src/forge/db_boundaries.py:94` records Python models only under their declaring module path (`db_model_access.package(path) + \".\" + model`, e.g., `app.core.retry_keys.IdempotencyKey`). In `starter-python`, `src/forge/templates/starter-python/apps/api/app/core/__init__.py:26,50` re-exports `IdempotencyKey` in `__all__`, and every starter module imports core symbols via `from app.core import ...` (`projects/service.py:21`, `auth/service.py:30`, `organisations/service.py:13`). If a module imports `from app.core import IdempotencyKey` (or any model re-exported from another module's `__init__.py`) and queries it with SQLAlchemy, `db_model_access.python` resolves it to `app.core.IdempotencyKey`, which does not match `models` and is missed. Since `__init__.py` files are already loaded in `blobs` (`src/forge/db_boundaries.py:68-71`), recording re-exported aliases would cover package-level imports cleanly.",
+        "file": "src/forge/db_boundaries.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 94,
+        "priority": "P2",
+        "title": "Follow-up: resolve Python models re-exported via package __init__.py",
+        "work": 1
+      }
+    ],
+    "id": "f731cb0b-a3e0-405c-baa0-4929f69cc161",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T13:01:17.864040+00:00",
@@ -19,6 +84,10 @@
       "at": "2026-12-12T15:14:18.829369+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:34:15.799200+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
