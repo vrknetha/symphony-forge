@@ -6,18 +6,31 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/roles.py",
     "src/forge/story.py",
     "tests/test_thinreview_family.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T12:49:31.790784+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:22:19.604659+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "3dede3c3617dbca12847cd5f6dae4f7423665991",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge stops and asks the owner to edit forge.local.toml when the configured reviewer belongs to the family that wrote the story plan, even when another reader is available."
+  "why": "Forge stops and asks the owner to edit forge.local.toml when the configured reviewer belongs to the family that wrote the story plan, even when another reader is available.",
+  "worker": "codex"
 }
