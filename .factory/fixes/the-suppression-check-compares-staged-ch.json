@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/githooks.py",
     "tests/test_staged_suppressions.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T12:29:13.453518+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:29:40.325431+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "66b49120a97ec186ca873a5bf2c410fccc51c3a6",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The suppression check compares staged changes only with the work branch, so it treats existing ignore comments brought in from the default branch as new."
+  "why": "The suppression check compares staged changes only with the work branch, so it treats existing ignore comments brought in from the default branch as new.",
+  "worker": "codex"
 }
