@@ -21,7 +21,7 @@
   "fix_kind_explicit": true,
   "human_touches": 2,
   "kind": "fix",
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/__init__.py",
     "tests/test_release_version.py"
@@ -40,6 +40,11 @@
     {
       "at": "2026-12-12T02:19:53.941166+00:00",
       "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T02:55:42.742218+00:00",
+      "round": 3,
       "step": "resume"
     }
   ],
