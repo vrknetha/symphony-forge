@@ -12,6 +12,7 @@ import pytest
 
 from conftest import ROOT, _install
 from test_close import CLEAN, CODEX_STUB, PIN, run
+from test_host_access import host_access_block
 
 STORY = "FORGE-LIVE-1"
 BRANCH, ITEM = "fix/adopt-forge", "adopt-forge"
@@ -69,6 +70,9 @@ def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     assert adopted.returncode == 0, adopted.stdout + adopted.stderr
     where = repo.path.parent / f"{repo.path.name}-fix-adopt-forge"
     assert f"Next: your tests in {where}, then forge close {ITEM}" in adopted.stdout
+    block = host_access_block(adopted.stdout)
+    assert all(f"  {row}: " in block for row in ("Builds", "Reviews", "Cold reads", "Asks"))
+    assert block.startswith("  Builds: Claude Code")
     assert ('For GitHub merge protection settings, follow the "GitHub merge protection" '
             'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.') in adopted.stdout
 

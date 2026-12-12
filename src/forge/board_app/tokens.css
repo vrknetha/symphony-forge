@@ -21,6 +21,8 @@
   --bar-moving: #7AA2F7;
   --bar-stuck: #F08AA6;
 
+  --time-review: var(--bar-moving);
+  --time-checks: var(--bar-live);
   --font: -apple-system, "Segoe UI", system-ui, sans-serif;
   --size-title: 24px;
   --size-region: 17px;
@@ -51,6 +53,8 @@
     --ready: #5CC8B8;
     --waiting: #6B717A;
     --bar: #0C0D0E;
+    --time-review: #3B62C4;
+    --time-checks: #2F8F84;
   }
 }
 
@@ -217,4 +221,10 @@ main {
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
+}
+
+@media (max-width: 600px) {
+  button { min-height: 40px; }
+  .bar, main { padding-inline: var(--space-4); }
+  .pages { flex-wrap: wrap; }
 }

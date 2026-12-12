@@ -15,13 +15,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import machine, repo, routing, sync
+from forge import live_note, machine, repo, routing, sync
 from forge import sdk_env as sdk
 from forge.process_control import GROUP as GROUP
 from forge.process_control import _alive as _alive
@@ -658,16 +659,40 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
             [str(sdk.python(sdk_env())), str(TURN)], cwd=checkout, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
             errors="replace", env=(machine.worker_env() if command == "work" else
-                                   {**os.environ, "FORGE_WORKER": "1"}), **GROUP) as driver:
+                                   {**os.environ, "FORGE_WORKER": "1"}), **GROUP) as driver, \
+            contextlib.ExitStack() as channels:
         machine.agent_started(driver.pid, log)
         out.write(f"--- forge {command} {item} at {repo.now()}\n")
         started_by: dict[str, Any] | None = None
 
+        writing = threading.Lock()
+        answered = threading.Event()
+        reply: dict[str, Any] = {}
+        pending_note = ""
+
+        def write(line: str) -> None:
+            with writing:
+                driver.stdin.write(line + "\n")
+                driver.stdin.flush()
+
+        def steer(message: str) -> dict[str, Any]:
+            # The listener handles one sender at a time. Only the output loop can
+            # confirm delivery, and it must stay free to acknowledge other records.
+            nonlocal pending_note
+            pending_note = message
+            reply.clear()
+            answered.clear()
+            try:
+                write(json.dumps({"note": message}))
+            except (OSError, ValueError):  # stdin closed
+                return {}
+            answered.wait()
+            return reply
+
         def recorded() -> None:
             """Tell the driver the id it sent is on record, so it goes on."""
             with contextlib.suppress(OSError):  # a driver that has gone waits for nothing
-                driver.stdin.write("recorded\n")
-                driver.stdin.flush()
+                write("recorded")
         try:
             for line in driver.stdout:
                 try:
@@ -694,8 +719,17 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                         for key in ("prompt", "fresh_prompt"):
                             if key in request:
                                 request[key] = round_notes.append(request[key], notes)
-                    driver.stdin.write(json.dumps(request) + "\n")
-                    driver.stdin.flush()
+                    write(json.dumps(request))
+                    if ran.get("run_id") and os.environ.get("FORGE_BOX_GUEST") != "1":
+                        with contextlib.suppress(OSError, subprocess.CalledProcessError):
+                            channels.enter_context(live_note.listen(checkout, ran["run_id"], steer))
+                    text = ""
+                elif "steered" in said or "unconfirmed" in said:
+                    if said.get("steered"):
+                        out.write(json.dumps({"note": pending_note, "at": repo.now(),
+                                              "turn": said["steered"]}) + "\n")
+                    reply.update(said)
+                    answered.set()
                     text = ""
                 elif "pid" in said:
                     server = said["pid"]
@@ -829,12 +863,13 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
                         print(text, flush=True)
                     out.write(text + "\n")
         finally:  # on an error or Ctrl-C too: the driver ends its group once stdin closes
+            with writing, contextlib.suppress(OSError):
+                driver.stdin.close()
+            answered.set()  # Release a sender before the listener joins on exit.
             for text in before_selection:
                 if echo:
                     print(text, flush=True)
                 out.write(text + "\n")
-            with contextlib.suppress(OSError):  # a driver that has gone already can't be told
-                driver.stdin.close()
             driver.stdout.close()
             try:
                 driver.wait(timeout=5)
