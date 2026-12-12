@@ -3,6 +3,7 @@
 Test-audit: the pre-push hook and `forge init` / `forge sync` are the real entry points. Only
 GitHub is faked. The guide case installs a copy of Forge with its own notes files.
 """
+import json
 import re
 import shutil
 import subprocess
@@ -47,6 +48,21 @@ def test_1_the_release_tag_push_needs_notes_that_cover_the_shipped_files(repo, g
     late = pushed("Change the app")
     assert late.returncode != 0
     assert "Shipped Forge files changed after the notes of v9.9.9" in late.stderr
+
+    repo.write("src/forge/release-notes/v9.9.9.md", NOTE + "\n- Notes for the source change.\n")
+    noted = pushed("Cover the source change")
+    assert noted.returncode == 0, noted.stdout + noted.stderr
+    repo.write("companions/starters/pyproject.toml", "[build-system]\nrequires = []\n")
+    companion = pushed("Change a companion")
+    assert companion.returncode != 0 and "no green companion test run" in companion.stderr
+    sha = repo.git("rev-parse", "HEAD")
+    gh.respond("api", f"repos/{{owner}}/{{repo}}/commits/{sha}/statuses",
+               stdout=json.dumps([{"context": "forge-full-suite", "state": "success"},
+                                  {"context": "forge-companion-suite", "state": "success"}]))
+    update = f"refs/tags/v9.9.9 {sha} refs/tags/v9.9.9 {'0' * 40}\n"
+    covered = repo.forge("hook", "pre-push", input=update)
+    assert covered.returncode != 0
+    assert "Shipped Forge files changed after the notes of v9.9.9" in covered.stderr
     # A client repo never runs a file from its checkout, and needs no notes.
     repo.write("forge.toml", f'version = "{version}"\n')
     repo.write(".github/release-notes-check.py", "open('ran', 'w').close()\n")
