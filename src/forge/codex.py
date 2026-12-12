@@ -23,17 +23,17 @@ from pathlib import Path
 from typing import Any
 
 from forge import live_note, machine, repo, routing, sync
-from forge import sdk_env as sdk
-from forge.process_control import GROUP as GROUP
-from forge.process_control import _alive as _alive
-from forge.process_control import _group_alive as _group_alive
-from forge.process_control import _legacy_identity as _legacy_identity
-from forge.process_control import _stop as _stop
-from forge.process_control import _stop_tree as _stop_tree
-from forge.process_control import identity as identity
-from forge.process_control import kill_driver_group
-from forge.repo import _item_file as _item_file
-from forge.sdk_env import READY as READY
+from forge.adapters import sdk_env as sdk
+from forge.adapters.process_control import GROUP as GROUP
+from forge.adapters.process_control import _alive as _alive
+from forge.adapters.process_control import _group_alive as _group_alive
+from forge.adapters.process_control import _legacy_identity as _legacy_identity
+from forge.adapters.process_control import _stop as _stop
+from forge.adapters.process_control import _stop_tree as _stop_tree
+from forge.adapters.process_control import identity as identity
+from forge.adapters.process_control import kill_driver_group
+from forge.adapters.sdk_env import READY as READY
+from forge.git.item_records import _item_file as _item_file
 from forge.state.locks import _dropped_if_dead as _dropped_if_dead
 from forge.state.locks import _one_at_a_time as _one_at_a_time
 from forge.state.locks import _try_lock as _try_lock
@@ -65,7 +65,7 @@ GOOD = re.compile(re.escape(f"openai-codex {SDK_PIN}, openai-codex-cli-bin {SDK_
 
 # The driver the SDK's Python runs for one turn, in a process group of its own, so the driver, the
 # app-server it starts and whatever that starts can be stopped together.
-TURN = Path(__file__).with_name("codex_turn.py")
+TURN = Path(sdk.__file__).with_name("codex_turn.py")
 # The Codex setting each key of a kind's [models] entry overrides. The app-server reads a dotted
 # key as a path, as `codex -c` does, so it sets one setting inside [agents] and keeps the rest.
 OVERRIDES = {"model": "model", "effort": "model_reasoning_effort",
@@ -188,7 +188,7 @@ def settings(cfg: dict[str, Any], kind: str) -> dict[str, str]:
 
 def installed() -> bool:
     """Whether the pinned SDK, which is how Forge runs Codex, is installed."""
-    return sdk.python(sdk_env()).is_file() and sync.read(sdk_env() / READY).strip() == SDK_PIN
+    return sdk.installed(sdk_env(), SDK_PIN)
 
 
 def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
