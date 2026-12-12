@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from test_codex_worker import _sent
 from test_ssh_build_round import _stub, _task, pytestmark
 
 STORY = "REMOTE-2"
@@ -19,7 +20,8 @@ STORY = "REMOTE-2"
 @pytest.mark.parametrize("resume", ["work", "land"])
 def test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off(
         repo, gh, monkeypatch, sdk_data, resume):
-    host, clone, task, local_log = _task(repo, monkeypatch, sdk_data, codex_fast="off")
+    host, clone, task, local_log = _task(repo, monkeypatch, sdk_data, codex_fast="off",
+                                         test_place="ci" if resume == "work" else "local")
     item = "BOARD/PAGE"
     if resume == "land":
         item = "return-work"
@@ -46,6 +48,9 @@ def test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off(
     returned = host.git("-C", str(remote), "rev-parse", "HEAD")
     before = repo.git("rev-parse", "HEAD", cwd=task)
     assert before != returned and not (task / "remote-proof.json").exists()
+    if resume == "work":
+        turn = _sent(host.home / ".local/bin/codex-app-server.jsonl", "turn/start")[0]
+        assert f"forge test --round {before}" in turn["input"][0]["text"]
     if resume == "land":
         assert json.loads((task / state).read_text("utf-8"))["status"] == "fixing"
 

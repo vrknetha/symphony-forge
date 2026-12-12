@@ -405,7 +405,7 @@ def execute(request: Request, top: Path) -> Result:
                 outcome = "completed"
             if outcome == "completed" and worker._dirty_after_restore(top, item, state):
                 print(worker.NUDGING, flush=True)
-                nudge = worker.commit_nudge(top)
+                nudge = worker.commit_nudge(top, request.source)
                 if request.tool == "codex":
                     again = codex.run(top, item, inputs["kind"], inputs["name"], nudge,
                                       "full-access", first["conversation"], "", inputs["approval"], **options)

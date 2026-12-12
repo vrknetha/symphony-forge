@@ -320,7 +320,7 @@ def resumable(top: Path, item: str, owner: dict[str, Any]) -> tuple[dict[str, An
 
 def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any], round_number: int,
              role: str, brief: str, fresh_brief: str, resume: str | None, why: str,
-             chosen: dict[str, str], family: str) -> None:
+             chosen: dict[str, str], family: str, head: str, incoming: str) -> None:
     """Write the round's briefs beside the item's record, record it pending and say how to run it."""
     short, whole = (codex._item_file(top, item, suffix, "Build") for suffix in (".brief.md", ".fresh.md"))
     lock = codex._item_file(top, item, ".lock", "Build")
@@ -332,8 +332,8 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
                                    process={key: owner["process"][key] for key in ("pid", "started")
                                             if key in owner["process"]},
                                    requested=True)
-        _start(top, lock, owner, entry, result={"round": round_number}, role=role,
-               head=repo.git("rev-parse", "HEAD", cwd=top), started=time.time(), at=repo.now(),
+        _start(top, lock, owner, entry, result={"round": round_number}, role=role, incoming=incoming,
+               head=head, started=time.time(), at=repo.now(),
                model=chosen, run_id=run_id, merge_recovery=repo.__version__ if repo.merge_open(top) else None)
         notes = round_notes.drain(lock)
         report = ("\n\nWait for all background commands from this round to finish. "
@@ -522,6 +522,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
     from forge import task, worker
 
     top, head = Path(pending["checkout"]), pending["head"]
+    incoming = pending.get("incoming", "")
     replies = [*pending.get("replies", []), said]
     if repo.merge_open(top):
         if pending.get("nudged") or pending.get("merge_recovery"):
@@ -533,7 +534,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                               run_id=pending["run_id"], outcome="failed", **UNKNOWN_USAGE)
             repo.require_finished_merge(top, item)
         codex._record(path, pending={**pending, "nudged": True, "replies": replies, "subagent": subagent})
-        print(f"Send this to subagent {subagent}, then hand back again:\n{worker.commit_nudge(top)}")
+        print(f"Send this to subagent {subagent}, then hand back again:\n{worker.commit_nudge(top, head, incoming)}")
         return True
     state = repo.read_state(item, top) or {}
     worker._restore_settings(item, top, state)
@@ -567,7 +568,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
     if left and not pending.get("nudged"):
         codex._record(path, pending={**pending, "nudged": True, "replies": replies})
         print(f"Send this to subagent {subagent}, then hand back again:\n"
-              f"{worker.commit_nudge(top)}")
+              f"{worker.commit_nudge(top, head, incoming)}")
         return True
     # Native builders report their proof in text, but close reads only commit messages.
     from forge import proof as proof_list, review
