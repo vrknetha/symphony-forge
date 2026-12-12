@@ -23,14 +23,14 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7baeaddc665d6b70400331649c3506a7cdf04ebe7e76406ee38cd73db5baac5b",
-    "changed": "f330bacd441bd5917def9a32ecad63f8344257b2aa8826892786b67d02784cd8",
-    "commit": "c64186ebc23ad1211132344359d411430ab88b8d",
+    "branch_diff": "2fa8f5320a51226ea314b587f65ec89db5e2e4f930e9b8a79575cee5469724bb",
+    "changed": "b37596fcdaadc2d5ead87e63f88ef5c128c0725bfc2205ff03365506c9941c07",
+    "commit": "6eac9cb51e9cfa94494aebb500c7866783e6ade8",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "69e74a32-30f9-4ad6-806e-901dfcd0a330",
+    "id": "75008bf3-0492-41b3-a7dd-20a92bd94995",
     "last_finding_number": 0,
     "status": "clean"
   },
@@ -39,7 +39,7 @@
     "src/forge/machine.py",
     "tests/test_machine_memory_budget.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T12:48:42.879611+00:00",
@@ -58,6 +58,10 @@
       "at": "2026-12-12T16:35:01.979461+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T16:44:08.550648+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
