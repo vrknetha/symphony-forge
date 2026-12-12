@@ -448,6 +448,10 @@ gh issue create --repo vrknetha/symphony-forge --title "<short plain title>" --b
 
 See the [setup and repair recipes](settings-reference.md#set-up-or-repair-forge).
 
+At setup, show the user the exact Host access block from `forge init` or `forge doctor`.
+After a tool change takes effect, run `forge doctor`.
+Show the user the exact Host access block from that run.
+
 `forge init` checks Git's author identity before writing files. If it fails, set
 `git config user.name "Your Name"` and `git config user.email "you@example.com"`, then retry.
 

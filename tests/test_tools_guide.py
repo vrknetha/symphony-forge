@@ -6,14 +6,18 @@ from conftest import ROOT
 STORY = "FORGE-TOOLS-1"
 
 
-def test_9_synced_guides_explain_tools_and_the_session_handoff(repo):
-    # Prompt text is the public contract here; exercise its delivery through sync too.
+def sync_guides(repo):
     repo.git("checkout", "-q", "-b", "fix/tools-guide")
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\ntest = "true"\n')
-    template = client_guide()
     result = repo.forge("sync")
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_9_synced_guides_explain_tools_and_the_session_handoff(repo):
+    # Prompt text is the public contract here; exercise its delivery through sync too.
+    sync_guides(repo)
+    template = client_guide()
     for host in (".claude", ".codex"):
         skill = (repo.path / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
         assert skill == template
