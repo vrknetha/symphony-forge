@@ -4,8 +4,8 @@ import sys
 import pytest
 
 from conftest import ROOT, _install
-from test_close import env  # noqa: F401
-from test_codex_worker import _codex_repo, sdk_data  # noqa: F401
+from test_close import env  # noqa: F401 -- reuse the shared client fixtures
+from test_codex_worker import _codex_repo, sdk_data  # noqa: F401 -- reuse the shared client fixtures
 from test_codex_resume import RESUMING, _resuming, _sent
 from test_pr_usage_summary import (
     CODEX_EDGE_STUB, _configure_codex, _how_it_went, _new_fix, _pr_body,

@@ -419,7 +419,7 @@ def _app_files(top: Path, names: list[str], ref: str | None = None) -> list[str]
     candidates = [name for name in names if name and name not in scaffold and not name.lower().endswith(".md")
                   and not name.startswith(("docs/", "plans/", ".factory/", ".forge/", ".github/", ".claude/", ".codex/"))]
     if candidates:
-        shipped = sync.files(top, repo.config(top), check_syntax=False)
+        shipped = sync.files(top, repo.config(top), check_syntax=False, ui_paths=())
         candidates = [name for name in candidates if name not in shipped]
     if not candidates:
         return []
