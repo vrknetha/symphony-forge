@@ -9,7 +9,9 @@ def test_1_close_refuses_a_cross_module_raw_sql_join(env):
     service = "libs/orders/server/src/service.ts"
     item, _ = env.start_fix({
         "apps/api/prisma/schema/catalog.prisma": (
-            'model Product {\n  id Int @id\n  @@map("products")\n  @@schema("catalog")\n}\n'
+            'model Product {\n  id Int @id\n  name String\n  deletedAtUtc DateTime?\n'
+            '  @@index([id], where: { deletedAtUtc: null })\n'
+            '  @@map("products")\n  @@schema("catalog")\n}\n'
         ),
         "libs/catalog/server/src/service.ts": "export class CatalogService {}\n",
         service: (
@@ -18,6 +20,10 @@ def test_1_close_refuses_a_cross_module_raw_sql_join(env):
             '  JOIN\n'
             '    "catalog"."products" p ON p.id = o.product_id\n'
             '`;\n'
+            'const details = await prisma.$queryRaw<Array<{ id: number; name: string }>>`\n'
+            '  SELECT o.id, p.name FROM orders.sales o\n'
+            '  JOIN catalog.products p ON p.id = o.product_id\n'
+            '`;\n'
         ),
     })
 
@@ -25,6 +31,7 @@ def test_1_close_refuses_a_cross_module_raw_sql_join(env):
 
     assert refused.returncode == 1, refused.stdout + refused.stderr
     assert f"{service}:4" in refused.stderr
+    assert f"{service}:8" in refused.stderr
     assert "catalog.products" in refused.stderr
     assert "Use the catalog service" in refused.stderr
     assert "forge-db-ignore: <reason>" in refused.stderr
@@ -65,8 +72,14 @@ def test_3_close_uses_line_waivers_in_changed_files(env):
     env.commit(env.repo.path, "apps/api/app/orders/legacy.py", query)
     env.repo.git("push", "-q", "origin", "main")
 
-    # Only the last line changes. Both earlier joins must still count.
-    source = query + "print(rows)\n"
+    # Only the second query is new. Both earlier joins must still count.
+    source = query + (
+        'details = session.execute(text(\n'
+        '    "SELECT s.id FROM orders.sales s\\n"  # Details for the export\n'
+        '    "JOIN "\n'
+        '    "catalog.product p ON p.id = s.product_id"\n'
+        '))\n'
+    )
     item, where = env.start_fix({
         service: source,
         retry: keys + 'statement = text("SELECT key FROM mcp.idempotency_key")\n',
@@ -84,9 +97,11 @@ def test_3_close_uses_line_waivers_in_changed_files(env):
     assert second.returncode == 1, second.stdout + second.stderr
     assert f"{service}:3" not in second.stderr
     assert f"{service}:4" in second.stderr and "catalog.category" in second.stderr
+    assert f"{service}:9" in second.stderr and "catalog.product" in second.stderr
     assert not env.review_calls()
 
-    source = source.replace('p.category_id\n"""))', 'p.category_id"""))  # forge-db-ignore: export labels')
+    source = source.replace('p.category_id\n"""))', 'p.category_id -- forge-db-ignore: export labels\n"""))')
+    source = source.replace('s.product_id"', 's.product_id"  # forge-db-ignore: export details')
     env.commit(where, service, source)
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr

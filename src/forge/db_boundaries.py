@@ -46,10 +46,14 @@ def _python_tables(source: str) -> Iterator[tuple[str, str]]:
 
 def _prisma_tables(source: str) -> Iterator[tuple[str, str]]:
     source = re.sub(r"//[^\n]*", "", source)
-    for name, body in re.findall(r"\bmodel\s+(\w+)\s*\{([^}]*)}", source):
+    for model in re.finditer(r"\bmodel\s+(\w+)\s*\{", source):
+        end = db_sql.balanced_end(source, model.end() - 1, "}")
+        if end is None:
+            continue
+        body = source[model.end():end - 1]
         attrs = dict(re.findall(r'@@(schema|map)\s*\(\s*"([^"]+)"', body))
         if "schema" in attrs:
-            yield attrs["schema"], attrs.get("map", name)
+            yield attrs["schema"], attrs.get("map", model[1])
 
 
 def check(top: Path, head: str, changed_files: list[str]) -> None:
