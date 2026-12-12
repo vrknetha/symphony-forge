@@ -22,7 +22,7 @@ def test_1_shipped_settings_run_codex_reads_and_reviews_with_their_configured_mo
     # Existing reader/override tests replace these settings and cannot catch routing
     # failures with init or Forge's actual tables. Reuse external stubs, with no seam.
     repo = env.repo
-    model, effort = ("gpt-6.1-terra", "max") if scenario == "forge-source" else ("gpt-6.2-sol", "high")
+    model, effort = "gpt-6.3-astra", "high"
     if scenario == "forge-source":
         env.commit(repo.path, "forge.toml", (ROOT / "forge.toml").read_text("utf-8"),
                    "Use the actual Forge settings")

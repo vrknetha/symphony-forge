@@ -1,7 +1,8 @@
 """The test harness: a temp repo with a bare remote, a stub gh, and hook payload builders.
 
-Tests drive the real `forge` command and look only at its output, git, the files a
-human reads and the calls the stubs recorded (spec criterion 4).
+Subprocess tests drive the real `forge` command and check its output, git, files a
+human reads and calls the stubs recorded (spec criterion 4). Pure scoring tests
+can import from `forge.score` and check deterministic return values.
 """
 from __future__ import annotations
 
@@ -29,16 +30,38 @@ import _pytest.tmpdir
 ROOT = Path(__file__).resolve().parents[1]
 REAL_UV = shutil.which("uv")  # Capture before any test adds a command stub to PATH.
 REAL_CODEX_HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-CODEX_PIN = "0.171.0"
+CODEX_PIN = "0.177.1"
 CLAUDE_PIN = "0.2.187"
 CODEX_SDK = Path("forge/codex-sdk") / f"openai-codex-{CODEX_PIN}"
 CLAUDE_SDK = Path("forge/claude-sdk") / f"claude-agent-sdk-{CLAUDE_PIN}"
 
 
+def source_version() -> str:
+    source = (ROOT / "src/forge/__init__.py").read_text(encoding="utf-8")
+    return re.search(r'^__version__\s*=\s*"([^"]+)"', source, re.MULTILINE).group(1)
+
+
 _prepared_tools: dict[str, str] = {}
+_case_needs_process_scan: bool | None = None
+
+
+class _ForegroundExecutable(str):
+    """Mark the exact executable passed by an approved foreground call."""
+
+
+def _track_process_launch(event: str, args: tuple[Any, ...]) -> None:
+    global _case_needs_process_scan
+    if _case_needs_process_scan is not False:
+        return
+    if event == "subprocess.Popen":
+        _case_needs_process_scan = not isinstance(args[0], _ForegroundExecutable)
+    elif event in ("os.system", "os.fork", "os.forkpty", "os.posix_spawn", "os.spawn", "os.exec", "pty.spawn"):
+        _case_needs_process_scan = True
 
 
 def pytest_configure(config: pytest.Config) -> None:
+    if os.name == "posix":
+        sys.addaudithook(_track_process_launch)
     directory = os.environ.get("FORGE_TEST_TOOLS_DIR")
     if directory is None:
         return
@@ -95,6 +118,11 @@ sys.path.insert(0, {src!r})
 from forge.cli import main
 sys.exit(main())
 """.replace("from forge.cli import main", IDLE_MACHINE + "from forge.cli import main")
+REPO_FORGE_SHIM = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")).replace(
+    "from forge.cli import main",
+    "if sys.argv[1:2] in (['next'], ['upgrade']):\n    import forge_test_pypi\n"
+    "from forge.cli import main",
+)
 
 
 def machine_cores(repo, count, system_count=None):
@@ -418,9 +446,10 @@ class Repo:
         self.enable_codex_sdk()
         self.enable_claude_sdk()
 
-    def git(self, *args: str, cwd: Path | None = None) -> str:
+    def git(self, *args: str, cwd: Path | None = None, _fixture_remote: bool = False) -> str:
+        git = _ForegroundExecutable("git") if os.name == "posix" and _fixture_remote else "git"
         try:
-            return subprocess.run(["git", *args], cwd=cwd or self.path, check=True, capture_output=True,
+            return subprocess.run([git, *args], cwd=cwd or self.path, check=True, capture_output=True,
                                   text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
         except subprocess.CalledProcessError as error:
             error.add_note(error.stdout + error.stderr)
@@ -438,7 +467,12 @@ class Repo:
                 self.enable_codex_sdk()
             if not (data / CLAUDE_SDK.parent).exists():
                 self.enable_claude_sdk()
-        return subprocess.run([sys.executable, str(self.bin / "forge"), *args],
+        python, launcher = sys.executable, self.bin / "forge"
+        if (os.name == "posix" and args == ("--version",) and cwd is None
+                and self.path == self.bin.parent / "repo" and self._request is not None
+                and launcher.is_file() and launcher.read_bytes() == REPO_FORGE_SHIM.encode()):
+            python = _ForegroundExecutable(python)
+        return subprocess.run([python, str(launcher), *args],
                               cwd=cwd or self.path, input=input, capture_output=True, text=True,
                               encoding="utf-8", timeout=timeout or (240 if os.name == "nt" else 60))
 
@@ -543,14 +577,39 @@ def _end_left(path: Path) -> list[str]:
     return left
 
 
+def _check_processes(name: str, path: Path) -> None:
+    left = _end_left(path)
+    if left:
+        pytest.fail(f"{name} left processes running: "
+                    + "; ".join(line[:200] for line in left), pytrace=False)
+
+
 @pytest.fixture(autouse=True)
 def no_process_left(request: pytest.FixtureRequest, tmp_path: Path) -> Any:
-    # Autouse, so it runs its check after the test's own fixtures have cleaned up.
     yield
-    left = _end_left(tmp_path)
-    if left:
-        pytest.fail(f"{request.node.name} left processes running: "
-                    + "; ".join(line[:200] for line in left), pytrace=False)
+    if os.name != "posix":
+        _check_processes(request.node.name, tmp_path)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
+    global _case_needs_process_scan
+    if os.name == "posix":
+        _case_needs_process_scan = False
+    try:
+        return (yield)
+    finally:
+        _case_needs_process_scan = None
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None):
+    path = item.funcargs.get("tmp_path") if os.name == "posix" else None
+    try:
+        return (yield)
+    finally:
+        if path is not None and _case_needs_process_scan:
+            _check_processes(item.name, path)
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
@@ -724,10 +783,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed_repo: Path,
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     shutil.copyfile(ROOT / "tests/stubs/json_log.py", bin_dir / "json_log.py")
-    forge = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src"))
-    _install(bin_dir, "forge", forge.replace("from forge.cli import main",
-             "if sys.argv[1:2] in (['next'], ['upgrade']):\n    import forge_test_pypi\n"
-             "from forge.cli import main"))
+    _install(bin_dir, "forge", REPO_FORGE_SHIM)
     shutil.copyfile(ROOT / "tests/stubs/pypi.py", bin_dir / "forge_test_pypi.py")
     _install(bin_dir, "gh", GH_STUB.format(python=sys.executable))
     # Sync manages Claude's user-scope plugins. Never let a command test touch
@@ -764,7 +820,7 @@ elif args == ["plugin", "list", "--json"]:
     made = Repo(path, bin_dir, request)
     if "sdk_data" in request.fixturenames:
         made.enable_sdks()
-    made.git("remote", "set-url", "origin", str(remote))
+    made.git("remote", "set-url", "origin", str(remote), _fixture_remote=True)
     return made
 
 

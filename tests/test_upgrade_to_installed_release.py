@@ -1,15 +1,18 @@
 """Upgrade to the installed release while a real read holds a machine lane.
 
 Test-audit: protects upgrade completion without reinstalling a live release and
-repairs an older published task record in the same upgrade. Existing
-coverage rebuilds old records separately; it does not cover this upgrade path.
-Use the real command and a GitHub edge fake, with no production seam.
+repairs an older published task record in the same upgrade. The installed
+board must also show tokens from a pull request merged before the upgrade.
+Existing board cases cannot catch data lost in this journey. Use the real
+commands and the historical GitHub edge, with no production seam.
 """
 
+import json
 import os
 import re
 import shutil
 import subprocess
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -21,7 +24,7 @@ from conftest import ROOT, Repo
 from guide_text import release_appendix
 from test_close import CLEAN, body, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
-from test_board_after_upgrade import History
+from test_board_after_upgrade import NOW, History
 from test_first_start_survives_history_changes import (
     assert_rewritten_published_task_start, prepare_rewritten_published_task,
 )
@@ -30,7 +33,7 @@ from test_recorded_wait_and_resume_times import start_tracked_fix
 from test_story import worktree
 from test_subagent_roles import _settings
 from test_board_server import (
-    assert_released_history, assert_released_http, capture_board, live,
+    assert_released_history, assert_released_http, capture_board, get, live,
     released_story_and_fix,
 )
 from test_upgrade_command import MARK, assert_ready, ours, unsynced_up, up as upgrade  # noqa: F401
@@ -43,6 +46,13 @@ pytestmark = pytest.mark.platform
 def test_1_upgrade_to_installed_release_continues_during_runs(
         upgrade, tmp_path, adopted, monkeypatch):
     history = History(upgrade, monkeypatch, adopted=False)
+    merged_url = "https://github.com/acme/shop/pull/321"
+    history.prs.append({
+        "number": 321, "state": "MERGED", "headRefName": "old-archive",
+        "title": "Keep an archive", "url": merged_url,
+        "mergedAt": (NOW - timedelta(days=1)).isoformat(),
+        "body": "## How it went\n\nBuild tokens: input 1,000 (cached 250), output 250\n",
+    })
     published_item, started_at = prepare_rewritten_published_task(history)
     release_clock = "2026-11-20T12:00:00+00:00"
     with monkeypatch.context() as fixture_time:
@@ -58,6 +68,11 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
 
     release = upgrade.repo.forge("--version").stdout.split()[-1]
     settings = re.sub(r'^version = ".*"', 'version = "v1.0.0"', upgrade.toml(), count=1, flags=re.M)
+    settings = re.sub(r"^test_place = .*\n", "", settings, flags=re.M)
+    rule = "Leave the required change tests to pull request CI."
+    old_agents = "\n".join(line for line in upgrade.show("AGENTS.md", "main").splitlines()
+                           if rule not in line)
+    upgrade.on_main("AGENTS.md", old_agents + "\n")
     diagnostics = [f".claude/agents/{name}.md" for name in ("debugger", "security", "performance")]
     for path in diagnostics:
         previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
@@ -139,6 +154,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path
         expected_settings = settings.replace('version = "v1.0.0"', f'version = "{release}"', 1)
         assert upgrade.show("forge.toml", f"fix/{name}") == expected_settings.rstrip("\n")
+        assert rule in upgrade.show("AGENTS.md", f"fix/{name}")
         assert _settings(worktree(upgrade.repo, f"fix/{name}"), "explorer") == (
             ("gpt-6-luna", "high"), ("claude-haiku-5-5", "high"))
         assert not [call for call in upgrade.uv() if call["args"][:2] == ["tool", "install"]]
@@ -163,6 +179,11 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert assert_released_history(trimmed, "ARCHIVE", tag) == before
         with live(upgrade.repo, command=installed) as url:
             assert assert_released_http(url, "ARCHIVE", tag, approved_plan) == before
+            status, _, data = get(url, "/board.json?page=insights")
+            assert status == 200
+            groups = json.loads(data)["team"]["heaviest_merges"]["groups"]
+            tokens_by_url = {row["url"]: row["tokens"] for group in groups for row in group["rows"]}
+            assert tokens_by_url.get(merged_url) == 1250
     item, _ = start_tracked_fix(upgrade.env, "after-upgrade")
     upgrade.env.open_pr("")
     upgrade.env.reviews(CLEAN)

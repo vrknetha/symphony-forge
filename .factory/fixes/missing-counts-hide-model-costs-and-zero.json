@@ -1,0 +1,181 @@
+{
+  "allow_large": "Owner (Ravi, in chat 11 Dec: 'Yes to both'): every model family records its own tokens, so the fix spans all of them",
+  "base": "3d5f730c550645cab76d9aaa65bb19c9bb08ec0a",
+  "branch": "fix/missing-counts-hide-model-costs-and-zero",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a264cb-612a-7c61-80cb-4a708d24c3e4",
+    "head": null,
+    "start": "34bd6a50757a2aaa5465d6e6633ede2100ab0259"
+  },
+  "done_when": "Every Claude, Codex and Antigravity build, review, cold read and ask run, including on Windows, ends with the reported input, cached input and output counts, with each unreported count explicitly marked unknown.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "main() in src/forge/codex_turn.py",
+      "file": "src/forge/codex_turn.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 338,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Codex disconnect emits fake failed status and bypasses crash recovery",
+      "work": 2
+    },
+    {
+      "area": "_turn() in src/forge/antigravity.py",
+      "file": "src/forge/antigravity.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 574,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Every model run ends with reported counts and each unreported count marked unknown",
+      "work": 2
+    },
+    {
+      "area": "spent() in src/forge/autoreview.py",
+      "file": "src/forge/autoreview.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 151,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: Claude review partial counts, native build unknown counts, and Antigravity key presence",
+      "work": 1
+    },
+    {
+      "area": "output() in src/forge/claude_sdk.py",
+      "file": "src/forge/claude_sdk.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 35,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: claude_sdk.tokens/output wrappers \u2192 fix repo.claude_tokens directly",
+      "work": 1
+    },
+    {
+      "area": "_usage_lines() in src/forge/time_records.py",
+      "file": "src/forge/time_records.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 614,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Updated PR token lines break board Heaviest merges parsing when cached input is unknown",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9a84baf6f3815352f04ea30c88da0fabd5e2ca68c5ac9b3b166e1e7bb9283085",
+    "changed": "b8580711f22d38d329ee8e159e06ac296eb2ec1fcc1edc3e478fb5c45f645070",
+    "commit": "a6b81340e23d1130a3aae52bde8f18dec17efb59",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - merging a pull request whose build, review, or plan read had any run with an omitted cached input count (for example an Antigravity run without cachedReadTokens, or a Claude/Codex run without cache counts) silently drops that stage from the board's Insights Heaviest merges table even though both input and output totals are known.\n\nIn src/forge/time_records.py:612-619, `_usage_lines()` now renders missing `cached_input_tokens` as `(cached unknown)` and appends `. Some counts are unknown.` whenever any run in the stage had a missing count (`entry[\"partial\"]`). Its reader in `src/forge/board_merge_usage.py:16-18` (`REPORT`) was not updated and still requires `\\(cached {NUMBER}\\)` with no trailing text before `$`:\n`rf\"^(Build|Review|Plan read) tokens: input {NUMBER} \\(cached {NUMBER}\\), output {NUMBER}(?:; {NUMBER} of {NUMBER} runs reported tokens)?[ \\t]*\\r?$\"`.\n\nBefore this branch, omitted cache counts were written as `(cached 0)` with no trailing sentence, so `board_merge_usage._reports()` matched them and summed `inp + out` (`src/forge/board_merge_usage.py:62, 76`). After this change, both `input 200 (cached unknown), output 300. Some counts are unknown.` and mixed-run lines like `input 1,400 (cached 500), output 300. Some counts are unknown.` fail to match `REPORT` and disappear from Heaviest merges. Update `board_merge_usage.py` to accept `(cached (?:{NUMBER}|unknown))` and optional `\\. Some counts are unknown\\.` while ensuring `reported`/`models` matching (`src/forge/board_merge_usage.py:31, 68-73`) still handles runs whose input or output count was unreported.",
+        "file": "src/forge/time_records.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 614,
+        "priority": "P1",
+        "title": "Updated PR token lines break board Heaviest merges parsing when cached input is unknown",
+        "work": 1
+      }
+    ],
+    "id": "e2565591-248b-4032-b7ea-ece580c0035f",
+    "last_finding_number": 5,
+    "status": "clean"
+  },
+  "round": 4,
+  "scope": [
+    "src/forge/antigravity.py",
+    "src/forge/autoreview.py",
+    "src/forge/claude_turn.py",
+    "src/forge/event_log.py",
+    "src/forge/native.py",
+    "src/forge/repo.py",
+    "src/forge/review_process.py",
+    "src/forge/review_retry.py",
+    "tests/test_ask_command.py",
+    "tests/test_close_backup_reviewer.py",
+    "tests/test_fix_reviews_and_reads_record_their_cost.py",
+    "tests/test_round_usage_totals.py",
+    "tests/test_tools_native_reads.py",
+    "tests/test_tools_native_work.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T03:12:10.295415+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T11:09:31.585659+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T11:39:34.040268+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T11:40:03.003616+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T20:47:33.879910+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T21:26:21.125292+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T22:12:28.909727+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T22:23:27.888349+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e5a3c692-8d03-4bd0-aa14-7da5348b6485",
+    "head": "de436fc583f728aca3b4b1251890a84738aa65a8",
+    "keys": {},
+    "round": 3
+  },
+  "touch_ids": [
+    "5d6adb2ca4c027d6b6a7ec2c",
+    "63cb7145d62447f183014d99"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Missing counts hide model costs, and zero placeholders make unmeasured runs look free.",
+  "worker": "codex"
+}

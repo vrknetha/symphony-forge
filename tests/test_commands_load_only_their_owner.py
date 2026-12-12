@@ -11,12 +11,18 @@ from test_split_commands import HELP_GOLDEN
 from test_upgrade_command import NAME, RELEASE, unsynced_up  # noqa: F401
 
 STORY = "FIX-EVERY-FORGE-PROCESS-INCLUDING-EACH-GIT-H"
+BOOTSTRAP_MODULES = {"forge", "forge.cli", "forge.repo", "forge.state"}
+HOOK_MODULES = BOOTSTRAP_MODULES | {"forge.githooks", "forge.task"}
 # The shared golden now includes fix drop; its help must keep the same lazy-owner contract.
 HELP = {**HELP_GOLDEN,
-        "test": "usage: forge test [-h] [--pytest BASE] [--full] [--change]\n\n"
+        "task withdraw": "usage: forge task withdraw [-h] KEY/TASK\n\n"
+                         "Save a started part and remove its branch and worktree\n\n"
+                         "positional arguments:\n  KEY/TASK\n\n"
+                         "options:\n  -h, --help  show this help message and exit\n",
+        "test": "usage: forge test [-h] [--pytest BASE] [--round BASE] [--full] [--change]\n\n"
                 "Run tests in the machine test lane; --change selects related tests and checks\n\n"
                 "options:\n  -h, --help     show this help message and exit\n"
-                "  --pytest BASE\n  --full\n  --change\n",
+                "  --pytest BASE\n  --round BASE\n  --full\n  --change\n",
         "land": "usage: forge land [-h] [--note TEXT] [--tool FAMILY] [--all] [item ...]\n\n"
                 "Build, close, fix and merge a task or fix\n\n"
                 "positional arguments:\n  item           the task or fix to land; name several to land only those\n\n"
@@ -85,9 +91,12 @@ def _assert_hooks_are_small(repo, client, log, *, parent=None):
     for probe in runs[::2]:
         assert probe["parsers"] == ["forge"]
         assert probe["sources"] == []
-        assert len(probe["modules"]) <= 4, probe["modules"]
+        assert set(probe["modules"]) == BOOTSTRAP_MODULES
     for run in runs[1::2]:
-        assert len(run["modules"]) <= 6, run["modules"]
+        expected = HOOK_MODULES
+        if run["argv"][1] == "pre-commit":
+            expected = expected | {"forge.state.item_records", "forge.state.settings"}
+        assert set(run["modules"]) == expected
         assert run["parsers"] == ["forge", "forge hook", "forge " + " ".join(run["argv"][:2])]
         assert len(run["sources"]) == 1, run["sources"]
 
@@ -112,10 +121,20 @@ def test_2_upgraded_clients_get_small_hooks(unsynced_up):
 
 @pytest.mark.parametrize("words,expected", HELP.items())
 @pytest.mark.platform
-def test_3_root_groups_and_commands_keep_their_help(repo, monkeypatch, words, expected):
+def test_3_root_groups_and_commands_keep_their_help(repo, monkeypatch, tmp_path, words, expected):
     monkeypatch.setenv("COLUMNS", "80")
+    log = tmp_path / "starts.jsonl"
+    if not words:
+        monkeypatch.setenv("_FORGE_MAP_TRACE", str(tmp_path / "release-trace"))
+        _trace(repo, log)
     result = repo.forge(*words.split(), "--help")
     assert (result.returncode, result.stdout, result.stderr) == (0, expected, "")
+    if not words:
+        [run] = [json.loads(line) for line in log.read_text("utf-8").splitlines()]
+        assert run["parsers"] == ["forge"]
+        assert set(run["modules"]) == BOOTSTRAP_MODULES
+        assert {row[3] for shard in (tmp_path / "release-trace").glob("*.jsonl")
+                for row in map(json.loads, shard.read_text("utf-8").splitlines())} == {"start", "finish"}
 
 
 @pytest.mark.parametrize("words", [words for words, text in HELP.items()
@@ -131,4 +150,4 @@ def test_4_command_help_parses_only_its_owner_and_builds_only_its_command(repo, 
     parts = words.split()
     assert run["parsers"] == ["forge", *["forge " + " ".join(parts[:n])
                                          for n in range(1, len(parts) + 1)]]
-    assert len(run["modules"]) <= 4, run["modules"]
+    assert set(run["modules"]) == BOOTSTRAP_MODULES

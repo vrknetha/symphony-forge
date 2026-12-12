@@ -89,8 +89,9 @@ def _events(land) -> list[dict]:
 
 
 def _answer_runs(events: list[dict]) -> list[dict]:
+    # Builder answers now have their own run kind, distinct from cold reads.
     return [event for event in events if event.get("event") == "run start"
-            and event.get("kind") == "read" and event.get("item", "").startswith("ask-")]
+            and event.get("kind") == "ask" and event.get("item", "").startswith("ask-")]
 
 
 def _owner_notices(log, question: str) -> list[list[str]]:

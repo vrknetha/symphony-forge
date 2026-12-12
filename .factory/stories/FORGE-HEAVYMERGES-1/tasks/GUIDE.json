@@ -1,0 +1,73 @@
+{
+  "branch": "task/FORGE-HEAVYMERGES-1-GUIDE",
+  "chat": {
+    "approval": "5b77beb21927831925cae19e8fe36756ba0b845f4659e4cf01c46dbc750545a2",
+    "claude": null,
+    "conversation": "01a267e5-b1de-7201-a9ac-5d4ff4fc5304",
+    "head": null,
+    "start": "4aefe1f509b4a8cc502e7053c8fab2e26b64c2e2"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 97,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "skill.md exceeds the 63,000-byte template limit and breaks required CI tests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b52459dc8572a66ff1dc9d95ad74371d98f13eff560edce81d5c161ee5bfe022",
+    "changed": "d13b7d2fd0982cc2232c412275dcce6ff921de0129436bfd1a535cc992fa3d1e",
+    "commit": "a4ab39d0677c6526d0b2b0a9fc2c7b6030bc54bd",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f7beb8a5-8607-45df-8e7c-92f95d6689ec",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T21:51:59.368437+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T01:37:11.467278+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T01:51:06.822217+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T01:51:39.365449+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T01:56:54.525220+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "2e6e086f-95df-4ab2-8bf3-e50d2f26f0cb",
+    "head": "6a15b967bcf8929ca42036dd0a575b36331662e7",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}
