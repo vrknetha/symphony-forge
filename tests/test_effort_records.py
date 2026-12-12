@@ -93,7 +93,7 @@ def test_9_round_history_names_the_successful_design_fallback_effort(
               if event.get("item") == "BOARD/PAGE" and event.get("event") == "run start"
               and event.get("kind") in ("work", "worker")]
     assert starts[0]["effort"] == "xhigh"
-    assert starts[1:] and all(event["effort"] == "high" for event in starts[1:])
+    assert starts[1:] and all(event["effort"] == "medium" for event in starts[1:])
     [round_] = row(repo, "BOARD/PAGE")["rounds"]
-    assert "built at high" in round_["line"]
+    assert "built at medium" in round_["line"]
     assert "built at xhigh" not in round_["line"]

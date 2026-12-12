@@ -11,10 +11,18 @@ from test_split_commands import HELP_GOLDEN
 from test_upgrade_command import NAME, RELEASE, unsynced_up  # noqa: F401
 
 STORY = "FIX-EVERY-FORGE-PROCESS-INCLUDING-EACH-GIT-H"
-BOOTSTRAP_MODULES = {"forge", "forge.cli", "forge.repo", "forge.state"}
-HOOK_MODULES = BOOTSTRAP_MODULES | {"forge.githooks", "forge.task"}
+BOOTSTRAP_MODULES = {"forge", "forge.cli", "forge.state", "forge.git.transport"}
+HOOK_MODULES = BOOTSTRAP_MODULES | {
+    "forge.githooks", "forge.git.item_records", "forge.git.settings",
+    "forge.state.item_records", "forge.state.settings",
+}
+EMPTY_PACKAGE_MODULES = {"forge.git", "forge.workflows"}
 # The shared golden now includes fix drop; its help must keep the same lazy-owner contract.
 HELP = {**HELP_GOLDEN,
+        "task withdraw": "usage: forge task withdraw [-h] KEY/TASK\n\n"
+                         "Save a started part and remove its branch and worktree\n\n"
+                         "positional arguments:\n  KEY/TASK\n\n"
+                         "options:\n  -h, --help  show this help message and exit\n",
         "test": "usage: forge test [-h] [--pytest BASE] [--round BASE] [--full] [--change]\n\n"
                 "Run tests in the machine test lane; --change selects related tests and checks\n\n"
                 "options:\n  -h, --help     show this help message and exit\n"
@@ -69,6 +77,10 @@ from forge.cli import main
 '''), "utf-8")
 
 
+def _counted_modules(run):
+    return set(run["modules"]) - EMPTY_PACKAGE_MODULES
+
+
 def _assert_hooks_are_small(repo, client, log, *, parent=None):
     parent_args = ("--parent", parent) if parent else ()
     started = repo.forge("fix", "start", "Small hook client", "--done", "A small commit",
@@ -87,12 +99,9 @@ def _assert_hooks_are_small(repo, client, log, *, parent=None):
     for probe in runs[::2]:
         assert probe["parsers"] == ["forge"]
         assert probe["sources"] == []
-        assert set(probe["modules"]) == BOOTSTRAP_MODULES
+        assert _counted_modules(probe) == BOOTSTRAP_MODULES
     for run in runs[1::2]:
-        expected = HOOK_MODULES
-        if run["argv"][1] == "pre-commit":
-            expected = expected | {"forge.state.item_records", "forge.state.settings"}
-        assert set(run["modules"]) == expected
+        assert _counted_modules(run) == HOOK_MODULES
         assert run["parsers"] == ["forge", "forge hook", "forge " + " ".join(run["argv"][:2])]
         assert len(run["sources"]) == 1, run["sources"]
 
@@ -128,7 +137,7 @@ def test_3_root_groups_and_commands_keep_their_help(repo, monkeypatch, tmp_path,
     if not words:
         [run] = [json.loads(line) for line in log.read_text("utf-8").splitlines()]
         assert run["parsers"] == ["forge"]
-        assert set(run["modules"]) == BOOTSTRAP_MODULES
+        assert _counted_modules(run) == BOOTSTRAP_MODULES
         assert {row[3] for shard in (tmp_path / "release-trace").glob("*.jsonl")
                 for row in map(json.loads, shard.read_text("utf-8").splitlines())} == {"start", "finish"}
 
@@ -146,4 +155,4 @@ def test_4_command_help_parses_only_its_owner_and_builds_only_its_command(repo, 
     parts = words.split()
     assert run["parsers"] == ["forge", *["forge " + " ".join(parts[:n])
                                          for n in range(1, len(parts) + 1)]]
-    assert set(run["modules"]) == BOOTSTRAP_MODULES
+    assert _counted_modules(run) == BOOTSTRAP_MODULES

@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
+from forge.git.item_records import branch_item as branch_item, merged as _merged, show as show
 from forge.repo import git, refuse, run
+from forge.state.item_records import rows as rows, sections as sections
 
 IDEAS = "plans/ideas.md"  # a carried idea is not work
 COORDINATOR_GUIDES = frozenset({
@@ -68,27 +70,6 @@ REFUSALS = {
 
 
 # --- the story doc ---------------------------------------------------------------------
-
-
-def sections(text: str) -> dict[str, str]:
-    """A story doc's `## ` sections by heading; "#" holds the title."""
-    parts = re.split(r"^## +(.+?) *$", text, flags=re.M)
-    found = {parts[i].strip(): parts[i + 1].strip() for i in range(1, len(parts), 2)}
-    title = re.search(r"^# +(.+?) *$", parts[0], re.M)
-    found["#"] = title[1] if title else ""
-    return found
-
-
-def rows(doc: dict[str, str]) -> dict[str, dict[str, str]]:
-    """The Tasks table's rows by ID, each cell under its column name."""
-    # ponytail: a `|` inside a cell splits it; story docs keep cells to plain words and paths.
-    lines = [line.strip().strip("|") for line in doc.get("Tasks", "").splitlines()
-             if line.lstrip().startswith("|")]
-    if len(lines) < 2:
-        return {}
-    header = [cell.strip() for cell in lines[0].split("|")]
-    table = (dict(zip(header, (cell.strip() for cell in line.split("|")))) for line in lines[2:])
-    return {row.get("ID", "").strip("` "): row for row in table}
 
 
 def cell_list(cell: str) -> list[str]:
@@ -187,31 +168,16 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
 # --- branches, checkouts and the default branch ----------------------------------------
 
 
-def branch_item(branch: str, top: Path) -> tuple[str, dict[str, Any]] | None:
-    """The story, task or fix whose state in this checkout marks the branch as Forge's."""
-    kind, _, name = branch.partition("/")
-    if kind == "task":  # task/<KEY>-<TASK>: both may hold hyphens, so try every split
-        items = [f"{name[:i]}/{name[i + 1:]}" for i, char in enumerate(name) if char == "-"]
-    else:  # Older fix records can use forge/<name>.
-        items = [name] if kind in ("story", "fix", "forge") else []
-    for item in items:
-        if (repo.ITEM.fullmatch(item) and (state := repo.read_state(item, top)) is not None
-                and (kind != "task" or state.get("branch") == branch)):
-            return item, state
-    return None
-
-
 def check_settings_change(item: str, top: Path, state: dict[str, Any], default: str) -> None:
     """Refuse unlisted settings changes without editing the branch."""
+    from forge import review_skip
+
     if state.get("kind") == "adopt" or settings_allowed(item, top, state) or not git(
             "diff", f"origin/{default}...HEAD", "--", "forge.toml", cwd=top):
         return
     head = git("show", "HEAD:forge.toml", cwd=top)
-    current = tomllib.loads(head)
-    incoming = tomllib.loads(git("show", f"origin/{default}:forge.toml", cwd=top))
-    current.pop("version", None)
-    incoming.pop("version", None)
-    if current == incoming:
+    text = git("show", f"origin/{default}:forge.toml", cwd=top)
+    if review_skip.generated_settings(item, state, text, head):
         return
     refuse(REFUSALS["task_settings" if repo.ITEM.fullmatch(item)["task"] else "settings"], item=item)
 
@@ -237,12 +203,6 @@ def main_ref() -> str:
     """The default branch as the remote has it, freshly fetched: merged work lives there."""
     repo.fetch_tags(prune=True).check_returncode()
     return f"origin/{repo.default_branch()}"
-
-
-def show(ref: str, rel: str, top: Path | None = None) -> str | None:
-    """A file's text at a commit, or None when it isn't there."""
-    done = run("git", "show", f"{ref}:{rel}", cwd=top)
-    return done.stdout if done.returncode == 0 else None
 
 
 def _folder(name: str) -> Path:
@@ -593,7 +553,6 @@ def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str
     """The shared waiting-part admission rule, returning its base or refusal."""
     try:
         key = item.split("/", 1)[0]
-        waiting = [dep if "/" in dep else f"{key}/{dep}" for dep in waiting]
         waiting = [dep for dep in waiting if not _merged(main, dep, top)]
         blockers = waits_for(item, waiting, scope, started)
         if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
@@ -680,20 +639,14 @@ def stack_base(item: str, blockers: list[str], main: str, top: Path | None = Non
 
 def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any] | None = None,
                top: Path | None = None) -> str:
-    """Where forge task start branches a task, so the task takes that branch's forge.toml: the
-    default branch once the story doc is there, or when the task comes after another story's
-    task, whose merged code is only there; else the story branch."""
-    if (any("/" in dep for dep in cell_list(row.get("After", "")) + row.get("after", []))
+    """Branch from the default once it has the story plan or the required work from another story."""
+    if (any("/" in dep for dep in cell_list(row.get("After", "")))
+            or any(not dep.startswith(f"{key}/") for dep in row.get("after", []))
             or (history["docs"].get(f"{main}:plans/{key}.md") is not None if history is not None
                 else show(main, f"plans/{key}.md") is not None)):
         return main
     from forge import story
     return story.plan_ref(top or repo.root(), key, history)
-
-
-def _merged(main: str, item: str, top: Path | None = None) -> bool:
-    """An item's state reaches the default branch only with its merged pull request."""
-    return repo.read_blob(top or repo.root(), f"{main}:{repo.state_path(item)}") is not None
 
 
 def _dropped(key: str, top: Path | None, history: dict[str, Any] | None) -> bool:
@@ -739,11 +692,9 @@ def waits_for(part: str, after: list[str], scope: list[str] | None = None,
               busy: dict[str, list[str]] | None = None) -> list[str]:
     """Published prerequisites and started parts whose scopes block the part KEY/TASK; a part
     never waits for itself."""
-    key = part.split("/", 1)[0]
-    waits = [item if "/" in item else f"{key}/{item}" for item in after]
     blockers = [item for item, owned in (busy or {}).items()
                 if any(_overlap(a, b) for a in (scope or []) for b in owned)]
-    return [item for item in dict.fromkeys(waits + blockers) if item != part]
+    return [item for item in dict.fromkeys(after + blockers) if item != part]
 
 
 def _patch_changes(patch: str) -> list[tuple[set[str], set[str]]]:

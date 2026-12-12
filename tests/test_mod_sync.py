@@ -7,14 +7,13 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import sys
 
 import pytest
 
 from claude_plugin_stub import _calls, _claude
-from conftest import ROOT, FORGE_SHIM, _install, patient
+from conftest import ROOT, FORGE_SHIM, _install, patient, source_version
 from test_mod_install import real_claude_sync_installs_from_local_release_tag
 from test_mod_native import run_native_plugin_checks
 from test_setup import _autoreview, _on_a_branch_with_forge_toml, _version
@@ -111,8 +110,7 @@ def _doctor_warns_about_unsupported_claude_without_failing(repo, gh, tmp_path, m
 
 
 def _marketplace_tracks_the_package_release():
-    version = re.search(r'__version__\s*=\s*"([^"]+)"',
-                        (ROOT / 'src/forge/__init__.py').read_text('utf-8')).group(1)
+    version = source_version()
     manifest = json.loads((ROOT / '.claude-plugin/marketplace.json').read_text('utf-8'))
     assert manifest['name'] == 'symphony-forge'
     [plugin] = manifest['plugins']

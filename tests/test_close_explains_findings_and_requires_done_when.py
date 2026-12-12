@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from conftest import FORGE_SHIM, ROOT
-from test_close import blocked, body, env, finding  # noqa: F401
+from test_close import blocked, body, env, finding, with_legacy_autoreview  # noqa: F401
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_worker import calls, install_claude
 
@@ -106,7 +106,7 @@ def test_4_worker_receives_required_acceptance_below_the_score_bar(env):
     assert f"- P1 {note['title']} (app.py:1): {note['body']}" in brief
 
 
-def earlier_close_command(env):
+def earlier_close(env, item):
     # Use the pinned earlier close/review/checker already used by the review-reuse tests.
     source = env.tmp / "earlier-src"
     shutil.copytree(ROOT / "src/forge", source / "forge", ignore=shutil.ignore_patterns("__pycache__"))
@@ -116,21 +116,21 @@ def earlier_close_command(env):
     shutil.copy(fixture / "launcher.py", source / "forge/cli.py")
     shutil.copy(ROOT / "tests/fixtures/spotted-before-per-change.txt", source / "forge/spotted.py")
     command = env.tmp / "earlier-forge"
-    command.write_text(FORGE_SHIM.format(python=sys.executable, src=source.as_posix()), encoding="utf-8")
-    return command
+    launcher = FORGE_SHIM.format(python=sys.executable, src=source.as_posix())
+    command.write_text(with_legacy_autoreview(launcher, source), encoding="utf-8")
+    return subprocess.run([sys.executable, str(command), "close", item], cwd=env.repo.path,
+                          capture_output=True, text=True, timeout=60)
 
 
 def test_5_upgrade_reclassifies_saved_reviews_without_another_model_call(env):
     setup_client(env, True)
-    command = earlier_close_command(env)
     # This pinned version predates scoring, so its non-blocking findings use P2.
     # Let that real command create the saved review rather than hand-writing its format.
     item, where = env.start_fix()
     note = required_note()
     note["priority"] = "P2"
     env.reviews(blocked(note))
-    earlier = subprocess.run([sys.executable, str(command), "close", item], cwd=env.repo.path,
-                             capture_output=True, text=True, timeout=60)
+    earlier = earlier_close(env, item)
     assert earlier.returncode == 0, earlier.stdout + earlier.stderr
     env.open_pr(body((env.gh_calls("pr", "edit") or env.gh_calls("pr", "create"))[-1]))
     gate = env.repo.forge("hook", "pr-check", "--base", env.repo.git("rev-parse", "HEAD"),

@@ -197,11 +197,18 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
     assert data["team"]["counts"] == expected_counts
 
     # A worker remains live while it runs tests; the narrower current activity wins.
+    from test_worker_liveness_controls_next_step import live_identity, record_live_lane
+
+    identity = live_identity()
     with (forge / "events.jsonl").open("a", encoding="utf-8") as events:
         for kind in ("work", "test"):
             events.write(json.dumps({"event": "run start", "id": "show:" + kind,
                                      "item": "SHOP/SHOW", "round": 1, "kind": kind,
+                                     **({"process": {key: identity[key] for key in ("pid", "started")}}
+                                        if kind == "test" else {}),
                                      "at": "2026-10-09T10:00:00Z"}) + "\n")
+    record_live_lane(repo, "SHOP/SHOW", "test", identity, identity, round_number=1,
+                     started_at="2026-10-09T10:00:00Z")
     out = tmp_path / "board.json"
     assert repo.forge("board", "--out", str(out)).returncode == 0
     show = next(child for item in json.loads(out.read_text("utf-8"))["items"]

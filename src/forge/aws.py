@@ -17,6 +17,8 @@ from forge.state.settings import RETIRED_AWS_RUNNERS
 
 AWS_LABEL = "forge-aws"
 TEMPLATES = Path(__file__).parent / "templates" / "aws"
+SETUP_POLICY_PATH = str((TEMPLATES / "forge-setup-policy.json").resolve())
+GITHUB_APP = Path(repo.__file__).parent / "templates" / "github_app.mjs"
 CANONICAL = "099720109477"
 UBUNTU = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
 HOURLY = 0.198  # m7i.xlarge with its public address and 30 GiB disk, when the price lookup fails
@@ -81,7 +83,8 @@ REFUSALS = {
     ),
     "template": (
         "AWS did not accept Forge's stack template: {detail}.",
-        "ask IT ops for the permission set from Forge's setup policy (forge/templates/aws/forge-setup-policy.json, with REPO_ID replaced by {repo_id})",
+        "ask IT ops for the permission set from Forge's setup policy "
+        f"({SETUP_POLICY_PATH}, with REPO_ID replaced by {{repo_id}})",
     ),
     "quota": (
         "This AWS account allows {have} On-Demand Standard vCPUs in {region}, and {limit} machines need {need}.",
@@ -92,7 +95,7 @@ REFUSALS = {
         "The IAM simulation of Forge's setup policy does not show that every Forge role must carry its "
         "permissions boundary ({detail}).",
         "ask IT ops for iam:SimulateCustomPolicy and the permission set from Forge's setup policy "
-        "(forge/templates/aws/forge-setup-policy.json, with REPO_ID replaced by {repo_id})",
+        f"({SETUP_POLICY_PATH}, with REPO_ID replaced by {{repo_id}})",
     ),
     "image": (
         "Forge could not confirm Canonical's Ubuntu 24.04 image in {region}: {detail}.",
@@ -100,7 +103,8 @@ REFUSALS = {
     ),
     "create": (
         "AWS did not make the stack {stack}: {detail}.",
-        "ask IT ops for the permission set from Forge's setup policy (forge/templates/aws/forge-setup-policy.json, with REPO_ID replaced by {repo_id}), "
+        "ask IT ops for the permission set from Forge's setup policy "
+        f"({SETUP_POLICY_PATH}, with REPO_ID replaced by {{repo_id}}), "
         "then run forge lanes --runners setup again",
     ),
     "rolled_back": (
@@ -307,11 +311,11 @@ def _make_stack(top: Path, args: Any, cfg: dict[str, Any], account: str, region:
                 slug: str, owner_type: str) -> int:
     """Make the repo's one stack after read-only checks, or update it when its settings, template or
     code differ from what this repo asks for; an unchanged stack gets no write."""
-    from forge import aws_install
+    from . import aws_install
     stack = f"forge-runners-{repo_id}"
     found, error = _aws(top, region, "cloudformation", "describe-stacks", "--stack-name", stack)
     if found is None and "does not exist" not in error:
-        repo.refuse(REFUSALS["create"], stack=stack, detail=error)
+        repo.refuse(REFUSALS["create"], stack=stack, detail=error, repo_id=repo_id)
     current = ({p["ParameterKey"]: p["ParameterValue"] for p in found["Stacks"][0].get("Parameters", [])}
                if found else {})
     if found:
@@ -401,7 +405,7 @@ def _verify_app(top: Path, region: str, stack: str, slug: str, owner_type: str) 
         except (TypeError, KeyError, IndexError, StopIteration):
             repo.refuse(REFUSALS["app"], detail="AWS did not return the webhook address.")
         print("GitHub allows up to 100 Apps per user or organization.", flush=True)
-        created = subprocess.run(["node", str(TEMPLATES.parent / "github_app.mjs"), slug, owner_type, webhook],
+        created = subprocess.run(["node", str(GITHUB_APP), slug, owner_type, webhook],
                                  cwd=top, stdout=subprocess.PIPE, text=True, check=False)
         try:
             app = json.loads(created.stdout) if created.returncode == 0 else None

@@ -25,7 +25,23 @@ EVERY_CRITERION_TESTED = True
 SPEC_STORY = "FORGE-NEXT-1"
 
 
+def _check_forge_imports(tree: ast.AST, filename: str) -> None:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "forge.score":
+            continue
+        names = ([alias.name for alias in node.names] if isinstance(node, ast.Import)
+                 else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+        assert not any(name == "forge" or name.startswith("forge.") for name in names), (
+            f"{filename}:{node.lineno} imports forge; run the forge command instead")
+
+
 def test_4_one_test_per_rule():
+    _check_forge_imports(ast.parse("from forge.score import parse, bar as score_bar"), "allowed.py")
+    for source in ("import forge", "import forge.cli as app", "from forge import cli as app",
+                   "from forge.cli import main as run", "import forge.score"):
+        with pytest.raises(AssertionError, match=r"refused\.py:1 imports forge"):
+            _check_forge_imports(ast.parse(source), "refused.py")
+
     cited: dict[tuple[str, int], str] = {}
     for path in sorted((ROOT / "tests").glob("test_*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -34,13 +50,7 @@ def test_4_one_test_per_rule():
                       and isinstance(node.value, ast.Constant)
                       and [getattr(target, "id", "") for target in node.targets] == ["STORY"]),
                      SPEC_STORY)
-        for node in ast.walk(tree):
-            # ponytail: tests may not import forge, so they can only see command output,
-            # git, files and stub calls. A direct JSON read of a state file is left to review.
-            names = ([alias.name for alias in node.names] if isinstance(node, ast.Import)
-                     else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
-            assert not any(name == "forge" or name.startswith("forge.") for name in names), (
-                f"{path.name}:{node.lineno} imports forge; run the forge command instead")
+        _check_forge_imports(tree, path.name)
         for node in tree.body:
             assert not (isinstance(node, ast.ClassDef) and node.name.startswith("Test")), (
                 f"{path.name}: {node.name} hides tests in a class; use test functions")

@@ -147,7 +147,7 @@ def test_2_start_from_antigravity_hooks_and_merge_enable(repo, gh, tmp_path, mon
         if family == "antigravity":
             agy_log = install_agy(repo, monkeypatch)
             monkeypatch.setenv("AUTOREVIEW", str(
-                ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"))
+                ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"))
             monkeypatch.setenv("STUB_AGY_REVIEW", answer)
         else:
             claude_log = install_claude(repo, worker=False)
