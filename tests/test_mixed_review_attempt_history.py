@@ -25,6 +25,7 @@ STORY = "FIX-WHERE-TIME-WENT"
 
 def test_23_timing_only_review_and_modern_result_in_one_worker_turn_keep_both_attempts(
         env, monkeypatch):
+    env.use_local_tests()
     began = datetime(2026, 1, 1, tzinfo=timezone.utc)
     item, _ = env.start("SHOP/T1", "task/SHOP-T1", ".factory/stories/SHOP/tasks/T1.json",
                         {"round": 1, "steps": [{"step": "start", "at": began.isoformat()}]},

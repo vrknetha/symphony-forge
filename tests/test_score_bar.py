@@ -63,6 +63,7 @@ def test_2_only_notes_at_the_bar_hold_work_and_the_rest_are_listed(env, tmp_path
         passed = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
         assert passed.returncode == 0, passed.stdout + passed.stderr
         return
+    env.use_local_tests()
     _client_on_this_release(env, tmp_path, case)
 
     # Read persists one example of each below-bar outcome.

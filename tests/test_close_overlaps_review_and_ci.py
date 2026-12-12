@@ -12,6 +12,8 @@ STORY = "FIX-FORGE-CLOSE-REVIEWS-FIRST-AND-ONLY-THEN"
 
 @pytest.mark.parametrize("review_clean", [True, False], ids=["clean", "blocked"])
 def test_1_close_publishes_after_review_and_ready_needs_both(env, review_clean):
+    if not review_clean:
+        env.use_local_tests()
     item, where = env.start_task()
     env.reviews(CLEAN if review_clean else blocked(finding("P1", "Greeting is missing")))
     helper = Path(os.environ["AUTOREVIEW"])

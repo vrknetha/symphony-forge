@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from forge.close_remote import gh as _gh
-from forge.close_remote import push_replay, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
+from forge.close_remote import blocked_in_ci, push_ready as _push_ready, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
 from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
@@ -235,6 +235,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         if error.entry in (REFUSALS["conflict"], REFUSALS["replay_conflict"]) and not worker_can_repair:
             if not time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "", reason="merge conflict"):
                 repo.record_event(top, item, "owner wait start", reason="merge conflict")
+            if blocked_in_ci(top, state):
+                raise
             checks.push_after_checks(top, branch)
             if pr:  # keep its review block; only the shared time record changes
                 _refresh_record(top, item, state, pr)
@@ -265,7 +267,8 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         task.check_foreign_work(top, item, review_ref, review_ref)
     if pending := time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "", reason="merge conflict"):
         repo.record_event(top, item, "owner wait end", wait_id=pending["id"])
-        _refresh_record(top, item, state, pr)
+        if cfg["test_place"] == "local":
+            _refresh_record(top, item, state, pr)
     size_lines, size_files = time_records.change_size(top, review_ref)
     if "/" in item:
         key = item.split("/")[0]
@@ -382,7 +385,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             repo.record_event(top, item, "owner wait end", wait_id=pending["id"])
         # Read after the merge, which may change the command.
         command = review.close_test(top, base, head=head) if local_tests else ""
-        if pr:
+        if pr and local_tests:
             pr = _publish(top, item, state, branch, pr_target, pr,
                           {"status": "reviewing", "findings": [], "dismissals": []}, evidence)
         start, clock = repo.now(), time.monotonic()
@@ -463,10 +466,11 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             print(f"Dismissal recorded for finding {number}. {title}", flush=True)
     elif noted or repo.git("diff", "--name-only", "HEAD", "--", repo.state_path(item), cwd=top):
         _save(top, item, state, f"Review of {item}: {result['status']}", *noted)
-    checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
-    head = repo.git("rev-parse", "HEAD", cwd=top)
-    pr = _publish(top, item, state, branch, pr_target, pr, result, evidence)
-    _attach(top, item, branch)
+    if local_tests or not serious:
+        checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
+        head = repo.git("rev-parse", "HEAD", cwd=top)
+        pr = _publish(top, item, state, branch, pr_target, pr, result, evidence)
+        _attach(top, item, branch)
 
     print(f"Review: {review_skip.label(result)}.", flush=True)
     for number, finding in serious:
@@ -677,7 +681,7 @@ def share_wait(top: Path, item: str, state: dict[str, Any], push: bool = False) 
     """Forge just recorded a wait on a person: when the branch has a pull request, publish the
     record (pushing first when the wait lives in the committed state), so every machine's board
     sees the wait."""
-    if pr := branch_pr(top, state):
+    if not blocked_in_ci(top, state) and (pr := branch_pr(top, state)):
         if push:
             checks.push_after_checks(top, state.get("branch") or repo.current_branch(top))
         _refresh_record(top, item, state, pr)
@@ -889,34 +893,6 @@ def synced_changes(top: Path) -> list[str]:
     return [entry[3:] for entry in status.split("\0") if entry and not entry.startswith(f"?? {hooks}")]
 
 
-def _push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True) -> bool:
-    """Merge rejected remote history; retry other push failures after 1, 2 and 4 seconds."""
-    tags = repo.git("for-each-ref", "--format=%(refname)", "--merged", branch,
-                    "refs/tags/forge-start/", cwd=top).splitlines()
-    # Replay and copied plans can detach ownership history from the work branch.
-    retained = repo.git("for-each-ref", "--format=%(refname)",
-                        f"refs/tags/forge-start/{branch}", f"refs/tags/forge-plan/{branch}",
-                        cwd=top).splitlines()
-    tags = list(dict.fromkeys(tags + retained))
-    if push_replay(top, branch, tags):
-        return True
-    for delay in (1, 2, 4, None):
-        try:
-            repo.git("push", "-q", "--atomic", "-u", "origin", branch, *tags, cwd=top)
-            return True
-        except subprocess.CalledProcessError as error:
-            if re.search(r"\[rejected\].*\((non-fast-forward|fetch first)\)", error.stderr or ""):
-                if reviewed:
-                    item = (review.branch_item(branch, top) or (branch, {}))[0]
-                    repo.refuse(("Remote work arrived after the review.", "forge close {item}"), item=item)
-                reconcile(top, branch)
-                return checks.push_after_checks(top, branch, wait=wait)
-            if delay is None:
-                raise
-            time.sleep(delay)
-    raise AssertionError("unreachable push retry")
-
-
 def _save(top: Path, item: str, state: dict[str, Any], message: str, *paths: str) -> None:
     repo.write_state(item, state, top)
     repo.commit_state(message, repo.state_path(item), *paths, top=top)
@@ -951,6 +927,8 @@ def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, A
                     *, runner_stop: dict[str, Any] | None | Literal[False] = False) -> str:
     from forge import owner_touches
 
+    if blocked_in_ci(top, state):
+        return (pr or {}).get("body") or ""
     pr = pr or _pull_request(top, state.get("branch") or repo.current_branch(top))
     if not pr:
         return ""

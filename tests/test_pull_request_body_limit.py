@@ -63,6 +63,7 @@ def publish_snapshot(env, item, text):
 @pytest.mark.parametrize("oversized", ["contract-and-proof", "diagnostics-and-history", "unicode-owner-text",
                                        "last-part-outcome", "legacy-unicode-history"])
 def test_1_every_pull_request_write_fits_github_and_keeps_current_review_facts(env, oversized):
+    env.use_local_tests()
     config = env.repo.path / "forge.toml"
     env.commit(env.repo.path, "forge.toml", config.read_text("utf-8") + 'merge = "agent"\n')
     env.repo.git("push", "-q", "origin", "main")

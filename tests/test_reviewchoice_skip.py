@@ -243,6 +243,7 @@ def _missing_tool_skip(env, monkeypatch):
 
 
 def _blocked_history(env, tmp_path, resolution):
+    env.use_local_tests()
     if resolution == "dismiss":
         # This case keeps an ordinary task finding open for an owner dismissal.
         config = (env.repo.path / "forge.toml").read_text("utf-8")
