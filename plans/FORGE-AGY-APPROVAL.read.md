@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-12T17:11:15.948945+00:00
-seconds: 525.659
-read_hash: 1e723580ed73fd3c3e8c7520ae0c9cd4b21416a5
-round: 1
-passed: no
-doc_seen: 1e723580ed73fd3c3e8c7520ae0c9cd4b21416a5
+read_at: 2026-12-12T18:04:31.359572+00:00
+seconds: 61.266
+read_hash: c7015a835555502691a48b4025c34d8540294525
+round: 2
+passed: yes
+doc_seen: c7015a835555502691a48b4025c34d8540294525
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: a7ce045172f9d98feb5b7cb7258b78df260996a7
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -68,3 +68,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    Done-when 2 requires counting distinct answered questions "including an ordinary question and a non-approval choice", while Notes says to reuse the existing touch tracking. Today `src/forge/approval.py:182-190` skips `_touch()` when an approval question raises `REFUSALS["not_approved"]`, and `_touch()` (`src/forge/approval.py:476-496`) records touches only for `_item_here(top)` (returning nothing on the default branch, as `tests/test_next.py:34-39` tests). Because a coordinator chat normally runs in the main checkout on `main` while waiting stories live in separate `story/<KEY>` worktrees (`src/forge/approval.py:300-301`), the plan should state whether a non-approval tap on an approval question records its touch on the matched story worktree or only when `cwd` is inside an item worktree.
    Gain 3, Work 1, Harm 2
+
+## Round 2
+
+No findings.
