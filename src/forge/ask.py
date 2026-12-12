@@ -96,7 +96,7 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
             with contextlib.redirect_stdout(io.StringIO()):
                 done = driver.read_only(top, item, question, models=flags, fresh_prompt=question,
                                         resume=resume, why="", round_number=1, on_thread=lambda _: None,
-                                        on_answer=answered)
+                                        on_answer=answered, kind="ask")
             if done.returncode:
                 raise repo.Refused(doctor._last(done), again)
             text = (done.stdout or "").strip()
