@@ -21,6 +21,7 @@ import tempfile
 import time
 import uuid
 from collections.abc import Callable
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from string import Template
@@ -177,15 +178,19 @@ def read(args: Any) -> int:
         if is_story and (status := planrun.collect(args.target, top)):
             return status
         routing.refresh_reviews(top, args.target)
-    config = routing.routed_reviews(top, repo.config(top))
-    if config.get("reviews") != "antigravity":
-        return _read(args, top, doc, notes, is_story, config)
-    with tempfile.TemporaryDirectory() as tmp, antigravity.clean_git(Path(tmp), checkout=top):
-        antigravity.require_unfiltered(top, [_rel(top, doc), _rel(top, notes)])
-        return _read(args, top, doc, notes, is_story, config)
+    config = routing.routed_reviews(top, repo.config(top), backup=is_story)
+    with ExitStack() as stack:
+        def protect_read() -> None:
+            tmp = stack.enter_context(tempfile.TemporaryDirectory())
+            stack.enter_context(antigravity.clean_git(Path(tmp), checkout=top))
+            antigravity.require_unfiltered(top, [_rel(top, doc), _rel(top, notes)])
+        if config.get("reviews") == "antigravity":
+            protect_read()
+        return _read(args, top, doc, notes, is_story, config, protect_read)
 
 
-def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any]) -> int:
+def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
+          protect_read: Callable[[], None]) -> int:
     from forge import antigravity, box_rounds, records, roles  # records imports story
     target, here = args.target, repo.coordinator()
     if here is None:
@@ -267,10 +272,14 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     recorded = recorded or ("codex" if saved.get("conversation") else "claude" if saved.get("claude") else "")
     paths = rel, _rel(top, notes)
     retry = f"Run forge read {target} again."
-    remote = box_rounds.read_candidate(top, target, config, here, recorded, paths, retry)
-    reader, gone = (remote["tool"], False) if remote else roles.read_family(config, here, recorded)
+    conflict = is_story and config.get("reviews") == here
+    reader, gone, remote = roles.plan_reader(top, target, config, here, recorded, paths, retry, conflict)
+    if conflict and reader == "antigravity":
+        protect_read()
     source = repo.LOCAL if "reviews" in config.get("local", {}) else "forge.toml"
     selector = f"{source}'s {'reviews' if config.get('reviews') else 'tools'}"
+    if conflict:
+        selector = "the independent reader"
     why = (f"{selector} is now {reader}"
            if recorded in NAMES and reader != recorded and (config.get("reviews") or config["tools"] != "both") else
            f"its reader, {NAMES[recorded]}, is no longer installed" if gone else "")

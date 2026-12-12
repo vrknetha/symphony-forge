@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tskill.md edit exceeds its 63,000-byte and 40-line Tools limits",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 404,
+      "text": "skill.md edit exceeds its 63,000-byte and 40-line Tools limits",
+      "from": "review",
+      "item": "forge-stops-and-asks-the-owner-to-edit-f",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
