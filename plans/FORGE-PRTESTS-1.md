@@ -7,7 +7,7 @@
 - Pull request checks run tests related to the changed paths plus the always-run list, including when the default branch moves and checks rerun. (Source: the owner’s request, 8 December 2026.)
 - The full suite runs nightly on the default branch and at the release cut, which can reuse a passing nightly result for the exact cut commit. (Source: the owner’s request, 8 December 2026.)
 
-Design: none (this changes which tests the existing checks run and which evidence the existing release cut uses).
+Design: none (this changes which tests the existing checks run and which evidence the existing release cut uses)
 
 ## Why
 
