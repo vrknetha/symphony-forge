@@ -55,13 +55,13 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/roles.py",
     "src/forge/story.py",
     "tests/test_thinreview_family.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T12:49:31.790784+00:00",
@@ -75,13 +75,18 @@
     {
       "at": "2026-12-12T15:38:36.500285+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-12T16:58:50.931755+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "3dede3c3617dbca12847cd5f6dae4f7423665991",
+    "close": "e3340f74-38ce-41a9-bae5-d0d84e13d2f7",
+    "head": "2f165c80a35f053fe720a68b3ed8a639dd93bb45",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Forge stops and asks the owner to edit forge.local.toml when the configured reviewer belongs to the family that wrote the story plan, even when another reader is available.",
