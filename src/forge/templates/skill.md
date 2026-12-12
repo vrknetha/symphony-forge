@@ -10,11 +10,10 @@ description: Run Forge, which takes a story from approval to a merged pull reque
 
 ### Working style
 
-Reply in one or two lines unless the owner asks for more. State changes, what needs attention,
-and any exact next step for the owner.
+Use one or two lines unless the owner asks for more. Give changes, concerns and the owner's next step.
 
-Use a helper agent only for independent work that can run in parallel or for a read across
-many files. Use the explorer for that read. Do small lookups and tool calls yourself.
+Delegate only for independent work that can run in parallel or a read across many files by the explorer.
+Do small lookups and tool calls yourself.
 
 When no one watches:
 
@@ -33,25 +32,24 @@ If it says `No work is left.`, wait for new work. Check with `forge board` or `f
 
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
 
-Start with `forge next` for the next command and five queue rows.
+`forge next` shows the next command and five rows.
 Use `forge next --offline` for local runner status and saved owner stops.
 Use plain `forge next` for current GitHub status.
-Use `forge next --watch` in a Forge repo terminal for live work. Close with `q` or `Ctrl+C`.
-Use `forge next --queue` or Now > Queue for every approved part and started fix, with its next step.
-Forge also finds work from other checkouts, published branches, pull requests, and saved starts.
-An early plan waits for a checkout before it can offer a part to build.
-If a cleanup record needs attention, keep the folders in place while you check the record.
-A part removed from the plan frees its files. `forge next` names its branch once; the owner decides when to delete it.
-Add missing After entries first so the runner waits. `forge task withdraw <KEY>/<TASK>` saves work and frees files.
+`forge next --watch` goes live in a repo terminal. Exit with `q` or `Ctrl+C`.
+`forge next --queue` or Now > Queue lists approved parts, started fixes and next steps.
+Forge checks local and published branches, checkouts, pull requests and saved starts.
+Early plans wait for checkout. Approved parts appear without one.
+Keep folders in place while checking cleanup records.
+Removed parts free their files. `forge next` names each branch once. The owner decides when to delete it.
+Add missing After entries so the runner waits. `forge task withdraw <KEY>/<TASK>` saves work and frees files.
 If `forge next` names another coordinator, use one chat to coordinate the repo.
 
-You can start ideas and continue work in Claude Code, Codex or Antigravity.
+Start or resume in Claude Code, Codex or Antigravity.
 
-Forge commands remove finished work folders and say how many they removed.
-This includes folders whose branch adds no changes to the default branch,
-even after a squash merge. Forge lists the finished folders it keeps, such as
-the current folder, folders in use and folders with local changes.
-`forge doctor --fix` can also handle a lockfile changed by tests.
+Forge commands remove finished work folders and report the count, even after a
+squash merge if the branch adds nothing to the default branch. Forge lists
+folders it keeps, including current, busy or changed folders.
+`forge doctor --fix` handles lockfiles changed by tests.
 
 ## Guide a person with little technical experience
 

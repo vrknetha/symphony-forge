@@ -184,7 +184,7 @@ def next_step(args: Any) -> int:
         github["open"] = [pr for pr in opened if pr.get("isCrossRepository") is not True]
     facts["queue"] = workqueue.rows(top, history, facts["github"], facts["checks"],
                                    any(run["full_run"] and not run.get("outdated") for run in facts["failed"]))
-    facts["queue"] = recovery.queue_rows(facts["queue"], facts["recovery"], set(history["stories"]))
+    facts["queue"] = recovery.queue_rows(facts["queue"], facts["recovery"])
     if args.queue:
         print("\n".join(workqueue.lines(facts["queue"])))
         return 0
@@ -312,8 +312,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         top, opened, merged_prs, history=history, remote=False)
     stories = _stories(top, history)
     for key, entry in inventory.items():
-        if entry.branch.startswith("story/") and entry.path and entry.action == "local":
-            stories[key] = entry.path, entry.state, entry.plan
+        if entry.branch.startswith("story/") and entry.action in ("local", "pickup"):
+            stories.setdefault(key, (entry.path, entry.state, entry.plan))
     shown: set[str] = set()
     if history is not None and any(
             rel in history["expired"] and (match := board.STATE.fullmatch(rel))["task"]
@@ -326,8 +326,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     promoted = {state["from_fix"] for _, state, _ in history["copies"] if state.get("from_fix")} if history else set()
     for key, (path, state, text) in sorted(stories.items()):
         entry = inventory.get(key)
-        if entry and (entry.action in ("cleanup", "wait") or entry.action == "pickup" and not (
-                key in history["stories"] if history is not None else story.completed(top, key, story.landed_ref(top)))):
+        if entry and (entry.action in ("cleanup", "wait") or entry.waiting_plan):
             continue
         if state.get("status") == "done":
             promoted.update(part["from_fix"] for name in task.rows(task.sections(text))

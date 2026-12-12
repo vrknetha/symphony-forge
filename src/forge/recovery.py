@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from forge import board_facts, repo, story, stops
+from forge import board_facts, repo, stops, story, task
 
 OID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 START = "refs/tags/forge-start/"
@@ -25,6 +25,11 @@ class Entry:
     action: str = "pickup"
     reason: str = ""
     pr: dict[str, Any] | None = None
+
+    @property
+    def waiting_plan(self) -> bool:
+        return (self.branch.startswith("story/") and not self.path
+                and not (self.state.get("approval") or self.state.get("status") == "approved"))
 
 
 def _items(branch: str) -> list[str]:
@@ -49,8 +54,9 @@ def _pending_records(top: Path) -> tuple[dict[str, dict[str, Any]], set[str]]:
 
 
 def _read_pending(top: Path) -> tuple[dict[str, dict[str, Any]], set[str]]:
-    root = repo.forge_dir(top) / "recovery"
-    git_dir = root.parent.parent
+    forge_dir = repo.forge_dir(top)
+    root = forge_dir.resolve() / "recovery"
+    git_dir = forge_dir.parent.resolve()
     protected = {git_dir.parent.resolve(), top.resolve()}
     records, paths, invalid = {}, {}, set()
     for path in [*root.glob("*/pending.json"), *root.glob("*/*/pending.json")]:
@@ -98,14 +104,17 @@ def cleanup_record_items(top: Path) -> set[str]:
     return valid.keys() | invalid
 
 
-def queue_rows(rows: list[dict[str, Any]], entries: dict[str, Entry], landed_stories: set[str]) -> list[dict[str, Any]]:
+def queue_rows(rows: list[dict[str, Any]], entries: dict[str, Entry]) -> list[dict[str, Any]]:
     plans = {item for item, entry in entries.items() if entry.branch.startswith("story/")
-             and not entry.path and item not in landed_stories}
+             and (entry.waiting_plan or entry.action == "wait")}
     queue = {row["key"]: row for row in rows if row["key"] in entries
              or row["key"].partition("/")[0] not in plans}
     for item, entry in entries.items():
+        if entry.branch.startswith("story/") and item not in plans and entry.action != "cleanup":
+            continue  # Approved work is listed by part. Local plans have their own approval steps.
         if item in queue and (entry.action == "local" or
-                              entry.action == "pickup" and queue[item]["state"] != "Can start now" or
+                              entry.action == "pickup" and queue[item]["action"] != "Start building." or
+                              entry.action == "wait" and queue[item]["state"] == "Held" or
                               entry.action == "cleanup" and not entry.reason and queue[item]["state"] == "Merged"):
             continue
         title = queue.get(item, {}).get("title") or entry.state.get("title") or entry.state.get("why") or item
@@ -149,6 +158,17 @@ def _ancestor(top: Path, older: str, newer: str) -> bool:
     return older == newer or not repo.run("git", "merge-base", "--is-ancestor", older, newer, cwd=top).returncode
 
 
+def _fetch_missing(top: Path, heads: set[str]) -> None:
+    """Read all unseen starts and pull request heads in one trip to origin."""
+    if not heads:
+        return
+    checked = repo.run("git", "cat-file", "--batch-check", input="\n".join(heads) + "\n", cwd=top)
+    missing = [line.split()[0] for line in checked.stdout.splitlines() if line.endswith(" missing")]
+    if missing:
+        repo.run("git", "fetch", "-q", "--no-tags", "--stdin", "origin",
+                 input="\n".join(missing) + "\n", cwd=top, timeout=10)
+
+
 def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
               *, history: dict[str, Any] | None = None, remote: bool = True) -> dict[str, Entry]:
     """Resolve candidates by item. A start tag is evidence only when every live source is absent."""
@@ -156,7 +176,8 @@ def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
 
     trees = story.worktrees(top)
     tips: dict[str, set[str]] = defaultdict(set)
-    for ref, head in branch_tips(top).items():
+    refs = branch_tips(top)
+    for ref, head in refs.items():
         for prefix in ("refs/heads/", "refs/remotes/origin/"):
             if ref.startswith(prefix):
                 tips[ref.removeprefix(prefix)].add(head)
@@ -168,29 +189,43 @@ def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
             tags[ref.removeprefix(START)] = head
         elif ref.startswith("refs/heads/"):
             tips[ref.removeprefix("refs/heads/")].add(head)
-    branches = sorted(branch for branch in tips.keys() | trees.keys() | prs.keys() | tags.keys() if _items(branch))
     landed = story.landed_ref(top)
     promoted = {state["from_fix"] for _, state, _ in (history or {}).get("copies", []) if state.get("from_fix")}
     roadmap = {row["key"]: row.get("status") for row in repo.roadmap(top)}
     pending, invalid = _pending_records(top)
+    # Start tags are permanent. Discard known history before fetching any objects.
+    landed_fixes = (history or {}).get("landed_fixes", set())
+    past = set(landed_fixes)
+    if history is not None:
+        past.update(history.get("merges", {}), history.get("dates", {}), history["states"], history["expired"])
+    elif tags:
+        past.update(board_facts.merge_dates(top, landed)[1])
+    excluded = pending.keys() | invalid | promoted
+    starts = set()
+    for branch in tags.keys() - tips.keys() - trees.keys() - prs.keys() - merged:
+        if any(item in excluded or roadmap.get(item.partition("/")[0]) == "dropped"
+               or repo.state_path(item) in past for item in _items(branch)):
+            continue
+        starts.add(branch)
+        tips[branch].add(tags[branch])
+    branches = sorted(branch for branch in tips.keys() | trees.keys() | prs.keys() if _items(branch))
+    for branch in branches:
+        head = prs.get(branch, {}).get("headRefOid")
+        if isinstance(head, str) and OID.fullmatch(head):
+            tips[branch].add(head)
+    _fetch_missing(top, {head for branch in branches for head in tips[branch]} - set(refs.values()))
+    check_history = set()
     candidates: dict[str, list[Entry]] = defaultdict(list)
     for branch in branches:
         path, pr = trees.get(branch), prs.get(branch)
-        heads = tips[branch].copy()
+        heads = tips[branch]
         pr_head = (pr or {}).get("headRefOid")
         missing_head = bool(pr and (not isinstance(pr_head, str) or not OID.fullmatch(pr_head)))
-        if pr and not missing_head:
-            heads.add(pr_head)
-        start_only = not (heads or path or pr)
-        if start_only:
-            heads.add(tags[branch])
-        if missing := [head for head in heads if not _commit(top, head)]:
-            repo.run("git", "fetch", "-q", "--no-tags", "origin", *missing, cwd=top, timeout=10)
         newest = [head for head in sorted(heads) if all(_ancestor(top, other, head) for other in heads)]
         specs = [f"{head}:{repo.state_path(item)}" for head in sorted(heads) for item in _items(branch)]
         blobs = repo.blob_texts(top, specs)
         for item in _items(branch):
-            if item in pending or item in invalid or item in promoted:
+            if item in excluded:
                 continue
             rel = repo.state_path(item)
             conflict = len(newest) != 1 or missing_head
@@ -234,30 +269,28 @@ def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
             landed_state = ((history["stories"].get(item) if is_story else history["states"].get(rel))
                             if history is not None else
                             story.json_of(story.show(top, landed, rel)))
-            finished = not pr and (branch in merged or (landed_state or {}).get("status") in ("done", "merged")
+            finished = not pr and (branch in merged or rel in landed_fixes
+                                   or (landed_state or {}).get("status") in ("done", "merged")
                                    or bool(landed_state) and not is_story)
             if (landed_state or {}).get("status") == "dropped" or roadmap.get(item.split("/")[0]) == "dropped":
                 continue
-            if not finished and not pr and remote:
-                exact = board_facts.recovery_pr_history(top, branch)
-                finished = exact is not None and any(row["state"] == "MERGED" for row in exact)
-                if start_only and (landed_state or exact and any(row["state"] == "CLOSED" for row in exact)
-                                   or repo.git("log", "-1", "--format=%H", landed, "--", rel, cwd=top)):
-                    continue
-                if not path and (exact is None or any(row["state"] == "OPEN" for row in exact)):
-                    conflict = True
+            if "/" in item and not finished and (task._dropped(item.split("/")[0], top, history)
+                                                 or task.part_removed(top, item, history)):
+                continue
+            if is_story and not path and landed_state and story.plan_ref(top, item, history) == landed:
+                continue  # The first landed part can carry approval newer than the published plan.
             recorded_finished = state["status"] in ("done", "merged")
             if (finished or recorded_finished) and not path:
                 continue
+            if remote and not finished and not pr and (not is_story or branch in starts):
+                check_history.add(branch)
             reason = ("Check the saved branches and pull request." if conflict or unreadable else
-                      "You paused this work." if stops.stopped(top, item) else
-                      "Check whether the pull request merged." if recorded_finished and not finished else "")
+                      "You paused this work." if stops.stopped(top, item) else "")
             action = "wait" if reason else "cleanup" if finished else "local" if path else "pickup"
-            if start_only and action == "pickup":
-                reason = "Pick up the saved start record."
             candidates[item].append(Entry(item, branch, selected, {**repo.without_size_stop(state), "branch": branch},
                                           plan, path, action, reason, pr))
 
+    exact = board_facts.recovery_pr_history(top, check_history)
     promoted.update(entry.state["from_fix"] for entries in candidates.values() for entry in entries
                     if entry.state.get("from_fix"))
     found = {}
@@ -265,8 +298,21 @@ def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
         if item in promoted:
             continue
         entry = entries[0]
+        branch = entry.branch
+        states = exact.get(branch, set())
+        if "MERGED" in states and not entry.path or branch in starts and "CLOSED" in states:
+            continue
         if len(entries) > 1:
             entry.action, entry.reason = "wait", "More than one branch has this work. Check these branches."
+        elif entry.action != "wait":
+            if "MERGED" in states:
+                entry.action = "cleanup"
+            elif not entry.path and (branch in check_history and branch not in exact or "OPEN" in states):
+                entry.action, entry.reason = "wait", "Check the saved branches and pull request."
+            elif entry.action != "cleanup" and entry.state["status"] in ("done", "merged"):
+                entry.action, entry.reason = "wait", "Check whether the pull request merged."
+            elif branch in starts:
+                entry.reason = "Pick up the saved start record."
         found[item] = entry
     for item, row in pending.items():
         found[item] = Entry(item, row["branch"], row["head"], {}, path=Path(row["moved_path"]), action="cleanup",

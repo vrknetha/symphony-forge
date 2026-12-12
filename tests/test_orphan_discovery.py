@@ -73,9 +73,6 @@ def test_1_next_recovers_each_item_once(repo, gh):
     repo.git("switch", "-q", "main")
     gh.respond("pr", "list", "--state", "open", stdout=json.dumps(opened))
     ended = {"headRefName": "fix/ended", "state": "MERGED", "isCrossRepository": False}
-    gh.respond("pr", "list", "--state", "all", stdout="[]")
-    gh.respond("pr", "list", "--state", "all", "--limit", "1000", "--json",
-               "headRefName,state,isCrossRepository", "--head", "fix/ended", stdout=json.dumps([ended]))
     exact = ("fix/ended", "fix/start-only", "fix/local", "fix/published", "fix/checkout-only")
     gh.respond("api", "graphql", "-F", "query=@-", stdout=json.dumps(_cleanup_response({}, ended, exact)))
 
@@ -92,7 +89,7 @@ def test_1_next_recovers_each_item_once(repo, gh):
     assert "The fix start-only waits for a checkout. Pick up the saved start record." in lines
     assert "Next: forge task start PLAN/" not in result.stdout
     assert "Next: forge task start PEER/SAVE" in result.stdout, result.stdout
-    assert "Next: forge work SHOP/OLD" not in result.stdout
+    assert not any(line.startswith("SHOP/OLD ") for line in lines)
     assert "Next: forge work conflict" not in lines
     assert repo.git("worktree", "list", "--porcelain") == before
 

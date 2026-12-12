@@ -273,10 +273,8 @@ def _read_cached(top: Path, name: str, fetch: Any, *, stale: bool, seconds: floa
     return data
 
 
-def _listing(top: Path, state: str, *args: str, fields: str = FIELDS, limit: str = "1000",
-             timeout: float | None = None) -> list[Item] | None:
-    done = repo.run("gh", "pr", "list", "--state", state, "--limit", limit, "--json", fields, *args,
-                    cwd=top, timeout=timeout)
+def _listing(top: Path, state: str, *args: str, fields: str = FIELDS, limit: str = "1000") -> list[Item] | None:
+    done = repo.run("gh", "pr", "list", "--state", state, "--limit", limit, "--json", fields, *args, cwd=top)
     try:
         rows = json.loads(done.stdout) if done.returncode == 0 else None
     except ValueError:
@@ -296,16 +294,39 @@ def queue_prs(top: Path, pool: ThreadPoolExecutor, *, numbers: bool) -> tuple[Fu
     return github, pool.submit(checks)
 
 
-def recovery_pr_history(top: Path, branch: str) -> list[Item] | None:
-    """Check the exact branch beyond the board's recent history. None means incomplete."""
-    if not shutil.which("gh"):
-        return None
-    rows = _listing(top, "all", "--head", branch, fields="headRefName,state,isCrossRepository", timeout=10)
-    if rows is None or len(rows) >= 1000 or any(
-            row.get("state") not in ("OPEN", "CLOSED", "MERGED")
-            or type(row.get("isCrossRepository")) is not bool for row in rows):
-        return None
-    return [row for row in rows if row.get("headRefName") == branch and not row["isCrossRepository"]]
+def recovery_pr_history(top: Path, branches: set[str]) -> dict[str, set[str]]:
+    """Check exact heads in batches, beyond recent merges. Omit incomplete answers."""
+    found: dict[str, set[str]] = {}
+    if not branches or not shutil.which("gh"):
+        return found
+    names = sorted(branches)
+    for offset in range(0, len(names), 150):
+        batch = {f"head_{name.encode().hex()}": name for name in names[offset:offset + 150]}
+        fields = " ".join(
+            f"{alias}: pullRequests(first: 25, headRefName: {json.dumps(name)}) "
+            "{ nodes { state isCrossRepository } pageInfo { hasNextPage } }" for alias, name in batch.items())
+        query = ("query FinishedFolders($owner: String!, $name: String!) { "
+                 "repository(owner: $owner, name: $name) { " + fields + " } }")
+        done = repo.run("gh", "api", "graphql", "-F", "query=@-", "-F", "owner={owner}", "-F", "name={repo}",
+                        input=query, cwd=top, timeout=10)
+        try:
+            response = json.loads(done.stdout) if not done.returncode else {}
+            pages = response["data"]["repository"]
+            if response.get("errors") or not isinstance(pages, dict):
+                break
+        except (ValueError, TypeError, KeyError):
+            break
+        for alias, name in batch.items():
+            try:
+                page = pages[alias]
+                rows = page["nodes"]
+                if (page["pageInfo"]["hasNextPage"] is False and isinstance(rows, list)
+                        and all(row["state"] in ("OPEN", "CLOSED", "MERGED")
+                                and type(row["isCrossRepository"]) is bool for row in rows)):
+                    found[name] = {row["state"] for row in rows if not row["isCrossRepository"]}
+            except (TypeError, KeyError):
+                continue
+    return found
 
 
 def queue_listing(top: Path, state: str, fields: str) -> list[Item]:
