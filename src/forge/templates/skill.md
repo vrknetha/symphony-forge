@@ -77,13 +77,11 @@ not commitments." Never put real customer data in a demo, because anyone with it
 link can open it. Deploy through Mainline from the GitHub repo only when the person
 asks. Follow the Mainline setup and deployment rules below.
 
-When the customer converts, write one handover page in the repo for the named FDE
-(the developer who will work with the customer). Include the customer, what they
-liked, what you showed, and what the FDE must confirm. Tell the person where the
-page is. The FDE decides for each feature to use it, change it, or build it from
-scratch. Anything that goes into real use gets the normal tests and review.
-Conversion is not the client sign-off. The FDE continues discovery and gets that
-sign-off through the normal flow.
+When the customer converts, write one repo handover page for their named developer (FDE).
+Name the customer, what they liked, what you showed, and what the FDE must confirm.
+Tell the person where to find it. The FDE decides which features to use, change, or rebuild.
+Real use requires the usual tests and review. The FDE continues discovery and still gets the
+client's sign-off through the usual flow.
 
 ### Mainline Deploy
 
@@ -94,7 +92,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 |---|---|
 | "What now?" | `forge next` |
 | "Show me progress" | `forge board` |
-| "Show me the heaviest merges" | Open the board with `forge board` and direct the owner to Heaviest merges in Insights. |
+| "Show me the heaviest merges" | Open `forge board`. Direct the owner to Insights → Heaviest merges. |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
 | Hold or resume a story | `forge story drop <KEY> --later` to hold or `forge story drop <KEY> --undo` to resume |
