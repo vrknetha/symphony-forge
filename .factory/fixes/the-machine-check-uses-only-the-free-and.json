@@ -13,17 +13,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/machine.py",
     "tests/test_machine_memory_budget.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T12:48:42.879611+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:23:19.255913+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "e43339080a4fbfbcc2ad5e6a193f72e2b07b08ed",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The machine check uses only the free and inactive page counts, which can leave Forge waiting even when macOS can reclaim enough cache to run."
+  "why": "The machine check uses only the free and inactive page counts, which can leave Forge waiting even when macOS can reclaim enough cache to run.",
+  "worker": "codex"
 }
