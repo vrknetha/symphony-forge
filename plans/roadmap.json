@@ -1085,21 +1085,6 @@
       "order": 137
     },
     {
-      "key": "FORGE-TESTCPU-1",
-      "title": "Run Forge\u2019s full test suite with less CPU time",
-      "order": 137
-    },
-    {
-      "key": "FORGE-HEAVYMERGES-1",
-      "title": "See which recent merges used the most tokens",
-      "order": 140
-    },
-    {
-      "key": "FORGE-LEANINSTR-1",
-      "title": "Give Forge agents leaner instructions",
-      "order": 141
-    },
-    {
       "key": "FORGE-DB-BOUNDARIES-1",
       "title": "Enforce module database boundaries at close",
       "order": 140
@@ -1110,9 +1095,24 @@
       "order": 137
     },
     {
+      "key": "FORGE-TESTCPU-1",
+      "title": "Run Forge\u2019s full test suite with less CPU time",
+      "order": 137
+    },
+    {
+      "key": "FORGE-HEAVYMERGES-1",
+      "title": "See which recent merges used the most tokens",
+      "order": 140
+    },
+    {
       "key": "FORGE-HOST-ACCESS",
       "title": "Show what each Forge tool can access",
       "order": 140
+    },
+    {
+      "key": "FORGE-LEANINSTR-1",
+      "title": "Give Forge agents leaner instructions",
+      "order": 141
     }
   ],
   "epics": [
