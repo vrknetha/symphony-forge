@@ -19,7 +19,7 @@
   "done_when": "Forge reports v1.2.61 with matching install and upgrade references, and .github/release-notes-check.py passes on the cut commit with notes that cover all client-visible changes since v1.2.60, explain what to do, give known issues a symptom and Workaround line, and repeat resolved titles verbatim under Fixed known issues. The forge.toml version pin and the installer, plugin, and CI release pins match v1.2.61.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "round": 2,
   "scope": [
@@ -50,10 +50,11 @@
     "round": null
   },
   "touch_ids": [
-    "47755c55de84be95f4c4dfa7"
+    "47755c55de84be95f4c4dfa7",
+    "c1f0f63a5ce73db6658736cf"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Forge still reports v1.2.60, and the draft v1.2.61 notes lack upgrade guidance for several client-visible changes already merged.",
   "worker": "codex"
 }
