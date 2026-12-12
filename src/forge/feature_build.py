@@ -223,17 +223,25 @@ def _build_python(args, root: Path) -> int:
         f'    "{value}",\n' for value in sorted(table_schemas)
     ) + ")"
     schema_source = schema_source[:inventory.start()] + expected + schema_source[inventory.end():]
-    module_schema_filters = re.compile(r"((?:source|target)_schema\.nspname IN \()([^)]*)(\))")
-
-    def include_feature_schema(match: re.Match[str]) -> str:
-        schemas = set(re.findall(r"'([^']+)'", match[2]))
-        schemas.add(module)
-        return match[1] + ", ".join(f"'{value}'" for value in sorted(schemas)) + match[3]
-
-    schema_source, filter_count = module_schema_filters.subn(include_feature_schema, schema_source)
-    if filter_count != 2:
+    # New starters discover modules in Postgres. Older copies list both ends explicitly.
+    columns = ["source_schema.nspname", "target_schema.nspname"]
+    dynamic = all(
+        f"{column} NOT IN ('core', 'information_schema') AND {column} !~ '^pg_'" in schema_source
+        for column in columns
+    )
+    legacy = re.compile(r"((?:source|target)_schema\.nspname) IN \(('[^']+'(?:,\s*'[^']+')*)\)")
+    if "source_schema.nspname <> target_schema.nspname" not in schema_source or (
+        not dynamic and sorted(name for name, _ in legacy.findall(schema_source)) != columns
+    ):
         _refuse(f"This feature needs a starter app. The schema ownership check is missing in {schema_tests}.",
                 "build this feature by hand in this app.")
+    if not dynamic:
+        def include_feature_schema(match: re.Match[str]) -> str:
+            schemas = set(re.findall(r"'([^']+)'", match[2]))
+            schemas.add(module)
+            return match[1] + " IN (" + ", ".join(f"'{value}'" for value in sorted(schemas)) + ")"
+
+        schema_source = legacy.sub(include_feature_schema, schema_source)
     files[schema_tests] = schema_source
     python_starter = TEMPLATES / "starter-python"
     for source in (python_starter / "libs/projects/contracts").glob("*.json"):
