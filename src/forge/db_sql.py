@@ -10,7 +10,7 @@ _STRING = r"""(?P<quote>'''|\"\"\"|['"\x60])(?P<body>(?:\\.|(?!(?P=quote))[^\\])
 _PYTHON = re.compile(r"(?P<comment>#[^\n]*)|" + _STRING, re.S)
 _ADJACENT = re.compile(r"(?:\s|#[^\n]*\n)*[rf]{0,2}" + _STRING, re.S | re.I)
 _PRISMA = r"\$(?:query|execute)Raw(?:Unsafe)?"
-_TYPESCRIPT = re.compile(r"(?P<comment>//[^\n]*|/\*.*?\*/)|(?P<typed>" + _PRISMA + r"\s*<)|" + _STRING, re.S)
+TYPESCRIPT = re.compile(r"(?P<comment>//[^\n]*|/\*.*?\*/)|(?P<typed>" + _PRISMA + r"\s*<)|" + _STRING, re.S)
 _RAW = re.compile(
     rf"(?:{_PRISMA}|\bsql|\b(?:text|execute|exec_driver_sql|scalar))"
     r"\s*(?:\(\s*)?[rf]{0,2}$", re.I,
@@ -18,12 +18,15 @@ _RAW = re.compile(
 _DELIMITERS = re.compile(r"//[^\n]*|/\*.*?\*/|=>|" + _STRING + r"|[{}<>]", re.S)
 _IDENTIFIER = r'(?:"(?:[^"]|"")*"|[a-zA-Z_][\w$]*)'
 _TABLE = re.compile(
-    rf"\b(?:from|join|update|insert\s+into|delete\s+from)\s+(?:only\s+)?"
+    rf"\b(?:from|join|using|update|insert\s+into|delete\s+from)\s+(?:only\s+)?"
     rf"(?:(?P<schema>{_IDENTIFIER})\s*\.\s*)?(?P<table>{_IDENTIFIER})", re.I,
 )
-_CTE = re.compile(rf"(?:\bwith\s+(?:recursive\s+)?|,\s*)({_IDENTIFIER})\s+as\s*\(", re.I)
+_CTE = re.compile(
+    rf"(?:\bwith\s+(?:recursive\s+)?|,\s*)({_IDENTIFIER})\s*(?:\([^()]*\)\s*)?"
+    r"as\s*(?:(?:not\s+)?materialized\s*)?\(", re.I,
+)
 _SQL = re.compile(
-    r"(?P<comment>--[^\n]*|/\*.*?\*/)|'(?:''|[^'])*'|\$\{[^}]*\}|"
+    r"(?P<comment>--[^\n]*|/\*.*?\*/)|'(?:''|[^'])*'|(?P<tag>\$\w*\$).*?(?P=tag)|\$?\{[^}]*\}|"
     r'"(?:[^"]|"")*"', re.S,
 )
 
@@ -74,6 +77,8 @@ def _tables(sql: str, start: int, waived: set[int] | None, gaps: list[int]) -> I
     for statement in clean.split(";"):
         aliases = {_name(match[1]) for match in _CTE.finditer(statement)}
         for match in _TABLE.finditer(statement):
+            if re.match(r"\?|\s*\.", statement[match.end():]):
+                continue  # A partial identifier next to a runtime expression.
             schema = _name(match["schema"] or "")
             table = _name(match["table"])
             if not schema and table in aliases:
@@ -87,14 +92,14 @@ def references(path: str, source: str) -> tuple[list[tuple[int, str, str]], set[
     waived: set[int] = set()
     if path.endswith(".sql"):
         return list(_tables(source, 1, waived, [])), waived
-    tokens = _PYTHON if path.endswith(".py") else _TYPESCRIPT
+    tokens = _PYTHON if path.endswith(".py") else TYPESCRIPT
     tables = []
     previous = 0
     typed = False
     while token := tokens.search(source, previous):
         prefix = source[previous:token.start()]
         previous = token.end()
-        if tokens is _TYPESCRIPT and token["typed"]:
+        if tokens is TYPESCRIPT and token["typed"]:
             end = balanced_end(source, previous - 1, ">")
             if end is not None:
                 previous = end
