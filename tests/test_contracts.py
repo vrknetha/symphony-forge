@@ -21,6 +21,7 @@ import conftest
 from aws_fakes import aws_calls, aws_client, clear_aws_calls, cross_budget, install_fake_aws
 from test_approval import _digest
 from test_close import PIN, body, env, finding, report, run  # noqa: F401 (env is a fixture)
+from test_host_access import without_host_access
 from test_setup import _executable, _hook_commands, _version
 from test_story import DOC, READER, claude_plan, codex_question, ready, setup, worktree
 from test_codex_worker import _codex_repo, sdk_data  # noqa: F401 (sdk_data is a fixture)
@@ -352,13 +353,14 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
         [create] = env.gh_calls("pr", "create")
         assert "- Finding 1 (P2): Simpler: drop the cache (app.py:1): Gain 2, Work 1, Harm 1" in body(create)
         # Its version is pinned: forge doctor reports a helper at any other version.
-        assert "Autoreview" not in repo.forge("doctor").stdout
+        checked = repo.forge("doctor")
+        assert "Autoreview" not in without_host_access(checked.stdout + checked.stderr)
         helper = Path(os.environ["AUTOREVIEW"])
         (helper.parents[1] / ".upstream-sha").write_text("0" * 40, "utf-8")
         assert (f"- The Autoreview helper at {helper} is not the pinned version {PIN} (found: "
                 f"{'0' * 40}).\n  Fix: install skills/autoreview from "
-                f"https://github.com/openclaw/agent-skills at {PIN} into ") in repo.forge(
-                    "doctor").stdout
+                f"https://github.com/openclaw/agent-skills at {PIN} into ") in without_host_access(
+                    repo.forge("doctor").stdout)
     elif tool == "gh":
         # Pull requests, check runs and statuses as gh gives them, with fields Forge doesn't use.
         env.gh.respond("pr", "list", stdout=json.dumps(

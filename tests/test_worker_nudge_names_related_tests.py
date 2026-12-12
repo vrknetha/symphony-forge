@@ -26,6 +26,7 @@ def _related_test_skills(client):
         assert "in local mode" in validation.lower()
         assert "run the change's related tests through `forge test`" in validation.lower()
         assert "in ci mode" in validation.lower()
+        assert "forge test --round <base>" in validation
         assert "wider related tests, lint and type checks stay in pull request ci." in validation.lower()
         assert "previously failing tests" not in validation.lower()
         assert "watch a regression fail before the repair" not in validation.lower()
@@ -82,9 +83,14 @@ def test_1_the_commit_nudge_and_continued_round_use_the_test_lane(repo, monkeypa
     if landed != "local":
         assert "First, finish the merge of origin/main" in initial["brief"]
         assert (tree / "forge.toml").read_text("utf-8") == config + "\n"
-    ci_instruction = "leave all automated tests to pull request ci."
     if landed == "ci-conflict":
-        assert [ci_instruction in call["brief"].lower() for call in (initial, nudged)] == [True, True]
+        # The reminder must still identify the resolution after the worker starts editing.
+        before = repo.git("rev-parse", "HEAD^", cwd=tree)
+        incoming = repo.git("rev-parse", "origin/main")
+        for call in (initial, nudged):
+            assert f"first merge on the first-parent history after {before}" in call["brief"]
+            assert f"with {incoming} as its other parent" in call["brief"]
+            assert "forge test --round <resolution-commit>" in call["brief"]
         return
     assert "run the change's related tests through `forge test`" in initial["brief"].lower()
     assert "run the change's related tests through `forge test`" in nudged["brief"].lower()
@@ -132,7 +138,7 @@ def test_2_clients_receive_related_test_guidance_in_briefs_and_synced_skills(
     built = repo.forge("work", FIX)
     assert built.returncode == 0, built.stdout + built.stderr
     brief = " ".join(calls(log)[0]["brief"].split()).lower()
-    assert "leave all automated tests to pull request ci." in brief
+    assert "forge test --round " in brief
     assert "previously failing tests" not in brief
     assert "Never edit or delete a test to make it pass".lower() in brief
     assert "run the change's related tests through `forge test` in the foreground" not in brief

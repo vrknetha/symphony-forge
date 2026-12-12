@@ -398,14 +398,14 @@ start fresh with the whole brief. Run `forge handback` with its last message and
 printed `--round`. Send the nudge when asked and never edit the brief. Only the coordinator
 starts or hands back a round. Antigravity returns its result directly.
 
-**Native plan reads.** With both tools and no `reviews` setting, the first read uses the other tool
-and later reads keep it while installed. If it is missing, run `forge doctor --fix`. An Antigravity
-chat with neither other tool installed reads through `agy acp` when `reviews` is unset.
-For its own tool, `forge read <target>` prints a JSON instruction for the `reader` role in that
-checkout. Run it in the background, read only. Continue with `prompt` or start with `fresh_prompt`.
-Forge checks for changed files, numbers and records findings.
-The session holds the lock and machine place until handback or exit. `forge stop` frees Forge's
-hold. Stop the subagent in your session too. Stale rounds record nothing.
+**Native plan reads.** With both tools and no `reviews`, use the other tool and keep it while installed.
+If missing, run `forge doctor --fix`. With neither tool, Antigravity uses `agy acp`.
+If `reviews` names the story author's family, Forge tries `review_backup`, then other readers.
+It needs another family that `tools` allows, installed and signed in. Forge explains any block.
+For native `forge read <target>`, run the `reader` from the JSON in that checkout, read only, in the background.
+Resume with `prompt` or start with `fresh_prompt`. Forge checks for edits, then numbers and saves findings.
+Handback, exit or `forge stop` releases the lock and slot. After `forge stop`, stop the subagent too.
+Stale rounds record nothing.
 
 **Native builds.** `forge work` and `forge land` print the role, model, checkout and brief.
 Pass the last message to `forge handback <item> --round <n> --subagent <id>` on stdin or with `--text`.

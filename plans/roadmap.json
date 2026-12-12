@@ -1108,6 +1108,16 @@
       "key": "FORGE-LOCAL-RETENTION-1",
       "title": "Keep local Forge state small and fast",
       "order": 141
+    },
+    {
+      "key": "FORGE-LEANINSTR-1",
+      "title": "Give Forge agents leaner instructions",
+      "order": 141
+    },
+    {
+      "key": "FORGE-HOST-ACCESS",
+      "title": "Show what each Forge tool can access",
+      "order": 140
     }
   ],
   "epics": [

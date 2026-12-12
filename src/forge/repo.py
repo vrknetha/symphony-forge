@@ -52,7 +52,7 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
 
     if args[0] != "gh":
         return execute()
-    from forge import github
+    from forge.git import github
 
     done = (github.request(args, lambda: github.run(args, execute, cwd))
             if retry_github else github.run(args, execute, cwd))
@@ -199,7 +199,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     On the default branch a newer Forge runs while an upgrade fix waits: the default branch as last
     fetched still pins an older one, and a fix worktree pins the installed one.
     """
-    from forge import github
+    from forge.git import github
     github.wait_for_reset = words in ("close", "merge", "land")
     if words == "work":
         from forge.worker import prepare

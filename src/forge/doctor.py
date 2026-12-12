@@ -900,5 +900,7 @@ def doctor(args: argparse.Namespace) -> int:
             pass
     if not version or tuple(map(int, version.groups())) < (2, 1, 287):
         print("- Warning: Claude Code is missing or older than v2.1.287; upgrade Claude Code to use the Forge pane.")
+    from forge import host_access
+    print(host_access.report(top, cfg, item))
     if rows: repo.refuse(REFUSALS["problems"], count=len(rows))
     return 0
