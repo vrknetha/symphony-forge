@@ -1,6 +1,13 @@
 {
   "base": "875186ff24ccb2fd9a4ec14f464aaae1b8bccfd7",
   "branch": "fix/forge-still-reports-v1-2-60-and-the-draf",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26806-68fb-71d3-8f9f-c759d49e1b6c",
+    "head": null,
+    "start": "24471efb92917f150c72199b94ebc7c9fdd775e9"
+  },
   "done_when": "Forge reports v1.2.61 with matching install and upgrade references, and .github/release-notes-check.py passes on the cut commit with notes that cover all client-visible changes since v1.2.60, explain what to do, give known issues a symptom and Workaround line, and repeat resolved titles verbatim under Fixed known issues.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
