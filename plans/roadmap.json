@@ -1108,6 +1108,11 @@
       "key": "FORGE-HEAVYMERGES-1",
       "title": "See which recent merges used the most tokens",
       "order": 140
+    },
+    {
+      "key": "FORGE-AGY-APPROVAL",
+      "title": "Approve story plans in Antigravity chat",
+      "order": 141
     }
   ],
   "epics": [
