@@ -8,8 +8,49 @@
     "start": "4aefe1f509b4a8cc502e7053c8fab2e26b64c2e2"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 97,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "skill.md exceeds the 63,000-byte template limit and breaks required CI tests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e9bc3103703dcf3fc4dbd8dc5bb27f6cf17a15c6debfb1f2976729b83d7b437f",
+    "changed": "77cdadf7737f227a5d8fc6e79563a0b2e84c1cffae061b4b03427d02768809c8",
+    "commit": "c678450fb20e65dd8a47b0a96dc3c3635003dc2b",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running the repository's required CI tests on this branch.\nAdding the new owner prompt row pushes src/forge/templates/skill.md over its enforced 63,000-byte budget, causing an always-run CI test to fail.\n\nEvidence:\n- At base 0a79734c99441b5323cb92f36361bf56779b187f, src/forge/templates/skill.md is 62,996 bytes. Adding line 97 (123 bytes) increases it to 63,119 bytes (119 bytes over budget).\n- tests/test_prompt_template_byte_limits.py:7-14 asserts that src/forge/templates/skill.md is at most 63,000 bytes and fails with \"skill.md: 63,119 bytes exceeds the 63,000-byte limit\".\n- .forge/always-tests.txt:5 includes tests/test_prompt_template_byte_limits.py in every required CI test run.\n\nTrim at least 119 bytes from src/forge/templates/skill.md (without removing required instructions or links) so the file stays at or below 63,000 bytes.",
+        "file": "src/forge/templates/skill.md",
+        "gain": 4,
+        "harm": 3,
+        "line": 97,
+        "priority": "P1",
+        "title": "skill.md exceeds the 63,000-byte template limit and breaks required CI tests",
+        "work": 1
+      }
+    ],
+    "id": "35562d44-0f64-4e50-b77c-df9e911f5baa",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T21:51:59.368437+00:00",
@@ -19,6 +60,10 @@
       "at": "2026-12-12T01:37:11.467278+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T01:51:06.822217+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
