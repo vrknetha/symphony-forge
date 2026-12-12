@@ -27,7 +27,8 @@ MOVED = {
         "Background close tries a signed-in reviewer who did not build any round.",
         "If GitHub cancels a check on its second attempt, Forge tries it a third time.",
         "A record-only push waits for published code checks and same-code retries even with a blocked review.",
-        "current review, even if its number changes. Only the human chooses which findings to dismiss.",
+        "current review, even if its number changes.",
+        "A coordinator cannot dismiss a P0 or required finding.",
         "The migration Harm floor applies when the change adds or edits a migration across its commits.",
     ),
     "plan-reference.md": (

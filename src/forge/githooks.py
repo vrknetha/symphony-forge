@@ -262,7 +262,7 @@ def pre_commit(args: argparse.Namespace) -> None:
                 sys.exit(run_release(release, sys.argv[1:], top))
         heads = ("HEAD", "MERGE_HEAD") if merging else ("HEAD",)
         synced = _promote(item, state, config(top), _base(state, *heads), "")
-    _check_suppressions(top, synced)
+    _check_suppressions(top, synced, merging)
     if not merging:
         paths = run("git", "diff", "--cached", "--no-renames", "--name-only", "--diff-filter=AM",
                     "-z", "--", *repo.TEST_PATHS, cwd=top)
@@ -315,10 +315,10 @@ def _added_suppression_problems(source: str, added: list[int], suffix: str) -> I
                 yield added[index], problem
 
 
-def _check_suppressions(top: Path, synced: set[str]) -> None:
+def _staged_additions(top: Path, *base: str) -> dict[str, list[int]]:
     diff = run("git", "-c", "core.quotePath=false", "diff", "--cached", "--find-renames",
                "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
-               "--unified=0", "--inter-hunk-context=0", "--diff-filter=AMR", cwd=top)
+               "--unified=0", "--inter-hunk-context=0", "--diff-filter=AMR", *base, cwd=top)
     diff.check_returncode()
     added: dict[str, list[int]] = {}
     path, suffix, number = "", "", None
@@ -335,6 +335,16 @@ def _check_suppressions(top: Path, synced: set[str]) -> None:
             if line.startswith("+") and suffix in SUPPRESSION_SOURCE:
                 added.setdefault(path, []).append(number)
             number += 1
+    return added
+
+
+def _check_suppressions(top: Path, synced: set[str], merging: bool) -> None:
+    added = _staged_additions(top)
+    if merging and added:
+        # Both diffs use staged line numbers. Only additions to both parents are new.
+        incoming = _staged_additions(top, "MERGE_HEAD")
+        added = {path: sorted(set(lines).intersection(incoming[path]))
+                 for path, lines in added.items() if path in incoming}
     staged = repo.blob_bytes(top, [f":{path}" for path in added])
     found = []
     for path, lines in added.items():
