@@ -1108,6 +1108,11 @@
       "key": "FORGE-HEAVYMERGES-1",
       "title": "See which recent merges used the most tokens",
       "order": 140
+    },
+    {
+      "key": "FORGE-MERGEBATCH-1",
+      "title": "Check ready pull requests together before merging",
+      "order": 141
     }
   ],
   "epics": [
