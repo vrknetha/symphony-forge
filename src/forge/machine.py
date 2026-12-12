@@ -738,7 +738,7 @@ def load() -> dict[str, Any]:
 
 def stop(args: Any) -> int:
     """A person cancels waiting entries or ends verified process trees before freeing places."""
-    from forge import board, box_rounds, box_ssh_rounds, codex, native, owner_touches, stops, task
+    from forge import board, box_rounds, box_ssh_rounds, codex, native, owner_touches, runner, stops, task
     if os.environ.get("FORGE_WORKER"):
         raise repo.Refused("Only a person can run forge stop; ask the person to stop the run.", "")
     if bool(args.entry_id) == bool(args.item) or (args.entry_id and args.repo):
@@ -798,7 +798,7 @@ def stop(args: Any) -> int:
                 box_ssh_rounds.stop(saved, args.item)
                 remote_stopped = True
                 actions.setdefault((root, args.item), set()).add(f"remote:{saved['round_id']}")
-        for target_root, target_item in targets:
+        for target_root, target_item in actions:
             stops.add(target_root, target_item)
         for run in selected:
             if run.get("native"):
@@ -828,6 +828,8 @@ def stop(args: Any) -> int:
             if "started" not in process or alive is None:
                 raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
             live_waits.append(process)
+        if live_waits:
+            stops.add(target_root, target_item)
         for process in live_waits:
             if not codex._stop(process, False):
                 raise repo.Refused("Forge could not confirm the run stopped; its place is still held.", "")
@@ -841,6 +843,10 @@ def stop(args: Any) -> int:
             cleared = did_clear or cleared
             if did_clear and kind in lock_ids:
                 actions.setdefault((root, args.item), set()).add(lock_ids[kind])
+    stopped_poll = False
+    if root and [root.as_posix(), args.item] in runner.active().get("polling", ()):
+        stops.add(root, args.item)
+        stopped_poll = True
     for (target_root, target_item), identities in actions.items():
         tree = stops._worktree(target_root, target_item)
         if tree.resolve() == target_root.resolve():
@@ -856,13 +862,14 @@ def stop(args: Any) -> int:
             repo.commit_state(f"Record the owner's stop for {target_item}",
                               repo.write_state(target_item, state, tree), top=tree)
     print("Stopped Forge's hold; stop the subagent in your session too." if held else
-          "Stopped the run." if selected or stopped_wait or cleared or remote_stopped else "There is nothing to stop.")
+          "Stopped the run." if selected or stopped_wait or cleared or remote_stopped or stopped_poll
+          else "There is nothing to stop.")
     return 0
 
 
 def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
     """A surviving session alone does not keep an abandoned round busy."""
-    from forge import codex
+    from forge import codex, stops
 
     lock = codex._item_file(root, item, ".lock", kind)
     with codex._one_at_a_time(lock), _queue() as runs:
@@ -884,6 +891,7 @@ def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
         if any(codex._alive(saved[key]) is not False for key in ("driver", "app_server")
                if saved.get(key)):
             return False
+        stops.add(root, item)
         if saved.get("pending"):
             codex._record(record, pending=None)
         lock.unlink()
