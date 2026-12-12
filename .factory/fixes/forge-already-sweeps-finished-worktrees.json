@@ -1,0 +1,24 @@
+{
+  "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
+  "branch": "fix/forge-already-sweeps-finished-worktrees",
+  "done_when": "On new, adopted, and upgraded clients, an existing cleanup pass removes eligible finished or merged story worktrees and stale temporary chat worktrees while keeping active checkouts and folders with uncommitted files or unpushed commits.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/codex.py",
+    "src/forge/doctor.py",
+    "tests/test_abandoned_chat_checkout.py",
+    "tests/test_tidy_finished_folders.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T12:49:21.662818+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge already sweeps finished worktrees, but it can miss clean worktrees from completed stories, and chat recovery skips temporary checkouts that were fully created before an interrupted sync."
+}
