@@ -1,0 +1,21 @@
+{
+  "base": "ffd0c4153bae5826cfa9067ab08852218ef39b3d",
+  "branch": "fix/on-busy-github-runners-the-timeout-can-s",
+  "done_when": "The release replay passes on a busy GitHub runner with a four-minute timeout for this call alone and still requires Forge to exit successfully and select between 1 and 70 test files.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "tests/test_pytest_picker_replays_release_changes.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T06:41:54.512879+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "On busy GitHub runners, the timeout can stop Forge before the test can count the selected files."
+}
