@@ -36,7 +36,7 @@ If today's tests pass when the code fails, the finding keeps its score.
 Only the owner can accept a `Must: <kind>: <gap>` finding listed in `always_block`.
 It blocks at any score, even in rare cases and light reviews.
 
-If Forge starts your build on a Linux machine, run `forge test` and commit your proof in the
+If Forge starts your build on a Linux machine, follow this round's test instructions and commit your proof in the
 supplied checkout there. Forge returns those commits and proof to the laptop.
 
 $story_files
@@ -232,9 +232,39 @@ Report both results without guessing the cause.
 
 Name runtime tests for their Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
-In local-test repos, see each test fail before the fix and pass after. Leave CI-test repos' tests to
-pull request CI. Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
+In local-test repos, see each test fail before the fix and pass after.
+Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
 Use the test-audit skill whenever you write or change a test. Before you stop, $test_step
+<!-- if test-ci -->
+commit your work first, then run `forge test --round $base` in the foreground
+from a clean checkout. $resolution
+Wait for it to finish. Fix and commit any failures, then rerun against the same base
+before handing back this round. Each run has 120 seconds after admission.
+Leave tests that time out or cannot be selected safely to pull request CI.
+`forge test --change` runs separate lint and type checks on this machine.
+Checks that share a script with tests run in CI.
+<!-- end -->
+<!-- if test-resolution -->
+Replace `<resolution-commit>` with the first merge on the first-parent history after $base
+with $incoming as its other parent. Find it with
+`git log --first-parent --merges --reverse --format="%H %P" $base..HEAD`.
+Use that merge commit as the base for every run.
+<!-- end -->
+<!-- if test-local -->
+commit your work on this branch first, then run the change's related tests through
+`forge test` in the foreground once, at the end of your turn. Wait for it to finish;
+rerun only what failed. Run tests only through `forge test`: it runs forge.toml's `fast_test`,
+or `test` when none is set, in the machine's one test lane with `{base}` as the
+merge base with `origin/<default branch>`, on at most two test processes; a picker
+run of five or fewer related test files skips the lane's wait unless the test
+command or pytest config has a doctest option. It always runs, including uncommitted
+changes. Then commit any fixes. The nightly full run covers the rest.
+<!-- end -->
+<!-- if test-sample -->
+commit your work on this branch first, then walk each demo step in a browser and
+record its result in the `Proof list:`;
+do not add or run automated tests or CI while `sample_data = true`.
+<!-- end -->
 JS and TS test-only changes use one CI group when `fast_test` uses `{base}` with Vitest
 `--changed` or Playwright `--only-changed`. Forge reads paths and settings, skips its records
 and loads no tests. No change command or a name filter (`--testNamePattern`, `--grep`, `-t`,
@@ -260,7 +290,7 @@ New repos get the review at setup. Upgrade and sync give existing repos the guid
 their settings until the fix.
 
 In pytest repos, set `fast_test` to `forge test --pytest <base>`. It runs the repo's test
-command without a project install of Forge. Workers run bare `forge test`.
+command without a project install of Forge. Local-test workers run bare `forge test`.
 <!-- if browser -->
 On Windows, a builder's own bare run skips separate Playwright or Cypress steps, directly or
 through one package script. A step that reaches the browser runner through another file still runs.
@@ -574,7 +604,7 @@ beside the app's browser tests. Add one `checkScreen(page, { name, path })` call
 includes it. Set `phone: true` when the brief's `## Answers` has `Phone view: desktop and phone`
 (or `yes`). For any other answer, leave it out. The light and dark checks fail on overflow, cut
 text, low contrast or a wrong address. To waive one kind, add `waive: { '<kind>': '<the reason>' }`.
-Use only test data in screenshots. In CI-test repos, leave required tests to pull request CI.
+Use only test data in screenshots. In CI-test repos, leave tests outside the round check to pull request CI.
 Review can use screenshots from that run for the reviewed commit. In local-test repos with browser
 tests, run them after your last commit for the review screenshots.
 On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
