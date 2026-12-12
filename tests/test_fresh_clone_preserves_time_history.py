@@ -64,8 +64,12 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(
     else:
         # Older published records can carry history without the optional start marker.
         time_record["state"].pop("accounting_since", None)
-        replacement = "<!-- forge:time-record " + json.dumps(time_record, separators=(",", ":")) + " -->"
-        published = published[:record_block.start()] + replacement + published[record_block.end():]
+    # A recorded default-branch hold can be present both in git and in the pull request.
+    hold = {"step": "default branch hold", "repair": "fix-red-main",
+            "at": time_record["state"]["steps"][0]["at"]}
+    time_record["state"]["steps"].append(hold)
+    replacement = "<!-- forge:time-record " + json.dumps(time_record, separators=(",", ":")) + " -->"
+    published = published[:record_block.start()] + replacement + published[record_block.end():]
     before = "## How it went\n\nThe owner checked the basket with Ana.\n\n"
     after = "\n\n## Owner notes\n\nCheck again next Tuesday.\n"
     published = before + published + after
@@ -79,17 +83,19 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(
                  f"origin/fix/{item}")
     assert not (clone / ".git/forge/events.jsonl").exists()
     assert not (clone / ".git/forge/timings.jsonl").exists()
+    state_path = resumed / ".factory" / "fixes" / f"{item}.json"
+    state = json.loads(state_path.read_text("utf-8"))
+    state["steps"].append(hold)
     if not checkpoint:
-        state_path = resumed / ".factory" / "fixes" / f"{item}.json"
-        state = json.loads(state_path.read_text("utf-8"))
         state.pop("accounting_since", None)
-        state_path.write_text(json.dumps(state), "utf-8")
+    state_path.write_text(json.dumps(state), "utf-8")
     env.open_pr(published)
     board = env.repo.forge("board", "--json")
     assert board.returncode == 0, board.stderr
     items = json.loads(board.stdout)["items"]
     row = next(current for current in items if current["id"] == item)
     accounting = row["item_time"]
+    assert accounting["total_seconds"] is not None and accounting["seconds"] is not None
     assert accounting["total_seconds"] == sum(accounting["seconds"].values())
     reviewed = len(env.review_calls())
     continued = env.close(item)
@@ -116,6 +122,9 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(
             assert earlier_round in committed
             assert before in committed and after.strip() in committed
         assert refreshed.startswith(before) and refreshed.endswith(after)
+        saved = re.search(r"<!-- forge:time-record (\{.*?\}) -->", refreshed, re.S)
+        steps = json.loads(saved[1])["state"]["steps"]
+        assert [s for s in steps if s["step"] == "default branch hold"] == [hold]
         managed = refreshed.split("<!-- forge:begin -->", 1)[1].split("<!-- forge:end -->", 1)[0]
         # Count the rendered history, excluding the shared machine record carried beside it.
         managed = re.sub(r"<!--.*?-->", "", managed, flags=re.S)
@@ -124,11 +133,7 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(
         assert managed.count("## How it went") == 1
         assert managed.count("Human touches: 1\n") == 1
         assert "Keep the basket label clear" in managed
-        if checkpoint:
-            # Shared intervals retain earlier work; later CI and idle time update the single total.
-            for category in ("building", "own tests", "reviewing", "fixing findings"):
-                fragment = re.search(rf"(?:^|; )({category}: [^;]+)", earlier_times)[1]
-                assert fragment in managed
-        else:
-            # The older markerless record keeps the published duration summary.
-            assert earlier_times in managed
+        # Both structured records retain earlier work. Closing again can update CI time.
+        for category in ("building", "own tests", "reviewing", "fixing findings"):
+            fragment = re.search(rf"(?:^|; )({category}: [^;]+)", earlier_times)[1]
+            assert fragment in managed

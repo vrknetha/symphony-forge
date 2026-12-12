@@ -1,4 +1,5 @@
 """Account for elapsed seconds using positioned observations."""
+import json
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -77,6 +78,66 @@ def live_lanes(top: Path) -> dict[str, Row]:
     return repo.command_fact("item time lanes", top, read)
 
 
+def _same_process(recorded: Row | None, process: Row | None) -> bool:
+    return bool(recorded and process and recorded.get("pid") and recorded["pid"] == process.get("pid")
+                and recorded.get("started") == process.get("started"))
+
+
+def _test_lane_alive(lane_id: str, run_id: str, item: str, events: list[Row], lanes: dict[str, Row]) -> bool:
+    lane = lanes.get(lane_id, {})
+    return bool(lane.get("started_at") and lane.get("item") == item and lane.get("kind") == "test"
+                and not any(e.get("lane_id") == lane_id and (e.get("event") == "lane left"
+                            or e.get("event") == "test attempt end" and e.get("run_id") == run_id)
+                            for e in events))
+
+
+def live_step(item: str, run: Row, events: list[Row], lanes: dict[str, Row]) -> bool:
+    kind, run_id, process = run.get("kind"), run.get("id"), run.get("process")
+    if kind == "test":
+        attempts = [e.get("lane_id") for e in events if e.get("event") == "lane started"
+                    and e.get("run_id") == run_id and e.get("lane_id")]
+        if not attempts:
+            # Before attempt IDs were recorded, the run named Forge's PID and the lane named its child.
+            attempts = [lane_id for lane_id, lane in lanes.items()
+                        if lane_id == run.get("lane_id") or (
+                            _same_process(process, lane.get("forge")) and (not lane.get("output_path")
+                            or Path(lane["output_path"]).name == f"test-{run_id}.log"))]
+        return any(_test_lane_alive(lane_id, run_id, item, events, lanes) for lane_id in attempts)
+    if run.get("requested"):
+        # A session can outlive its read. Require the matching handout's live machine place.
+        return any(lane.get("item") == item and lane.get("kind") == kind and lane.get("started_at")
+                   and lane.get("round") == run.get("round") and _same_process(process, lane.get("agent"))
+                   for lane in lanes.values())
+    return bool(process and process_control._alive(process) is True)
+
+
+def dependency_phase(item: str, readiness: dict[str, Row]) -> str | None:
+    story, _, part = item.partition("/")
+    ready = readiness.get(story, {})
+    if ready.get("parts", {}).get(part) == "Waiting":
+        return "pre_start"
+    if ready.get("stacked", {}).get(part, "").startswith("Waiting for "):
+        return "stacked_merge"
+    return None
+
+
+def merge_steps(local: Row, published: Row) -> list[Row]:
+    steps = [*local.get("steps", []), *published.get("steps", [])]
+    starts = [step for step in steps if step.get("step") == "start" and when(step.get("at"))]
+    distinct = {json.dumps(step, sort_keys=True): step for step in steps if step.get("step") != "start"}
+    return ([min(starts, key=lambda step: when(step["at"]))] if starts else []) + list(distinct.values())
+
+
+def validate_record(data: Row) -> None:
+    folded = (data.get("summary") or {}).get("accounting_folded")
+    if folded is not None and (not isinstance(folded, dict) or any(
+            type(seconds) is not int or seconds < 0 for seconds in folded.values())):
+        raise ValueError("Invalid folded item time")
+    if any(e.get("event") == "run start" and e.get("process") is not None
+           and not isinstance(e["process"], dict) for e in data.get("events", [])):
+        raise ValueError("Invalid run process")
+
+
 def finished_event(events: list[Row]) -> str | None:
     return next((event["at"] for event in reversed(events)
                  if event.get("event") == "item finished" and when(event.get("at"))), None)
@@ -84,7 +145,7 @@ def finished_event(events: list[Row]) -> str | None:
 
 def account(top: Path, key: str, state: Row, events: list[Row], timings: list[Row], *,
             now: datetime | None, ended_at: Any, summary: Row | None = None,
-            dependency_blocked: bool = False) -> Row:
+            dependency_phase: str | None = None) -> Row:
     since = when(state.get("accounting_since"))
     finished = state.get("status") in ("merged", "done")
     end = now if not finished else when(ended_at or state.get("finished") or finished_event(events))
@@ -131,16 +192,7 @@ def account(top: Path, key: str, state: Row, events: list[Row], timings: list[Ro
                 kind == "test" and any(e.get("run_id") == identity for e in tests)):
             continue
         stop = run_ends.get(identity)
-        live = False
-        if key and not stop and not finished:
-            if kind in ("test", "read") or run.get("requested"):
-                live = any(lane.get("kind") == kind and lane.get("item") == key and lane.get("started_at")
-                           and (lane_id == run.get("lane_id") or run.get("process") and
-                                lane.get("agent") == run["process"] or kind != "test" and
-                                lane.get("round") == run.get("round"))
-                           for lane_id, lane in lanes.items())
-            if kind != "test" and not live and not run.get("requested") and run.get("process"):
-                live = process_control._alive(run["process"]) is True
+        live = bool(key) and not stop and not finished and live_step(key, run, events, lanes)
         known = stop and stop.get("end_known", True)
         boundary = when(stop.get("at")) if known else end if live else progress.get(identity)
         if kind != "ci" or not first_check or boundary and boundary <= first_check:
@@ -161,7 +213,7 @@ def account(top: Path, key: str, state: Row, events: list[Row], timings: list[Ro
     for event in tests:
         lane_id, run_id = event.get("lane_id"), event.get("run_id")
         stop = stopped.get((lane_id, run_id)) or left.get(lane_id)
-        live = not stop and bool(lanes.get(lane_id, {}).get("started_at"))
+        live = not stop and _test_lane_alive(lane_id, run_id, key, events, lanes)
         add(when(event.get("at")), when(stop.get("at")) if stop else end if live else progress.get(run_id),
             "own_tests", interrupted=not (stop or live))
     timing_kinds = {"worker round": "worker", "test run": "test", "review": "review", "CI wait": "ci"}
@@ -222,7 +274,8 @@ def account(top: Path, key: str, state: Row, events: list[Row], timings: list[Ro
     for e in by_type.get("dependency wait start", []):
         stop = deps.get(e.get("wait_id"))
         a = when(e.get("at"))
-        b = when(stop.get("at")) if stop else end if dependency_blocked and not finished else None
+        active = not finished and dependency_phase and e.get("phase") == dependency_phase
+        b = when(stop.get("at")) if stop else end if active else None
         if a and b and a <= b:
             starts.append(a)
             add(a, b, "waiting_for_dependency")

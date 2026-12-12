@@ -789,7 +789,8 @@ def view_body(body: str) -> dict[str, Any]:
 def _validation_cache(top: Path | None = None) -> dict[str, Any]:
     def read():
         try:
-            code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+            source = Path(__file__)
+            code = hashlib.sha256(source.read_bytes() + source.with_name("item_time.py").read_bytes()).hexdigest()
             path = repo.forge_dir(top) / "body-validation-cache.json"
         except OSError:
             return {"path": None, "bodies": {}, "dirty": False}
@@ -851,9 +852,10 @@ def _from_body(body: str) -> dict[str, Any]:
         digest = hashlib.sha256(match[1].encode("utf-8")).hexdigest()
         if digest not in cache["bodies"]:
             from forge import item_time
+            item_time.validate_record(data)
             validated = _board_rounds(merged({}, data))
             item_time.account(Path("."), "", validated["state"], validated["events"], validated["timings"],
-                              now=None, ended_at=validated["ended_at"], summary=validated.get("summary"))
+                              now=when(repo.now()), ended_at=validated["ended_at"], summary=validated.get("summary"))
         "".join((data.get("summary") or {}).get(field) or "" for field in ("started_by", "approved_by"))
         (data.get("ready") or {}).get("commit")
         "".join([data.get("legacy_text") or ""])
@@ -1008,12 +1010,12 @@ def _summarised(data: dict[str, Any], summary: dict[str, Any] | None, rows: dict
 def combined(top: Path, key: str, state: dict[str, Any], published: str, *,
              events: list[dict[str, Any]] | None = None, timings: list[dict[str, Any]] | None = None,
              ended_at: str | None = None, snapshot: datetime | None = None,
-             dependency_blocked: bool = False) -> dict[str, Any]:
+             dependency_phase: str | None = None) -> dict[str, Any]:
     from forge import item_time
     data = _combined(top, key, state, published, events=events, timings=timings, ended_at=ended_at)
     return {**_board_rounds(data), **item_time.account(top, key, data["state"], data["events"], data["timings"],
             now=snapshot or when(repo.now()), ended_at=data["ended_at"], summary=data.get("summary"),
-            dependency_blocked=dependency_blocked)}
+            dependency_phase=dependency_phase)}
 
 
 def _combined(top: Path, key: str, state: dict[str, Any], published: str, *,
@@ -1046,6 +1048,7 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
     """Union observations, then derive once so overlapping snapshots never add time."""
     if not published:
         return {**local, "source": "local"}
+    from forge import item_time
     # A reconstructed review and its original local observation are the same review.
     # Accepting findings can commit a clean snapshot of the same blocked review.
     events = [*local.get("events", []), *published.get("events", [])]
@@ -1085,13 +1088,9 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
         saved = earlier.get("touch_merge")
         if saved == "automated" or (isinstance(saved, str) and saved in state["touch_ids"]):
             state["touch_merge"] = saved
-    starts = [step for data in (local, published) for step in data.get("state", {}).get("steps", [])
-              if step.get("step") == "start" and when(step.get("at"))]
-    if starts:
-        state = {**state, "steps": [min(starts, key=lambda step: step["at"]), *(
-            s for data in (local, published) for s in data.get("state", {}).get("steps", []) if s.get("step") != "start")]}
+    state["steps"] = item_time.merge_steps(latest, earlier)
     if summary:
-        recovered = min((when(step["at"]) for step in starts), default=None)
+        recovered = next((when(step["at"]) for step in state["steps"] if step.get("step") == "start"), None)
         previous = until - timedelta(seconds=summary["total_seconds"]) if summary["total_seconds"] is not None else None
         if recovered and previous and recovered < previous:
             summary = copy.deepcopy(summary)

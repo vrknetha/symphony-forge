@@ -424,14 +424,26 @@ def test_10_adopted_item_time_before_its_first_new_log_is_not_invented_as_idle(e
         {"id": "build", "item": item, "round": 1, "event": "run start", "kind": "worker", "at": at(30)},
         {"id": "end", "item": item, "round": 1, "event": "run end", "kind": "worker",
          "run_id": "build", "at": at(40), "outcome": "completed"},
+        {"id": "resume", "item": item, "round": 1, "event": "run start", "kind": "worker", "at": at(50)},
+        {"id": "resume-end", "item": item, "round": 1, "event": "run end", "kind": "worker",
+         "run_id": "resume", "at": at(55), "outcome": "completed"},
     ]
     (top / "events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events), "utf-8")
     current = row(env.repo, item)
     assert current["total_seconds"] >= 60
-    assert current["time_breakdown"]["building"] == 10
-    # Gaps on either side of a recorded run stay unmeasured.
+    assert current["time_breakdown"]["building"] == 15
+    # The ten seconds between these older runs have no recorded cause.
     assert current["time_breakdown"]["nothing_running"] is None
-    assert current["unknown_seconds"] == pytest.approx(current["total_seconds"] - 10, abs=1)
+    assert current["unknown_seconds"] == pytest.approx(current["total_seconds"] - 15, abs=1)
+    accounting = current["item_time"]
+    assert accounting["total_seconds"] >= 60
+    assert accounting["seconds"] == {
+        "own_tests": 0, "waiting_in_line": 0, "waiting_for_ci": 0, "reviewing": 0,
+        "cold_read": 0, "building": 15, "waiting_for_answer": 0, "waiting_for_approval": 0,
+        "waiting_for_merge": 0, "waiting_for_default_branch": 0,
+        "waiting_for_dependency": 0, "between_steps": 0,
+        "unmeasured": accounting["total_seconds"] - 15,
+    }
 
 
 @pytest.mark.parametrize("step,outcome,category", [
@@ -508,7 +520,8 @@ def test_29_board_item_time_counts_overlaps_once_and_keeps_finished_totals_stabl
         "waiting_for_merge": 0, "waiting_for_default_branch": 0, "waiting_for_dependency": 0,
         "between_steps": 5, "unmeasured": 0,
     }
-    staggered = {**expected, "own_tests": 10, "building": 10, "between_steps": 0, "unmeasured": 10}
+    staggered = {**expected, "own_tests": 10, "reviewing": 0, "building": 10,
+                 "between_steps": 0, "unmeasured": 10}
     assert row(env.repo, part)["item_time"] == {"total_seconds": 30, "seconds": expected}
     assert row(env.repo, second_part)["item_time"] == {"total_seconds": 30, "seconds": staggered}
     assert row(env.repo, fix)["item_time"] == {"total_seconds": 30, "seconds": expected}

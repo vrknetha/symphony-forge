@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, approval, board_facts, board_graph, codex, machine, native, plan_scope, repo, review_skip, story, task
+from forge import __version__, approval, board_facts, board_graph, codex, item_time, machine, native, plan_scope, repo, review_skip, story, task
 
 COMMANDS = [{
     "words": "board", "run": "board", "changes_state": False,
@@ -186,9 +186,10 @@ def active_runs(top: Path, item: str, activity: list[Item] | None = None,
                 and event["round"] != round_number):
             continue
         kind = event.get("kind")
-        if kind in ("work", "worker") or kind == "read" and event.get("family") == "codex":
-            if not native.worker_alive(top, item, kind, event.get("round")):
-                continue
+        if kind in ("work", "worker") and not native.worker_alive(top, item, kind, event.get("round")):
+            continue
+        if kind in ("test", "read") and not item_time.live_step(item, event, activity, item_time.live_lanes(top)):
+            continue
         runs.append(event)
     return runs
 
@@ -199,9 +200,9 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
-    from forge import backfill, intake, item_time, known_issues, nextstep, releases, time_records, workqueue
+    from forge import backfill, intake, known_issues, nextstep, releases, time_records, workqueue
     snapshot = _when(repo.now())
-    item_time.live_lanes(top)
+    lanes = item_time.live_lanes(top)
     repo.forge_dir(top)
     repo.default_branch(top)
     trees = story.worktrees(top)
@@ -360,7 +361,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             [(rel, part) for rel, (part, _) in best.items() if own in rel],
             [(name, e) for name, e in by_item.items() if own in str(name)],
             [(name, t) for name, t in timings_by_item.items() if own in str(name)],
-            [f for f in files if own in f[0]]], sort_keys=True, default=str)  # hashed below, kept small to save
+            [f for f in files if own in f[0]], [lane for lane in lanes.values() if own in str(lane.get("item"))]], sort_keys=True, default=str)
         kept, inputs = cache["rows"].get(item), repo.blob_hash(inputs)
         if kept and kept[0] == inputs:
             made, ready, waits, owner = copy.deepcopy(kept[1])
@@ -368,7 +369,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 owners.setdefault(own, owner)
             if facts := made.get("accounting_facts"):
                 made.update(item_time.account(top, item, *facts[:3], now=snapshot, ended_at=None,
-                                              summary=facts[3], dependency_blocked=facts[4]))
+                                              summary=facts[3], dependency_phase=item_time.dependency_phase(item, readiness)))
             if made["idle_since"] and (now := _when(repo.now())) and _when(made["idle_since"]):
                 made["idle_seconds"] = max(0, (now - _when(made["idle_since"])).total_seconds())
                 made["stalled"] = made["idle_seconds"] > 86400
@@ -439,9 +440,10 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         findings = [{"title": f.get("title") or "Untitled finding", "priority": f.get("priority")} for n, f in
                     enumerate(review.get("findings", []), 1)
                     if isinstance(f, dict) and n not in dismissed]
-        worker = None
-        if not finished and native.lock_alive(codex._item_file(
-                top, item, ".lock", "Grill" if kind == "story" else "Build")) is not False:
+        worker, activity = None, by_item.get(item, [])
+        if (not finished and not (kind == "story" and any(e.get("kind") == "read" for e in activity))
+                and native.lock_alive(codex._item_file(
+                    top, item, ".lock", "Grill" if kind == "story" else "Build")) is not False):
             family = state.get("worker")
             role = "grill" if kind == "story" else "build" if kind == "task" else "lite"
             if family == "codex" and kind != "story":
@@ -471,7 +473,6 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 model = None
             worker = {"kind": "read" if kind == "story" else "build", "model": model,
                       "started_at": None}
-        activity = by_item.get(item, [])
         active = [] if finished else active_runs(top, item, activity, state.get("round") if kind != "story" else None)
         agents = [e for e in active if e.get("kind") in ("work", "worker", "read", "review")
                   and (kind == "story" or "round" not in state or e.get("round") == state["round"])]
@@ -621,10 +622,9 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         approver = board_facts.person(recorded_people, field="approved_by", names=names)
         if not approver["name"] and read_key:
             approver = board_facts.person(approval.author(top, read_key), names=names)
-        blocked = readiness.get(read_key, {}).get("parts", {}).get(item.split("/")[-1]) == "Waiting"
         data = time_records.combined(top, item, state, (pr or {}).get("body") or "",
             events=activity, timings=item_timings, ended_at=finished_at if finished else None, snapshot=snapshot,
-            dependency_blocked=blocked)
+            dependency_phase=item_time.dependency_phase(item, readiness))
         return {"id": item, "kind": kind, "title": title, "stage": stage, "status": status,
                 "started_by": starter["name"], "started_by_login": starter["login"],
                 "approved_by": approver["name"], "approved_by_login": approver["login"],
@@ -653,7 +653,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                              "dismissed": len(dismissed & set(range(1, len(review.get("findings", [])) + 1)))}, "round": round_number,
                 "merged_by": board_facts.person(people_pr["mergedBy"], names=names) if people_pr.get("mergedBy") else None,
                 "merged_at": finished_at if finished else None,
-                "accounting_facts": [data[k] for k in ("state", "events", "timings")] + [data.get("summary"), blocked]
+                "accounting_facts": [data[k] for k in ("state", "events", "timings")] + [data.get("summary")]
                                     if cache is not None and not finished else None,
                 **{k: v for k, v in data.items() if k in ("item_time", "accounted", "accounting_start") or
                    ((kind != "story" or data["source"] != "local")
@@ -662,7 +662,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 "children": []}
 
     items, children = {}, {}
-    for rel, (state, where) in best.items():
+    for rel, (state, where) in sorted(best.items(), key=lambda pair: bool(STATE.fullmatch(pair[0])["task"])):
         if rel in history["expired"]:
             continue
         match = STATE.fullmatch(rel)
