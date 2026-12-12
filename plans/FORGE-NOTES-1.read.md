@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-12T07:53:28.551550+00:00
-seconds: 30.947
-read_hash: 46bad3505b67ac8db0e27ae6bd6692f95e33dd96
-round: 2
+read_at: 2026-12-12T08:12:16.931061+00:00
+seconds: 38.762
+read_hash: e8e0fad0767fc5cf4a23be93591693e8d5018661
+round: 3
 passed: yes
-doc_seen: 46bad3505b67ac8db0e27ae6bd6692f95e33dd96
+doc_seen: e8e0fad0767fc5cf4a23be93591693e8d5018661
 spec_seen: b7f95a05820820cc96737975d43e42f04fafd376
-notes_seen: e53960b83d6b7a7fa4553cc985aaa189856d11b1
+notes_seen: 3e16d0008781eef740059a777258604ae3f9d6f4
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -94,3 +94,10 @@ Only a genuine trade-off goes to the human, as a question with options.
   Raise: Gate
   `CHANNEL` (`plans/FORGE-NOTES-1.md:55`) enables live mid-turn note delivery for running Codex builds via `forge work <item> --note`, while the matching update to `src/forge/templates/brief.md` (telling builders a note can arrive mid-turn inside Scope) sits in `CMD` (`plans/FORGE-NOTES-1.md:56`). `AGENTS.md` marks it P1 when changed commands or steps for coordinators or builders lack a matching update in `src/forge/templates/skill.md` or `src/forge/templates/brief.md`, so moving the `brief.md` edit into `CHANNEL` avoids a review stop on `CHANNEL`'s pull request.
   Gain 3, Work 1, Harm 1
+
+## Round 3
+
+9. Advisory: `CMD`'s `Tests` cell omits `test_4_new_and_existing_repos_get_forge_note` for Done-when 4
+  Raise: Plan gap
+  `CMD` covers Done-when items `1, 3, 4` and Builder details 4 (`plans/FORGE-NOTES-1.md:52`) specifies `test_4_new_and_existing_repos_get_forge_note`, but `CMD`'s `Tests` column (`plans/FORGE-NOTES-1.md:61`) lists only `test_1_a_note_reaches_a_running_codex_turn` and `test_3_forge_note_refuses_with_the_next_step`, dropping `test_4_new_and_existing_repos_get_forge_note` when Done-when 5 was renumbered to 4.
+  Gain 2, Work 1, Harm 1
