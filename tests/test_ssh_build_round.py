@@ -45,7 +45,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _task(repo, monkeypatch, sdk_data, tools="both", codex_fast=None, distinct_models=False,
-          user_facing=True):
+          user_facing=True, test_place="local"):
     _codex_repo(repo, monkeypatch, sdk_data, client=True, start_task=False)
     settings = (repo.path / "forge.toml").read_text(encoding="utf-8")
     head, models, tail = settings.partition("\n[models.")
@@ -56,7 +56,7 @@ def _task(repo, monkeypatch, sdk_data, tools="both", codex_fast=None, distinct_m
         assert old in tail
         tail = tail.replace(old, '[models.fix]\nmodel = "gpt-6-luna"\neffort = "low"', 1)
     repo.write("forge.toml", head + f'\nboxes = "ssh"\ntools = "{tools}"\n' + fast +
-               'test_place = "local"\ntest = "python3 remote_test.py"\n\n[models.' + tail)
+               f'test_place = "{test_place}"\ntest = "python3 remote_test.py"\n\n[models.' + tail)
     for path in (".codex/config.toml", ".codex/hooks.json"):
         repo.write(path, (ROOT / path).read_text(encoding="utf-8"))
     repo.write("remote_test.py", "import json, os\nfrom pathlib import Path\n"
