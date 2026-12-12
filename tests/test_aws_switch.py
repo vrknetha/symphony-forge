@@ -90,6 +90,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
         for words in ('runners = "aws"', "aws_account", 'test_runner = "forge-aws"', "forge lanes --runners setup",
                       "forge lanes --runners status", "forge lanes --runners off", "aws_runners"):
             assert words in guide, (rel, words)
+        assert "symphony_forge_aws/templates/aws/forge-setup-policy.json" in guide
     # Help and the command reference name the new command, not the retired flag.
     help_text = repo.forge("lanes", "--help", cwd=client).stdout
     assert "--runners" in help_text and "--aws" not in help_text
