@@ -8,6 +8,13 @@
   ],
   "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
   "branch": "fix/the-machine-check-uses-only-the-free-and",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26ada-4956-7493-afdc-62895b6ffba6",
+    "head": null,
+    "start": "1fe489779f13c941d92b03da94d946ab50172a16"
+  },
   "done_when": "On macOS, Linux, and Windows, Forge starts work when available memory including reclaimable cache clears the existing floor and still waits when it falls below that floor (including speculative and purgeable cache on macOS, MemAvailable with reclaimable fallback and cgroup limits on Linux, and available physical memory on Windows). New clients get the corrected check at setup or adoption, and existing clients get it automatically on upgrade.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
