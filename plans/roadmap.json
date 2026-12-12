@@ -1113,6 +1113,11 @@
       "key": "FORGE-AGY-APPROVAL",
       "title": "Approve story plans in Antigravity chat",
       "order": 141
+    },
+    {
+      "key": "FORGE-LEANINSTR-1",
+      "title": "Give Forge agents leaner instructions",
+      "order": 141
     }
   ],
   "epics": [
