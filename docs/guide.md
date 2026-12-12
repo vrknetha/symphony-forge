@@ -951,7 +951,14 @@ Skip the day when nothing merged since the last release or the cut commit has no
 
 1. In a fix, set `__version__` in `src/forge/__init__.py` to the new version (without the `v`)
    and add `src/forge/release-notes/v<version>.md` for everything merged since the previous
-   release. Before each cut, run `uv run --frozen --python 3.11 python scripts/refresh_readme_results.py`
+   release. Run these commands from the Forge checkout.
+
+   ```sh
+   uv run --frozen --python 3.11 python scripts/refresh-release-pins.py
+   uv run --frozen forge sync
+   ```
+
+   Before each cut, run `uv run --frozen --python 3.11 python scripts/refresh_readme_results.py`
    from the Forge checkout. The script uses the signed-in GitHub CLI to refresh the README for
    the last nine complete UTC days. Review the results and include the README in the release fix.
    Merge it last: the cut commit is this fix's merge commit. A fix that must join the

@@ -36,6 +36,11 @@ CODEX_SDK = Path("forge/codex-sdk") / f"openai-codex-{CODEX_PIN}"
 CLAUDE_SDK = Path("forge/claude-sdk") / f"claude-agent-sdk-{CLAUDE_PIN}"
 
 
+def source_version() -> str:
+    source = (ROOT / "src/forge/__init__.py").read_text(encoding="utf-8")
+    return re.search(r'^__version__\s*=\s*"([^"]+)"', source, re.MULTILINE).group(1)
+
+
 _prepared_tools: dict[str, str] = {}
 _case_needs_process_scan: bool | None = None
 
