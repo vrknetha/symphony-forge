@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STARTERS = (ROOT / "src/forge/templates/starter", ROOT / "src/forge/templates/starter-python")
 SETUP = "python3 scripts/prepare_test_tools.py"
 READY = "ready.json"
+CLAUDE_SDK_MODULE = "adapters/claude_sdk"
 
 
 def sdk_pin(module):
@@ -65,7 +66,7 @@ def fingerprint():
                         "pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc", "apps/api/uv.lock",
                         "apps/api/pyproject.toml"):
             paths.extend(starter.glob(pattern))
-    pins = [sys.platform, platform.machine(), sdk_pin("codex"), sdk_pin("claude_sdk"),
+    pins = [sys.platform, platform.machine(), sdk_pin("codex"), sdk_pin(CLAUDE_SDK_MODULE),
             *(package for package, _ in npm_exec_packages())]
     key = hashlib.sha256(json.dumps([pins, python_test_pins()]).encode())
     for file in sorted(set(paths)):
@@ -195,7 +196,7 @@ def prepare(directory):
         run("uv", "pip", "install", "--python", python, "--no-deps", f"openai-codex=={sdk_pin('codex')}")
         needs = codex_dependencies(python)
         run("uv", "pip", "install", "--python", python, *needs)
-        run("uv", "pip", "install", "--python", python, f"claude-agent-sdk=={sdk_pin('claude_sdk')}")
+        run("uv", "pip", "install", "--python", python, f"claude-agent-sdk=={sdk_pin(CLAUDE_SDK_MODULE)}")
         for starter in STARTERS:
             copy = scratch / starter.name
             shutil.copytree(starter, copy, ignore=shutil.ignore_patterns("node_modules", ".venv"))
