@@ -99,6 +99,8 @@ def test_3_reviews_hold_agent_work_that_breaks_a_must_rule(env, tmp_path, monkey
     assert title in output
     assert "Gain 4, Work 2, Harm 1 (floor: agents)" in output
     prompt = " ".join(env.prompt().split())
-    assert "Check only these three things:" in prompt
+    # A light review includes configured checks but still excludes the full agent audit.
+    assert "Review this unsigned working prototype" in prompt
+    assert "Demo breakage" in prompt
     assert "agents skill" not in prompt
     assert "Agents advice:" not in prompt

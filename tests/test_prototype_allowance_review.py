@@ -59,7 +59,7 @@ def test_1_prototype_allowance_covers_size_and_interfaces_without_diff_check(env
     assert "Recorded allowance: Prototype before sign-off" in prompt
     assert ('Forge records the "Prototype before sign-off" allowance. It covers any size and '
             'interface changes. Do not check this allowance against the diff.') in prompt
-    # Requested prototype rounds now use only the three demo-risk checks. Full reviews
-    # retain allowance vetting; this built-in prototype allowance needs none.
-    assert "Check only these three things:" in prompt
+    # Additional checks can apply without expanding the demo into a full production review.
+    assert "Do not audit production completeness" in prompt
+    assert all(risk in prompt for risk in ("Demo breakage", "Security:", "Data loss:"))
     assert "For other agent-recorded allowances" not in prompt
