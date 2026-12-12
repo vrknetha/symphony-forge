@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-DB-BOUNDARIES-1-RAW",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T10:41:22.557697+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T10:42:12.461934+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "29b97067495283f6e0a36cc381cb5484c4ff5f15",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
