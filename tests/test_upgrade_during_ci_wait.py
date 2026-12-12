@@ -37,7 +37,8 @@ def test_1_upgrade_allows_ci_wait_and_keeps_review_protected(up, tmp_path, monke
     processes = [closing]
     # Model the real installer's environment-in-use refusal on every platform.
     installer = UV.format(python=sys.executable, mark=MARK,
-                          root=str(conftest.ROOT), idle_machine=conftest.IDLE_MACHINE)
+                          root=str(conftest.ROOT), idle_machine=conftest.IDLE_MACHINE,
+                          real_uv=conftest.REAL_UV)
     installer = installer.replace('    put(here.parent / "uvbin" / "forge",',
         f'    pid = {closing.pid}\n'
         '    if os.name == "nt":  # os.kill(pid, 0) sends Ctrl+C there; it is no check\n'

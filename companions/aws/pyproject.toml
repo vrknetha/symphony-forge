@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "symphony-forge-aws"
+dynamic = ["version"]
+description = "AWS runner setup for Symphony Forge."
+requires-python = ">=3.11"
+
+[project.entry-points."symphony_forge.companions"]
+aws = "symphony_forge_aws.aws"
+
+[tool.hatch.version]
+path = "../../src/forge/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+only-include = []
+
+[tool.hatch.build.targets.wheel.force-include]
+"../../src/forge/aws.py" = "symphony_forge_aws/aws.py"
+"../../src/forge/aws_install.py" = "symphony_forge_aws/aws_install.py"
+"../../src/forge/templates/aws" = "symphony_forge_aws/templates/aws"
+"../../LICENSE" = "symphony_forge_aws/LICENSE"
