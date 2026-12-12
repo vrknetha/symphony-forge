@@ -182,6 +182,43 @@ def _require_reviewer(family: str, tools: str, codex_bin: str, selected: bool) -
     return family
 
 
+def plan_reader(top: Path, target: str, cfg: dict[str, Any], here: str, recorded: str,
+                paths: tuple[str, ...], retry: str, conflict: bool) -> tuple[str, bool, dict[str, Any] | None]:
+    from forge import agent_tools, antigravity, box_rounds, init
+
+    if not conflict:
+        remote = box_rounds.read_candidate(top, target, cfg, here, recorded, paths, retry)
+        reader, gone = (remote["tool"], False) if remote else read_family(cfg, here, recorded)
+        return reader, gone, remote
+
+    problems = []
+    for family in dict.fromkeys((cfg.get("review_backup"), *repo.FAMILIES)):
+        if not family or family == here or cfg["tools"] not in ("both", family):
+            continue
+        remote = box_rounds.read_candidate(top, target, {**cfg, "reviews": family}, here, recorded, paths, retry)
+        if remote:
+            return family, False, remote
+        name = FAMILY_NAMES[family]
+        if problem := agent_tools.tool(family).health():
+            problems.append(problem)
+            continue
+        if family == "antigravity":
+            signed_in, _ = antigravity.signed_in(top)
+        else:
+            executable = os.environ.get(f"{family.upper()}_BIN") or family
+            if not shutil.which(executable):
+                problems.append(f"{name} is not installed.")
+                continue
+            signed_in = init.signed_in(family, top, executable=executable)
+        if signed_in:
+            return family, False, None
+        problems.append(f"{name} is signed out." if signed_in is False else
+                        f"Forge could not check the sign-in for {name}.")
+    detail = " ".join(problems) or f'tools = "{cfg["tools"]}" excludes every other reader.'
+    repo.refuse((f"{FAMILY_NAMES[here]} wrote this plan. No independent reader is available. {detail}",
+                 "Check the allowed tools and run forge doctor. " + retry))
+
+
 def read_family(cfg: dict[str, Any], here: str, recorded: str,
                 available: Callable[[str], bool] | None = None) -> tuple[str, bool]:
     from forge import claude_sdk, codex
