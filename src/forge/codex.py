@@ -253,8 +253,35 @@ def remember(checkout: Path, item: str, saved: dict[str, Any] | None = None) -> 
 _CHAT_TEMP_PREFIX = "forge-chats-"
 
 
+def chat_checkout(path: Path) -> bool:
+    return path.name == "item" and path.parent.name.startswith(_CHAT_TEMP_PREFIX)
+
+
+def _clear_complete_chat(top: Path, owner: Path, admin: Path, head: str) -> None:
+    from forge import doctor, land
+
+    if (owner.parent.parent.resolve() != Path(tempfile.gettempdir()).resolve()
+            or owner.resolve() == top.resolve() or (admin / "locked").exists()
+            or time.time() - (owner / ".git").stat().st_mtime < 60):
+        return
+    lease = owner.parent / ".sync"
+    if lease.exists() and (lease.is_symlink() or lease.stat().st_size or not _dropped_if_dead(lease)):
+        return
+    if any(Path(folder).resolve() == owner.resolve() for run in machine.entries(read_only=True)
+           if (folder := run.get("checkout_root") or run.get("repo"))):
+        return
+    ref = repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=owner)
+    if not doctor.saved_commit(top, head) or not doctor._removable(owner, ref, head):
+        return
+    with land.worktree_cleanup(top, ref.removeprefix("refs/heads/").partition("/")[2]) as allowed:
+        if not allowed: return
+        removed = doctor._remove_finished(top, owner, ref, head, None, restore_lock=False)
+    if removed is not None and not removed.returncode:
+        owner.parent.rmdir()
+
+
 def clear_incomplete_chat_checkouts(top: Path) -> None:
-    """Remove only interrupted chat worktree registrations that contain no checkout files."""
+    """Recover interrupted chat worktrees, including completed checkouts left by sync."""
     for admin in (repo._common_path(top) / "worktrees").glob("item*"):
         try:
             if admin.is_symlink():
@@ -262,8 +289,7 @@ def clear_incomplete_chat_checkouts(top: Path) -> None:
             backlink = (admin / "gitdir").read_text(encoding="utf-8").strip()
             gitfile = admin / backlink  # Git can store relative links.
             owner = gitfile.parent
-            if (gitfile.name != ".git" or owner.name != "item"
-                    or not owner.parent.name.startswith(_CHAT_TEMP_PREFIX)
+            if (gitfile.name != ".git" or not chat_checkout(owner)
                     or owner.is_symlink() or owner.parent.is_symlink()):
                 continue
             with _one_at_a_time(admin.parent / ".forge-chats"):
@@ -273,21 +299,25 @@ def clear_incomplete_chat_checkouts(top: Path) -> None:
                 if lock.is_file() and (lock.read_text(encoding="utf-8").strip() != "initializing"
                                        or time.time() - lock.stat().st_mtime < 60):
                     continue  # Git writes the link before HEAD while adding the worktree.
-                if repo.run("git", "rev-parse", "--verify", f"worktrees/{admin.name}/HEAD^{{commit}}",
-                            cwd=top).returncode == 0:
+                head = repo.run("git", "rev-parse", "--verify", f"worktrees/{admin.name}/HEAD^{{commit}}",
+                                cwd=top)
+                if gitfile.is_symlink():
+                    continue
+                if gitfile.exists():
+                    kind, _, target = gitfile.read_text(encoding="utf-8").strip().partition(": ")
+                    if kind != "gitdir" or (owner / target).resolve() != admin.resolve():
+                        continue
+                if head.returncode == 0:
+                    _clear_complete_chat(top, owner, admin, head.stdout.strip())
                     continue
                 if owner.is_dir():
-                    if any(path != gitfile for path in owner.iterdir()) or gitfile.is_symlink():
+                    if any(path != gitfile for path in owner.iterdir()):
                         continue
-                    if gitfile.exists():
-                        kind, _, target = gitfile.read_text(encoding="utf-8").strip().partition(": ")
-                        if kind != "gitdir" or (owner / target).resolve() != admin.resolve():
-                            continue
-                        gitfile.unlink()
+                    gitfile.unlink(missing_ok=True)
                     owner.rmdir()
                 shutil.rmtree(admin)
                 owner.parent.rmdir()
-        except (OSError, UnicodeError):
+        except (OSError, ValueError, subprocess.SubprocessError, repo.Refused):
             continue  # Another process may have finished removing the worktree.
 
 
@@ -302,7 +332,11 @@ def preserve_chats(top: Path) -> None:
     trees = {branch: tree for branch, tree in story.worktrees(top).items()
              if branch != repo.default_branch(top)}
     refs = set(repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=top).splitlines())
-    with tempfile.TemporaryDirectory(prefix=_CHAT_TEMP_PREFIX) as temporary:
+    with (tempfile.TemporaryDirectory(prefix=_CHAT_TEMP_PREFIX) as temporary,
+          (Path(temporary) / ".sync").open("xb") as lease):
+        if not _try_lock(lease):
+            raise OSError("Could not protect the temporary chat checkout")
+
         def keep(path: Path, folder: str, item: str) -> None:
             if folder not in ("fix", "task", "read"):
                 return
