@@ -1,15 +1,17 @@
 # Keep local Forge state small and fast
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: older local history is permanently deleted · New moving parts: none
 
 ## What changes for you
 
-- Forge rotates and caps the runner log, event history, and old thread logs during normal runs, with no external job or manual cleanup.
-- Forge removes leftover per-item caches, guards, and logs after the item finishes and those files are no longer in use.
+- Forge rotates and caps the runner log, event history, and old thread logs during normal runs, with no external job or manual cleanup. (Source: your request of 12 Dec 2026)
+- Forge removes leftover per-item caches, guards, and logs after the item finishes and those files are no longer in use. (Source: your request of 12 Dec 2026)
+
+Design: none (automatic cleanup changes no screen or user steps)
 
 ## Why
 
-The runner log and event history grow without limits and are read into memory in full, while cleanup leaves some files behind after items finish.
+The runner log and event history grow without limits and are read into memory in full, while cleanup leaves some files behind after items finish. Today you have to find and remove old files yourself or let Forge use more disk space and memory as work accumulates.
 
 ## Done when
 
@@ -19,49 +21,30 @@ The runner log and event history grow without limits and are read into memory in
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+Forge permanently discards older local log entries and finished items’ temporary files. You may lose details needed to investigate an old problem. Git history, committed work and pull requests stay intact.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. Use the shared Git directory across linked checkouts. Keep up to 4 MiB of runner output, 16 MiB of recent completed events and 4 MiB per inactive thread log. Keep the newest complete records that fit without accumulating backups. Remove obsolete finished threads under item 3. Live recovery data is separate from these history budgets. Defer a thread still needed for resume or archiving until it is safe. Check sizes before scanning contents. Apply limits on the first ordinary command such as `forge next` and subsequent runner passes, including an idle repo and an already running runner. No dependence on a new append, merge, doctor repair or restart. Seed oversized files before first use, verify newest entries and sizes, append again and repeat. Init, adoption and upgrade use the same installed code without a tracked record conversion.
+2. Exercise open stops and runner recovery. Match the exact item and current signature, take the last valid string in file order and preserve its next step. Put the winning message before more than a full tail of unrelated output, with an older match, a changed signature and a broken final entry. Preserve outstanding messages before discarding their lines. Check the same result after rotation, existing manual-stop and missing-log fallbacks, and no duplicate notice. Measure peak memory in a fresh command with two substantially different input sizes and the same small matches. Growth must stay bounded by the read buffer and needed messages, including a long unrelated line.
+3. Use confirmed completion and exact ownership. Cover a fix and a story part, including leftovers from before upgrade. Remove their unused review cache, pull request draft, work and review output, test and replay output, thread logs and idle thread and worktree guards. Resolve run IDs to their owner before dropping event evidence. Never infer completion from age or a missing folder alone. Keep shared guards, ambiguous names, held locks, live leases, queued work, pending archives and resumable state. Retry skipped files on the next normal cleanup. Merge records `item finished` before it gathers conversation IDs and writes timing history. Prove both still work.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+   Under the existing event lock, compact oversized input without first loading the full history. Preserve open starts, pending questions, live progress ordering and the evidence needed to finish interrupted runs once. Keep recent completed runs together, including their start and end. Publish a complete replacement before discarding the original. Through the board and a resumed run, check recent completed work, live progress spanning the cutoff, a later end and no duplicate or invented interruption. Include a partial final write.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| HISTORY | Clean local item history | Finished files disappear while active work resumes and recent board history survives. | 1, 3 | src/forge/cli.py, src/forge/event_log.py, src/forge/state/event_log.py, src/forge/state/retention.py, src/forge/merge.py, tests/test_local_retention.py, tests/test_test_output_retention.py | 1. In tests/test_local_retention.py run next twice across oversized event and thread history and verify the board and resumed work. 3. Extend tests/test_test_output_retention.py with mixed finished and active items, held guards and a later cleanup. Run tests/test_interrupted_run_time.py and tests/test_run_records.py. | — | yes | |
+| STOPS | Keep current stops through log rotation | The latest matching reason and next step survive a bounded runner log. | 1, 2 | src/forge/runner.py, src/forge/stops.py, src/forge/ideas.py, src/forge/runner_log.py, tests/test_work_queue.py, tests/test_runner_recovers_by_itself.py | 1. Extend tests/test_work_queue.py with first-run and repeated rotation of all three histories. 2. Extend tests/test_runner_recovers_by_itself.py with the oversized lookup and memory comparison. Run tests/test_runner_wait_for_stop.py and tests/test_idea_notices.py. | HISTORY, FORGE-LANDOUTCOME-1/RESULT | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- HISTORY owns the ordinary command hook and exposes `event_log.retain_local(top)` for runner passes. Its first-use test crosses that boundary. Reuse the existing finish and tidy paths, including cleanup when no test output exists. Keep repository decisions outside the state package. Estimate 5 hand-edited production files and 180 new test lines.
+- STOPS owns both runner log writers and stop lookup. Run runner log retention in `runner.wake` before the active-runner return and on each repo pass alongside `event_log.retain_local(top)`. Use the existing stop state for outstanding messages. Share the bounded lookup between maintenance and the open list. Estimate 4 hand-edited production files and 120 new test lines.
+- Scope comparison found only runner.py and stops.py shared with the started land outcome part. HISTORY can proceed independently. STOPS waits for that part and HISTORY. No shared tests, coordinator guide edits, commands, settings or new user steps.
+- The 4 MiB limit follows the existing test output limit. The larger event allowance keeps more board history. These are proposed fixed local defaults. Keep unrelated timing files, global caches, external agent histories and user files outside cleanup. No new service, scheduled job or manual migration.
