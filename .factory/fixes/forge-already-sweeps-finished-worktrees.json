@@ -18,7 +18,7 @@
   "done_when": "On new, adopted, and upgraded clients, an existing cleanup pass removes eligible finished or merged story worktrees and stale temporary chat worktrees while keeping active checkouts and folders with uncommitted files or unpushed commits. Works across macOS, Linux, and Windows, handling platform temp folders and in-use files safely.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -118,7 +118,7 @@
     "tests/test_abandoned_chat_checkout.py",
     "tests/test_tidy_finished_folders.py"
   ],
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T12:49:21.662818+00:00",
@@ -137,12 +137,23 @@
       "at": "2026-12-12T15:35:09.187971+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-12T15:47:18.404368+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-12T15:35:09.187971+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_finished_story_and_temporary_chat_cleanup.py",
-    "wait_id": "6bdf18bc-8aba-4469-940f-3df2ac35aae5"
+    "reason": "Owner chose one more round to add tests for active-folder, sync-lock, and platform temp-folder guards.",
+    "wait_id": "6bdf18bc-8aba-4469-940f-3df2ac35aae5",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -150,7 +161,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "2c530b32c131aa5be447e558"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Forge already sweeps finished worktrees, but it can miss clean worktrees from completed stories, and chat recovery skips temporary checkouts that were fully created before an interrupted sync.",
   "worker": "codex"
 }
