@@ -6,16 +6,29 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "tests/test_pytest_picker_replays_release_changes.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T06:41:54.512879+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T06:42:20.686153+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "2d34e3fb1099487786677d0ac831810f963b3985",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "On busy GitHub runners, the timeout can stop Forge before the test can count the selected files."
+  "why": "On busy GitHub runners, the timeout can stop Forge before the test can count the selected files.",
+  "worker": "codex"
 }
