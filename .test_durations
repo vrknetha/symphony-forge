@@ -2088,7 +2088,7 @@
     "tests/test_proto_gate.py::test_3_prototype_fix_keeps_its_allowance": 0.47993975100007447,
     "tests/test_proto_next.py::test_6_next_lists_open_must_answer_topics_before_signoff": 1.158175501000187,
     "tests/test_proto_signoff.py::test_7_review_guards_client_signoff": 3.928966166999544,
-    "tests/test_proto_topics.py::test_4_sync_gives_both_agents_the_prototype_route_and_twelve_topics": 0.8825874590002059,
+    "tests/test_proto_topics.py::test_4_sync_gives_both_agents_the_prototype_route_and_signoff_topics": 0.8825874590002059,
     "tests/test_proto_topics.py::test_5_init_gives_new_client_one_answers_page_with_all_line_formats": 0.9422501670005659,
     "tests/test_proto_topics.py::test_9_cold_read_instructs_reader_to_resolve_deferred_answers": 0.5620320420002827,
     "tests/test_prototype_allowance_review.py::test_1_prototype_allowance_covers_size_and_interfaces_without_diff_check[new]": 3.779468960000031,
