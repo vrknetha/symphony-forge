@@ -25,9 +25,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "892037a32a5e422107e121ac7c31635bf85c1531ffa3e417c2eb05479c8d6ead",
-    "changed": "dd17b42d018e98ff9b8c4088fa37dac47be48f61cbf7d65dd4c98623c5c4aef3",
-    "commit": "e92973fcf7fc7d934002205714b860fb1b8293af",
+    "branch_diff": "a47a811b5a9d48ec0d44bcf66049d5ac7d1791a08bda2cd2e7349cbe7331f593",
+    "changed": "8e73c6fb80bd670c9b6e66be651ef926fc44d8169a75b2e29e1fbc59cf8b656c",
+    "commit": "d60b16d1c75769b80448498c1b0b24b13cc7ee0d",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
@@ -35,7 +35,7 @@
     },
     "findings": [
       {
-        "body": "Gain 2, Work 1, Harm 1\nCheck: After merging to main, run both .github/workflows/forge.yml (full-suite / Core test suite) and .github/workflows/starter-smoke.yml on the same default-branch commit and confirm both forge-full-suite and forge-companion-suite report success on that exact commit.\nOwner: Forge maintainer\n\nBoth status-publishing jobs (.github/workflows/forge.yml:220 and .github/workflows/starter-smoke.yml:137) run only on refs/heads/<default_branch>, so default-branch end-to-end proof for the same commit can only be verified after merge.",
+        "body": "Gain 2, Work 1, Harm 1\nCheck: After merging to main, run both .github/workflows/forge.yml (full-suite / Core test suite) and .github/workflows/starter-smoke.yml on the same default-branch commit and confirm both forge-full-suite and forge-companion-suite report success on that exact commit.\nOwner: Forge maintainer\n\nBoth status-publishing jobs (.github/workflows/forge.yml:220 and .github/workflows/starter-smoke.yml:137) run only on refs/heads/<default_branch>, so end-to-end default-branch proof for the same commit can only be verified after merge.",
         "file": ".github/workflows/starter-smoke.yml",
         "follow_up": "Pending after merge",
         "gain": 2,
@@ -46,12 +46,12 @@
         "work": 1
       }
     ],
-    "id": "b627e0bc-50a2-4d16-9797-edf3126833c0",
+    "id": "3d106b44-9f0b-4229-83d8-047430b6448b",
     "last_finding_number": 2,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T11:42:28.040562+00:00",
@@ -79,6 +79,10 @@
       "at": "2026-12-12T19:46:26.723810+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T20:02:37.244510+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
