@@ -37,9 +37,9 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "stacked_on": "FORGE-ROUNDTEST-1/WORKER",
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T10:42:24.710576+00:00",
@@ -62,13 +62,18 @@
     {
       "at": "2026-12-12T11:28:11.477652+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-12T15:39:51.480050+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "79d0c5e3-8cb4-4bc9-a193-cb2641593436",
-    "head": "bc2df2fae80aa4ad7bb5a700a0bd8c09d15bf96e",
+    "close": "1898bfc4-3619-4ee5-8abf-8a668891e6a7",
+    "head": "bea92a00a4a25960f34617f81a17b89356e8bb62",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "worker": "codex"
