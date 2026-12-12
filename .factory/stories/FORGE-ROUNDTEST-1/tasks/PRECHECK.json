@@ -1,0 +1,14 @@
+{
+  "base": "1cdec11080d5dedf34df680a7b4af5bad514e02d",
+  "branch": "task/FORGE-ROUNDTEST-1-PRECHECK",
+  "human_touches": 0,
+  "stacked_on": "FORGE-ROUNDTEST-1/WORKER",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T10:42:24.710576+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
