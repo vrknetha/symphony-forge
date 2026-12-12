@@ -107,7 +107,8 @@ def _previous_release(repo, tmp_path):
     shutil.copytree(ROOT / "tests/fixtures/forge-v1.2.2", old)
     (old / "src/forge/cli-py.txt").rename(old / "src/forge/cli.py")
     # The text fixture omits transport and prompts; the old command owners are unchanged.
-    for rel in ("codex_turn.py", "templates/cold-read.md", "templates/brief.md"):
+    shutil.copy2(ROOT / "src/forge/adapters/codex_turn.py", old / "src/forge/codex_turn.py")
+    for rel in ("templates/cold-read.md", "templates/brief.md"):
         shutil.copy2(ROOT / "src/forge" / rel, old / "src/forge" / rel)
     # The copied transport uses the test harness's SDK; retain the historical
     # command and chat owners while updating their transport dependency together.
