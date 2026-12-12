@@ -27,7 +27,7 @@ ROUTES = {
     "init": "init", "sync": "sync", "doctor": "doctor", "test": "fasttest",
     "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
     "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
-    "story approve": "approval", "task start": "task", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
+    "story approve": "approval", "task start": "task", "task withdraw": "withdraw", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
     "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land", "release": "release",
     "spec save": "records", "spec confirm": "records", "spec measure": "records",
     "spec payback": "payback", "decision new": "records", "decision accept": "records",
@@ -217,7 +217,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         function = None
     if function is None:
         repo.refuse(REFUSALS["not_built"], command=args.words)
-    wake_runner = args.words not in ("test", "release") and (
+    wake_runner = args.words not in ("test", "release", "task withdraw") and (
         not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
     try:
         with contextlib.ExitStack() as command:
