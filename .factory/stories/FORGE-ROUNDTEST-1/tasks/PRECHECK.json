@@ -1,0 +1,84 @@
+{
+  "base": "1cdec11080d5dedf34df680a7b4af5bad514e02d",
+  "branch": "task/FORGE-ROUNDTEST-1-PRECHECK",
+  "chat": {
+    "approval": "ea7179151105865cf685efbd640177e1de5860c29b8a4cd3706c54de583b6fe8",
+    "claude": null,
+    "conversation": "01a269db-e086-7892-8850-0603e053286b",
+    "head": null,
+    "start": "d2cc6b143bfd917a44a091adb1c686c7dace5f31"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "lint_steps() in src/forge/quicktest.py",
+      "file": "src/forge/quicktest.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 107,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Handback lint extraction skips forge test --pytest and launcher-option commands",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1c4dff352f8819ac1793abd6781aacfa64130ed4b41dd5376d75dc9d89663f83",
+    "changed": "28a8150779bfb1653bbda8920fac4b068514f606556799a25ac8d78eec7500ef",
+    "commit": "58c038aabd13f860d9a7098048c9efe0e7b4a9ab",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8d2af80b-6f56-40c6-a2d8-0a8a168733b3",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 3,
+  "stacked_on": "FORGE-ROUNDTEST-1/WORKER",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T10:42:24.710576+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T10:45:44.094705+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T11:16:27.266275+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T11:17:31.222739+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T11:28:11.477652+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T15:39:51.480050+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:53:27.833149+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "1898bfc4-3619-4ee5-8abf-8a668891e6a7",
+    "head": "bea92a00a4a25960f34617f81a17b89356e8bb62",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

@@ -217,17 +217,20 @@ Every client repo moves through seven steps. `forge next` names the current step
    When a release adds a migration file, Mainline takes a backup at Promote. Mainline runs one test restore before the first launch. Mainline checks the release for the added file itself and does both; the agent does neither and writes no mark. The migration rule belongs to FORGE-EXPAND-1.
 7. **Run and improve.** People use the app, and each new request or problem goes back to step 5. Follow [After a demo](#after-a-demo) for demo notes. You can say: "Users asked for <request>" or "This is broken: <problem>".
 
-**The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The background runner answers blocking notes in the plan, records choices in its Notes, and starts the next read. At the round limit (the repo's setting, two by default), open story notes become checks the builders must prove. When the read passes, the runner sends one notice for the owner to approve the plan. Forge never approves it. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
+**The cold read loop.** An independent reader finds gaps. The runner answers blocking notes in the plan, records choices in Notes and repeats the read. At the limit (default two), open story notes become checks the builders must prove. After a pass the runner asks the owner once for approval. Forge never approves. It exists because catching gaps here saves a build round.
 
-**The build and review loop.** A worker builds the part and its tests, then a separate review checks the change. A fix gets one full review and a story part gets up to two. Ordinary findings become named follow-ups at the limit. After two reviews, an open P0 or unmet approved requirement can stop for the owner. It exists because a reviewer sees problems that the worker cannot see in its own work.
+**The build and review loop.** Workers build and test. A separate reviewer checks fixes once and story parts up to twice. At the limit, ordinary findings become follow-ups. After two reviews an open P0 or unmet approved requirement can stop for the owner. It exists because workers miss their own mistakes.
 
-**The CI checks.** They exist because pull requests need the same tests on a clean machine.
-Close and merge wait for CI. Failures go straight to the worker. Test time excludes queue time.
-CI streams test output, reports progress at most every five minutes and retries uv setup once.
+**The CI checks.** They exist because pull requests need clean runs. Close and merge wait for CI.
+Failures go to workers. CI excludes queue time, streams output, reports progress at most every
+five minutes and retries uv setup once.
 
-For CI-test repos, run `forge test --round <base>` before handback. Use a clean checkout and the
-commit at the start of the round. Forge uses CI selection and has 120 seconds from lane admission.
-Regular checks cover what the round cannot run safely or in time.
+Before handback, commit and run in the foreground from a clean checkout. Local builders run
+`forge test` across the change. CI builders run `forge test --round <base>` from the round's
+starting commit. CI selection gets 120 seconds after admission. Empty selections start nothing.
+CI covers timeouts and unsafe selections. Both then run `forge test --handback` for proof list
+entries, applicable UI rules and standalone lint. Bundled lint stays on its usual path.
+Fix failures, commit and rerun the failed command with the same base this round.
 
 ## GitHub merge protection
 
@@ -784,7 +787,7 @@ fix's folder:
 2. Pull each Dockerfile's base image at its current tag, or move it to the newest patch of the
    same tag, and rebuild the image.
 3. Follow the repo's `test_place`. In local mode, run the related tests through
-   `forge test`. In CI mode, do not run them here.
+   `forge test`. In CI mode, do not run them here. Follow the round and handback steps above.
    By default, any check besides the review-only `forge-pr-check` selects CI.
    Use `test` for nightly runs and `fast_test` for change selection. GitHub pull requests that
    change shared templates, test or build settings, or ignore files run all `test` groups,
