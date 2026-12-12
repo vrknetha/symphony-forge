@@ -1,0 +1,96 @@
+{
+  "branch": "task/FORGE-COMPANIONS-1-CHECKS",
+  "chat": {
+    "approval": "bddb45e25f35feaed367e334699b75b018f1ff5b0e821dfe35bb3f5fc1916d3d",
+    "claude": null,
+    "conversation": "01a26ad1-4d22-7e60-997d-95c4ee2a4f39",
+    "head": null,
+    "start": "affc1cc5f2282b52d2efab207578304318879215"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "pytest_tests() in src/forge/fasttest.py",
+      "file": "src/forge/fasttest.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1094,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Stripping the companion filter in pytest_tests breaks release function-map selection on every grouped Forge PR",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7ce69a2f383b8ad16edf9742f2dd5ab8c718b559d689e240299fc24fcd48e254",
+    "changed": "8babc8be84ca1caa727f9133f8cef06d34d1ac91766bec8df221264a0584c616",
+    "commit": "d60b16d1c75769b80448498c1b0b24b13cc7ee0d",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nCheck: After merging to main, run both .github/workflows/forge.yml (full-suite / Core test suite) and .github/workflows/starter-smoke.yml on the same default-branch commit and confirm both forge-full-suite and forge-companion-suite report success on that exact commit.\nOwner: Forge maintainer\n\nBoth status-publishing jobs (.github/workflows/forge.yml:220 and .github/workflows/starter-smoke.yml:137) run only on refs/heads/<default_branch>, so end-to-end default-branch proof for the same commit can only be verified after merge.",
+        "file": ".github/workflows/starter-smoke.yml",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 135,
+        "priority": "P2",
+        "title": "After merge: 4. Companion checks run separately from core checks, and release checks still verify that core and companions work together.",
+        "work": 1
+      }
+    ],
+    "id": "3d106b44-9f0b-4229-83d8-047430b6448b",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T11:42:28.040562+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:13:48.112587+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:45:23.701853+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T15:46:03.251657+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:52:22.514668+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T19:46:26.723810+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T20:02:37.244510+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "5f9769fa-b2d2-4e53-9d7d-0c26032b4391",
+    "head": "6cb48be3acb20f4c1091b0bd1f14ea51ba6c1f2e",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

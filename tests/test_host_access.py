@@ -98,3 +98,24 @@ def test_2_doctor_explains_antigravity_read_reach(repo, gh, tmp_path):
         assert "direct write tools, built-in web tools and connected tool servers are blocked" in row
         assert "Allowed shell commands can write files outside the copy and reach the network" in row
         assert "host permissions" in row and "command guard" in row
+
+
+def test_4_synced_guides_explain_when_to_relay_host_access(repo):
+    from test_tools_guide import sync_guides
+
+    sync_guides(repo)
+    for host in (".claude", ".codex"):
+        guides = repo.path / host / "skills/forge"
+
+        def section(file, title):
+            body = (guides / file).read_text("utf-8").split(f"## {title}\n", 1)[1]
+            return " ".join(body.partition("\n## ")[0].split())
+
+        laptop = section("SKILL.md", "Laptop setup and after cloning")
+        setup = section("settings-reference.md", "Set up or repair Forge")
+        tools = section("settings-reference.md", "Change tests, tools or reviewers")
+        for instructions in (laptop, setup):
+            assert "At setup, show the user the exact Host access block from `forge init` or `forge doctor`" in instructions
+        for instructions in (laptop, tools):
+            assert "After a tool change takes effect, run `forge doctor`" in instructions
+            assert "Show the user the exact Host access block from that run" in instructions
