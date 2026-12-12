@@ -506,15 +506,16 @@ def claude_output(top: Path, item: str, ran: dict[str, Any], event: dict[str, An
                    if isinstance(c, dict) and c.get("type") == "text")
 
 
-def claude_tokens(usage: dict[str, Any]) -> dict[str, Any]:
+def claude_tokens(usage: dict[str, Any]) -> dict[str, int | None]:
     """Claude's token use in Codex's terms: input counts cached input too; Claude has no
     reasoning count."""
-    if not isinstance(usage.get("input_tokens"), int):
-        return {}
-    return {"input_tokens": sum(usage.get(key) or 0 for key in (
-                "input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")),
-            "cached_input_tokens": usage.get("cache_read_input_tokens") or 0,
-            "output_tokens": usage.get("output_tokens"), "reasoning_output_tokens": None}
+    reported = {key: count for key, count in usage.items() if type(count) is int}
+    total = reported.get("input_tokens")
+    if total is not None:
+        total += sum(reported.get(key, 0) for key in (
+            "cache_read_input_tokens", "cache_creation_input_tokens"))
+    return {"input_tokens": total, "cached_input_tokens": reported.get("cache_read_input_tokens"),
+            "output_tokens": reported.get("output_tokens"), "reasoning_output_tokens": None}
 
 
 # --- forge.toml, the pin and the roadmap -----------------------------------------------

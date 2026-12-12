@@ -58,8 +58,12 @@ def _live(folder: Path, run_id: str) -> Path:
 def _end(folder: Path, event: dict[str, Any]) -> None:
     live = _live(folder, event["run_id"])
     history = folder / "events.jsonl"
-    if progress := read_record(live).get("progress"):
+    progress = read_record(live).get("progress") or {}
+    if progress:
         _append(history, progress)
+    if event.get("family") in ("claude", "codex", "antigravity"):
+        for key in ("input_tokens", "cached_input_tokens", "output_tokens"):
+            event.setdefault(key, progress.get(key))
     _append(history, event)
     live.unlink(missing_ok=True)
 
