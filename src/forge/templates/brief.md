@@ -235,36 +235,6 @@ Name a new test file after the behaviour it proves, never after the fix's slug.
 In local-test repos, see each test fail before the fix and pass after.
 Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
 Use the test-audit skill whenever you write or change a test. Before you stop, $test_step
-<!-- if test-ci -->
-commit your work first, then run `forge test --round $base` in the foreground
-from a clean checkout. $resolution
-Wait for it to finish. Fix and commit any failures, then rerun against the same base
-before handing back this round. Each run has 120 seconds after admission.
-Leave tests that time out or cannot be selected safely to pull request CI.
-`forge test --change` runs separate lint and type checks on this machine.
-Checks that share a script with tests run in CI.
-<!-- end -->
-<!-- if test-resolution -->
-Replace `<resolution-commit>` with the first merge on the first-parent history after $base
-with $incoming as its other parent. Find it with
-`git log --first-parent --merges --reverse --format="%H %P" $base..HEAD`.
-Use that merge commit as the base for every run.
-<!-- end -->
-<!-- if test-local -->
-commit your work on this branch first, then run the change's related tests through
-`forge test` in the foreground once, at the end of your turn. Wait for it to finish;
-rerun only what failed. Run tests only through `forge test`: it runs forge.toml's `fast_test`,
-or `test` when none is set, in the machine's one test lane with `{base}` as the
-merge base with `origin/<default branch>`, on at most two test processes; a picker
-run of five or fewer related test files skips the lane's wait unless the test
-command or pytest config has a doctest option. It always runs, including uncommitted
-changes. Then commit any fixes. The nightly full run covers the rest.
-<!-- end -->
-<!-- if test-sample -->
-commit your work on this branch first, then walk each demo step in a browser and
-record its result in the `Proof list:`;
-do not add or run automated tests or CI while `sample_data = true`.
-<!-- end -->
 JS and TS test-only changes use one CI group when `fast_test` uses `{base}` with Vitest
 `--changed` or Playwright `--only-changed`. Forge reads paths and settings, skips its records
 and loads no tests. No change command or a name filter (`--testNamePattern`, `--grep`, `-t`,

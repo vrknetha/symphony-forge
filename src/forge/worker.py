@@ -423,19 +423,23 @@ def _work(args: argparse.Namespace) -> bool:
                         print(building, flush=True)
                 box_rounds.require_recovered(top, item)
                 admission["round"] = round_number
-        base = remote["source"] if remote else git("rev-parse", "HEAD", cwd=top)
-        step = _test_step(top, base, incoming, repo.sample_data(top, config))
-        brief = prefix + brief.replace("{forge-test-step}", step)
-        if fresh_brief:
-            fresh_brief = prefix + fresh_brief.replace("{forge-test-step}", step)
+        place = "sample" if repo.sample_data(top, config) else _test_place(top)
+        base: str
+
+        def with_tests(prompt: str) -> str:
+            return prefix + prompt.replace("{forge-test-step}", roles.worker_test_step(place, base, incoming))
+
         repo.record_event(top, item, "work phase", lane_id=admission["id"],
                           phase="fixing_findings" if findings or failing else "building")
         if not remote and saved.get("round_location"):
             box_rounds.record(top, item, round_location=None)
         if is_native:
+            base = git("rev-parse", "HEAD", cwd=top)
+            brief = with_tests(brief)
             driver = agent_tools.tool(family, native=True)
             options = dict(owner=owner, entry=admission, round_number=round_number, role=role,
-                           fresh_brief=fresh_brief or brief, why=fresh, chosen=chosen, head=base, incoming=incoming)
+                           fresh_brief=with_tests(fresh_brief) if fresh_brief else brief,
+                           why=fresh, chosen=chosen, head=base, incoming=incoming)
             if thread:
                 driver.resume(top, item, brief, thread, **options)
             else:
@@ -451,9 +455,13 @@ def _work(args: argparse.Namespace) -> bool:
                 budget = repo.subagent_budget(config, "build" if design else kind.lower())
                 before = review_process.snapshot(top) if design else None
 
-                def before_turn() -> None:
-                    nonlocal before
-                    before = review_process.snapshot(top)
+                def before_turn(prompt: str) -> str:
+                    # Remembering a new session can commit its identity before the builder starts.
+                    nonlocal before, base
+                    base = git("rev-parse", "HEAD", cwd=top)
+                    if design:
+                        before = review_process.snapshot(top)
+                    return with_tests(prompt)
 
                 try:
                     notes = round_notes.take(top, item)
@@ -462,7 +470,7 @@ def _work(args: argparse.Namespace) -> bool:
                         fresh_brief = round_notes.append(fresh_brief, notes)
                     final = _session_round(item, top, brief, fresh_brief, claude,
                             session, thread, None if fresh == "first turn" else fresh,
-                            budget, before_turn if design else None,
+                            budget, before_turn,
                             family=family, chosen=chosen, kind=kind)
                 except (repo.Refused, OSError) as error:
                     # Only both with split falls back; one tool, or the owner's chosen one, keeps its
@@ -501,7 +509,6 @@ def _work(args: argparse.Namespace) -> bool:
                         brief, _ = _brief(match, top, state, findings, failing, note, question,
                                           round_number, continued=True,
                                           changes=_changes(top, saved.get("head") or saved["start"]))
-                        brief = prefix + brief.replace("{forge-test-step}", step)
                     on_codex = True
                 else:
                     saved = codex.record(top, item)[family]
@@ -520,6 +527,10 @@ def _work(args: argparse.Namespace) -> bool:
                         follow = next_commit_nudge(follow)
                     outcome = "completed"
                     return False
+            base = remote["source"] if remote else git("rev-parse", "HEAD", cwd=top)
+            brief = with_tests(brief)
+            if fresh_brief:
+                fresh_brief = with_tests(fresh_brief)
             name = f"{match['key']} · {subject}" if match["task"] else f"Fix · {subject}"
             if len(name) > 60:
                 prefix = name[:59]
@@ -966,16 +977,6 @@ def sample_proof() -> str:
         "<!-- sample-data-proof -->\n", 1)[1].strip()
 
 
-def _test_step(top: Path, base: str, incoming: str, sample: bool) -> str:
-    text = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
-    steps = dict(re.findall(r"<!-- if test-(\w+) -->\n(.*?)<!-- end -->", text, re.S))
-    place = "sample" if sample else _test_place(top)
-    resolution = Template(steps["resolution"]).substitute(base=base, incoming=incoming) if incoming else ""
-    step = Template(steps[place]).substitute(
-        base="<resolution-commit>" if incoming else base, resolution=resolution)
-    return " ".join(step.split())
-
-
 def commit_nudge(top: Path, base: str, incoming: str = "") -> str:
     """Ask the worker to finish the round using its repo's selected test place."""
     merging = repo.merge_open(top)
@@ -985,7 +986,8 @@ def commit_nudge(top: Path, base: str, incoming: str = "") -> str:
             "Keep the incoming forge.toml unless this change allows settings edits. "
             "Commit the merge with the Git hooks enabled. Follow these check instructions. $test_step\n"
             if merging else COMMIT_NUDGE)
-    prompt = Template(lead).substitute(test_step=_test_step(top, base, incoming, sample))
+    place = "sample" if sample else _test_place(top)
+    prompt = Template(lead).substitute(test_step=roles.worker_test_step(place, base, incoming))
     return prompt + ("\n" + sample_proof() + "\n" if sample else "")
 
 
@@ -1075,7 +1077,7 @@ def _agy_turn(item: str, top: Path, brief: str, chosen: dict[str, str],
 def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, models: list[str],
             session: dict[str, Any] | None, resume: str | None, why: str | None,
             budget: dict[str, str],
-            before_turn: Callable[[], None] | None, *, family: str,
+            before_turn: Callable[[str], str] | None, *, family: str,
             chosen: dict[str, str], kind: str) -> str:
     """Resume with the short brief, or start again with the whole brief if the session is gone."""
     path = codex._item_file(top, item, ".json", "Fix")
@@ -1088,7 +1090,7 @@ def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, mo
         if resume:
             codex.remember(top, item)
             if before_turn is not None:
-                before_turn()
+                brief = before_turn(brief)
             size = log.stat().st_size if log.exists() else 0
             try:
                 return driver.resume(top, item, brief, resume, **options)
@@ -1113,15 +1115,16 @@ def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, mo
             codex._record(path, **{family: session})
             if os.environ.get("FORGE_BOX_GUEST") != "1":
                 codex.remember(top, item, codex._json(path))
+        prompt = fresh_brief or brief
         if before_turn is not None:
-            before_turn()
+            prompt = before_turn(prompt)
         if on_agy:
             try:
-                return driver.start(top, item, fresh_brief or brief, session=fresh_session, **options)
+                return driver.start(top, item, prompt, session=fresh_session, **options)
             finally:
                 if "id" in fresh_session:
                     session = fresh_session
-        return driver.start(top, item, fresh_brief or brief, session_id=session["id"], **options)
+        return driver.start(top, item, prompt, session_id=session["id"], **options)
     finally:
         if session:
             codex._record(path, **{family: {**session, "rounds": rounds + 1,

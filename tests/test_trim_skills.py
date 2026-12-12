@@ -22,7 +22,7 @@ SOURCES = {
     ".claude/skills/remote-approval/SKILL.md": ".claude/skills/remote-approval/SKILL.md",
 }
 # SHA-256 of the four package copies before the trim, with LF endings as sync writes.
-# The test-audit pin leaves CI-mode repair tests to the builder and wider checks to CI.
+# CI builders now check the current round and rerun against the same base after repairs.
 # The FDE pin includes the app constitution's date, time zone, currency and number defaults.
 # It also includes the approved built-in labels for organisations, invites, formats, deletion and CSV.
 # The FDE labels recognize both the TypeScript and Python starter organisation folders.
@@ -32,7 +32,7 @@ SOURCES = {
 PRE_TRIM_SHA256 = {
     ".codex/skills/forge/fde.md": "cfb93f3e1c9fb502f90d744ed7cc226ec761d43bac1a0470a6ec2aec7d3982aa",
     # The approved proof-choice wording and the old-code run sentence extend this skill; test_done_when_tests owns its text.
-    ".codex/skills/test-audit/SKILL.md": "1cf3f716bca49d51700d5268cef671915f6c94adaf5f8e6536f4d6af5204a316",
+    ".codex/skills/test-audit/SKILL.md": "8a02c1e72aaa3eeaaae5a99df9e0860df81a0bd8505aa0fba71a74d8559b02ec",
     ".codex/skills/test-audit/NOTICE.md": "05713febd8aeaca480afdc78074c66544635517e1868d3a59d7fe1cb54d70149",
     ".claude/skills/remote-approval/SKILL.md": "f3d334b989b73b65f6255d874592c052db96089df476dd1f0c9efa1d95ce8e01",
 }
