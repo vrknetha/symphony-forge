@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-LAYERS-1-GIT",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T09:13:47.007460+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
