@@ -52,9 +52,13 @@ def _client_files(env, main_state: str, test_command: str, monkeypatch) -> None:
   },
 };
 ''')
-    repo.write("playwright.config.mjs", '''export default {
+    repo.write("playwright.config.mjs", '''import { fileURLToPath } from "node:url";
+
+export default {
   testDir: "./tests/browser",
-  reporter: [["json", { outputFile: "artifacts/playwright-config.json" }]],
+  reporter: [["json", {
+    outputFile: fileURLToPath(new URL("./artifacts/playwright-config.json", import.meta.url)),
+  }]],
 };
 ''')
     repo.write("tests/vitest/alpha.mjs", 'globalThis.forgeProject = "alpha";\n')
@@ -127,8 +131,11 @@ process.exit(vitest || playwright || 0);
     npm = shutil.which("npm")
     assert npm, "The client runner regression requires npm."
     for name in list(os.environ):
-        if name.lower().startswith("npm_config_") or name == "PW_TEST_REPORTER":
+        if name.lower().startswith("npm_config_"):
             monkeypatch.delenv(name)
+    monkeypatch.delenv("PW_TEST_REPORTER", raising=False)
+    # This Playwright override takes precedence over the config-file reporter's path.
+    monkeypatch.delenv("PLAYWRIGHT_JSON_OUTPUT_FILE", raising=False)
     for name, value in prepared_npm_environment(env.tmp).items():
         monkeypatch.setenv(name, value)
     for kind in ("user", "global"):
@@ -179,6 +186,14 @@ def _receipts(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text("utf-8").splitlines()] if path.exists() else []
 
 
+def _check_playwright_report(branch: Path, output: str) -> None:
+    path = branch / "artifacts/playwright-config.json"
+    assert path.is_file(), output
+    contents = path.read_text("utf-8")
+    assert "the browserless saved item assertion" in contents, contents
+    assert json.loads(contents)["stats"]["unexpected"] == 1, contents
+
+
 def _task_plan_proof(env, monkeypatch, reports_path: Path) -> None:
     repo = env.repo
     approve_story(repo, STORY_DOC)
@@ -215,7 +230,7 @@ def _task_plan_proof(env, monkeypatch, reports_path: Path) -> None:
     assert "tests/vitest/plan-proof.test.mjs::the saved item is readable failed" not in output
     assert (branch / "artifacts/vitest-config.xml").is_file()
     assert (branch / "artifacts/vitest-override.json").is_file(), output
-    assert (branch / "artifacts/playwright-config.json").is_file()
+    _check_playwright_report(branch, output)
     assert any(row["branch"] == "task/SHOP-T1" and row["proof"] and row["unsharded"]
                for row in _receipts(reports_path))
 
@@ -240,10 +255,12 @@ def test_2_client_failures_hold_only_when_main_matches_every_case(land, case, mo
     receipts_path = land.tmp / "client-test-receipts.jsonl"
     monkeypatch.setenv("CLIENT_TEST_RECEIPTS", receipts_path.as_posix())
     proof_state = _state("green", "green", "red")
-    main_state = (MATCHING if case != "projects" else
-                  {"alpha": "green", "beta": "red", "playwright": "red"})
+    main_state = {
+        "partial": _state("red", "red", "green"),
+        "projects": _state("green", "red", "red"),
+    }.get(case, _state(**MATCHING))
     main_command = TEST_COMMAND.replace("{group}/{groups}", "{group}/3") if case == "fixed-main" else TEST_COMMAND
-    _client_files(land, _state(**main_state), main_command, monkeypatch)
+    _client_files(land, main_state, main_command, monkeypatch)
 
     if case == "matches":
         # The plan run proves a passing named Vitest case and reports an unrelated Playwright
@@ -257,12 +274,8 @@ def test_2_client_failures_hold_only_when_main_matches_every_case(land, case, mo
     _agent(land)
     settings_change = {"done_when": "The full test command in forge.toml uses dynamic groups"}
     first = _fix(land, "working", worked=True, **(settings_change if case == "fixed-main" else {}))
-    pr_state = dict(MATCHING)
-    if case == "partial":
-        pr_state = {"alpha": "red", "beta": "green", "playwright": "red"}
-    elif case == "projects":
-        pr_state = {"alpha": "red", "beta": "green", "playwright": "red"}
-    land.commit(first, "state.json", _state(**pr_state), "Set pull request test outcomes")
+    pr_state = _state("red", "green", "red") if case in ("partial", "projects") else _state(**MATCHING)
+    land.commit(first, "state.json", pr_state, "Set pull request test outcomes")
     if case == "fixed-main":
         config = (first / "forge.toml").read_text("utf-8")
         config = config.replace("--shard={group}/3", "--shard={group}/{groups}")
@@ -278,28 +291,20 @@ def test_2_client_failures_hold_only_when_main_matches_every_case(land, case, mo
         land.commit(second, "second.py", "x = 2\n", "Worker round\n\nProof list:\n"
                     f"- Done when: check: {state['done_when']}\n")
 
-    if case == "projects":
-        main_state_text = _state("green", "red", "red")
-        land.commit(repo.path, "state.json", main_state_text, "Move the failure to another project")
-        repo.git("push", "-q", "origin", "main")
-    elif case == "partial":
-        land.commit(repo.path, "state.json", _state("red", "red", "green"),
-                    "Keep an extra project failure on main")
-        repo.git("push", "-q", "origin", "main")
-
     # Group one fails in Vitest. Group two passes Vitest, then fails in a browserless Playwright
     # assertion. Group three passes both runners. Each log below is actual Forge CLI output.
-    outputs = [_run_group(repo, first, group, monkeypatch) for group in (1, 2, 3)]
+    outputs = [_run_group(repo, first, group, monkeypatch) for group in (1, 2)]
     assert outputs[0].returncode == 1, outputs[0].stdout + outputs[0].stderr
     assert "the shared project case" in outputs[0].stdout
     assert "browserless saved item assertion" not in outputs[0].stdout
     assert outputs[1].returncode == 1, outputs[1].stdout + outputs[1].stderr
     assert "browserless saved item assertion" in outputs[1].stdout
-    assert outputs[2].returncode == 0, outputs[2].stdout + outputs[2].stderr
+    _check_playwright_report(first, outputs[1].stdout + outputs[1].stderr)
+    passing = _run_group(repo, first, 3, monkeypatch)
+    assert passing.returncode == 0, passing.stdout + passing.stderr
     assert (first / "artifacts/vitest-override.json").is_file(), outputs[0].stdout + outputs[0].stderr
     assert (first / "artifacts/vitest-config.xml").is_file()
     assert (first / "artifacts/vitest-config.json").is_file()
-    assert (first / "artifacts/playwright-config.json").is_file()
     pr_reports = [_case_report(outputs[group - 1].stdout + outputs[group - 1].stderr)
                   for group in (1, 2)]
     assert all(report["complete"] for report in pr_reports), pr_reports
