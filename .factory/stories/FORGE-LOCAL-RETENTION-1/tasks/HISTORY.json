@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 254,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -28,7 +28,7 @@
       "gain": 4,
       "harm": 3,
       "line": 90,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -38,43 +38,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6b3ee5c779c414facfee383a90ccafc5e69ee95eb0018fca137f7a4fa4c0c66b",
-    "changed": "535ad8a57ae84bf2b0b5ec56d390e31d46bd435408b966d4796ab074e74fc331",
-    "commit": "f8ddc550e32da39e8d6354e433bbf54145bf64a1",
+    "branch_diff": "85b51eb5c34bc3c3f3f80f804634f473c5e23aec3aed2f7c2bc3342ffea34143",
+    "changed": "38dc4540b3abd6295effa568d1efb08510958be28e62cf008238463f4247dcb6",
+    "commit": "07216f5222a338918bb545c2eff526906d868d71",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nEvery real thread log Forge creates stays oversized forever because the trim guard skips any thread whose sibling `.json` holds `conversation` or `claude`.\nAt `src/forge/event_log.py:253-260`, `trim_thread(path)` runs only when `not any(record.get(k) for k in (\"pending\", \"question\", \"conversation\", \"claude\", \"native_round\"))`. However, every real writer of `.git/forge/threads/**/*.log` writes `conversation` or `claude` to the sibling `.json` record and never clears it (`src/forge/codex.py:787` before lines `805`/`840`, `src/forge/story.py:1083-1086`, and `src/forge/ask.py:115`). For `read`, `story`, and `ask` threads, item-3 deletion also skips them (`src/forge/event_log.py:158` only collects `task` and `fix` builds), and `codex.record()` (`src/forge/codex.py:217-225`) already reads the ID from `.json` and only falls back to the newest line of `.log`, which `trim_thread()` preserves. Because `tests/test_local_retention.py:23-24` created `threads/read/OLD.log` without any sibling `OLD.json`, the test passed even though no real Forge thread log can ever be trimmed.\nCase: normal use - running `forge next` in a repo with an oversized `threads/read/<STORY>.log`, `threads/story/<STORY>.log`, or `threads/ask/<item>.log` created by Forge leaves the log untrimmed above 4 MiB forever.",
-        "file": "src/forge/event_log.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 254,
-        "priority": "P1",
-        "title": "Real inactive thread logs are never trimmed because sibling .json records always keep conversation or claude",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Scale\nAfter `events.jsonl` crosses 16 MiB, `compact()` can leave the replaced file above `EVENT_LIMIT`, causing every subsequent Forge command to re-read, rewrite, and `fsync` 16 MiB in a loop.\nAt `src/forge/state/event_log.py:90-98`, `recent` is trimmed only until its own byte sum is `<= EVENT_LIMIT` (16 MiB), and all `pending.values()`, preserved `required` rows, and live `progress/*.json` rows materialized by `_ordered()` (lines `111`, `273-275`) are added on top without deducting their bytes from `recent`'s budget. With realistic ~200-400 byte events, once existing rows are already compact JSON (`separators=(\",\", \":\")`, e.g., on the second compaction or whenever pinned bytes exceed space-stripping savings), `recent` fills to within a few hundred bytes of 16 MiB and adding even a single open run, question, or retained output event leaves `events.jsonl` larger than `EVENT_LIMIT`. In addition, `src/forge/state/event_log.py:59-63` puts every `owner wait start` into `pending` and only removes it on `owner wait end`, never on `item finished`; in default `merge = \"human\"` repos, `src/forge/close.py:544-547` records `owner wait start` (`reason=\"merge\"`) on every ready PR while merges only record `item finished` (`src/forge/doctor.py:328`, `src/forge/close.py:218`, `src/forge/merge.py:421`), so `pending` also grows without bound. Because `src/forge/cli.py:175-179`, `src/forge/event_log.py:146`, and `src/forge/state/event_log.py:45` re-trigger compaction whenever `events.jsonl > EVENT_LIMIT`, every subsequent Forge command repeats the full 16 MiB compaction. `tests/test_local_retention.py:49-55` masked this by padding notes to 64 KiB each, leaving ~39 KiB of accidental slack below 16 MiB.\nCase: normal use - a repo whose `events.jsonl` has normal-sized events and any open run, pending question, or human-merged PR crosses 16 MiB and rewrites 16 MiB on every subsequent `forge` command.",
-        "file": "src/forge/state/event_log.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 90,
-        "priority": "P1",
-        "title": "compact() ignores pending and required bytes and never retires finished merge waits, causing >16 MiB thrashing",
-        "work": 1
-      }
-    ],
-    "id": "da22e050-5d8d-465e-b660-3546c4010945",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0f4a4055-855f-418c-8498-3a6507290e49",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T16:24:11.693063+00:00",
@@ -93,6 +69,10 @@
       "at": "2026-12-12T20:20:22.002193+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T20:35:49.257443+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
