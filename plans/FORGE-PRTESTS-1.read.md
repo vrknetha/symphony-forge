@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-12T14:14:15.851609+00:00
-seconds: 654.007
-read_hash: 488f5b7052692dd26e7e569f7d635b3f387ac69f
-round: 1
-passed: no
-doc_seen: 488f5b7052692dd26e7e569f7d635b3f387ac69f
+read_at: 2026-12-12T15:32:19.588362+00:00
+seconds: 46.781
+read_hash: 12e386da6c51c15d36df135c291f5e0dd95b1f28
+round: 2
+passed: yes
+doc_seen: 12e386da6c51c15d36df135c291f5e0dd95b1f28
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: a816d81878e13eadf1c9987abc3225865d6d2057
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -61,3 +61,7 @@ Disposition: keep Use the existing default-branch comparison for older workflows
    In `tests/test_upgrade_to_installed_release.py:88-118, 177-179`, `test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel` initializes from the current release's `_fresh_client` (so `.github/workflows/forge.yml` already has the new workflow before the upgrade), while `test_1_upgrade_to_installed_release_continues_during_runs` (`tests/test_upgrade_to_installed_release.py:290-296`) upgrades from `v1.0.0` but only checks `"pull_request_target:" not in tests_workflow` and `"  merge_group:" in tests_workflow`.
    Add `tests/test_upgrade_to_installed_release.py` to `SELECT`'s `Tests` cell (or extend `test_1` to assert the synced workflow matches fresh setup / includes the new PR base setting).
    Gain 2, Work 1, Harm 1
+
+## Round 2
+
+No findings.
