@@ -80,7 +80,7 @@
     "last_finding_number": 2,
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "scope": [
     "src/forge/init.py",
     "src/forge/review_skip.py",
@@ -132,13 +132,18 @@
     {
       "at": "2026-12-12T00:26:21.358546+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-12T00:26:50.719332+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "058f0b71bfe55057a8a2cd28462a58674ecc5f9e",
+    "close": "c06ee69d-b2b0-4a6d-877d-a572eb2f7ff4",
+    "head": "60c51f6fa0ea219a696973cfe699fc6781c3958a",
     "keys": {},
-    "round": null
+    "round": 4
   },
   "touch_tracking": true,
   "why": "Forge still defaults new Codex work to gpt-6.2-sol, so new repos would miss the owner\u2019s choice of gpt-6.3-astra at medium effort.",
