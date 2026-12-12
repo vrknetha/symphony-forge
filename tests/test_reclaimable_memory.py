@@ -6,9 +6,10 @@ import pytest
 from conftest import IDLE_MACHINE, _install
 from test_close import env  # noqa: F401  # pytest fixture
 from test_fix_agent_runs_wait_in_line import _until
-from test_lanes_agents import finish, hold_agents, make_work, start
+from test_lanes_agents import finish, hold_agents, start
 from test_machine_memory_budget import publish
 from test_runs_wait_for_machine_load import client
+from test_story import worktree
 
 pytestmark = pytest.mark.platform
 STORY = "the-machine-check-uses-only-the-free-and"
@@ -16,7 +17,11 @@ STORY = "the-machine-check-uses-only-the-free-and"
 
 def test_1_work_waits_below_the_floor_and_starts_with_reclaimable_memory(env, tmp_path):
     repo = client(env, tmp_path)
-    item, folder = make_work(repo, "Use available memory")
+    item = "use-available-memory"
+    made = repo.forge("fix", "start", "Use available memory", "--kind", "backend",
+                      "--done", "Work starts when enough memory is available")
+    assert made.returncode == 0, made.stderr
+    folder = worktree(repo, "fix/" + item).name
     hold_agents(env)
     ready = tmp_path / "cache-ready"
     shim = repo.bin / "forge"
