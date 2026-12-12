@@ -13,19 +13,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/codex.py",
     "src/forge/doctor.py",
     "tests/test_abandoned_chat_checkout.py",
     "tests/test_tidy_finished_folders.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T12:49:21.662818+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:12:30.876589+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "149f75a065710eb8c0dc81bd69416ea1eeb81746",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge already sweeps finished worktrees, but it can miss clean worktrees from completed stories, and chat recovery skips temporary checkouts that were fully created before an interrupted sync."
+  "why": "Forge already sweeps finished worktrees, but it can miss clean worktrees from completed stories, and chat recovery skips temporary checkouts that were fully created before an interrupted sync.",
+  "worker": "codex"
 }
