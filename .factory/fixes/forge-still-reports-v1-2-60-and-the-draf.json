@@ -6,17 +6,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/__init__.py",
     "tests/test_release_version.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T02:11:43.806380+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T02:12:57.978722+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "35ed04bed547cbae6ce0192300fae301a6c4f490",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Forge still reports v1.2.60, and the draft v1.2.61 notes lack upgrade guidance for several client-visible changes already merged."
+  "why": "Forge still reports v1.2.60, and the draft v1.2.61 notes lack upgrade guidance for several client-visible changes already merged.",
+  "worker": "codex"
 }
