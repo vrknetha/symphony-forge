@@ -142,6 +142,9 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
     font-weight: 600;
     transition: transform 160ms var(--ease-out);
   }
+  @media (max-width: 600px) {
+    .known .more, .known .close { min-height: 40px; }
+  }
   .known .more:active, .known .close:active { transform: scale(0.97); }
   .known .more { border: 0; color: var(--moving); }
   .known .more:hover { text-decoration: underline; }
