@@ -27,6 +27,7 @@ from string import Template
 from typing import Any
 
 from forge import claude_sdk, codex, design, machine, native, plan_scope, read_notes, repo, review, review_process, score, task, worker
+from forge.git.transport import landed_ref as landed_ref
 from forge.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
     _notes, _record as _record, passed as passed, read_question as read_question, stopped as stopped,
@@ -897,16 +898,6 @@ def add_worktree(top: Path, branch: str, start: str) -> Path:
     path = main.parent / f"{main.name}-{branch.replace('/', '-')}"
     repo.git("worktree", "add", "-q", *([] if start == branch else ["-b", branch]), str(path), start, cwd=top)
     return path
-
-
-def landed_ref(top: Path) -> str:
-    """Where merged work lands: origin/<default> as last fetched; the local default with no remote."""
-    def read():
-        default = repo.default_branch(top)
-        fetched = f"origin/{default}"
-        found = repo.run("git", "rev-parse", "-q", "--verify", f"{fetched}^{{commit}}", cwd=top).returncode
-        return default if found else fetched
-    return repo.command_fact("landed ref", top, read)
 
 
 def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> str:
