@@ -8,9 +8,10 @@ Follow the agents skill (.codex/skills/agents/SKILL.md) for any agent, chat, voi
 
 A cold read passes when no note is at the bar (blocking): the plan is wrong, contradicts itself,
 or a builder could not act on it. Readers prefix numbered findings with `Blocking:` or
-`Advisory:`. Advisory notes never hold. Gain 3 with Harm 3 and rare cases below Harm 4 are
-follow-ups. From round two only Harm 4 or 5, `Not fixed <n>:` and `Disputed keep <n>:` hold.
-Unmarked notes without scores hold in round one.
+`Advisory:`. Advisory notes never hold. Harm 4 or 5 holds in every round, rare or normal use.
+In round one, normal use also holds at Gain 5 or Gain 4 with Work 1 or 2, or without scores.
+Gain 3 with Harm 3 and rare cases (including `Adds work: F 1 x`) below Harm 4 are follow-ups.
+From round two, only `Not fixed <n>:` and `Disputed keep <n>:` can also hold below Harm 4.
 Use `Disposition: cut` only to remove or narrow plan text. If a repair would add a table,
 column, flow, sign-in or question, defer it or ask the owner.
 
@@ -92,8 +93,8 @@ The approval binds "What changes for you" and
 changing a result or "What changes for you" does. Once a round of cold read has passed, an edit only
 below `## For the builders` needs no new round either, and `forge read` refuses to run one; an
 edit above it does. From round two, for stories, specs and decisions alike, the reader checks
-whether each earlier finding is closed and raises anything new only for a P0 that happens in
-normal use. A round-one fix that breaks the main path counts as a P0.
+whether each earlier finding is closed. New notes hold only at Harm 4 or 5, even in rare cases.
+A round-one fix that breaks the main path counts as a P0.
 Blank question replies count as unanswered. The approval hook's pin notice appears only after
 recording succeeds; if the repo pins a newer release, install that pinned release.
 

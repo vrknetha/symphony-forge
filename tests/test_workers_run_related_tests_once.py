@@ -3,6 +3,7 @@ import pytest
 
 from test_workers_leave_settings_to_coordinator import client  # noqa: F401
 from test_worker import calls, install_claude
+from test_story import worktree
 
 STORY = "worker-tests-once"
 
@@ -24,8 +25,7 @@ def test_1_worker_brief_uses_test_place_instructions_without_polling(client):
 @pytest.mark.platform
 @pytest.mark.parametrize("test_place", ["local", "ci"])
 def test_2_worker_test_guidance_follows_the_repo_test_place(repo, monkeypatch, test_place):
-    # forge work owns the prompt contract: local workers run related tests, while CI workers
-    # leave those tests to the pull request. The stub records Forge's prompt without choosing it.
+    # CI builders now check each round before the wider pull request run.
     log = install_claude(repo)
     version = repo.forge("--version").stdout.split()[-1]
     checks = '["tests"]' if test_place == "ci" else "[]"
@@ -48,6 +48,8 @@ def test_2_worker_test_guidance_follows_the_repo_test_place(repo, monkeypatch, t
     assert ("The worker left changes uncommitted, so Forge asks it once to follow its test "
             "instructions and commit.") in built.stdout
     first, nudge = [" ".join(call["brief"].split()).lower() for call in calls(log)]
+    tree = worktree(repo, "fix/check-worker-test-guidance")
+    start = repo.git("rev-parse", "HEAD^", cwd=tree)
 
     monkeypatch.delenv("STUB_CLAUDE_LEAVE")
     monkeypatch.delenv("STUB_CLAUDE_COMMIT_FROM")
@@ -56,8 +58,12 @@ def test_2_worker_test_guidance_follows_the_repo_test_place(repo, monkeypatch, t
     continued = " ".join(calls(log)[-1]["brief"].split()).lower()
 
     if test_place == "ci":
-        for brief in (first, nudge, continued):
-            assert "leave all automated tests to pull request ci." in brief
+        repair = repo.git("rev-parse", "HEAD", cwd=tree)
+        assert repair != start
+        for brief, base in ((first, start), (nudge, start), (continued, repair)):
+            assert f"commit your work first, then run `forge test --round {base}` in the foreground" in brief
+            assert "fix and commit any failures, then rerun against the same base" in brief
+            assert "leave all automated tests" not in brief
             assert "`forge test --change` runs separate lint and type checks on this machine." in brief
             assert "previously failing tests" not in brief
             assert "rerun only what failed" not in brief
@@ -67,3 +73,4 @@ def test_2_worker_test_guidance_follows_the_repo_test_place(repo, monkeypatch, t
                     "at the end of your turn. wait for it to finish; rerun only what failed.")
         for brief in (first, nudge, continued):
             assert guidance in brief
+            assert "forge test --round" not in brief

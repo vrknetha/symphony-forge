@@ -150,7 +150,10 @@ to increase deletion counts.
 Never edit source or tests while a test suite is running in the checkout.
 
 Follow `forge.toml`'s `test_place`. In local mode, use `forge test` for validation.
-In CI mode, wider related tests, lint and type checks stay in pull request CI.
+In CI mode, commit first and run `forge test --round <base>` in the foreground.
+Use the base in this round's brief. Fix and commit failures, then run the same
+command with the same base before handback. Leave timeouts and unsafe selections to CI.
+For sample-data prototypes, follow the browser proof instructions instead.
 
 1. Identify the smallest owner and sibling tests the task names in its Tests
    column; include the relevant `tests/` files when changing Forge itself.
@@ -162,7 +165,7 @@ In CI mode, wider related tests, lint and type checks stay in pull request CI.
    is set, in the machine's one test lane, with `{base}` as the merge base with
    `origin/<default branch>`. It always runs, including uncommitted changes. In CI
    mode, wider related tests, lint and type checks stay in pull request CI.
-   Then commit any fixes from the local run. CI runs the full suite.
+   Then commit any fixes from the local run.
 4. `forge close <item>` owns the review and the checks. Do not reconstruct its
    review or check wait with ad hoc commands.
 5. After an audit batch, inspect the diff and report production/tooling changes
