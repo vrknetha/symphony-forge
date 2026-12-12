@@ -1,7 +1,14 @@
 {
+  "amendments": [
+    {
+      "at": "2026-12-12T13:20:10.742411+00:00",
+      "because": "Owner clarified the memory check must cover Linux and Windows as well as macOS.",
+      "done_when": "On macOS, Forge starts work when available memory including reclaimable cache clears the existing floor and still waits when it falls below that floor. New clients get the corrected check at setup or adoption, and existing clients get it automatically on upgrade."
+    }
+  ],
   "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
   "branch": "fix/the-machine-check-uses-only-the-free-and",
-  "done_when": "On macOS, Forge starts work when available memory including reclaimable cache clears the existing floor and still waits when it falls below that floor. New clients get the corrected check at setup or adoption, and existing clients get it automatically on upgrade.",
+  "done_when": "On macOS, Linux, and Windows, Forge starts work when available memory including reclaimable cache clears the existing floor and still waits when it falls below that floor (including speculative and purgeable cache on macOS, MemAvailable with reclaimable fallback and cgroup limits on Linux, and available physical memory on Windows). New clients get the corrected check at setup or adoption, and existing clients get it automatically on upgrade.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "human_touches": 0,
