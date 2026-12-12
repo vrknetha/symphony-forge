@@ -1,6 +1,13 @@
 {
   "base": "5d81ef19a37af91a0b94387fa2d2d30c4f50574a",
   "branch": "fix/the-husky-case-twice-exceeded-the-0-2-se",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a268b7-ac71-7cc1-acb7-868f4116266e",
+    "head": null,
+    "start": "9320801df63bbb5b16ad3396315261175ed00476"
+  },
   "done_when": "Both hook cases pass on busy GitHub runners with a less brittle timing limit and still fail if the check parses source or lists the whole worktree.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
