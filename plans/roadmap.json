@@ -1103,6 +1103,11 @@
       "key": "FORGE-HEAVYMERGES-1",
       "title": "See which recent merges used the most tokens",
       "order": 140
+    },
+    {
+      "key": "FORGE-LOCAL-RETENTION-1",
+      "title": "Keep local Forge state small and fast",
+      "order": 141
     }
   ],
   "epics": [

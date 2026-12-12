@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-LOCAL-RETENTION-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-12T12:46:26.905917+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Keep local Forge state small and fast",
+  "touch_tracking": true,
+  "touches": 0
+}
