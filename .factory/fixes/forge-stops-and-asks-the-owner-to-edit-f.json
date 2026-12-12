@@ -1,0 +1,23 @@
+{
+  "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
+  "branch": "fix/forge-stops-and-asks-the-owner-to-edit-f",
+  "done_when": "After setup, adoption, or upgrade, a story cold read with this conflict uses the configured backup if it is installed, signed in, allowed by tools, and from a different family than the author. Otherwise Forge tries another reader that meets those conditions and explains what is missing if none qualifies.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/roles.py",
+    "src/forge/story.py",
+    "tests/test_thinreview_family.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T12:49:31.790784+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Forge stops and asks the owner to edit forge.local.toml when the configured reviewer belongs to the family that wrote the story plan, even when another reader is available."
+}
