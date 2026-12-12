@@ -63,6 +63,8 @@ def test_2_worker_test_guidance_follows_the_repo_test_place(repo, monkeypatch, t
         for brief, base in ((first, start), (nudge, start), (continued, repair)):
             assert f"commit your work first, then run `forge test --round {base}` in the foreground" in brief
             assert "fix and commit any failures, then rerun against the same base" in brief
+            assert "run `forge test --handback` in the foreground against the committed change" in brief
+            assert "fix and commit its failures, then rerun `forge test --handback`" in brief
             assert "leave all automated tests" not in brief
             assert "`forge test --change` runs separate lint and type checks on this machine." in brief
             assert "previously failing tests" not in brief
@@ -73,4 +75,6 @@ def test_2_worker_test_guidance_follows_the_repo_test_place(repo, monkeypatch, t
                     "at the end of your turn. wait for it to finish; rerun only what failed.")
         for brief in (first, nudge, continued):
             assert guidance in brief
+            assert "run `forge test --handback` in the foreground against the committed change" in brief
+            assert "fix and commit its failures, then rerun `forge test --handback`" in brief
             assert "forge test --round" not in brief

@@ -102,6 +102,51 @@ def _steps(command: str, operators: set[str]) -> list[str]:
     return [*parts, command[start:]]
 
 
+def lint_steps(top: Path, cfg: dict, base: str) -> list[str]:
+    """Keep standalone lint invocations and the directory changes that lead to them."""
+    command = repo.grouped(top, cfg["fast_test"] or cfg["test"]).replace("{base}", base)
+    if "\n" in command.strip() or any(match["operator"] != "&&" for match in _operators(command)):
+        return []
+    steps = []
+    directories = []
+    for part in _steps(command, {"&&"}):
+        try:
+            words = shlex.split(part)
+        except ValueError:
+            return []
+        if words[:1] == ["cd"]:
+            if len(words) != 2:
+                return []
+            directories.append(part.strip())
+            top = top / words[1]
+            continue
+        if words[:2] == ["node", "scripts/test.mjs"] and (top / "package.json").is_file():
+            package = json.loads((top / "package.json").read_text("utf-8"))
+            manager = package.get("packageManager", "").partition("@")[0]
+            if manager not in ("pnpm", "yarn", "npm") or not package.get("scripts", {}).get("lint"):
+                continue
+            part = f"corepack {manager} run lint"
+            words = part.split()
+        if words[:1] == ["corepack"]:
+            words = words[1:]
+        package_run = words[:1] in (["npm"], ["pnpm"], ["yarn"], ["bun"])
+        if package_run or words[:1] in (["npx"], ["uv"], ["poetry"]):
+            words = words[1:]
+            if words[:1] in (["run"], ["run-script"], ["exec"]):
+                words = words[1:]
+        if package_run and words[:1] == ["lint"]:
+            scripts = _scripts(top)
+            if any(re.search(r"\b(?:test|pytest|vitest|jest|playwright|cypress)\b", scripts.get(name, ""))
+                   for name in ("prelint", "lint", "postlint")):
+                continue
+        if words and re.fullmatch(r"(?:node|python(?:3(?:\.\d+)?)?)(?:\.exe)?", Path(words[0]).name):
+            words = words[2:] if words[1:2] == ["-m"] else words[1:]
+        if words and (Path(words[0]).stem in {"lint", "eslint", "oxlint", "flake8", "pylint"}
+                      or words[:2] == ["ruff", "check"]):
+            steps.append(" && ".join([*directories, part.strip()]))
+    return steps
+
+
 def _browser_step(part: str, scripts: dict[str, str]) -> bool:
     """Is this step one Playwright or Cypress run, direct or as the only command of a package script?
 
