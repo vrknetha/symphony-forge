@@ -1,0 +1,224 @@
+{
+  "branch": "task/FORGE-ITEMTIME-1-ACCOUNT",
+  "chat": {
+    "approval": "477e6878e9d502e29e34609c848c4a1aadda3808ce4540e9f2d5aa565f24d27d",
+    "claude": null,
+    "conversation": "01a267e5-b1de-76b1-8e4b-875da43c33ef",
+    "head": null,
+    "start": "9244f956b44ac6d95ef8a9ec69dbf8f6b260156c"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_29_board_item_time_counts_overlaps_once_and_keeps_finished_totals_stable() in tests/test_item_time_history.py",
+      "file": "tests/test_item_time_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 511,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 1. test_29 fails on second_part because staggered inherits reviewing: 5 from expected",
+      "work": 1
+    },
+    {
+      "area": "machine_board() in src/forge/board.py",
+      "file": "src/forge/board.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 204,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Dead test runs and Claude/Antigravity reads stay active in board.active_runs, and live pre-LOCAL tests never match in item_time",
+      "work": 2
+    },
+    {
+      "area": "machine_board.derive() in src/forge/board.py",
+      "file": "src/forge/board.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 624,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Ongoing stacked_merge dependency waits are never marked dependency_blocked on the board",
+      "work": 2
+    },
+    {
+      "area": "merged() in src/forge/time_records.py",
+      "file": "src/forge/time_records.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1091,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "time_records.merged duplicates dependency and default-branch state steps on every publish and drops them when start is absent",
+      "work": 1
+    },
+    {
+      "area": "test_28_fresh_clone_preserves_published_rounds_findings_and_durations() in tests/test_fresh_clone_preserves_time_history.py",
+      "file": "tests/test_fresh_clone_preserves_time_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 93,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 5. Older time stays marked as unmeasured where records cannot establish a cause",
+      "work": 1
+    },
+    {
+      "area": "_from_body() in src/forge/time_records.py",
+      "file": "src/forge/time_records.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 855,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "_from_body skips item_time validation on open PR records and _validation_cache ignores item_time.py changes",
+      "work": 1
+    },
+    {
+      "area": "account.add() in src/forge/item_time.py",
+      "file": "src/forge/item_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 175,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Non-terminal CI check observations and earlier interrupted runs suppress all later between_steps gaps",
+      "work": 1
+    },
+    {
+      "area": "account() in src/forge/item_time.py",
+      "file": "src/forge/item_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 220,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Cancelled queued tests are miscounted as own_tests instead of waiting_in_line",
+      "work": 1
+    },
+    {
+      "area": "story_account() in src/forge/item_time.py",
+      "file": "src/forge/item_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 298,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "story_account omits between_steps across confirmed story and part boundaries",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "56865b15b8fcd7bd964595075afe55e8083dff5b893e89dfc894ee0fdf45d43c",
+    "changed": "b2aaa5c2d56ee916b3c1c383927ed133e43e12f49adff6a592aa5e74cfb5e0ba",
+    "commit": "c4b6afa81abcd43f79ebb9aae7b415ef2b725b3e",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 7,
+      "2": 8,
+      "3": 9
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a multi-round pull request observes a still-running required CI check on round 1 before round 2 pushes a new commit (or an item recovers from an interrupted run), and every subsequent between-step gap through merge is reported as unmeasured.\n\nIn `src/forge/item_time.py:175-176`, `add(..., interrupted=True)` appends `(b or a, end)` to `uncertain`, extending all the way to the item's final `end`. At `src/forge/item_time.py:244`, every required `CI check observation` attempt without `completed_at` calls `add(a, b or observed, \"waiting_for_ci\", interrupted=b is None)`. Under the CI inputs contract, `forge close` records a non-terminal observation whenever a required check is still running when a review blocks round 1; when round 2 pushes a new commit, the round-1 check is superseded and never gets a `completed_at`. Because `(observed, end)` stays in `uncertain`, `src/forge/item_time.py:282-286` (`if not any(x < b and y > a for x, y in uncertain):`) then blocks `between_steps` for every subsequent confirmed step boundary in round 2 and beyond. The same permanent suppression happens after any single interrupted worker, test, read, or queue wait in an earlier round (`item_time.py:199, 210, 218`), even after later rounds run cleanly. Neither `CI` nor `LOCAL` has `src/forge/item_time.py` in Scope. Bound each uncertain stretch to the next confirmed step/work start (or supersede prior-commit check uncertainty once a later commit or worker starts) instead of extending unconditionally to `end`.",
+        "file": "src/forge/item_time.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 175,
+        "priority": "P1",
+        "title": "Non-terminal CI check observations and earlier interrupted runs suppress all later between_steps gaps",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - stopping or cancelling a close or test run while it waits in the test lane records a failed test-run timing with no run start, and item_time counts the entire queue wait as own_tests instead of waiting_in_line.\n\nIn `src/forge/review.py:586-761`, `test_run` joins the test lane at line 637 (`machine.join(\"test\", ...)` logs `lane joined`) before `repo.record_run(top, item, \"test\", ...)` at line 673. When cancelled while waiting in the queue (`forge stop` at `src/forge/machine.py:313` or interrupt at `machine.py:377-379`), `lane left` (`end_known=True`) is logged at `machine.py:965`, `record_run` is never reached, `review.py:757` sets `outcome = \"failed\"`, and `review.py:761` writes a `timings.jsonl` row `{\"step\": \"test run\", \"outcome\": \"failed\", ...}` covering the queue wait (this exact flow already exists in `tests/test_recorded_wait_and_resume_times.py:234-289`). In `src/forge/item_time.py:204-210`, `lane joined`/`lane left` correctly adds `waiting_in_line`, but `item_time.py:220-234` only skips `\"test run\"` timings when `outcome in (\"skipped\", \"interrupted\")` or a matching `run start` falls in `[a, b]`. With no `run start` and `outcome == \"failed\"`, line 234 adds `(a, b, \"own_tests\")`, and because `own_tests` precedes `waiting_in_line` in `CAUSES` (`item_time.py:13-17`), the entire cancelled queue wait is reported as `own_tests`. Skip `\"test run\"` timings when a `lane joined` event with `kind == \"test\"` already covers `[a, b]` (releases that log `lane joined` always log `run start` once tests actually begin), since `LOCAL` cannot edit `src/forge/item_time.py` and existing records already have `outcome=\"failed\"`.",
+        "file": "src/forge/item_time.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 220,
+        "priority": "P1",
+        "title": "Cancelled queued tests are miscounted as own_tests instead of waiting_in_line",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a newly tracked story finishes approval and runs parts sequentially (or runs multiple cold reads on a fresh clone), and the gaps between approval and part 1 or between part 1 and part 2 are reported as unmeasured instead of between_steps.\n\nIn `src/forge/item_time.py:298-309` (called from `src/forge/board.py:757-760`), `story_account` concatenates `intervals(part)` from the story and its parts plus `reads` and calls `resolve(min(starts, default=None), end, spans)` directly, without computing `between_steps` across the combined confirmed boundaries after the story's `accounting_since`. Each part's own `account()` only sees its own events and boundaries, and the story's own `account()` only sees story-level events (and does not see `read_rounds` from `plans/<KEY>.read.md`). Consequently, on any newly tracked story, confirmed idle stretches between story approval and the first part's start, between one finished part and the next part's start, or between cold reads recovered from `plans/<KEY>.read.md` on a fresh clone are never attributed to `between_steps` and instead remain `unmeasured` (this was masked in `test_29` because `part` and `second_part` overlapped across the entire `[0, 30]` window). When the story has `accounting_since`, add `between_steps` between confirmed combined span boundaries at or after `accounting_since` where no part has an unmeasured, folded, or uncertain stretch covering that interval.",
+        "file": "src/forge/item_time.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 298,
+        "priority": "P1",
+        "title": "story_account omits between_steps across confirmed story and part boundaries",
+        "work": 2
+      }
+    ],
+    "id": "fe46ac5b-53df-4544-8db1-c784b2ef6e14",
+    "last_finding_number": 9,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T21:04:52.645578+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T01:37:12.960365+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T02:04:13.540828+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T02:05:06.222119+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T02:32:40.867172+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T03:26:41.017190+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T03:45:00.387042+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7083703c-049e-45a8-a3b0-2a3f167f8847",
+    "head": "94ec6283a149f5beb66a8cda7404356f3a1694a7",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

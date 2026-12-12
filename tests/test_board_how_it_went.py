@@ -68,7 +68,7 @@ def p0_in_normal_use(title):
                                           ("warm-checks-cache", False), ("story-full-runway", False),
                                           ("bad-null-event", False),
                                           ("bad-infinite-seconds", False), ("bad-huge-seconds", False),
-                                          ("bad-deep-nesting", False),
+                                          ("bad-deep-nesting", False), ("bad-run-process", False),
                                           ("story-done-runway", False)],
                          ids=["new-client", "story-runway", "rebuilt-history",
                               "question-wait", "conflict-wait", "item-totals", "approved-runway-known",
@@ -76,7 +76,7 @@ def p0_in_normal_use(title):
                               "refresh-stale-receipt", "refresh-missing-receipt", "resume-published-wait",
                               "warm-checks-cache", "story-full-runway-new",
                               "bad-null-event", "bad-infinite-seconds", "bad-huge-seconds",
-                              "bad-deep-nesting", "story-done-runway"])
+                              "bad-deep-nesting", "bad-run-process", "story-done-runway"])
 def test_5_how_it_went_is_shared_and_story_time_counts_each_instant_once(env, monkeypatch, case, previous):
     if case == "story-full-runway":
         client(env, previous)
@@ -594,6 +594,9 @@ def malformed_record(env, case):
         record["rebuilt"] = True  # visible only while the record is read
         if case == "bad-null-event":
             record["events"][0]["event"] = None
+        elif case == "bad-run-process":
+            record["events"].append({"id": "bad-process", "event": "run start", "kind": "read",
+                                     "at": record["events"][-1]["at"], "process": []})
         elif case != "bad-deep-nesting":
             record["timings"][0]["seconds"] = float("inf") if case == "bad-infinite-seconds" else 1e308
         nested = ', "deep": ' + "[" * 100_000 + "]" * 100_000 if case == "bad-deep-nesting" else ""
