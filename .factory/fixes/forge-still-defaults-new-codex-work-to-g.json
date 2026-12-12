@@ -51,19 +51,46 @@
       "security": false,
       "title": "Not done: move this repo's forge.toml review.codex and grill.codex to gpt-6.3-astra high",
       "work": 2
+    },
+    {
+      "area": "src/forge/state/settings.py",
+      "file": "src/forge/state/settings.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 99,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Codex review-kind roles fall back to medium effort when models.review is omitted",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f1699b5dd83b8a992fd1ef2a785ce0a69129d4008415fdf9d35a7844a0170f1c",
-    "changed": "325bb2a20cf45fd7be70612a7ecd8cb174ff2988e6acb93e77096c2dc4e8d441",
-    "commit": "083f52b1af337d4b97ae219e673196163e33260b",
+    "branch_diff": "21d8a535be3b4a99dc9a570408aa34e426adc3d923c0c2cfc2f3cfe1da007192",
+    "changed": "a27c0a07963e6267922a6a9e8ad37498fef28dd1ee6d05f42652a9358027de86",
+    "commit": "59941511a18e44ed60e3abdb344a04fa18cdc6c5",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "f87f19ee-e0bd-47c8-a002-15ae732dbed8",
-    "last_finding_number": 2,
+    "finding_numbers": {
+      "1": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running forge sync or forge upgrade in an existing repo whose forge.toml omits [models.review] (such as repos created before v1.2.57 or repos relying on Autoreview's default).\n\nChanging DESIGN_DEFAULTS[\"codex\"] to effort \"medium\" at src/forge/state/settings.py:99 unintentionally lowers the effort of Codex's review-kind subagent roles (debugger, security and performance, defined with kind \"review\" at src/forge/roles.py:60-69) from \"high\" to \"medium\" whenever [models.review] is absent from forge.toml. In src/forge/roles.py:210-212, _chosen() falls back to repo.DESIGN_DEFAULTS[family] when kind == \"review\" and kind not in models (whereas the Claude branch directly above at src/forge/roles.py:205 uses CLAUDE_GRILL_DEFAULT at high effort). Previously DESIGN_DEFAULTS[\"codex\"] had \"effort\": \"high\", so those roles stayed at high effort; now forge sync writes model_reasoning_effort = \"medium\" for debugger.toml, security.toml and performance.toml, contradicting the Done-when exception that Forge's Codex review and cold-read defaults use gpt-6.3-astra at high effort. Use GRILL_DEFAULTS[family] (exporting GRILL_DEFAULTS in src/forge/repo.py:46) or a high-effort Codex review default in src/forge/roles.py:211, and assert Codex diagnostic roles get (\"gpt-6.3-astra\", \"high\") when [models.review] is omitted in tests/test_subagent_roles.py or tests/test_claude_subagent_defaults.py.",
+        "file": "src/forge/state/settings.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 99,
+        "priority": "P1",
+        "title": "Codex review-kind roles fall back to medium effort when models.review is omitted",
+        "work": 1
+      }
+    ],
+    "id": "162f121e-bfa0-4298-80d7-b48e8ff4d39c",
+    "last_finding_number": 3,
     "status": "clean"
   },
   "round": 7,
@@ -89,7 +116,7 @@
     "tests/test_upgrade_codex_review_models.py",
     "tests/test_which_worker_builds.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T20:45:46.569516+00:00",
@@ -137,6 +164,10 @@
       "at": "2026-12-12T01:26:36.524058+00:00",
       "round": 7,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T01:39:03.584588+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
