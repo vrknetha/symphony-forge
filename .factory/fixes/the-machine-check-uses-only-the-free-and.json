@@ -1,0 +1,76 @@
+{
+  "amendments": [
+    {
+      "at": "2026-12-12T13:20:10.742411+00:00",
+      "because": "Owner clarified the memory check must cover Linux and Windows as well as macOS.",
+      "done_when": "On macOS, Forge starts work when available memory including reclaimable cache clears the existing floor and still waits when it falls below that floor. New clients get the corrected check at setup or adoption, and existing clients get it automatically on upgrade."
+    }
+  ],
+  "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
+  "branch": "fix/the-machine-check-uses-only-the-free-and",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26ada-4956-7493-afdc-62895b6ffba6",
+    "head": null,
+    "start": "1fe489779f13c941d92b03da94d946ab50172a16"
+  },
+  "done_when": "On macOS, Linux, and Windows, Forge starts work when available memory including reclaimable cache clears the existing floor and still waits when it falls below that floor (including speculative and purgeable cache on macOS, MemAvailable with reclaimable fallback and cgroup limits on Linux, and available physical memory on Windows). New clients get the corrected check at setup or adoption, and existing clients get it automatically on upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2fa8f5320a51226ea314b587f65ec89db5e2e4f930e9b8a79575cee5469724bb",
+    "changed": "b37596fcdaadc2d5ead87e63f88ef5c128c0725bfc2205ff03365506c9941c07",
+    "commit": "6eac9cb51e9cfa94494aebb500c7866783e6ade8",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "75008bf3-0492-41b3-a7dd-20a92bd94995",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/machine.py",
+    "tests/test_machine_memory_budget.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T12:48:42.879611+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:23:19.255913+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:36:45.590977+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T16:35:01.979461+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T16:44:08.550648+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "957d310b-3767-4476-80a0-a3d07df9bce7",
+    "head": "7ea1824c68661c19224fa69b148a55e83a619319",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "The machine check uses only the free and inactive page counts, which can leave Forge waiting even when macOS can reclaim enough cache to run.",
+  "worker": "codex"
+}
