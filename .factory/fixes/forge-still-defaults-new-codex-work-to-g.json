@@ -45,7 +45,7 @@
       "gain": 4,
       "harm": 3,
       "line": 25,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -55,42 +55,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f7ec3f86dd2a54a0d76c7c92a206cd079ba6a27d54ec10598afe89bee41de3d3",
-    "changed": "d05ac2b7d0adaf8f4672cc79940a0a458468acf92a436967bf8d6c342e7a1cf7",
-    "commit": "0b91c9b337d07b20caeb8ae6446fdfe435f78c9a",
+    "branch_diff": "f1699b5dd83b8a992fd1ef2a785ce0a69129d4008415fdf9d35a7844a0170f1c",
+    "changed": "325bb2a20cf45fd7be70612a7ecd8cb174ff2988e6acb93e77096c2dc4e8d441",
+    "commit": "083f52b1af337d4b97ae219e673196163e33260b",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running tests/test_design_docs.py in CI or reading docs/guide.md for default Codex models.\n\ntests/test_design_docs.py:34 was changed to `assert \"gpt-6.3-astra` at high effort\" in models`, which has two defects: (1) docs/guide.md was not updated in this branch and line 621 still says `` `gpt-6.2-sol` at high effort``, so `test_5_guide_explains_design_models_and_fallback` will fail when CI runs it; and (2) the new Codex design default is `gpt-6.3-astra` at **medium** effort (src/forge/init.py:148-150, src/forge/state/settings.py:99, src/forge/templates/settings-reference.md:351), not high. Update docs/guide.md lines 566, 569-571, 597, 611 and 621 to match the Astra defaults (medium for build, fix, lite and design; high for plan reads and reviews) and assert `` `gpt-6.3-astra` at medium effort`` at tests/test_design_docs.py:34.",
-        "file": "tests/test_design_docs.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 34,
-        "priority": "P1",
-        "title": "test_design_docs.py fails against stale docs/guide.md and asserts high instead of medium",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - running reviews, cold reads or shipped-settings tests in Forge's own repo after this fix merges.\n\nBoth 12 Dec 2026 coordinator notes put this owner decision in scope for this fix: `this repo's forge.toml review.codex and grill.codex move from gpt-6.1-terra max to gpt-6.3-astra high`. In this branch, forge.toml was left unchanged (`[models.grill.codex]` at forge.toml:56-58 is still `gpt-6.1-terra` / `max`, and `[models.review.codex]` at forge.toml:72-74 is still `gpt-6.2-sol` / `high`), the Proof list carries `Done when: missing: Forge's own review and plan-read pins require a coordinator settings change.`, and tests/test_codex_review_defaults.py:25-26,56 (along with tests/test_fix_gpt_6_1_sol_is_out_and_about_40_cheaper.py:33-40 and tests/test_fix_the_owner_moved_this_repo_s_workers_from.py:55-63) still assert the old pins. Have the coordinator amend Done-when to name `forge.toml` (or apply the settings change), update those two entries in forge.toml, run `uv run --frozen forge sync` to refresh the Codex role files, update the affected repo-settings tests, and replace the `missing:` Proof list entry with the passing test.",
-        "file": "tests/test_codex_review_defaults.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 25,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: move this repo's forge.toml review.codex and grill.codex to gpt-6.3-astra high",
-        "work": 2
-      }
-    ],
-    "id": "a3fef435-bb6e-4798-8e59-3ee6cb51729a",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f87f19ee-e0bd-47c8-a002-15ae732dbed8",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 6,
   "scope": [
@@ -115,7 +89,7 @@
     "tests/test_upgrade_codex_review_models.py",
     "tests/test_which_worker_builds.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T20:45:46.569516+00:00",
@@ -154,6 +128,10 @@
       "at": "2026-12-12T00:28:46.985123+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T00:37:17.520912+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
