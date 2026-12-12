@@ -10,7 +10,8 @@ import time
 import zipfile
 from pathlib import Path
 
-from forge import aws, repo
+from forge import repo
+from . import aws
 
 IPV4 = 0.005  # AWS's hourly charge for the machine's public IPv4 address
 DISK = 30 * 0.08 / 730  # 30 GiB of gp3 at about $0.08 per GiB a month, per hour
@@ -55,7 +56,7 @@ def hourly(top: Path, region: str) -> float:
 def _package(code: str) -> bytes:
     """A zip with the same bytes on every laptop: the function's index.js and the shipped handlers,
     App module and guest script that exist in this release, with fixed dates and modes."""
-    shipped = [*aws.TEMPLATES.glob("*.mjs"), *aws.TEMPLATES.glob("*.sh"), aws.TEMPLATES.parent / "github_app.mjs"]
+    shipped = [*aws.TEMPLATES.glob("*.mjs"), *aws.TEMPLATES.glob("*.sh"), aws.GITHUB_APP]
     files = {"index.js": code.encode(), **{path.name: path.read_bytes() for path in shipped if path.exists()}}
     with tempfile.SpooledTemporaryFile() as out:
         with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as packed:

@@ -19,12 +19,14 @@ def _new_repos_start_low(env, tmp_path):
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     settings = client / "forge.toml"
     models = tomllib.loads(settings.read_text("utf-8"))["models"]
-    # Old defaults were medium for Codex and xhigh for Claude. Only these three
-    # implementation kinds now start low; read and review pins are explicit.
+    for kind in ("build", "fix", "lite", "design"):
+        assert models[kind]["codex"]["model"] == "gpt-6.3-astra"
+        assert models[kind]["codex"]["effort"] == "medium"
     for kind in ("build", "fix", "lite"):
-        for family, model in (("codex", "gpt-6.2-sol"), ("claude", "claude-sonnet-5-5")):
-            assert models[kind][family]["model"] == model
-            assert models[kind][family]["effort"] == "low"
+        assert models[kind]["claude"]["model"] == "claude-sonnet-5-5"
+        assert models[kind]["claude"]["effort"] == "low"
+    assert models["explore"]["codex"]["model"] == "gpt-6.1-terra"
+    assert models["explore"]["codex"]["effort"] == "medium"
     assert models["grill"]["claude"] == {"model": "claude-sonnet-5-5", "effort": "high"}
     repo.path = client
     # Select the test's tool through the clone-local override. Keep init's actual

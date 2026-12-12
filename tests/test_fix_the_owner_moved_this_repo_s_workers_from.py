@@ -1,6 +1,6 @@
-"""This repo's work runs on Codex (the owner's choice on 24 Nov 2026), with Terra reviews.
+"""This repo's work runs on Codex, with Astra reviews.
 
-Build, fix and lite use low effort; design keeps high. Cold reads and reviews use Terra max.
+Build, fix and lite use low effort. Design uses Sol high and cold reads and reviews use Astra high.
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def _codex(repo, monkeypatch, sdk_data):
     return repo.bin / "codex-app-server.jsonl"
 
 
-def test_1_this_repo_works_on_codex_low_and_reviews_on_sol(repo, monkeypatch, sdk_data):
+def test_1_this_repo_works_on_codex_low_and_reviews_on_astra(repo, monkeypatch, sdk_data):
     text = (ROOT / "forge.toml").read_text(encoding="utf-8")
     config = tomllib.loads(text)
     # Both tools keep their low-effort models for implementation.
@@ -52,15 +52,10 @@ def test_1_this_repo_works_on_codex_low_and_reviews_on_sol(repo, monkeypatch, sd
     assert config["models"]["lite"] == {
         "codex": {**SOL, "subagents": "gpt-6-luna", "subagent_effort": "max"},
         "claude": CLAUDE_BUILD}
-    for kind in ("design", "grill"):
+    for kind, model in (("design", "gpt-6.2-sol"), ("grill", "gpt-6.3-astra"), ("review", "gpt-6.3-astra")):
         assert config["models"][kind] == {
-            "codex": ({"model": "gpt-6.1-terra", "effort": "max"} if kind == "grill" else
-                      {"model": "gpt-6.2-sol", "effort": "high"}),
+            "codex": {"model": model, "effort": "high"},
             "claude": {**SONNET, "effort": "high"}}
-    assert config["models"]["review"] == {
-        "codex": {"model": "gpt-6.2-sol", "effort": "high"},
-        "claude": {"model": "claude-sonnet-5-5", "effort": "high"},
-    }
     assert "stage" not in config and "signoff" not in config
 
     claude_log = install_claude(repo)

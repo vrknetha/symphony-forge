@@ -70,7 +70,8 @@ def size_choice(top: Path, item: str, state: dict, files: list[str]) -> None:
     if state.get("allow_large"):
         return
     patterns = [pattern.removeprefix(":(glob)") for pattern in repo.TEST_PATHS]
-    generated = repo.generated_files(top, files) | set(sync.files(top, repo.config(top), check_syntax=False))
+    generated = repo.generated_files(top, files) | set(sync.files(
+        top, repo.config(top), check_syntax=False, ui_paths=files))
     lockfiles = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
                  "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"}
     code = sorted(path for path in files if not (

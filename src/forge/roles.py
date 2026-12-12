@@ -70,6 +70,36 @@ ROLES = {
 }
 
 
+def worker_test_step(place: str, base: str, incoming: str) -> str:
+    """Give full briefs, continued briefs and commit reminders the same instructions."""
+    if place == "sample":
+        return ("commit your work on this branch first, then walk each demo step in a browser and "
+                "record its result in the `Proof list:`; "
+                "do not add or run automated tests or CI while `sample_data = true`.")
+    if place == "local":
+        return ("commit your work on this branch first, then run the change's related tests through "
+                "`forge test` in the foreground once, at the end of your turn. Wait for it to finish; "
+                "rerun only what failed. Run tests only through `forge test`: it runs forge.toml's "
+                "`fast_test`, or `test` when none is set, in the machine's one test lane with `{base}` as the "
+                "merge base with `origin/<default branch>`, on at most two test processes; a picker "
+                "run of five or fewer related test files skips the lane's wait unless the test "
+                "command or pytest config has a doctest option. It always runs, including uncommitted "
+                "changes. Then commit any fixes. The nightly full run covers the rest.")
+    resolution = ""
+    if incoming:
+        resolution = (f"Replace `<resolution-commit>` with the first merge on the first-parent history after {base} "
+                      f"with {incoming} as its other parent. Find it with "
+                      f'`git log --first-parent --merges --reverse --format="%H %P" {base}..HEAD`. '
+                      "Use that merge commit as the base for every run. ")
+        base = "<resolution-commit>"
+    return (f"commit your work first, then run `forge test --round {base}` in the foreground "
+            f"from a clean checkout. {resolution}Wait for it to finish. Fix and commit any failures, "
+            "then rerun against the same base before handing back this round. Each run has 120 seconds "
+            "after admission. Leave tests that time out or cannot be selected safely to pull request CI. "
+            "`forge test --change` runs separate lint and type checks on this machine. "
+            "Checks that share a script with tests run in CI.")
+
+
 def model_family(model: str) -> str:
     if model.startswith("gemini"):
         return "antigravity"

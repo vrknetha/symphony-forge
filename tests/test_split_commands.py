@@ -160,7 +160,7 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
           "    done                Record a finished story's outcome sentence and dates\n"
           '    approve             Read and approve the current story plan in your own\n'
           '                        terminal\n',
- 'task': 'usage: forge task [-h] {start,feature,feature-check} ...\n'
+ 'task': 'usage: forge task [-h] {start,withdraw,feature,feature-check} ...\n'
           '\n'
           'Start a task\n'
           '\n'
@@ -168,8 +168,9 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
           '  -h, --help            show this help message and exit\n'
           '\n'
           'commands:\n'
-          '  {start,feature,feature-check}\n'
+          '  {start,withdraw,feature,feature-check}\n'
           '    start               Start a task in its own branch and worktree\n'
+          '    withdraw            Save a started part and remove its branch and worktree\n'
           '    feature             Build a feature from the starter.\n'
           '    feature-check       Check that a removed feature left nothing behind.\n',
  # The starter adds an opt-in flag; keep runner selection and the remaining CLI contract.

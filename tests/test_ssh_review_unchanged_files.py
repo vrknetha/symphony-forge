@@ -74,8 +74,9 @@ def test_2_close_names_the_verified_codex_launch_failure(ssh_review):
     close, host, item = ssh_review
     install_codex(host, launch_failure=True)
     result = close.close(item)
-    assert result.returncode != 0
-    assert ("Autoreview did not finish a review twice in a row: Codex rejected "
-            "the review folder's trust setting because the folder path contains a dot") in result.stderr, (
-        result.stdout + result.stderr)
+    output = result.stdout + result.stderr
+    assert result.returncode != 0, output
+    assert ("Codex rejected the review folder's trust setting because the folder path contains a dot"
+            in output), output
+    assert f"use a compatible Codex binary, then forge close {item}" in output, output
     assert not close.review_calls()

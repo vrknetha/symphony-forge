@@ -14,7 +14,7 @@ STORY = "FIX-FORGE-S-DEFAULTS-SPEND-MORE-ON-CLAUDE-CO"
 
 
 @pytest.mark.platform
-def test_1_codex_plan_read_defaults_to_sol_medium(repo, monkeypatch, sdk_data):
+def test_1_codex_plan_read_defaults_to_astra_high(repo, monkeypatch, sdk_data):
     setup(repo)
     shop = new_story(repo, "SHOP")
     settings = shop / "forge.toml"
@@ -28,12 +28,12 @@ def test_1_codex_plan_read_defaults_to_sol_medium(repo, monkeypatch, sdk_data):
 
     assert read.returncode == 0, read.stdout + read.stderr
     [start] = _sent(log, "thread/start")
-    assert start["config"]["model"] == "gpt-6.2-sol"
-    assert start["config"]["model_reasoning_effort"] == "medium"
+    assert start["config"]["model"] == "gpt-6.3-astra"
+    assert start["config"]["model_reasoning_effort"] == "high"
 
 
 @pytest.mark.platform
-def test_2_native_codex_plan_read_uses_the_synced_sol_medium_role(repo, tmp_path, monkeypatch, sdk_data):
+def test_2_native_codex_plan_read_uses_the_synced_astra_high_role(repo, tmp_path, monkeypatch, sdk_data):
     setup(repo)
     shop = new_story(repo, "SHOP")
     settings = shop / "forge.toml"
@@ -51,6 +51,6 @@ def test_2_native_codex_plan_read_uses_the_synced_sol_medium_role(repo, tmp_path
         offer = json.loads(read.stdout)
         assert (offer["role"], offer["tool"]) == ("reader", "codex")
         role = tomllib.loads((shop / ".codex/agents/reader.toml").read_text("utf-8"))
-        assert (role.get("model"), role.get("model_reasoning_effort")) == ("gpt-6.2-sol", "medium")
+        assert (role.get("model"), role.get("model_reasoning_effort")) == ("gpt-6.3-astra", "high")
     finally:
         session.close()

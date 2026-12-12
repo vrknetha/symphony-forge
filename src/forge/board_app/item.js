@@ -174,20 +174,76 @@ function figures(row) {
       .map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, String(value)))));
 }
 
-function timeBar(row) {
-  const parts = [['work', row.working_seconds, 'work'], ['waiting', row.waiting_seconds, 'wait'], ['unknown', row.unknown_seconds, 'unknown']]
-    .filter(([, seconds]) => typeof seconds === 'number' && seconds > 0);
-  const total = parts.reduce((sum, [, seconds]) => sum + seconds, 0);
-  if (!total) return el('section', { class: 'block' }, el('h3', {}, 'Time'), el('p', { class: 'quiet' }, 'Time taken is unknown.'));
-  const bar = el('div', { class: 'bar-chart', 'aria-hidden': 'true' }, parts.map(([, seconds, tone]) => {
-    const part = el('span', { class: tone });
-    part.style.flexGrow = String(seconds);
-    return part;
-  }));
-  const forYou = row.time_breakdown?.waiting_for_owner;
-  return el('section', { class: 'block' }, el('h3', {}, `Time · ${duration(total)}`), bar,
-    el('p', { class: 'legend' }, parts.map(([name, seconds, tone]) => el('span', { class: tone }, `${name} ${duration(seconds)}`)),
-      typeof forYou === 'number' && forYou > 0 ? el('span', { class: 'for-you' }, `waited for a person ${duration(forYou)}`) : null));
+function elapsed(seconds) {
+  if (seconds > 0 && seconds < 60) return `${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes >= 48 * 60) {
+    const hours = Math.round(seconds / 3600);
+    return `${Math.floor(hours / 24)} d` + (hours % 24 ? ` ${hours % 24} h` : '');
+  }
+  return `${Math.floor(minutes / 60)} h` + (minutes % 60 ? ` ${minutes % 60} min` : '');
+}
+
+function timeGroups(s) {
+  const person = s.waiting_for_approval + s.waiting_for_answer + s.waiting_for_merge;
+  return [
+    ['Steps running', [
+      ['build', s.building, 'Building', 'The agent writes the code'],
+      ['review', s.reviewing + s.cold_read, 'Reviews and plan reads', 'Agents review the work or read the plan'],
+      ['test', s.own_tests, 'Tests on the laptop', 'Tests that run on this laptop'],
+      ['checks', s.waiting_for_ci, 'Online checks (CI)', 'Checks that run on GitHub'],
+    ]],
+    ['Waiting', [
+      ['queue', s.waiting_in_line, 'Queue on the laptop', 'Waiting for a free place to run tests'],
+      ['person', person, 'Waiting for a person',
+        `Approve ${elapsed(s.waiting_for_approval)} · Answer ${elapsed(s.waiting_for_answer)} · Merge ${elapsed(s.waiting_for_merge)}`],
+      ['blocked', s.waiting_for_dependency + s.waiting_for_default_branch, 'Waiting for an earlier part or main',
+        'An earlier part is not merged, or checks on main fail'],
+      ['gap', s.between_steps, 'Between steps', 'Forge was between two steps'],
+    ]],
+    ['Not measured', [
+      ['missing', s.unmeasured, 'Not measured', 'Time with no recorded cause'],
+    ]],
+  ];
+}
+
+function timeBar(groups, attrs) {
+  const bar = el('span', { class: 'time-bar', ...attrs });
+  for (const [, rows] of groups) {
+    for (const [cause, seconds] of rows) {
+      if (!seconds) continue;
+      const part = el('span', { 'data-cause': cause });
+      part.style.flexGrow = String(seconds);
+      bar.append(part);
+    }
+  }
+  return bar;
+}
+
+export function timeBreakdown(itemTime) {
+  const total = itemTime?.total_seconds;
+  const section = el('section', { class: 'time-breakdown' }, el('h3', {}, 'Time'));
+  if (!total) {
+    section.append(el('p', {}, total === 0 ? 'Less than a second elapsed.' : 'The records do not show how long this took.'));
+    return section;
+  }
+  const groups = timeGroups(itemTime.seconds);
+  section.firstChild.append(' ', el('strong', {}, elapsed(total)));
+  const table = el('table', { 'aria-label': 'Where the time went' },
+    el('thead', {}, el('tr', {}, ['Where the time went', 'Time', 'Share'].map((label) => el('th', { scope: 'col' }, label)))));
+  for (const [group, rows] of groups) {
+    const body = el('tbody', {}, el('tr', {}, el('th', { scope: 'rowgroup', colspan: 3 }, group)));
+    for (const [cause, seconds, label, detail] of rows) {
+      body.append(el('tr', { class: seconds ? '' : 'none' },
+        el('th', { scope: 'row' }, el('span', { 'data-cause': cause }), label, el('small', {}, detail)),
+        el('td', {}, elapsed(seconds)), el('td', {}, `${Math.round(100 * seconds / total)}%`)));
+    }
+    table.append(body);
+  }
+  table.append(el('tfoot', {}, el('tr', {}, el('th', { scope: 'row' }, 'Total'), el('td', {}, elapsed(total)), el('td', {}, '100%'))));
+  section.append(timeBar(groups, { role: 'img', 'aria-label': 'Time breakdown' }), table);
+  return section;
 }
 
 function roundList(row, limit) {
@@ -210,7 +266,9 @@ function partList(parts, current) {
     el('button', { type: 'button', class: `part ${part.id === current ? 'current' : ''}`,
                    'data-focus': `part-${part.id}`,
                    'aria-current': part.id === current ? 'true' : 'false', onclick: () => openDrawer(part.id) },
-      el('span', {}, part.title), el('span', { class: `state ${TONE[stage(part)] || 'needs-you'}` }, stage(part))))));
+      el('span', {}, part.title), el('span', { class: `state ${TONE[stage(part)] || 'needs-you'}` }, stage(part)),
+      part.item_time?.total_seconds > 0 ? el('span', {}, elapsed(part.item_time.total_seconds)) : null,
+      part.item_time?.total_seconds > 0 ? timeBar(timeGroups(part.item_time.seconds), { 'aria-hidden': 'true' }) : null))));
 }
 
 // The drawer
@@ -231,8 +289,10 @@ function drawerBody(row) {
     el('p', { class: 'quiet' }, el('strong', {}, row.queue_action_label), ' ', row.queue_action))];
   return [
     head,
-    timeBar(row),
+    timeBreakdown(row.item_time),
     el('section', { class: 'block' }, el('h3', {}, 'Rounds'), roundList(row, 4)),
+    row.kind === 'story' && parts.length > 0 && row.item_time?.total_seconds > 0
+      ? el('p', { class: 'quiet' }, 'When parts run at the same time, the story counts that time once.') : null,
     parts.length ? el('section', { class: 'block' }, el('h3', {}, row.kind === 'story' ? 'Its parts' : 'Its story’s parts'),
       partList(parts, row.id)) : null,
     figures(row),
@@ -511,7 +571,7 @@ function overview(row) {
       history.length ? el('ol', { class: 'events' }, history.slice().reverse().map((event) =>
         el('li', {}, el('time', { datetime: event.time }, day(event.time)),
           el('span', {}, recordedWords(event.line, 'A worker asked a technical question.'))))) : null),
-    timeBar(row),
+    timeBreakdown(row.item_time),
     row.took?.length ? el('section', { class: 'block' }, el('h2', {}, 'How long each step took'),
       el('ul', { class: 'took-list' }, row.took.map((line) => el('li', {}, line)))) : null,
   ].filter(Boolean);

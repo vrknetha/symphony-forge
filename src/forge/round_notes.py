@@ -38,6 +38,8 @@ def live(lock: Path) -> dict[str, Any] | None:
 
 
 def queue(top: Path, item: str, note: str) -> bool:
+    from forge import board, live_note
+
     lock = codex._item_file(top, item, ".lock", "Build")
     first = live(lock)
     with codex._one_at_a_time(lock):
@@ -54,6 +56,19 @@ def queue(top: Path, item: str, note: str) -> bool:
             repo.refuse(OLDER, item=item)
         if "closed" in (first.get("note_phase"), current.get("note_phase")):
             repo.refuse(ENDED, item=item)
+        if current["note_phase"] == "running" and not current.get("native_run"):
+            runs = [run for run in board.active_runs(top, item)
+                    if run.get("kind") == "work" and run.get("family") == "codex"
+                    and run.get("process", {}).get("pid") == current["pid"]]
+            if len(runs) == 1:
+                reply = live_note.send(top, runs[0]["id"], note)
+                if reply.get("steered"):
+                    print(f"Codex received the note for {item}.", flush=True)
+                    return True
+                if "steered" not in reply:
+                    repo.refuse(("Forge could not confirm delivery of the note for {item}. "
+                                 "Forge did not queue it.",
+                                 "Check the work log before you send it again."), item=item)
         codex._record(lock, notes=[*current["notes"], note])
     print(f"Note queued for {item}.", flush=True)
     return True
