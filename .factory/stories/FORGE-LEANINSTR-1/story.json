@@ -1,7 +1,17 @@
 {
+  "approval": {
+    "at": "2026-12-12T08:08:15.671012+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01HPXnCcg3c3HNmzarr5c9KG",
+    "hash": "d06e0ec9bd786fc432f8d7b58d1700a76ea356a9cdba5d5d6d661b56158fbafb",
+    "login": "vrknetha",
+    "round": 2,
+    "runtime": "claude",
+    "session": "e190ad24-fa54-4ab9-aa81-61e083316ef7"
+  },
   "doc": "plans/FORGE-LEANINSTR-1.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-12T07:37:33.573874+00:00",
@@ -14,9 +24,16 @@
     {
       "at": "2026-12-12T08:00:06.761842+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-12T08:08:21.192319+00:00",
+      "step": "approved"
     }
   ],
   "title": "Give Forge agents leaner instructions",
+  "touch_ids": [
+    "f981b8a08f01f73c5b976811"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
