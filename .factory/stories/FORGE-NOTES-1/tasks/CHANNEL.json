@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-NOTES-1-CHANNEL",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T08:27:19.101780+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T08:47:27.526788+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "907770be8400a63c1e4a5d43c95a889d6ee18dd9",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
