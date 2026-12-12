@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 1094,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -25,26 +25,15 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1f553f3f28511eca43a30748e7cc78ef30a92dbfbe2a7123908b2139fb46d7be",
-    "changed": "67aece2fc0ea3496d760abb968bc63f7bb7323cdf1fca655821d17d030710f01",
-    "commit": "d47bbb0de57766c10bbcf1f8b7b834fea850c192",
+    "branch_diff": "892037a32a5e422107e121ac7c31635bf85c1531ffa3e417c2eb05479c8d6ead",
+    "changed": "dd17b42d018e98ff9b8c4088fa37dac47be48f61cbf7d65dd4c98623c5c4aef3",
+    "commit": "e92973fcf7fc7d934002205714b860fb1b8293af",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 2
     },
     "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - every grouped Forge pull request changing any src/forge/*.py file after the next release downloads the core-only release function map and runs forge test --change.\n\nforge.toml:7 adds -m \"not forge_companion\" to Forge's test command, so the nightly Core test suite (.github/workflows/forge.yml:191-195, src/forge/fullrun.py:159) runs pytest with companion tests deselected. Because src/forge/state/__init__.py:182-187 records only post-deselection collected IDs (pytest_xdist_node_collection_finished and pytest_collection_finish), the release artifact forge-function-map.json.gz (docs/guide.md:977,986) has only core tests in data[\"tests\"].\n\nOn every grouped pull request (FORGE_GROUPS=6, forced for all src/forge/*.py changes by .forge/review-tests.py:510-513), src/forge/fasttest.py:1092-1094 strips ' -m \"not forge_companion\"' before line 1149 attaches src/forge/function_selection.py. Without that filter, pytest collects all core and companion tests, so src/forge/function_selection.py:19-25 compares full collection against the core-only MAP_TESTS (collected ^ MAP_TESTS). Every unchanged companion test appears in odd, causing function_selection to always write \"the release map's test list differs at <companion test>.\" and return without filtering. This permanently disables function-level PR selection after the next release and widens every grouped Forge PR to run the entire core and companion suite.\n\nKeep the release map's test universe aligned with grouped function selection (for example, restrict the function-map inventory comparison/selection to the mapped core tests or handle companion tests separately from MAP_TESTS, while still keeping Proof-list and changed companion tests selected), and prove it with a command-level test in tests/test_function_selection.py or tests/test_companion_release.py.",
-        "file": "src/forge/fasttest.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 1094,
-        "priority": "P1",
-        "title": "Stripping the companion filter in pytest_tests breaks release function-map selection on every grouped Forge PR",
-        "work": 2
-      },
       {
         "body": "Gain 2, Work 1, Harm 1\nCheck: After merging to main, run both .github/workflows/forge.yml (full-suite / Core test suite) and .github/workflows/starter-smoke.yml on the same default-branch commit and confirm both forge-full-suite and forge-companion-suite report success on that exact commit.\nOwner: Forge maintainer\n\nBoth status-publishing jobs (.github/workflows/forge.yml:220 and .github/workflows/starter-smoke.yml:137) run only on refs/heads/<default_branch>, so default-branch end-to-end proof for the same commit can only be verified after merge.",
         "file": ".github/workflows/starter-smoke.yml",
@@ -57,12 +46,12 @@
         "work": 1
       }
     ],
-    "id": "a45fb708-95c3-4e5f-afd7-5faf8e3df75d",
+    "id": "b627e0bc-50a2-4d16-9797-edf3126833c0",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T11:42:28.040562+00:00",
@@ -81,6 +70,10 @@
       "at": "2026-12-12T15:46:03.251657+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:52:22.514668+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
