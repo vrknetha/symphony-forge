@@ -21,12 +21,14 @@ import json
 import os
 import pathlib
 import sys
+import threading
 import time
 
 VERSION = "0.177.1"
 THREAD, TURN = "thr-stub-1", "turn-stub-1"
 DECLINE = {"decision": "decline"}
 LOG = pathlib.Path(__file__).resolve().parent / "codex-app-server.jsonl"
+SEND_LOCK = threading.Lock()
 
 
 def log(**entry):
@@ -35,8 +37,9 @@ def log(**entry):
 
 
 def send(**message):
-    sys.stdout.write(json.dumps(message) + "\n")
-    sys.stdout.flush()
+    with SEND_LOCK:
+        sys.stdout.write(json.dumps(message) + "\n")
+        sys.stdout.flush()
 
 
 def reply(request, result):
@@ -45,6 +48,16 @@ def reply(request, result):
 
 def notify(method, **params):
     send(method=method, params=dict(params, stubUnknownField=True))
+
+
+def receive_steer(message):
+    if os.environ.get("STUB_CODEX_REJECT_STEER"):
+        send(id=message["id"], error={"code": -32600, "message": "The turn already ended."})
+        return
+    if marker := os.environ.get("STUB_CODEX_STEER_CLOSE"):
+        pathlib.Path(marker).touch()
+        return
+    reply(message, {"turnId": TURN})
 
 
 def finish_turn(config, status, overloaded=False, cwd=".", test=None):
@@ -190,8 +203,13 @@ def main():
                                        check=True, stdout=sys.stderr)
                 if status == "vanish":
                     return
-                finish_turn(config, status,
-                            turns <= int(os.environ.get("STUB_CODEX_OVERLOADED", "0")), cwd, test)
+                finish_args = (config, status,
+                               turns <= int(os.environ.get("STUB_CODEX_OVERLOADED", "0")), cwd,
+                               test)
+                if os.environ.get("STUB_CODEX_WAIT_FOR"):
+                    threading.Thread(target=finish_turn, args=finish_args, daemon=True).start()
+                else:
+                    finish_turn(*finish_args)
             continue
         method, params = message["method"], message.get("params") or {}
         log(method=method, params=params)
@@ -248,6 +266,8 @@ def main():
                 send(id=ask, method=ask_method,
                      params={"threadId": THREAD, "turnId": TURN, "itemId": "cmd-1",
                              "command": command, "cwd": cwd, "stubUnknownField": True})
+        elif method == "turn/steer":
+            receive_steer(message)
         else:
             send(id=message["id"], error={"code": -32601, "message": "stub: no " + method})
 
