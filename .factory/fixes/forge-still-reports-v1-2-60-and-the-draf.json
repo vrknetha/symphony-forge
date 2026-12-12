@@ -1,4 +1,5 @@
 {
+  "allow_large": "Owner 12 Dec 2026: yes, allow it (release version bump touches installers, plugin and CI)",
   "amendments": [
     {
       "at": "2026-12-12T02:20:48.777275+00:00",
