@@ -420,6 +420,9 @@ def test(args) -> int:
                 "{base}", repo.git("merge-base", base, "HEAD", cwd=top))
         else:
             command = review.close_test(top, base, closing=args.change)
+        if cfg.get("repo") == "forge-source":
+            # Shared inputs can run the full command directly on a pull request.
+            command = command.replace(' -m "not forge_companion"', "")
         if not closing:
             command = skip_browser(top, command)
         # Shared inputs bypass docs skipping and use the workflow's own reuse decision.
@@ -1086,6 +1089,9 @@ def pytest_tests(base: str, command: str, entry: dict | None = None, *, round_ru
     excluded = []
     # Read as forge test --pytest reads test: close has already checked forge.toml.
     cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
+    if cfg.get("repo") == "forge-source":
+        # Only the nightly core run excludes companions. Picks include Proof list nodes.
+        command = command.replace(' -m "not forge_companion"', "")
     small = cfg.get("test_select") == "small"
     always = always_tests(Path.cwd(), cfg)
     required = always[:]
