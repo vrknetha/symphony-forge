@@ -8,8 +8,49 @@
     "start": "c7f6db33afd7dd485994680578ddccd9b2ce9951"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/board_app/item.css",
+      "file": "src/forge/board_app/item.css",
+      "gain": 3,
+      "harm": 3,
+      "line": 409,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Shared .time-breakdown table styles lose to pages.css inside Insights",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "87b1b50df730b2ddb98128e593e425c0c2de18409e95502672612de3fee3622a",
+    "changed": "84eb9bca0d791a56b6c09d8a2dadc59d2a34339b4dd8028f2380bef14abf9841",
+    "commit": "66f0e41c799713e830f632f5adf7e8ff374a7d53",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\n\nRaise: Functional: The shared `.time-breakdown` table cell styles in `src/forge/board_app/item.css:409-424` are overridden by `src/forge/board_app/pages.css:127-130` whenever `timeBreakdown()` is rendered inside `.insights`, breaking header alignment, column spacing, and the `Total` row divider.\n\nCase: normal use - `ITEM-UI` provides the shared `timeBreakdown(itemTime)` renderer and `.time-breakdown` styles for `RANGE-UI` on the Insights page (`src/forge/board_app/item.css:370`), and `RANGE-UI` does not have `item.css` in Scope. At startup `src/forge/board_app/item.js:643` appends `item.css`, while `src/forge/board_app/releases.js:44-46` appends `pages.css` later when Insights opens, so `pages.css` always comes later in the cascade.\n\nInside `<div class=\"insights\">` (`src/forge/board_app/insights.js:105`), `pages.css:55,127-130` applies `:is(.releases, .insights) th` `(0,1,1)`, `:is(.releases, .insights) td` `(0,1,1)`, and `:is(.releases, .insights) tbody th` `(0,1,2)`. These tie or beat `item.css:409` (`.time-breakdown th, .time-breakdown td`, `(0,1,1)`):\n- `thead th` (\"Time\" and \"Share\") gets `text-align: left` and `padding-right: 16px; padding-left: 0` from `pages.css:127` instead of right-aligned headers.\n- Every `td` gets `padding: 8px 16px 8px 0` (collapsing left padding between Time and Share and adding a 16px right gutter) and `border-top: 1px solid var(--line-soft)` from `pages.css:128`.\n- On `tfoot td`, `pages.css:128`'s cell `border-top: 1px solid var(--line-soft)` overrides `item.css:424`'s `tfoot { border-top: 1px solid var(--ink); }` under `border-collapse: collapse`, breaking the dark divider above `Total` under the Time and Share columns.\n- `tbody th[scope=\"row\"]` inherits `padding-right: 16px` and `border-top: 1px solid var(--line-soft)` from `pages.css:130` because `item.css:419` only sets `padding-left`.\n\nFix by raising specificity in `item.css` (or excluding `.time-breakdown` from the generic table rules in `pages.css:126-130`, which is also in Scope) and resetting cell `border-top: 0` / `padding-right: 0`.",
+        "file": "src/forge/board_app/item.css",
+        "gain": 3,
+        "harm": 3,
+        "line": 409,
+        "priority": "P1",
+        "title": "Shared .time-breakdown table styles lose to pages.css inside Insights",
+        "work": 1
+      }
+    ],
+    "id": "db79c991-c5a5-42ba-accd-9a7efee73ecc",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T09:13:32.566317+00:00",
@@ -19,6 +60,10 @@
       "at": "2026-12-12T09:14:59.242554+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T09:39:21.096254+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
