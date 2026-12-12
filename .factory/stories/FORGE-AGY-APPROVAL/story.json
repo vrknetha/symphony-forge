@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26b1f-1e82-7403-946a-da878f996c89",
+    "head": null,
+    "start": "ea84b18741744aa33675a96661400306fb98bbf3"
+  },
   "doc": "plans/FORGE-AGY-APPROVAL.md",
   "human_touches": 0,
   "status": "planning",
