@@ -1,13 +1,13 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-12T14:14:58.237701+00:00
-seconds: 693.511
-read_hash: 8c471e7d112b194a946f083b8abcf60bb2cd86d0
-round: 1
-passed: no
-doc_seen: 8c471e7d112b194a946f083b8abcf60bb2cd86d0
+read_at: 2026-12-12T15:32:22.250306+00:00
+seconds: 47.235
+read_hash: 9281e82ce6c9d6d3e16030198fe7dd3e96cf653b
+round: 2
+passed: yes
+doc_seen: 9281e82ce6c9d6d3e16030198fe7dd3e96cf653b
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 0f54684b6788d9494db4ae1b268471449133deb1
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
@@ -76,3 +76,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    [locks.py](file:///src/forge/state/locks.py#L22) uses `lock.with_suffix(".guard")`, so `runner.json` and `runner.log` both resolve to `.git/forge/runner.guard`. Because `stops.ended` ([stops.py](file:///src/forge/stops.py#L21), [stops.py](file:///src/forge/stops.py#L805), [stops.py](file:///src/forge/stops.py#L814)) calls `runner._log_append` while holding `_one_at_a_time(runner.json)`, locking `runner.log` with `_one_at_a_time(folder / "runner.log")` causes a non-reentrant self-deadlock; using a distinct guard (e.g. `runner-log.lock`) also needs `runner.json` locked outside `runner-log.lock` during stop-preserving rotation to match `stops.ended`'s lock order.
    Gain 2, Work 1, Harm 2
+
+## Round 2
+
+No findings.
