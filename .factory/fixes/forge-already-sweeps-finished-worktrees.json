@@ -8,6 +8,13 @@
   ],
   "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
   "branch": "fix/forge-already-sweeps-finished-worktrees",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26ad0-4161-7603-90fe-9321b40e1d74",
+    "head": null,
+    "start": "cea53cac8409ea964e6498b3acb0488c66da7de0"
+  },
   "done_when": "On new, adopted, and upgraded clients, an existing cleanup pass removes eligible finished or merged story worktrees and stale temporary chat worktrees while keeping active checkouts and folders with uncommitted files or unpushed commits. Works across macOS, Linux, and Windows, handling platform temp folders and in-use files safely.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
