@@ -38,8 +38,9 @@ def _client_files(env, main_state: str, test_command: str, monkeypatch) -> None:
     repo.write("state.json", main_state)
     repo.write("vitest.config.mjs", '''export default {
   test: {
-    reporters: ["default", ["junit", { outputFile: "artifacts/vitest-config.xml" }],
-                ["json", { outputFile: "artifacts/vitest-config.json" }]],
+    reporters: ["default", ["junit", { outputFile: "artifacts/vitest-config.xml" }], "json"],
+    // A reporter-local outputFile takes precedence over --outputFile.json.
+    outputFile: { json: "artifacts/vitest-config.json" },
     projects: [
       { test: { name: "alpha", include: ["tests/vitest/project-case.test.mjs"],
                 setupFiles: ["tests/vitest/alpha.mjs"] } },
@@ -213,7 +214,7 @@ def _task_plan_proof(env, monkeypatch, reports_path: Path) -> None:
                and "the saved item is readable" in line for line in results.splitlines()), results
     assert "tests/vitest/plan-proof.test.mjs::the saved item is readable failed" not in output
     assert (branch / "artifacts/vitest-config.xml").is_file()
-    assert (branch / "artifacts/vitest-override.json").is_file()
+    assert (branch / "artifacts/vitest-override.json").is_file(), output
     assert (branch / "artifacts/playwright-config.json").is_file()
     assert any(row["branch"] == "task/SHOP-T1" and row["proof"] and row["unsharded"]
                for row in _receipts(reports_path))
@@ -295,7 +296,7 @@ def test_2_client_failures_hold_only_when_main_matches_every_case(land, case, mo
     assert outputs[1].returncode == 1, outputs[1].stdout + outputs[1].stderr
     assert "browserless saved item assertion" in outputs[1].stdout
     assert outputs[2].returncode == 0, outputs[2].stdout + outputs[2].stderr
-    assert (first / "artifacts/vitest-override.json").is_file()
+    assert (first / "artifacts/vitest-override.json").is_file(), outputs[0].stdout + outputs[0].stderr
     assert (first / "artifacts/vitest-config.xml").is_file()
     assert (first / "artifacts/vitest-config.json").is_file()
     assert (first / "artifacts/playwright-config.json").is_file()
