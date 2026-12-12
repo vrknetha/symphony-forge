@@ -210,6 +210,14 @@ def clean_old_data(top: Path) -> None:
                                 if re.fullmatch(r"[a-f0-9]{12}", path.name) and path.name not in keep))
 
 
+FULL_FLAGS = ("--dangerously-skip-permissions",)
+READ_BLOCKS = {
+    "direct write tools": ("write_file(*)",),
+    "built-in web tools": ("execute_url(*)", "read_url(*)"),
+    "connected tool servers": ("mcp(*)",),
+}
+
+
 def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
     checkout = (checkout or top).resolve()
     root = home(top)
@@ -252,11 +260,24 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
         if shared:
             (folder / "config/skills.json").unlink(missing_ok=True)
         settings.update(toolPermission="strict", permissions={
-            "deny": ["write_file(*)", "execute_url(*)", "read_url(*)", "mcp(*)"],
+            "deny": [tool for group in READ_BLOCKS.values() for tool in group],
             "ask": ["read_file(*)"],
         })
     write("antigravity-cli/settings.json", settings)
     return folder
+
+
+def access(mode: str) -> str:
+    if mode == "full":
+        prompts = " skips permission prompts and" if "--dangerously-skip-permissions" in FULL_FLAGS else ""
+        return (f"The full profile{prompts} allows file reads and writes beyond the checkout, built-in web "
+                "tools and shell network access under Forge's command guard. Forge loads no "
+                "connected tool servers.")
+    blocked = list(READ_BLOCKS)
+    return ("Forge starts in a disposable checkout copy. Antigravity can read files outside the copy. "
+            f"Its {', '.join(blocked[:-1])} and {blocked[-1]} are blocked. "
+            "Allowed shell commands can write files outside the copy and reach the network "
+            "within host permissions and Forge's command guard.")
 
 
 @contextmanager
@@ -427,14 +448,12 @@ def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
             if ran["effort"]:
                 print(f"thinking: {ran['effort']}", flush=True)
         if chat := ran.get("chat"):
-            usage = {}
-            if (total := ran.get("input_tokens")) is not None:
-                cached = ran["cached_input_tokens"] or 0
-                usage = {"input_tokens": total - cached, "cache_read_input_tokens": cached,
-                         "output_tokens": ran["output_tokens"]}
             spent.mkdir(exist_ok=True)
             (spent / f"{copy.name}.jsonl").write_text(json.dumps({
-                "type": "result", "session_id": chat, "usage": usage,
+                "type": "forge.usage", "session_id": chat,
+                "usage": {key: ran.get(key) for key in (
+                    "input_tokens", "cached_input_tokens", "output_tokens",
+                )},
             }) + "\n", encoding="utf-8")
     if tool := result.get("refused_tool"):
         refusal = f'{REVIEW_TOOL_REFUSED} "{tool}"'
@@ -488,7 +507,8 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
         resume = (codex.record(top, target, "Grill").get("antigravity") or {}).get("id")
     temporary = kind in ("explore", "ask") and not ask_key
     with (TemporaryDirectory(dir=folder, prefix="explore-") if temporary else nullcontext()) as scratch, \
-            repo.record_run(top, target, "read", family="antigravity", **models) as ran:
+            repo.record_run(top, target, "ask" if kind == "ask" else "read",
+                            family="antigravity", **models) as ran:
         if ask_key:
             cwd = folder / "ask" / ask_key
         else:
@@ -587,7 +607,7 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
             raise FileNotFoundError(PROGRAM)
         command = [str(Path(program).absolute()), "acp", "--gemini-dir", str(folder)]
         if mode == "full":
-            command.append("--dangerously-skip-permissions")
+            command.extend(FULL_FLAGS)
         env = machine.worker_env()
         if mode == "read":
             # Git settings used to prepare evidence must not change the agent's shell.
@@ -743,20 +763,29 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
             level = options.get("thought_level", {}).get("currentValue")
             print(f"Antigravity runs {current} at {level or 'its own level'}.", flush=True)
             ran.update(model=current, effort=level)
-            usage: dict[str, int] = {}
+            usage: dict[str, int | None] = {
+                "inputTokens": None, "cachedReadTokens": None,
+                "outputTokens": None, "thoughtTokens": None,
+            }
             tokens: dict[str, int | None] = {}
 
             def ask(text: str) -> dict:
                 result = call("session/prompt", {
                     "sessionId": chat, "prompt": [{"type": "text", "text": text}],
                 })
-                for key, value in (result.get("usage") or {}).items():
-                    if isinstance(value, int):
-                        usage[key] = usage.get(key, 0) + value
-                cached = usage.get("cachedReadTokens", 0)
-                tokens.update(input_tokens=usage["inputTokens"] + cached if "inputTokens" in usage else None,
-                              cached_input_tokens=cached if usage else None, output_tokens=usage.get("outputTokens"),
-                              reasoning_output_tokens=usage.get("thoughtTokens"))
+                reported = result.get("usage")
+                for key in usage:
+                    value = reported.get(key) if isinstance(reported, dict) else None
+                    previous = usage[key]
+                    if type(value) is int:
+                        usage[key] = (previous if previous is not None else 0) + value
+                cached = usage["cachedReadTokens"]
+                input_tokens = usage["inputTokens"]
+                total_input = (input_tokens + cached
+                               if input_tokens is not None and cached is not None else input_tokens)
+                tokens.update(input_tokens=total_input,
+                              cached_input_tokens=cached, output_tokens=usage["outputTokens"],
+                              reasoning_output_tokens=usage["thoughtTokens"])
                 ran.update(tokens)
                 return result
 

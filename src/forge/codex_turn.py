@@ -24,11 +24,12 @@ from openai_codex import ApprovalMode, Codex, Sandbox, api
 from openai_codex.client import CodexClient
 from openai_codex.errors import InvalidRequestError, JsonRpcError
 from openai_codex._run import _final_assistant_response_from_items
-from openai_codex.models import (ItemCompletedNotification, ThreadTokenUsageUpdatedNotification,
-                                 TurnCompletedNotification, UnknownNotification)
+from openai_codex.models import ItemCompletedNotification, TurnCompletedNotification, UnknownNotification
 from openai_codex.types import ReasoningEffort
 
 LOCK = threading.Lock()
+ACTIVE_LOCK = threading.Lock()
+ACTIVE_TURN: api.TurnHandle | None = None
 START = 120  # the seconds Codex gets to start: Codex() waits on initialize with no timeout
 STARTING = threading.Lock()  # end() never falls between the app-server starting and SERVER
 SERVER: list[int] = []  # the app-server's process id once it has started, for end() on Windows
@@ -78,7 +79,9 @@ class Client(CodexClient):
             # Resume reports the earlier turn's totals before this turn's notifications.
             # Rate-limit and compaction updates can repeat usage without a model response.
             self.usage_before_turn.setdefault((thread, turn), self.usage_by_thread.get(thread, {}))
-            self.usage_by_thread[thread] = params["tokenUsage"]["total"]
+            reported = {key: count for key, count in params["tokenUsage"]["total"].items()
+                        if type(count) is int}
+            self.usage_by_thread[thread] = {**self.usage_by_thread.get(thread, {}), **reported}
         # Settings receipts are thread-scoped, so the SDK's turn stream omits them.
         if (method == "thread/settings/updated" and isinstance(params, dict)
                 and self.speed_thread and params.get("threadId") == self.speed_thread):
@@ -122,10 +125,23 @@ def end() -> None:
 
 
 def watch() -> None:
-    """Pass on each line saying Forge recorded an id, and end everything once Forge, the calling
-    process, goes away: its end of stdin closes."""
-    for _ in sys.stdin:
-        RECORDED.release()
+    """Handle acknowledgements and notes until Forge closes stdin."""
+    for line in sys.stdin:
+        if line == "recorded\n":
+            RECORDED.release()
+            continue
+        with ACTIVE_LOCK:
+            turn = ACTIVE_TURN
+        if turn is None:
+            emit(steered=None, reason="Codex has no active turn to receive the note.")
+            continue
+        try:
+            response = turn.steer(json.loads(line)["note"])
+            emit(steered=response.turn_id)
+        except JsonRpcError as error:
+            emit(steered=None, reason=error.message)
+        except Exception as error:
+            emit(unconfirmed=True, reason=str(error) or "Codex could not confirm delivery.")
     end()
 
 
@@ -135,6 +151,7 @@ def late() -> None:
 
 
 def main() -> int:
+    global ACTIVE_TURN
     emit(driver=os.getpid())  # Forge records this process, as it now runs, before it sends a request
     request = json.loads(sys.stdin.readline())
     sandbox = Sandbox(request["sandbox"])
@@ -301,26 +318,33 @@ def main() -> int:
         for attempt in range(RETRIES + 1):
             turn = thread.turn(prompt, approval_mode=ApprovalMode.deny_all, sandbox=sandbox,
                                effort=turn_effort)
+            with ACTIVE_LOCK:
+                ACTIVE_TURN = turn
             if turn_effort is not None and selection["effort"] != turn_effort.value:
                 selection["effort"] = turn_effort.value
                 emit(selection=selection)
             emit(turn=turn.id, requested_tier=tier, tier=client.received_tier,
                  model=selection["model"], fast_wanted=selection["fast_wanted"])
-            usage, items, busy = None, [], False
+            items, busy, completed = [], False, False
             for event in turn.stream():
                 payload = event.payload
                 # warnings=False: the SDK's own models warn about their own union and enum fields.
                 params = (payload.params if isinstance(payload, UnknownNotification) else
                           payload.model_dump(mode="json", by_alias=True, exclude_none=True,
                                              warnings=False))
+                if event.method == "thread/tokenUsage/updated":
+                    before = client.usage_before_turn[(thread.id, turn.id)]
+                    emit(usage={key: count - before.get(key, 0)
+                                for key, count in params["tokenUsage"]["total"].items()
+                                if type(count) is int})
+                    continue
                 emit(event=event.method, params=params)
                 if isinstance(payload, ItemCompletedNotification):
                     items.append(payload.item)
-                elif isinstance(payload, ThreadTokenUsageUpdatedNotification):
-                    before = client.usage_before_turn[(thread.id, turn.id)]
-                    usage = {key: count - before.get(key, 0)
-                             for key, count in params["tokenUsage"]["total"].items()}
                 elif isinstance(payload, TurnCompletedNotification):
+                    completed = True
+                    with ACTIVE_LOCK:
+                        ACTIVE_TURN = None
                     error = payload.turn.error
                     busy = payload.turn.status.value == "failed" and overloaded(
                         params["turn"].get("error") or {})
@@ -328,7 +352,9 @@ def main() -> int:
                                 "tier": client.received_tier})
                     # The same final text as the SDK's TurnResult.final_response.
                     emit(status=payload.turn.status.value, error=error and error.message,
-                         text=_final_assistant_response_from_items(items), usage=usage)
+                         text=_final_assistant_response_from_items(items))
+            if not completed:
+                return 1
             if attempt == 0 and not ephemeral:
                 # Drain turn events before another request so live progress cannot wait on it.
                 try:
@@ -368,6 +394,8 @@ def main() -> int:
             time.sleep(wait)
         return 0
     finally:
+        with ACTIVE_LOCK:
+            ACTIVE_TURN = None
         codex.close()
 
 

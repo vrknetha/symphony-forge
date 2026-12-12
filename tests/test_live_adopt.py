@@ -12,6 +12,7 @@ import pytest
 
 from conftest import ROOT, _install
 from test_close import CLEAN, CODEX_STUB, PIN, run
+from test_host_access import host_access_block
 
 STORY = "FORGE-LIVE-1"
 BRANCH, ITEM = "fix/adopt-forge", "adopt-forge"
@@ -69,6 +70,9 @@ def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     assert adopted.returncode == 0, adopted.stdout + adopted.stderr
     where = repo.path.parent / f"{repo.path.name}-fix-adopt-forge"
     assert f"Next: your tests in {where}, then forge close {ITEM}" in adopted.stdout
+    block = host_access_block(adopted.stdout)
+    assert all(f"  {row}: " in block for row in ("Builds", "Reviews", "Cold reads", "Asks"))
+    assert block.startswith("  Builds: Claude Code")
     assert ('For GitHub merge protection settings, follow the "GitHub merge protection" '
             'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.') in adopted.stdout
 
@@ -96,6 +100,11 @@ def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     guide = repo.git("show", f"{BRANCH}:.claude/skills/forge/SKILL.md")
     assert "## GitHub merge protection" in guide and "Require merge queue" in guide
     assert repo.git("show", f"{BRANCH}:.codex/skills/forge/SKILL.md") == guide
+    # The adoption PR includes the base UI skills for both agent hosts.
+    delivered = set(repo.git("ls-tree", "-r", "--name-only", BRANCH).splitlines())
+    for host in (".claude", ".codex"):
+        for name in ("impeccable", "emil-design-eng"):
+            assert f"{host}/skills/{name}/SKILL.md" in delivered
     assert "  merge_group:" in repo.git("show", f"{BRANCH}:.github/workflows/forge.yml")
     assert "  review-merge-group:" in repo.git("show", f"{BRANCH}:.github/workflows/forge-review.yml")
     assert "forge hook pre-commit" in (Path(repo.git(

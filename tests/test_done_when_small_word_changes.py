@@ -1,11 +1,8 @@
 """Every Not-done holds a fix; story tasks keep their approved-item boundary."""
-import subprocess
-import sys
-
 import pytest
 
 from test_close import blocked, body, env, finding  # noqa: F401
-from test_close_explains_findings_and_requires_done_when import earlier_close_command, setup_client
+from test_close_explains_findings_and_requires_done_when import earlier_close, setup_client
 from test_shortplan_briefs import NEW
 
 STORY = "not-done-fuzzy-match"
@@ -46,12 +43,10 @@ def test_1_fixes_block_every_not_done_and_tasks_keep_matching(env, adopted, kind
 
 def test_2_upgrade_reclassifies_a_saved_fix_not_done_without_another_review(env):
     setup_client(env, True)
-    command = earlier_close_command(env)
     item, _ = env.start_fix()
     note = finding("P2", "Not done: The worker brief uses a separate formatter")
     env.reviews(blocked(note))
-    earlier = subprocess.run([sys.executable, str(command), "close", item], cwd=env.repo.path,
-                             capture_output=True, text=True, timeout=60)
+    earlier = earlier_close(env, item)
     assert earlier.returncode == 0, earlier.stdout + earlier.stderr
     env.open_pr(body((env.gh_calls("pr", "edit") or env.gh_calls("pr", "create"))[-1]))
 

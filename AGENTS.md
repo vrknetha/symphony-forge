@@ -75,6 +75,8 @@ Each version bump adds `src/forge/release-notes/v<version>.md` for changes since
 ### Tests for Forge
 
 - Every round, including CI test mode, run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`. Fix failures, rerun and commit. Checks catch duplicate or missing rule labels and files over 1,200 lines.
-- Run the Forge command in tests and never import Forge. Use the new-repo and upgrade coverage rules above.
+- Keep at least one subprocess test for each CLI command, hook and refusal message.
+  Pure logic tests can use `from forge.score import …` for deterministic inputs and return values.
+  Use the new-repo and upgrade coverage rules above.
 - Real Codex calls require `FORGE_LIVE_CODEX=1` from codex-smoke. Leave it unset locally.
 - P1 for reusable process rules added only to this repo; ship them in templates or commands.

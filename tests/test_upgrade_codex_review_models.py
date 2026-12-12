@@ -27,14 +27,13 @@ def test_1_upgrade_reports_and_replaces_terra_review_pins(up):
     result = up.run(RELEASE)
 
     assert_ready(up, result, ours(up))
-    for entry in ("models.review.codex", "models.light_review"):
-        assert f"Set {entry} to gpt-6.2-sol at high effort in forge.toml." in result.stdout
+    assert "Forge changed the Terra review settings to Astra at high effort." in result.stdout
     expected = settings.replace(
         'models.light_review = { model = "gpt-6.1-terra" }',
-        'models.light_review = { model = "gpt-6.2-sol", effort = "high" }',
+        'models.light_review = { model = "gpt-6.3-astra", effort = "high" }',
     ).replace(
         "model = 'gpt-6.1-terra' # Keep the comment.\neffort = \"max\"",
-        "model = 'gpt-6.2-sol' # Keep the comment.\neffort = \"high\"",
+        "model = 'gpt-6.3-astra' # Keep the comment.\neffort = \"high\"",
     )
     old_version = settings.split('version = "', 1)[1].split('"', 1)[0]
     expected = expected.replace(f'version = "{old_version}"', f'version = "{RELEASE}"', 1)

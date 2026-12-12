@@ -12,7 +12,9 @@ import sys
 from pathlib import Path
 from typing import Any, NoReturn
 
-from forge import __version__, repo
+from forge import __version__
+from forge.git import transport as repo
+from forge.state import Refused, refuse
 import forge
 
 REFUSALS = {
@@ -27,7 +29,7 @@ ROUTES = {
     "init": "init", "sync": "sync", "doctor": "doctor", "test": "fasttest",
     "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
     "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
-    "story approve": "approval", "task start": "task", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
+    "story approve": "approval", "task start": "task", "task withdraw": "withdraw", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
     "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land", "release": "release",
     "spec save": "records", "spec confirm": "records", "spec measure": "records",
     "spec payback": "payback", "decision new": "records", "decision accept": "records",
@@ -101,7 +103,7 @@ class _Commands(argparse._SubParsersAction):
 
 class _Parser(argparse.ArgumentParser):
     def error(self, message: str) -> NoReturn:
-        repo.refuse(REFUSALS["usage"], problem=f"{self.prog}: {message}", prog=self.prog)
+        refuse(REFUSALS["usage"], problem=f"{self.prog}: {message}", prog=self.prog)
 
 
 class _RootParser(_Parser):
@@ -142,7 +144,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         version = repo.git("--version").removeprefix("git version ")
         match = re.match(r"(\d+)\.(\d+)", version)
         if match and tuple(map(int, match.groups())) < (2, 38):
-            raise repo.Refused(
+            raise Refused(
                 f"Found Git {version}. Forge needs Git 2.38 or newer. Install a newer Git on this runner. "
                 "On Ubuntu, run sudo add-apt-repository -y ppa:git-core/ppa, "
                 "then sudo apt-get update and sudo apt-get install -y git.", "")
@@ -166,27 +168,27 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                                        "FORGE_GIT_CHECKED": str(int(git_checked))}).returncode
     args, extra = _parser().parse_known_args(argv)
     if extra and not args.words.startswith("hook "):
-        repo.refuse(REFUSALS["usage"],
-                    problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
-                    prog=f"forge {args.words}")
+        refuse(REFUSALS["usage"],
+               problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
+               prog=f"forge {args.words}")
     args.args = extra
     if args.words == "next" and args.watch:
         from forge import runner_view
 
         return runner_view.watch(args, top)
     if args.words == "next" and args.queue and (args.wait or args.offline):
-        repo.refuse(REFUSALS["usage"], prog="forge next",
-                    problem="Use --queue on its own. Remove --wait or --offline")
+        refuse(REFUSALS["usage"], prog="forge next",
+               problem="Use --queue on its own. Remove --wait or --offline")
     if args.words == "next" and args.offline:
         if args.wait:
-            repo.refuse(REFUSALS["usage"], prog="forge next",
-                        problem="Use --offline or --wait. Remove one of these options")
+            refuse(REFUSALS["usage"], prog="forge next",
+                   problem="Use --offline or --wait. Remove one of these options")
         from forge import stops
 
         return stops.offline_report(repo.root())
     if args.words == "close" and args.reviewer and (args.show or args.no_review or args.resolve):
-        repo.refuse(REFUSALS["usage"], prog="forge close",
-                    problem="--reviewer cannot be used with --show, --no-review or --resolve")
+        refuse(REFUSALS["usage"], prog="forge close",
+               problem="--reviewer cannot be used with --show, --no-review or --resolve")
     if args.words == "work":
         from forge.worker import stop_signals
         holding.enter_context(stop_signals(args))
@@ -205,9 +207,11 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         if item is not None and round_notes.route(item, args.note, holding):
             return 0
     if args.changes and not args.words.startswith("hook ") and args.words != "release":
+        from forge.repo import check_pin
+
         named = getattr(args, "item", None) or ""
-        repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
-                       words=args.words, tool=getattr(args, "tool", None))
+        check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
+                  words=args.words, tool=getattr(args, "tool", None))
     module, name = args.handler.split(":")
     try:
         function = getattr(importlib.import_module(f"forge.{module}"), name, None)
@@ -216,8 +220,8 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             raise
         function = None
     if function is None:
-        repo.refuse(REFUSALS["not_built"], command=args.words)
-    wake_runner = args.words not in ("test", "release") and (
+        refuse(REFUSALS["not_built"], command=args.words)
+    wake_runner = args.words not in ("test", "release", "task withdraw") and (
         not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
     try:
         with contextlib.ExitStack() as command:
@@ -247,7 +251,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             from forge import runner
             runner.wake(Path.cwd())
         return result
-    except repo.Refused as refusal:
+    except Refused as refusal:
         # A held part: start the runner, which waits for a passing full run and carries the part on.
         if args.words in ("land", "merge"):
             from forge import merge, runner, stops
@@ -269,15 +273,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with repo.command_cache(), contextlib.ExitStack() as holding:
             return _run(argv, holding)
-    except (repo.Refused, subprocess.CalledProcessError) as error:
-        if isinstance(error, repo.Refused):
+    except (Refused, subprocess.CalledProcessError) as error:
+        if isinstance(error, Refused):
             refusal = error
         else:
             # Keep the Git or GitHub diagnostic even when pin selection fails before dispatch.
             problem, step = REFUSALS["failed"]
             command = " ".join(map(str, error.cmd[:2]))
             detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
-            refusal = repo.Refused(problem.format(command=command, problem=detail), step)
+            refusal = Refused(problem.format(command=command, problem=detail), step)
         print(refusal, file=sys.stderr)
         return refusal.code
     except KeyboardInterrupt:  # Ctrl-C: the human stopped it on purpose, so no traceback

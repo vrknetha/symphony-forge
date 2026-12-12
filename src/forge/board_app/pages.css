@@ -29,18 +29,25 @@
   }
 }
 
-.releases, .insights {
+.releases {
   height: calc(100vh - 96px); /* the window less the header and main's padding: a laptop page, no scroll */
   display: flex;
   gap: var(--space-6);
 }
 
 .releases > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-.insights { flex-direction: column; gap: 20px; }
+main > div.insights { height: auto; display: flex; flex-direction: column; gap: 20px; }
+.insights .merge-usage h3 { margin: 0 0 var(--space-2); font-size: var(--size-body); overflow-wrap: anywhere; }
+.insights .merge-usage a { color: var(--moving); overflow-wrap: anywhere; }
+.insights .merge-usage .num { font-variant-numeric: tabular-nums; }
+
+@media (min-width: 1100px) {
+  .insights .panel .chart { flex: none; height: 180px; }
+}
 
 /* Half a screen (under about 1,100 pixels): the known issues go under the releases and the page scrolls. */
 @media (max-width: 1099px) {
-  .releases, .insights { height: auto; }
+  .releases { height: auto; }
   .releases { flex-direction: column; }
 }
 
@@ -59,7 +66,7 @@
   }
 
   .panel h2 { margin: 0; font-size: var(--size-region); line-height: 24px; font-weight: 600; }
-  .panel .sub, .panel thead th, .legend { font-size: var(--size-label); color: var(--ink-2); font-weight: 400; }
+  .panel .sub, .legend { font-size: var(--size-label); color: var(--ink-2); font-weight: 400; }
   .panel p { margin: 0; color: var(--ink-2); }
   .fill { flex: 1; min-height: 0; overflow: auto; }
 
@@ -116,11 +123,15 @@
   .parts [data-stage="merged"] { background: var(--ready); }
   .parts [data-stage="moving"] { background: var(--moving); }
 
-  table { border-collapse: collapse; width: 100%; }
-  th { text-align: left; padding: 0 var(--space-4) 6px 0; }
-  td { border-top: 1px solid var(--line-soft); padding: var(--space-2) var(--space-4) var(--space-2) 0; }
-  .num { text-align: right; }
-  tbody th { font-weight: 600; padding: var(--space-2) var(--space-4) var(--space-2) 0; border-top: 1px solid var(--line-soft); }
+  table:not(.time-breakdown table) {
+    border-collapse: collapse;
+    width: 100%;
+    thead th { font-size: var(--size-label); color: var(--ink-2); font-weight: 400; }
+    th { text-align: left; padding: 0 var(--space-4) 6px 0; }
+    td { border-top: 1px solid var(--line-soft); padding: var(--space-2) var(--space-4) var(--space-2) 0; }
+    .num { text-align: right; }
+    tbody th { font-weight: 600; padding: var(--space-2) var(--space-4) var(--space-2) 0; border-top: 1px solid var(--line-soft); }
+  }
 
   .known { width: 360px; flex: none; min-height: 0; overflow-y: auto; } /* a long list scrolls in the rail, never the page */
   .known header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
@@ -134,6 +145,9 @@
     font-size: var(--size-label);
     font-weight: 600;
     transition: transform 160ms var(--ease-out);
+  }
+  @media (max-width: 600px) {
+    .known .more, .known .close { min-height: 40px; }
   }
   .known .more:active, .known .close:active { transform: scale(0.97); }
   .known .more { border: 0; color: var(--moving); }

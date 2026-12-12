@@ -274,8 +274,9 @@ def _manual_merge_replay_stops_on_a_clash_in_the_stacked_part(env, previous):
     log = install_claude(repo)
     worked = repo.forge("work", "STACK/B")
     assert worked.returncode == 0, worked.stdout + worked.stderr
+    incoming = repo.git("rev-parse", "origin/main")
     assert calls(log)[-1]["brief"].startswith(
-        "First, finish the merge of origin/main: run git merge origin/main, resolve conflicts, "
+        f"First, finish the merge of origin/main: run git merge {incoming}, resolve conflicts, "
         "and commit it before other work.")
     where = repo.path.parent / f"{repo.path.name}-STACK-B"
     merged = subprocess.run(["git", "merge", "--no-edit", "origin/main"], cwd=where,
