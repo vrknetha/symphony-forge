@@ -21,12 +21,103 @@
   "fix_kind_explicit": true,
   "human_touches": 2,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.61.md",
+      "file": "src/forge/release-notes/v1.2.61.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 32,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: repeat resolved titles verbatim under Fixed known issues",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.61.md",
+      "file": "src/forge/release-notes/v1.2.61.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 30,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "v1.2.61 lists an already-fixed v1.2.60 Windows worktree bug as a new known issue",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.61.md",
+      "file": "src/forge/release-notes/v1.2.61.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 13,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: v1.2.61 notes misstate overdue nightly trigger and suppression category",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "88c24cf5eb7d0b6a97c5ba170ada1fe6d97c994d4a3a2cb794146e899a99f5be",
+    "changed": "b9bdbab6d84ef1eb57f6e78ba9f42318447a37c1fa28b1b68f5dc65bc9c66e46",
+    "commit": "f9980342f1f53ee42fe792281679eac960816664",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Not done\nCase: normal use - upgrading a client repo to v1.2.61 or syncing its generated Forge guides leaves already-resolved known issues open in .claude/skills/forge/SKILL.md and .codex/skills/forge/SKILL.md.\n\nsrc/forge/release-notes/v1.2.61.md:32-35 omits three resolved known issues from `## Fixed known issues`, so `release_notes.open_issues()` (`src/forge/release_notes.py:48-69`) keeps shipping them and their obsolete manual workarounds in `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`:\n1. `No command retires a started story part.` (introduced in `src/forge/release-notes/v1.2.44.md:26`, still open at `.claude/skills/forge/SKILL.md:28` and `.codex/skills/forge/SKILL.md:28`) was resolved since v1.2.60 by commit `3e3d501d0` (`FORGE-PARTWITHDRAW-1/WITHDRAW`, adding `forge task withdraw <KEY>/<TASK>`, noted in `src/forge/release-notes/v1.2.61.md:16` and `plans/FORGE-PARTWITHDRAW-1.md:12,50`).\n2. `A fix that grows past five files during a round gets stuck.` (introduced in `src/forge/release-notes/v1.2.47.md:36`, still open at `.claude/skills/forge/SKILL.md:46` and `.codex/skills/forge/SKILL.md:46`) was resolved since v1.2.60 by commit `6c4177280` (`src/forge/task.py:881`, `src/forge/templates/brief.md:189`, `src/forge/templates/close-reference.md:70-71`), which lets the coordinator record `forge fix allow-large` during an open fix round so the worker can retry the commit (noted in `src/forge/release-notes/v1.2.61.md:17`).\n3. `A finished story plan on an SSH box can remain stuck.` (introduced in `src/forge/release-notes/v1.2.59.md:47`, still open at `.claude/skills/forge/SKILL.md:60` and `.codex/skills/forge/SKILL.md:60`) was already resolved by commit `a0f644af4` right alongside commit `f56992585`, whose two `v1.2.59.md` SSH box entries are closed at `src/forge/release-notes/v1.2.61.md:34-35`.\n\nRepeat these resolved titles verbatim under `## Fixed known issues` and re-run `forge sync` so the generated `SKILL.md` files remove them.",
+        "file": "src/forge/release-notes/v1.2.61.md",
+        "gain": 4,
+        "harm": 3,
+        "line": 32,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: repeat resolved titles verbatim under Fixed known issues",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - every client repo upgrading to v1.2.61 receives a false open known issue in its upgrade notice and generated SKILL.md that contradicts v1.2.60 and stays open in all later releases until explicitly closed.\n\nsrc/forge/release-notes/v1.2.61.md:30 adds `- **Windows can leave a worktree after a merge.** The runner can exit while the merged item's worktree remains on disk. Workaround: none; the merge can complete even when the worktree remains.` as a new v1.2.61 known issue, which `forge sync` then propagates to `.claude/skills/forge/SKILL.md:63` and `.codex/skills/forge/SKILL.md:63`.\n\nThat bug was already fixed before v1.2.60 in commit `2972b2cb8` (`src/forge/land.py:175-177`), passed Round 2 review clean (`.factory/fixes/forge-merges-the-fix-on-windows-but-leav.json:23` records `\"outcome\": \"fixed in round 2\"` and line `42` records `\"status\": \"clean\"`), passed Windows CI, and was announced as fixed in `src/forge/release-notes/v1.2.60.md:15` (\"On Windows, let the runner remove the work folder after it merges a fix.\"). No commit or failure since v1.2.60 reopens it; `plans/spotted/forge-merges-the-fix-on-windows-but-leav.json:4-12` is only the stale Round 1 finding record that Round 2 fixed. Remove this entry from `## Known issues` and re-run `forge sync`.",
+        "file": "src/forge/release-notes/v1.2.61.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 30,
+        "priority": "P1",
+        "title": "v1.2.61 lists an already-fixed v1.2.60 Windows worktree bug as a new known issue",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\n\nTwo statements in `src/forge/release-notes/v1.2.61.md` slightly misdescribe how the merged v1.2.61 changes work:\n1. Line 13 says \"The runner starts an overdue nightly run when the repo has Forge's nightly suite.\" In `src/forge/fullrun.py:15-28`, `src/forge/templates/nightly-fallback.yml:1-83`, and `src/forge/templates/close-reference.md:185-188`, the overdue nightly run is started by the synced GitHub Actions fallback workflow (`.github/workflows/forge-nightly-fallback.yml` at 03:30 UTC), not by Forge's local background runner.\n2. Line 15 says \"Add a reason next to each new comment that turns off a type, lint, or accessibility check.\" In `src/forge/githooks.py:31-35` (commit `5248b8e95`), the hook checks type, lint (`noqa`, `eslint-disable`, `oxlint-disable`), and design (`impeccable-disable`) suppression comments rather than accessibility-specific checks.",
+        "file": "src/forge/release-notes/v1.2.61.md",
+        "gain": 2,
+        "harm": 1,
+        "line": 13,
+        "priority": "P2",
+        "title": "Follow-up: v1.2.61 notes misstate overdue nightly trigger and suppression category",
+        "work": 1
+      }
+    ],
+    "id": "447df5aa-8253-4776-9f16-5c49f5dad40e",
+    "last_finding_number": 3,
+    "status": "blocked"
+  },
   "round": 3,
   "scope": [
     "src/forge/__init__.py",
     "tests/test_release_version.py"
   ],
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T02:11:43.806380+00:00",
@@ -46,6 +137,10 @@
       "at": "2026-12-12T02:55:42.742218+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T03:02:22.068688+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
