@@ -18,7 +18,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import github, repo
+from forge import repo
+from forge.git import github
+from forge.process_control import identity
+from forge.state import locks
 
 REFUSALS = {
     "mixed_removal": ("Removed checks: {names}. Close refuses check removal with other changes.",
@@ -167,13 +170,12 @@ def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
     report_time = False
     failed = False
 
-    from forge import codex  # codex imports what imports checks
     # The waiting process: forge land --all leaves out a change only while that process runs.
-    with repo.record_run(top, item, "ci", process=codex.identity(os.getpid()), command=command,
+    with repo.record_run(top, item, "ci", process=identity(os.getpid()), command=command,
                          round=worker_round) as result:
         result.update(outcome="unknown", state="unknown")
         try:
-            with github.check_wait(top, slot) as (admit, waiting):
+            with github.check_wait(top, slot, poll=POLL) as (admit, waiting):
                 _wait(top, item, sha, names, branch, progress, result, waiting, admit,
                       retry_review=command == "close")
             report_time = True
@@ -205,7 +207,7 @@ def let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
     (a running wait lends the land queue place back) and needs no change to the workflow.
     A workflow can be queued before its job checks exist. Inspect the branch's recent
     workflows too, including retries on earlier heads with the same code."""
-    with github.check_wait(top, slot) as (admit, waiting):
+    with github.check_wait(top, slot, poll=POLL) as (admit, waiting):
         _let_finish(top, item, sha, names, branch, waiting, admit)
 
 
@@ -466,13 +468,12 @@ def _status(top: Path, item: str, sha: str, branch: str, cache: Path | None,
 
     if cache is None:
         return read()
-    from forge import codex
     # The common Git directory and its lock share both reads and queue recovery
     # across processes. Use the wait loop's clock for the snapshot's lifetime.
     with cache.with_suffix(".guard").open("a+b") as guard:
         # Nonblocking attempts bound both contention and persistent Windows lock errors.
         for _ in range(100):
-            if codex._try_lock(guard):
+            if locks._try_lock(guard):
                 break
             time.sleep(0.1)
         else:
@@ -498,7 +499,7 @@ def _status(top: Path, item: str, sha: str, branch: str, cache: Path | None,
                 temp.write_text(json.dumps({"at": time.monotonic(), "status": value}), encoding="utf-8")
                 os.replace(temp, cache)
         finally:
-            codex._unlock(guard)
+            locks._unlock(guard)
     if value == REFUSALS["connection"][0]:
         repo.refuse(REFUSALS["connection"], item=item)
     if isinstance(value, str):
