@@ -13,7 +13,6 @@ STORY = "FIX-GPT-6-1-SOL-IS-OUT-AND-ABOUT-40-CHEAPER"
 NEW = "gpt-6.2-sol"
 ASTRA = "gpt-6.3-astra"
 REVIEW = {"model": ASTRA, "effort": "high"}
-FORGE_REVIEW = {"model": "gpt-6.1-terra", "effort": "max"}
 HELPERS = {"subagents": "gpt-6-luna", "subagent_effort": "max"}
 
 
@@ -30,11 +29,11 @@ def test_1_forge_init_defaults_work_to_astra_medium_and_pins_claude_reviews(repo
                                 "claude": {"model": "claude-sonnet-5-5", "effort": "high"}}
 
 
-def test_2_this_repos_cold_reader_uses_terra_and_review_and_design_use_sol(repo):
+def test_2_this_repo_uses_astra_for_cold_reads_and_reviews_and_sol_for_design(repo):
     models = tomllib.loads((ROOT / "forge.toml").read_text(encoding="utf-8"))["models"]
-    assert models["grill"]["codex"] == FORGE_REVIEW
+    assert models["grill"]["codex"] == REVIEW
     assert models["design"]["codex"] == {"model": NEW, "effort": "high"}
     assert models["review"] == {
-        "codex": {"model": NEW, "effort": "high"},
+        "codex": REVIEW,
         "claude": {"model": "claude-sonnet-5-5", "effort": "high"},
     }

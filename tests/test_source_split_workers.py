@@ -18,7 +18,7 @@ def test_1_user_facing_and_plain_source_tasks_use_codex_low(
     page = repo.forge("work", "BOARD/PAGE")
 
     assert page.returncode == 0, page.stdout + page.stderr
-    assert "Building BOARD/PAGE with Codex (gpt-6.3-astra, medium) because workers = codex" in page.stdout, page.stdout
+    assert "Building BOARD/PAGE with Codex (gpt-6.2-sol, low) because workers = codex" in page.stdout, page.stdout
 
     started = repo.forge("task", "start", "BOARD/HELP")
     assert started.returncode == 0, started.stdout + started.stderr
@@ -27,9 +27,9 @@ def test_1_user_facing_and_plain_source_tasks_use_codex_low(
     repo.git("commit", "-qam", "Use this repo's settings", cwd=help_folder)
     plain = repo.forge("work", "BOARD/HELP")
     assert plain.returncode == 0, plain.stdout + plain.stderr
-    assert "Building BOARD/HELP with Codex (gpt-6.3-astra, medium) because workers = codex" in plain.stdout, plain.stdout
+    assert "Building BOARD/HELP with Codex (gpt-6.2-sol, low) because workers = codex" in plain.stdout, plain.stdout
     starts = _sent(codex_log, "thread/start")
     assert [(start["config"]["model"], start["config"]["model_reasoning_effort"])
-            for start in starts] == [("gpt-6.3-astra", "medium"), ("gpt-6.3-astra", "medium")]
+            for start in starts] == [("gpt-6.2-sol", "low"), ("gpt-6.2-sol", "low")]
     assert len(_sent(codex_log, "turn/start")) == 2
     assert calls(claude_log) == []
