@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-LEANINSTR-1-GUIDE",
+  "chat": {
+    "approval": "d06e0ec9bd786fc432f8d7b58d1700a76ea356a9cdba5d5d6d661b56158fbafb",
+    "claude": null,
+    "conversation": "01a26bed-b4b9-7541-93af-c868c98d1d5c",
+    "head": null,
+    "start": "7ab3fb1780430c103c7f8eb8654efef35ddc5bc5"
+  },
   "human_touches": 0,
   "round": 1,
   "status": "working",
