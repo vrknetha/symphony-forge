@@ -21,23 +21,49 @@
       "security": false,
       "title": "Shared .time-breakdown table styles lose to pages.css inside Insights",
       "work": 1
+    },
+    {
+      "area": "src/forge/board_app/pages.css",
+      "file": "src/forge/board_app/pages.css",
+      "gain": 2,
+      "harm": 1,
+      "line": 132,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Follow-up: Keep Next release Fixes count right-aligned",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b86814922d16ded02cb4bf2424fc2ee4c3baaa1029aeefc2ed1bc6348f7526fe",
-    "changed": "018880a646a6d0bed588df755d95a0bd444e5ddca83dd097129a0de90847009c",
-    "commit": "2ec584f028a23c501d97b7d8583b062f625fc273",
+    "branch_diff": "3ebae9a367032abae5c870827bd1a429728292a9dc4dfcd51acd801bc3a87f82",
+    "changed": "a8e23e08033451cb77f9653f163020538a864edbd54d512ff65845201438612d",
+    "commit": "abc86accbc08f661ce75dbae90a06100639d98ce",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "7f983477-a70f-4cb4-b2e6-37ad77a1a5e8",
-    "last_finding_number": 1,
+    "finding_numbers": {
+      "1": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\n\nMoving `.num { text-align: right; }` inside `table:not(.time-breakdown table)` at `src/forge/board_app/pages.css:126-134` drops right-alignment on the Next release `Fixes` total on the Releases page.\n\nIn `src/forge/board_app/releases.js:117`, `ul.stories > li.total` renders `<b class=\"num\">{fixes}</b>` in the 80 px third grid column (not inside a `<table>`), where every row above it uses `.note-end { text-align: right; }` (`src/forge/board_app/pages.css:111-120`). Keep `.num { text-align: right; }` matching `.stories .total .num` (while preserving `table:not(.time-breakdown table) .num` so it still beats `th { text-align: left; }`).",
+        "file": "src/forge/board_app/pages.css",
+        "gain": 2,
+        "harm": 1,
+        "line": 132,
+        "priority": "P2",
+        "title": "Follow-up: Keep Next release Fixes count right-aligned",
+        "work": 1
+      }
+    ],
+    "id": "8465f4b2-6d93-497d-a5fa-ff9bd6ec0b18",
+    "last_finding_number": 2,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T09:13:32.566317+00:00",
@@ -65,6 +91,10 @@
       "at": "2026-12-12T10:56:58.085673+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T11:10:28.921677+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

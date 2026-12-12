@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/board_app/pages.css\tFollow-up: Keep Next release Fixes count right-aligned",
+      "kind": "edge",
+      "path": "src/forge/board_app/pages.css",
+      "line": 132,
+      "text": "Follow-up: Keep Next release Fixes count right-aligned",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/ITEM-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "improve\tsrc/forge/board_app/item.js\tAn offline item page shows a browser error before the instruction to go back to Now.",
       "kind": "improve",
       "path": "src/forge/board_app/item.js",
