@@ -699,21 +699,66 @@ def lane_snapshot(*, read_only: bool = False) -> dict[str, Any]:
     return result
 
 
+def _cgroup_budgets() -> Iterator[tuple[int, int]]:
+    """A parent can impose a tighter memory budget than the worker's own group."""
+    try:
+        groups = Path("/proc/self/cgroup").read_text().splitlines()
+    except OSError:
+        return
+    for line in groups:
+        _, controllers, group = line.split(":", 2)
+        if not controllers:
+            base = Path("/sys/fs/cgroup")
+            limit, usage = "memory.max", "memory.current"
+        elif "memory" in controllers.split(","):
+            base = Path("/sys/fs/cgroup/memory")
+            limit, usage = "memory.limit_in_bytes", "memory.usage_in_bytes"
+        else:
+            continue
+        folder = base / os.path.normpath(group).lstrip("/")
+        while folder.is_relative_to(base):
+            with contextlib.suppress(OSError, ValueError):
+                cap = int((folder / limit).read_text())
+                used = int((folder / usage).read_text())
+                reclaimable = 0
+                with contextlib.suppress(OSError, ValueError):
+                    stats = dict(row.split() for row in (folder / "memory.stat").read_text().splitlines())
+                    reclaimable = int(stats.get("total_inactive_file", stats.get("inactive_file", "0")))
+                yield cap, max(0, cap - max(0, used - reclaimable))
+            folder = folder.parent
+
+
+def _linux_memory() -> tuple[int, int]:
+    values = {line.split()[0]: int(line.split()[1]) * 1024
+              for line in Path("/proc/meminfo").read_text().splitlines()}
+    total = values["MemTotal:"]
+    available = values.get("MemAvailable:")
+    if available is None:
+        # Cached includes shared memory, which cannot simply be discarded.
+        cache = max(0, values.get("Cached:", 0) - values.get("Shmem:", 0))
+        available = values["MemFree:"] + cache + values.get("Buffers:", 0) + values.get("SReclaimable:", 0)
+
+    for cap, remaining in _cgroup_budgets():
+        total = min(total, cap)
+        available = min(available, remaining)
+    return total, available
+
+
 def memory() -> dict[str, int | None]:
     """Available memory from the OS; an unreadable source never holds a run."""
     memory: dict[str, int | None] = {"total_bytes": None, "available_bytes": None}
     with contextlib.suppress(OSError, ValueError, AttributeError, KeyError, IndexError, repo.Refused):
         if sys.platform == "linux":
-            values = {line.split()[0]: int(line.split()[1]) * 1024
-                      for line in Path("/proc/meminfo").read_text().splitlines()}
-            memory.update(total_bytes=values["MemTotal:"], available_bytes=values["MemAvailable:"])
+            memory["total_bytes"], memory["available_bytes"] = _linux_memory()
         elif sys.platform == "darwin":
             memory["total_bytes"] = int(repo.run("sysctl", "-n", "hw.memsize").stdout)
             stats = repo.run("vm_stat").stdout.splitlines()
             page_size = int(stats[0].split("of ")[1].split()[0])
             pages = {key: int(value.strip().rstrip(".")) for line in stats[1:]
                      if ":" in line for key, value in [line.split(":", 1)]}
-            memory["available_bytes"] = page_size * (pages["Pages free"] + pages["Pages inactive"])
+            memory["available_bytes"] = page_size * (
+                pages["Pages free"] + pages["Pages inactive"]
+                + pages.get("Pages speculative", 0) + pages.get("Pages purgeable", 0))
         elif os.name == "nt":
             import ctypes
             class Memory(ctypes.Structure):
