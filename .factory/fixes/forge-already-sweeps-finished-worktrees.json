@@ -111,7 +111,7 @@
     "last_finding_number": 3,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/codex.py",
     "src/forge/doctor.py",
@@ -144,6 +144,11 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-12T16:07:02.580507+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -156,10 +161,10 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": null,
-    "head": "149f75a065710eb8c0dc81bd69416ea1eeb81746",
+    "close": "c76e79bc-c4aa-49cd-af78-d4f97fe5e0a0",
+    "head": "677299699f882a833e60e61223902d56c8f94cf4",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_ids": [
     "2c530b32c131aa5be447e558"
