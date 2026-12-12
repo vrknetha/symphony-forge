@@ -213,7 +213,9 @@ The `Not fixed:` prefix does not change a title match. A change to the dismissal
 ends that dismissal.
 Forge ignores settled repeats, so they cannot block or start another round.
 After a merge of main, close applies a requested dismissal to the same title and file in the
-current review, even if its number changes. Only the human chooses which findings to dismiss.
+current review, even if its number changes. A coordinator cannot dismiss a P0 or required finding.
+The owner decides those cases. For other findings, the coordinator may dismiss only with
+`file:line` proof that the finding is wrong or outside the review boundary.
 Reviewers do not check the recorded "Prototype before sign-off" allowance against the diff.
 They check that the reasons for other agent-recorded allowances match the whole diff.
 
