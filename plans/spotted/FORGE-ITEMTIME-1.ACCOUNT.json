@@ -1,0 +1,114 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board.py\tDead test runs and Claude/Antigravity reads stay active in board.active_runs, and live pre-LOCAL tests never match in item_time\tFORGE-ITEMTIME-1/ACCOUNT",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 204,
+      "text": "Dead test runs and Claude/Antigravity reads stay active in board.active_runs, and live pre-LOCAL tests never match in item_time",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board.py\tOngoing stacked_merge dependency waits are never marked dependency_blocked on the board\tFORGE-ITEMTIME-1/ACCOUNT",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 624,
+      "text": "Ongoing stacked_merge dependency waits are never marked dependency_blocked on the board",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tThe board can still clean up expired machine entries while finding the next step for a handed-out native round.",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 1039,
+      "text": "The board can still clean up expired machine entries while finding the next step for a handed-out native round.",
+      "from": "worker",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\t_from_body skips item_time validation on open PR records and _validation_cache ignores item_time.py changes\tFORGE-ITEMTIME-1/ACCOUNT",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 855,
+      "text": "_from_body skips item_time validation on open PR records and _validation_cache ignores item_time.py changes",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\ttime_records.merged duplicates dependency and default-branch state steps on every publish and drops them when start is absent\tFORGE-ITEMTIME-1/ACCOUNT",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 1091,
+      "text": "time_records.merged duplicates dependency and default-branch state steps on every publish and drops them when start is absent",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_fresh_clone_preserves_time_history.py\tTest: 5. Older time stays marked as unmeasured where records cannot establish a cause\tFORGE-ITEMTIME-1/ACCOUNT",
+      "kind": "bug",
+      "path": "tests/test_fresh_clone_preserves_time_history.py",
+      "line": 93,
+      "text": "Test: 5. Older time stays marked as unmeasured where records cannot establish a cause",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_item_time_history.py\tTest: 1. test_29 fails on second_part because staggered inherits reviewing: 5 from expected\tFORGE-ITEMTIME-1/ACCOUNT",
+      "kind": "bug",
+      "path": "tests/test_item_time_history.py",
+      "line": 511,
+      "text": "Test: 1. test_29 fails on second_part because staggered inherits reviewing: 5 from expected",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/item_time.py\tCancelled queued tests are miscounted as own_tests instead of waiting_in_line",
+      "kind": "edge",
+      "path": "src/forge/item_time.py",
+      "line": 220,
+      "text": "Cancelled queued tests are miscounted as own_tests instead of waiting_in_line",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/item_time.py\tNon-terminal CI check observations and earlier interrupted runs suppress all later between_steps gaps",
+      "kind": "edge",
+      "path": "src/forge/item_time.py",
+      "line": 175,
+      "text": "Non-terminal CI check observations and earlier interrupted runs suppress all later between_steps gaps",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/item_time.py\tstory_account omits between_steps across confirmed story and part boundaries",
+      "kind": "edge",
+      "path": "src/forge/item_time.py",
+      "line": 298,
+      "text": "story_account omits between_steps across confirmed story and part boundaries",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

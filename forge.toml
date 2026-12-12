@@ -1,5 +1,5 @@
 # Forge's settings. Your coding agent keeps this file: ask it to change a setting or upgrade Forge.
-version = "v1.2.60"
+version = "v1.2.61"
 repo = "forge-source"
 workers = "codex"
 review_backup = "claude"
@@ -54,8 +54,8 @@ model = "claude-haiku-5-5"
 effort = "high"
 
 [models.grill.codex]
-model = "gpt-6.1-terra"
-effort = "max"
+model = "gpt-6.3-astra"
+effort = "high"
 
 [models.grill.claude]
 model = "claude-sonnet-5-5"
@@ -70,7 +70,7 @@ model = "gpt-6.2-sol"
 effort = "high"
 
 [models.review.codex]
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 effort = "high"
 
 [models.review.claude]

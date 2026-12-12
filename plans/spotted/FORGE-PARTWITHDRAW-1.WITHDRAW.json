@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/withdraw.py\tWithdraw removes branch and worktree while forge close or forge land is waiting on CI checks\tFORGE-PARTWITHDRAW-1/WITHDRAW",
+      "kind": "bug",
+      "path": "src/forge/withdraw.py",
+      "line": 98,
+      "text": "Withdraw removes branch and worktree while forge close or forge land is waiting on CI checks",
+      "from": "blocking",
+      "item": "FORGE-PARTWITHDRAW-1/WITHDRAW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_plan_stays_open.py\tThe board refresh test captures the Git error output without showing it when fetch fails in CI.",
+      "kind": "bug",
+      "path": "tests/test_board_plan_stays_open.py",
+      "line": 109,
+      "text": "The board refresh test captures the Git error output without showing it when fetch fails in CI.",
+      "from": "worker",
+      "item": "FORGE-PARTWITHDRAW-1/WITHDRAW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tShortening skill.md line 43 breaks test_guide_loads_by_topic.py",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 43,
+      "text": "Shortening skill.md line 43 breaks test_guide_loads_by_topic.py",
+      "from": "review",
+      "item": "FORGE-PARTWITHDRAW-1/WITHDRAW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/withdraw.py\tFollow-up: refuse withdrawing a part when an open fix is stacked on it via --parent",
+      "kind": "edge",
+      "path": "src/forge/withdraw.py",
+      "line": 17,
+      "text": "Follow-up: refuse withdrawing a part when an open fix is stacked on it via --parent",
+      "from": "review",
+      "item": "FORGE-PARTWITHDRAW-1/WITHDRAW",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

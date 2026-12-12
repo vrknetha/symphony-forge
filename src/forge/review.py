@@ -568,9 +568,9 @@ def pull_request_branch(top: Path) -> str:
 
 
 def test_run(top: Path, command: str, base: str, *, always: bool = False,
-             closing: bool = True) -> tuple[int, str]:
+             closing: bool = True, case_capture: bool = False) -> tuple[int, str]:
     """Run or skip tests; report a bounded tail, failed tests and the log path."""
-    command = repo.grouped(top, command)
+    template, command = command, repo.grouped(top, command)
     branch = pull_request_branch(top) or "HEAD"
     tracked = branch_item(branch, top)
     item = tracked[0] if tracked else branch
@@ -653,6 +653,10 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
             from forge import fasttest
 
             env = {**os.environ, "FORGE_WORKER": "1"}
+            if js_note_proof:
+                env["FORGE_NOTE_PROOF_RESULTS"] = "1"
+            if case_capture:
+                env["FORGE_CASE_CAPTURE"] = "1"
             fasttest.node_worker_environment(env, preload_folder.name)
             # Every pytest the command starts, the client's own or Forge's picker, loads Forge's
             # results hook, which no command option can turn off.
@@ -666,8 +670,6 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                        PYTEST_PLUGINS=",".join(filter(None, [os.environ.get("PYTEST_PLUGINS"),
                                                              "_forge_test_results"])))
             env.pop("FORGE_WORKER_TESTS", None)
-            if js_note_proof:
-                env["FORGE_NOTE_PROOF_RESULTS"] = "1"
             if not closing:
                 env["FORGE_WORKER_TESTS"] = "1"
             with repo.record_run(top, item, "test", test_branch=branch if tracked else "") as ran:
@@ -686,7 +688,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                                PYTEST_ADDOPTS=f"{os.environ.get('PYTEST_ADDOPTS', '')} -rs{cap}".strip())
                     with contextlib.chdir(top):
                         capped = fasttest.narrow_command(command, [], workers, [], launchers=False)
-                    done = fasttest.test_process(top, item, capped, env, entry, ran, log)
+                    done, case_reports = fasttest.test_process(top, item, capped, env, entry, ran, log)
                     evidence = results.read_text("utf-8") if results.is_file() else ""
                     invocations = [json.loads(line[len(fasttest.INVOCATION_HEADER):])
                                    for line in evidence.splitlines()
@@ -744,15 +746,9 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
             lines = [*lines[:50], f"({len(lines) - 80} skip lines cut here)", *lines[-30:]]
         lines = [*(out[i] for i in sorted(shown)), *lines]
         if done.returncode:
-            if done.returncode == 5:
-                lines.append("No tests ran. Check the task's Tests column and the test command or filters.")
             report = results.read_text("utf-8") if results.is_file() else ""
-            failures = sorted({node for outcome, node in re.findall(r"^(\w+) (.+)$", report, re.M)
-                               if outcome in ("failed", "error")})
-            failures = sorted(set(failures) | fasttest.vitest_failures(out))
-            lines += ["Failed tests:", *([f"- {node}" for node in failures] or
-                       ["Test names are not available from this test command."]),
-                      f"Full test log: {log.as_posix()}"]
+            lines += fasttest.failure_report(report, out, log, command, done.returncode,
+                                             template, case_reports)
         return done.returncode, "\n".join([f"`{command}` exited with status {done.returncode} on this machine.", *lines])
     except BaseException:
         outcome = "failed"

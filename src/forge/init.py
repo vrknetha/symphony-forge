@@ -76,8 +76,8 @@ NODE_TEST = "[ ! -f package.json ] || (npm ci && npm test)"
 # Implementation, cold-read and review models for each host.
 MODELS = """
 [models.build.codex]
-model = "gpt-6.2-sol"
-effort = "low"
+model = "gpt-6.3-astra"
+effort = "medium"
 
 [models.build.claude]
 model = "claude-sonnet-5-5"
@@ -86,8 +86,8 @@ subagents = "claude-haiku-5-5"
 subagent_effort = "high"
 
 [models.fix.codex]
-model = "gpt-6.2-sol"
-effort = "low"
+model = "gpt-6.3-astra"
+effort = "medium"
 
 [models.fix.claude]
 model = "claude-sonnet-5-5"
@@ -96,8 +96,8 @@ subagents = "claude-haiku-5-5"
 subagent_effort = "high"
 
 [models.lite.codex]
-model = "gpt-6.2-sol"
-effort = "low"
+model = "gpt-6.3-astra"
+effort = "medium"
 subagents = "gpt-6-luna"
 subagent_effort = "max"
 
@@ -122,19 +122,19 @@ model = "gemini-4-neon"
 effort = "low"
 
 [models.grill.codex]
-model = "gpt-6.2-sol"
-effort = "medium"
+model = "gpt-6.3-astra"
+effort = "high"
 
 [models.grill.claude]
 model = "claude-sonnet-5-5"
 effort = "high"
 
 [models.review.codex]
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 effort = "high"
 
 [models.light_review.codex]
-model = "gpt-6.2-sol"
+model = "gpt-6.3-astra"
 effort = "high"
 
 [models.review.claude]
@@ -146,8 +146,8 @@ model = "claude-sonnet-5-5"
 effort = "high"
 
 [models.design.codex]
-model = "gpt-6.2-sol"
-effort = "high"
+model = "gpt-6.3-astra"
+effort = "medium"
 
 """
 
