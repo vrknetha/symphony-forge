@@ -4,6 +4,11 @@
       "at": "2026-12-12T00:27:50.092583+00:00",
       "because": "Owner 12 Dec 2026: Use Astra high instead of Terra max",
       "done_when": "After the Codex SDK 0.177.1 fix merges, every Forge-supplied gpt-6.2-sol default uses gpt-6.3-astra at medium effort, the explorer still uses Terra, and upgrading preserves configured models and prints one notice explaining how to switch. The release notes describe what new and existing repos get."
+    },
+    {
+      "at": "2026-12-12T00:28:05.308758+00:00",
+      "because": "Owner 12 Dec 2026: Use Astra high instead of Terra max",
+      "done_when": "After the Codex SDK 0.177.1 fix merges, every Forge-supplied gpt-6.2-sol default uses gpt-6.3-astra at medium effort, the explorer still uses Terra, and upgrading preserves configured models and prints one notice explaining how to switch. The release notes describe what new and existing repos get. This repo's forge.toml sets models.review.codex and models.grill.codex to gpt-6.3-astra with effort high, and its role files are refreshed to match."
     }
   ],
   "base": "5248b8e95598ddf5aa90678cd5a489fe085418c0",
@@ -15,7 +20,7 @@
     "head": null,
     "start": "71d01f5e6e0824e27707824c76fd605be13e05e2"
   },
-  "done_when": "After the Codex SDK 0.177.1 fix merges, every Forge-supplied gpt-6.2-sol default uses gpt-6.3-astra at medium effort, the explorer still uses Terra, and upgrading preserves configured models and prints one notice explaining how to switch. The release notes describe what new and existing repos get. This repo's forge.toml sets models.review.codex and models.grill.codex to gpt-6.3-astra with effort high, and its role files are refreshed to match.",
+  "done_when": "After the Codex SDK 0.177.1 fix merges, every Forge-supplied gpt-6.2-sol default uses gpt-6.3-astra at medium effort, the explorer still uses Terra, and upgrading preserves configured models and prints one notice explaining how to switch. The release notes describe what new and existing repos get. This repo's forge.toml sets models.review.codex and models.grill.codex to gpt-6.3-astra with effort high, and its role files are refreshed to match. Exception: Forge's Codex review and cold-read defaults use gpt-6.3-astra at high effort, and upgrading replaces gpt-6.1-terra in Codex review entries with gpt-6.3-astra at high effort instead of gpt-6.2-sol.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "human_touches": 0,
