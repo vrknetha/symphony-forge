@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_proto_topics.py\tRenaming test_proto_topics test leaves obsolete entry in .test_durations, breaking CI timing inventory\tFORGE-LEANINSTR-1/RULES",
+      "kind": "bug",
+      "path": "tests/test_proto_topics.py",
+      "line": 11,
+      "text": "Renaming test_proto_topics test leaves obsolete entry in .test_durations, breaking CI timing inventory",
+      "from": "blocking",
+      "item": "FORGE-LEANINSTR-1/RULES",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
