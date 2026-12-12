@@ -1,0 +1,22 @@
+{
+  "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
+  "branch": "fix/the-machine-check-uses-only-the-free-and",
+  "done_when": "On macOS, Forge starts work when available memory including reclaimable cache clears the existing floor and still waits when it falls below that floor. New clients get the corrected check at setup or adoption, and existing clients get it automatically on upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/machine.py",
+    "tests/test_machine_memory_budget.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T12:48:42.879611+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The machine check uses only the free and inactive page counts, which can leave Forge waiting even when macOS can reclaim enough cache to run."
+}
