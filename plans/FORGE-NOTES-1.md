@@ -1,66 +1,65 @@
 # A coordinator's note reaches a running worker at once
 
-<n> parts · Risks: ... · New moving parts: ...
+1 part · Risks: none one-way · New moving parts: one command (`forge note`) and one local channel for a running Codex turn
 
 ## What changes for you
 
-- The coordinator can send a note to a running builder, fixer, cold reader, reviewer, or Forge ask conversation.
-- Forge tells the coordinator whether the tool accepted the note into the current turn or cannot accept it while the turn is running.
+- You can send a note to a Codex agent while its turn is still running: `forge note <item> "<text>"`. The agent reads the note inside the same turn and the same conversation. It does not wait for the turn to end and no new round starts. This works for a builder, a fixer, a plan reader, a reviewer and a `forge ask` question. For a question, the item is the word `ask`, and the note goes to the question that runs in this checkout. Forge tells you that the agent received the note, or why it did not. (Source: the owner's request, 12 Dec 2026, and the confirmed spec `docs/specs/live-notes.md`)
+- `forge work <item> --note "<text>"` on a build round that is running now sends the note into the running Codex turn too. Today it waits in a queue until the turn ends. (Source: the confirmed spec `docs/specs/live-notes.md`, the owner's choice of 14 Oct 2026)
+- Claude and Gemini agents cannot take a note inside a running turn. For these, and for a Codex turn that is only waiting to try again after a capacity error, Forge says so in plain words. It does not drop the note and does not queue it by itself. It prints the command that sends the note at the next turn: `forge work <item> --note "<text>"` for a builder or fixer, `forge ask "<text>"` for a question. (Source: the owner's request, 12 Dec 2026)
+- A note with empty text, a note to an item Forge does not know, and a note to an item that is not running are each refused with the next step. A note never changes what the item may change. (Source: the owner's request, 12 Dec 2026)
+- What each repo gets: a new repo gets `forge note` and the guide text from `forge init`. An existing repo gets the same after it upgrades and runs `forge sync`. Nothing changes in `forge.toml`. A turn that started before the upgrade cannot take a note, and Forge says so. (Source: the owner's request, 12 Dec 2026)
+
+Design: none (the command runs in the terminal)
 
 ## Why
 
-Forge can queue a note for a builder's follow-up turn in the same round, but it has no way to deliver the note into the turn already in progress.
+When a long turn goes the wrong way, or the coordinator only wants to say "no hurry, take your time", Forge has no way to reach it. The coordinator must wait for the turn to end. On 12 Dec 2026 a long read-only `forge ask` turn on a Codex model could not be told that the question was not urgent. Builder rounds today queue a note until the turn ends (a median of 14 minutes per round), and a question to a model has no note at all. Codex can take new input inside a running turn, so Forge should use it.
 
 ## Done when
 
-1. **For each covered kind of run, a note sent after the turn starts reaches the same conversation before that turn ends whenever the tool supports it.**
-2. **For Codex and Claude, Forge confirms delivery only when the running turn accepts the note and gives a clear explanation when the tool cannot accept it or the turn has already ended.**
+1. **While a Codex builder, fixer, reader, reviewer or `forge ask` turn runs, `forge note` puts the coordinator's note into that same turn, and Forge says the agent received it.**
+2. **`forge work <item> --note` on a running Codex build round sends the note into the running turn instead of queuing it.**
+3. **When the agent cannot take a note inside its turn (Claude, Gemini, or a Codex turn between two attempts), Forge says so plainly and names the command that sends the note at the next turn; the note is not lost and not queued unasked.**
+4. **An empty note, an unknown item and an item that is not running are each refused with the next step.**
+5. **New repos get the command and its guide text at init, and existing repos get them on upgrade and sync.**
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
+Risks: none one-way. The part reverts with its pull request.
 
-Risks: none
+Accepted limits:
+- A note can reach only a Codex turn that runs on this computer. A round on another machine or in a sandbox takes notes as it does today (FORGE-SANDBOX-2 owns that).
+- A Codex agent may read the note late in its turn, or ignore it. Forge shows that Codex took the note, not that the agent acted on it.
+- Claude (Agent SDK 0.2.187) takes new input only as the next turn, so Forge does not claim a live note for it. If a later Claude release can, a new story adds it.
+- `forge stop` stays as it is. The spec's clean-interrupt item is not part of this story.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. The SDK pinned in `SDK_PIN` (`src/forge/codex.py`, 0.177.1) has `Turn.steer(input)` (`openai_codex/api.py` line 810, over the app server's `turn/steer`), so no new SDK version is needed. In `src/forge/codex_turn.py`, `watch()` reads Forge's lines on stdin and today treats every line as "recorded". Make a line that parses as a JSON object with a `note` key a note: the driver keeps the running turn in a module variable (set where it emits `turn=`, cleared when `TurnCompletedNotification` arrives and before a retry wait) and calls `turn.steer(text)` from the watch thread. It emits `{"noted": text, "turn": id}` on success, or `{"note_failed": "<plain reason>"}` when no turn runs or Codex refuses (for example because the turn just ended). Emit uses the existing lock, so lines take turns.
+   In `src/forge/codex.py` `run`, the parent reads the driver's lines. Add a branch for `noted` and `note_failed`: it resolves the waiting note and writes one work-log line, "Coordinator note sent to turn <id> at <time>: <text>", once per note. A new module `src/forge/live_note.py` (about 80 lines) holds the channel: `serve(top, item, send)` is a context manager that opens a `multiprocessing.connection.Listener` (a Unix socket in the machine temp folder with a short hashed name, a named pipe on Windows, both with an auth key), records `{address, key}` in the item's record file under `note_channel`, and removes both when the turn ends. One thread blocks on `accept()`, so nothing polls. For each connection it reads `{"note": text}`, calls `send(text)` (which writes the driver line and waits for the driver's reply) and sends the reply back. `run` enters `serve` once the driver is on record, around the turn loop, and registers a second name, `ask`, when `kind` is `Ask`, so `forge note ask` finds the question without its random item id; two asks in one checkout are refused earlier by the machine lock.
+   `forge note <item> "<text>"` is a new command in `live_note.py` (`COMMANDS` entry with `listing`, as `ask.py` does): it reads the record, connects, prints `<item>: the agent received your note in its running turn.` and exits 0, or prints the reply's reason as a refusal. Test, `test_1_a_note_reaches_a_running_codex_turn`, run for a `forge ask` question and for a `forge work` build round: the Codex app-server stub (`tests/stubs/codex-app-server`) learns `turn/steer`: it checks the turn id, writes the text to its call log, and ends a turn that was told to wait for a steer. The test starts the command in the background with that stub, runs `forge note <item> "<text>"` from a second process, and asserts the command's one-line answer, a `turn/steer` call with the active turn id and the text, one work-log line for the note, and the original command's normal answer afterwards. Reuse `_codex_repo`, `sdk_data` and the background helpers in `tests/test_round_notes.py`.
+2. In `src/forge/round_notes.py`, `route` runs for `forge work` and `forge land` with `--note` (called from `src/forge/cli.py` line 205). Before `queue(...)`, call the live path from `live_note.py`; on success print the same line as `forge note` and return True; on "cannot take it" fall through to the existing queue, so a Claude or Gemini round queues as it does today and prints what it printed before. Test, `test_2_work_note_on_a_running_codex_round_steers`: with the stub from item 1, `forge work <item> --note "<text>"` from a second process prints the live line, the stub shows one `turn/steer`, and the lock's queued notes stay empty (so no second delivery at the turn's end). The existing `tests/test_round_notes.py` cases for Claude and Gemini rounds still print `Note queued for <item>.` and stay as they are.
+3. In `live_note.py`, build the plain refusals in one table: a Claude or Gemini item (its record names the family; a Claude turn has no channel) gets "<Tool> takes a note only as its next turn, not inside a running turn." and a Codex turn with no active turn (a retry wait; the driver's `note_failed` reply) gets "That Codex turn is between two tries and cannot take a note now." Each Next line is the next-turn command: `forge work <item> --note "<text>"` for a builder or fixer item, `forge ask "<text>"` for `ask`. A reader or reviewer item has no next-turn command, so its Next line is `forge next`. Nothing is written to any queue. Test, `test_3_a_tool_that_cannot_take_a_live_note_is_told_so`: a Claude build round running on the Claude stub, `forge note <item> "<text>"` exits 1 with the sentence and the Next line, and the next `forge work <item>` brief does not hold the text; a Codex stub that is in its capacity retry wait (use `FORGE_CODEX_RETRY_WAIT` and the stub's overloaded turn as `tests/test_codex_worker.py` does) gives the between-tries sentence.
+4. The refusals use `repo.refuse` with the item grammar `repo.ITEM` as `round_notes.route` already does: empty text (reuse `worker.REFUSALS["empty_note"]`), an item that does not match, and an item with no running turn ("<item> has no running turn to take a note." Next: `forge next`). A turn that started before the upgrade has no `note_channel` in its record and gets "That turn started before this Forge release and cannot take a note." Test, `test_4_bad_notes_are_refused_with_the_next_step`: one case each for empty text, `forge note nonsense "x"`, an item that is idle, and a record with no `note_channel` (write a record by hand, as the existing tests do). Each asserts exit code, the sentence and the Next line.
+5. Add the command to `src/forge/templates/skill.md` (the coordinator's steering paragraph that starts "Use `forge work <item> --note ...`" and the command table): when one sentence would fix a running turn's direction, or when it only needs "no hurry", send `forge note <item> "<text>"` instead of waiting; say which tools take it and what Forge prints when one cannot. Add to `src/forge/templates/brief.md` that a note from the coordinator can arrive inside a running turn and must be followed only inside the item's Scope. Add the `README.md` command row. Run `forge sync` to refresh `docs/commands.md`, `.claude/skills/forge/SKILL.md` and `.codex/skills/forge/SKILL.md`. `docs/commands.md` lists 26 top-level commands and the ceiling in `tests/test_rules.py` is 27, so this fits; add this story's key to the comment line beside the ceiling, as earlier stories did. Test, `test_5_new_and_existing_repos_get_forge_note`: after `forge init` both generated guide copies (whitespace collapsed) hold `forge note` and the sentence about next-turn delivery, and `forge note --help` works; an existing repo built from the installed-release fixture gets the same after `forge sync`. This adds no record format that older readers must keep: the `note_channel` key is written and read only by this release, and a turn without it is handled by item 4. The suite's one upgrade test (`tests/test_upgrade_to_installed_release.py`) needs no extension, and no earlier-adopted case is added. Before ending the round, run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`; `codex.py` is 936 lines and `worker.py` 1,200, so put new logic in `live_note.py`, add only the small hooks named above to `codex.py`, and add no lines to `worker.py`.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| NOTE | Send a note into a running turn | `forge note` and `forge work --note` send a note into a running Codex turn; Claude and Gemini turns, retry waits and idle items get a plain answer with the next-turn command; the guide and brief describe it | 1, 2, 3, 4, 5 | `src/forge/live_note.py`, `src/forge/codex_turn.py`, `src/forge/codex.py`, `src/forge/round_notes.py`, `src/forge/templates/skill.md`, `src/forge/templates/brief.md`, `README.md`, `docs/commands.md`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `tests/stubs/codex-app-server`, `tests/test_live_note.py`, `tests/test_rules.py` | `tests/test_live_note.py::test_1_a_note_reaches_a_running_codex_turn`, `tests/test_live_note.py::test_2_work_note_on_a_running_codex_round_steers`, `tests/test_live_note.py::test_3_a_tool_that_cannot_take_a_live_note_is_told_so`, `tests/test_live_note.py::test_4_bad_notes_are_refused_with_the_next_step`, `tests/test_live_note.py::test_5_new_and_existing_repos_get_forge_note`, `tests/test_round_notes.py`, `tests/test_rules.py::test_5_forge_stays_small` | | no | |
 
-New moving parts: none
+New moving parts: one command (`forge note`) and one local channel (a socket or named pipe that exists only while a Codex turn runs), both needed by Done-when items 1 and 2
 
 ## Notes
+
+- One part: the driver change, the parent's channel and the command share one new module and one stub. Splitting would make two parts edit `codex.py` and `codex_turn.py` together.
+- Checked in the code. Codex: the pinned SDK exposes `Turn.steer`, and the driver already reads Forge's stdin on a thread, so a note can travel parent to driver to Codex without a new process. Claude: `claude_turn.py` runs one `query()` from one JSON request and closes stdin, and the Claude Agent SDK queues streaming input as the next turn, so no live note is possible and none is promised. Gemini (Antigravity) runs through its own session protocol with no steering call in Forge's code. Native session subagents have no channel to Forge.
+- Why a socket and not a queue file: the spec asks for no polling, and a blocking accept delivers at once with no timer. A note that arrives while a Codex turn waits to retry is refused, not held, because no turn runs then and Codex rejects a steer without one.
+- Why `forge note` refuses and does not queue for Claude and Gemini: the owner asked that Forge say so and offer the next turn. A queue already exists for builds (`forge work --note`), and `forge ask "<text>"` already continues the same conversation, so the offer is a command with no new storage.
+- Left out on purpose: `forge stop` as a clean interrupt (item 2 of the spec, not in the owner's request), notes for native subagents, and sandbox rounds. They stay on the spec's out-of-scope list and can be separate stories.
+- Frequency, harm and cost scale: F 2 (the coordinator steers a running turn weekly), H 2 (a wrong turn runs to its end and burns minutes and tokens), C 2 (about 150 lines and one local channel). 4 against 4 holds. The spec's payback had low confidence because Forge did not log the wish to steer; this story's refusal lines are the first record of it.
+- Guess to confirm with the owner: `forge note` is a new command (the 27th), not an option on `forge work` and `forge ask`, because one verb for all item kinds is easier to remember than two options. Say so if you prefer `--note` on both.
