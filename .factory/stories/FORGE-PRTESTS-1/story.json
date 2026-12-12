@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a2569a-70e8-7552-b0e8-457f034ac5a7",
+    "conversation": "01a26ac2-c097-7d91-984a-f96e3409f416",
     "head": null,
-    "start": "8edf51ffd7d0c7049c688b9d3519e3c622d717e4"
+    "start": "d93471a96ea74e0a0904d466f84882abc3cc4d10"
   },
   "doc": "plans/FORGE-PRTESTS-1.md",
   "human_touches": 0,
