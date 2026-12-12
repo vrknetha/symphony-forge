@@ -36,7 +36,7 @@ If today's tests pass when the code fails, the finding keeps its score.
 Only the owner can accept a `Must: <kind>: <gap>` finding listed in `always_block`.
 It blocks at any score, even in rare cases and light reviews.
 
-If Forge starts your build on a Linux machine, run `forge test` and commit your proof in the
+If Forge starts your build on a Linux machine, follow this round's test instructions and commit your proof in the
 supplied checkout there. Forge returns those commits and proof to the laptop.
 
 $story_files
@@ -232,8 +232,8 @@ Report both results without guessing the cause.
 
 Name runtime tests for their Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
-In local-test repos, see each test fail before the fix and pass after. Leave CI-test repos' tests to
-pull request CI. Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
+In local-test repos, see each test fail before the fix and pass after.
+Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
 Use the test-audit skill whenever you write or change a test. Before you stop, $test_step
 JS and TS test-only changes use one CI group when `fast_test` uses `{base}` with Vitest
 `--changed` or Playwright `--only-changed`. Forge reads paths and settings, skips its records
@@ -260,7 +260,7 @@ New repos get the review at setup. Upgrade and sync give existing repos the guid
 their settings until the fix.
 
 In pytest repos, set `fast_test` to `forge test --pytest <base>`. It runs the repo's test
-command without a project install of Forge. Workers run bare `forge test`.
+command without a project install of Forge. Local-test workers run bare `forge test`.
 <!-- if browser -->
 On Windows, a builder's own bare run skips separate Playwright or Cypress steps, directly or
 through one package script. A step that reaches the browser runner through another file still runs.
@@ -574,7 +574,7 @@ beside the app's browser tests. Add one `checkScreen(page, { name, path })` call
 includes it. Set `phone: true` when the brief's `## Answers` has `Phone view: desktop and phone`
 (or `yes`). For any other answer, leave it out. The light and dark checks fail on overflow, cut
 text, low contrast or a wrong address. To waive one kind, add `waive: { '<kind>': '<the reason>' }`.
-Use only test data in screenshots. In CI-test repos, leave required tests to pull request CI.
+Use only test data in screenshots. In CI-test repos, leave tests outside the round check to pull request CI.
 Review can use screenshots from that run for the reviewed commit. In local-test repos with browser
 tests, run them after your last commit for the review screenshots.
 On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
