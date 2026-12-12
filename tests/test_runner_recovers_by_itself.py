@@ -87,7 +87,7 @@ if _s.argv[1:] == ['land', {repair!r}] and _o.environ.get('FORGE_RUNNER'):
     assert stopped in log()
 
 
-def _fail_land(land, message, failures, *, expires=False):
+def _fail_land(land, message, failures):
     return f"""
 if _s.argv[1:] == ['land', 'recover-fix'] and _o.environ.get('FORGE_RUNNER'):
     path = _p.Path({(land.repo.bin / "fault-attempts").as_posix()!r})
@@ -95,8 +95,6 @@ if _s.argv[1:] == ['land', 'recover-fix'] and _o.environ.get('FORGE_RUNNER'):
     with path.open('a', encoding='utf-8') as out:
         out.write(str(_t.monotonic()) + '\\n')
     if len(attempts) < {failures}:
-        if {expires!r} and len(attempts) == 3:
-            _t.sleep(24 * 3600)
         print({message!r}, flush=True)
         _o._exit(1)
 """
@@ -245,7 +243,20 @@ def test_6_runner_waits_for_an_unpublished_pin(land, tmp_path, monkeypatch, fake
     _agent(land)
     item, _ = make_work(land.repo, "Recover fix")
     failure = "Because there is no version of symphony-forge==1.2.99, the requirements cannot be satisfied."
-    code = _fail_land(land, failure, 4 if expires else 2, expires=expires)
+    code = _fail_land(land, failure, 4 if expires else 2)
+    if expires:
+        # Advance between passes. A jump in the fourth child can race the runner's clock read.
+        code += f"""
+if any('forge.runner' in arg for arg in _s.orig_argv):
+    _log = _p.Path({(land.repo.path / ".git/forge/runner.log").as_posix()!r})
+    _sleep = _t.sleep
+    def _expire_pin(seconds):
+        if _log.exists() and _log.read_text('utf-8').count({failure!r}) >= 3:
+            _t.sleep = _sleep
+            seconds = 24 * 3600
+        _sleep(seconds)
+    _t.sleep = _expire_pin
+"""
     notices = _runner(land, tmp_path, monkeypatch, code, clock=True)
 
     def log():
@@ -257,6 +268,7 @@ def test_6_runner_waits_for_an_unpublished_pin(land, tmp_path, monkeypatch, fake
     assert (land.repo.bin / f"merged-fix-{item}").exists() is not expires, log()
     if expires:
         assert len(attempts) == 4
+        assert attempts[3] - attempts[0] >= 24 * 3600, attempts
         assert float((tmp_path / "clock/elapsed").read_text("utf-8")) >= 24 * 3600
         assert f"[stop {item} " in log()
     if os.name != "nt":
