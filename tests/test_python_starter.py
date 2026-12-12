@@ -228,8 +228,9 @@ def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
         )
         assert built.returncode == 0, built.stdout + built.stderr
         dist = tmp_path / "dist"
-        subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)],
-                       cwd=ROOT / "companions/starters", check=True, timeout=120)
+        for companion in ("starters", "ui"):  # init also installs the UI skills
+            subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)],
+                           cwd=ROOT / "companions" / companion, check=True, timeout=120)
         [core] = dist.glob("symphony_forge-[0-9]*.whl")
         [starters] = dist.glob("symphony_forge_starters-*.whl")
         with zipfile.ZipFile(core) as wheel:

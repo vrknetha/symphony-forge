@@ -787,7 +787,7 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
             try:
                 ours = Path(__file__).resolve().parent
                 generated = set() if any((top / path).resolve().is_relative_to(ours) for path in files) \
-                    else {Path(path).as_posix() for path in sync.files(base, cfg)}
+                    else set(sync.files(base, cfg, ui_paths=files))
                 if folder := githooks.husky_folder(base):
                     # Sync adds Forge's line, but the rest of these hooks belongs to the user.
                     generated.difference_update((folder.resolve() / hook).relative_to(base.resolve()).as_posix()
@@ -805,7 +805,7 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
                       "top = repo.root(); cfg = repo.config(top); folder = githooks.husky_folder(top); "
                       "keep = frozenset((folder.resolve() / hook).relative_to(top.resolve()).as_posix() "
                       "for hook in ('pre-commit', 'pre-push')) if folder else frozenset(); "
-                      "sync.write(top, cfg, keep); "
+                      f"sync.write(top, cfg, keep, **({{'ui_paths': {files!r}}} if hasattr(sync, 'ui_candidates') else {{}})); "
                       "sync.write_file(top, 'docs/commands.md', sync.command_page()) "
                       "if cfg.get('repo') == 'forge-source' else None")
             if (cfg.get("repo") != "forge-source" and release != cfg["version"]

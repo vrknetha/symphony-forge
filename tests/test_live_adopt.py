@@ -96,6 +96,11 @@ def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     guide = repo.git("show", f"{BRANCH}:.claude/skills/forge/SKILL.md")
     assert "## GitHub merge protection" in guide and "Require merge queue" in guide
     assert repo.git("show", f"{BRANCH}:.codex/skills/forge/SKILL.md") == guide
+    # The adoption PR includes the base UI skills for both agent hosts.
+    delivered = set(repo.git("ls-tree", "-r", "--name-only", BRANCH).splitlines())
+    for host in (".claude", ".codex"):
+        for name in ("impeccable", "emil-design-eng"):
+            assert f"{host}/skills/{name}/SKILL.md" in delivered
     assert "  merge_group:" in repo.git("show", f"{BRANCH}:.github/workflows/forge.yml")
     assert "  review-merge-group:" in repo.git("show", f"{BRANCH}:.github/workflows/forge-review.yml")
     assert "forge hook pre-commit" in (Path(repo.git(
