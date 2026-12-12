@@ -1,0 +1,22 @@
+{
+  "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
+  "branch": "fix/the-suppression-check-compares-staged-ch",
+  "done_when": "After setup or upgrade, a resolved merge from the default branch commits with existing ignore comments intact, while a new ignore comment without a reason added during resolution still blocks the commit.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/githooks.py",
+    "tests/test_staged_suppressions.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T12:29:13.453518+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The suppression check compares staged changes only with the work branch, so it treats existing ignore comments brought in from the default branch as new."
+}
