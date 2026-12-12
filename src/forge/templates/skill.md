@@ -94,6 +94,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 |---|---|
 | "What now?" | `forge next` |
 | "Show me progress" | `forge board` |
+| "Show me the heaviest merges" | Open the board with `forge board` and direct the owner to Heaviest merges in Insights. |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
 | Hold or resume a story | `forge story drop <KEY> --later` to hold or `forge story drop <KEY> --undo` to resume |
