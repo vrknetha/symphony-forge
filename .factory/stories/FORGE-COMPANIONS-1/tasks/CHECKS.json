@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-COMPANIONS-1-CHECKS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T11:42:28.040562+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:13:48.112587+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "0c8c413610c950a016d33b9833ad78e617ff937f",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
