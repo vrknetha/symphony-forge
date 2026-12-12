@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-AGY-APPROVAL-VERIFY",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T18:50:03.234207+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-12T19:38:00.630613+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "eaa55df798f90d58c06801fe5ec2f2ea869784ab",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
