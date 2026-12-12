@@ -1,11 +1,13 @@
 # Approve story plans in Antigravity chat
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none · New moving parts: none
 
 ## What changes for you
 
 - Owners can approve the displayed story plan with one tap or by typing the approval line in Antigravity chat and seeing a confirmation.
 - Forge shows both chat options in its approval guidance and keeps terminal approval available.
+
+Design: none (owners use the existing plan, chat question, approval line and confirmation)
 
 ## Why
 
@@ -21,49 +23,30 @@ Forge cannot verify Antigravity chat approvals today, so it sends owners to a te
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. In a live interactive Antigravity chat, use disposable stories and harmless answers. At the question result hook and at PreInvocation, read the host's own transcript while each hook runs. Record the version, event names, timing, how to locate the conversation and how to distinguish a human action from an automated one. Compare a repeat invocation and a worker run. Keep only redacted examples and observations in review evidence. The conversation marker also occurs in headless runs. Neither that marker, hook input alone nor a transcript available only later proves the action. If either action cannot be verified in time, report the missing evidence and stop before enabling chat approval. Terminal approval alone does not satisfy this story.
+2. Exercise the observed question event through `forge hook approval`. Match the conversation and question call to the recorded question, its current plan digest and the owner's explicit approval choice. A different call, conversation or plan cannot supply the answer. Check the reported touch count for distinct answered questions, including an ordinary question and a non-approval choice. Count an approving answer once across question and approval handling. Blank, cancelled and repeated results add nothing.
+3. On the first invocation of a submission only, match the hook to the corresponding explicit user message in that conversation. Require the complete printed `approve KEY CODE` line with the waiting story's key and six-character code. Reject quoted examples, injected prompts, previous messages, later invocations and mismatches. Use the existing eligibility, replay and save checks for both routes. Demonstrate both successes in live chat, including visible confirmation only after the story records approval. Check with `forge next` that the approved story leaves the waiting list.
+4. Run the installed commands against pending stories. Try worker and runner input, a missing or unreadable transcript, a repeated event from another checkout and an old answer or line after the owner-facing plan changes. Verify no new approval, success message or duplicate touch. Keep the existing rejection of Antigravity input masquerading as Claude or Codex. Confirm `forge story approve` still refuses inside chat and succeeds with owner confirmation in a separate terminal.
+5. On macOS, Linux and Windows, run both generated commands through the host shell with the observed inputs. Check fresh init, adoption with client hooks, upgrade and a second sync. Each handler appears once, existing startup, command checks and client entries survive, and repeat sync leaves the files unchanged. In Antigravity, `forge next` and the installed guides must explain how to present the unchanged plan, offer the matching question or exact approval line, check confirmation and use the owner's terminal if verification fails. Refresh the plan and code after a change. Preserve Claude and Codex guidance.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| VERIFY | Approve from a verified chat action | The live transcript proves both actions. A tap counts once. A matching typed line approves and confirms the current plan. | 1, 2, 3 | `src/forge/agy_approval.py`, `src/forge/approval.py`, `tests/test_agy_chat_approval.py` | Live check in 1–3 with temporary workspace hooks, `tests/test_agy_chat_approval.py` for matching, touches and confirmation, `tests/test_antigravity_approval.py`, `tests/test_approval.py`, `tests/test_codex_typed_approval.py` | | yes | |
+| INSTALL | Offer verified approval in every client | Installed hooks reject unverified or outdated actions. Owners see both chat choices and can still approve in their terminal. | 4, 5 | `src/forge/githooks.py`, `src/forge/approval.py`, `src/forge/templates/skill.md`, `src/forge/templates/plan-reference.md`, `.agents/hooks.json`, `.claude/skills/forge/SKILL.md`, `.codex/skills/forge/SKILL.md`, `.claude/skills/forge/plan-reference.md`, `.codex/skills/forge/plan-reference.md`, `tests/test_antigravity_approval.py`, `tests/test_antigravity_chat.py`, `tests/test_agy_chat_approval.py`, `tests/test_upgrade_to_installed_release.py` | `tests/test_agy_chat_approval.py` for installed refusals and terminal fallback, `tests/test_antigravity_approval.py` for guidance and host isolation, `tests/test_antigravity_chat.py` for init, adoption and sync, `tests/test_upgrade_to_installed_release.py`, `tests/test_upgrade_synced.py`, three-platform command checks in 5 | VERIFY | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- VERIFY owns the Antigravity event reader and dispatch in the existing approval command. Pin the observed event identities, question format and response with a command test before INSTALL consumes them. Reuse the current approval markers and touch tracking. No transcript archive, new command or separate approval store.
+- INSTALL owns only the guidance change in `approval.py`. Keep terminal-only guidance until the hooks ship. Replace the obsolete terminal-only expectation in the earlier Antigravity test while retaining its unverified-input checks. Reuse story setup and redacted examples across both parts. Extend the single installed-release upgrade test for upgrade delivery only.
+- VERIFY goes first with no listed external overlap. Before INSTALL, reconcile `githooks.py` with FORGE-COMPANIONS-1/CHECKS and `plan-reference.md` with FORGE-LEANINSTR-1/RULES. Keep their edits. INSTALL alone updates the shared coordinator guide and refreshes tracked copies through sync. No changes to the CLI, next-step report or global test fixtures are needed.
+- Estimate two hand-edited production files for VERIFY and four for INSTALL, excluding synced copies. Target about 350 and 250 changed lines respectively, with about 150 and 100 new test lines. Run the rule-label and module-size checks each round.
