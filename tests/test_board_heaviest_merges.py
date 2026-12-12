@@ -7,7 +7,7 @@ import pytest
 
 from test_board_counts import github
 from test_board_releases_insights import PRELUDE, browse as assert_in_browser
-from test_board_server import client, get, live  # noqa: F401
+from test_board_server import client, get, live  # noqa: F401 -- reuse the shared client fixtures
 
 STORY = "FORGE-HEAVYMERGES-1"
 NOW = datetime(2026, 12, 11, 12, tzinfo=timezone.utc)
