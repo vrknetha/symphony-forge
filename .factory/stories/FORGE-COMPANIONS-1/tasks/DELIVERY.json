@@ -11,7 +11,7 @@
   "known": [],
   "land": {
     "conflict": "282632d31cc5d35e14ab5f749d0ce5e57be0da92",
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -27,8 +27,8 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-11T13:39:33.562863+00:00",
@@ -52,13 +52,18 @@
     {
       "at": "2026-12-12T09:14:05.540970+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-12T09:47:16.418303+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "eb17e7d8-829a-49b3-a54c-f3c1e496eb3b",
-    "head": "0f05b8842084b449ab33b20d5a8de0d71eaf0aa1",
+    "close": "fce9b4d0-c844-4690-9601-bb0336f61e6a",
+    "head": "3ea3595277df1c6add4d212ce8284bc97158a9e5",
     "keys": {},
-    "round": 1
+    "round": 3
   },
   "tool": "claude",
   "touch_tracking": true,
