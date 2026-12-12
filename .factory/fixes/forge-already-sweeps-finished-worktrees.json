@@ -63,14 +63,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f79d7a978542960cb2cda2889c767fa51b8fb12eb7ed3eb810252c82cd09e812",
-    "changed": "223d659dc95b9a5b1fb676aad6c2ab0fc652e2754716ccfc93b163db454e4539",
-    "commit": "5d7e8b9ee5e485d28fd671b46248b91c51c3ffa2",
+    "branch_diff": "7c288d9a1d5702b545d00ac5c9f0fec262eab8d413e9884d8ee11e43e337a4ec",
+    "changed": "64ec86c768ce8ef5b54d8d532c5f716cb61b0513fc3645e19f1d4a347ab247f6",
+    "commit": "8599a4649d9bfa4fba3be1c1ac95249ab2d1850c",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "43a89e00-dda1-4e35-871d-9cb02a112bb9",
+    "id": "cd43f183-d7b3-4a0c-9877-8bde3ab4534e",
     "last_finding_number": 3,
     "status": "clean"
   },
@@ -81,7 +81,7 @@
     "tests/test_abandoned_chat_checkout.py",
     "tests/test_tidy_finished_folders.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T12:49:21.662818+00:00",
@@ -121,6 +121,10 @@
       "at": "2026-12-12T19:44:59.917343+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T19:58:19.693597+00:00",
+      "step": "review"
     }
   ],
   "stop": {
