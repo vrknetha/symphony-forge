@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a26a59-8d15-7c43-bb99-af4cb2584829",
+    "conversation": "01a26ac2-b827-7933-888b-fd0aeb8d27ec",
     "head": null,
-    "start": "c61d33d976f17f893388c98e7315c4a73cfe1b43"
+    "start": "4af0ad0cae617814f16e3c63994aab0833573dba"
   },
   "doc": "plans/FORGE-LOCAL-RETENTION-1.md",
   "human_touches": 0,
