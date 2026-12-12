@@ -30,28 +30,14 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5d6bda9800622767bffcf74562dc5ec2c66861ef1f9025b3ddc9e71d26a0f34b",
-    "changed": "e8399ba50b458694fab5b6e04a25096fcbd5ac48c7cd7fd244949a7fa14cd253",
-    "commit": "f5eb1a8ca4afa69288c54e687132a5a714f11dfa",
+    "branch_diff": "340d1271e91565655537a2da57d6ceff9ba9f55baa06c2598db7b46d66e057e8",
+    "changed": "972672a37e1dccbd1b292cdd7d03cd9184dc28cf19321b6590926f37129d7284",
+    "commit": "7b2dffb37620fc92688e78a7a6e384f8e90cdc05",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - pull request CI runs the always-run guide budget checks in .forge/always-tests.txt on this branch.\nAdding lines 404-406 to src/forge/templates/skill.md breaks two always-run tests listed in .forge/always-tests.txt:\n1. src/forge/templates/skill.md grew from 62,951 bytes at base c588f3447c00394e19dedf41ebf979b438639336 to 63,223 bytes, exceeding the 63,000-byte limit enforced by tests/test_prompt_template_byte_limits.py:8 (test_1_routine_prompt_templates_fit_their_byte_limits).\n2. The `## Tools` section (src/forge/templates/skill.md:376-418) grew from 39 lines to 42 lines, exceeding the 40-line limit enforced by tests/test_tools_guide.py:30-32 (test_9_synced_guides_explain_tools_and_the_session_handoff).\nKeep the coordinator rule update in skill.md within both budgets (for example, by tightening existing prose in `## Tools` and elsewhere in skill.md, or keeping only a short sentence in skill.md and putting the fuller rule in src/forge/templates/settings-reference.md:188).",
-        "file": "src/forge/templates/skill.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 404,
-        "priority": "P1",
-        "title": "skill.md edit exceeds its 63,000-byte and 40-line Tools limits",
-        "work": 1
-      }
-    ],
-    "id": "96c84454-9556-4034-bedf-487bd677e6c3",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d0d3fc90-d556-42e5-8b46-1a5fc98a3a14",
     "last_finding_number": 1,
     "status": "clean"
   },
@@ -61,7 +47,7 @@
     "src/forge/story.py",
     "tests/test_thinreview_family.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T12:49:31.790784+00:00",
@@ -80,6 +66,10 @@
       "at": "2026-12-12T16:58:50.931755+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T17:07:12.478316+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
