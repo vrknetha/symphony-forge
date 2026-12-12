@@ -68,12 +68,13 @@ elif "--tools" in argv:
     argv.append("--restricted")
 # Each engine needs its own stream so parallel calls cannot mix chat and token use.
 log = Path({spent!r}) / (str(time.time_ns()) + "-" + str(os.getpid()) + ".jsonl")
-with log.open("ab") as spent, subprocess.Popen(
+with log.open("ab", buffering=0) as spent, subprocess.Popen(
         [*{real!r}, *argv], cwd={tree!r}, stdout=subprocess.PIPE) as engine:
     for line in engine.stdout:
         sys.stdout.buffer.write(line)
         sys.stdout.buffer.flush()
-        if any(kind in line for kind in (b"thread.started", b"turn.completed", b"session_id")):
+        if any(kind in line for kind in (b"thread.started", b"turn.completed", b"turn.failed",
+                                         b"forge.usage", b"session_id")):
             spent.write(line)
 sys.exit(engine.returncode)
 '''

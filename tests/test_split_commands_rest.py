@@ -23,6 +23,7 @@ OWNERS = {
                 "decision accept", "roadmap add", "roadmap retire"},
     "story": {"story new", "story done", "read"},
     "task": {"assign", "task start", "fix start", "fix drop", "fix allow-large", "fix amend"},
+    "withdraw": {"task withdraw"},
     "worker": {"work"},
 }
 

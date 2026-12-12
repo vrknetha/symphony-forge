@@ -616,7 +616,13 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
 
     repo.forge = checked
     walk(env, claude_payload, monkeypatch)  # a story from story new to story done
-    ready(repo, "ASSIGN")
+    plan = ready(repo, "ASSIGN")
+    approved = repo.forge("hook", "approval", input=json.dumps(claude_plan(claude_payload, DOC, cwd=plan)))
+    assert approved.returncode == 0, approved.stdout + approved.stderr
+    started = repo.forge("task", "start", "ASSIGN/SAVE")
+    assert started.returncode == 0, started.stdout + started.stderr
+    withdrawn = repo.forge("task", "withdraw", "ASSIGN/SAVE")
+    assert withdrawn.returncode == 0, withdrawn.stdout + withdrawn.stderr
     # Include the feature command in this command-wide default-checkout invariant;
     # its own tests cover the non-starter refusal text and successful starter copy.
     for args in (("story", "approve", "ASSIGN"), ("assign", "ASSIGN", "alice"), ("init",), ("sync",),

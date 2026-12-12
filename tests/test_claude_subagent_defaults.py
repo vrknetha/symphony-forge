@@ -81,7 +81,7 @@ def test_5_init_and_sync_write_claude_role_defaults_and_preserve_codex_settings(
     if models is None:
         # Init pins both tools' reviews. Codex diagnostic roles use its review entry.
         for name in ("debugger", "security", "performance"):
-            assert _settings(top, name)[0] == ("gpt-6.2-sol", "high"), name
+            assert _settings(top, name)[0] == ("gpt-6.3-astra", "high"), name
 
     if models is not None:
         for name in ("worker", "coder", "tester", "refactorer"):
