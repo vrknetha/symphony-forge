@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-AGY-APPROVAL-VERIFY",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T18:50:03.234207+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
