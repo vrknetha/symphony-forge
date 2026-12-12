@@ -86,23 +86,100 @@
       "security": false,
       "title": "_from_body skips item_time validation on open PR records and _validation_cache ignores item_time.py changes",
       "work": 1
+    },
+    {
+      "area": "account.add() in src/forge/item_time.py",
+      "file": "src/forge/item_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 175,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Non-terminal CI check observations and earlier interrupted runs suppress all later between_steps gaps",
+      "work": 1
+    },
+    {
+      "area": "account() in src/forge/item_time.py",
+      "file": "src/forge/item_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 220,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Cancelled queued tests are miscounted as own_tests instead of waiting_in_line",
+      "work": 1
+    },
+    {
+      "area": "story_account() in src/forge/item_time.py",
+      "file": "src/forge/item_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 298,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "story_account omits between_steps across confirmed story and part boundaries",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "9f83bddf73cd1f4487ed36f0b30d921842c4a94fffe030dca3d917d4e7818bef",
-    "changed": "443920606ee688d1110cf1c4babfd0528fa39c4aaff1fbc7b9a676d8b63fe5d6",
-    "commit": "d86d7dbbdc61721209b2d396a099c6be21578ccb",
+    "branch_diff": "56865b15b8fcd7bd964595075afe55e8083dff5b893e89dfc894ee0fdf45d43c",
+    "changed": "b2aaa5c2d56ee916b3c1c383927ed133e43e12f49adff6a592aa5e74cfb5e0ba",
+    "commit": "c4b6afa81abcd43f79ebb9aae7b415ef2b725b3e",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "a53788a2-127d-49fd-accf-1f525ba964d4",
-    "last_finding_number": 6,
+    "finding_numbers": {
+      "1": 7,
+      "2": 8,
+      "3": 9
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a multi-round pull request observes a still-running required CI check on round 1 before round 2 pushes a new commit (or an item recovers from an interrupted run), and every subsequent between-step gap through merge is reported as unmeasured.\n\nIn `src/forge/item_time.py:175-176`, `add(..., interrupted=True)` appends `(b or a, end)` to `uncertain`, extending all the way to the item's final `end`. At `src/forge/item_time.py:244`, every required `CI check observation` attempt without `completed_at` calls `add(a, b or observed, \"waiting_for_ci\", interrupted=b is None)`. Under the CI inputs contract, `forge close` records a non-terminal observation whenever a required check is still running when a review blocks round 1; when round 2 pushes a new commit, the round-1 check is superseded and never gets a `completed_at`. Because `(observed, end)` stays in `uncertain`, `src/forge/item_time.py:282-286` (`if not any(x < b and y > a for x, y in uncertain):`) then blocks `between_steps` for every subsequent confirmed step boundary in round 2 and beyond. The same permanent suppression happens after any single interrupted worker, test, read, or queue wait in an earlier round (`item_time.py:199, 210, 218`), even after later rounds run cleanly. Neither `CI` nor `LOCAL` has `src/forge/item_time.py` in Scope. Bound each uncertain stretch to the next confirmed step/work start (or supersede prior-commit check uncertainty once a later commit or worker starts) instead of extending unconditionally to `end`.",
+        "file": "src/forge/item_time.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 175,
+        "priority": "P1",
+        "title": "Non-terminal CI check observations and earlier interrupted runs suppress all later between_steps gaps",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - stopping or cancelling a close or test run while it waits in the test lane records a failed test-run timing with no run start, and item_time counts the entire queue wait as own_tests instead of waiting_in_line.\n\nIn `src/forge/review.py:586-761`, `test_run` joins the test lane at line 637 (`machine.join(\"test\", ...)` logs `lane joined`) before `repo.record_run(top, item, \"test\", ...)` at line 673. When cancelled while waiting in the queue (`forge stop` at `src/forge/machine.py:313` or interrupt at `machine.py:377-379`), `lane left` (`end_known=True`) is logged at `machine.py:965`, `record_run` is never reached, `review.py:757` sets `outcome = \"failed\"`, and `review.py:761` writes a `timings.jsonl` row `{\"step\": \"test run\", \"outcome\": \"failed\", ...}` covering the queue wait (this exact flow already exists in `tests/test_recorded_wait_and_resume_times.py:234-289`). In `src/forge/item_time.py:204-210`, `lane joined`/`lane left` correctly adds `waiting_in_line`, but `item_time.py:220-234` only skips `\"test run\"` timings when `outcome in (\"skipped\", \"interrupted\")` or a matching `run start` falls in `[a, b]`. With no `run start` and `outcome == \"failed\"`, line 234 adds `(a, b, \"own_tests\")`, and because `own_tests` precedes `waiting_in_line` in `CAUSES` (`item_time.py:13-17`), the entire cancelled queue wait is reported as `own_tests`. Skip `\"test run\"` timings when a `lane joined` event with `kind == \"test\"` already covers `[a, b]` (releases that log `lane joined` always log `run start` once tests actually begin), since `LOCAL` cannot edit `src/forge/item_time.py` and existing records already have `outcome=\"failed\"`.",
+        "file": "src/forge/item_time.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 220,
+        "priority": "P1",
+        "title": "Cancelled queued tests are miscounted as own_tests instead of waiting_in_line",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a newly tracked story finishes approval and runs parts sequentially (or runs multiple cold reads on a fresh clone), and the gaps between approval and part 1 or between part 1 and part 2 are reported as unmeasured instead of between_steps.\n\nIn `src/forge/item_time.py:298-309` (called from `src/forge/board.py:757-760`), `story_account` concatenates `intervals(part)` from the story and its parts plus `reads` and calls `resolve(min(starts, default=None), end, spans)` directly, without computing `between_steps` across the combined confirmed boundaries after the story's `accounting_since`. Each part's own `account()` only sees its own events and boundaries, and the story's own `account()` only sees story-level events (and does not see `read_rounds` from `plans/<KEY>.read.md`). Consequently, on any newly tracked story, confirmed idle stretches between story approval and the first part's start, between one finished part and the next part's start, or between cold reads recovered from `plans/<KEY>.read.md` on a fresh clone are never attributed to `between_steps` and instead remain `unmeasured` (this was masked in `test_29` because `part` and `second_part` overlapped across the entire `[0, 30]` window). When the story has `accounting_since`, add `between_steps` between confirmed combined span boundaries at or after `accounting_since` where no part has an unmeasured, folded, or uncertain stretch covering that interval.",
+        "file": "src/forge/item_time.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 298,
+        "priority": "P1",
+        "title": "story_account omits between_steps across confirmed story and part boundaries",
+        "work": 2
+      }
+    ],
+    "id": "fe46ac5b-53df-4544-8db1-c784b2ef6e14",
+    "last_finding_number": 9,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-11T21:04:52.645578+00:00",
@@ -130,6 +207,10 @@
       "at": "2026-12-12T03:26:41.017190+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-12T03:45:00.387042+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

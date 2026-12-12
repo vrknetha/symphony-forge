@@ -76,6 +76,39 @@
       "item": "FORGE-ITEMTIME-1/ACCOUNT",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/item_time.py\tCancelled queued tests are miscounted as own_tests instead of waiting_in_line",
+      "kind": "edge",
+      "path": "src/forge/item_time.py",
+      "line": 220,
+      "text": "Cancelled queued tests are miscounted as own_tests instead of waiting_in_line",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/item_time.py\tNon-terminal CI check observations and earlier interrupted runs suppress all later between_steps gaps",
+      "kind": "edge",
+      "path": "src/forge/item_time.py",
+      "line": 175,
+      "text": "Non-terminal CI check observations and earlier interrupted runs suppress all later between_steps gaps",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/item_time.py\tstory_account omits between_steps across confirmed story and part boundaries",
+      "kind": "edge",
+      "path": "src/forge/item_time.py",
+      "line": 298,
+      "text": "story_account omits between_steps across confirmed story and part boundaries",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/ACCOUNT",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
