@@ -37,6 +37,29 @@ def test_5_starter_runs_only_the_package_lint_script(repo):
     assert bundled.returncode == 0, bundled.stdout + bundled.stderr
     assert "package:" not in bundled.stdout
 
+    # The pytest picker delegates to test. Record the actual launcher arguments
+    # so skipping a lint step or starting the test runner is visible.
+    for tool in ("ruff", "uv", "npx", "npm", "pnpm", "yarn", "bun"):
+        _install(repo.bin, tool, f"#!{sys.executable}\nimport sys\nprint('ran {tool}', *sys.argv[1:])\n")
+    lint = [
+        "ruff check src",
+        "uv run --frozen --python 3.11 ruff check",
+        "uv --directory apps/api run ruff check .",
+        "npx --no-install eslint .",
+        "npm exec -- eslint web",
+        "pnpm --filter web exec oxlint",
+        "yarn --cwd web run eslint .",
+        "bun run --silent oxlint",
+    ]
+    command = " && ".join([*lint, "uv run --frozen pytest tests"])
+    repo.write("forge.toml", f'version = "{version}"\ntest = "{command}"\n'
+               'fast_test = "forge test --pytest {base}"\n')
+    repo.git("add", "forge.toml")
+    repo.git("commit", "-qm", "Select tests through the pytest picker")
+    picked = repo.forge("test", "--handback")
+    assert picked.returncode == 0, picked.stdout + picked.stderr
+    assert [line[4:] for line in picked.stdout.splitlines() if line.startswith("ran ")] == lint
+
 
 def test_4_handback_reports_proof_ui_and_lint_failures_then_accepts_repairs(rounds):
     # Round selection alone cannot catch lost lint arguments or UI errors on unchanged files.

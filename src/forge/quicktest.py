@@ -33,11 +33,14 @@ NPM_VALUE_OPTIONS = ("--package", "-p", "--workspace", "-w", "--cache", "--prefi
 
 
 def _npm_runner_index(words: list[str]) -> int:
-    index = 2
+    return _runner_index(words, 2, NPM_VALUE_OPTIONS)
+
+
+def _runner_index(words: list[str], index: int, value_options: tuple[str, ...]) -> int:
     while index < len(words) and words[index].startswith("-"):
         if words[index] == "--":
             return index + 1
-        index += 2 if words[index] in NPM_VALUE_OPTIONS else 1
+        index += 2 if words[index] in value_options else 1
     return index
 
 
@@ -104,7 +107,7 @@ def _steps(command: str, operators: set[str]) -> list[str]:
 
 def lint_steps(top: Path, cfg: dict, base: str) -> list[str]:
     """Keep standalone lint invocations and the directory changes that lead to them."""
-    command = repo.grouped(top, cfg["fast_test"] or cfg["test"]).replace("{base}", base)
+    command = repo.grouped(top, group_command(cfg)).replace("{base}", base)
     if "\n" in command.strip() or any(match["operator"] != "&&" for match in _operators(command)):
         return []
     steps = []
@@ -131,9 +134,13 @@ def lint_steps(top: Path, cfg: dict, base: str) -> list[str]:
             words = words[1:]
         package_run = words[:1] in (["npm"], ["pnpm"], ["yarn"], ["bun"])
         if package_run or words[:1] in (["npx"], ["uv"], ["poetry"]):
-            words = words[1:]
-            if words[:1] in (["run"], ["run-script"], ["exec"]):
-                words = words[1:]
+            options = (("--directory", "-C", "--project", "--python", "-p", "--with", "--group", "--package")
+                       if words[0] in ("uv", "poetry") else
+                       NPM_VALUE_OPTIONS + ("--cwd", "--dir", "-C", "--filter", "-F"))
+            index = _runner_index(words, 1, options)
+            if index < len(words) and words[index] in ("run", "run-script", "exec"):
+                index = _runner_index(words, index + 1, options)
+            words = words[index:]
         if package_run and words[:1] == ["lint"]:
             scripts = _scripts(top)
             if any(re.search(r"\b(?:test|pytest|vitest|jest|playwright|cypress)\b", scripts.get(name, ""))
