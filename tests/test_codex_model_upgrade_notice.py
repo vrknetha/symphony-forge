@@ -14,9 +14,9 @@ from test_upgrade_command import RELEASE, unsynced_up, up  # noqa: F401
 
 STORY = "codex-0-169-0-and-later-add-environmenti"
 pytestmark = pytest.mark.platform
-NOTICE = ("New repos use gpt-6.2-sol for Codex work. Your model settings stay the same. "
-          "To switch, ask your agent to set your Sol entries in forge.toml to gpt-6.2-sol. "
-          "Use this Forge release or newer: older SDKs reject gpt-6.2-sol.")
+NOTICE = ("New repos use GPT-6.3 Astra for Codex work."
+          ' To switch your other Codex settings, set model = "gpt-6.3-astra" and '
+          'effort = "medium" in forge.toml. Use effort = "high" for reviews and plan reads.')
 
 
 @pytest.mark.parametrize("codex_model", ["gpt-6.1-sol", None], ids=["explicit", "default"])
@@ -96,7 +96,7 @@ if args[:2] == ["pip", "install"]:
     installs = [call["args"] for call in up.uv() if call["args"][:2] == ["pip", "install"]]
     assert {call[-1] for call in installs} == {"openai-codex==0.177.1", "claude-agent-sdk==0.2.187"}
     assert len(installs) == 2
-    assert NOTICE in done.stdout.splitlines()
+    assert done.stdout.splitlines().count(NOTICE) == 1
 
     settings = up.folder / "forge.toml"
     configured = re.sub(r'^models\.build(?:\.codex)? = .*\n', '', settings.read_text("utf-8"), flags=re.M)
