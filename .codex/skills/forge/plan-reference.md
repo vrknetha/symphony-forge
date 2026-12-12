@@ -262,7 +262,10 @@ The comparison includes the old and new paths of a renamed file. It skips branch
 the default branch contains, and fixes whose records are already on the default branch.
 `forge next` prints all overlap advice on separate lines after its next state. Its next command and step stay the same.
 `forge next` lists a part only when `forge task start` would accept it, and names the reason when it would not.
-No command retires a started part: to replace one, close its pull request and delete its branch locally and on origin, then start the replacement.
+Add any missing After entries to the plan before you run `forge task withdraw <KEY>/<TASK>`.
+Forge saves the part's commits and local changes on this computer, closes open pull requests,
+and removes the part's branch and worktree. The command prints how to recover the saved work.
+The part can start again after all its After entries merge.
 ## Cold read findings
 
 Close and the pull request show each finding's reviewer-assigned severity and say if it blocks the merge.

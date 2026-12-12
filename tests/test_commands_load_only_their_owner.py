@@ -15,6 +15,10 @@ BOOTSTRAP_MODULES = {"forge", "forge.cli", "forge.repo", "forge.state"}
 HOOK_MODULES = BOOTSTRAP_MODULES | {"forge.githooks", "forge.task"}
 # The shared golden now includes fix drop; its help must keep the same lazy-owner contract.
 HELP = {**HELP_GOLDEN,
+        "task withdraw": "usage: forge task withdraw [-h] KEY/TASK\n\n"
+                         "Save a started part and remove its branch and worktree\n\n"
+                         "positional arguments:\n  KEY/TASK\n\n"
+                         "options:\n  -h, --help  show this help message and exit\n",
         "test": "usage: forge test [-h] [--pytest BASE] [--round BASE] [--full] [--change]\n\n"
                 "Run tests in the machine test lane; --change selects related tests and checks\n\n"
                 "options:\n  -h, --help     show this help message and exit\n"
