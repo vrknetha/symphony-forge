@@ -1,4 +1,11 @@
 // Package managers keep their lifecycle hooks; only the actual runner gets a cap.
+// A nested Forge test can inherit a preload from the outer run's temporary folder.
+const preloadKey = Symbol.for('forge.node_workers');
+if (globalThis[preloadKey]) {
+  module.exports = globalThis[preloadKey];
+  return;
+}
+
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
@@ -177,3 +184,4 @@ ForgePlaywrightReporter.relativePath = relativePath;
 ForgePlaywrightReporter.projectIdentity = projectIdentity;
 ForgePlaywrightReporter.installLegacyProofReporter = legacyProofReporter;
 module.exports = ForgePlaywrightReporter;
+globalThis[preloadKey] = module.exports;

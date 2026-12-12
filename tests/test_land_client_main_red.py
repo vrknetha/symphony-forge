@@ -273,7 +273,8 @@ def test_2_client_failures_hold_only_when_main_matches_every_case(land, case, mo
 
     _agent(land)
     settings_change = {"done_when": "The full test command in forge.toml uses dynamic groups"}
-    first = _fix(land, "working", worked=True, **(settings_change if case == "fixed-main" else {}))
+    status = "waiting for checks" if case == "matches" else "working"
+    first = _fix(land, status, worked=True, **(settings_change if case == "fixed-main" else {}))
     pr_state = _state("red", "green", "red") if case in ("partial", "projects") else _state(**MATCHING)
     land.commit(first, "state.json", pr_state, "Set pull request test outcomes")
     if case == "fixed-main":
@@ -285,7 +286,7 @@ def test_2_client_failures_hold_only_when_main_matches_every_case(land, case, mo
         # The matching Vitest and Playwright cases wait on one shared repair for both branches.
         second = land.tmp / "repo-fix-second-change"
         repo.git("worktree", "add", "-q", "-b", "fix/second-change", str(second))
-        state = {"branch": "fix/second-change", "status": "working", "kind": "fix",
+        state = {"branch": "fix/second-change", "status": "waiting for checks", "kind": "fix",
                  "why": "Add a second greeting", "done_when": "The second greeting is ready"}
         land.commit(second, ".factory/fixes/second-change.json", json.dumps(state), "Start second fix")
         land.commit(second, "second.py", "x = 2\n", "Worker round\n\nProof list:\n"
