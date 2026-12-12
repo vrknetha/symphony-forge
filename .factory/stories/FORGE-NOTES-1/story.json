@@ -1,4 +1,14 @@
 {
+  "approval": {
+    "at": "2026-12-12T08:14:05.357171+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01RLxYQrwseJsWS8cvJPtXWS",
+    "hash": "2609e6dacb11bb3dbe39c450a0aa5e4980f7bf82c40b515197fb48f1cd8b690d",
+    "login": "vrknetha",
+    "round": 3,
+    "runtime": "claude",
+    "session": "e190ad24-fa54-4ab9-aa81-61e083316ef7"
+  },
   "chat": {
     "approval": null,
     "claude": null,
@@ -7,8 +17,8 @@
     "start": "ceda8da5b77f957474188db112730fe469b5c89e"
   },
   "doc": "plans/FORGE-NOTES-1.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-12T07:33:38.620276+00:00",
@@ -25,9 +35,16 @@
     {
       "at": "2026-12-12T08:12:16.957228+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-12T08:14:09.218487+00:00",
+      "step": "approved"
     }
   ],
   "title": "A coordinator's note reaches a running worker at once",
+  "touch_ids": [
+    "1740246f221dd7459413bca7"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
