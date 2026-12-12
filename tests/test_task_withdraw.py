@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from test_close import env  # noqa: F401
+from test_close import env  # noqa: F401 # pytest discovers the imported fixture.
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
-from test_land import land  # noqa: F401
+from test_land import land  # noqa: F401 # pytest discovers the imported fixture.
 from test_runner_moves_approved_work_to_merge import (
     OVERLAP_ONE,
     TWO_PART_PLAN,

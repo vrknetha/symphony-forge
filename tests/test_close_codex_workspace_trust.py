@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from conftest import _install
-from test_close import ROOT, env  # noqa: F401
+from test_close import ROOT, env  # noqa: F401 # pytest discovers the imported fixture.
 
 STORY = "codex-0-175-0-splits-the-quoted-review-f"
 

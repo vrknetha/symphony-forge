@@ -93,17 +93,17 @@ KINDS = ("build", "fix", "lite", "explore", "grill", "design", "review", "light_
 SUBAGENTS = ("subagents", "subagent_effort")
 # A worker's models when forge.toml has no entry for its family, so Forge always names them.
 WORKER_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "low"},
-                   "codex": {"model": "gpt-6.2-sol", "effort": "low"},
+                   "codex": {"model": "gpt-6.3-astra", "effort": "medium"},
                    "antigravity": {"model": "default", "effort": "low"}}
 DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "high"},
-                   "codex": {"model": "gpt-6.2-sol", "effort": "high"},
+                   "codex": {"model": "gpt-6.3-astra", "effort": "medium"},
                    "antigravity": {"model": "default", "effort": "high"}}
 EXPLORE_DEFAULTS = {"claude": {"model": "claude-haiku-5-5", "effort": "high"},
                     "codex": {"model": "gpt-6.1-terra", "effort": "medium"},
                     "antigravity": {"model": "gemini-4-neon", "effort": "low"}}
 CLAUDE_GRILL_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
 GRILL_DEFAULTS = {"claude": CLAUDE_GRILL_DEFAULT,
-                  "codex": {"model": "gpt-6.2-sol", "effort": "medium"}}
+                  "codex": {"model": "gpt-6.3-astra", "effort": "high"}}
 CLAUDE_REVIEW_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
 SUBAGENT_DEFAULT = {"model": "claude-haiku-5-5", "effort": "high"}
 
