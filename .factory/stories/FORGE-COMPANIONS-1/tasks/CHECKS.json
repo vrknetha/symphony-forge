@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-COMPANIONS-1-CHECKS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-12T11:42:28.040562+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
