@@ -7,6 +7,7 @@ import pytest
 
 from test_close import env  # noqa: F401
 from test_setup import _fresh_client
+from test_ci_limits_pull_requests_to_linux import expression
 
 STORY = "FIX-FORGE-CLOSE-REVIEWS-FIRST-AND-ONLY-THEN"
 
@@ -18,10 +19,11 @@ def suite_runs(workflow, reuse):
     steps = re.split(r"^      - ", tests_job, flags=re.M)[1:]
     [suite] = [step for step in steps if step.startswith("run:")
                and ("forge test --change" in step or "--splits " in step)]
-    condition = re.search(r"^        if: steps\.parent-tests\.outputs\.reuse != '([^']+)'$",
-                          suite, re.M)
+    condition = re.search(r"^        if: (.+)$", suite, re.M)
     assert condition, "The suite step must use the parent-tests output"
-    return reuse != condition[1]
+    # The same step now excludes batch pushes. Evaluate its pull request guard.
+    guard = condition[1].replace("steps.parent-tests.outputs.reuse", repr(reuse))
+    return expression("${{ " + guard + " }}", event_name="pull_request")
 
 
 def merge_checkout(workflow):

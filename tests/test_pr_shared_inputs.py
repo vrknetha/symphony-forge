@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from test_setup import _fresh_client
+from test_ci_limits_pull_requests_to_linux import expression
 from test_testplace_workflow import _jobs, _test_command
 
 STORY = "FORGE-PRTEST-1"
@@ -97,15 +98,13 @@ def test_1_shared_inputs_run_the_configured_suites(repo, gh, tmp_path, shards):
             groups, total = [1], "1"
         else:
             assert "FORGE_PR_SHARED_INPUTS: ${{ needs.docs-check.outputs.shared-inputs }}" in tests
-            matrix = re.search(
-                r"fromJSON\(needs.docs-check.outputs.shared-inputs == 'true' && '(\[[^']+\])' \|\| "
-                r"needs.docs-check.outputs.one-group == 'true' && '(\[[^']+\])' \|\| '(\[[^']+\])'\)", tests)
-            counts = re.search(
-                r"FORGE_GROUPS: \$\{\{ needs.docs-check.outputs.shared-inputs == 'true' && '(\d+)' \|\| "
-                r"needs.docs-check.outputs.one-group == 'true' && '(\d+)' \|\| '(\d+)' \}\}", tests)
-            assert matrix and counts, tests
-            choice = 1 if shared == "true" else 2 if outputs["one-group"] == "true" else 3
-            groups, total = json.loads(matrix[choice]), counts[choice]
+            # Batch pushes now share the full split. Evaluate the actual PR expressions.
+            job = tests.replace("needs.docs-check.outputs.one-group", repr(outputs["one-group"]))
+            groups, total = [
+                expression(re.search(rf"^ +{key}: (.+)$", job, re.M)[1],
+                           event_name="pull_request", shared_inputs=shared)
+                for key in ("group", "FORGE_GROUPS")
+            ]
         for group in groups:
             ran = subprocess.run(command, shell=True, cwd=client, env=env | {
                 "FORGE_PR_SHARED_INPUTS": shared, "FORGE_GROUP": str(group),
