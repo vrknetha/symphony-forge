@@ -16,7 +16,8 @@ TEST_FILE = re.compile(r"tests/(.*/)?(test_[^/]*|[^/]*_test)\.py")
 PLUGIN = """
 @pytest.hookimpl(hookwrapper=True)
 def pytest_collection_modifyitems(config, items):
-    collected = {name(item.nodeid) for item in items}
+    # Only core tests enter the release map. Keep companions available for file and proof picks.
+    collected = {name(item.nodeid) for item in items if item.get_closest_marker("forge_companion") is None}
     odd = sorted(node for node in collected ^ MAP_TESTS if node.split("::")[0] not in MAP_CHANGED)
     yield
     if odd:

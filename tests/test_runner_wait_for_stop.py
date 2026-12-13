@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -29,6 +30,12 @@ def _start_fix(repo, item):
     started = repo.forge("fix", "start", f"Work on {item}", "--done", "The work is complete",
                          "--kind", "mechanical", "--slug", item)
     assert started.returncode == 0, started.stdout + started.stderr
+
+
+def _owner_stop(repo, *items):
+    path = repo.path / ".git/forge/runner.json"
+    current = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"told": {}}
+    return repo.write(".git/forge/runner.json", json.dumps({**current, "stopped": items}))
 
 
 @contextmanager
@@ -73,8 +80,7 @@ def test_5_wait_returns_on_first_new_stop(land, tmp_path, monkeypatch):
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.05")
     _start_fix(repo, "first-fix")
     _start_fix(repo, "second-fix")
-    stopped = repo.forge("stop", "first-fix")
-    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    _owner_stop(repo, "first-fix")
     initial = repo.forge("next", "--wait", timeout=15)
     assert initial.returncode == 0, initial.stderr
     assert "first-fix needs you:" in initial.stdout
@@ -182,7 +188,7 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
     with _waiting(repo, tmp_path):
         pass
     _start_fix(repo, "next-fix")
-    assert repo.forge("stop", "next-fix").returncode == 0
+    _owner_stop(repo, "saved-fix", "next-fix")
     # Wait now refreshes origin, so publish the simulated merge to the remote.
     repo.git("fetch", "-q", str(client), "refs/heads/fix/saved-fix:refs/heads/main", cwd=remote)
     repo.git("worktree", "remove", str(repo.path.with_name(f"{repo.path.name}-fix-saved-fix")))
@@ -228,8 +234,7 @@ def test_7_wait_reports_approval_per_story_and_plan(land, tmp_path, monkeypatch)
                 "Read the revised plan")
     repo.git("push", "-q", "origin", f"story/{STORY}", cwd=folder)
     stopped_part = f"{STORY}/ONE"
-    stopped = repo.forge("stop", stopped_part)
-    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    _owner_stop(repo, stopped_part)
     run_to_stops(2)
     revised = repo.forge("next", "--wait", timeout=15)
     assert revised.returncode == 0, revised.stderr

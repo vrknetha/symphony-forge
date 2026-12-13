@@ -33,7 +33,8 @@ SOURCES = {
 PRE_TRIM_SHA256 = {
     ".codex/skills/forge/fde.md": "cfb93f3e1c9fb502f90d744ed7cc226ec761d43bac1a0470a6ec2aec7d3982aa",
     # The approved proof-choice wording and the old-code run sentence extend this skill; test_done_when_tests owns its text.
-    ".codex/skills/test-audit/SKILL.md": "8a02c1e72aaa3eeaaae5a99df9e0860df81a0bd8505aa0fba71a74d8559b02ec",
+    # The validation section now includes the committed handback checks for both test locations.
+    ".codex/skills/test-audit/SKILL.md": "f5f05043357e2e74490eff99dd88b65c60651bf8f3a35ba29eb34517fe4e8785",
     ".codex/skills/test-audit/NOTICE.md": "05713febd8aeaca480afdc78074c66544635517e1868d3a59d7fe1cb54d70149",
     ".claude/skills/remote-approval/SKILL.md": "f3d334b989b73b65f6255d874592c052db96089df476dd1f0c9efa1d95ce8e01",
 }
