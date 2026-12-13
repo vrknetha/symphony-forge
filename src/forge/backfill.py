@@ -149,6 +149,10 @@ def rebuild(top: Path, pr: dict[str, Any], *, pushed_head: str = "", read_checks
         settings = tomllib.loads(story.show(top, commit, "forge.toml") or "")
         required = settings.get("checks", [])
         runs = _checks(top, commit) if read_checks and repo.test_place(settings) == "ci" else []
+        runs = [run for run in runs if run.get("head_sha", commit) == commit]
+        if pushed_head and runs:  # First publication can be the only read when close skips the wait.
+            from forge import checks
+            checks.observe(top, key, commit, required, runs)
         named = [run for run in runs if any(run.get("name") == want
                  or str(run.get("name") or "").startswith(want + " (") for want in required)]
         began = [time_records.when(run.get("started_at")) for run in named]

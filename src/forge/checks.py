@@ -14,6 +14,7 @@ import subprocess
 import time
 import tomllib
 from collections.abc import Callable
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -49,6 +50,21 @@ _progress_at: float | None = None
 
 def evidence_pending(item: str, reason: str, command: str = "close") -> None:
     repo.refuse(REFUSALS["evidence_pending"], reason=reason, command=command, item=item)
+
+
+@contextmanager
+def phase(top: Path, item: str, name: str):
+    """A close can reach its decision before it publishes the final history."""
+    with ExitStack() as timing:
+        result = timing.enter_context(repo.record_run(top, item, "forge", phase=name))
+        result["phase"] = name
+
+        def finish() -> None:
+            result["outcome"] = "completed"
+            timing.close()
+
+        yield finish
+        finish()
 
 
 def publish_on_exit(top: Path, item: str, run: Callable[[], int]) -> int:
@@ -221,7 +237,7 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
     try:
         while True:
             admit()
-            seen, _, runs, _ = _seen(top, item, sha)
+            seen, _, runs, _ = _seen(top, item, sha, names)
             # This head predates the review record. Its review cannot be green yet.
             seen = [(name, PASS if name in ("forge-pr-check", "Review pull request") else state)
                     for name, state in seen]
@@ -322,7 +338,7 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
         queued = False
         running = False
         try:
-            seen, snapshot, check_runs, statuses, pr = _status(top, item, sha, branch, cache, requested)
+            seen, snapshot, check_runs, statuses, pr = _status(top, item, sha, branch, cache, requested, names)
             if progress and snapshot != previous:
                 previous = snapshot
                 deadline = time.monotonic() + timeout
@@ -447,9 +463,9 @@ def _no_start(top: Path, item: str, sha: str, branch: str) -> None:
 
 
 def _status(top: Path, item: str, sha: str, branch: str, cache: Path | None,
-            requested: set[int]) -> list[Any]:
+            requested: set[int], names: list[str]) -> list[Any]:
     def read() -> list[Any]:
-        seen, snapshot, runs, statuses = _seen(top, item, sha)
+        seen, snapshot, runs, statuses = _seen(top, item, sha, names)
         shown = repo.run("gh", "pr", "view", branch, "--json",
                          "mergeable,headRefOid,number,headRefName", cwd=top, timeout=60)
         if shown.returncode == github.CONNECTION_FAILED:
@@ -722,12 +738,16 @@ def _rerun_cancelled(top: Path, item: str, sha: str, seen: list[tuple[str, str]]
     return any(decided.values())
 
 
+def _matches(name: str, names: list[str]) -> list[str]:
+    return [want for want in names if name == want or name.startswith(want + " (")]
+
+
 def _pending(item: str, names: list[str], seen: list[tuple[str, str]]) -> str:
     # A matrix job reports as "tests (ubuntu-latest)", and so on; each counts as its named
     # check, and every one must pass. Checks forge.toml doesn't name go by their own name.
     groups: dict[str, list[str]] = {want: [] for want in names}
     for name, state in seen:
-        matches = [want for want in names if name == want or name.startswith(want + " (")]
+        matches = _matches(name, names)
         if state == SKIPPED:
             state = RED if matches else PASS
         for want in matches or [name]:
@@ -906,15 +926,30 @@ def _cancel_superseded(top: Path, item: str, checks: list[dict[str, Any]], *,
     return bool(pending)
 
 
-def _seen(top: Path, item: str, sha: str
+def observe(top: Path, item: str, sha: str, names: list[str], runs: list[dict[str, Any]]) -> None:
+    """Record fresh GitHub evidence only. A cached reply cannot extend a vanished attempt."""
+    at = repo.now()
+    for run in runs:
+        if not run.get("id"):
+            continue
+        # GitHub gives each rerun a new check run ID even when it omits run_attempt.
+        repo.record_event(top, item, "CI check observation", at=at, commit=sha,
+                          check_id=run["id"], attempt=run.get("run_attempt") or run.get("attempt") or run["id"],
+                          required=bool(_matches(str(run.get("name")), names)),
+                          started_at=run.get("started_at"),
+                          completed_at=run.get("completed_at") if run.get("status") == "completed" else None)
+
+
+def _seen(top: Path, item: str, sha: str, names: list[str]
           ) -> tuple[list[tuple[str, str]], list[str], list[dict[str, Any]], list[dict[str, Any]]]:
     """Check outcomes on sha and the fields that show a run starting, ending or being replaced."""
     # Every page: a failed matrix job on page two must still count.
     endpoint = f"repos/{{owner}}/{{repo}}/commits/{sha}"
     runs = _ask(top, item, ".check_runs", f"{endpoint}/check-runs?per_page=100")
-    statuses = _ask(top, item, ".statuses", f"{endpoint}/status?per_page=100")
     # Ignore earlier pushes for both readiness and progress; GitHub's ordering is not progress.
     runs = [run for run in runs if run.get("head_sha", sha) == sha]
+    observe(top, item, sha, names, runs)
+    statuses = _ask(top, item, ".statuses", f"{endpoint}/status?per_page=100")
     if any(not entry.get(field) for entries, field in ((runs, "name"), (statuses, "context"))
            for entry in entries):
         repo.refuse(REFUSALS["not_green"], item=item, reason="GitHub reported no check name")

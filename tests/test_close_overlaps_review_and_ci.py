@@ -1,11 +1,13 @@
 """Close publishes after review and requires both review and CI before Ready."""
 import json
 import os
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
 from test_close import CLEAN, blocked, env, finding, run  # noqa: F401
+from test_item_time_history import row
 
 STORY = "FIX-FORGE-CLOSE-REVIEWS-FIRST-AND-ONLY-THEN"
 
@@ -60,3 +62,68 @@ Path({observed!r}).write_text(json.dumps({{"remote": remote,
     calls = [json.loads(line) for line in seen["github"].splitlines()]
     assert not any(call[:2] == ["pr", "create"] for call in calls)
     assert len(env.review_calls()) == 1
+
+
+def _clock(env):
+    # Let the external tools advance Forge's clock at known boundaries.
+    began = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
+
+    def at(seconds):
+        return (began + timedelta(seconds=seconds)).isoformat()
+
+    clock = env.repo.bin / "forge-time.txt"
+    clock.write_text(at(0), encoding="utf-8")
+    startup = env.repo.bin / "sitecustomize.py"
+    original = startup.read_text("utf-8") if startup.exists() else ""
+    startup.write_text(original + f'''\nimport os
+from pathlib import Path
+_original_env_get = os.environ.get
+_forge_clock = Path({clock.as_posix()!r})
+def _forge_env_get(key, default=None):
+    if key == "FORGE_NOW":
+        return _forge_clock.read_text("utf-8").strip()
+    return _original_env_get(key, default)
+os.environ.get = _forge_env_get
+''', encoding="utf-8")
+    return clock, at
+
+
+def test_3_close_counts_overlapping_review_and_ci_once_through_ready(env):
+    clock, at = _clock(env)
+    item, _ = env.start_fix(accounting_since=at(0))
+    current = [
+        {**run("tests"), "id": 102, "run_attempt": 2,
+         "started_at": at(11), "completed_at": at(13)},
+        {**run("forge-pr-check"), "id": 103, "started_at": at(12), "completed_at": at(15)},
+        {**run("lint"), "id": 104, "started_at": at(15), "completed_at": at(19)},
+        {**run("tests"), "id": 105, "head_sha": "a" * 40,
+         "started_at": at(0), "completed_at": at(19)},
+    ]
+    env.checks(current)
+    # The first attempt disappears after the observation at 10. Its nonterminal
+    # completion field cannot extend it into the next attempt.
+    prior_attempt = {**run("tests", None, "in_progress"), "id": 102, "run_attempt": 1,
+                     "started_at": at(4), "completed_at": at(18)}
+    env.gh.respond("api", "--paginate", "--method", "GET", "--raw-field", "filter=all",
+                   stdout=json.dumps(prior_attempt) + "\n")
+
+    # Review runs from 0 to 10. The live poll observes both terminal jobs at 20.
+    helper = Path(os.environ["AUTOREVIEW"])
+    observer = f'Path({clock.as_posix()!r}).write_text({at(10)!r}, encoding="utf-8")\n'
+    helper.write_text(helper.read_text("utf-8").replace(
+        'args = sys.argv[1:]', observer + '\nargs = sys.argv[1:]'), encoding="utf-8")
+    gh = env.repo.bin / "gh"
+    gh.write_text(gh.read_text("utf-8").replace(
+        '        sys.stdout.write(rule["stdout"])',
+        f'''        if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
+            pathlib.Path({clock.as_posix()!r}).write_text({at(20)!r}, encoding="utf-8")
+        sys.stdout.write(rule["stdout"])'''), encoding="utf-8")
+
+    closed = env.close(item)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert "Ready:" in closed.stdout
+    item_time = row(env.repo, item)["item_time"]
+    assert item_time["total_seconds"] == 20
+    assert item_time["seconds"]["waiting_for_ci"] == 10  # 4–10 and 11–15
+    assert item_time["seconds"]["reviewing"] == 4
+    assert item_time["seconds"]["building"] == 6  # 10–11 and 15–20

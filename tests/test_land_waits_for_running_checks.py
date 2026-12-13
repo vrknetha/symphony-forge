@@ -8,7 +8,9 @@ import pytest
 
 from test_close import GREEN, env, run  # noqa: F401
 from test_ci_waits_for_busy_runners import _client
-from test_land import ITEM, RUNS, _fix, _queue, _runs, land  # noqa: F401
+from test_close_overlaps_review_and_ci import _clock
+from test_item_time_history import records, row
+from test_land import ITEM, RUNS, _fix, _queue, _red_checks, _runs, land  # noqa: F401  # pytest discovers land here
 
 STORY = "FIX-LAND-WAITS-FOR-RUNNING-TESTS"
 
@@ -38,3 +40,30 @@ def test_1_land_waits_for_running_checks_then_reports_missing_checks(
     assert "forge-pr-check has not reported" in output
     assert "No decision is needed" in output
     assert "needs you" not in output
+
+
+def test_3_land_counts_failed_check_recovery_until_the_next_build(land):
+    env = land
+    clock, at = _clock(env)
+    _fix(env, "working", worked=True, accounting_since=at(0))
+    failed = {**run("tests", "failure"), "id": 9, "started_at": at(0), "completed_at": at(7)}
+    _queue(env, RUNS, *_runs([failed, run("forge-pr-check")], GREEN))
+    _red_checks(env)
+    # GitHub reports the failure at 10 and returns its log at 20.
+    gh = env.repo.bin / "gh"
+    gh.write_text(gh.read_text("utf-8").replace("args = sys.argv[1:]", f'''args = sys.argv[1:]
+clock = pathlib.Path({clock.as_posix()!r})
+if args[:4] == {RUNS!r} and clock.read_text("utf-8") == {at(0)!r}:
+    clock.write_text({at(10)!r}, encoding="utf-8")
+if args[:3] == ["run", "view", "--job"]:
+    clock.write_text({at(20)!r}, encoding="utf-8")''', 1), encoding="utf-8")
+
+    done = env.repo.forge("land", ITEM)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "Fix round 1 of 1: the worker fixes the failing checks." in done.stdout
+    events = records(env.repo, "events.jsonl")
+    worker = next(e for e in events if e.get("kind") == "worker" and e["event"] == "run start")
+    assert worker["at"] == at(20)
+    seconds = row(env.repo, ITEM)["item_time"]["seconds"]
+    assert seconds["waiting_for_ci"] == 7
+    assert seconds["building"] == 13
