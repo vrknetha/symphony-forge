@@ -236,10 +236,27 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
                          if not line.startswith(("3. ", "| SHARE |")))
     plan_doc = plan_doc.replace("`src/basket.py`", "`src/plan-save.py`").replace(
         "`src/page.py`", "`src/plan-show.py`").replace("| SAVE | yes |", "| none | yes |")
-    (plan_tree / "plans/PLAN.md").write_text(plan_doc, encoding="utf-8")
+    plan_path = plan_tree / "plans/PLAN.md"
+    plan_path.write_text(plan_doc + "\nAn earlier draft.\n", encoding="utf-8")
+    monkeypatch.setenv("FORGE_NOW", "2026-10-09T10:00:00+00:00")
+    earlier = repo.forge("read", "PLAN")
+    assert earlier.returncode == 0, earlier.stderr
+    plan_path.write_text(plan_doc, encoding="utf-8")
+    monkeypatch.setenv("FORGE_NOW", "2026-10-09T10:01:00+00:00")
     plan_read = repo.forge("read", "PLAN")
     assert plan_read.returncode == 0, plan_read.stderr
+    read_notes = (plan_tree / "plans/PLAN.read.md").read_text(encoding="utf-8")
+    read_hash = re.search(r"^read_hash: (.+)$", read_notes, re.M)[1]
+    read_at = re.search(r"^read_at: (.+)$", read_notes, re.M)[1]
+    monkeypatch.setenv("FORGE_NOW", "2026-10-09T10:06:00+00:00")
     assert hook(repo, claude_plan(claude_payload, plan_doc, cwd=plan_tree)).returncode == 0
+    approved = json.loads((plan_tree / ".factory/stories/PLAN/story.json").read_text(encoding="utf-8"))
+    assert approved["approval"]["plan_hash"] == read_hash
+    assert approved["approval"]["read_at"] == read_at
+    approval_board = repo.forge("board", "--json")
+    assert approval_board.returncode == 0, approval_board.stderr
+    plan_row = next(row for row in json.loads(approval_board.stdout)["items"] if row["id"] == "PLAN")
+    assert plan_row["item_time"]["seconds"]["waiting_for_approval"] == 300
     for tid in ("SAVE", "SHOW"):
         started = repo.forge("task", "start", f"PLAN/{tid}")
         assert started.returncode == 0, started.stderr
