@@ -100,7 +100,10 @@ def test_4_an_earlier_python_app_keeps_its_committed_files(unsynced_up):
     changed = sorted(set(repo.git("diff", "--name-only", adopted).splitlines() + repo.git(
         "ls-files", "--others", "--exclude-standard").splitlines()))
     # Upgrade and sync write Forge's own files and .gitignore, and no app file or product document.
-    assert not [p for p in changed if not SYNCED.fullmatch(p) and p != ".gitignore"], changed
+    setup_action = ".github/actions/forge-setup/action.yml"
+    unexpected = [p for p in changed if not SYNCED.fullmatch(p) and p not in {".gitignore", setup_action}]
+    assert not unexpected, changed
+    assert setup_action in changed
     assert not [p for p in changed if p.startswith(("apps/", "libs/"))], changed
     for rel, content in before.items():
         assert (repo.path / rel).read_bytes() == content, rel
@@ -110,8 +113,9 @@ def test_4_an_earlier_python_app_keeps_its_committed_files(unsynced_up):
     new = set((repo.path / ".gitignore").read_text("utf-8").splitlines())
     # Every old rule stays (the earlier starter's `.env` rule keeps secrets out of git).
     assert old <= new, old - new
-    # Forge may also keep its generated screenshots out of git.
-    assert new - old <= {"forge.local.toml", ".forge/screens/"}, new - old
+    # Upgrade also keeps local wait receipts out of git.
+    assert ".forge/wait/" in new
+    assert new - old <= {"forge.local.toml", ".forge/screens/", ".forge/wait/"}, new - old
 
 
 @pytest.mark.platform

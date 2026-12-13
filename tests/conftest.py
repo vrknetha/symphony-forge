@@ -1,13 +1,15 @@
 """The test harness: a temp repo with a bare remote, a stub gh, and hook payload builders.
 
-Tests drive the real `forge` command and look only at its output, git, the files a
-human reads and the calls the stubs recorded (spec criterion 4).
+Subprocess tests drive the real `forge` command and check its output, git, files a
+human reads and calls the stubs recorded (spec criterion 4). Pure scoring tests
+can import from `forge.score` and check deterministic return values.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import runpy
 import shutil
 import signal
 import stat
@@ -28,6 +30,173 @@ import _pytest.tmpdir
 ROOT = Path(__file__).resolve().parents[1]
 REAL_UV = shutil.which("uv")  # Capture before any test adds a command stub to PATH.
 REAL_CODEX_HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+CODEX_PIN = "0.177.1"
+CLAUDE_PIN = "0.2.187"
+CODEX_SDK = Path("forge/codex-sdk") / f"openai-codex-{CODEX_PIN}"
+CLAUDE_SDK = Path("forge/claude-sdk") / f"claude-agent-sdk-{CLAUDE_PIN}"
+
+
+def source_version() -> str:
+    source = (ROOT / "src/forge/__init__.py").read_text(encoding="utf-8")
+    return re.search(r'^__version__\s*=\s*"([^"]+)"', source, re.MULTILINE).group(1)
+
+
+_prepared_tools: dict[str, str] = {}
+_case_needs_process_scan: bool | None = None
+
+
+class _ForegroundExecutable(str):
+    """Mark the exact executable passed by an approved foreground call."""
+
+
+def _track_process_launch(event: str, args: tuple[Any, ...]) -> None:
+    global _case_needs_process_scan
+    if _case_needs_process_scan is not False:
+        return
+    if event == "subprocess.Popen":
+        _case_needs_process_scan = not isinstance(args[0], _ForegroundExecutable)
+    elif event in ("os.system", "os.fork", "os.forkpty", "os.posix_spawn", "os.spawn", "os.exec", "pty.spawn"):
+        _case_needs_process_scan = True
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    if os.name == "posix":
+        sys.addaudithook(_track_process_launch)
+    for marker, description in (
+        ("forge_companion", "a test of an optional Forge companion"),
+        ("forge_starters", "starter and feature companion checks"),
+        ("forge_setup", "optional setup delivery checks"),
+        ("forge_ui", "UI companion checks"),
+        ("forge_aws", "AWS companion checks"),
+        ("forge_wheels", "installed-wheel integration checks"),
+    ):
+        config.addinivalue_line("markers", f"{marker}: {description}")
+    directory = os.environ.get("FORGE_TEST_TOOLS_DIR")
+    if directory is None:
+        return
+    setup = runpy.run_path(str(ROOT / "scripts/prepare_test_tools.py"))
+    path = Path(directory).expanduser().resolve()
+    try:
+        prepared = setup["prepared_environment"](path)
+    except ValueError as error:
+        raise pytest.UsageError(f"FORGE_TEST_TOOLS_DIR={path}: {error}. "
+                                f'Run {setup["SETUP"]} "{path}" with network access.') from error
+    environment = pytest.MonkeyPatch()
+    config.add_cleanup(environment.undo)
+    for name, value in prepared.items():
+        environment.setenv(name, value)
+        environment.setitem(_prepared_tools, name, value)
+
+
+# Use suite names without the test module prefix. The picker treats module names in
+# conftest as shared fixture dependencies, even when they appear in string literals.
+_STARTER_FILES = {
+    "starter_app", "python_starter", "polish_parts",
+    "libs_layout", "starter_lint_settings", "one_company",
+    "feature_projects", "feature_command", "feature_access",
+    "starter_tree", "module_schemas", "mcp", "agent_ready",
+    "request_log", "mcp_resources", "proxy_error_pages",
+    "noscreens_rules", "notifications", "member_removal",
+    "mcp_guide", "mcp_resources_guide", "member_removal_guide",
+    "request_log_guide", "noscreens_guide", "react_starter",
+    "python_feature_service_source", "feature_remove",
+    "feature_nx_project_files", "feature_member_default",
+    "affected_ts_starter", "affected_py_starter",
+    "database_starters", "database_money", "database_kinds",
+    "defaults_soft_delete", "one_company_guide", "noscreens_starters",
+    "starter_timed_groups", "gencommit_starter", "calm_parts",
+    "javascript_test_changes_choose_one_group", "chromium_package_refresh",
+    "shipped_scripts_lint", "release_bench_steps",
+    "pnpm_bootstrap_order", "zod_starter", "render_check",
+    "close_refuses_owner_design_rules",
+}
+_SETUP_FILES = {
+    "live_adopt", "client_setup_and_migration", "client_setup_matches_stack",
+    "init_ships_playwright_rules", "init_uses_signed_in_tools",
+    "init_requires_git_identity", "host_setup", "setup_proposes_a_fast_test",
+}
+_UI_FILES = {"polish_checks", "theme_check", "theme_guide"}
+_AWS_FILES = {"aws_setup", "aws_switch", "aws_webhook"}
+_COMPANION_TESTS = {
+    ("companion_starters", "test_2_starters_install_on_use_and_generate_features_offline"): "forge_starters",
+    ("design_skills", "test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them"): "forge_setup",
+    ("design_skills", "test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor"): "forge_ui",
+    ("design_skill_selection", "test_2_setup_installs_only_the_companion_skills_for_the_app"): "forge_setup",
+    ("upgrade_to_installed_release", "test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel"): "forge_ui",
+    ("fix_app_baseline", "test_1_installed_sync_ships_app_baseline_to_both_agents"): "forge_ui",
+    ("trim_skills", "test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable"): "forge_ui",
+    ("setup", "test_28_sync"): "forge_setup",
+    ("client_package_cache", "test_1_new_client_reuses_packages_and_dependency_layers"): "forge_starters",
+    ("companion_release", "test_4_built_wheels_support_core_and_all_companion_entry_points"): "forge_wheels",
+}
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_collection_modifyitems(items: list[pytest.Item]):
+    """Assign each companion test before pytest applies its marker selection."""
+    for item in items:
+        module = item.path.stem.removeprefix("test_")
+        test_name = item.originalname or item.name
+        group = _COMPANION_TESTS.get((module, test_name))
+        if module == "companion_starters" and test_name == "test_3_core_closes_work_offline":
+            if getattr(item, "callspec", None) and item.callspec.params.get("flow") == "canvas-signoff":
+                group = "forge_starters"
+        if module == "setup" and test_name == "test_29_doctor":
+            if getattr(item, "callspec", None) and item.callspec.params.get("case") in {
+                    "no impeccable", "impeccable only for codex",
+                    "impeccable only in the repo's .agents", "impeccable in CLAUDE_CONFIG_DIR"}:
+                group = "forge_ui"
+        if module == "upgrade_skips_model_review" and test_name == "test_2_pure_upgrade_in_a_repo_with_a_lockfile_skips_review":
+            if getattr(item, "callspec", None) and item.callspec.params.get("case") == "starter-pnpm":
+                group = "forge_setup"
+        if module == "services_list" and test_name == "test_1_new_apps_list_one_main_service":
+            if getattr(item, "callspec", None) and item.callspec.params.get("kind") in {"react", "python"}:
+                group = "forge_starters"
+        if module == "faster_checks_suggestions" and test_name == "test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks":
+            if getattr(item, "callspec", None) and item.callspec.params.get("init_args"):
+                group = "forge_starters"
+        if module == "calm_guidance" and test_name == "test_1_starter_guidance_adds_controls_only_when_needed":
+            group = "forge_starters"
+        if module == "calm_guidance" and test_name in {
+                "test_2_close_accepts_a_folding_shell_without_search_and_delivers_skill_rules",
+                "test_3_guide_explains_three_rules_and_review_gets_the_one_motion_standard"}:
+            group = "forge_ui"
+        if module.startswith(("defaults_", "assistant_")) or module in _STARTER_FILES:
+            group = "forge_starters"
+        if module in _SETUP_FILES:
+            group = "forge_setup"
+        if module in _UI_FILES:
+            group = "forge_ui"
+        if module in _AWS_FILES:
+            group = "forge_aws"
+        if group:
+            item.add_marker("forge_companion")
+            item.add_marker(group)
+    yield
+
+
+def prepared_npm_environment(tmp_path: Path) -> dict[str, str]:
+    if not _prepared_tools:
+        return {}
+    cache = tmp_path / "npm-cache"
+    cache.mkdir(exist_ok=True)
+    downloads = cache / "_cacache"
+    if not downloads.exists():
+        source = Path(_prepared_tools["npm_config_cache"]) / "_cacache"
+        if os.name == "nt":
+            shutil.copytree(source, downloads)
+        else:
+            downloads.symlink_to(source, target_is_directory=True)
+    if os.name == "nt":  # Match the keys in os.environ before merging into a child environment.
+        return {"NPM_CONFIG_CACHE": str(cache), "NPM_CONFIG_OFFLINE": "true"}
+    return {"npm_config_cache": str(cache), "npm_config_offline": "true"}
+
+
+def prepared_pnpm_environment(store_key: str) -> dict[str, str]:
+    if not _prepared_tools:
+        return {}
+    return {"COREPACK_HOME": _prepared_tools["COREPACK_HOME"],
+            store_key: _prepared_tools["npm_config_store_dir"]}
 
 IDLE_MACHINE = """from forge import machine
 machine.memory = lambda: dict(total_bytes=16_000_000_000, available_bytes=8_000_000_000)
@@ -45,6 +214,18 @@ sys.path.insert(0, {src!r})
 from forge.cli import main
 sys.exit(main())
 """.replace("from forge.cli import main", IDLE_MACHINE + "from forge.cli import main")
+REPO_FORGE_SHIM = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")).replace(
+    "from forge.cli import main",
+    "if sys.argv[1:2] in (['next'], ['upgrade']):\n    import forge_test_pypi\n"
+    "from forge.cli import main",
+)
+
+
+def idle_land_children(repo):
+    """Multi-item land starts Python directly, bypassing the Forge shim's idle load reading."""
+    (repo.bin / "sitecustomize.py").write_text(
+        "import os\nif hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8")
 
 
 def machine_cores(repo, count, system_count=None):
@@ -177,7 +358,7 @@ def _cached_sdk(env: Path, pin: str):
                     fcntl.flock(lock, fcntl.LOCK_UN)
 
 
-def _claude_sdk_env(data: Path, pin: str = "0.2.187") -> None:
+def _claude_sdk_env(data: Path, pin: str = CLAUDE_PIN) -> None:
     """The Claude Agent SDK's separate Python environment under this XDG_DATA_HOME."""
     env = data / "forge" / "claude-sdk" / f"claude-agent-sdk-{pin}"
     with _cached_sdk(env, pin) as build:
@@ -188,7 +369,7 @@ def _claude_sdk_env(data: Path, pin: str = "0.2.187") -> None:
 
 def _install_claude_sdk(bin_dir: Path, data: Path) -> None:
     """A separate Python environment, with only the SDK's external edge replaced."""
-    pin = "0.2.187"
+    pin = CLAUDE_PIN
     _claude_sdk_env(data, pin)
     package = bin_dir / "claude_agent_sdk"
     package.mkdir(exist_ok=True)
@@ -213,14 +394,14 @@ def bundled_codex_path():
 def sdk_data(pytestconfig: pytest.Config) -> Path:
     """An XDG_DATA_HOME holding Forge's SDK environment: the pinned SDK and the libraries its
     METADATA requires, but not its Codex program. Built once, then kept in pytest's cache."""
-    PIN = "0.171.0"
+    PIN = CODEX_PIN
     uv = REAL_UV
     if uv is None:
         pytest.skip("uv is missing, so the Codex SDK test environment can't be built")
     data = pytestconfig.cache.mkdir(f"codex-sdk-{PIN}-sync")
     # Forge checks both SDKs under one XDG_DATA_HOME, and many tests point it here directly.
     _claude_sdk_env(data)
-    env = data / "forge" / "codex-sdk" / f"openai-codex-{PIN}"
+    env = data / CODEX_SDK
     with _cached_sdk(env, PIN) as build:
         if build is None:
             return data
@@ -340,12 +521,38 @@ _pytest.pathlib.on_rm_rf_error = _skip_locked
 class Repo:
     """A git repo on main whose origin is a bare remote, with forge and a stub gh on PATH."""
 
-    def __init__(self, path: Path, bin_dir: Path):
+    def __init__(self, path: Path, bin_dir: Path, request: pytest.FixtureRequest | None = None):
         self.path, self.bin = path, bin_dir
+        self._request = request
 
-    def git(self, *args: str, cwd: Path | None = None) -> str:
+    def at(self, path: Path) -> Repo:
+        return Repo(path, self.bin, self._request)
+
+    def enable_codex_sdk(self, source: Path | None = None) -> None:
+        data = self.bin.parent / "data"
+        target = data / CODEX_SDK
+        if not target.exists():
+            if source is None:
+                assert self._request is not None
+                source = self._request.getfixturevalue("sdk_data") / CODEX_SDK
+            shutil.copytree(source, target, symlinks=True)
+
+    def enable_claude_sdk(self) -> None:
+        data = self.bin.parent / "data"
+        if not (data / CLAUDE_SDK).exists() and self._request is not None:
+            seed = self._request.getfixturevalue("empty_claude_sdk")
+            shutil.copytree(seed / CLAUDE_SDK, data / CLAUDE_SDK, symlinks=True)
+        if not (self.bin / "claude_agent_sdk").exists():
+            _install_claude_sdk(self.bin, data)
+
+    def enable_sdks(self) -> None:
+        self.enable_codex_sdk()
+        self.enable_claude_sdk()
+
+    def git(self, *args: str, cwd: Path | None = None, _fixture_remote: bool = False) -> str:
+        git = _ForegroundExecutable("git") if os.name == "posix" and _fixture_remote else "git"
         try:
-            return subprocess.run(["git", *args], cwd=cwd or self.path, check=True, capture_output=True,
+            return subprocess.run([git, *args], cwd=cwd or self.path, check=True, capture_output=True,
                                   text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=60).stdout.strip()
         except subprocess.CalledProcessError as error:
             error.add_note(error.stdout + error.stderr)
@@ -356,7 +563,19 @@ class Repo:
         """Run the real forge command; stdin is empty unless given. Windows gets four minutes: its
         heaviest commands (init, migrate, close) start hundreds of git processes, and on a hosted
         Windows runner under a parallel run's load one took past two minutes."""
-        return subprocess.run([sys.executable, str(self.bin / "forge"), *args],
+        data = self.bin.parent / "data"
+        if args[:1] in (("read",), ("sync",)) and os.environ.get("XDG_DATA_HOME") == str(data):
+            # A probe that removed a private environment must reach Forge with it absent.
+            if args[0] == "sync" and self._request is not None and not (data / CODEX_SDK.parent).exists():
+                self.enable_codex_sdk()
+            if not (data / CLAUDE_SDK.parent).exists():
+                self.enable_claude_sdk()
+        python, launcher = sys.executable, self.bin / "forge"
+        if (os.name == "posix" and args == ("--version",) and cwd is None
+                and self.path == self.bin.parent / "repo" and self._request is not None
+                and launcher.is_file() and launcher.read_bytes() == REPO_FORGE_SHIM.encode()):
+            python = _ForegroundExecutable(python)
+        return subprocess.run([python, str(launcher), *args],
                               cwd=cwd or self.path, input=input, capture_output=True, text=True,
                               encoding="utf-8", timeout=timeout or (240 if os.name == "nt" else 60))
 
@@ -384,7 +603,9 @@ class StubGh:
         """Answer any call starting with args. The newest matching response wins."""
         rules = json.loads(self.responses.read_text("utf-8")) if self.responses.exists() else []
         rules.append({"args": list(args), "stdout": stdout, "stderr": stderr, "exit": exit})
-        self.responses.write_text(json.dumps(rules), encoding="utf-8")
+        pending = self.responses.with_suffix(".tmp")
+        pending.write_text(json.dumps(rules), encoding="utf-8")
+        pending.replace(self.responses)
 
     def calls(self, *prefix: str, path: str | None = None,
               query: str | None = None) -> list[list[str]]:
@@ -459,14 +680,39 @@ def _end_left(path: Path) -> list[str]:
     return left
 
 
+def _check_processes(name: str, path: Path) -> None:
+    left = _end_left(path)
+    if left:
+        pytest.fail(f"{name} left processes running: "
+                    + "; ".join(line[:200] for line in left), pytrace=False)
+
+
 @pytest.fixture(autouse=True)
 def no_process_left(request: pytest.FixtureRequest, tmp_path: Path) -> Any:
-    # Autouse, so it runs its check after the test's own fixtures have cleaned up.
     yield
-    left = _end_left(tmp_path)
-    if left:
-        pytest.fail(f"{request.node.name} left processes running: "
-                    + "; ".join(line[:200] for line in left), pytrace=False)
+    if os.name != "posix":
+        _check_processes(request.node.name, tmp_path)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
+    global _case_needs_process_scan
+    if os.name == "posix":
+        _case_needs_process_scan = False
+    try:
+        return (yield)
+    finally:
+        _case_needs_process_scan = None
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None):
+    path = item.funcargs.get("tmp_path") if os.name == "posix" else None
+    try:
+        return (yield)
+    finally:
+        if path is not None and _case_needs_process_scan:
+            _check_processes(item.name, path)
 
 
 def pytest_sessionfinish(session: pytest.Session) -> None:
@@ -624,7 +870,7 @@ time.monotonic = monotonic
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed_repo: Path,
-         empty_claude_sdk: Path, sdk_data: Path) -> Repo:
+         request: pytest.FixtureRequest) -> Repo:
     # A launcher's marker and test budget, again: a module fixture may set them as a launcher would.
     monkeypatch.delenv("FORGE_WORKER", raising=False)
     monkeypatch.delenv("FORGE_TEST_CPUS", raising=False)
@@ -640,10 +886,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed_repo: Path,
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     shutil.copyfile(ROOT / "tests/stubs/json_log.py", bin_dir / "json_log.py")
-    forge = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src"))
-    _install(bin_dir, "forge", forge.replace("from forge.cli import main",
-             "if sys.argv[1:2] in (['next'], ['upgrade']):\n    import forge_test_pypi\n"
-             "from forge.cli import main"))
+    _install(bin_dir, "forge", REPO_FORGE_SHIM)
     shutil.copyfile(ROOT / "tests/stubs/pypi.py", bin_dir / "forge_test_pypi.py")
     _install(bin_dir, "gh", GH_STUB.format(python=sys.executable))
     # Sync manages Claude's user-scope plugins. Never let a command test touch
@@ -666,16 +909,8 @@ elif args == ["plugin", "list", "--json"]:
     monkeypatch.setenv("PATH", os.pathsep.join([str(bin_dir), str(codex_dir), os.environ["PATH"]]))
     data = tmp_path / "data"
     monkeypatch.setenv("XDG_DATA_HOME", str(data))
-    # Preserve the venv's interpreter links, but copy all writable SDK files.
-    # Direct SDK setup/recovery callers still use _claude_sdk_env's fresh-build path.
-    shutil.copytree(empty_claude_sdk, data, symlinks=True)
-    # Copy only the published environment. Other pytest workers can still have
-    # temporary builds beside it, which disappear when their publisher finishes.
-    codex_relative = Path("forge/codex-sdk/openai-codex-0.171.0")
-    shutil.copytree(sdk_data / codex_relative, data / codex_relative, symlinks=True)
     _install(bin_dir, "codex-app-server",
              (ROOT / "tests/stubs/codex-app-server").read_text(encoding="utf-8"))
-    _install_claude_sdk(bin_dir, data)
     monkeypatch.setenv("PYTHONPATH", str(bin_dir) + os.pathsep + os.environ.get("PYTHONPATH", ""))
     # Host hooks find forge through uv's tool folders, so those name this one too.
     monkeypatch.setenv("XDG_BIN_HOME", str(bin_dir))
@@ -685,8 +920,10 @@ elif args == ["plugin", "list", "--json"]:
     # copytree uses independent files, including Git objects; no clone hardlinks.
     shutil.copytree(seed_repo / "remote.git", remote)
     shutil.copytree(seed_repo / "repo", path)
-    made = Repo(path, bin_dir)
-    made.git("remote", "set-url", "origin", str(remote))
+    made = Repo(path, bin_dir, request)
+    if "sdk_data" in request.fixturenames:
+        made.enable_sdks()
+    made.git("remote", "set-url", "origin", str(remote), _fixture_remote=True)
     return made
 
 

@@ -38,6 +38,8 @@ def live(lock: Path) -> dict[str, Any] | None:
 
 
 def queue(top: Path, item: str, note: str) -> bool:
+    from forge import board, live_note
+
     lock = codex._item_file(top, item, ".lock", "Build")
     first = live(lock)
     with codex._one_at_a_time(lock):
@@ -54,6 +56,19 @@ def queue(top: Path, item: str, note: str) -> bool:
             repo.refuse(OLDER, item=item)
         if "closed" in (first.get("note_phase"), current.get("note_phase")):
             repo.refuse(ENDED, item=item)
+        if current["note_phase"] == "running" and not current.get("native_run"):
+            runs = [run for run in board.active_runs(top, item)
+                    if run.get("kind") == "work" and run.get("family") == "codex"
+                    and run.get("process", {}).get("pid") == current["pid"]]
+            if len(runs) == 1:
+                reply = live_note.send(top, runs[0]["id"], note)
+                if reply.get("steered"):
+                    print(f"Codex received the note for {item}.", flush=True)
+                    return True
+                if "steered" not in reply:
+                    repo.refuse(("Forge could not confirm delivery of the note for {item}. "
+                                 "Forge did not queue it.",
+                                 "Check the work log before you send it again."), item=item)
         codex._record(lock, notes=[*current["notes"], note])
     print(f"Note queued for {item}.", flush=True)
     return True
@@ -127,6 +142,19 @@ def acquire(lock: Path, owner: dict[str, Any], *, notes: bool = False) -> tuple[
         alive = native.lock_alive(lock)
         if alive is not False:
             if not (notes and owner.get("native_run") and borrowed(lock)):
+                if alive and current.get("native_run") and (notes or owner.get("saves_chat")):
+                    pending = codex._json(lock.with_suffix(".json")).get("pending") or {}
+                    entry = pending.get("entry", {})
+                    if ("role" in pending
+                            and entry.get("process", {}).get("native_run") == current["native_run"]):
+                        brief = lock.with_suffix(".fresh.md")
+                        subagent = pending.get("subagent") or "<its id>"
+                        repo.refuse(
+                            (codex.REFUSALS["busy"][0] + "\nSaved brief: {brief}",
+                             "forge handback {item} --round {round} --subagent {subagent}, "
+                             "with its last message on stdin."),
+                            command="work", item=entry["item"], pid=current["pid"],
+                            brief=brief.as_posix(), round=entry["round"], subagent=subagent)
                 return current, alive
             owner["saves_chat"] = False
             if current.get("note_phase") != "closed":
@@ -161,11 +189,13 @@ def route(item: str, note: str, holding: contextlib.ExitStack) -> bool:
     if queue(top, item, note):
         return True
     handle = land_lock(top, item)
-    if handle is not None:
-        land._active_lock = handle
-        holding.callback(land._release_lock)
-    if queue(top, item, note):
-        return True
     if handle is None:
-        repo.refuse(LAND, item=item)
-    return False
+        if queue(top, item, note):
+            return True
+        # Land may have ended while we checked for its build round.
+        handle = land_lock(top, item)
+        if handle is None:
+            repo.refuse(LAND, item=item)
+    land._active_lock = handle
+    holding.callback(land._release_lock)
+    return queue(top, item, note)

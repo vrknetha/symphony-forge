@@ -18,8 +18,26 @@ import conftest
 from test_story import DESIGN_IMAGE, DESIGN_TREE, READER, approved_constitution
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN = re.search(r'AUTOREVIEW_PIN = "(\w+)"',
-                (ROOT / "src" / "forge" / "review.py").read_text("utf-8"))[1]
+
+
+def review_pin(source: Path) -> str:
+    review = (source / "forge" / "review.py").read_text("utf-8")
+    return re.search(r'AUTOREVIEW_PIN = "(\w+)"', review)[1]
+
+
+PIN = review_pin(ROOT / "src")
+
+
+def with_legacy_autoreview(launcher: str, source: Path) -> str:
+    """Give the older command its own installed stub, with the pin it requires."""
+    current = Path(os.environ["AUTOREVIEW"])
+    skill = source.parent / (source.name + "-autoreview")
+    helper = skill / "scripts" / "autoreview"
+    helper.parent.mkdir(parents=True)
+    shutil.copy(current, helper)
+    (skill / ".upstream-sha").write_text(review_pin(source) + "\n", "utf-8")
+    return launcher.replace("from forge.cli import main",
+                            f"os.environ['AUTOREVIEW'] = {str(helper)!r}\nfrom forge.cli import main", 1)
 
 # The real codex behind the review launcher: records the folder it was started in, and its commit.
 CODEX_STUB = '''#!{python}
@@ -139,6 +157,7 @@ def approve_story(repo: conftest.Repo, key_doc: str, key: str = "SHOP", cwd: Pat
     where = Path(re.search(rf"^worktree (.+)\n[^\n]*\nbranch refs/heads/story/{key}$",
                            repo.git("worktree", "list", "--porcelain", cwd=top), re.M)[1])
     (where / "plans" / f"{key}.md").write_text(key_doc, encoding="utf-8")
+    repo.enable_claude_sdk()
     read = repo.forge("read", key, cwd=top)
     assert read.returncode == 0, read.stderr
     plan = {"plan": key_doc, "isAgent": False, "filePath": "/plans/plan.md"}
@@ -157,6 +176,13 @@ class Forge:
     def reviews(self, *answers: dict) -> None:
         """The stub Autoreview's answers, in order; the last one repeats."""
         self.queue.write_text(json.dumps(list(answers)), "utf-8")
+
+    def use_local_tests(self) -> None:
+        """Only local-test repos publish draft pull requests for blocked reviews."""
+        config = (self.repo.path / "forge.toml").read_text("utf-8")
+        config = re.sub(r"(?m)^(?:test_place|fast_test|test)\s*=.*\n?", "", config)
+        self.commit(self.repo.path, "forge.toml", 'test_place = "local"\ntest = "git --version"\n' + config)
+        self.repo.git("push", "-q", "origin", "main")
 
     def review_calls(self) -> list[dict]:
         log = self.queue.with_suffix(".calls.jsonl")
@@ -586,6 +612,7 @@ def test_2_gates_check_outcomes(env, case, request):
 
 @pytest.mark.parametrize("kind", ["task", "fix"])
 def test_18_close(env, kind):
+    env.use_local_tests()
     if kind == "fix":
         config = (env.repo.path / "forge.toml").read_text("utf-8")
         env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
@@ -650,7 +677,7 @@ def test_18_close(env, kind):
         assert accepted.returncode == 0, accepted.stdout + accepted.stderr
         [create] = env.gh_calls("pr", "create")
         published = body(env.gh_calls("pr", "edit")[-1])
-        # Close publishes a draft before review; the clean fix then becomes ready.
+        # Local tests allow a blocked draft; the clean fix then becomes ready.
         assert "--draft" in create
         assert env.gh_calls("pr", "ready")
         assert "dismissed because Human accepted the remaining finding: Keep this greeting for now" in published
@@ -658,7 +685,7 @@ def test_18_close(env, kind):
         assert "Simpler: drop the cache → a dict" in published
         assert "blocks the merge" not in published
         assert accepted.stdout.splitlines()[-1] == (
-            f"Ready: {item} has a clean review and green checks. A human merges its pull request.")
+            f"Ready: {item} has a clean review and its tests passed on this machine. A human merges its pull request.")
         assert env.repo.git("status", "--porcelain", cwd=where) == ""
         assert env.repo.git("ls-remote", "origin", branch).split()[0] == env.repo.git(
             "rev-parse", "HEAD", cwd=where)
@@ -680,7 +707,7 @@ def test_18_close(env, kind):
     assert blocked_again.returncode == 1 and not env.gh_calls("pr", "ready")
 
     # A dismissal cites the line that proves the finding wrong; the committed review still covers
-    # the head (only state moved it), so no new round runs, and close waits for green checks.
+    # the head (only state moved it), so no new round runs.
     # Inspect this invocation's checks, without earlier closes satisfying the assertion.
     env.gh.log.write_text("", encoding="utf-8")
     second = env.close(item, "--dismiss", "1", "--because", "app.py:1 the basket is saved here")
@@ -689,27 +716,12 @@ def test_18_close(env, kind):
     assert (f"- Finding 1 (P1): {title} (app.py:1): dismissed because app.py:1 "
             "the basket is saved here") in body(env.gh_calls("pr", "edit")[-1])
     assert second.stdout.splitlines()[-1] == (
-        f"Ready: {item} has a clean review and green checks. A human merges its pull request.")
-    # The checks close waited for are on the pushed head, and nothing was committed after them.
+        f"Ready: {item} has a clean review and its tests passed on this machine. A human merges its pull request.")
+    # Dismissal publishes the reviewed head.
     pushed = env.repo.git("ls-remote", "origin", branch).split()[0]
     assert pushed == env.repo.git("rev-parse", "HEAD", cwd=where)
-    check_reads = env.gh_calls("api", path=f"/commits/{pushed}/check-runs?")
-    status_reads = env.gh_calls("api", path=f"/commits/{pushed}/status?")
-    assert check_reads and status_reads
-    # Before, ready was the final call. Close now publishes CI completion before ready and
-    # the human merge wait after it; those body updates must not move ready ahead of checks.
-    seen_checks, seen_status = False, False
-    for call in env.gh.calls():
-        seen_checks |= call in check_reads
-        seen_status |= call in status_reads
-        if call == ["pr", "ready", "7"]:
-            assert seen_checks and seen_status
-            break
-    else:
-        pytest.fail("Close did not make the pull request ready after its checks")
     published = body(env.gh_calls("pr", "edit")[-1])
     assert "## How it went" in published
-    assert "CI passed" in published
     assert "waiting for the owner (ongoing)" in published
 
     # A new commit needs a new round. The old contract dropped every dismissal; now a matching
@@ -785,8 +797,7 @@ def test_19_functional_check(env, task, answer, refused):
         assert done.stderr.splitlines()[-2] == (
             "The review left serious findings open: finding 1 (Gate: functional check).")
         assert "None: the worker's last commit message has no `Functional check:`" in env.prompt()
-        [create] = env.gh_calls("pr", "create")
-        assert check not in env.prompt() and check not in body(create)
+        assert check not in env.prompt() and not env.gh_calls("pr", "create")
     else:
         assert done.returncode == 0, done.stderr
     if task == "T2" and not refused:

@@ -17,9 +17,11 @@ STORY = "ROOT-CAUSE-AND-NO-TEST-GAMING"
 @pytest.mark.parametrize("rule, worker_phrases, review_phrase", [
     ("root cause", (
         "Reproduce the bug before you change the code.",
-        "Find the first place the code goes wrong.",
-        "Fix it in the shared function that every affected caller uses.",
-        "Check sibling callers for the same fault.",
+        # Both installed standards must locate the cause before choosing a repair site.
+        "Find the cause with evidence",
+        "fix it where it lives",
+        "callers, callees, config, schemas and tests",
+        "Show that each passes.",
         "A guard is a fix only when it handles a valid state.",
     ), "Report a fix that hides a symptom and leaves the root cause in place."),
     ("no test-gaming", (
@@ -61,7 +63,8 @@ def test_1_workers_and_reviews_receive_real_repair_rules(
 
     # This contract distributes full-review guidance. A readme repair reaches it without
     # requesting a working prototype, whose narrow demo review has its own prompt contract.
-    env.commit(where, "README.md", "Hello, readers.\n", "Repair the greeting")
+    env.commit(where, "README.md", "Hello, readers.\n",
+               "Repair the greeting\n\nProof list:\n- Done when: check: I found the greeting in the README.")
     env.checks(GREEN)  # Init configures protection through the same external GitHub stub.
     closed = repo.forge("close", "repair-the-greeting", cwd=where)
     assert closed.returncode == 0, closed.stdout + closed.stderr

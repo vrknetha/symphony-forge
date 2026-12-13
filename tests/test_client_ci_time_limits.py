@@ -45,9 +45,11 @@ def test_4_sync_raises_an_old_test_timeout_to_sixty_minutes(repo, gh, tmp_path):
     done = _node_client(repo, gh, tmp_path)
     assert done.returncode == 0, done.stdout + done.stderr
     repo.git("switch", "-qc", "fix/upgrade-client")
-    repo.write(".github/workflows/forge.yml", "name: forge\non: pull_request\njobs:\n"
-               "  tests:\n    timeout-minutes: 10\n    runs-on: ubuntu-latest\n"
-               "    steps:\n      - run: npm test\n")
+    workflow = repo.path / ".github/workflows/forge.yml"
+    current = workflow.read_text(encoding="utf-8")
+    assert "    timeout-minutes: 60\n" in current
+    workflow.write_text(current.replace("    timeout-minutes: 60\n",
+                                        "    timeout-minutes: 10\n", 1), encoding="utf-8")
     repo.git("add", "-A")
     repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "commit", "-qm", "Keep a ten minute limit")
     synced = repo.forge("sync")

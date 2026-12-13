@@ -1,14 +1,17 @@
 name: forge-next
 
-# Pull requests run related Linux tests in forge.yml; plugin changes also run here.
+# Pull requests run related Linux tests in forge.yml. This workflow also checks the plugin and Windows terminal.
 
 on:
   pull_request:
     paths:
       - 'src/forge/mod/**'
+      - 'src/forge/runner_view.py'
       - '.claude-plugin/marketplace.json'
       - '.github/workflows/forge-next.yml'
       - 'tests/test_desktop_pane_finds_installed_forge.py'
+      - 'tests/runner_windows_console.py'
+      - 'tests/test_runner_terminal_view.py'
   push:
     tags: ['v*']
   schedule:
@@ -62,6 +65,14 @@ jobs:
         with:
           python-version: '3.11'
       - uses: astral-sh/setup-uv@v6
+      - name: Check Windows runner view and stop notices
+        if: runner.os == 'Windows'
+        run: >-
+          uv run --frozen --python 3.11 pytest -v --durations=5
+          -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+          tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity
+          tests/test_runner_stops_one_item_and_tells_the_owner.py::test_3_4_runner_stops_one_item_and_tells_the_owner
+          -m platform
       - name: Install real Claude Code
         shell: pwsh
         run: |

@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from forge import board, repo, story
+from forge import board, board_facts, repo, story
 
 
 def before_close(top: Path) -> bool:
@@ -59,6 +59,7 @@ def warnings(top: Path) -> list[str]:
     if own == {}:
         return []  # Most items add no migrations, so do not read their peers.
     tips = branch_tips(top)
+    landed_fixes = board_facts.landed_fixes(top, default)
     default = tips.get(f"refs/remotes/{default}", default)
     head = tips.get(f"refs/heads/{current}", "HEAD")
     branches = {ref.removeprefix("refs/remotes/origin/"): tip
@@ -67,6 +68,8 @@ def warnings(top: Path) -> list[str]:
                 and _items(ref.removeprefix("refs/remotes/origin/"))}
     if own is not None:
         branches[current] = head
+    branches = {branch: ref for branch, ref in branches.items()
+                if not branch.startswith("fix/") or repo.state_path(branch[4:]) not in landed_fixes}
     states = {(branch, item): (f"{ref}:{repo.state_path(item)}",
                               f"{default}:{repo.state_path(item)}")
               for branch, ref in branches.items() for item in _items(branch)}

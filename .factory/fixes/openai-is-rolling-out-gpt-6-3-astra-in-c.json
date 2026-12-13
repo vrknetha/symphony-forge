@@ -1,0 +1,130 @@
+{
+  "base": "5248b8e95598ddf5aa90678cd5a489fe085418c0",
+  "branch": "fix/openai-is-rolling-out-gpt-6-3-astra-in-c",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a266bf-e7ca-7860-bc5b-05f3b38e3b75",
+    "head": null,
+    "start": "59d5bb85771bf083c38c67ee3f565867fb32d906"
+  },
+  "done_when": "A Forge Codex run completes on gpt-6.3-astra when selected in either forge.toml or forge.local.toml, and the release notes explain how new and upgrading clients can opt in while keeping their current defaults.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.61.md",
+      "file": "src/forge/release-notes/v1.2.61.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 5,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Release notes opt-in instructions omit required effort key and fail config validation",
+      "work": 1
+    },
+    {
+      "area": "src/forge/codex.py",
+      "file": "src/forge/codex.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 42,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Done when uses only check: entries for the Codex SDK 0.177.1 runtime pin change",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "50a1b6918a3d416e737afbcce8e19e815e192ed44d7c55202e7484b682f727af",
+    "changed": "487564bd6a12ba647de9de0a98baca2c7ef85bae3a3da6abd9593c3f533ebc50",
+    "commit": "e0b05e6f6508a3f87f645016d97dbf3c1c33464c",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "94d19c7f-1e49-49dd-adfc-8a9349a4745e",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/codex.py",
+    "tests/conftest.py",
+    "tests/stubs/codex-app-server",
+    "tests/test_codex_model_upgrade_notice.py",
+    "tests/test_codex_resume.py",
+    "tests/test_codex_setup.py",
+    "tests/test_codex_smoke.py",
+    "tests/test_codex_worker.py",
+    "tests/test_proto_signoff.py",
+    "tests/test_readloop_rounds.py",
+    "tests/test_session_seed_isolation.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T20:15:10.970677+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T20:16:12.484365+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T20:33:57.163649+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T20:33:57.181625+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-11T20:43:26.562158+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-11T20:43:42.551297+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T20:54:58.135269+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-11T20:33:57.181625+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/codex.py",
+    "reason": "Owner: Do it (one more round, fix both findings)",
+    "wait_id": "da7c29e3-9be6-4dbd-9ad2-a24626b95dab",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": "950b8b2a-e253-4990-99c6-e9831db3734d",
+    "head": "6effce3a39bb842168410d65bda978abf9534a2b",
+    "keys": {},
+    "round": 1
+  },
+  "touch_ids": [
+    "60ca9f79704df1eab57f87a0"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "OpenAI is rolling out GPT-6.3 Astra in Codex, but Forge\u2019s pinned SDK has yet to be verified with that model. [OpenAI\u2019s release announcement](https://openai.com/index/introducing-gpt-6-3-astra/)",
+  "worker": "codex"
+}

@@ -1,0 +1,86 @@
+{
+  "base": "86d83332944cd50cf1f8b006e0ec3fc28a151faa",
+  "branch": "fix/the-test-waits-for-the-marker-to-exist-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26546-662d-72c2-9615-b02493c3bcd8",
+    "head": null,
+    "start": "2135fdcbb1f3fcbf4981c5553150a8a120e4e329"
+  },
+  "done_when": "Repeated term-fetch runs pass the existing retry and lock-release checks without a JSON decode error.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_interrupted_round_prints_retry_and_releases_lock.process_id_ready() in tests/test_interrupted_work_reports_retry.py",
+      "file": "tests/test_interrupted_work_reports_retry.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 86,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: sibling STUB_CLAUDE_SDK_STARTED readers still parse on exists()",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "45a93b4b1f9ac9b16d9079a9df39f8420462abfb95fc347e3f1e7ee5a3e78fa6",
+    "changed": "60d23773735e0ba78ef44400aee474f940586fdf3922b3b5c31f72a583fb61ad",
+    "commit": "ac1f5ba526d0a02ea3ba028d600072b5b9ad1f48",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nSibling callers of STUB_CLAUDE_SDK_STARTED still wait on marker.exists() and immediately call json.loads(marker.read_text(\"utf-8\")), leaving them open to the same partial-write JSONDecodeError fixed here.\nEvidence: tests/test_interrupted_work_reports_retry.py:83-91 works around non-atomic marker writes on the reader side, including for STUB_CLAUDE_SDK_STARTED (line 78). The shared stub at tests/stubs/claude_agent_sdk.py:125-126 still writes that marker non-atomically with Path(...).write_text(...), and its sibling callers at tests/test_tools_agent_sdk.py:135-139 and tests/test_tools_agent_sdk.py:329-333 still poll marker.exists() and parse immediately. Publishing the marker atomically via a temporary file and os.replace in tests/stubs/claude_agent_sdk.py (or applying the same JSON-ready wait in tests/test_tools_agent_sdk.py) removes the race for all callers.\nAdds work: atomic marker write in tests/stubs/claude_agent_sdk.py for sibling STUB_CLAUDE_SDK_STARTED callers; F 1 x H 2 = 2; 2 x C = 2",
+        "file": "tests/test_interrupted_work_reports_retry.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 86,
+        "priority": "P2",
+        "title": "Follow-up: sibling STUB_CLAUDE_SDK_STARTED readers still parse on exists()",
+        "work": 1
+      }
+    ],
+    "id": "795b10ee-de8e-4aab-bf68-bcf021b3d1eb",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "tests/test_interrupted_work_reports_retry.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T13:20:53.906642+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T13:23:50.680753+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T13:31:05.665184+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "8b5a74862d2383cb390d66f87200a0b4425cf7c9",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The test waits for the marker to exist and immediately parses it, which can catch the stub before it finishes writing the process ID.",
+  "worker": "codex"
+}

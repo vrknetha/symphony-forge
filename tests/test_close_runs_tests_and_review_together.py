@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, Repo, _end_left
+from conftest import ROOT, _end_left
 from test_close import CLEAN, GREEN, blocked, env, finding  # noqa: F401
 from test_land import _workers, land  # noqa: F401
 from test_setup import _fresh_client
@@ -86,7 +86,7 @@ def test_1_close_starts_tests_and_review_together_and_reports_both(env, adopted,
         synced = repo.forge("sync")
     else:
         client, synced = _fresh_client(repo, env.gh, env.tmp)
-        env.repo = repo = Repo(client, repo.bin)
+        env.repo = repo = repo.at(client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     repo.git("config", "core.hooksPath", str(env.tmp / "fixture-hooks"))
     if adopted:

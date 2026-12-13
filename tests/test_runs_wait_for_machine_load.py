@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from conftest import Repo, _install, machine_cores
+from conftest import _install, machine_cores
 from test_close import GREEN, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _until
 from test_lanes_agents import finish, hold_agents, start
@@ -24,7 +24,7 @@ def client(env, tmp_path, adopted=False):
         synced = env.repo.forge("sync")
     else:
         folder, synced = _fresh_client(env.repo, env.gh, tmp_path)
-        env.repo = Repo(folder, env.repo.bin)
+        env.repo = env.repo.at(folder)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     # Init queried protection through the shared gh stub; close needs CI answers again.
     env.checks(GREEN)

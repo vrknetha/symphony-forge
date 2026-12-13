@@ -1,0 +1,177 @@
+{
+  "branch": "task/FORGE-RUNVIEW-1-ALERTS",
+  "chat": {
+    "approval": "691d524ca3c9dbb29ec8636958c2bea09ae72aab9e7d3ef6cbc1b06cf22dc4c6",
+    "claude": null,
+    "conversation": "01a253f4-a899-7c12-9c14-1f5be46d650d",
+    "head": null,
+    "start": "0e9b13daaf71c24d78b7df9e4c367ce3061c087e"
+  },
+  "human_touches": 4,
+  "known": [
+    {
+      "area": "plans/FORGE-RUNVIEW-1.md",
+      "file": "plans/FORGE-RUNVIEW-1.md",
+      "gain": 5,
+      "harm": 3,
+      "line": 20,
+      "outcome": "follow-up",
+      "reason": "Split into follow-up fix review-findings-split-from-forge-runview",
+      "round": 1,
+      "security": false,
+      "title": "Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos.",
+      "work": 3
+    },
+    {
+      "area": ".github/workflows/forge-next.yml",
+      "file": ".github/workflows/forge-next.yml",
+      "gain": 2,
+      "harm": 1,
+      "line": 65,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: trigger Windows stop-notice check on PRs changing stops.py or windows_notice.py",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ca602d5585d7c0f6b876ed38e84d60bc9f269903397860e6b789cde39e3ae260",
+    "changed": "7468ab78fc10e6bb3d67f7f6f400b9df5947f590c62fa5609cea698f5ab53773",
+    "commit": "4680276c5ecbe277861a62b96223e913654434cd",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1154c057-14fc-4af0-8f98-84d91cf7a890",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 10,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T04:37:09.964311+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T04:41:09.859014+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T06:15:08.554812+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T06:37:47.467952+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T07:21:16.210200+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T08:06:44.405107+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T08:51:21.441649+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T09:23:04.709566+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T09:23:04.710871+00:00",
+      "round": 5,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-08T09:34:01.708694+00:00",
+      "by": "owner",
+      "choice": "split",
+      "round": 5,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-08T09:57:13.025216+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T10:03:54.882486+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T10:20:54.687275+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T10:25:55.199736+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T10:49:06.216777+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T10:54:58.878747+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T11:45:23.548113+00:00",
+      "round": 9,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T11:55:48.248156+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T12:32:32.076454+00:00",
+      "round": 10,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T12:52:36.734922+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-08T09:23:04.710871+00:00",
+    "by": "owner",
+    "choice": "split",
+    "file": "plans/FORGE-RUNVIEW-1.md",
+    "fixes": [
+      "review-findings-split-from-forge-runview"
+    ],
+    "reason": "Owner chose split (8 Dec 2026): merge the Windows notice now; Codex and Antigravity wait-and-resume moves to its own fix, starting with Antigravity's .git/forge guard permission error.",
+    "wait_id": "2c427762-a8b3-4c52-95b5-10270625dd9d",
+    "worker_round": 5
+  },
+  "stuck": {
+    "close": "773a3650-d45e-466d-9d38-0c733273c3a1",
+    "head": "5ff026625ad21e908749257f767e25872434c08f",
+    "keys": {},
+    "round": 9
+  },
+  "touch_ids": [
+    "664dc655a81478f7faf46378",
+    "82e12f43d15f483cd087bcbf",
+    "91340d8725d08655b7ad175d",
+    "ded2aaf7063137499aaa5d86"
+  ],
+  "touch_tracking": true,
+  "touches": 4,
+  "worker": "codex"
+}

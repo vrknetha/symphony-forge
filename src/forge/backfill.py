@@ -274,7 +274,7 @@ def run(top: Path) -> None:
             close._refresh_record(top, key, state, {**pr, "body": seed(pr.get("body") or "", record)})
         repaired.write_text("[]", "utf-8")  # Finish the batch before unrelated reads can fail.
         _past(top)
-        fetched = repo.run("git", "fetch", "-q", "--tags", "origin", cwd=top)
+        fetched = repo.fetch_tags(cwd=top)
         fetched.check_returncode()
         # The board reads its own known issues and releases when opened; doing
         # that here would fetch every historical PR on a fresh checkout.

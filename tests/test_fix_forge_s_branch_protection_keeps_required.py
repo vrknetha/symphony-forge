@@ -1,53 +1,51 @@
-"""Branch protection follows the workflows left by migration and origin's repository."""
+"""Branch protection follows the current workflows and the origin repository."""
 
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
-import test_migrate
+
+from test_live_adopt import ANSWERS, BRANCH, ITEM, _live_app
 
 
 STORY = "FIX-FORGE-S-BRANCH-PROTECTION-KEEPS-REQUIRED"
 
 
-def test_1_drops_required_checks_whose_workflows_migration_deletes(
-        repo, gh, tmp_path, monkeypatch):
-    fixture = tmp_path / "fixture"
-    shutil.copytree(test_migrate.FIXTURE, fixture)
-    old = fixture / "source/.github/workflows/pr-ticket-check.yml"
-    old.write_text("name: old checks\non: pull_request\njobs:\n  old-check:\n"
-                   "    runs-on: ubuntu-latest\n    steps: []\n  lint:\n"
-                   "    runs-on: ubuntu-latest\n    steps: []\n  keep-check:\n"
-                   "    runs-on: ubuntu-latest\n    steps: []\n", encoding="utf-8")
-    (fixture / "client/.github/workflows/ci.yml").write_text(
-        "name: ci\non: pull_request\njobs:\n  lint:\n"
-        "    name: frontend-lint # client check\n    runs-on: ubuntu-latest\n    steps: []\n"
-        "  keep-check:\n"
-        "    runs-on: ubuntu-latest\n    steps: []\n", encoding="utf-8")
-    monkeypatch.setattr(test_migrate, "FIXTURE", fixture)
-    test_migrate._copied_client(repo, tmp_path, monkeypatch)
-    moved = repo.forge("migrate")
-    assert moved.returncode == 0, moved.stderr
-    repo.git("merge", "-q", "--no-ff", "-m", "Move to Forge v1", "forge/migrate-v1")
+def test_1_drops_required_checks_whose_workflows_no_longer_run(repo, gh):
+    old = ".github/workflows/old.yml"
+    repo.write(old, "name: old checks\non: pull_request\njobs:\n  old-check:\n"
+               "    runs-on: ubuntu-latest\n    steps: []\n  old-lint:\n"
+               "    runs-on: ubuntu-latest\n    steps: []\n  keep-check:\n"
+               "    runs-on: ubuntu-latest\n    steps: []\n")
+    repo.git("add", old)
+    repo.git("commit", "-qm", "Add old checks")
+    repo.git("rm", old)
+    repo.git("commit", "-qm", "Retire old workflow")
+    repo.write(".github/workflows/ci.yml", "name: ci\non: pull_request\njobs:\n  old-lint:\n"
+               "    name: frontend-lint # client check\n    runs-on: ubuntu-latest\n    steps: []\n"
+               "  keep-check:\n    runs-on: ubuntu-latest\n    steps: []\n")
+    _live_app(repo)
+    adopted = repo.forge("init", *ANSWERS)
+    assert adopted.returncode == 0, adopted.stderr
+    repo.git("merge", "-q", "--no-ff", "-m", "Adopt Forge", BRANCH)
     repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
     gh.respond("pr", "list", stdout=json.dumps([{"number": 7, "state": "MERGED", "body": ""}]))
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", stdout=json.dumps({
         "required_status_checks": {"checks": [{"context": "old-check"},
-                                               {"context": "lint"},
+                                               {"context": "old-lint"},
                                                {"context": "frontend-lint"},
                                                {"context": "keep-check"},
                                                {"context": "tests"}]}}))
     gh.respond("api", "--method", "PUT", stdout="{}")
 
-    closed = repo.forge("close", "migrate-v1")
+    closed = repo.forge("close", ITEM)
     assert closed.returncode == 0, closed.stderr
     [put] = [call for call in gh.calls() if call[:3] == ["api", "--method", "PUT"]]
     rule = json.loads(Path(put[put.index("--input") + 1]).read_text(encoding="utf-8"))
     assert rule["required_status_checks"]["checks"] == [
         {"context": "frontend-lint"}, {"context": "keep-check"}, {"context": "tests"},
-        {"context": "forge-pr-check"}]
+        {"context": "build"}, {"context": "lint"}, {"context": "forge-pr-check"}]
 
 
 @pytest.mark.parametrize("origin_url", [

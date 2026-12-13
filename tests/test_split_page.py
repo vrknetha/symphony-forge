@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def _source_repo(repo):
     repo.git("checkout", "-q", "-b", "fix/command-page")
     # Exercise this checkout's sync, rather than routing to a historical release.
-    repo.write("forge.toml", 'version = "v1.2.58"\nrepo = "forge-source"\n')
+    repo.write("forge.toml", f'version = "v{conftest.source_version()}"\nrepo = "forge-source"\n')
     return repo
 
 

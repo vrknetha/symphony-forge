@@ -24,6 +24,7 @@ Ideas have one place to live.
 """
 
 SCRIPT = r"""
+import os
 import re, subprocess, sys
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import expect, sync_playwright
@@ -49,7 +50,8 @@ def give(page, place, login):
     page.keyboard.press('Enter')
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         for scheme in ('light', 'dark'):
             page = browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme=scheme)

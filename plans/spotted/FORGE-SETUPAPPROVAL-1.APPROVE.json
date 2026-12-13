@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/cli.py\tAdding forge story approve breaks existing CLI help and command-ownership tests\tFORGE-SETUPAPPROVAL-1/APPROVE",
+      "kind": "bug",
+      "path": "src/forge/cli.py",
+      "line": 30,
+      "text": "Adding forge story approve breaks existing CLI help and command-ownership tests",
+      "from": "blocking",
+      "item": "FORGE-SETUPAPPROVAL-1/APPROVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tStale Antigravity approval instruction in plan-reference.md contradicts skill.md\tFORGE-SETUPAPPROVAL-1/APPROVE",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 164,
+      "text": "Stale Antigravity approval instruction in plan-reference.md contradicts skill.md",
+      "from": "blocking",
+      "item": "FORGE-SETUPAPPROVAL-1/APPROVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_antigravity_approval.py\tTest: 1. agent-issued approval guards in PTY shells and deny hook are untested\tFORGE-SETUPAPPROVAL-1/APPROVE",
+      "kind": "bug",
+      "path": "tests/test_antigravity_approval.py",
+      "line": 61,
+      "text": "Test: 1. agent-issued approval guards in PTY shells and deny hook are untested",
+      "from": "blocking",
+      "item": "FORGE-SETUPAPPROVAL-1/APPROVE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
