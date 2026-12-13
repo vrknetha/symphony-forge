@@ -335,6 +335,11 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
         else:
             _save_tool(top, item, state, tool)
         if build_only:
+            if question := codex.record(top, item).get("question"):
+                repo.refuse(worker.REFUSALS["question"], item=item, question=question)
+            if needs_build(top, item, repo.read_state(item, top) or state):
+                raise repo.Refused("The build round did not finish. The worker left no committed work.",
+                                   f"forge work {item}")
             return land_outcome.publish(item, "wait", "progress", "built")
         while True:
             repo.resume_pin(top, pin, rounds)
@@ -504,7 +509,7 @@ def _problems(top: Path, item: str) -> None:
     """Show the coordinator the evidence that also goes into the worker's brief."""
     state = repo.read_state(item, top) or {}
     findings = score.open_findings(state.get("review") or {})
-    _, failing = worker._fix_round(state)
+    _, failing = worker._fix_round(top, item, state)
     if findings:
         say("Open findings:")
         for finding in findings:
