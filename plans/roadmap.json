@@ -1128,6 +1128,11 @@
       "key": "FORGE-ORPHAN-1",
       "title": "Forge finds and finishes missing work automatically",
       "order": 137
+    },
+    {
+      "key": "FORGE-PRTESTS-1",
+      "title": "Run only related tests on pull requests",
+      "order": 138
     }
   ],
   "epics": [

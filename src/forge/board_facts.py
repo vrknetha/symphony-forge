@@ -932,6 +932,23 @@ def _parts(text: str) -> dict[str, dict[str, str]]:
     return {name.strip("` "): spec for name, spec in task.rows(task.sections(text)).items()}
 
 
+def read_history(notes: str, past_notes: dict[str, str]) -> list[Item]:
+    read_rounds, seen = [], set()
+    while notes:
+        record, _ = story._record(notes)
+        try:
+            seconds = float(record["seconds"])
+        except (KeyError, ValueError):
+            seconds = None
+        read_rounds.append({**record, "seconds": seconds})
+        previous = record.get("notes_seen")
+        if not previous or previous in seen:
+            break
+        seen.add(previous)
+        notes = past_notes.get(previous, "")
+    return read_rounds
+
+
 def part_identity(top: Path, key: str, tid: str, plan: str, where: Path | str, history: Item
                   ) -> tuple[str, str | None]:
     parts = _parts(plan)
