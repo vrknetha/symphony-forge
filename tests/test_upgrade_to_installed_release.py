@@ -88,6 +88,10 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     client, initialized = _fresh_client(
         upgrade.repo, upgrade.env.gh, tmp_path, "--starter", starter)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    stale_audit = "Older test-audit guidance.\n"
+    for host in (".claude", ".codex"):
+        (client / host / "skills/test-audit/SKILL.md").write_text(
+            stale_audit, encoding="utf-8")
     client_repo = upgrade.repo.at(client)
     config = client / "forge.toml"
     original_settings = config.read_text(encoding="utf-8")
@@ -167,6 +171,12 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         assert restored.is_file()
         assert restored.read_bytes() == (
             cache / "symphony_forge_ui/templates/skills/animate/SKILL.md").read_bytes()
+        audit = client_upgrade.show(f"{host}/skills/test-audit/SKILL.md", f"fix/{name}")
+        assert "forge test --handback" in audit
+        assert "proof list" in audit.lower()
+        assert "applicable ui rules" in audit.lower()
+        assert "standalone lint" in audit.lower()
+        assert "then rerun `forge test --handback`" in audit.lower()
     assert app_files == {path.relative_to(client_upgrade.folder): path.read_bytes()
                          for root in ("apps", "libs")
                          for path in (client_upgrade.folder / root).rglob("*") if path.is_file()}
@@ -195,6 +205,10 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
                             encoding="utf-8", timeout=240)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     assert client_upgrade.repo.git("status", "--short", cwd=client_upgrade.folder) == ""
+    for host in (".claude", ".codex"):
+        audit = (client_upgrade.folder / host / "skills/test-audit/SKILL.md").read_text(
+            encoding="utf-8")
+        assert "forge test --handback" in audit
     assert len([call for call in client_upgrade.uv()
                 if call["args"][-1:] == [requirement]]) == 1
 

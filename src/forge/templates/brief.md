@@ -234,7 +234,7 @@ Name runtime tests for their Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
 In local-test repos, see each test fail before the fix and pass after.
 Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
-Use the test-audit skill whenever you write or change a test. Before you stop, $test_step
+Use the test-audit skill whenever you write or change a test. Before handback, follow these test steps: $test_step
 JS and TS test-only changes use one CI group when `fast_test` uses `{base}` with Vitest
 `--changed` or Playwright `--only-changed`. Forge reads paths and settings, skips its records
 and loads no tests. No change command or a name filter (`--testNamePattern`, `--grep`, `-t`,
