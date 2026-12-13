@@ -1,6 +1,13 @@
 {
   "base": "815c342da287ac5a7e75ed3a5dce4891ce1a7bec",
   "branch": "fix/close-replays-stacked-story-parts-after",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a27099-9903-7ce3-ace5-ebd56fcd764c",
+    "head": null,
+    "start": "7da76d2c629b83a8acebd0d3d9dfcc154a4c3cc3"
+  },
   "done_when": "When main gains an unrelated commit during CI, close updates the stacked part with a normal merge if Git\u2019s merge check succeeds, preserving the earlier conflict resolution.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
