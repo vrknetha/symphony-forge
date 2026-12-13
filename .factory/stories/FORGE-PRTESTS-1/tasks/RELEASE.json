@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 350,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -25,28 +25,17 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "4209825acc40cfd3e171f28109ec3e4c9573096592528f30a1010d3bf90119c8",
-    "changed": "2989d113b829bca16ba9e59bc2ee0fff7db87ef67e53164839781a532f7828b8",
-    "commit": "17e1827df7b2bdfbe72c88a26781a8d78ad53597",
+    "branch_diff": "3f26c7c7b9ee5de21b186b0f20d581c397d38a003d2c0127b5e1b83467bda74e",
+    "changed": "c7933f60f999ba5062688caa5df61ddd9f381f3cbcf239aa8e3710b79a74bdac",
+    "commit": "79caa370fbe582bd98549f8961e8be3ba4a792f5",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 2
     },
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Every Forge CI test run that executes tests/test_prompt_template_byte_limits.py::test_1_routine_prompt_templates_fit_their_byte_limits fails because src/forge/templates/skill.md now exceeds its 63,000-byte budget.\n\nUpdating src/forge/templates/skill.md:350-356 is needed to keep coordinator release steps in sync with docs/guide.md, but it increased the file from 62,949 bytes at base d23e3cb73378cf6efebb5fd61d68cd86d4fc311b to 63,133 bytes (+184 bytes). In tests/test_prompt_template_byte_limits.py:8-14, test_1_routine_prompt_templates_fit_their_byte_limits enforces a 63,000-byte ceiling on src/forge/templates/skill.md and will fail with \"skill.md: 63,133 bytes exceeds the 63,000-byte limit\". Trim at least 133 bytes from src/forge/templates/skill.md while keeping the required release-map preparation and verification instructions.",
-        "file": "src/forge/templates/skill.md",
-        "gain": 4,
-        "harm": 3,
-        "line": 350,
-        "priority": "P1",
-        "title": "Update to src/forge/templates/skill.md exceeds the 63,000-byte prompt template limit",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 1\nCheck: At the next normal Forge release cut on main, prepare forge-function-map.json.gz with scripts/prepare_release_map.py from a passing full-suite run for the exact cut commit, publish the GitHub release, and run `gh release download vX.Y.Z --pattern forge-function-map.json.gz --dir <scratch>/published` followed by `cmp <scratch>/forge-function-map.json.gz <scratch>/published/forge-function-map.json.gz` to confirm the published release serves the exact prepared map.\nOwner: Forge maintainer cutting the next release on main.\n\nThe unit/command test in tests/test_release_cut_map.py:13-110 exercises the documented preparation and publication commands against a stubbed gh CLI, and the functional check exercised scripts/prepare_release_map.py live against prior runs on main, but confirming that a real published GitHub release serves the exact uploaded map asset can only happen during the next normal release cut after merge.",
+        "body": "Gain 2, Work 1, Harm 1\nCheck: At the next normal Forge release cut on main, prepare forge-function-map.json.gz with scripts/prepare_release_map.py from a passing full-suite run for the exact cut commit, publish the GitHub release, and run `gh release download vX.Y.Z --pattern forge-function-map.json.gz --dir <scratch>/published` followed by `cmp <scratch>/forge-function-map.json.gz <scratch>/published/forge-function-map.json.gz` to confirm the published release serves the exact prepared map.\nOwner: Forge maintainer cutting the next release on main.\n\nThe command test in tests/test_release_cut_map.py:13-110 exercises the documented preparation and publication commands against a stubbed gh CLI, and the functional check exercised scripts/prepare_release_map.py live against prior runs on main, but confirming that a real published GitHub release serves the exact uploaded map asset can only happen during the next normal release cut after merge.",
         "file": "docs/guide.md",
         "follow_up": "Pending after merge",
         "gain": 2,
@@ -57,12 +46,12 @@
         "work": 1
       }
     ],
-    "id": "485be666-5759-42e9-9582-ec4f2e9df21c",
+    "id": "629f5077-ee6d-4ba4-83b6-700e0272ed87",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T23:20:07.166638+00:00",
@@ -81,6 +70,10 @@
       "at": "2026-12-13T01:31:31.918732+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T01:35:05.739364+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
