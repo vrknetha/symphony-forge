@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-MERGEBATCH-1-RUNNER",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T19:04:09.969638+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T19:04:45.389182+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "22c478e2abbc8518bcf327834dcf8615cc89264f",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
