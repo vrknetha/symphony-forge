@@ -2,11 +2,14 @@
 import json
 import re
 
+import pytest
+
 from test_close import body, env, finding, report  # noqa: F401  # env supplies the CLI fixture
 
 STORY = "FIX-A-REVIEW-FINDING-THAT-QUOTES-THE-FORGE-E"
 
 
+@pytest.mark.platform
 def test_1_refresh_keeps_one_history_and_the_original_quoted_finding(env):
     item, _ = env.start_fix(round=1)
     title = "Keep the closing marker <!-- forge:end --> on its own line"
