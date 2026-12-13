@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from test_close import CLEAN, STORY_DOC, blocked, body, env, finding  # noqa: F401
+from test_close import STORY_DOC, blocked, body, env, finding, folded_findings  # noqa: F401  # env is a pytest fixture
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_hotspot_stop import saved, seed
 from test_setup import _fresh_client
@@ -54,8 +54,9 @@ def test_1_owner_accept_dismisses_every_remaining_finding_and_carries_on(env, pr
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Ready:" in result.stdout
     assert len(env.review_calls()) == before
-    shown = body(env.gh_calls("pr", "edit")[-1])
-    assert "Already proved safe" in shown and "dismissed because src/a.py:1 Proven safe" in shown
+    shown = folded_findings(body(env.gh_calls("pr", "edit")[-1]))
+    line = next(line for line in shown.splitlines() if "Already proved safe" in line)
+    assert "dismissed because src/a.py:1 Proven safe" in line
     line = next(line for line in shown.splitlines() if "Remaining defect" in line)
     assert "dismissed because" in line and reason in line
     # Advice in this last review is accepted too; only prior evidence keeps its original reason.
