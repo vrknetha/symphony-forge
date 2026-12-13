@@ -1,0 +1,22 @@
+{
+  "base": "0665b2c98d7bd7a174b3835e308804657c039c84",
+  "branch": "fix/when-chat-checkout-cleanup-handles-an-er",
+  "done_when": "Forge skips an interrupted checkout it cannot read and lists healthy work for newly set up or adopted repos and existing repos after upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/codex.py",
+    "tests/test_abandoned_chat_checkout.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T02:22:40.796961+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "When chat checkout cleanup handles an error, the missing import raises a NameError and can stop the Forge command."
+}
