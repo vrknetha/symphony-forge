@@ -1,0 +1,14 @@
+{
+  "doc": "plans/FORGE-RUNNER-EVENTS-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-13T17:26:14.585348+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Keep Forge work moving without polling",
+  "touch_tracking": true,
+  "touches": 0
+}
