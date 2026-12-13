@@ -48,6 +48,7 @@ def _turn(repo, monkeypatch, tmp_path, name, *args, provider="CODEX"):
     assert process.returncode == 0, out.read_text("utf-8") + err.read_text("utf-8")
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("kind", ["build", "fix", "read", "ask"])
 def test_1_a_note_reaches_a_running_codex_turn(
         env, monkeypatch, tmp_path, sdk_data, claude_session, kind):
@@ -86,14 +87,16 @@ def test_1_a_note_reaches_a_running_codex_turn(
     assert steer["expectedTurnId"] == "turn-stub-1"
     assert [part["text"] for part in steer["input"]] == [NOTE]
     if kind == "ask":
-        assert NOTE not in other_log.read_text("utf-8")
+        assert json.dumps(NOTE) not in other_log.read_text("utf-8")
         [work_log] = set(folder.glob("work-ask-*.log")) - {other_log}
     else:
         work_log = folder / f"work-{item.replace('/', '-')}.log"
-    [receipt] = [line for line in work_log.read_text("utf-8").splitlines() if NOTE in line]
-    assert steer["expectedTurnId"] in receipt
+    [receipt] = [json.loads(line) for line in work_log.read_text("utf-8").splitlines()
+                 if json.dumps(NOTE) in line]
+    assert receipt["note"] == NOTE and receipt["turn"] == steer["expectedTurnId"]
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("case", ["items", "build", "Claude", "Gemini"])
 def test_3_forge_note_refuses_with_the_next_step(
         env, monkeypatch, tmp_path, sdk_data, claude_session, case):
@@ -117,7 +120,8 @@ def test_3_forge_note_refuses_with_the_next_step(
         assert again.returncode == 0, again.stdout + again.stderr
         rows = [json.loads(line) for line in log.read_text("utf-8").splitlines()]
         prompts = [row["params"]["prompt"] for row in rows if row.get("method") == "session/prompt"]
-        assert len(prompts) >= 2 and all(NOTE not in str(prompt) for prompt in prompts)
+        assert len(prompts) == 2
+        assert all(NOTE not in part["text"] for prompt in prompts for part in prompt)
         refused(ITEM, "no running turn")
     elif case in ("Claude", "Gemini"):
         _codex_repo(repo, monkeypatch, sdk_data, start_task=False)
