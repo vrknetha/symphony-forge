@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-PRTESTS-1-SELECT",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T01:04:49.162078+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
