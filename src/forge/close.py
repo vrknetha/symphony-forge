@@ -73,18 +73,17 @@ WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default
 
 
 def close(args: argparse.Namespace) -> int:
-    from forge import box_rounds, land, stops
+    from forge import box_rounds, land
     if (tool := getattr(args, "tool", None)) and args.resolve != "switch":
         repo.refuse(REFUSALS["bad_choice"], item=args.item)
     with land.using_worktree(repo.root(), args.item):
         top = _worktree(args.item, tool=tool)
-        with stops.track_refusal(top, args.item, top):
+        with checks.track_close(top, args.item) as finish:
             box_rounds.clear_prepared(top, args.item, "review", f"forge close {args.item}")
-            with checks.phase(top, args.item, "close") as finish:
-                return checks.publish_on_exit(top, args.item, lambda: _close(args, top, finish))
+            return checks.publish_on_exit(top, args.item, lambda: _close(args, top, finish))
 
 
-def _close(args: argparse.Namespace, top: Path, finish: Callable[[], None]) -> int:
+def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> int:
     from forge import backfill, land, nextstep, records, review_retry, routing
     from forge.merge import ENABLE
 
@@ -183,6 +182,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[[], None]) -> i
             if not defaulted:
                 repo.record_event(top, item, "owner wait end", wait_id=state["stop"].get("wait_id"))
             if choice != "accept" and checks.push_after_checks(top, repo.current_branch(top), wait=False):
+                finish()
                 _refresh_record(top, item, state)
             if choice == "accept":
                 print(f"Recorded the human's choice.\nNext: forge land {item}")
@@ -240,6 +240,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[[], None]) -> i
             if blocked_in_ci(top, state):
                 raise
             checks.push_after_checks(top, branch)
+            finish("failed")
             if pr:  # keep its review block; only the shared time record changes
                 _refresh_record(top, item, state, pr)
             else:
@@ -471,6 +472,10 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[[], None]) -> i
     if local_tests or not serious:
         checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
         head = repo.git("rev-parse", "HEAD", cwd=top)
+        if (failed and not stopped) or serious:
+            finish("failed")
+        elif stacked_waiting:
+            finish()
         pr = _publish(top, item, state, branch, pr_target, pr, result, evidence)
         _attach(top, item, branch)
 
@@ -513,6 +518,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[[], None]) -> i
                         branch=branch, progress=getattr(args, "wait_for_progress", False),
                         slot=getattr(args, "check_slot", None))
     except BaseException:
+        finish("failed")
         _publish(top, item, state, branch, default, pr, result, evidence)
         raise
     # Publish successful CI with Ready, or once before restarting on a refreshed head.

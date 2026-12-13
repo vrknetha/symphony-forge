@@ -184,7 +184,7 @@ def account(top: Path, key: str, state: Row, events: list[Row], timings: list[Ro
         name in by_type for name in ("run start", "lane joined", "lane started")) else {}
     runs = by_type.get("run start", [])
     tests = by_type.get("lane started", [])
-    checks = [e for e in by_type.get("CI check observation", []) if e.get("required") is True]
+    checks = _check_attempts(by_type.get("CI check observation", []))
     first_check = min((at for e in checks if (at := when(e.get("started_at") or e.get("at")))), default=None)
     for run in runs:
         kind, identity = run.get("kind"), run.get("id")
@@ -232,16 +232,9 @@ def account(top: Path, key: str, state: Row, events: list[Row], timings: list[Ro
                (at := when(e.get("at"))) and a <= at <= b for e in runs):
             continue
         add(a, b, RUNS[kind])
-    attempts = {}
     for e in checks:
-        identity = (e.get("commit"), e.get("check_id"), e.get("attempt"))
-        if not identity[0] or not any(identity[1:]):
-            continue
-        a, b, observed = attempts.get(identity, (None, None, None))
-        attempts[identity] = (when(e.get("started_at")) or a, when(e.get("completed_at")) or b,
-                              when(e.get("at")) or observed)
-    for a, b, observed in attempts.values():
-        add(a, b or observed, "waiting_for_ci", interrupted=b is None)
+        end_at = when(e.get("completed_at"))
+        add(when(e.get("started_at")), end_at or when(e.get("at")), "waiting_for_ci", interrupted=end_at is None)
     waits = {e.get("wait_id"): e for e in by_type.get("owner wait end", []) if e.get("wait_id")}
     worker_starts = sorted(at for e in runs if e.get("kind") in ("work", "worker") and (at := when(e.get("at"))))
     for event in [*by_type.get("owner wait start", []), *by_type.get("worker question", [])]:
@@ -309,11 +302,29 @@ def story_account(parts: list[Row], reads: list[Row], *, end: datetime | None,
     return resolve(min(starts, default=None), end, spans)["item_time"]
 
 
+def _check_attempts(checks: list[Row]) -> list[Row]:
+    """Keep the last observation and both known boundaries, even from different polls."""
+    attempts: dict[tuple, Row] = {}
+    for event in checks:
+        identity = (event.get("commit"), event.get("check_id"), event.get("attempt"))
+        if event.get("required") is not True or not identity[0] or not any(identity[1:]):
+            continue
+        previous = attempts.get(identity, {})
+        latest = event.copy()
+        for field in ("started_at", "completed_at", "at"):
+            if not when(latest.get(field)):
+                latest[field] = previous.get(field)
+        attempts[identity] = latest
+    return list(attempts.values())
+
+
 def history_events(events: list[Row]) -> list[Row]:
     # Keep the last confirmed instant of each interrupted run within the record budget.
     progress = {e.get("run_id"): e for e in events if e.get("event") == "progress"}
-    return [e for e in events if e.get("event") != "owner touch"
+    rows = [e for e in events if e.get("event") not in ("owner touch", "CI check observation")
             and (e.get("event") != "progress" or progress.get(e.get("run_id")) is e)]
+    rows.extend(_check_attempts([e for e in events if e.get("event") == "CI check observation"]))
+    return sorted(rows, key=lambda e: e.get("at") or "")
 
 
 def prefix_to_fold(rows: list, excess: int) -> int:

@@ -59,12 +59,27 @@ def phase(top: Path, item: str, name: str):
         result = timing.enter_context(repo.record_run(top, item, "forge", phase=name))
         result["phase"] = name
 
-        def finish() -> None:
-            result["outcome"] = "completed"
+        def finish(outcome: str = "completed") -> None:
+            result["outcome"] = outcome
             timing.close()
 
         yield finish
         finish()
+
+
+@contextmanager
+def track_close(top: Path, item: str):
+    from forge import stops
+
+    with ExitStack() as recovery, stops.track_refusal(top, item, top):
+        with phase(top, item, "close") as finish:
+            try:
+                yield finish
+            except repo.Refused as error:
+                # The refusal handler fetches failure logs before land resumes.
+                if error.entry is REFUSALS["red"]:
+                    recovery.enter_context(phase(top, item, "check_recovery"))
+                raise
 
 
 def publish_on_exit(top: Path, item: str, run: Callable[[], int]) -> int:
@@ -929,15 +944,52 @@ def _cancel_superseded(top: Path, item: str, checks: list[dict[str, Any]], *,
 def observe(top: Path, item: str, sha: str, names: list[str], runs: list[dict[str, Any]]) -> None:
     """Record fresh GitHub evidence only. A cached reply cannot extend a vanished attempt."""
     at = repo.now()
+    finished = repo.command_fact(("completed checks", item, sha), top, set)
     for run in runs:
-        if not run.get("id"):
+        name = str(run.get("name"))
+        grouped = "tests" in names and (name == "docs-check" or re.fullmatch(r"test group \d+ of \d+", name))
+        if not run.get("id") or not (grouped or _matches(name, names)):
             continue
         # GitHub gives each rerun a new check run ID even when it omits run_attempt.
+        attempt = run.get("run_attempt") or run.get("attempt") or run["id"]
+        identity = (run["id"], attempt)
+        if identity in finished:
+            continue
+        end = run.get("completed_at") if run.get("status") == "completed" else None
+        if end:
+            finished.add(identity)
         repo.record_event(top, item, "CI check observation", at=at, commit=sha,
-                          check_id=run["id"], attempt=run.get("run_attempt") or run.get("attempt") or run["id"],
-                          required=bool(_matches(str(run.get("name")), names)),
-                          started_at=run.get("started_at"),
-                          completed_at=run.get("completed_at") if run.get("status") == "completed" else None)
+                          check_id=run["id"], attempt=attempt, required=True,
+                          started_at=run.get("started_at"), completed_at=end)
+
+
+def _status_runs(top: Path, item: str, sha: str, runs: list[dict[str, Any]],
+                 statuses: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """GitHub creates a new status ID for the result of a pending status."""
+    latest = repo.command_fact(("commit statuses", item, sha), top, dict)
+    previous = latest.copy()
+    latest.clear()
+    for row in statuses:
+        if not row.get("id") or row.get("sha", sha) != sha:
+            continue
+        name = row.get("context")
+        key = (name, row.get("target_url"))
+        prior = previous.get(key)
+        terminal = row.get("state") in ("success", "failure", "error")
+        attempt = row.get("run_attempt") or row.get("attempt")
+        start = row.get("started_at") or row.get("created_at")
+        end = row.get("completed_at") or row.get("updated_at") or row.get("created_at")
+        if prior and (prior["source"] == row["id"] or terminal and prior["status"] == "pending"):
+            if not attempt or attempt == prior["attempt"]:
+                attempt, start = prior["attempt"], prior["started_at"] or start
+        elif name == "forge-pr-check" and terminal and start == end and not prior:
+            # The generated workflow starts after tests and may post only its result.
+            start = max((r["completed_at"] for r in runs if r.get("name") == "tests"
+                         and r.get("status") == "completed" and r.get("completed_at")), default=start)
+        latest[key] = {"id": f"status:{name}", "source": row["id"], "name": name,
+                       "attempt": attempt or row["id"], "started_at": start,
+                       "status": "completed" if terminal else "pending", "completed_at": end}
+    return list(latest.values())
 
 
 def _seen(top: Path, item: str, sha: str, names: list[str]
@@ -950,6 +1002,7 @@ def _seen(top: Path, item: str, sha: str, names: list[str]
     runs = [run for run in runs if run.get("head_sha", sha) == sha]
     observe(top, item, sha, names, runs)
     statuses = _ask(top, item, ".statuses", f"{endpoint}/status?per_page=100")
+    observe(top, item, sha, names, _status_runs(top, item, sha, runs, statuses))
     if any(not entry.get(field) for entries, field in ((runs, "name"), (statuses, "context"))
            for entry in entries):
         repo.refuse(REFUSALS["not_green"], item=item, reason="GitHub reported no check name")
