@@ -1,6 +1,13 @@
 {
   "base": "623a51c207050ccad123eedfa4cf0ef6f2f6f39e",
   "branch": "fix/build-only-land-reports-progress-even-wh",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a270a3-d5dd-7851-9d78-73a6ff8c19eb",
+    "head": null,
+    "start": "6f132d8ac86f1f6654bf66a76bfbc6feaa9f10c6"
+  },
   "done_when": "A build-only run surfaces a recorded worker question immediately and stops after an empty round without starting another worker.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
