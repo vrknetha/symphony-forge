@@ -101,6 +101,8 @@ $delegation
   that names its command. Other blocks stay open.
   A recorded allowance or amendment also clears a second question in the same paragraph.
 
+The coordinator can send a note during your turn. Follow it within the item's Scope.
+
 <!-- if coordinator -->
 ## From the coordinator
 

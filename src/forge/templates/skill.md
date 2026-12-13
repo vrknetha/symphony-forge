@@ -801,6 +801,16 @@ recording traps from the story's review rounds.
 
 ## Steering a Codex worker
 
+Use `forge note <item> "<text>"` to reach a local Codex builder, fixer or plan reader
+during its turn from any checkout of the repo. For a question, use `forge note ask "<text>"`
+in the checkout where you asked it. A receipt means Codex took the note. The note does
+not change the item's Scope.
+
+Claude, Gemini, code reviews, turns between attempts and runs from before the upgrade
+cannot take live notes. If Forge refuses, it does not queue the text. For a build or fix,
+use `forge work <item> --note "<text>"`. For a question, use `forge ask "<text>"`.
+For a review or plan read, use `forge next`.
+
 Use `forge work <item> --note "<text>"` or `forge land <item> --note "<text>"` to guide a
 starting or running builder from any checkout of the same repo on this machine. A queued
 note stays in that round. If handback prints a note, send it to the same subagent,

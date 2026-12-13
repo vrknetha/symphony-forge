@@ -45,6 +45,8 @@ def record_event(top: Path, item: str, event: str, **fields: Any) -> str:
 @contextmanager
 def record_run(top: Path, item: str, kind: str, **fields: Any):
     """Keep starts and ends even for a run entirely between two board refreshes."""
+    if kind == "ask":
+        fields["checkout"] = top.resolve().as_posix()
     identity = record_event(top, item, "run start", kind=kind, **fields)
     result = {"outcome": "failed", "run_id": identity,
               **{key: fields[key] for key in ("family", "model", "effort") if fields.get(key)}}
