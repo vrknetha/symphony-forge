@@ -278,8 +278,9 @@ def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
             if (landed_copy and path and branch.startswith(("fix/", "forge/"))
                     and path.resolve() == repo._common_path(top).parent):
                 landed_copy = False
-            finished = not pr and (branch in merged or landed_copy
-                                   or (landed_state or {}).get("status") in ("done", "merged"))
+            # The open listing can lag a merge. Only override it for a tip already on main.
+            finished = (branch in merged and (not pr or _ancestor(top, selected, landed))
+                        or not pr and (landed_copy or (landed_state or {}).get("status") in ("done", "merged")))
             if (landed_state or {}).get("status") == "dropped" or roadmap.get(item.split("/")[0]) == "dropped":
                 continue
             if "/" in item and not finished and (task._dropped(item.split("/")[0], top, history)

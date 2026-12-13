@@ -330,7 +330,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         entry = inventory.get(key)
         # Stopping a local read releases its session. A person can request the next read.
         manual_read = (entry and entry.reason == recovery.PAUSED and path and not automatic
-                       and state.get("status") == "planning")
+                       and approval.waiting_digest(key, path))
         if entry and not manual_read and (entry.action in ("cleanup", "wait") or entry.waiting_plan):
             continue
         if state.get("status") == "done":
