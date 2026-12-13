@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-NOMISS-1-QUESTIONS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T17:40:37.630231+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T17:41:05.365980+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "c17e3f457546f03b62157b98dc380cb42a9a7ea3",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
