@@ -65,8 +65,9 @@ def test_5_next_and_board_show_stacked_parts(env, close_again, monkeypatch):
     stack = next(item for item in board["items"] if item["id"] == "STACK")
     part = next(child for child in stack["children"] if child["id"] == "STACK/B")
     assert part["item_time"]["seconds"]["waiting_for_dependency"] == 30
-    monkeypatch.setenv("FORGE_NOW", (began + timedelta(minutes=1)).isoformat())
-    github_merge(env, "task/STACK-A")
+    merged_at = (began + timedelta(minutes=1)).isoformat()
+    monkeypatch.setenv("FORGE_NOW", merged_at)
+    github_merge(env, "task/STACK-A", merged_at=merged_at)
     merged = repo.forge("merge", "STACK/A")
     assert merged.returncode == 0, merged.stdout + merged.stderr
     if close_again:
@@ -86,7 +87,10 @@ def test_5_next_and_board_show_stacked_parts(env, close_again, monkeypatch):
         assert "Next: forge merge STACK/B" not in shown.stdout
     machine = repo.forge("board", "--json")
     assert machine.returncode == 0, machine.stdout + machine.stderr
-    parts = {part["id"]: part for entry in json.loads(machine.stdout)["dependency_maps"]
+    board = json.loads(machine.stdout)
+    part = next(child for item in board["items"] for child in item["children"] if child["id"] == "STACK/B")
+    assert part["item_time"]["seconds"]["waiting_for_dependency"] == 60, "Merge cannot revive the stale wait"
+    parts = {part["id"]: part for entry in board["dependency_maps"]
              for part in entry["parts"]}
     assert parts["STACK/B"]["status"] == "Waiting"
     if close_again:

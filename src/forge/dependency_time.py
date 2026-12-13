@@ -169,28 +169,35 @@ def stacked_wait(top, item, dep, state, main, pr, *, blocked):
 
 def released(top, dep, main, *, merged_at=None):
     """A published review can admit a child. A merge also releases stacked closes."""
-    if "/" not in dep or merged_at is not None and not when(merged_at):
+    if "/" not in dep:
+        return
+    now = repo.now()
+    at = now if merged_at is None else merged_at
+    if not when(at) or when(at) > when(now):
         return
     events = time_records.read(top, "events")
-    at = merged_at or repo.now()
     ended = {e.get("wait_id") for e in events if e.get("event") == "dependency wait end"}
     pending = [e for e in events if e.get("event") == "dependency wait start"
                and e.get("wait_id") and e["wait_id"] not in ended and e.get("dependency")
                and when(e.get("at")) and when(e["at"]) <= when(at)]
     affected = {e["item"] for e in pending if e["dependency"] == dep}
+    if not affected:
+        return
+    busy = task._started(main, top)
+    # A merge can release a stacked close, but cannot supply a missing
+    # admission time for a child that already started.
+    pending = [e for e in pending if e["item"] in affected and
+               (e.get("phase") == "stacked_merge" or e["item"] not in busy)]
     if merged_at:
         _save(top, [_end(e, at) for e in pending if e["dependency"] == dep])
     # A merge can leave just one reviewed base and make the child eligible to stack.
-    pending = [e for e in pending if e["item"] in affected and e.get("phase") == "pre_start"
+    pending = [e for e in pending if e.get("phase") == "pre_start"
                and (not merged_at or e["dependency"] != dep)]
     if not pending:
         return
     from forge import plan_scope, story
 
-    busy = task._started(main, top)
     for item in {e["item"] for e in pending}:
-        if item in busy:
-            continue
         key, name = item.split("/")
         rows = task.rows(task.sections(story._plan(top, key)))
         row = rows.get(name)
