@@ -730,7 +730,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
 """
     full_suite = ("\n  full-suite:\n"
                   "    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'\n"
-                  "    name: Full test suite\n"
+                  "    name: <suite-name> test suite\n"
                   "    strategy:\n"
                   "      fail-fast: false\n"
                   "      matrix:\n"
@@ -797,6 +797,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "          PY\n"
                   "          fi\n"
                   "          test \"$state\" = success\n" if full_run else "")
+    full_suite = full_suite.replace("<suite-name>", "Core" if source else "Full")
     full_suite = full_suite.replace("<groups>", str(full_groups)).replace(
         "<group-list>", str(list(range(1, full_groups + 1))))
     if full_warning and not warning:

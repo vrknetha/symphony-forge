@@ -699,21 +699,66 @@ def lane_snapshot(*, read_only: bool = False) -> dict[str, Any]:
     return result
 
 
+def _cgroup_budgets() -> Iterator[tuple[int, int]]:
+    """A parent can impose a tighter memory budget than the worker's own group."""
+    try:
+        groups = Path("/proc/self/cgroup").read_text().splitlines()
+    except OSError:
+        return
+    for line in groups:
+        _, controllers, group = line.split(":", 2)
+        if not controllers:
+            base = Path("/sys/fs/cgroup")
+            limit, usage = "memory.max", "memory.current"
+        elif "memory" in controllers.split(","):
+            base = Path("/sys/fs/cgroup/memory")
+            limit, usage = "memory.limit_in_bytes", "memory.usage_in_bytes"
+        else:
+            continue
+        folder = base / os.path.normpath(group).lstrip("/")
+        while folder.is_relative_to(base):
+            with contextlib.suppress(OSError, ValueError):
+                cap = int((folder / limit).read_text())
+                used = int((folder / usage).read_text())
+                reclaimable = 0
+                with contextlib.suppress(OSError, ValueError):
+                    stats = dict(row.split() for row in (folder / "memory.stat").read_text().splitlines())
+                    reclaimable = int(stats.get("total_inactive_file", stats.get("inactive_file", "0")))
+                yield cap, max(0, cap - max(0, used - reclaimable))
+            folder = folder.parent
+
+
+def _linux_memory() -> tuple[int, int]:
+    values = {line.split()[0]: int(line.split()[1]) * 1024
+              for line in Path("/proc/meminfo").read_text().splitlines()}
+    total = values["MemTotal:"]
+    available = values.get("MemAvailable:")
+    if available is None:
+        # Cached includes shared memory, which cannot simply be discarded.
+        cache = max(0, values.get("Cached:", 0) - values.get("Shmem:", 0))
+        available = values["MemFree:"] + cache + values.get("Buffers:", 0) + values.get("SReclaimable:", 0)
+
+    for cap, remaining in _cgroup_budgets():
+        total = min(total, cap)
+        available = min(available, remaining)
+    return total, available
+
+
 def memory() -> dict[str, int | None]:
     """Available memory from the OS; an unreadable source never holds a run."""
     memory: dict[str, int | None] = {"total_bytes": None, "available_bytes": None}
     with contextlib.suppress(OSError, ValueError, AttributeError, KeyError, IndexError, repo.Refused):
         if sys.platform == "linux":
-            values = {line.split()[0]: int(line.split()[1]) * 1024
-                      for line in Path("/proc/meminfo").read_text().splitlines()}
-            memory.update(total_bytes=values["MemTotal:"], available_bytes=values["MemAvailable:"])
+            memory["total_bytes"], memory["available_bytes"] = _linux_memory()
         elif sys.platform == "darwin":
             memory["total_bytes"] = int(repo.run("sysctl", "-n", "hw.memsize").stdout)
             stats = repo.run("vm_stat").stdout.splitlines()
             page_size = int(stats[0].split("of ")[1].split()[0])
             pages = {key: int(value.strip().rstrip(".")) for line in stats[1:]
                      if ":" in line for key, value in [line.split(":", 1)]}
-            memory["available_bytes"] = page_size * (pages["Pages free"] + pages["Pages inactive"])
+            memory["available_bytes"] = page_size * (
+                pages["Pages free"] + pages["Pages inactive"]
+                + pages.get("Pages speculative", 0) + pages.get("Pages purgeable", 0))
         elif os.name == "nt":
             import ctypes
             class Memory(ctypes.Structure):
@@ -738,7 +783,7 @@ def load() -> dict[str, Any]:
 
 def stop(args: Any) -> int:
     """A person cancels waiting entries or ends verified process trees before freeing places."""
-    from forge import board, box_rounds, box_ssh_rounds, codex, native, owner_touches, stops, task
+    from forge import board, box_rounds, box_ssh_rounds, codex, native, owner_touches, runner, stops, task
     if os.environ.get("FORGE_WORKER"):
         raise repo.Refused("Only a person can run forge stop; ask the person to stop the run.", "")
     if bool(args.entry_id) == bool(args.item) or (args.entry_id and args.repo):
@@ -798,7 +843,7 @@ def stop(args: Any) -> int:
                 box_ssh_rounds.stop(saved, args.item)
                 remote_stopped = True
                 actions.setdefault((root, args.item), set()).add(f"remote:{saved['round_id']}")
-        for target_root, target_item in targets:
+        for target_root, target_item in actions:
             stops.add(target_root, target_item)
         for run in selected:
             if run.get("native"):
@@ -828,6 +873,8 @@ def stop(args: Any) -> int:
             if "started" not in process or alive is None:
                 raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
             live_waits.append(process)
+        if live_waits:
+            stops.add(target_root, target_item)
         for process in live_waits:
             if not codex._stop(process, False):
                 raise repo.Refused("Forge could not confirm the run stopped; its place is still held.", "")
@@ -841,6 +888,10 @@ def stop(args: Any) -> int:
             cleared = did_clear or cleared
             if did_clear and kind in lock_ids:
                 actions.setdefault((root, args.item), set()).add(lock_ids[kind])
+    stopped_poll = False
+    if root and [root.as_posix(), args.item] in runner.active().get("polling", ()):
+        stops.add(root, args.item)
+        stopped_poll = True
     for (target_root, target_item), identities in actions.items():
         tree = stops._worktree(target_root, target_item)
         if tree.resolve() == target_root.resolve():
@@ -856,13 +907,14 @@ def stop(args: Any) -> int:
             repo.commit_state(f"Record the owner's stop for {target_item}",
                               repo.write_state(target_item, state, tree), top=tree)
     print("Stopped Forge's hold; stop the subagent in your session too." if held else
-          "Stopped the run." if selected or stopped_wait or cleared or remote_stopped else "There is nothing to stop.")
+          "Stopped the run." if selected or stopped_wait or cleared or remote_stopped or stopped_poll
+          else "There is nothing to stop.")
     return 0
 
 
 def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
     """A surviving session alone does not keep an abandoned round busy."""
-    from forge import codex
+    from forge import codex, stops
 
     lock = codex._item_file(root, item, ".lock", kind)
     with codex._one_at_a_time(lock), _queue() as runs:
@@ -884,6 +936,7 @@ def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
         if any(codex._alive(saved[key]) is not False for key in ("driver", "app_server")
                if saved.get(key)):
             return False
+        stops.add(root, item)
         if saved.get("pending"):
             codex._record(record, pending=None)
         lock.unlink()

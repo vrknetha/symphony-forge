@@ -43,6 +43,7 @@ def snapshot(top: Path, *, isolated: bool = False) -> str:
 # helper asks for stays as it is. The helper gives Claude only web search and refuses Read as a
 # tool option, so the `claude` one adds the read-only file tools; --restricted keeps them inside
 # the checkout and leaves out every tool that runs commands.
+CLAUDE_FILE_TOOLS = "Read,Grep,Glob"
 LAUNCHER = '''\
 import json, os, subprocess, sys, time
 from pathlib import Path
@@ -64,7 +65,7 @@ if {engine!r} == "codex":
         argv[i:i] = {quiet!r}
 elif "--tools" in argv:
     i = argv.index("--tools") + 1
-    argv[i] = ",".join(filter(None, ["Read", "Grep", "Glob", argv[i]]))
+    argv[i] = ",".join(filter(None, ["$file_tools", argv[i]]))
     argv.append("--restricted")
 # Each engine needs its own stream so parallel calls cannot mix chat and token use.
 log = Path({spent!r}) / (str(time.time_ns()) + "-" + str(os.getpid()) + ".jsonl")
@@ -77,7 +78,20 @@ with log.open("ab", buffering=0) as spent, subprocess.Popen(
                                          b"forge.usage", b"session_id")):
             spent.write(line)
 sys.exit(engine.returncode)
-'''
+'''.replace('$file_tools', CLAUDE_FILE_TOOLS)
+
+
+def access(engine: str) -> str:
+    """The pinned Autoreview profiles, including the launcher's checkout restrictions."""
+    if engine == "codex":
+        return ("Autoreview's read-only sandbox allows checkout reads and limited host file reads. "
+                "It blocks file writes, shell network access and connected tools. Built-in web search is enabled.")
+    if engine == "claude":
+        return (f"Autoreview's restricted file tools ({CLAUDE_FILE_TOOLS}) read only the checkout. "
+                "Built-in web search is enabled. Shell commands, file writes and connected tools are disabled.")
+    from forge import antigravity
+
+    return antigravity.access("read")
 
 
 def _relative_path(file: str, roots: list[Path], changed: set[str] | frozenset[str]) -> str:

@@ -143,7 +143,7 @@ jobs:
 
   full-suite:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    name: Full test suite
+    name: Core test suite
     strategy:
       fail-fast: false
       matrix:

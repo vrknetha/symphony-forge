@@ -21,35 +21,51 @@ pytestmark = pytest.mark.platform
 def installed(tmp_path_factory):
     top = tmp_path_factory.mktemp("installed-forge")
     dist = top / "wheels"
-    for source in (ROOT, ROOT / "companions/starters", ROOT / "companions/ui"):
-        subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=source,
-                       check=True, capture_output=True, timeout=120)
+    subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=ROOT,
+                   check=True, capture_output=True, timeout=120)
     [core] = dist.glob("symphony_forge-[0-9]*.whl")
-    [starters] = dist.glob("symphony_forge_starters-*.whl")
-    [ui] = dist.glob("symphony_forge_ui-*.whl")
     with zipfile.ZipFile(core) as archive:
         assert "forge/feature_remove.py" in archive.namelist()
         assert not any(name.startswith(("forge/templates/starter/", "forge/templates/feature/",
                                         "forge/feature_")) and name != "forge/feature_remove.py"
                        for name in archive.namelist())
         assert "forge/templates/skills/impeccable/SKILL.md" not in archive.namelist()
-    with zipfile.ZipFile(starters) as archive:
-        assert "symphony_forge_starters/templates/starter/package.json" in archive.namelist()
-        assert "symphony_forge_starters/templates/feature/kinds.toml" in archive.namelist()
-    with zipfile.ZipFile(ui) as archive:
-        assert "symphony_forge_ui/templates/skills/impeccable/SKILL.md" in archive.namelist()
+    return install_core(top, core), dist
+
+
+def install_core(top, core):
     venv = top / "venv"
     subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True, timeout=120)
     scripts = venv / ("Scripts" if os.name == "nt" else "bin")
     python = scripts / ("python.exe" if os.name == "nt" else "python")
     subprocess.run([str(python), "-m", "pip", "install", "--no-index", "--no-deps", str(core)],
                    check=True, capture_output=True, timeout=120)
-    return scripts, dist
+    return scripts
+
+
+@pytest.fixture(scope="module")
+def companion_feed(installed):
+    _, dist = installed
+    for source in (ROOT / "companions/starters", ROOT / "companions/ui"):
+        subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=source,
+                       check=True, capture_output=True, timeout=120)
+    [starters] = dist.glob("symphony_forge_starters-*.whl")
+    [ui] = dist.glob("symphony_forge_ui-*.whl")
+    with zipfile.ZipFile(starters) as archive:
+        assert "symphony_forge_starters/templates/starter/package.json" in archive.namelist()
+        assert "symphony_forge_starters/templates/feature/kinds.toml" in archive.namelist()
+    with zipfile.ZipFile(ui) as archive:
+        assert "symphony_forge_ui/templates/skills/impeccable/SKILL.md" in archive.namelist()
+    return dist
 
 
 @pytest.fixture
 def wheel_command(installed, tmp_path, monkeypatch):
-    scripts, dist = installed
+    scripts, _ = installed
+    return installed_command(scripts, tmp_path, monkeypatch)
+
+
+def installed_command(scripts, tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(scripts) + os.pathsep + os.environ["PATH"])
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     monkeypatch.setenv("UV_NO_INDEX", "1")
@@ -62,13 +78,14 @@ def wheel_command(installed, tmp_path, monkeypatch):
         return subprocess.run([str(executable), *args], cwd=cwd, input=input,
                               capture_output=True, text=True, encoding="utf-8", timeout=240)
 
-    return run, dist
+    return run
 
 
 @pytest.mark.parametrize("flow", ["close", "canvas-signoff"])
 def test_3_core_closes_work_offline(flow, repo, request, monkeypatch, tmp_path):
     if flow == "canvas-signoff":
-        run, dist = request.getfixturevalue("wheel_command")
+        run = request.getfixturevalue("wheel_command")
+        dist = request.getfixturevalue("companion_feed")
         fix, answers, queue = _client(repo, tmp_path, monkeypatch, working_build=False)
         created = run("decision", "new", "client-signoff", cwd=fix)
         assert created.returncode == 0, created.stdout + created.stderr
@@ -114,7 +131,7 @@ def test_3_core_closes_work_offline(flow, repo, request, monkeypatch, tmp_path):
     env.repo.git("pull", "-q", "--ff-only", str(where), "HEAD", cwd=landing)
     env.repo.git("push", "-q", "origin", "main", cwd=landing)
     env.repo.git("pull", "-q", "--ff-only")
-    run, _ = request.getfixturevalue("wheel_command")
+    run = request.getfixturevalue("wheel_command")
     help_result = run("--help")
     assert help_result.returncode == 0 and "init" in help_result.stdout
     assert "--starter" in run("init", "--help").stdout
@@ -134,8 +151,10 @@ def test_3_core_closes_work_offline(flow, repo, request, monkeypatch, tmp_path):
     assert not (tmp_path / "data/forge/companions").exists()
 
 
-def test_2_starters_install_on_use_and_generate_features_offline(repo, gh, wheel_command, monkeypatch, tmp_path):
-    run, dist = wheel_command
+def test_2_starters_install_on_use_and_generate_features_offline(
+        repo, gh, wheel_command, companion_feed, monkeypatch, tmp_path):
+    run = wheel_command
+    dist = companion_feed
     client, remote = tmp_path / "client", tmp_path / "client.git"
     repo.git("init", "-q", "-b", "main", str(client))
     repo.git("init", "-q", "--bare", "-b", "main", str(remote))
