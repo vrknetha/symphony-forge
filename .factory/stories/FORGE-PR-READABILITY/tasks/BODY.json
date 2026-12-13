@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 18,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -28,7 +28,7 @@
       "gain": 3,
       "harm": 3,
       "line": 535,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -38,43 +38,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5201ba301db1e9c8a8a86fba5d3915d2247fa137a47e7ab79f0b3db6072fd573",
-    "changed": "ea200e8a6cfed5c06b8ab012b08aef9ad7e7dd0505e51ecdc73bf18e77866f22",
-    "commit": "8e7eb37511bbbad44bdf9106bcc96a065b7f0258",
+    "branch_diff": "f7cf5185ad3c879598fde06ea14f9be88ee5d0be14ee9ff6ae70f366ab2488c3",
+    "changed": "6dee7a44b300c3866a6fcf5eaa35af9cf10de80efd891e69e64a01df24858196",
+    "commit": "c85c7f8e9eab29b70f44bf5633c07a0aa656c7b9",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - an owner or reviewer edits a pull request description in GitHub's web UI (for example, to add handwritten notes), which saves the body with CRLF (\\r\\n) line endings, and Forge later runs forge merge or forge close to refresh history or the review block.\n\n`src/forge/time_records.py:20-22` defines `HISTORY_SECTION` starting with `r\"## How it went\\n\"` and a `(?=\\n...)` lookahead, so it fails to match `## How it went\\r\\n` (unlike `src/forge/board_merge_usage.py:39`, which normalizes `\\r\\n` to `\\n` first). As a result:\n- In `src/forge/pr_block.py:18-22`, `replace_history` sees `section is None` while `SUMMARY in text` is true, so line 22 inserts a duplicate `## How it went` section (including duplicate `forge:history` and `forge:time-record` comments) above the existing CRLF section.\n- In `src/forge/pr_block.py:23-33`, on a CRLF pre-upgrade body, `section` is `None` and `old = \"<details>\\n<summary>Dismissed and advisory findings</summary>\"` (line 26) does not match `\\r\\n`, leaving the old `<details>` and old `## How it went` outside a second `<details><summary>Forge run details</summary>` block.\n- In `src/forge/pr_block.py:105-106`, `replace` checks `marked[0].startswith(BEGIN + \"\\n## Summary\")`, which is false on CRLF bodies; it misclassifies GitHub-edited new pull requests as legacy bodies, moving any handwritten notes above `<!-- forge:begin -->` below `<!-- forge:end -->`, and leaves a stray `\\r\\n` when stripping `Why:`/`Done when:` from legacy CRLF bodies.\n- In `src/forge/time_records.py:664`, `how_it_went` also runs `HISTORY_SECTION.search(managed[0])` without normalizing `\\r\\n`, dropping retained legacy text on CRLF bodies without a `time-record` comment.\n\nNormalize `\\r\\n` to `\\n` (or match `\\r?\\n`) in `HISTORY_SECTION`, `pr_block.replace_history`, and `pr_block.replace`.",
-        "file": "src/forge/pr_block.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 18,
-        "priority": "P1",
-        "title": "History and block refreshes corrupt CRLF pull request bodies edited on GitHub",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a pull request's CI test job hits its execution time limit and GitHub cancels it with a timeout annotation, causing `checks.wait` to fail with `checks.REFUSALS[\"timeout\"]`.\n\nIn `src/forge/checks.py:214-215` and `src/forge/checks.py:675-683`, a timed-out test job (whose aggregate `tests` check fails) is recorded as a completed failure (`failed = True`) and refuses with `checks.REFUSALS[\"timeout\"]` rather than `checks.REFUSALS[\"red\"]`. Because `src/forge/close.py:535` checks only `error.entry is checks.REFUSALS[\"red\"]`, a CI timeout publishes `CI: waiting.` under `## Verification` even though CI has already stopped and failed. Check `error.entry in (checks.REFUSALS[\"red\"], checks.REFUSALS[\"timeout\"])`.",
-        "file": "src/forge/close.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 535,
-        "priority": "P1",
-        "title": "Timed-out CI checks publish CI: waiting instead of CI: failed",
-        "work": 1
-      }
-    ],
-    "id": "ca212ea2-b6c7-4013-a827-47c1da5a9944",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "00f1f250-af91-4b85-ae99-28dcab64111b",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T14:26:20.904058+00:00",
@@ -93,6 +69,10 @@
       "at": "2026-12-13T15:21:40.235263+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T15:51:54.210537+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
