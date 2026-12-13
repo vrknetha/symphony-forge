@@ -244,32 +244,18 @@ Name runtime tests for their Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
 Regression tests must fail without the fix and pass with it.
 Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
-JS and TS test-only changes use one CI group when `fast_test` uses `{base}` with Vitest
-`--changed` or Playwright `--only-changed`. Forge reads paths and settings, skips its records
-and loads no tests. No change command or a name filter (`--testNamePattern`, `--grep`, `-t`,
-`-g`) keeps all groups. But the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`.
+For Vitest filters, the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`.
 
-In CI-test repos, local `forge test --change` runs separate lint and type checks without a
-test slot. Pull request CI runs tests and sends failures to the next build round.
-CI selects source changes from `base...HEAD` and tests added or changed by merges from main.
-The one-group rule counts only the pull request's changes.
-Local-test repos include all incoming changes and keep all groups after a merge.
-
-An explicit `test_place` wins. Otherwise close runs tests locally unless `checks` names a
-check other than the review-only `forge-pr-check`. Keep the full nightly suite in `test`
-and change selection in `fast_test`. Doctor warns if `test` looks like change selection.
-Init, upgrade and sync supply these rules.
+In CI-test repos, local `forge test --change` runs separate lint and type checks.
+Pull request CI runs tests and sends failures to the next build round.
+Keep the full nightly suite in `test` and change selection in `fast_test`.
 
 During adoption review, name cheap whole-repo checks that read shared files without imports,
 such as rule checks, file inventories and configuration checks. Changed-only selection can miss
 them. Report their pytest files or node IDs for Python `always_test`, or their commands for
 TypeScript `fast_test` beside changed-test selection, through the normal settings fix with the
 owner's agreement. Give the coordinator the list when asked. Keep `test` as the full suite.
-New repos get the review at setup. Upgrade and sync give existing repos the guidance and keep
-their settings until the fix.
-
-In pytest repos, set `fast_test` to `forge test --pytest <base>`. It runs the repo's test
-command without a project install of Forge. Local-test workers run bare `forge test`.
+For pytest, recommend `forge test --pytest <base>` as `fast_test`. Local-test workers run bare `forge test`.
 <!-- end -->
 <!-- if browser -->
 On Windows, a builder's own bare run skips separate Playwright or Cypress steps, directly or
@@ -282,26 +268,12 @@ For browser test rules, open `$conventions/testing.md`.
 <!-- if automated -->
 Forge accepts permission requests in full-access Codex worker turns, including for
 `forge test`. Read-only turns decline them.
-Root dependency changes select the full suite. Nested ones select their project's tests
-and tests that name those paths. The pytest picker treats a test module named by another
-test or `conftest.py` as shared setup, even in comments and `pytest_plugins` strings. It
-includes all direct and indirect readers and tests below a referencing `conftest.py`.
-Shared modules keep their CI groups and Windows coverage. Only modules without readers
-get the independent-test CI shortcut.
+Broad pytest selections can leave tests to the nightly full run. Name the tests you need in
+the part's Tests column and the Proof list. With `test_select = "small"`, close and CI use
+the Proof list instead of the Tests column.
 
-If pytest selection exceeds a third of test files, including due to shared fixtures,
-bare `forge test` runs the part's Tests column or the fix's touched tests, plus `always_test`.
-With no named tests it runs only `always_test`. It says "The nightly full run covers the rest."
-With default `test_select = "related"`, `forge test --pytest <base>` keeps full related selection.
-
-With `test_select = "small"`, bare `forge test` runs the part's Tests column, touched tests
-and basic tests. Close and CI use the Proof list instead of the Tests column. CI uses one
-group for estimates under eight minutes in `.test_durations` and normal groups otherwise.
-Init, upgrade and sync supply this rule.
-
-List required pytest files or node IDs in `.forge/always-tests.txt`, one per line. They join
-`always_test` for related selection, including broad worker selections. Docs-only changes
-run the list in one CI group and in the local picker. Without the file, selection stays the same.
+List required pytest files or node IDs in `.forge/always-tests.txt`, one per line.
+They join `always_test` even for broad selections and docs-only changes.
 
 You may update tests when Done-when deliberately changes behaviour: explain the old and new contract in
 the test and handoff, and never weaken a test to hide a defect. Call a test failure

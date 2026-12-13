@@ -341,23 +341,26 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     conflict_retry = True
                     continue
                 red = error.entry is checks.REFUSALS["red"]
-                failing = worker._failing(branch) if red else []
-                if (red and str(error).splitlines()[0] == checks.REFUSALS["red"][0].format(
-                        names="forge-pr-check") and len(failing) == 1 and
-                        failing[0][0] == "forge-pr-check" and any(
-                            f"The committed review at the head of {branch} is {problem}" in failing[0][1]
-                            for problem in ("missing.", "for a commit that isn't part of this branch.",
-                                            "out of date:"))):
-                    if review_retry:
-                        raise repo.Refused(str(error).split("\nNext: ")[0], f"forge close {item}",
-                                           error.code, error.entry) from None
-                    review_retry = True
-                    continue
-                if red and _rerun(top, item, branch):
-                    continue
-                if red and mainred.hold(top, item, failing):
-                    repair = (repo.read_state(item, top) or {}).get(mainred.FIELD, "")
-                    return land_outcome.publish(item, "wait", "repair", repair)
+                failing = []
+                if red:
+                    with checks.phase(top, item, "check_recovery"):
+                        failing = worker._failing(branch)
+                        if (str(error).splitlines()[0] == checks.REFUSALS["red"][0].format(
+                                names="forge-pr-check") and len(failing) == 1 and
+                                failing[0][0] == "forge-pr-check" and any(
+                                    f"The committed review at the head of {branch} is {problem}" in failing[0][1]
+                                    for problem in ("missing.", "for a commit that isn't part of this branch.",
+                                                    "out of date:"))):
+                            if review_retry:
+                                raise repo.Refused(str(error).split("\nNext: ")[0], f"forge close {item}",
+                                                   error.code, error.entry) from None
+                            review_retry = True
+                            continue
+                        if _rerun(top, item, branch):
+                            continue
+                        if mainred.hold(top, item, failing):
+                            repair = (repo.read_state(item, top) or {}).get(mainred.FIELD, "")
+                            return land_outcome.publish(item, "wait", "repair", repair)
                 what = ("the review's serious findings" if error.entry is close.REFUSALS["blocked"]
                         else "the failing tests" if error.entry is close.REFUSALS["tests_failed"]
                         # In a queue run, close's own check gate decides (a skipped required check
