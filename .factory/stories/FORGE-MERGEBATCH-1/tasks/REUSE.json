@@ -21,23 +21,50 @@
       "security": false,
       "title": "New branch-rules check breaks existing batch reuse test in tests/test_train_land_all.py",
       "work": 1
+    },
+    {
+      "area": "test_7_a_failed_run_row_opens_the_newest_failed_run_after_a_refresh() in tests/test_board_plan_stays_open.py",
+      "file": "tests/test_board_plan_stays_open.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 488,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Gate: file outside Scope: tests/test_board_plan_stays_open.py",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ee9dbdd143e6bf1b5179f56f898fd03d88dc91f04b4a68c6e86fba6046acdc25",
-    "changed": "cdd3042d9aa3edc3806f258b9dee749b4e7feb0e010be8f2f6fc1e3b86082d17",
-    "commit": "2d3c37b3f9a431a9da1b4f2b8b8811059c1b2103",
+    "branch_diff": "7b697479522940192824f2bb124d93b80885996c0a3be5777547e7719a79fc4e",
+    "changed": "44cfd569d5adee2d38d480b0b526abcecafd8664b9f665b26457508bf2f12977",
+    "commit": "a4777d36b1bd56559a9c829591cbd88425881d03",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "41703ce4-ea58-46bc-812b-54c2443be577",
-    "last_finding_number": 1,
+    "finding_numbers": {
+      "1": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - merging FORGE-MERGEBATCH-1/REUSE bundles an unrelated Playwright board test rewrite into the merge-reuse PR.\n\n`tests/test_board_plan_stays_open.py` is outside this task's Scope (`src/forge/merge.py` and `tests/test_merge_skips_ci_without_overlap.py`) and is not needed by the work in `src/forge/merge.py`. Unlike `tests/test_train_land_all.py` (which `_reuse_checks` legitimately broke), `tests/test_board_plan_stays_open.py` exercises `forge board` (`src/forge/board_server.py` and `src/forge/board_app/`), which neither imports nor calls `src/forge/merge.py`. The commit message (`a4777d36`) confirms this change did not break the test (\"The same test passed alone before the change. The log did not show why Git failed.\"), and `plans/spotted/FORGE-PARTWITHDRAW-1.WITHDRAW.json:15-23` provides evidence the branch ruling did not weigh: the same `git fetch` CI failure in `tests/test_board_plan_stays_open.py` (`git()` capturing stderr on line 109-110) already occurred on an unrelated earlier task (`FORGE-PARTWITHDRAW-1/WITHDRAW`). Moreover, this edit only bypasses `refresh()` in `test_7` (`tests/test_board_plan_stays_open.py:473-500`) without diagnosing why `git fetch` failed or covering `test_2`, `test_4`, `test_5`, and `test_6` that share `refresh()` and `git()`. Revert `tests/test_board_plan_stays_open.py` from this branch and track the flaky board test in its own fix PR so `FORGE-MERGEBATCH-1/REUSE` stays scoped and independently reversible.",
+        "file": "tests/test_board_plan_stays_open.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 488,
+        "priority": "P1",
+        "title": "Gate: file outside Scope: tests/test_board_plan_stays_open.py",
+        "work": 1
+      }
+    ],
+    "id": "20b410fc-8bf2-49f4-85f5-b223cf48d6ee",
+    "last_finding_number": 2,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T08:52:09.646495+00:00",
@@ -65,6 +92,10 @@
       "at": "2026-12-13T10:27:10.852457+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T10:46:23.590251+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
