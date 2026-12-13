@@ -951,15 +951,17 @@ def observe(top: Path, item: str, sha: str, names: list[str], runs: list[dict[st
         if not run.get("id") or not (grouped or _matches(name, names)):
             continue
         # GitHub gives each rerun a new check run ID even when it omits run_attempt.
-        attempt = run.get("run_attempt") or run.get("attempt") or run["id"]
-        identity = (run["id"], attempt)
+        # GitHub IDs can exceed the time record's limit for numeric counts and durations.
+        check_id = str(run["id"])
+        attempt = run.get("run_attempt") or run.get("attempt") or check_id
+        identity = (check_id, attempt)
         if identity in finished:
             continue
         end = run.get("completed_at") if run.get("status") == "completed" else None
         if end:
             finished.add(identity)
         repo.record_event(top, item, "CI check observation", at=at, commit=sha,
-                          check_id=run["id"], attempt=attempt, required=True,
+                          check_id=check_id, attempt=attempt, required=True,
                           started_at=run.get("started_at"), completed_at=end)
 
 
@@ -987,7 +989,7 @@ def _status_runs(top: Path, item: str, sha: str, runs: list[dict[str, Any]],
             start = max((r["completed_at"] for r in runs if r.get("name") == "tests"
                          and r.get("status") == "completed" and r.get("completed_at")), default=start)
         latest[key] = {"id": f"status:{name}", "source": row["id"], "name": name,
-                       "attempt": attempt or row["id"], "started_at": start,
+                       "attempt": attempt or str(row["id"]), "started_at": start,
                        "status": "completed" if terminal else "pending", "completed_at": end}
     return list(latest.values())
 
