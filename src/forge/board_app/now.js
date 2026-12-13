@@ -231,7 +231,9 @@ function queueRow(row) {
       el('p', { class: 'queue-meta' }, row.kind === 'Story part' ? 'Part' : row.kind,
         storyKey ? [' · ', el('span', { class: 'key' }, storyKey)] : null),
       row.group && el('p', { class: 'queue-group' }, `Test group ${row.group}`)),
-    el('span', { class: 'queue-state', 'data-tone': stateTone }, row.state),
+    el('div', { class: 'queue-labels' },
+      el('span', { class: 'queue-state', 'data-tone': stateTone }, row.state),
+      row.moved && el('span', { class: 'queue-moved' }, 'Moved by you')),
     el('p', { class: 'queue-action' }, el('strong', {}, actionLabel), ' ', row.action));
 }
 
@@ -240,6 +242,10 @@ function queue(shown) {
     || (kind === 'task' && row.kind === 'Story part') || (kind === 'fix' && row.kind === 'Fix'));
   return el('section', { class: 'queue', 'aria-label': 'Queue', tabindex: '0', 'data-focus': 'queue:rows' },
     el('h2', {}, 'Queue ', el('span', { class: 'count' }, `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`)),
+    el('p', { class: 'queue-instructions' },
+      el('span', { 'aria-hidden': 'true' }, '>_'),
+      el('span', {}, 'Forge starts the first item that can start. To change the order, run ',
+        el('code', {}, 'forge next --move <item> --before <other>'), ' in the terminal. This page only shows the order.')),
     rows.length ? el('div', { class: 'queue-list' },
       el('div', { class: 'queue-columns', 'aria-hidden': 'true' },
         el('span', {}, '#'), el('span', {}, 'Item'), el('span', {}, 'State'), el('span', {}, 'What happens next')),
