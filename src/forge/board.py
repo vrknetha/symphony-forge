@@ -196,7 +196,8 @@ def active_runs(top: Path, item: str, activity: list[Item] | None = None,
 
 @repo.command_cache(snapshot=True)
 def machine_board(top: Path, history: Item | None = None, trim: bool = True, cache: Item | None = None,
-                  reads: tuple[Any, Any] | None = None, *, summary: bool = False) -> Item:
+                  reads: tuple[Any, Any] | None = None, *, summary: bool = False,
+                  time_sources: dict[str, tuple[Item, str, str]] | None = None) -> Item:
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
@@ -404,6 +405,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         finished_at = (merged_details.get(branch, {}).get("mergedAt") or state.get("finished")
                        or (history["dates"].get(repo.state_path(item)) if finished and kind != "story" else None)
                        or item_time.finished_event(by_item.get(item, [])))
+        if time_sources is not None:
+            time_sources[item] = state, branch, (pr or {}).get("body") or ""
         read_key = item.split("/")[0] if kind != "fix" else None
         plan_read, assignments = story_read(read_key) if read_key else ("none", {})
         owner = (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None) or owners.get(read_key)
@@ -734,19 +737,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     for key, notes in notes_by_story.items():
         current = items[key]
         current["read_rounds"] = _read_rounds(notes)
-        read_rounds, seen = [], set()
-        while notes:
-            record, _ = story._record(notes)
-            try:
-                seconds = float(record["seconds"])
-            except (KeyError, ValueError):
-                seconds = None
-            read_rounds.append({**record, "seconds": seconds})
-            previous = record.get("notes_seen")
-            if not previous or previous in seen:
-                break
-            seen.add(previous)
-            notes = past_notes.get(previous, "")
+        read_rounds = board_facts.read_history(notes, past_notes)
         started = _step(best.get(repo.state_path(key), ({}, landed))[0], "start")
         # Union the story's own history with its parts so overlapping time is counted once.
         own = [current] if current.get("intervals") else []

@@ -117,7 +117,8 @@ def test_5_delivered_working_style_and_mechanical_brief(repo, client_guides):
         assert "### Working style" in section
         style = " ".join(section.split("### Working style", 1)[1].split())
         for rule in (
-            "one or two lines unless the owner asks for more",
+            # AGENTS.md now owns reply length for both hosts.
+            "AGENTS.md",
             "only for independent work that can run in parallel",
             "a read across many files",
             "Read `forge next`",

@@ -34,6 +34,7 @@ def _prepare_client(env, tmp_path, case: str) -> None:
 def test_1_added_work_below_the_minimum_gain_is_a_follow_up(env, tmp_path, case):
     _prepare_client(env, tmp_path, case)
     _set_main_setting(env, "added_work_min_gain", "5", "Set the added-work minimum")
+    env.use_local_tests()
     # The first review of a part still applies the bar before the round limit.
     item, _ = env.start_approved_task(STORY_DOC)
     retry = _scored("P1", "Retry the upload",
@@ -71,6 +72,7 @@ def test_1_added_work_below_the_minimum_gain_is_a_follow_up(env, tmp_path, case)
 def test_2_a_listed_kind_blocks_at_any_score(env, tmp_path, case):
     _prepare_client(env, tmp_path, case)
     _set_main_setting(env, "always_block", '["legal"]', "Require legal findings")
+    env.use_local_tests()
     item, where = env.start_fix()
     legal = _scored("P1", "Must: Legal: the cookie notice is missing",
                     "Gain 1, Work 1, Harm 1\nCase: rare - one country")
@@ -130,6 +132,7 @@ def test_4_no_setting_keeps_todays_bar(env, tmp_path, case):
 @pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_every_finding_shows_its_scores(env, adopted):
     setup_client(env, adopted)
+    env.use_local_tests()
     item, _ = env.start_task()
     blocker = finding("P1", "Greeting is missing")
     rare = finding("P1", "Support an unusual browser")

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/codex.py\tA missing subprocess import stops handback when a temporary chat checkout has disappeared.",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 202,
+      "text": "A missing subprocess import stops handback when a temporary chat checkout has disappeared.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/REVIEW-IO",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/board_item_time.py\tFollow-up: guard missing gh binary in range PR lookup",
+      "kind": "edge",
+      "path": "src/forge/board_item_time.py",
+      "line": 43,
+      "text": "Follow-up: guard missing gh binary in range PR lookup",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/RANGE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
