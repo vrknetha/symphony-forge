@@ -21,6 +21,17 @@
       "item": "FORGE-PRTESTS-1/RELEASE",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/prepare_release_map.py\tBare gh subprocess calls bypass .cmd shims on Windows in the script and newly platform-marked test",
+      "kind": "edge",
+      "path": "scripts/prepare_release_map.py",
+      "line": 14,
+      "text": "Bare gh subprocess calls bypass .cmd shims on Windows in the script and newly platform-marked test",
+      "from": "review",
+      "item": "FORGE-PRTESTS-1/RELEASE",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
