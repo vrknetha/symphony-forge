@@ -356,7 +356,7 @@ def _confirm_queue_removal(env, number: str, head: str) -> None:
 def _confirm_github_merge(env, number: str, head: str) -> None:
     """Let GitHub merge before Forge handles its result."""
     body = json.loads((env.repo.bin / f"pr-{number}.json").read_text("utf-8"))["body"]
-    command = [str(env.repo.bin / "gh"), "pr", "merge", number, "--squash", "--subject",
+    command = [sys.executable, str(env.repo.bin / "gh"), "pr", "merge", number, "--squash", "--subject",
                "Merged on GitHub", "--body-file", "-", "--match-head-commit", head]
     done = subprocess.run(command, cwd=env.repo.path, input=body, text=True, capture_output=True,
                           env={**os.environ, "PATH": str(env.repo.bin) + os.pathsep + os.environ["PATH"]})

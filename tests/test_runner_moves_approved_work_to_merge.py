@@ -20,7 +20,7 @@ import pytest
 from conftest import GH_STUB, ROOT, _install
 from test_close import CLEAN, env  # noqa: F401
 from test_land import COMMITS, URL, _agent, land  # noqa: F401
-from test_queue_land_all import GH, _number, _queue_admissions
+from test_queue_land_all import GH, _confirm_github_merge, _number, _queue_admissions
 from test_story import approved_constitution
 from test_worker import calls
 
@@ -629,8 +629,13 @@ def test_9_trace_two_ready_pull_requests_through_the_runner(queued, land, tmp_pa
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
     monkeypatch.delenv("FORGE_NO_RUNNER")
     assert repo.forge("lanes").returncode == 0
-    _wait_for(lambda: _runner_log(land) and _runner_exited(tmp_path), timeout=90,
-              detail=lambda: _runner_log(land))
+    if queued:
+        # The runner stays awake until GitHub merges the queued pull requests.
+        _wait_for(lambda: all(f"{slug} is queued on GitHub" in _runner_log(land) for slug in slugs),
+                  timeout=90, detail=lambda: _runner_log(land))
+    else:
+        _wait_for(lambda: _runner_log(land) and _runner_exited(tmp_path), timeout=90,
+                  detail=lambda: _runner_log(land))
     log = _runner_log(land)
     for slug in slugs:
         assert f"Closing {slug}." in log and f"Merging {slug}." in log, log
@@ -656,6 +661,14 @@ def test_9_trace_two_ready_pull_requests_through_the_runner(queued, land, tmp_pa
         admitted = _queue_admissions(land)
         assert sorted((row["number"], row["head"]) for row in admitted) == sorted(ready.items()), log
         assert repo.git("rev-parse", "main", cwd=tmp_path / "remote.git") == base
+        # Simulate GitHub's squashes only after inspecting Forge's own calls.
+        for row in admitted:
+            _confirm_github_merge(land, row["number"], row["head"])
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+        assert _queue_admissions(land) == admitted
+        assert len(land.gh_calls("pr", "merge")) == len(admitted)  # Only the simulated squashes.
+        for slug in slugs:
+            assert repo.git("show", f"origin/main:{slug}/conftest.py") == f"# {slug}"
     else:
         assert len(submitted) == 2 and dict(submitted).keys() == ready.keys(), log
         (first, original), (second, refreshed) = submitted
