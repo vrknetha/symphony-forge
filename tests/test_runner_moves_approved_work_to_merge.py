@@ -383,6 +383,10 @@ def _install_process_tracker(env, tmp_path: Path, source: Path = ROOT / "src") -
 def runner_cleanup(tmp_path: Path):
     """Ensure any detached runner or child spawned in a test is terminated on teardown."""
     yield
+    if os.name == "nt":
+        # no_process_left checks the creation time in each marker before cleanup.
+        # Windows can already have assigned an old PID to another pytest worker's Git.
+        return
     pids: set[int] = set()
     info = tmp_path / "config" / "forge" / "runner.json"
     if info.exists():
@@ -403,11 +407,7 @@ def runner_cleanup(tmp_path: Path):
         if pid == os.getpid():
             continue
         try:
-            if os.name == "nt":
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)],
-                               capture_output=True, timeout=10)
-            else:
-                os.kill(pid, signal.SIGKILL)
+            os.kill(pid, signal.SIGKILL)
         except OSError:
             pass
     deadline = time.monotonic() + 5.0
