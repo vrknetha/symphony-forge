@@ -1,6 +1,13 @@
 {
   "base": "2508525882a991bd2e5b4cd228c6aca548df8a5a",
   "branch": "fix/the-default-branch-fails-these-tests-tes-25",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a271c2-6ef7-7e93-9451-196121ba1f2b",
+    "head": null,
+    "start": "67b92b8664157fae160df2af62ebe672ea5e7eef"
+  },
   "done_when": "These tests pass on the default branch: tests/test_ci_skips_unneeded_pull_request_jobs.py::test_1_pull_requests_filter_plugin_changes",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
