@@ -13,6 +13,20 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "51f014576b6914cd5b86b315aa9c86304c865c30852ddb60ccee8a09223c1ebb",
+    "changed": "73d9addac1b06bf69f44aa40a4910f783fc9b3976009ca5320c268b2c820fce5",
+    "commit": "5a533b8841c023032cf1c5cda680abd2a4979ec1",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8e07d182-60c9-4224-a9c5-76399eac604a",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/land.py",
@@ -30,7 +44,7 @@
     "tests/test_theme_check.py",
     "tests/test_uistandards_close.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T19:43:51.078582+00:00",
@@ -40,6 +54,10 @@
       "at": "2026-12-13T19:44:17.387734+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T20:02:19.288581+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
