@@ -2,9 +2,9 @@
   "chat": {
     "approval": null,
     "claude": null,
-    "conversation": "01a2707d-cfa6-77b1-8104-8a0a82e13f32",
+    "conversation": "01a270af-4b39-72c3-8dcd-84a707d16ca5",
     "head": null,
-    "start": "4f846c535416f35a01c3d523249ee00d58b01335"
+    "start": "c8780001f32c47c4074605e408017a4b0167b033"
   },
   "doc": "plans/FORGE-RUNNER-EVENTS-1.md",
   "human_touches": 0,
