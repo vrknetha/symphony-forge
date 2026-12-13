@@ -60,7 +60,6 @@ def test_1_hold_decision_and_resume_keep_their_times_and_gaps_stay_unmeasured(en
     monkeypatch.setenv("FORGE_NOW", at(15))
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
-    env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
     env.commit(where, "app.py", "print('basket repair still incomplete')\n")
     monkeypatch.setenv("FORGE_NOW", at(30))
     held = env.close(item)

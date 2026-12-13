@@ -185,11 +185,12 @@ def _later_change_gets_full_review(env):
     item, where = env.start_fix()
     assert _skip(env, item).returncode == 0
     env.open_pr(body(env.gh_calls("pr", "create")[-1]))
+    before = env.gh_calls("pr", "edit")
     env.commit(where, "later.py", "print('later work')\n")
     stale = env.repo.forge("next")
     assert stale.returncode == 0, stale.stderr
     assert f"The fix {item} is ready to merge." not in stale.stdout
-    defect = finding("P0", "The later change loses the greeting")
+    defect = finding("P0", "The later change loses the greeting", "later.py")
     env.reviews(blocked(defect))
     reviewed = env.close(item)
     assert reviewed.returncode == 1, reviewed.stdout + reviewed.stderr
@@ -197,7 +198,16 @@ def _later_change_gets_full_review(env):
     assert "Advice that does not block the merge:" not in reviewed.stdout
     assert len(env.review_calls()) == 1
     _assert_full_review(env, where)
-    assert "Review: skipped by" not in body(env.gh_calls("pr", "edit")[-1])
+    # CI repos leave the old pull request untouched until the repair clears review.
+    assert env.gh_calls("pr", "edit") == before
+    env.commit(where, "later.py", "print('hello')\n")
+    env.reviews(CLEAN)
+    repaired = env.close(item)
+    assert repaired.returncode == 0, repaired.stdout + repaired.stderr
+    edits = env.gh_calls("pr", "edit")[len(before):]
+    assert edits
+    published = body(edits[-1])
+    assert "Review: clean" in published and "Review: skipped by" not in published
 
 
 def _retry_with_default_move(env, tmp_path, monkeypatch, change_item):
@@ -243,6 +253,7 @@ def _missing_tool_skip(env, monkeypatch):
 
 
 def _blocked_history(env, tmp_path, resolution):
+    env.use_local_tests()
     if resolution == "dismiss":
         # This case keeps an ordinary task finding open for an owner dismissal.
         config = (env.repo.path / "forge.toml").read_text("utf-8")
