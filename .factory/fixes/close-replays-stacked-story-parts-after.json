@@ -13,12 +13,54 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_merge_default() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 806,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Clean-update bypass forces unnecessary merges and CI reruns on CLEAN stacked PRs",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ea977b60e7bf3df3ee1ea96d05d3ce73ddcb703d54c014b98323ea5dfe74d8db",
+    "changed": "b4f868f4e5fdfa18dd8bcbca29653e1feee36950c8a2ce47f7a5fd2227b8961c",
+    "commit": "670709b54101de8294397da9864aa5a5e5cb5fbb",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a stacked story part whose parent has merged runs close on a repo without strict up-to-date branch protection (the forge init default) when an unrelated commit lands on main during CI or before a rerun.\n\nBypassing the merge-once guard with `not clean_update` at src/forge/close.py:806 forces `git merge` on every stacked part once its parent has landed\u2014including parts that already replayed cleanly onto main\u2014whenever main gains an unrelated commit, even when GitHub reports `mergeStateStatus == \"CLEAN\"` and `mergeable == \"MERGEABLE\"`. Because `forge init` defaults to `strict: False` (src/forge/init.py:395), any unrelated merge to main during CI changes `HEAD` at src/forge/close.py:548-559, discarding the passing CI run, resetting the PR to reviewing, pushing an unnecessary merge commit, and restarting CI (regressing FORGE-MAINONCE-1 in tests/test_mainonce_clash.py:240-371).\n\nThe coupled check at src/forge/close.py:761-762 (`task._merged(repo.git(\"merge-base\", \"HEAD\", target, ...), parent, top)`) is also overly broad: `task._merged` only checks whether the parent's state file exists in the tree (src/forge/git/item_records.py:32), which is already true on the parent's unmerged branch commit. When a parent is merged by hand with `--no-ff` (tests/test_stack_close.py:41-47, 209-247), `merge-base(HEAD, target)` is that branch commit before the part has ever included the landed merge commit, which is why removing `not clean_update` at line 806 alone would skip merging `origin/main` in that manual-merge test.\n\nNew evidence beyond the coordinator's ruling: the ruling did not weigh the `CLEAN`-PR CI-restart regression or the `--no-ff` false positive. Checking whether `task._merge_commit(target, parent, top)` (src/forge/task.py:588-591, already used at src/forge/task.py:622) is an ancestor of `HEAD` lets line 806 stay intact: `BEHIND`/`CONFLICTING` PRs still get a normal merge preserving conflict resolutions, un-updated manual-merge parts still replay onto `origin/main`, and `CLEAN` stacked PRs stop restarting CI.",
+        "file": "src/forge/close.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 806,
+        "priority": "P1",
+        "title": "Clean-update bypass forces unnecessary merges and CI reruns on CLEAN stacked PRs",
+        "work": 2
+      }
+    ],
+    "id": "adad47db-ff9a-4f0d-801a-61f99a69731d",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/close.py",
     "tests/test_stack_close.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T16:25:09.419789+00:00",
@@ -28,6 +70,10 @@
       "at": "2026-12-13T18:10:42.303565+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:33:02.534364+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
