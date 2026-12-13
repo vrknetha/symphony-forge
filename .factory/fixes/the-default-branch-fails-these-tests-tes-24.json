@@ -6,13 +6,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T20:48:43.768856+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T20:49:16.599909+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "3c71f30983eb43c9e6d9df8a752e9ffd3b15e909",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_planner_sees_owned_paths.py::test_1_writer_sees_paths_owned_by_started_parts"
+  "why": "The default branch fails these tests: tests/test_planner_sees_owned_paths.py::test_1_writer_sees_paths_owned_by_started_parts",
+  "worker": "codex"
 }
