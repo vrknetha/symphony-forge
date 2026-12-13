@@ -15,7 +15,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from forge import box, codex, machine, repo
+from forge import codex, machine, repo
+from forge.adapters import box
 
 TURN_NAMES = {"plan": "plan turn", "read": "cold read", "review": "review"}
 
