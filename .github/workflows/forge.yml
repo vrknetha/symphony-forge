@@ -56,7 +56,7 @@ jobs:
 
   tests:
     needs: docs-check
-    if: always() && ((github.event_name == 'push' && github.event.deleted == false) || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
+    if: cancelled() == false && ((github.event_name == 'push' && github.event.deleted == false) || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
     name: test group ${{ matrix.group }} of ${{ (github.event_name == 'push' || needs.docs-check.outputs.shared-inputs == 'true') && 6 || needs.docs-check.outputs.one-group == 'true' && 1 || 6 }}
     strategy:
       fail-fast: false
