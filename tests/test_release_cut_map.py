@@ -5,11 +5,14 @@ import shlex
 import subprocess
 import sys
 
+import pytest
+
 from conftest import ROOT, _install
 
 STORY = "FORGE-PRTESTS-1"
 
 
+@pytest.mark.platform
 def test_3_release_cut_publishes_the_exact_map(repo, tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     repo.write("src/forge/release-notes/v1.0.0.md", "Cut notes\n")
