@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-ITEMTIME-1-LOCAL",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T06:45:12.478199+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T08:08:15.379284+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "d3a2c5a52536a9b764975d0ae49a9a936e500573",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
