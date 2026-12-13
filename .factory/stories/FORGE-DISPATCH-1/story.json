@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a27076-e7bc-7240-b069-0e76928a246f",
+    "head": null,
+    "start": "c009154bcb5da8a7c195e831a8e2e21f0456457c"
+  },
   "doc": "plans/FORGE-DISPATCH-1.md",
   "human_touches": 0,
   "status": "planning",
