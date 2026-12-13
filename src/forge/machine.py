@@ -221,8 +221,12 @@ def _order_work_waiters(top: Path, lane: list[dict[str, Any]]) -> None:
                  and (key := repo.ITEM.fullmatch(run.get("item") or "")) and (key["task"] or key["fix"])]
     if len(positions) < 2:
         return
+    # Until the owner moves an item, keep lane priorities and arrival order.
+    saved = workqueue._saved(top)
+    if not saved:
+        return
     waiting = [lane[i] for i in positions]
-    order = workqueue.ordered_ids(top, (run["item"] for run in waiting))
+    order = workqueue._ordered(saved, (run["item"] for run in waiting))
     rank = {item: index for index, item in enumerate(order)}
     for index, run in zip(positions, sorted(waiting, key=lambda run: rank[run["item"]])):
         lane[index] = run
