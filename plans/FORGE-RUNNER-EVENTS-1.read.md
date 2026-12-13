@@ -1,18 +1,18 @@
 ---
 reader: antigravity (gemini-4-neon)
-read_at: 2026-12-13T18:13:39.608524+00:00
-seconds: 566.932
-read_hash: 54fee00aae609727d5e32f7f633b119d95ec5da6
-round: 1
-passed: no
-doc_seen: 54fee00aae609727d5e32f7f633b119d95ec5da6
+read_at: 2026-12-13T18:46:12.124285+00:00
+seconds: 137.783
+read_hash: fd8b0172a829456c2b76ea0ed07eeb02639e745b
+round: 2
+passed: yes
+doc_seen: fd8b0172a829456c2b76ea0ed07eeb02639e745b
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 9dc706da95c1b3b9a1179cfce32531e4301b3b92
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
 ---
 # Cold read notes
@@ -82,3 +82,17 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    `tests/test_rules.py:75-80` fails any module over 1,200 lines. At the current commit, `src/forge/worker.py` (in `SSH`'s Scope, `plans/FORGE-RUNNER-EVENTS-1.md:52`) is at 1,200 lines (0 headroom), `src/forge/nextstep.py` (in `VM`'s Scope, `plans/FORGE-RUNNER-EVENTS-1.md:55`) is at 1,199 lines (1 line headroom), and `src/forge/machine.py` (edited by both `SLOTS` and `SSH`) is at 1,115 lines (85 lines headroom). Note in the builder guidance that `SSH` should move remote-selection helpers into `src/forge/box_rounds.py` (569 lines) and `VM` should keep new logic out of `src/forge/nextstep.py` (in `src/forge/stops.py` and `src/forge/cli.py`) so neither part trips the 1,200-line gate.
    Gain 2, Work 1, Harm 2
+
+## Round 2
+
+8. Not fixed 3: `VM` directs humans to `forge merge <item>` for a remote Ready pull request, which `merge.py` refuses when `merge = "human"`.
+   Raise: Plan gap
+   The Round 2 addition in `plans/FORGE-RUNNER-EVENTS-1.md:43` says: "In `stops.py` pass the current head’s `_item_readiness` result to `person_waits`. Verify a human gets `forge merge <item>` once for Ready, never a conflict instruction or a stale Ready notice after a head change." However, `src/forge/merge.py:202-203` refuses `forge merge <item>` whenever `repo.merge_setting(top) != "agent"` (`REFUSALS["disabled"]` at `src/forge/merge.py:27-28`: `forge merge is disabled by merge = "human" in the default branch's forge.toml.`). Forge's existing human-merge notice is `f"{item} is ready; a human merges its pull request: {url}"` with `Next: merge {url}` (`src/forge/runner.py:681-683`; `src/forge/stops.py:542` currently requests `"headRefName,headRefOid,body"` without `url`). Direct a remote Ready human-merge wait to `Next: merge <url>` (fetching `url` in `stops.py:_published_parts`) rather than `forge merge <item>`.
+   Case: normal use - a VM finishes a part in a repo with `merge = "human"` and the owner receives the Ready notice via `forge next --wait` on their laptop
+   Gain 4, Work 1, Harm 2
+   Disposition: keep - must prove all: add a test that proves it
+
+9. Advisory: `VM`'s newly added `src/forge/close.py` Scope overlaps live started task `FORGE-ITEMTIME-1/DEPS`.
+   Raise: Plan gap
+   Round 2 added `src/forge/close.py` to `VM`'s Scope (`plans/FORGE-RUNNER-EVENTS-1.md:58`). At the current commit, `refs/remotes/origin/task/FORGE-ITEMTIME-1-DEPS` is an active started task whose Scope includes `src/forge/close.py`, and it is not in `VM`'s `After` chain, so `task.waits_for` will block starting `VM` until `FORGE-ITEMTIME-1/DEPS` merges. Add `FORGE-ITEMTIME-1/DEPS` to `VM`'s `After` cell.
+   Gain 3, Work 1, Harm 2
