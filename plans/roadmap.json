@@ -899,8 +899,18 @@
       "order": 78
     },
     {
-      "key": "FORGE-LANDOUTCOME-1",
-      "title": "Send routine stops back to the builder",
+      "key": "FORGE-SETUPAPPROVAL-1",
+      "title": "Set up Forge and approve plans from any supported agent",
+      "order": 137
+    },
+    {
+      "key": "FORGE-RUNVIEW-1",
+      "title": "Runner progress and alerts across hosts",
+      "order": 137
+    },
+    {
+      "key": "FORGE-TESTSETUP-1",
+      "title": "Run Forge tests faster and offline",
       "order": 137
     },
     {
@@ -985,26 +995,6 @@
       "order": 137
     },
     {
-      "key": "FORGE-CATCHUP-1",
-      "title": "Stop repeating client CI on clean catch-up merges",
-      "order": 138
-    },
-    {
-      "key": "FORGE-CHECK-EVIDENCE-1",
-      "title": "Keep temporary failures from opening needless fix rounds",
-      "order": 138
-    },
-    {
-      "key": "FORGE-RUNVIEW-1",
-      "title": "Runner progress and alerts across hosts",
-      "order": 137
-    },
-    {
-      "key": "FORGE-TESTSETUP-1",
-      "title": "Run Forge tests faster and offline",
-      "order": 137
-    },
-    {
       "key": "FORGE-LAYERS-1",
       "title": "Give Forge four layers with one-way imports",
       "order": 137
@@ -1040,6 +1030,11 @@
       "order": 138
     },
     {
+      "key": "FORGE-CHECK-EVIDENCE-1",
+      "title": "Keep temporary failures from opening needless fix rounds",
+      "order": 138
+    },
+    {
       "key": "FORGE-ASKCONTEXT-1",
       "title": "Keep context across Forge questions",
       "order": 138
@@ -1055,24 +1050,14 @@
       "order": 138
     },
     {
+      "key": "FORGE-CATCHUP-1",
+      "title": "Stop repeating client CI on clean catch-up merges",
+      "order": 138
+    },
+    {
       "key": "FORGE-PRTEST-1",
       "title": "Catch more test failures before they reach main",
       "order": 137
-    },
-    {
-      "key": "FORGE-NOMISS-1",
-      "title": "Every unfinished Forge item stays visible and keeps moving",
-      "order": 139
-    },
-    {
-      "key": "FORGE-SETUPAPPROVAL-1",
-      "title": "Set up Forge and approve plans from any supported agent",
-      "order": 137
-    },
-    {
-      "key": "FORGE-CIONLY-1",
-      "title": "Run client change tests once in CI",
-      "order": 139
     },
     {
       "key": "FORGE-FULLRUNSTART-1",
@@ -1080,14 +1065,19 @@
       "order": 139
     },
     {
+      "key": "FORGE-NOMISS-1",
+      "title": "Every unfinished Forge item stays visible and keeps moving",
+      "order": 139
+    },
+    {
+      "key": "FORGE-CIONLY-1",
+      "title": "Run client change tests once in CI",
+      "order": 139
+    },
+    {
       "key": "FORGE-ROUNDTEST-1",
       "title": "Catch related test failures before builders hand back work",
       "order": 137
-    },
-    {
-      "key": "FORGE-HOST-ACCESS",
-      "title": "Show what each Forge tool can access",
-      "order": 140
     },
     {
       "key": "FORGE-DB-BOUNDARIES-1",
@@ -1115,9 +1105,34 @@
       "order": 140
     },
     {
+      "key": "FORGE-LOCAL-RETENTION-1",
+      "title": "Keep local Forge state small and fast",
+      "order": 141
+    },
+    {
       "key": "FORGE-LEANINSTR-1",
       "title": "Give Forge agents leaner instructions",
       "order": 141
+    },
+    {
+      "key": "FORGE-HOST-ACCESS",
+      "title": "Show what each Forge tool can access",
+      "order": 140
+    },
+    {
+      "key": "FORGE-LANDOUTCOME-1",
+      "title": "Send routine stops back to the builder",
+      "order": 137
+    },
+    {
+      "key": "FORGE-ORPHAN-1",
+      "title": "Forge finds and finishes missing work automatically",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PRTESTS-1",
+      "title": "Run only related tests on pull requests",
+      "order": 138
     }
   ],
   "epics": [

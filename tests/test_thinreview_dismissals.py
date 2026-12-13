@@ -35,6 +35,8 @@ def test_2_reworded_dismissals_follow_unchanged_evidence(
     env, priority, edit, line, repeat_priority, carried, proof, repair,
 ):
     client(env, False)
+    if repeat_priority == "P0":
+        env.use_local_tests()
     changes = {"app.py": APP}
     if proof.startswith("auth.py"):
         changes["auth.py"] = AUTH

@@ -18,7 +18,7 @@ path = "../../src/forge/__init__.py"
 only-include = []
 
 [tool.hatch.build.targets.wheel.force-include]
-"../../src/forge/aws.py" = "symphony_forge_aws/aws.py"
-"../../src/forge/aws_install.py" = "symphony_forge_aws/aws_install.py"
+"../../src/forge/adapters/aws.py" = "symphony_forge_aws/aws.py"
+"../../src/forge/adapters/aws_install.py" = "symphony_forge_aws/aws_install.py"
 "../../src/forge/templates/aws" = "symphony_forge_aws/templates/aws"
 "../../LICENSE" = "symphony_forge_aws/LICENSE"
