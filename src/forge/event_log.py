@@ -290,11 +290,27 @@ def record_progress(top: Path, item: str, run_id: str, **fields: Any) -> None:
     event_log.record_progress(repo.forge_dir(top), item, run_id, **fields)
 
 
+def attempt_ended(top: Path, lane_id: str) -> bool:
+    """Keep the stop command's confirmed end when the test parent returns later."""
+    return any(row.get("lane_id") == lane_id and row.get("event") == "test attempt end"
+               for row in event_log.history_rows(repo.forge_dir(top)))
+
+
 def read(top: Path) -> list[dict[str, Any]]:
-    from forge import machine
+    from forge import item_time, machine
 
     def interrupted(open_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         identities = machine._identities({row["process"]["pid"] for row in open_runs})
         return [start for start in open_runs if not machine._running(start["process"], identities)]
 
-    return event_log.read(repo.forge_dir(top), interrupted, repo.command_fact("retained history", top, dict))
+    rows = event_log.read(repo.forge_dir(top), interrupted, repo.command_fact("retained history", top, dict))
+    # Keep the parent's interruption in history, but its child can still own a live test lane.
+    interrupted_tests = {row.get("run_id") for row in rows if row.get("event") == "run end"
+                         and row.get("kind") == "test" and row.get("end_known") is False}
+    if interrupted_tests:
+        live = {lane["run_id"] for lane in item_time.live_lanes(top).values()
+                if lane.get("kind") == "test" and lane.get("run_id")}
+        if running := interrupted_tests & live:
+            return [row for row in rows if not (row.get("event") == "run end"
+                    and row.get("end_known") is False and row.get("run_id") in running)]
+    return rows
