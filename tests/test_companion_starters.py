@@ -26,8 +26,11 @@ def installed(tmp_path_factory):
     [core] = dist.glob("symphony_forge-[0-9]*.whl")
     with zipfile.ZipFile(core) as archive:
         assert "forge/feature_remove.py" in archive.namelist()
+        assert "forge/workflows/feature_remove.py" in archive.namelist()
         assert not any(name.startswith(("forge/templates/starter/", "forge/templates/feature/",
-                                        "forge/feature_")) and name != "forge/feature_remove.py"
+                                        "forge/feature_", "forge/workflows/feature_"))
+                       and name not in {"forge/feature_remove.py", "forge/workflows/feature_remove.py",
+                                        "forge/workflows/feature_fields.py"}
                        for name in archive.namelist())
         assert "forge/templates/skills/impeccable/SKILL.md" not in archive.namelist()
     return install_core(top, core), dist
