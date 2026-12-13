@@ -347,13 +347,11 @@ pass on the `develop` tip. A version tag on `main` releases it. Anyone with writ
 can push directly to an unprotected release branch by skipping hooks. A refusal from GitHub's
 branch protection API gives no release proof.
 
-For Forge with `companions/starters/pyproject.toml`, require green `forge-full-suite` and
-`forge-companion-suite` on the cut commit. Before you tag, prepare the test map with
-`scripts/prepare_release_map.py` as shown in `docs/guide.md`. Stop if it fails.
-Use the successful Starter smoke artifact.
-Record and check all four wheel SHA-256 digests. Publish and verify all three companions
-on PyPI before core. Verify a fresh public install. Attach the map to the GitHub release
-and verify the download. See `docs/guide.md`.
+Forge with `companions/starters/pyproject.toml` (`docs/guide.md`)
+requires green `forge-full-suite` and `forge-companion-suite` on the cut commit.
+Before tagging, require `scripts/prepare_release_map.py` to pass.
+Check and save four Starter smoke SHA-256 sums. Publish and verify companions
+on PyPI before core. Test a fresh install. Attach the release map and verify its download.
 
 ## Merges and settings
 
