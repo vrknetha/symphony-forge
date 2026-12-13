@@ -13,6 +13,48 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_land_one() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 337,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Build-only land loops endlessly on empty builds and delays worker questions",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "95e3dcf83a0c7936d71ece08b18a0a6f9e1e8ee7db152312fb574de300505bf8",
+    "changed": "29559f2c483599416fe9ffcd3498afbbc27f619f49194fdf0b529eef42236eec",
+    "commit": "50d8ee146aeb9c7baab733dd50a0a7095124f398",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - while a ready pull request waits for CI, an independent build-only fix or task finishes a worker round without committing code changes (for example, the fix is already on main, only a bookkeeping or empty commit was made, or edits were left uncommitted) or ends with a trailing Question:.\n\nIn src/forge/land.py:337-338, `if build_only: return land_outcome.publish(item, \"wait\", \"progress\", \"built\")` returns immediately after `_handed_out` without checking what the worker produced. In src/forge/worker.py:584-607, `_work` returns `False` without raising both when the worker leaves no code commits (printing a warning at line 599 if dirty) and when it records a trailing `Question:` (lines 585-596). Normal `forge land` relies on the immediately following `close.close(step)` call to refuse on saved questions (`src/forge/close.py:207-209`) and unbuilt/empty fixes (`src/forge/task.py:853-875`).\n\nWhen `build_only` skips `close` and publishes `(\"wait\", \"progress\", \"built\")`, `src/forge/runner.py:619` and `695-697` clear retries, keep the item out of `quiet`, and immediately schedule another pass. On the next pass while `merge_ready` is still active (`src/forge/runner.py:972-978`), `land.needs_build(tree, item, state)` (`src/forge/land.py:248-259`) is still `True` (`task.unbuilt_fix` remains `True` for the fix, or HEAD's subject is still `f\"{item} is working\"` for the task). Because `close` never ran, `close.stuck_round` (`src/forge/close.py:647-674`) sees no test failures or P0 findings and never stops the item. The runner therefore respawns `land` in an unbounded loop, launching consecutive paid worker rounds for the entire CI wait. In the sibling case where a worker commits code and ends with a `Question:`, `needs_build` becomes `False` and the question waits until the ready PR merges instead of triggering `stops.try_answer` or notifying the owner.\n\nBefore returning `\"built\"` at `src/forge/land.py:337`, check for a recorded worker question (refusing with `close.REFUSALS[\"question\"]`) and re-check `needs_build(top, item, repo.read_state(item, top) or state)` after `_handed_out` ran (refusing if the round still left no code changes) so the runner stops the item cleanly after one round.",
+        "file": "src/forge/land.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 337,
+        "priority": "P1",
+        "title": "Build-only land loops endlessly on empty builds and delays worker questions",
+        "work": 2
+      }
+    ],
+    "id": "44159456-02dc-419d-83d0-c5b153bd7712",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/land.py",
@@ -21,7 +63,7 @@
     "tests/test_onechat_registry.py",
     "tests/test_runner_moves_approved_work_to_merge.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T17:20:22.451159+00:00",
@@ -31,6 +73,10 @@
       "at": "2026-12-13T17:30:21.551311+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:00:14.002293+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
