@@ -270,7 +270,7 @@ def _work(args: argparse.Namespace) -> bool:
     else:
         claude = _ready(top, config, kind, family, design, is_native)
     review.bound_review(top, item, state, state.get("review") or {})
-    findings, failing = _fix_round(state, repair=bool(getattr(args, "land_rounds", 0)))
+    findings, failing = _fix_round(state)
     failed = not design and bool(findings or state.get("tests") or
                                  any(name == required or name.startswith(required + " (")
                                      for name, _ in failing for required in config.get("checks", [])))
@@ -733,17 +733,17 @@ def _changes(top: Path, start: str) -> tuple[str, set[str]]:
             f"```text\n{files}```\n"), paths
 
 
-def _fix_round(state: dict[str, Any], *, repair: bool = False) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
-    """The open findings at the bar and the failing checks, close's own test run among them, once
-    close has run."""
-    tests = [("Tests on the close run", state["tests"])] if state.get("tests") else []
-    result = state.get("review")
-    if not result:  # CI can send land to repair before the first screen review.
-        return [], _failing(state["branch"]) if repair and not tests else tests
+def _fix_round(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+    """A published screen change can fail CI before its first review."""
     from forge import review
 
-    findings = [finding for _, finding in review.blocking(result)]
-    return findings, tests + _failing(state.get("branch", ""))
+    tests = [("Tests on the close run", state["tests"])] if state.get("tests") else []
+    result = state.get("review") or {}
+    branch = state.get("branch", "")
+    if result or (branch and not repo.run(
+            "git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{branch}").returncode):
+        tests.extend(_failing(branch))
+    return [finding for _, finding in review.blocking(result)], tests
 
 
 def _failing(branch: str) -> list[tuple[str, str]]:

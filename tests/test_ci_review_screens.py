@@ -11,7 +11,7 @@ import pytest
 from conftest import GH_STUB, _install
 from test_app_constitution import _fixture_git
 from test_close import CLEAN, GREEN, blocked, env, finding, run
-from test_land import _fix, _land, _red_checks, _steps, _workers, land
+from test_land import ITEM, _fix, _land, _red_checks, _steps, _workers, land
 from test_sample_setup import _settings
 from test_setup import _fresh_client
 
@@ -171,7 +171,8 @@ if args[0] == "api" and args[-1].endswith("/zip"):
 
 
 @pytest.mark.platform
-def test_2_land_uses_existing_recovery_for_failed_screen_ci(land, monkeypatch, tmp_path):
+@pytest.mark.parametrize("recovery", ["land", "work"])
+def test_2_land_uses_existing_recovery_for_failed_screen_ci(land, monkeypatch, tmp_path, recovery):
     env = land
     client, initialized = _fresh_client(env.repo, env.gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
@@ -188,8 +189,14 @@ def test_2_land_uses_existing_recovery_for_failed_screen_ci(land, monkeypatch, t
     _red_checks(env)
     # Stop at the repair handoff. A second build would need its own GitHub run.
     monkeypatch.setenv("STUB_CLAUDE_EXIT", "3")
-    done = _land(env)
-    assert "Fix round 1 of 1: the worker fixes the failing checks." in _steps(done), done.stdout + done.stderr
+    if recovery == "land":
+        done = _land(env)
+        assert "Fix round 1 of 1: the worker fixes the failing checks." in _steps(done), done.stdout + done.stderr
+        assert "Failing checks:\n- tests\nAssertionError: no greeting in README" in done.stdout, done.stdout
+    else:
+        closed = env.close(ITEM)
+        assert closed.returncode == 1 and f"Next: forge work {ITEM}" in closed.stderr, closed.stdout + closed.stderr
+        env.repo.forge("work", ITEM)
     [worker] = _workers(env)
     assert not env.review_calls(), "The failed test run must reach repair before model review"
     assert "Checks failed on the pull request: tests." in worker["brief"]
