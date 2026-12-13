@@ -117,10 +117,10 @@ def test_4_setup_ships_the_work_queue(repo, gh, tmp_path):
     from test_live_adopt import ANSWERS, _live_app
     from test_setup import _fresh_client
 
-    def exercise(root: Path, start_at: Path) -> None:
+    def exercise(root: Path) -> None:
         for slug in ("setup-first", "setup-second"):
             started = repo.forge("fix", "start", f"Set up {slug}", "--done", f"{slug} is set up",
-                                 "--slug", slug, "--kind", "mechanical", cwd=start_at)
+                                 "--slug", slug, "--kind", "mechanical", cwd=root)
             assert started.returncode == 0, started.stdout + started.stderr
 
         shown = repo.forge("next", "--queue", cwd=root)
@@ -146,15 +146,18 @@ def test_4_setup_ships_the_work_queue(repo, gh, tmp_path):
     gh.respond("pr", "list", stdout="[]")
     gh.respond("api", "graphql", stdout=json.dumps({
         "data": {"repository": {"pullRequests": {"nodes": []}}}}))
-    exercise(fresh, fresh)
+    exercise(fresh)
 
     _live_app(repo)
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
                stdout='{"message":"Branch not protected","status":"404"}')
     adopted = repo.forge("init", *ANSWERS)
     assert adopted.returncode == 0, adopted.stdout + adopted.stderr
-    adopted_root = repo.path.parent / f"{repo.path.name}-fix-adopt-forge"
-    exercise(adopted_root, repo.path)
+    # The server accepts the adoption pull request before the team starts its fixes.
+    repo.git("fetch", repo.path.as_posix(), "refs/heads/fix/adopt-forge:refs/heads/main",
+             cwd=tmp_path / "remote.git")
+    repo.git("pull", "--ff-only", "origin", "main")
+    exercise(repo.path)
 
 
 @pytest.fixture
@@ -503,7 +506,8 @@ def test_2_move_saves_only_the_order(client, mixed_queue):
         assert client.git("config", "--local", "--get", "forge.queueOrder") == saved
 
     # A new key sorts first alphabetically among the fixes, but follows all saved work.
-    new = client.forge("fix", "start", "Add a receipt", "--done", "The receipt prints", "--slug", "add-receipt")
+    new = client.forge("fix", "start", "Add a receipt", "--done", "The receipt prints",
+                       "--slug", "add-receipt", "--kind", "backend")
     assert new.returncode == 0, new.stderr
     keys.append("add-receipt")
     path = trees["fix/parked-fix"] / ".factory/fixes/parked-fix.json"

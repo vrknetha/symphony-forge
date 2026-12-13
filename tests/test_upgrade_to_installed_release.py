@@ -279,6 +279,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
         assert 'model: "claude-opus-5-5"' in previous
         upgrade.on_main(path, previous + "\n")
+    # History.story installs a reader model. Replace it with the earlier release's selection.
+    settings = re.sub(r"^models\.grill\.claude = .*\n", "", settings, flags=re.M)
     settings = ('models.grill.claude = { model = "opus", effort = "medium" }\n'
                 'models.explore.codex = { model = "gpt-6-luna", effort = "high" }\n' + settings)
     upgrade.on_main("forge.toml", settings)
@@ -315,7 +317,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             with monkeypatch.context() as local:
                 local.setenv("PATH", f"{plugins.bin}{os.pathsep}{os.environ['PATH']}")
                 result = upgrade.run(release)
-            assert [row["id"] for row in _state(plugins)["plugins"]] == ["symphony-forge@symphony-forge"]
+            assert [row["id"] for row in _state(plugins)["plugins"]] == [
+                "symphony-forge@symphony-forge"], result.stdout + result.stderr
             assert [row["name"] for row in _state(plugins)["markets"]] == ["symphony-forge"]
 
         name = "upgrade-forge-to-" + release.replace(".", "-")
