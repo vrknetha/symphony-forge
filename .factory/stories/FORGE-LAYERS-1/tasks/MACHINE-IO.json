@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-LAYERS-1-MACHINE-IO",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T04:03:42.620822+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T04:04:23.161749+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "7c33f7f6aab3f620a496b1ab2394ea219952eada",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
