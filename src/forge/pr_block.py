@@ -28,7 +28,7 @@ def replace_history(body: str, history: str) -> str:
             text = text.replace(old, "## Dismissed and advisory findings", 1).replace("</details>", "", 1)
         start = re.search(r"(?m)^(?:## Dismissed and advisory findings|Proof list:|Before coding:|Functional check:)", text)
         index = start.start() if start else text.index(END)
-        evidence = text[index:text.index(END)].strip()
+        evidence = re.sub(r"\n{3,}", "\n\n", text[index:text.index(END)].strip())
         contents = history + ("\n\n" + evidence if evidence else "")
         return text[:index].rstrip() + f"\n\n<details>\n{SUMMARY}\n\n{contents}\n\n</details>\n" + END
 
