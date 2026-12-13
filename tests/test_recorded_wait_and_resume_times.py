@@ -310,12 +310,12 @@ def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env, monkeyp
     before_merge = body(env.gh_calls("pr", "edit")[-1])
     head = env.repo.git("rev-parse", f"fix/{item}")
     merged_at = at(120 + 5 * 24 * 60 * 60)
-    github_merge(env, f"fix/{item}", body=before_merge, merged_at=merged_at)
+    last_edit = github_merge(env, f"fix/{item}", body=before_merge, merged_at=merged_at)
 
     monkeypatch.setenv("FORGE_NOW", merged_at)
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stdout + merged.stderr
-    published = body(env.gh_calls("pr", "edit")[-1])
+    published = last_edit()
     history = published.split("## How it went", 1)[-1]
     assert f"Merged: {merged_at}" in history
     assert "Start to merge: 5 days" in history

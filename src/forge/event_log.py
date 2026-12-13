@@ -142,7 +142,7 @@ def _clean_item(top: Path, folder: Path, item: str, paths: set[Path]) -> None:
         _dropped_if_dead(guard)
 
 
-def _maintain(top: Path, folder: Path, only: str | None = None) -> None:
+def _maintain(top: Path, folder: Path, only: str | None = None, *, share_history: bool = False) -> None:
     history = folder / "events.jsonl"
     oversized = history.is_file() and history.stat().st_size > event_log.EVENT_LIMIT
     files = {p.name: p for pattern in ("review-*.log", "review-*.json", "work-*.log",
@@ -175,7 +175,8 @@ def _maintain(top: Path, folder: Path, only: str | None = None) -> None:
     running = {}
     if history.is_file():
         with _one_at_a_time(folder / "events.lock"):
-            for row in event_log.history_rows(folder):
+            snapshot = repo.command_fact("retained history", top, dict) if share_history else None
+            for row in event_log.history_rows(folder, snapshot):
                 item = row.get("item")
                 if not isinstance(item, str) or not repo.ITEM.fullmatch(item):
                     continue
@@ -271,12 +272,12 @@ def _maintain(top: Path, folder: Path, only: str | None = None) -> None:
         event_log.compact(folder, deferred, output_ids)
 
 
-def retain_local(top: Path) -> None:
+def retain_local(top: Path, *, share_history: bool = False) -> None:
     """Run before a command reads shared history, including in an idle checkout."""
     folder = repo._common_path(top) / "forge"
     if folder.is_dir():
         with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
-            _maintain(top, folder)
+            _maintain(top, folder, share_history=share_history)
 
 
 def clean_finished_item(top: Path, item: str) -> None:
@@ -296,4 +297,4 @@ def read(top: Path) -> list[dict[str, Any]]:
         identities = machine._identities({row["process"]["pid"] for row in open_runs})
         return [start for start in open_runs if not machine._running(start["process"], identities)]
 
-    return event_log.read(repo.forge_dir(top), interrupted)
+    return event_log.read(repo.forge_dir(top), interrupted, repo.command_fact("retained history", top, dict))

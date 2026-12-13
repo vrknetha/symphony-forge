@@ -34,8 +34,17 @@ def _lines(folder: Path):
                 offset += len(line)
 
 
-def history_rows(folder: Path):
-    for _, _, row in _lines(folder):
+def _version(stat: os.stat_result) -> tuple[int, int, int]:
+    return stat.st_ino, stat.st_mtime_ns, stat.st_size
+
+
+def history_rows(folder: Path, snapshot: dict | None = None):
+    lines = _lines(folder)
+    if snapshot is not None and (stat := (folder / "events.jsonl").stat()).st_size <= EVENT_LIMIT:
+        # Save offsets too. Live progress can change between cleanup and the board read.
+        lines = list(lines)
+        snapshot[_version(stat)] = lines
+    for _, _, row in lines:
         yield row
 
 
@@ -322,10 +331,18 @@ def _ordered(lines: Iterable[tuple[int, int, dict[str, Any]]],
 
 def read(
     folder: Path, interrupted: Callable[[list[dict[str, Any]]], Iterable[dict[str, Any]]],
+    snapshot: dict | None = None,
 ) -> list[dict[str, Any]]:
     # Check the processes while the lock still protects this snapshot.
     with _one_at_a_time(folder / "events.lock"):
-        rows = _read(folder)
+        # Consume the scan once, only if no writer appended or replaced the file.
+        lines = None
+        if snapshot:
+            version, saved = snapshot.popitem()
+            history = folder / "events.jsonl"
+            if history.is_file() and _version(history.stat()) == version:
+                lines = saved
+        rows = _read(folder) if lines is None else _ordered(lines, _progress(folder))
         ended = {row.get("run_id") for row in rows if row.get("event") == "run end"}
         open_runs = [row for row in rows if row.get("event") == "run start"
                      and row.get("id") not in ended and isinstance(row.get("process"), dict)
