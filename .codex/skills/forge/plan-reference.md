@@ -78,9 +78,20 @@ exit Plan Mode with that text as the plan. In Codex, ask the owner to type the
 `approve <KEY> <code>` line from `forge next`. Only the owner's own reply counts. If Codex is
 already in Plan Mode, you can ask the question from `forge next` instead.
 
-In Antigravity, give the owner the `forge story approve <KEY>` command from `forge next`.
-The owner runs it in their own terminal to read and confirm the current plan. Owners using Claude
-Code or Codex can also approve from their own terminal.
+In Antigravity, offer either option from `forge next`:
+
+- For a tap, show only the unchanged plan, from its title, in the same turn immediately before
+  one `ask_question` call. Ask one single-choice question, "Approve this plan?".
+  Use the options "Approve plan", "Request changes", "Stop" in that order.
+  Keep the story key and code out of the question.
+- For a typed reply, show the unchanged plan and give the exact `approve <KEY> <code>` line.
+  The owner must send that line alone.
+
+After either approval, look for "Recorded the approval" and tell the owner what Forge recorded.
+Run `forge next` to check that the plan no longer waits. After a change, show the current plan
+and its new code. If Forge cannot verify the answer, give the owner the
+`forge story approve <KEY>` command from `forge next`. In any host, the owner can run it in
+their own terminal to read and confirm the current plan.
 
 After the owner types the Codex approval line, run `forge next`. If the code no longer matches,
 show the current text and give the owner its new line. If the story still waits and Forge gives
