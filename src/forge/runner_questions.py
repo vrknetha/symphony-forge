@@ -77,10 +77,11 @@ def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool) -> di
         waits = nextstep.wait_records(top, item, (pr or {}).get("body") or "")
         if any(w.get("id") == question["id"] and not w["open"] for w in waits):
             return None
-    if not send and attempt:
+    if not send and attempt and now < attempt:
         return record
     recipient = record.get("recipient_login")
-    if not send or (recipient and (task.github_login(top, warn=False) or "").casefold() != recipient.lstrip("@").casefold()):
+    if not send or (recipient and (task.github_login(top, warn=False) or "").casefold()
+                    != recipient.lstrip("@").casefold()):
         question["next_attempt_at"] = None
         return {**record, "question": question, "retry_at": None}
     tree = stops._worktree(top, item)
@@ -102,7 +103,7 @@ def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool) -> di
         if accepted is False and now < question["retry_until"]:
             question["failed_attempts"] += 1
             due = min(now + min(60 * 2 ** min(failures, 5), 1800), question["retry_until"])
-        elif not failures:
+        elif os.name == "nt":
             question["failed_attempts"] = 1
         question["next_attempt_at"] = due
     return {**record, "question": question, "retry_at": due}
@@ -114,17 +115,29 @@ def display(record: dict) -> dict[str, Any]:
             "recipient_login": record.get("recipient_login")}
 
 
-def visible(top: Path) -> dict[str, dict]:
+def visible(top: Path, branches: dict[str, str], prs: list[dict]) -> dict[str, dict]:
     from forge import stops
 
     data = stops._read(repo._common_path(top) / "forge" / "runner.json")
-    return {item: display(record) for item, record in data.get("runner_stops", {}).items()
-            if record.get("question") and item not in data["stopped"]}
+    local = data.get("runner_stops", {})
+    questions = {}
+    if any(record.get("question") for record in local.values()):
+        for item, _, _ in stops.open_list(top, data):
+            if item not in data["stopped"] and local.get(item, {}).get("question"):
+                questions[item] = display(local[item])
+    for pr in prs:
+        item = branches.get(pr.get("headRefName"))
+        # An answer can reach the local branch before the runner removes its published copy.
+        if item and item not in local and item not in questions and (question := published(pr)):
+            questions[item] = question
+    return questions
 
 
 def published(pr: dict) -> dict | None:
     from forge import runner_recovery
 
+    if pr.get("isCrossRepository") is not False or not pr.get("headRefOid"):
+        return None
     marker = runner_recovery._MARKER.search(pr.get("body") or "")
     if not marker:
         return None
@@ -133,8 +146,7 @@ def published(pr: dict) -> dict | None:
     except ValueError:
         return None
     q = record.get("question")
-    if (pr.get("isCrossRepository") or not pr.get("headRefOid")
-            or record.get("head") != pr["headRefOid"] or not isinstance(q, dict)
+    if (record.get("head") != pr["headRefOid"] or not isinstance(q, dict)
             or not isinstance(record.get("recipient_login"), (str, type(None)))
             or not isinstance(q.get("text"), str) or not isinstance(q.get("accepted"), bool)):
         return None

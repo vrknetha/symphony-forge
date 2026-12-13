@@ -441,7 +441,7 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: 
             return (listing(now) if fresh or start == starts[-1] else
                     _cached(top, f"prs-week-{start:%Y-%m-%d}", listing, seconds=86400))
         opened = (open_read.result() if open_read is not None else
-                  _listing(top, "open", fields=FIELDS.removesuffix(",files")))
+                  _listing(top, "open", fields=FIELDS.removesuffix(",files") + ",isCrossRepository"))
         if opened is None and not fresh:
             return None
         with ThreadPoolExecutor(len(starts) + 2) as pool:
@@ -892,16 +892,11 @@ def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_wa
         branch = state.get("branch") or (f"task/{row['id'].replace('/', '-')}" if row["kind"] == "task"
                                          else f"{row['kind']}/{row['id']}")
         branches[branch] = row["id"]
-    questions = runner_questions.visible(top)
-    for pr in (github or {}).get("open", []):
-        item = branches.get(pr.get("headRefName"))
-        if item and item not in questions:
-            if question := runner_questions.published(pr):
-                questions[item] = question
+    questions = runner_questions.visible(top, branches, (github or {}).get("open", []))
     entries_by_id = {entry["id"]: entry for entry in found if entry.get("id") in rows_by_id}
     for item, question in questions.items():
         row = rows_by_id.get(item)
-        if row is None:
+        if row is None or row["state"] in ("done", "building", "approved, not started"):
             continue
         entry = entries_by_id.get(item)
         if entry is None:

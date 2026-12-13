@@ -301,9 +301,14 @@ subprocess.run = desktop
         return [entry["question_accepted"] for entry in json.loads(board.stdout)["team"]["needs_you"]
                 if question in entry.get("question", "")]
 
+    def published_question():
+        body = json.loads(pr.read_text("utf-8"))["body"]
+        marker = body.partition("<!-- forge:runner-stop ")[2].partition(" -->")[0]
+        return json.loads(marker)["question"]
+
     assert basket_questions() == [False]
-    published = json.loads(pr.read_text("utf-8"))["body"]
-    assert question in published and '"accepted": false' in published
+    published = published_question()
+    assert question in published["text"] and published["accepted"] is False
     if os.name == "nt":
         return  # Windows has no acceptance receipt.
     # The two retries only change local timing. No repeated lookup of the published stop.
@@ -317,7 +322,7 @@ subprocess.run = desktop
     wake()
     assert sum(question in " ".join(args) for args in _notices(log)) == 3
     assert basket_questions() == [True]
-    assert '"accepted": true' in json.loads(pr.read_text("utf-8"))["body"]
+    assert published_question()["accepted"] is True
     assert pending not in land.repo.forge("next").stdout
     answered = land.repo.forge("read", "ASK", "--resolve", "accept", "--reason",
                                "Keep a separate copy", cwd=folder)
