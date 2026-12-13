@@ -15,7 +15,7 @@
       "gain": 3,
       "harm": 3,
       "line": 69,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -25,32 +25,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "bcf2f2b6cd187d5ec9f0b95ec1b63a277f75af237fd2059be9672760d9893a13",
-    "changed": "5ae2874fafce164396720cb59c22b5abf6740b03b441ea9a143dfcc51a09f90b",
-    "commit": "de4def79307b1c8a19330555b663ae041c0e1356",
+    "branch_diff": "35f2a7afcc12e0a49ed13726c55f9da7dcf5b593197b07d74a7578fca7dd2cec",
+    "changed": "24cce970c45bc75ee8bdc3600d149a3b3126ed2632fa47a8a640ae26c88a2e69",
+    "commit": "158cff3d419a51413bba706ae82b5eaf004d3d02",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - a fresh fix-round brief could still include the removed \"Only the human dismisses findings.\" line while test_8 passes.\n`test_8_builders_supply_evidence_and_get_no_three_check_limit` asserts `\"Only the human dismisses\" not in brief` on a round-1 brief where `<!-- if fix-round -->` is never rendered, so the test would still pass if the removed conflicting dismissal line remained in `## Fix round`.\n\nEvidence:\n- In `tests/test_leaninstr_build.py:63-69`, `env.start_fix(allow_large=\"Prototype before sign-off\")` creates a fresh fix state with no `review` or `tests` failure (`tests/test_close.py:275-279`), and `_work(env, item)` renders round 1.\n- In `src/forge/worker.py:737-747` and `883-884`, `_fix_round(state)` returns `([], [])`, so `\"fix-round\"` is not added to `on` and `worker.py:968-969` strips the entire `<!-- if fix-round -->` block (`src/forge/templates/brief.md:388-411`).\n- Before this branch, `Only the human dismisses findings.` lived only inside `<!-- if fix-round -->` (`src/forge/templates/brief.md` formerly line 390). Because `test_8` never exercises a fresh fix-round brief with blocking findings, `assert \"Only the human dismisses\" not in brief` at `tests/test_leaninstr_build.py:69` passes even if that contradiction is restored in `## Fix round`. Exercise a fresh fix round with an open blocking finding (asserting `## Fix round` is present and `Only the human dismisses` is absent).",
-        "file": "tests/test_leaninstr_build.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 69,
-        "priority": "P1",
-        "title": "Test: 1. Agents no longer get two rules that disagree on dismissing findings",
-        "work": 1
-      }
-    ],
-    "id": "ff3ef400-cc6d-48b9-af7a-da383d9514cd",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f6c643f9-0ed8-4d0d-bf92-b82388484475",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T09:45:11.240528+00:00",
@@ -69,6 +56,10 @@
       "at": "2026-12-13T10:17:03.227595+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T10:22:00.046049+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
