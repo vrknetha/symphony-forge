@@ -36,6 +36,7 @@ REFUSALS = {
 }
 # A child of forge land --all: lend its queue place while close waits for CI.
 QUEUED = "FORGE_LAND_QUEUED"
+BUILD_ONLY = "_FORGE_LAND_BUILD_ONLY"
 SLOT_WAIT, SLOT_RESUME = "::forge-land-wait::", "::forge-land-resume::"
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
 say = partial(print, flush=True)
@@ -244,6 +245,20 @@ def _land(args: argparse.Namespace) -> int:
         _release_lock()
 
 
+def needs_build(top: Path, item: str, state: dict) -> bool:
+    """Would land start a worker before closing this checkout?"""
+    if state.get("kind") in ("story-done", "adopt") or (state.get("land") or {}).get("conflict"):
+        return False
+    head = repo.git("rev-parse", "HEAD", cwd=top)
+    if _completed_handback(top, item, head):
+        return False
+    status = state.get("status", "started")
+    return (task.unbuilt_fix(item, state, top)
+            or status == "started" and head == repo.git(
+                "log", "-1", "--diff-filter=A", "--format=%H", "--", repo.state_path(item), cwd=top)
+            or status == "working" and repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working")
+
+
 def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> int:
     pin = repo.config(top)["version"]
     state, branch = repo.read_state(item, top) or {}, repo.current_branch(top)
@@ -257,6 +272,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
     review_retry = False
     released = False
     report = land_outcome.requested(item) and not queued
+    build_only = report and os.environ.pop(BUILD_ONLY, None) == item
     try:
         if report and (task._merged(story.landed_ref(repo.root()), item, repo.root()) or _merged(top, branch)):
             if _needs_merge_cleanup(top, item, state):
@@ -296,23 +312,15 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             saved.get("rounds", 0) if state.get("status") != "ready" and saved.get("stop") == state.get("stop")
             else 0)
         merged = not report and _merged(top, branch)
-        status = state.get("status", "started")
-        start = repo.git("log", "-1", "--diff-filter=A", "--format=%H", "--",
-                         repo.state_path(item), cwd=top)
         if _pending(top, item):  # a round is out with the session's subagent, whatever the status
             _save_tool(top, item, state, tool)
             _problems(top, item)
             say(f"Next: run the subagent, forge handback {item}, then forge land {item}")
             return land_outcome.publish(item, "wait", "progress")
-        head = repo.git("rev-parse", "HEAD", cwd=top)
         from forge import box_rounds
         remote_round = (box_rounds.pending(top, item) or {}).get("operation") not in (None, "review")
-        if remote_round or not merged and (released or (state.get("kind") not in ("story-done", "adopt") and (
-                step.note is not None or not saved.get("conflict") and (task.unbuilt_fix(item, state, top) or
-                status == "started" and head == start or
-                status == "working" and
-                repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working") and
-                not _completed_handback(top, item, head)))):
+        noted = step.note is not None and state.get("kind") not in ("story-done", "adopt")
+        if remote_round or not merged and (released or noted or needs_build(top, item, state)):
             if released and not remote_round:
                 # Closing first would publish records over the CI run that has the failed test logs.
                 rounds = 1
@@ -326,6 +334,13 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             del step.tool
         else:
             _save_tool(top, item, state, tool)
+        if build_only:
+            if question := codex.record(top, item).get("question"):
+                repo.refuse(worker.REFUSALS["question"], item=item, question=question)
+            if needs_build(top, item, repo.read_state(item, top) or state):
+                raise repo.Refused("The build round did not finish. The worker left no committed work.",
+                                   f"forge work {item}")
+            return land_outcome.publish(item, "wait", "progress", "built")
         while True:
             repo.resume_pin(top, pin, rounds)
             step.land_rounds = rounds
@@ -661,13 +676,17 @@ def _job_log(top: Path, job: str, run: str = "", conclusion: str = "") -> str | 
     return text if not log.returncode or conclusion == "cancelled" else None
 
 
-def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None) -> bool:
+def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None,
+                  tests_only: bool = False) -> bool:
     attempt = ("--attempt", str(exhausted_attempt)) if exhausted_attempt is not None else ()
     shown = repo.run("gh", "run", "view", run, "--json", "jobs", *attempt, cwd=top)
     try:
         jobs = json.loads(shown.stdout)["jobs"] if not shown.returncode else []
     except (ValueError, KeyError, TypeError):
         jobs = []
+    if tests_only:
+        jobs = [job for job in jobs if job.get("name") == "tests"
+                or re.fullmatch(r"test group \d+ of \d+", job.get("name", ""))]
     failed = [job for job in jobs if job.get("conclusion") in
               ("failure", "cancelled", "timed_out", "startup_failure")]
     if not failed:
@@ -684,13 +703,15 @@ def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None) 
     return True
 
 
-def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False) -> str:
+def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False,
+             tests_only: bool = False) -> str:
     """Return the run that is still waiting, or gh for a refusal."""
     from forge.close_remote import write
 
     folder = repo.forge_dir(top) / "reruns"
     receipts = {run: folder / f"{run}-{attempt}" for run in runs}
-    if not confirmed and not all(receipts[run].is_file() or _interruption(top, run) for run in runs):
+    if not confirmed and not all(receipts[run].is_file() or _interruption(top, run, tests_only=tests_only)
+                                 for run in runs):
         return "gh"
     for run in runs:
         def observed():
