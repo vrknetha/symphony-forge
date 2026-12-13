@@ -396,6 +396,10 @@ def started(entry: dict[str, Any] | int, pid: int | None = None) -> None:
                 at = repo.now()
                 run.update(entry, process=process, agent=process, started_at=at,
                            first_started_at=run.get("first_started_at") or at)
+                if run["kind"] == "test":
+                    # Standalone commands have one attempt and no enclosing review run.
+                    run.setdefault("run_id", run["id"])
+                    _lane_event(run, "lane started", at=at, run_id=run["run_id"])
                 entry.update(run)
                 return
     # Stop may win between admission and spawning. Do not leave a cancelled child running.
@@ -406,7 +410,8 @@ def started(entry: dict[str, Any] | int, pid: int | None = None) -> None:
 
 def leave(entry: dict[str, Any]) -> None:
     """Release an entry once its command has ended."""
-    with _queue() as runs:
+    finished = entry if entry["kind"] == "test" and entry.get("started_at") else None
+    with _queue(finished=finished) as runs:
         runs[:] = [run for run in runs if run["id"] != entry["id"] or
                    (not run.get("native") and run["process"]["pid"] != os.getpid()
                     and _running(run["process"]))]
@@ -944,7 +949,7 @@ def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
 
 
 @contextlib.contextmanager
-def _queue(*, read_only: bool = False) -> Iterator[list[dict[str, Any]]]:
+def _queue(*, read_only: bool = False, finished: dict[str, Any] | None = None) -> Iterator[list[dict[str, Any]]]:
     """The machine's line of agent runs, to read and change while holding its lock."""
     from forge import codex
 
@@ -1013,9 +1018,21 @@ def _queue(*, read_only: bool = False) -> Iterator[list[dict[str, Any]]]:
             os.replace(path.with_suffix(".new"), path)
         remaining = {run["id"] for run in runs}
         live = {run["id"] for run in retained}
+        if finished and all(run["id"] != finished["id"] for run in before):
+            # Another command may already have removed the exited child or stopped it.
+            from forge import event_log
+
+            if finished.get("item") and not event_log.attempt_ended(Path(finished["checkout_root"]), finished["id"]):
+                _lane_event(finished, "test attempt end", run_id=finished["run_id"],
+                            at=finished.get("ended_at") or repo.now())
         for run in before:
             if run["id"] not in remaining:
-                _lane_event(run, "lane left", end_known=run["id"] in live)
+                ended = finished if finished and finished["id"] == run["id"] else None
+                known = bool(ended) or run["id"] in live
+                if known and run["kind"] == "test" and run.get("run_id"):
+                    _lane_event(run, "test attempt end", run_id=run["run_id"],
+                                at=(ended or {}).get("ended_at") or repo.now())
+                _lane_event(run, "lane left", end_known=known)
 
 
 def _identities(pids: set[int]) -> dict[int, dict[str, Any] | None]:
