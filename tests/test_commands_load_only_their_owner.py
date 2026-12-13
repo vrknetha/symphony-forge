@@ -23,10 +23,12 @@ HELP = {**HELP_GOLDEN,
                          "Save a started part and remove its branch and worktree\n\n"
                          "positional arguments:\n  KEY/TASK\n\n"
                          "options:\n  -h, --help  show this help message and exit\n",
-        "test": "usage: forge test [-h] [--pytest BASE] [--round BASE] [--full] [--change]\n\n"
+        # The handback option moves --change to the next line at 80 columns.
+        "test": "usage: forge test [-h] [--pytest BASE] [--round BASE] [--handback] [--full]\n"
+                "                  [--change]\n\n"
                 "Run tests in the machine test lane; --change selects related tests and checks\n\n"
                 "options:\n  -h, --help     show this help message and exit\n"
-                "  --pytest BASE\n  --round BASE\n  --full\n  --change\n",
+                "  --pytest BASE\n  --round BASE\n  --handback\n  --full\n  --change\n",
         "land": "usage: forge land [-h] [--note TEXT] [--tool FAMILY] [--all] [item ...]\n\n"
                 "Build, close, fix and merge a task or fix\n\n"
                 "positional arguments:\n  item           the task or fix to land; name several to land only those\n\n"
