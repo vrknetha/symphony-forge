@@ -20,6 +20,7 @@ from typing import Any
 from forge import (agychat, approval, board, board_facts, close, codex, contextsize, gaps, ideas, machine, migration_warnings,
                    intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
 from forge import recovery
+from forge.board_facts import queue_listing as _prs
 from forge.read_notes import read_loop as _read_loop
 from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
 from forge.task import rows as task_rows
@@ -179,7 +180,8 @@ def next_step(args: Any) -> int:
     github = facts["github"] or {}
     opened = github.get("open", [])
     facts["recovery"] = recovery.inventory(
-        top, opened, board_facts.same_repo_branches(board_facts.merged_prs(github)), history=history)
+        top, opened, board_facts.same_repo_branches(board_facts.merged_prs(github)), history=history,
+        checked_worktrees=not args.queue)
     if github:
         github["open"] = [pr for pr in opened if pr.get("isCrossRepository") is not True]
     facts["queue"] = workqueue.rows(top, history, facts["github"], facts["checks"],
@@ -296,9 +298,9 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     if github is None and history is not None:  # the board's one try failed: unknown, no live call per item
         merged_prs, opened = set(), []
     elif github is None:
-        merged_prs = board_facts.same_repo_branches(board_facts.queue_listing(
+        merged_prs = board_facts.same_repo_branches(_prs(
             top, "merged", "headRefName,isCrossRepository")) if trees else set()
-        opened = board_facts.queue_listing(top, "open", board_facts.QUEUE_OPEN)
+        opened = _prs(top, "open", board_facts.QUEUE_OPEN)
     else:
         merged_prs = board_facts.same_repo_branches(board_facts.merged_prs(github)) if trees else set()
         opened = [pr for pr in github["open"] if isinstance(pr.get("headRefName"), str)]
@@ -326,7 +328,10 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     promoted = {state["from_fix"] for _, state, _ in history["copies"] if state.get("from_fix")} if history else set()
     for key, (path, state, text) in sorted(stories.items()):
         entry = inventory.get(key)
-        if entry and (entry.action in ("cleanup", "wait") or entry.waiting_plan):
+        # Stopping a local read releases its session. A person can request the next read.
+        manual_read = (entry and entry.reason == recovery.PAUSED and path and not automatic
+                       and state.get("status") == "planning")
+        if entry and not manual_read and (entry.action in ("cleanup", "wait") or entry.waiting_plan):
             continue
         if state.get("status") == "done":
             promoted.update(part["from_fix"] for name in task.rows(task.sections(text))
@@ -694,7 +699,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
             item = f"{key}/{task['id']}"
             state = states[task["id"]]
             shown.add(item)
-            if (entry := inventory.get(item)) and entry.action in ("wait", "pickup"):
+            if (entry := inventory.get(item)) and (entry.action == "wait" or entry.reason):
                 lines += recovery.lines(top, entry, prs, refusals)
                 continue
             found = _item(item, item, state, top, trees.get(f"task/{key}-{task['id']}"), prs, refusals,
@@ -1100,7 +1105,7 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
             return [f"{label} was closed clean on another machine; close it here to check it again.",
                     f"Next: forge close {item}"]
     if status == "merged" and path:
-        if repo.merge_setting(top) == "agent" and receipt.get("review") == "clean":
+        if receipt.get("review") == "clean" and repo.merge_setting(top) == "agent":
             return [f"{label} is merged; Forge needs to finish tidying up.",
                     f"Next: forge merge {item}"]
         return [f"{label} is merged; clean up its worktree.",
