@@ -28,6 +28,11 @@
       "work": 1
     }
   ],
+  "land": {
+    "conflict": "d23e3cb73378cf6efebb5fd61d68cd86d4fc311b",
+    "rounds": 0,
+    "stop": null
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "59eba4b0c56ac5a8f248630a8154b24f55878afb4839820466f784b447e7b0b9",
@@ -41,7 +46,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/checks.py",
     "src/forge/close.py",
@@ -52,7 +57,7 @@
     "tests/test_close_reuses_review_after_ci_repair.py",
     "tests/test_land_checks.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-12T14:09:34.582367+00:00",
@@ -84,13 +89,18 @@
     {
       "at": "2026-12-12T19:55:21.525959+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-13T01:15:53.797230+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "15a86d4a-1b80-43e4-b797-a438c86fad6a",
-    "head": "44127f78d30f6ab26bde1980e17c96fa9a4a8c0d",
+    "close": "665533dd-6f81-40b3-8a67-c437288abc10",
+    "head": "8d9dcdc7d01078865ebd11555610f34ca4d76c42",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_tracking": true,
   "why": "Forge pushes branches and opens or updates pull requests even when local review finds a blocker, so GitHub Actions can spend 30 minutes testing code the builder already needs to change.",
