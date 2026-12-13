@@ -1,0 +1,25 @@
+{
+  "base": "ffee61a5c10acc1d6366c5682361c27bfcc0db12",
+  "branch": "fix/the-runner-holds-independent-builds-behi",
+  "done_when": "With a ready pull request waiting for CI, independent unbuilt tasks and fixes use free builder slots while ready work keeps merge priority, dependents start after their blockers merge without a manual wake, FORGE_BOX_GUEST prevents runner startup, and missing registry paths are removed while valid entries survive on macOS, Linux, and Windows.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/land.py",
+    "src/forge/machine.py",
+    "src/forge/runner.py",
+    "tests/test_onechat_registry.py",
+    "tests/test_runner_moves_approved_work_to_merge.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T17:20:22.451159+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The runner holds independent builds behind ready pull requests waiting for CI and can suppress temporarily blocked parts until an external wake. Remote build guests can start a runner, and the local repo registry keeps missing paths on disk."
+}
