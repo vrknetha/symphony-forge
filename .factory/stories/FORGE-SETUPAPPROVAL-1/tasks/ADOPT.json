@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-SETUPAPPROVAL-1-ADOPT",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T15:05:31.240819+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T18:00:10.507484+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "2501f64b726c5960402b5fbcd83f4ca442e30579",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
