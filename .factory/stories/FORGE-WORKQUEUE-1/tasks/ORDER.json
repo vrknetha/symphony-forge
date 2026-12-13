@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-WORKQUEUE-1-ORDER",
+  "chat": {
+    "approval": "0afd06a5da40ecd9032b8f7e2e0a2c9bfe728b0dafe76d93b55a55b521c48270",
+    "claude": null,
+    "conversation": "01a26f63-1ada-7601-8496-04bed4ba7637",
+    "head": null,
+    "start": "ef7184776f6be05629b2ffdacd7120404c7ffde8"
+  },
   "human_touches": 0,
   "round": 1,
   "status": "working",
