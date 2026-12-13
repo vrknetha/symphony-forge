@@ -1,11 +1,13 @@
 # Make Forge pull requests easier to read
 
-<n> parts · Risks: ... · New moving parts: ...
+1 part · Risks: none · New moving parts: none
 
 ## What changes for you
 
 - Every Forge-generated pull request leads with a plain-English Summary, What changed, and Verification.
 - Readers can expand one Forge run details section to see How it went, wait and resume timestamps, token counts, the Proof list, and Before coding.
+
+Design: none (only the wording and grouping in existing pull requests change)
 
 ## Why
 
@@ -19,49 +21,32 @@ Forge opens pull requests with Why and Done when, then publishes review and run 
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
 Risks: none
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. Capture the first GitHub create and later edits for a story part and a fix. Summary explains the outcome in everyday words. What changed describes actual edits against the branch base, excluding inherited work and Forge bookkeeping. Use relevant wording from the current builder report when available. Fall back to meaningful commit subjects and changed files if absent, stale or uninformative. Test a branch that differs from the plan and report. Keep identifiers, hashes and logs out of the summary. Check existing model call counts through refresh.
+   Verification names review and check outcomes separately. Exercise running, blocked, skipped and clean reviews, failed local tests, waiting or failed CI and a successful retry. Keep blockers and checks due after merge visible. A clean review, a builder claim or missing evidence cannot establish a pass. Replace stale results when the branch changes.
+2. Publish one closed `<details>` with `<summary>Forge run details</summary>`. Include How it went, recorded wait and resume times, token counts, Proof list, Before coding, functional evidence and any folded findings. Keep current Why and Done when below the lead, including amendments. Refresh an old opening and repeat close, history refresh and merge without duplicating sections or changing handwritten notes. Include missing proof or functional evidence so history replacement cannot consume the closing tag.
+   Compare board history and totals from equivalent old and new bodies. Preserve the Forge block markers and readable `forge:history` and `forge:time-record` comments when present. Respect missing-history recovery. Exercise the 65,536-byte limit with multibyte text and a merge trailer. Shorten prose without cutting tags, losing blockers or corrupting records.
+3. Use the shared publisher and file-based UTF-8 GitHub writes. Forge and clients at init, adoption or upgrade get the format on their next publication without setup or record conversion. Run the new-repo command cases on macOS, Linux and Windows. Run existing adoption and installed-release upgrade checks unchanged. Keep old-body coverage at the reader boundary.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| BODY | Publish a readable pull request | Drafts and updates explain actual changes and verified results. One expandable section keeps run evidence through merge. The board reads both formats in Forge and client repos. | 1, 2, 3 | `src/forge/close.py`, `src/forge/pr_block.py`, `src/forge/time_records.py`, `src/forge/worker.py`, `src/forge/native.py`, `src/forge/templates/brief.md`, `tests/test_close.py`, `tests/test_fix_forge_s_pull_requests_and_status_output.py`, `tests/test_close_refreshes_pull_request_contract.py`, `tests/test_review_block_reads_clean_or_lists_blockers.py`, `tests/test_runner_builds_a_started_fix.py`, `tests/test_pull_request_body_limit.py`, `tests/test_merge_history_preserves_notes.py`, `tests/test_pr_usage_summary.py` | Extend `test_close.py` and `test_fix_forge_s_pull_requests_and_status_output.py` for opening text, fallback and calls. Check reported changes in `test_runner_builds_a_started_fix.py`, amendments and retries in `test_close_refreshes_pull_request_contract.py`, findings in `test_review_block_reads_clean_or_lists_blockers.py`, refresh and legacy notes in `test_merge_history_preserves_notes.py`, board totals in `test_pr_usage_summary.py` and oversized writes in `test_pull_request_body_limit.py`. Run existing wait, board, adoption and upgrade checks. | FORGE-ITEMTIME-1/CI, FORGE-DB-BOUNDARIES-1/DELIVERY | Yes | |
 
 New moving parts: none
 
 ## Notes
+
+Ruling: Keep one publisher change - draft creation immediately republishes the same body. Both writes need the same review, size and history rules. Estimate six hand-edited production files and about 380 changed lines, including about 140 new test lines using existing command fixtures.
+
+Ruling: Wait for the edits to close.py and the shared builder brief - both paths have active owners. Correct the brief's reference to Before coding in the summary. No builder step changes. Leave check, review, merge, coordinator guide and upgrade test edits with their current owners.
+
+Ruling: Reuse the existing worker handoff - worker completion and native handback see final text before close. Retain only relevant change wording tied to the reviewed work in existing local state if needed. Keep private conversations out of pull requests. No new report requirement.
+
+Builder must prove that history-only edits preserve the fold. The history matcher can run to the end marker and the size limiter currently drops the history comment before shortening details. Keep formatting in pr_block.py to respect the module limit. Run both required rule checks each round.
