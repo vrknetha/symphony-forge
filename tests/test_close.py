@@ -393,6 +393,13 @@ def _red_check(env):
             "next": "forge work tidy-readme"}
 
 
+def _timed_out_check(env):
+    env.checks([run("tests", "timed_out"), run("forge-pr-check")])
+    return {"draft": True, "ci": "failed", "item": env.start_fix()[0],
+            "problem": "On the pull request, the tests ran out of time.",
+            "next": "rerun the tests job, or split the suite, then forge close tidy-readme"}
+
+
 def _failed_local_tests(env):
     env.use_local_tests()
     config = (env.repo.path / "forge.toml").read_text("utf-8")
@@ -593,7 +600,7 @@ def _task_row_missing(env):
 
 
 GATES = [_review_fails_twice, _review_incomplete_twice, _open_serious_finding, _red_check,
-         _failed_local_tests,
+         _timed_out_check, _failed_local_tests,
          _red_check_not_named, _skipped_named_check, _pending_check_not_named, _pending_check,
          _missing_required_check, _github_api_error,
          pytest.param(_unnamed_check_run, marks=pytest.mark.platform),
@@ -911,9 +918,9 @@ def test_27_title_and_summary(env, kind, title, summary):
     assert "waiting for the owner (ongoing)" in final
     calls_before_refresh = len(env.review_calls())
 
-    # Someone adds a line under Forge's block; the next round replaces only the block.
-    edited = final + "Checked by hand on the staging shop.\n"
-    env.open_pr(edited)
+    # GitHub's editor can return CRLF. Notes must stay on their own sides of the block.
+    edited = "Check with Ana before merging.\n\n" + final + "Checked by hand on the staging shop.\n"
+    env.open_pr(edited.replace("\n", "\r\n") if kind == "fix" else edited)
     env.commit(where, "app.py", "print('tidied')\n")
     assert env.close(item).returncode == 0
     # Before, only review changes updated the body. CI completion and the ongoing owner wait

@@ -22,7 +22,7 @@ def test_18_merge_refreshes_only_managed_history_and_keeps_handwritten_sections(
     generated = body(env.gh_calls("pr", "edit")[-1])
     before = "## How it went\n\nThe owner tested the basket with Ana.\n\n"
     after = "\n\n## How it went\n\nThe owner will check back next Tuesday.\n"
-    published = before + generated + after
+    published = (before + generated + after).replace("\n", "\r\n")
     last_edit = github_merge(env, f"fix/{item}", body=published)
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stderr
@@ -35,9 +35,9 @@ def test_18_merge_refreshes_only_managed_history_and_keeps_handwritten_sections(
     assert refreshed.count("<!-- forge:end -->") == 1
     assert refreshed.count("<summary>Forge run details</summary>") == 1
     assert refreshed.count("<details>") == refreshed.count("</details>") == 1
-    for marker in ("<!-- forge:history ", "<!-- forge:time-record "):
-        assert marker in refreshed
     managed = refreshed.split("<!-- forge:begin -->", 1)[1].split("<!-- forge:end -->", 1)[0]
+    for marker in ("## How it went", "<!-- forge:history ", "<!-- forge:time-record "):
+        assert managed.count(marker) == 1
     assert "Review: clean" in managed
     assert "Use clearer basket copy" in managed
     assert "CI passed, then passed" in managed
@@ -78,6 +78,8 @@ def test_19_merge_adds_history_to_an_already_ready_pre_upgrade_pull_request(env,
     managed += "\n<!-- forge:end -->"
     after = "\n\n## Owner notes\n\nCheck back next Tuesday.\n"
     published = before + managed + after
+    if legacy_details == "findings":
+        published = published.replace("\n", "\r\n")
     last_edit = github_merge(env, f"fix/{item}", body=published)
 
     merged = env.repo.forge("merge", item)
@@ -94,6 +96,7 @@ def test_19_merge_adds_history_to_an_already_ready_pre_upgrade_pull_request(env,
     assert generated.index("## How it went") < generated.index("</details>")
     if legacy_details == "findings":
         folded = generated.split("<details>", 1)[1].split("</details>", 1)[0]
+        assert "Earlier totals." in folded
         assert "Use a shorter label." in folded and "Functional check: Saved a basket." in folded
     elif legacy_details == "empty":
         assert "Proof list:\n- Done when: check: the basket keeps its rows" in generated
