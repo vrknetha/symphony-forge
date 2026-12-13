@@ -74,6 +74,7 @@ def test_1_two_ready_batch_members_merge_on_their_own_passing_checks(train, monk
     env = train
     machine_cores(env.repo, 2)  # One place makes the first merge precede the second.
     _settings(env, test_place="ci")
+    env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout="[]")
     heads = _ready(env, monkeypatch, ("aa", "bb"))
     started = len(env.gh_calls("api"))
 
