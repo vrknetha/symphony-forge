@@ -8,8 +8,61 @@
     "start": "0a54ad912ad4b34c77498970aa7f732645fb702a"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_fix_round() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 741,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Direct forge work and land summaries drop pre-review screen CI failures",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d07f008974075ade2da451623de370e5eecceafd71a8de972cd63e86f4ff6c97",
+    "changed": "a496f2916d9f2778e7873c75e85b2e33f6639c0ae42f1f5973f4023c5410002a",
+    "commit": "72816e16981fa3aac3d39ba872de66a0fb465337",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - closing a CI screen change whose required tests fail before the first review, then following close's suggested `forge work <item>` or hitting `forge land`'s stop/pending summary.\n\n`src/forge/close.py:400-408` now pushes the branch, opens a draft pull request, and waits for the `tests` check before the first model review, so `tests` can fail while `state.get(\"review\")` is still `None` and `checks.wait` refuses with `Next: forge work <item>` (`src/forge/checks.py:32`). However, `src/forge/worker.py:273` sets `repair=bool(getattr(args, \"land_rounds\", 0))` (which only `forge land` populates) and `src/forge/worker.py:741-742` skips `_failing(state[\"branch\"])` whenever `result` is falsy and `repair` is `False`. As a result, running `forge work <item>` directly after `forge close <item>` fails on red pre-review tests omits the failing check names and logs from the worker brief (and leaves `failed=False` at `src/forge/worker.py:274`). In the same way, `src/forge/land.py:497` (`_problems`) calls `worker._fix_round(state)` without `repair=True`, so `forge land` omits failing checks when stopping after an unreviewed fix round (`src/forge/land.py:427`) or showing a pending native round (`src/forge/land.py:304`). Read failing PR checks whenever the branch is already published on `origin` (as `close.branch_pr` checks at `src/forge/close.py:718`) rather than gating on `args.land_rounds`, and cover direct `forge work` / `_problems` recovery in `tests/test_ci_review_screens.py`.",
+        "file": "src/forge/worker.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 741,
+        "priority": "P1",
+        "title": "Direct forge work and land summaries drop pre-review screen CI failures",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nPre-merge git ancestry confirms `v1.2.59` (`da1e8e6dc8dc5d9c1f6a5df5f7107608d5108405`) is an ancestor of this branch and excludes `src/forge/review_screens.py` and `tests/test_ci_review_screens.py`. Final proof that the first release containing this change follows `v1.2.59` can only exist after merge.\nCheck: Verify the first Forge release containing this merged change has a version after v1.2.59 and record that order in the release proof.\nOwner: release coordinator",
+        "file": "src/forge/review_screens.py",
+        "follow_up": "Pending after merge",
+        "gain": 1,
+        "harm": 1,
+        "line": 1,
+        "priority": "P2",
+        "title": "After merge: This ships after v1.2.59.",
+        "work": 1
+      }
+    ],
+    "id": "3c9f1899-0a92-4d27-b8ff-e42f584669dd",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-13T17:18:03.764242+00:00",
@@ -19,6 +72,10 @@
       "at": "2026-12-13T17:18:45.972018+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T17:56:50.061287+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
