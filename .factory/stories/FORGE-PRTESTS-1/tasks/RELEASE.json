@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-PRTESTS-1-RELEASE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-12T23:20:07.166638+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T01:16:26.433714+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "6597c254542a9bf47dc37d70eb306db496b2746c",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
