@@ -142,7 +142,7 @@ jobs:
       - if: steps.parent-tests.outputs.parent-conclusion == 'failure'
         run: exit 1
 <npm-cache><node><test-install><browser-packages>      - run: <test>
-        if: steps.parent-tests.outputs.reuse != 'true'
+<test-env>        if: steps.parent-tests.outputs.reuse != 'true'
 <screens-upload>
   tests-passed:
     # Skipped jobs can satisfy a required check. Use its name only on events that run it.
@@ -843,18 +843,19 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             + regular_label + " || " + tests_label + " }}\n")
         if windows != regular_runner.startswith("windows-"):
             docs_test = windows_test if regular_runner.startswith("windows-") else plain_test
-            template = template.replace("      - run: <test>\n"
+            template = template.replace("      - run: <test>\n<test-env>"
                 "        if: steps.parent-tests.outputs.reuse != 'true'\n",
-                "      - run: " + json.dumps(docs_test) + "\n"
+                "      - run: " + json.dumps(docs_test) + "\n<test-env>"
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests == 'true'\n"
-                "      - run: <test>\n"
+                "      - run: <test>\n<test-env>"
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests != 'true'\n")
     selector = "steps.parent-tests" if "  docs-check:\n" not in template else "needs.docs-check"
     setup = "" if source else CI_SETUP_STEP
     test_setup = setup + "        if: steps.parent-tests.outputs.reuse != 'true'\n" if setup else ""
-    template = template.replace("      - run: <test>\n",
-        "      - run: <test>\n        env:\n"
-        "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n")
+    template = template.replace("<test-env>",
+        "        env:\n"
+        "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n"
+        "          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n")
     workflow = (template.replace("<screens-upload>", """\
       - name: Upload render screenshots
         if: success() && github.event_name == 'pull_request' && steps.parent-tests.outputs.reuse != 'true' && hashFiles('.forge/screens/*.png') != ''
@@ -1050,6 +1051,24 @@ def pr_check(args: argparse.Namespace) -> int:
         print(f"forge-pr-check passed for {branch}.")
         return 0
     repo.refuse(REFUSALS["not_reviewed"], branch=branch, problem=problem, item=item)
+
+
+def pull_request_test_base(top: Path, remote: str) -> str:
+    """Keep the event base unless this checkout already includes a newer default branch."""
+    event = os.environ.get("BASE_SHA", "")
+    if not event:
+        return remote
+    if not re.fullmatch(r"[0-9a-f]{40}", event):
+        reason = "the value must have 40 lowercase hexadecimal characters"
+    elif repo.run("git", "cat-file", "-t", event, cwd=top).stdout.strip() != "commit":
+        reason = "the commit is missing from this checkout"
+    elif not _on_branch(top, event, "HEAD"):
+        reason = "the commit is outside the history of HEAD"
+    else:
+        merged = _review_base(top, "HEAD", event)
+        return merged if _on_branch(top, event, merged) else event
+    print(f"Ignoring BASE_SHA because {reason}. Using the merge base with {remote}.", flush=True)
+    return remote
 
 
 def _review_base(top: Path, head: str, event_base: str) -> str:
