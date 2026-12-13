@@ -1,5 +1,12 @@
 {
   "branch": "task/FORGE-PRTESTS-1-RELEASE",
+  "chat": {
+    "approval": "f1b2c939a7fad1154725ccbf38a8b6e5b3099c0ef9fea4335a2cf1eb59e12ee3",
+    "claude": null,
+    "conversation": "01a26cf9-01ad-7c71-83bd-9af3cba80c06",
+    "head": null,
+    "start": "964e667adce3914bb1f300e916cb04cf636a0229"
+  },
   "human_touches": 0,
   "round": 1,
   "status": "working",
