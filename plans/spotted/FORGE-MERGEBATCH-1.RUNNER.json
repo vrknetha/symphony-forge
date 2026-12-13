@@ -43,6 +43,28 @@
       "item": "FORGE-MERGEBATCH-1/RUNNER",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_batch.py\tOwner-stopped batch partner permanently strands its healthy partner",
+      "kind": "edge",
+      "path": "src/forge/runner_batch.py",
+      "line": 139,
+      "text": "Owner-stopped batch partner permanently strands its healthy partner",
+      "from": "review",
+      "item": "FORGE-MERGEBATCH-1/RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_batch.py\tUnheld batch selection reads a stale origin/<default> without fetching",
+      "kind": "edge",
+      "path": "src/forge/runner_batch.py",
+      "line": 120,
+      "text": "Unheld batch selection reads a stale origin/<default> without fetching",
+      "from": "review",
+      "item": "FORGE-MERGEBATCH-1/RUNNER",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
