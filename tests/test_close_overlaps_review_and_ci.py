@@ -6,10 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from test_close import CLEAN, blocked, env, finding, run  # noqa: F401
+from test_close import CLEAN, blocked, body, env, finding, run  # noqa: F401  # pytest discovers env here
 from test_item_time_history import row
 
 STORY = "FIX-FORGE-CLOSE-REVIEWS-FIRST-AND-ONLY-THEN"
+
+
+def _history(published):
+    return json.loads(published.partition("<!-- forge:time-record ")[2].partition(" -->")[0])
 
 
 @pytest.mark.parametrize("review_clean", [True, False], ids=["clean", "blocked"])
@@ -43,9 +47,14 @@ Path({observed!r}).write_text(json.dumps({{"remote": remote,
         assert ("Ready:" in closed.stdout) == (review_clean and tests == "success")
         edits = env.gh_calls("pr", "edit")
         assert edits
-        body = Path(edits[-1][edits[-1].index("--body-file") + 1]).read_text()
-        assert ("Review: clean" in body) == review_clean
-        assert ("The review found serious problems." in body) == (not review_clean)
+        published = body(edits[-1])
+        assert ("Review: clean" in published) == review_clean
+        assert ("The review found serious problems." in published) == (not review_clean)
+        if not review_clean or tests != "success":
+            events = _history(published)["events"]
+            starts = {e["id"] for e in events if e["event"] == "run start" and e.get("phase") == "close"}
+            assert starts and starts <= {e["run_id"] for e in events
+                                         if e["event"] == "run end" and e["outcome"] == "failed"}
         pushed = env.repo.git("ls-remote", "origin", "task/SHOP-T1").split()[0]
         assert pushed == env.repo.git("rev-parse", "HEAD", cwd=where)
         if review_clean:
@@ -55,7 +64,7 @@ Path({observed!r}).write_text(json.dumps({{"remote": remote,
                                    for call in before_commit_reads)
                 assert len(env.gh_calls("api", path=path)) > reads_before
         # GitHub remembers the draft created by the first round; later rounds edit it.
-        env.open_pr(body, draft=closed.returncode != 0)
+        env.open_pr(published, draft=closed.returncode != 0)
 
     seen = json.loads((env.tmp / "observed.json").read_text())
     assert not seen["remote"], "Close published the branch before saving its review"
@@ -92,14 +101,17 @@ def test_3_close_counts_overlapping_review_and_ci_once_through_ready(env):
     clock, at = _clock(env)
     item, _ = env.start_fix(accounting_since=at(0))
     current = [
+        {**run("docs-check"), "id": 100, "started_at": at(11), "completed_at": at(12)},
+        {**run("test group 1 of 2"), "id": 101, "started_at": at(12), "completed_at": at(13)},
         {**run("tests"), "id": 102, "run_attempt": 2,
-         "started_at": at(11), "completed_at": at(13)},
-        {**run("forge-pr-check"), "id": 103, "started_at": at(12), "completed_at": at(15)},
+         "started_at": at(13), "completed_at": at(14)},
         {**run("lint"), "id": 104, "started_at": at(15), "completed_at": at(19)},
         {**run("tests"), "id": 105, "head_sha": "a" * 40,
          "started_at": at(0), "completed_at": at(19)},
     ]
-    env.checks(current)
+    # The generated review workflow reports a commit status after the tests finish.
+    env.checks(current, statuses=[{"context": "forge-pr-check", "state": "success",
+                                   "id": 103, "created_at": at(15)}])
     # The first attempt disappears after the observation at 10. Its nonterminal
     # completion field cannot extend it into the next attempt.
     prior_attempt = {**run("tests", None, "in_progress"), "id": 102, "run_attempt": 1,
@@ -107,7 +119,7 @@ def test_3_close_counts_overlapping_review_and_ci_once_through_ready(env):
     env.gh.respond("api", "--paginate", "--method", "GET", "--raw-field", "filter=all",
                    stdout=json.dumps(prior_attempt) + "\n")
 
-    # Review runs from 0 to 10. The live poll observes both terminal jobs at 20.
+    # Review runs from 0 to 10. The live poll observes the terminal results at 20.
     helper = Path(os.environ["AUTOREVIEW"])
     observer = f'Path({clock.as_posix()!r}).write_text({at(10)!r}, encoding="utf-8")\n'
     helper.write_text(helper.read_text("utf-8").replace(

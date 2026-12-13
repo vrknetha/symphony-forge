@@ -6,9 +6,9 @@ and elapsed time.
 """
 import pytest
 
-from test_close import GREEN, env, run  # noqa: F401
+from test_close import GREEN, body, env, run  # noqa: F401  # pytest discovers env here
 from test_ci_waits_for_busy_runners import _client
-from test_close_overlaps_review_and_ci import _clock
+from test_close_overlaps_review_and_ci import _clock, _history
 from test_item_time_history import records, row
 from test_land import ITEM, RUNS, _fix, _queue, _red_checks, _runs, land  # noqa: F401  # pytest discovers land here
 
@@ -23,13 +23,29 @@ def test_1_land_waits_for_running_checks_then_reports_missing_checks(
     monkeypatch.delenv("FORGE_CHECKS_WAIT", raising=False)
     _client(env, history, "ubuntu-latest")
     _fix(env, "working", worked=True)
-    running = [run("tests", None, "in_progress"), run("forge-pr-check")]
+    start, end = "2026-12-01T12:00:00Z", "2026-12-01T12:10:00Z"
+    docs = {**run("docs-check"), "id": 10, "started_at": start, "completed_at": start}
+    groups = [{**run(f"test group {i} of 7", None, "in_progress"), "id": i, "started_at": start}
+              for i in range(1, 7)]
+    running = [docs, *groups]
     # An unchanged running group must count even alongside a queued group.
-    mixed = running + [run("test group 2 of 2", None, "queued")]
-    _queue(env, RUNS, *_runs(*([running] * 5), mixed, GREEN))
+    mixed = running + [run("test group 7 of 7", None, "queued")]
+    finished = [{**run(job["name"]), "id": job["id"], "completed_at": end} for job in groups]
+    _queue(env, RUNS, *_runs(*([running] * 10), mixed, [docs, *finished, run("tests")]))
+    pending = {"context": "forge-pr-check", "state": "pending", "id": 11, "created_at": start}
+    passed = {**pending, "state": "success", "id": 12, "created_at": end}
+    _queue(env, ["api", "--paginate", "--jq", ".statuses[]"], *_runs(*([[pending]] * 11), [passed]))
     done = env.repo.forge("land", ITEM)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "clean review and green checks" in done.stdout
+
+    # Polling must leave room for the review and preserve both ends of each attempt.
+    published = body(env.gh_calls("pr", "edit")[-1])
+    events = _history(published)["events"]
+    assert any(e["event"] == "review result" for e in events)
+    checks = [e for e in events if e["event"] == "CI check observation"]
+    assert {e["check_id"] for e in checks} >= {1, 2, 3, 4, 5, 6, 10}
+    assert sum(e["started_at"] == start and e["completed_at"] == end for e in checks) == 7
 
     (env.repo.bin / "gh-queues.json").write_text("[]", encoding="utf-8")
     _queue(env, RUNS, *_runs([]))
