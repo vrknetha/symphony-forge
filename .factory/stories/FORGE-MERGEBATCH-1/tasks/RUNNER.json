@@ -8,8 +8,97 @@
     "start": "7b8876e37b34216644690e0b4279ed6b58959d62"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "select() in src/forge/runner_batch.py",
+      "file": "src/forge/runner_batch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 127,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Held batch reservations permanently strand members on conflict, drop/stop, or unclosed edits",
+      "work": 2
+    },
+    {
+      "area": "_land() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 244,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "forge land unconditionally intercepts reserved batch items, breaking land --all, --note/--tool, and unclosed fixes",
+      "work": 1
+    },
+    {
+      "area": "select() in src/forge/runner_batch.py",
+      "file": "src/forge/runner_batch.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 121,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Transient GitHub errors in runner_batch._head silently bypass batching or drop approved batches without retrying",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "03f65e8e018b43358ead599a76e0fffd0e20f3d78f2143281b4059b2be3eb64f",
+    "changed": "69a21810d8a14321ee4593cc6b13c480feeda4aff4e703cacb1ae39485bf1dca",
+    "commit": "1b6e36a249106bf841e3aa3ed160b7c6f8ed899f",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a failed batch's members become conflicting after an edit or default-branch move, one member is dropped or stopped, or one member is edited without manually running forge close.\nA held batch in runner.json is only cleared once every member is merged, so any non-merge exit, conflict, or unclosed update leaves all members permanently skipped by the runner.\n- Conflict deadlock (`src/forge/runner_batch.py:138-146`, `src/forge/runner.py:948-950`): when a moved target or updated head changes the held signature but `merge_batch.combine(top, target, list(members.values()))` returns `\"\"`, `select()` neither clears nor narrows the reservation and still returns every member in `reserved`, so `runner.py:949` skips all of them forever (blocking both individual merges and conflict repair).\n- Dropped, stopped, or closed partner (`src/forge/runner_batch.py:129-134`): `remaining` removes an item only when `task._merged(target, item, top)` is true. If one member is dropped (`forge fix drop`), stopped by the owner (`stops.stopped`), removed from its story plan, or has its PR closed/drafted, it never appears in `heads`, so line 133 skips the row while keeping its healthy partner in `reserved` indefinitely.\n- Edited member waiting for close (`src/forge/runner_batch.py:133`, `src/forge/runner.py:949`): when a developer updates one member (via `forge work`, a direct commit, or a mid-run push as in `test_11`), it leaves `merge_ready`/`heads` while staying in `reserved`, so `runner.py:949` never spawns close for it.\n- Batching disabled (`src/forge/runner_batch.py:115-116`): if `enabled(top, target)` becomes false while a batch is held, `select()` returns `(None, reserved)`, still keeping members blocked at `runner.py:949` instead of releasing them to the ordinary path.",
+        "file": "src/forge/runner_batch.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 127,
+        "priority": "P1",
+        "title": "Held batch reservations permanently strand members on conflict, drop/stop, or unclosed edits",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a developer runs forge land --all (or named forge land a b), passes --note/--tool, or runs forge land <item> after committing a fix to a held batch member.\n`land._land` short-circuits into `stops.retry_batch` for every non-runner invocation on a reserved item (`src/forge/land.py:244-246`, `src/forge/stops.py:188-197`), exiting 0 without running `_land_one`:\n- `land.py:244` omits `not queued` (unlike `stops.lift` on line 242), so children spawned by `forge land --all` or `forge land a b` (`FORGE_LAND_QUEUED=1`, no `FORGE_RUNNER`) print the retry notice and exit 0 without landing; `_queue` (`src/forge/land.py:1016-1022`) then misreports them as `\"its builder has the round, so its pull request is not merged yet.\"` and fails with exit code 1.\n- Running `forge land <item> --note ...` or `--tool ...`, or running `forge land <item>` after editing a member to fix a failed combined check, discards the flags and skips building/closing the branch while `runner.py:949` also skips closing reserved items, leaving the batch stuck.\n- `stops.retry_batch` (`src/forge/stops.py:192-196`) matches any batch row containing `item`, even when `row[\"target\"]` is already `\"\"` (an active check or retry) or when the partner is no longer eligible.",
+        "file": "src/forge/land.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 244,
+        "priority": "P1",
+        "title": "forge land unconditionally intercepts reserved batch items, breaking land --all, --note/--tool, and unclosed fixes",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - GitHub returns a transient 5xx or connection error while the runner queries PR/queue state during batch selection.\n`select()` catches `(repo.Refused, subprocess.CalledProcessError)` from `_head()` and silently continues (`src/forge/runner_batch.py:119-123`) assuming ordinary `land` owns connection recovery, which fails in both batch states:\n- For an approved or held batch, omitting the affected member from `heads` hits line 133 (`not all(item in heads for item in remaining)`), returning `(None, reserved)`. `src/forge/runner.py:935-936` deletes `batches[top]` (discarding a passing combined check), `runner.py:949` skips every `reserved` member so ordinary `land` never runs, and no repo/item retry is scheduled, so `runner.py:1055` exits idle with the approved batch unmerged.\n- For an unheld pair of ready pull requests, a transient `_head()` failure on one member leaves `heads` with a single item, causing `select()` to return `(None, set())`. `runner.py:948` then spawns individual `land` runs and merges the unaffected pull request directly without running a combined CI check.",
+        "file": "src/forge/runner_batch.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 121,
+        "priority": "P1",
+        "title": "Transient GitHub errors in runner_batch._head silently bypass batching or drop approved batches without retrying",
+        "work": 1
+      }
+    ],
+    "id": "e9525ae2-6744-4e16-b9d3-52a8739561e3",
+    "last_finding_number": 3,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-13T19:04:09.969638+00:00",
@@ -19,6 +108,10 @@
       "at": "2026-12-13T19:04:45.389182+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T19:48:26.710995+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
