@@ -449,6 +449,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     repo_attempts: dict[Path, int] = {}
     polling: dict[tuple[Path, str], dict[str, Any]] = {}
     seen_repos: set[Path] = set()
+    woken: set[Path] = set()
     pass_needed: set[Path] = set()
     worked_repos: set[Path] = set()
     merged_by_repo: dict[Path, list[str]] = {}
@@ -601,12 +602,14 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         for top in remembered:
             if top not in seen_repos:
                 seen_repos.add(top)
+                woken.add(top)
                 pass_needed.add(top)
 
         current_wake = _wake_mtime(wake_path)
         if current_wake != last_wake:
             last_wake = current_wake
             quiet.clear()
+            woken.update(remembered)
             pass_needed.update(remembered)
 
         # 1. Collect finished child runs.
@@ -780,7 +783,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     continue
                 try:
                     event_log.retain_local(top)
-                    due = stops.maintain(top, utc_now)
+                    wake = top in woken
+                    woken.discard(top)
+                    due = stops.maintain(top, utc_now, wake=wake)
                 except (repo.Refused, subprocess.CalledProcessError):
                     schedule_repo_retry(top, now, "Forge could not share a saved stop.")
                     continue
