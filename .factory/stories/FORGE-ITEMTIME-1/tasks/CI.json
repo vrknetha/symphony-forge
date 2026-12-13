@@ -75,8 +75,8 @@
     "last_finding_number": 4,
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-13T00:30:13.171186+00:00",
@@ -120,6 +120,11 @@
     {
       "at": "2026-12-13T10:35:18.165912+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-13T11:13:29.576695+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -132,12 +137,10 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "dcf9971c-1a08-4fa3-bdc4-a9923b87d80a",
-    "head": "26873f168ba961cc04e3f494959acc2569baec8c",
-    "keys": {
-      "the open P0 64-bit github check and status ids make every published pr time record unreadable in src/forge/checks.py": 1
-    },
-    "round": 2
+    "close": "d861de5a-d02e-4669-b8fb-c887180eb7b0",
+    "head": "d52555aba816e9cfdc408f09a6ba5d431e57fbe3",
+    "keys": {},
+    "round": 3
   },
   "touch_ids": [
     "1149aa8d08396e8bc874f895"
