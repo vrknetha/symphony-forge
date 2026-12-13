@@ -1118,6 +1118,11 @@
       "key": "FORGE-LEANINSTR-1",
       "title": "Give Forge agents leaner instructions",
       "order": 141
+    },
+    {
+      "key": "FORGE-PRTESTS-1",
+      "title": "Run only related tests on pull requests",
+      "order": 142
     }
   ],
   "epics": [
