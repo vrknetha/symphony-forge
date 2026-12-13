@@ -139,13 +139,16 @@ def test_2_six_idle_failed_fixes_fit_the_first_screen_and_me_shows_only_the_view
             })
             body = f"<!-- forge:begin -->\n<!-- forge:runner-stop {stop} -->\n<!-- forge:end -->"
         return {"number": 20 + n, "headRefName": f"fix/{slug}", "headRefOid": head, "state": "OPEN",
-                "title": title, "body": body, "isDraft": False,
+                "title": title, "body": body, "isDraft": False, "isCrossRepository": False,
                 "author": {"login": "ben" if n == 5 else "asha"},  # the last one is another person's
                 "url": f"https://github.com/acme/shop/pull/{20 + n}", "commits": checks(head, "FAILURE")}
 
     rows = [opened(n, slug, title) for n, (slug, title) in enumerate(zip(slugs, titles))]
+    # A fork can copy a branch name and its tip. Its question must not replace the real one.
+    fork = {**rows[-1], "number": 99, "isCrossRepository": True,
+            "body": rows[-1]["body"].replace(PENDING_QUESTION, "Who should approve the fork?")}
     gh.respond("api", "graphql", stdout=json.dumps({"data": {"repository": {"pullRequests": {"nodes": rows}}}}))
-    gh.respond("pr", "list", "--state", "open", stdout=json.dumps(rows))
+    gh.respond("pr", "list", "--state", "open", stdout=json.dumps([fork, *rows]))
     gh.respond("pr", "list", "--state", "merged", stdout="[]")
     gh.respond("api", "user", stdout="asha\n")
     week = (datetime.now(timezone.utc) + 7 * DAY).isoformat()
@@ -155,3 +158,5 @@ def test_2_six_idle_failed_fixes_fit_the_first_screen_and_me_shows_only_the_view
                                 titles[5], ACCEPTED_QUESTION, PENDING_QUESTION],
                                capture_output=True, text=True, encoding="utf-8", timeout=300)
         assert shown.returncode == 0, shown.stdout + shown.stderr
+        # The fixture returns whole rows, but GitHub sends only the requested fields.
+        assert gh.calls("pr", "list", "--state", "open", query="isCrossRepository")

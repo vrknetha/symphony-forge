@@ -245,6 +245,13 @@ passed: no
    Gain 4, Work 1, Harm 5
 """)
     if os.name != "nt":
+        # Another question has no notifier while the basket retries keep the runner awake.
+        made = land.repo.forge("story", "new", "ALSO", "Save a receipt")
+        assert made.returncode == 0, made.stderr
+        other = tmp_path / "repo-story-ALSO"
+        land.commit(other, "plans/ALSO.md", plan)
+        notes = (folder / "plans/ASK.read.md").read_text("utf-8")
+        land.commit(other, "plans/ALSO.read.md", notes.replace("basket", "receipt"))
         # Two nonzero exits, then a missing executable. Never fall through to the host desktop.
         name = "osascript" if sys.platform == "darwin" else "notify-send"
         attempts = tmp_path / "attempts"
@@ -256,6 +263,10 @@ attempts = Path({attempts.as_posix()!r})
 run = subprocess.run
 def desktop(args, *pos, **kw):
     if args[0] == {name!r} and not attempts.with_suffix(".restored").exists():
+        if "Saving deletes another receipt" in args[-1]:
+            with attempts.with_suffix(".missing").open("a") as log:
+                log.write(str(time.monotonic()) + "\\n")
+            raise FileNotFoundError(args[0])
         with attempts.open("a") as log:
             log.write(str(time.monotonic()) + "\\n")
         if len(attempts.read_text().splitlines()) > 2:
@@ -279,10 +290,14 @@ subprocess.run = desktop
     pending = "Desktop notice pending."
     report = land.repo.forge("next").stdout
     assert question in report and pending in report, report
-    board = land.repo.forge("board", "--json")
-    assert board.returncode == 0, board.stderr
-    assert any(question in entry.get("question", "") and entry["question_accepted"] is False
-               for entry in json.loads(board.stdout)["team"]["needs_you"])
+
+    def basket_questions():
+        board = land.repo.forge("board", "--json")
+        assert board.returncode == 0, board.stderr
+        return [entry["question_accepted"] for entry in json.loads(board.stdout)["team"]["needs_you"]
+                if question in entry.get("question", "")]
+
+    assert basket_questions() == [False]
     if os.name == "nt":
         return  # Windows has no acceptance receipt.
     first, second, missing = map(float, attempts.read_text().splitlines())
@@ -291,15 +306,16 @@ subprocess.run = desktop
     attempts.with_suffix(".restored").touch()
     _install_notifier(land)
     wake()
-    assert len(_notices(log)) == 3 and question in " ".join(_notices(log)[2])
+    assert sum(question in " ".join(args) for args in _notices(log)) == 3
+    assert basket_questions() == [True]
     assert pending not in land.repo.forge("next").stdout
     answered = land.repo.forge("read", "ASK", "--resolve", "accept", "--reason",
                                "Keep a separate copy", cwd=folder)
     assert answered.returncode == 0, answered.stderr
+    assert basket_questions() == []  # Refresh before the next runner pass.
     with (tmp_path / "clock/sitecustomize.py").open("a", encoding="utf-8") as startup:
         startup.write("\nwall = time.time\ntime.time = lambda: wall() + 86400 + float(offset.read_text())\n")
     wake()
     assert sum(question in " ".join(args) for args in _notices(log)) == 3
-    board = land.repo.forge("board", "--json")
-    assert board.returncode == 0, board.stderr
-    assert all(question not in entry.get("question", "") for entry in json.loads(board.stdout)["team"]["needs_you"])
+    assert basket_questions() == []
+    assert len(attempts.with_suffix(".missing").read_text().splitlines()) == 1
