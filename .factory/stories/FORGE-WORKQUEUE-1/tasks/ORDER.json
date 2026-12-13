@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-WORKQUEUE-1-ORDER",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T11:37:28.282094+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
