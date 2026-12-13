@@ -1,0 +1,23 @@
+{
+  "base": "623a51c207050ccad123eedfa4cf0ef6f2f6f39e",
+  "branch": "fix/build-only-land-reports-progress-even-wh",
+  "done_when": "A build-only run surfaces a recorded worker question immediately and stops after an empty round without starting another worker.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/land.py",
+    "tests/test_runner_answers_builder_questions.py",
+    "tests/test_runner_builds_a_started_fix.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T18:19:34.225991+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Build-only land reports progress even when the worker leaves a question or finishes an empty round, so questions can be delayed and the runner can start the same build repeatedly."
+}
