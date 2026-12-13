@@ -8,8 +8,73 @@
     "start": "9cae4de6fb65f10be78a4ee2fb0c9012ff54adde"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "check() in src/forge/merge_batch.py",
+      "file": "src/forge/merge_batch.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 70,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: RUNNER integrates batch selection and merge blocking for Done-when 2",
+      "work": 1
+    },
+    {
+      "area": "test_2_only_a_complete_combined_run_passes() in tests/test_merge_batch.py",
+      "file": "tests/test_merge_batch.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 102,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: RUNNER wires macOS, Linux, and Windows CI execution for Done-when 4",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6c2486867d20ac36a7d167357431b538d32d189d91e303ca38cad7f47b92150f",
+    "changed": "fc04a947ad7242885a638ed73e9c9c163614592e12c2e6d739fbf9cb6e51076e",
+    "commit": "3ad706e9f9c4ff19a2351c75ea952ee6c12c3478",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThis branch delivers the combined commit builder, temporary branch lifecycle, and generated full-suite workflow verification (`src/forge/merge_batch.py:70-90`, `src/forge/prcheck.py:106-171`, `src/forge/fullrun.py:167-174`). Grouping compatible ready pull requests in the runner, holding failed sets in `runner.json`, and blocking direct merges or queue admissions on failure are assigned to the follow-up `RUNNER` task in `plans/FORGE-MERGEBATCH-1.md:56`.",
+        "file": "src/forge/merge_batch.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 70,
+        "priority": "P2",
+        "title": "Later: RUNNER integrates batch selection and merge blocking for Done-when 2",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThis branch updates Forge's own `.github/workflows/forge.yml` and verifies fresh setup, sync, adoption, and upgrade delivery (`tests/test_testplace_workflow.py:75,124,361`, `tests/test_live_adopt.py:112`, `tests/test_upgrade_to_installed_release.py:333`). Adding the changed modules and explicit batch and catch-up selectors to `.github/workflows/forge-next.yml` for macOS, Linux, and Windows execution is assigned to the `RUNNER` task in `plans/FORGE-MERGEBATCH-1.md:47,56`.",
+        "file": "tests/test_merge_batch.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 102,
+        "priority": "P2",
+        "title": "Later: RUNNER wires macOS, Linux, and Windows CI execution for Done-when 4",
+        "work": 1
+      }
+    ],
+    "id": "efd51522-032b-4c6e-b4b0-4582ca4c78a2",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T12:11:07.767061+00:00",
@@ -19,6 +84,10 @@
       "at": "2026-12-13T12:27:43.094125+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T12:57:41.759354+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
