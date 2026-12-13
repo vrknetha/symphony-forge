@@ -37,6 +37,8 @@ Use `forge next --offline` for local runner status and saved owner stops.
 Use plain `forge next` for current GitHub status.
 `forge next --watch` goes live in a repo terminal. Exit with `q` or `Ctrl+C`.
 `forge next --queue` or Now > Queue lists approved parts, started fixes and next steps.
+`forge next --move ITEM --before OTHER` or `forge next --move ITEM --after OTHER`
+changes priority across linked worktrees. Holds, dependencies and checks still apply.
 Forge checks local and published branches, checkouts, pull requests and saved starts.
 Early plans wait for checkout. Approved parts appear without one.
 Keep folders in place while checking cleanup records.
