@@ -126,10 +126,9 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: git remote set-head origin --auto
       - if: github.event_name == 'push'
-        shell: bash
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: git remote set-head origin "$DEFAULT_BRANCH"
+        run: git remote set-head origin "<default-branch-env>"
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -942,6 +941,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<shared-groups>", str(shared_groups))
                 .replace("<shared-group-list>", str(list(range(1, shared_groups + 1))))
                 .replace("<test-runner>", json.dumps(test_runner))
+                .replace("<default-branch-env>", "$env:DEFAULT_BRANCH" if windows else "$DEFAULT_BRANCH")
                 .replace("<runner>", json.dumps(regular_runner)))
     if not source:
         header, _, body = workflow.partition("\n")

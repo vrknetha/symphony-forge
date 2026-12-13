@@ -81,7 +81,6 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: git remote set-head origin --auto
       - if: github.event_name == 'push'
-        shell: bash
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: git remote set-head origin "$DEFAULT_BRANCH"

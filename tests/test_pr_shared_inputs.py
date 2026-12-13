@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from test_setup import _fresh_client
-from test_ci_limits_pull_requests_to_linux import expression
+from workflow_expression import expression
 from test_testplace_workflow import _jobs, _test_command
 
 STORY = "FORGE-PRTEST-1"

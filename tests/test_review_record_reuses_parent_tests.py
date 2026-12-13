@@ -7,7 +7,7 @@ import pytest
 
 from test_close import env  # noqa: F401
 from test_setup import _fresh_client
-from test_ci_limits_pull_requests_to_linux import expression
+from workflow_expression import expression
 
 STORY = "FIX-FORGE-CLOSE-REVIEWS-FIRST-AND-ONLY-THEN"
 

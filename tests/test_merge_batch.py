@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 from conftest import ROOT, _install
-from test_ci_limits_pull_requests_to_linux import expression
+from workflow_expression import expression
 
 STORY = "FORGE-MERGEBATCH-1/CI"
 
@@ -56,7 +56,10 @@ def _github():
         step.get("id") == "parent-tests" or step.get("uses", "").startswith("actions/checkout@")
         or step.get("run", "").startswith(("forge test ", "git remote set-head"))) and active(step)]
     checkout_step = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
-    assert evaluate(checkout_step["with"]["ref"]) == commit
+    ref = evaluate(checkout_step["with"]["ref"])
+    assert ref == commit
+    # Checking out the event SHA, as Actions does, leaves HEAD detached.
+    subprocess.run(["git", "checkout", "-q", "--detach", ref], cwd=checkout, check=True)
     assert not any(s.get("id") == "parent-tests" for s in steps)
     [command] = [s["run"] for s in steps if "forge test " in s.get("run", "")]
     assert command == "forge test --full"
@@ -118,7 +121,7 @@ sys.exit(int(os.environ['CASE'] == 'fail' and group == '2'))
     assert synced.returncode == 0, synced.stdout + synced.stderr
     repo.git("add", "-A")
     target = repo.git("commit-tree", repo.git("write-tree"), "-p", "HEAD", "-m", "CI setup")
-    repo.git("push", "origin", f"{target}:forge-batch/other")
+    repo.git("push", "origin", f"{target}:refs/heads/forge-batch/other")
     repo.git("update-ref", "refs/heads/main", target, cwd=repo.git("remote", "get-url", "origin"))
     repo.git("fetch", "origin")
     heads = []
