@@ -612,7 +612,7 @@ Existing code needs no conversion.
 
 In an app with a database, follow the database skill (.codex/skills/database/SKILL.md) for each
 table, column, index, constraint, migration or extension that you add. Existing tables stay as
-they are. A review holds new schema that breaks the skill.
+they are. A review holds new schema that breaks the skill. See the skill for close checks and waivers.
 Every migration must work with the previous release: expand, then contract. Add a new table or
 column before code uses it. Keep the old table or column for two releases, and remove it only
 when no live release uses it. Close checks only migrations added by the change and skips the
@@ -622,7 +622,7 @@ table or column, or changes a column's type, add a `-- Contract: ...` comment to
 column; close allows the migration when the line is present, and review reads the explanation.
 <!-- end -->
 <!-- if database-reference -->
-For database work, follow the database skill (.codex/skills/database/SKILL.md).
+See .codex/skills/database/SKILL.md for close checks and waivers.
 <!-- end -->
 
 <!-- if browser -->
