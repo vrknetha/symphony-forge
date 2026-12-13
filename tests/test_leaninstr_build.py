@@ -5,7 +5,7 @@ import pytest
 
 from conftest import ROOT
 from test_antigravity_build import install_agy
-from test_close import env  # noqa: F401 -- shared command fixture
+from test_close import blocked, env, finding  # noqa: F401 -- shared command fixture
 from test_leaninstr_rules import _check_investigation
 from test_short_brief import _mechanical, rendered_brief  # noqa: F401 -- shared command fixture
 from test_worker import calls, install_claude
@@ -63,7 +63,12 @@ def test_7_the_builder_gets_one_ask_or_decide_rule(rendered_brief, repo):
 def test_8_builders_supply_evidence_and_get_no_three_check_limit(env):
     _configure(env, 'repo = "client"\nstage = "prototype"\n')
     item, _ = env.start_fix(allow_large="Prototype before sign-off")
+    # Block close before the first worker session so it gets the full fix-round guidance.
+    env.reviews(blocked(finding("P0", "Demo loses saved data")))
+    closed = env.close(item)
+    assert closed.returncode == 1, closed.stdout + closed.stderr
     brief = _work(env, item)
+    assert "## Fix round" in brief and "P0 Demo loses saved data" in brief
     assert "Prototype proof" in brief and "Light reviews check only" not in brief
     assert "Never dismiss a finding yourself" in brief and "file:line evidence" in brief
     assert "Only the human dismisses" not in brief
