@@ -274,8 +274,12 @@ def _maintain(top: Path, folder: Path, only: str | None = None, *, share_history
 
 def retain_local(top: Path, *, share_history: bool = False) -> None:
     """Run before a command reads shared history, including in an idle checkout."""
+    from forge import runner_log
+
     folder = repo._common_path(top) / "forge"
     if folder.is_dir():
+        with suppress(OSError):
+            runner_log.retain(folder)
         with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
             _maintain(top, folder, share_history=share_history)
 
