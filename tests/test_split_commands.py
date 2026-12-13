@@ -24,6 +24,7 @@ SOURCE = Path(__file__).resolve().parents[1] / "src" / "forge"
 # Root help used to show one list, including internal routes. The public
 # sections replace that list, and direct help remains in this same matrix.
 # Ask now describes same-family continuation and read-only turns.
+# Next now explains how to move items as well as how to list the queue.
 HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
                    '\n'
                    'Forge takes a story from approval to a merged pull request.\n'
@@ -222,16 +223,20 @@ HELP_GOLDEN = {'': 'usage: forge [-h] [--version] command ...\n'
             '\n'
             'options:\n'
             '  -h, --help  show this help message and exit\n',
- 'next': 'usage: forge next [-h] [--wait] [--offline] [--queue] [--watch]\n'
+ 'next': 'usage: forge next [-h] [--wait] [--offline] [--move ITEM] [--before OTHER]\n'
+         '                  [--after OTHER] [--queue] [--watch]\n'
          '\n'
          'Say where things stand and give the exact next command\n'
          '\n'
          'options:\n'
-         '  -h, --help  show this help message and exit\n'
-         '  --wait      Wait for new stops, merges, and failures\n'
-         '  --offline   Show local runner status and saved owner stops\n'
-         '  --queue     Show all items in the work queue\n'
-         '  --watch     Show live runner progress in a terminal\n',
+         '  -h, --help      show this help message and exit\n'
+         '  --wait          Wait for new stops, merges, and failures\n'
+         '  --offline       Show local runner status and saved owner stops\n'
+         '  --move ITEM     Move an item in the work queue\n'
+         '  --before OTHER  Put the item before this key\n'
+         '  --after OTHER   Put the item after this key\n'
+         '  --queue         Show all items in the work queue\n'
+         '  --watch         Show live runner progress in a terminal\n',
  'board': 'usage: forge board [-h] [--json] [--out PATH]\n'
           '\n'
           'Open the live board page on this computer\n'
