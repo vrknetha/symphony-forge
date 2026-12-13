@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, board, close, codex, doctor, land, land_outcome, machine, merge, nextstep, repo, stops, story, task
+from forge import __version__, board, close, codex, doctor, event_log, land, land_outcome, machine, merge, nextstep, repo, runner_log, stops, story, task
 from forge import ideas, plan_scope
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "CI")
@@ -319,8 +319,9 @@ def _lock_free(top: Path, item: str, kind: str = "land") -> bool:
 
 def _log_append(top: Path, text: str) -> None:
     try:
-        with (repo.forge_dir(top) / "runner.log").open("a", encoding="utf-8") as out:
-            out.write(text)
+        folder = repo.forge_dir(top)
+        runner_log.append(folder, text)
+        runner_log.retain(folder)
     except OSError:
         pass
 
@@ -763,6 +764,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         raise
                     continue
                 try:
+                    event_log.retain_local(top)
                     due = stops.maintain(top, utc_now)
                 except (repo.Refused, subprocess.CalledProcessError):
                     schedule_repo_retry(top, now, "Forge could not share a saved stop.")
