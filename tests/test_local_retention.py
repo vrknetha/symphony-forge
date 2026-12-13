@@ -7,10 +7,22 @@ import sys
 import pytest
 
 from test_codex_worker import NOW, _codex_repo, _lines, _sent
+from test_close import env  # noqa: F401  # Fixture for land.
+from test_land import land  # noqa: F401  # Isolated runner repository.
+from test_lanes_agents import make_work
+from test_runner_recovers_by_itself import _runner, _runner_exited, _wait_for, runner_cleanup  # noqa: F401  # Stop children.
 
 pytestmark = pytest.mark.platform
 STORY = "FORGE-LOCAL-RETENTION-1"
 MIB = 1024 * 1024
+
+
+def _fill_runner(folder, index):
+    path = folder / "runner.log"
+    with path.open("ab") as log:
+        log.write(b"discard\n" + b"x" * (4 * MIB) + b"\n")
+        log.write(f"recent {index}\nlatest {index}\npartial".encode())
+    return path
 
 
 def test_1_next_rotates_event_and_thread_history_twice_and_keeps_board_and_resume(
@@ -80,8 +92,11 @@ def test_1_next_rotates_event_and_thread_history_twice_and_keeps_board_and_resum
             with path.open("a", encoding="utf-8") as out:
                 for n in range(65):
                     out.write(json.dumps({**record, "turn": f"{index}-{n}", "text": "x" * 65536}) + "\n")
+        runner = _fill_runner(folder, index)
         result = repo.forge("next", "--offline", cwd=checkout)
         assert result.returncode == 0, result.stdout + result.stderr
+        assert runner.read_bytes() == f"recent {index}\nlatest {index}\n".encode()
+        assert not list(folder.glob("runner.log.*"))
         assert not old_output.exists()
         assert all(path.exists() for path in keep)
         assert history.stat().st_size <= 16 * MIB
@@ -120,3 +135,37 @@ def test_1_next_rotates_event_and_thread_history_twice_and_keeps_board_and_resum
     assert [row["outcome"] for row in ends if row.get("run_id") == "live"] == ["completed"]
     assert not list(folder.glob("events.jsonl.*"))
     assert all(not list(path.parent.glob(f"{path.stem}.log.*")) for path, _ in thread_logs)
+
+
+def test_2_running_runner_limits_all_histories_without_another_command(land, tmp_path, monkeypatch):
+    item, name = make_work(land.repo, "Hold pass")
+    (tmp_path / name / "unfinished.txt").write_text("work in progress", encoding="utf-8")
+    folder = land.repo.path / ".git/forge"
+    gate = tmp_path / "hold"
+    _runner(land, tmp_path, monkeypatch, f"""
+if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
+    gate = _p.Path({gate.as_posix()!r})
+    gate.touch()
+    deadline = _t.monotonic() + 90
+    while gate.exists() and _t.monotonic() < deadline:
+        _t.sleep(0.05)
+""")
+    _wait_for(gate.exists)
+    thread = folder / "threads/read/OLD.log"
+    thread.parent.mkdir(parents=True, exist_ok=True)
+    events = folder / "events.jsonl"
+    try:
+        for index in range(2):
+            for path, limit in ((thread, 4), (events, 16)):
+                with path.open("ab") as out:
+                    out.write(b'{"event":"note","text":"' + b"x" * (limit * MIB) + b'"}\n')
+                    out.write(json.dumps({"event": "note", "id": f"latest-{index}"}).encode() + b"\n")
+            runner = _fill_runner(folder, index)
+            _wait_for(lambda: runner.stat().st_size <= 4 * MIB and thread.stat().st_size <= 4 * MIB
+                      and events.stat().st_size <= 16 * MIB)
+            assert f"latest {index}" in runner.read_text("utf-8")
+            for path in (thread, events):
+                assert any(row.get("id") == f"latest-{index}" for row in _lines(path))
+    finally:
+        gate.unlink(missing_ok=True)
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=60)

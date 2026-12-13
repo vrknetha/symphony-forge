@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -15,11 +16,12 @@ from test_runner_moves_approved_work_to_merge import (
     _install_multi_gh, _runner_exited, _runner_log, _wait_for, runner_cleanup,  # noqa: F401
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
-from test_runner_wait_for_stop import _owner_stop
+from test_runner_wait_for_stop import _owner_stop, _waiting
 from test_worker_runs_wait_for_machine_load import BUSY, stub_load
 
 STORY = "FORGE-RUNNER-3"
 pytestmark = pytest.mark.platform
+MIB = 1024 * 1024
 
 
 def _runner(land, tmp_path, monkeypatch, code, *, clock=False, new_pr=False, install_gh=True):
@@ -123,6 +125,11 @@ def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(request, tmp_path,
     saved_path = _legacy_park(land, item, tmp_path / name,
                               "This fix pins Forge v1.2.1, but the default branch pins Forge v1.2.2.")
     _owner_stop(land.repo, manual)
+    log = saved_path.with_suffix(".log")
+    with log.open("ab") as out:
+        out.write(b"x" * (5 * MIB) + b"\n")
+    assert land.repo.forge("next", "--offline").returncode == 0
+    assert log.stat().st_size <= 4 * MIB
     land.commit(land.repo.path, "default-update.txt", "An incoming change", "Update the default branch")
     base = land.repo.git("rev-parse", "HEAD")
     land.repo.git("push", "origin", "main")
@@ -236,6 +243,57 @@ def test_15_runner_saves_stops_without_changing_the_branch_or_index(land, tmp_pa
         assert land.repo.git("ls-remote", "origin", f"refs/heads/fix/{item}").split()[0] == head
     else:
         assert not pr_path.exists()
+
+
+def test_16_oversized_runner_log_keeps_the_latest_stop_and_bounded_memory(land, tmp_path):
+    # Local retention, done when 2. Measure each real command in a fresh interpreter.
+    repo = land.repo
+    item, name = make_work(repo, "Bounded stop")
+    manual, _ = make_work(repo, "Manual stop")
+    state = _legacy_park(land, item, tmp_path / name, "Old reason.")
+    signature = json.loads(state.read_text("utf-8"))["told"][item]
+    _owner_stop(repo, manual)
+    log = state.with_suffix(".log")
+    log.unlink()
+    missing = repo.forge("next", "--offline")
+    assert f"{item} needs you.\nNext: forge next" in missing.stdout
+    assert f"You stopped this item.\nNext: forge land {manual}" in missing.stdout
+
+    selected = f"Resolve the conflict.\nNext: forge land {item}"
+    prefix = f"[stop {item} {signature}] "
+    measured = """
+import atexit, runpy, sys, tracemalloc
+sys.argv = sys.argv[1:]
+tracemalloc.start()
+atexit.register(lambda: print("FORGE_PEAK=", tracemalloc.get_traced_memory()[1]))
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+    def peak_for(mib):
+        with log.open("w", encoding="utf-8") as out:
+            out.write(prefix + '"Old reason."\n')
+            out.write(prefix + json.dumps(selected) + "\n")
+            out.write(f'[stop {item}-other {signature}] "Wrong item."\n')
+            out.write(f'[stop {item} changed] "Wrong signature."\n')
+            out.write(prefix + '42\n')
+            for _ in range(mib):
+                out.write("x" * MIB)
+            out.write("\n" + prefix + '"broken')
+        result = subprocess.run(
+            [sys.executable, "-c", measured, str(repo.bin / "forge"), "next", "--offline"],
+            cwd=repo.path, capture_output=True, text=True, encoding="utf-8", timeout=120,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert selected in result.stdout, result.stdout
+        return int(result.stdout.split("FORGE_PEAK=")[-1])
+
+    small, large = peak_for(8), peak_for(48)
+    assert large - small <= 4 * MIB, (small, large)
+    assert log.stat().st_size <= 4 * MIB
+    notice = repo.forge("next", "--wait", timeout=20)
+    assert selected in notice.stdout, notice.stdout + notice.stderr
+    with _waiting(repo, tmp_path):
+        pass
 
 
 @pytest.mark.parametrize("expires", [False, True], ids=["published", "expired"])
