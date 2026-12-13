@@ -119,7 +119,7 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     """Use the item checkout for a named land run, or the current source project for its pin."""
     from forge import runner_batch
 
-    if os.environ.get(runner_batch.PIN):
+    if os.environ.get(runner_batch.PIN) or stops.in_batch(top, item):
         return None  # The runner's release owns the final shared check.
     if repo.ITEM.fullmatch(item):
         branches = (f"task/{item.replace('/', '-')}",) if "/" in item else (f"fix/{item}", f"forge/{item}")
@@ -241,9 +241,6 @@ def _land(args: argparse.Namespace) -> int:
                     repo.refuse(close.REFUSALS["not_started"], item=item)
             if not queued and not os.environ.get("FORGE_RUNNER"):
                 stops.lift(main_root, item)
-            if not os.environ.get("FORGE_RUNNER") and stops.retry_batch(main_root, item):
-                say("The runner will check these pull requests together again.")
-                return 0
             if not tool:
                 top = close._worktree(item)
             with stops.track_refusal(main_root, item, top):
@@ -424,8 +421,13 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     repo.refuse(merge.REFUSALS["red_default"], run=nightly)
                 say(f"{item} is ready; a human merges its pull request: {url}")
                 return land_outcome.publish(item, "wait", "human", url)
-            say(f"Merging {item}.")
             from forge import runner_batch
+            if not merged and not os.environ.get(runner_batch.PIN) and stops.in_batch(top, item):
+                if not queued and not os.environ.get("FORGE_RUNNER") and stops.retry_batch(top, item, ready_items(top, "")):
+                    say("The runner will check these pull requests together again.")
+                say(f"{item} waits for the shared check.")
+                return land_outcome.publish(item, "wait", "progress", "batch")
+            say(f"Merging {item}.")
             try:
                 code = merge.merge(step)
                 if report and (merged or _merged(repo.root(), branch)):
@@ -947,6 +949,10 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
             if hold and parent in queued:
                 if parent not in finished:
                     continue
+                if main_waits.get(parent) == "the shared check":
+                    main_waits[item] = main_waits[parent]
+                    finished.add(item)
+                    continue
                 if parent in needs or parent in pending_evidence:
                     results = needs if parent in needs else pending_evidence
                     results[item] = (age, *results[parent][1:])
@@ -1001,8 +1007,10 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
             wait_prefix = f"{item} waits for "
             fix = next((line.removeprefix(wait_prefix).partition(":")[0] for line in lines
                         if line.startswith(wait_prefix)), None)
-            if child.returncode == 0 and fix:
-                main_waits[item] = fix
+            if child.returncode == 0 and f"{item} waits for the shared check." in lines:
+                main_waits[item] = "the shared check"
+            elif child.returncode == 0 and fix:
+                main_waits[item] = f"the fix {fix}"
             elif child.returncode == 0 and (queued_url := next((line.removeprefix(
                     f"{item} is queued on GitHub: ") for line in lines
                     if line.startswith(f"{item} is queued on GitHub: ")), None)) is not None:
@@ -1037,8 +1045,8 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         + (f" · Waiting ({len(main_waits) + len(pending_evidence)}): "
            + ", ".join([*main_waits, *pending_evidence]) if main_waits or pending_evidence else "")
         + (f" · Left out ({len(left_out)}): {', '.join(sorted(left_out))}" if left_out else ""))
-    for item, fix in main_waits.items():
-        say(f"- {item}: it waits for the fix {fix}.")
+    for item, reason in main_waits.items():
+        say(f"- {item}: it waits for {reason}.")
     for item in stopped:
         say(f"- {item}: {needs[item][1]}\n  Next: {needs[item][2]}")
     for item, (_, reason, command) in pending_evidence.items():

@@ -930,7 +930,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                               and (stops.recovery(top, item).get("retry_at") or 0) <= utc_now
                               and not any(run.get("process") and codex._alive(run["process"]) is not False
                                           for run in board.active_runs(local[item][1], item))]
-                batch, reserved = runner_batch.select(top, default, local, candidates, batches.get(top), held_batches)
+                try:
+                    batch, waiting = runner_batch.select(top, default, local, candidates, batches.get(top), held_batches)
+                except (repo.Refused, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+                    # Keep any passing result and retry the entire selection before individual land.
+                    _log_append(top, f"[runner] Could not check pull requests: {exc}\n")
+                    schedule_repo_retry(top, now, "Forge could not check pull requests on GitHub.")
+                    continue
                 approved = ""
                 if batch is None:
                     batches.pop(top, None)
@@ -942,11 +948,11 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     running[top, first] = (*_spawn(top, first, mode="batch", pin=payload), "batch")
                 elif not batch.checking and not batch.landing:
                     approved = next(iter(batch.members))
-                merge_ready.difference_update(reserved)
+                merge_ready.difference_update(waiting)
                 if batch:
                     merge_ready = set(batch.members)
                 for item in sorted(ordered, key=lambda name: name not in merge_ready):
-                    if item in reserved and item != approved:
+                    if item in waiting and item != approved:
                         continue
                     key = (top, item)
                     disk_key = key
@@ -1023,7 +1029,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         batch.landing = item
                         pin = json.dumps([batch.target, {name: [local[name][0], head]
                                                         for name, head in batch.members.items()}])
-                    proc, out_path = _spawn(top, item, tree=tree, build_only=build_only, pin=pin)
+                    proc, out_path = _spawn(top, item, tree=None if item in reserved else tree,
+                                            build_only=build_only, pin=pin)
                     running[key] = (proc, out_path, branch)
                     if was_merged:
                         already_merged.add(key)

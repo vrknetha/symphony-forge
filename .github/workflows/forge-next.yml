@@ -97,6 +97,9 @@ jobs:
           uv run --frozen --python 3.11 pytest -q
           tests/test_runner_moves_approved_work_to_merge.py::test_10_failed_shared_check_holds_the_batch_until_its_signature_changes
           tests/test_runner_moves_approved_work_to_merge.py::test_11_retry_rejects_a_head_changed_during_the_shared_run
+          tests/test_runner_moves_approved_work_to_merge.py::test_13_transient_pull_request_read_preserves_the_shared_batch
+          tests/test_runner_moves_approved_work_to_merge.py::test_14_a_held_pair_can_finish_after_members_or_workflow_change
+          tests/test_train_land_all.py::test_2_land_finishes_work_before_waiting_for_a_shared_retry
           tests/test_merge_skips_ci_without_overlap.py::test_1_merge_reuses_checks_only_for_clean_independent_catch_ups
           -n 3
       - name: Check Windows runner view and stop notices

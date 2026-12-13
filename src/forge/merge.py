@@ -39,6 +39,8 @@ REFUSALS = {
            "open or correct its pull request, then forge close {item}"),
     "draft": ("The pull request for {item} is a draft, so GitHub cannot merge it.",
               "mark the pull request ready for review, then forge merge {item}"),
+    "queue_removed": ("GitHub removed the pull request after its queue checks failed: {url}.",
+                      "open the pull request timeline, fix the failure, then run forge close {item}"),
     "merge_failed": ("GitHub did not merge the pull request for {item}: {reason}.", "check the pull request, then forge merge {item}"),
     "pending": ("GitHub has not finished merging the pull request for {item}.", "check the pull request, then forge merge {item}"),
     "stacked": ("{item} builds on {base}, which hasn't merged yet.", "forge merge {base}"),
@@ -88,9 +90,7 @@ def _queue_pr(top: Path, item: str, pr: dict) -> dict | None:
         return current
     if (submitted and submitted[1] == head and submitted[2] != removal.get("id")
             and removal.get("reason") in ("failed_checks", "checks_timed_out")):
-        repo.refuse(("GitHub removed the pull request after its queue checks failed: {url}.",
-                     "open the pull request timeline, fix the failure, then run forge close {item}"),
-                    url=current["url"], item=item)
+        repo.refuse(REFUSALS["queue_removed"], url=current["url"], item=item)
     current["last_removal"] = removal.get("id", "-")
     return current
 

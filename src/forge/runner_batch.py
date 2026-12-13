@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -78,13 +77,20 @@ def enabled(top: Path, target: str) -> bool:
         return False
 
 
-def _head(top: Path, default: str, item: str, branch: str) -> str:
+def _head(top: Path, default: str, item: str, branch: str) -> str | None:
+    """None leaves the set. An unpublished edit still needs close before we can check it."""
     pr = close._pull_request(top, branch)
-    if (not pr or pr["state"] != "OPEN" or pr.get("isDraft") or pr.get("baseRefName") != default
-            or pr.get("headRefOid") != repo.git("rev-parse", branch, cwd=top)):
+    if not pr or pr["state"] != "OPEN" or pr.get("isDraft") or pr.get("baseRefName") != default:
+        return None
+    if pr["headRefOid"] != repo.git("rev-parse", branch, cwd=top):
         return ""
-    queued = merge._queue_pr(top, item, pr)
-    return "" if pr["state"] != "OPEN" or queued and queued.get("mergeQueueEntry") else pr["headRefOid"]
+    try:
+        queued = merge._queue_pr(top, item, pr)
+    except repo.Refused as exc:
+        if exc.entry in (merge.REFUSALS["queue_removed"], merge.REFUSALS["pr"]):
+            return None  # Ordinary land reports the removal.
+        raise
+    return None if pr["state"] != "OPEN" or queued and queued.get("mergeQueueEntry") else pr["headRefOid"]
 
 
 def _compatible(top: Path, target: str, heads: dict[str, str]) -> dict[str, str]:
@@ -105,31 +111,40 @@ def _compatible(top: Path, target: str, heads: dict[str, str]) -> dict[str, str]
 
 def select(top: Path, default: str, local: dict, candidates: list[str],
            active: Batch | None, held: list[dict]) -> tuple[Batch | None, set[str]]:
-    """Return the next shared check or approved land, and all reserved names."""
+    """Return the next shared check or approved land, and ready names that must wait."""
     reserved = {item for row in held for item in row["members"]}
     if active and (active.checking or active.landing):
         return active, reserved | set(active.members)
     if not held and not active and len(candidates) < 2:
         return None, set()
     target = repo.git("rev-parse", f"origin/{default}", cwd=top)
-    if not enabled(top, target):
-        return None, reserved
+    if not enabled(top, target) or held and repo.merge_setting(top) != "agent":
+        for row in held:
+            stops.save_batch(top, row["members"], None)
+        return None, set()
     heads = {}
+    departed = set()
     for item in sorted(candidates, key=lambda name: land.land_order(local[name][1], name)):
-        try:
-            head = _head(top, default, item, local[item][0])
-        except (repo.Refused, subprocess.CalledProcessError):
-            # Ordinary land owns queue removal and connection recovery.
-            continue
-        if head:
+        head = _head(top, default, item, local[item][0])
+        if head is None:
+            departed.add(item)
+        elif head:
             heads[item] = head
 
+    # Keep the durable hold through edits and locks, but let land close unready work.
+    reserved.intersection_update(heads)
     for row in held:
         saved = row["members"]
-        remaining = [item for item in saved if not task._merged(target, item, top)]
-        if not remaining:
-            stops.save_batch(top, saved, None)
-            continue
+        remaining = {item: head for item, head in saved.items()
+                     if item in local and item not in departed and not stops.stopped(top, item)
+                     and not task._merged(target, item, top)}
+        if remaining != saved:
+            if len(remaining) < 2:
+                stops.save_batch(top, saved, None)
+                reserved.difference_update(saved)
+                continue
+            stops.save_batch(top, remaining, "")
+            reserved.difference_update(saved.keys() - remaining.keys())
         if not all(item in heads for item in remaining):
             continue
         members = {item: heads[item] for item in remaining}
@@ -139,6 +154,10 @@ def select(top: Path, default: str, local: dict, candidates: list[str],
             continue
         if merge_batch.combine(top, target, list(members.values())):
             return Batch(target, members), reserved
+        # The new combination conflicts. Select a compatible subset below and
+        # let ordinary land handle conflict repair for the rest.
+        stops.save_batch(top, saved, None)
+        reserved.difference_update(saved)
 
     group = _compatible(top, target, {k: v for k, v in heads.items() if k not in reserved})
     if group:

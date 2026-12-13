@@ -269,15 +269,26 @@ jobs:
 def _install_batch_gh(env, tmp_path: Path) -> None:
     remote = (tmp_path / "remote.git").as_posix()
     script = GH.replace("PYTHON", sys.executable).replace("REMOTE", repr(remote))
+    listing = 'if args[:2] == ["pr", "list"] and "--head" in args:'
+    script = script.replace(listing, listing + '''
+    transient = here / "gh-transient-pr-list"
+    if transient.exists() and args[args.index("--head") + 1] == "fix/cart":
+        failures = int(transient.read_text("utf-8"))
+        if failures:
+            transient.write_text(str(failures - 1), "utf-8")
+            sys.stderr.write("HTTP 503: Service Unavailable")
+            answer("", 1)
+''')
     batch = '''if args[:2] == ["run", "list"] and "--commit" in args:
     branch = args[args.index("--branch") + 1]
     commit = heads()["refs/heads/" + branch]
+    result = (here / "result").read_text("utf-8")
     append_json(here / "batch-runs.jsonl", {"branch": branch, "commit": commit})
     deadline = time.monotonic() + 90
     while (here / "waiting").exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     answer(json.dumps([{"databaseId": 42, "headBranch": branch, "headSha": commit,
-                        "status": "completed", "conclusion": (here / "result").read_text("utf-8")}]))
+                        "status": "completed", "conclusion": result}]))
 if args[:3] == ["run", "view", "42"]:
     answer(json.dumps({"jobs": [{"name": "tests", "status": "completed", "conclusion": "success"}]}))
 '''
@@ -831,10 +842,16 @@ def test_11_retry_rejects_a_head_changed_during_the_shared_run(queued, land, tmp
         tree = tmp_path / "repo-fix-shipping"
         land.commit(tree, "shipping.py", "# changed while waiting\n")
         repo.git("push", "-q", "origin", "fix/shipping", cwd=tree)
+        changed = repo.git("rev-parse", "fix/shipping")
+        # The old result passes. The runner must now close the edit and check it
+        # again, instead of leaving both changes stuck after rejecting that pass.
+        (repo.bin / "result").write_text("failure", encoding="utf-8")
     finally:
         waiting.unlink(missing_ok=True)
     _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
-    assert len(calls(runs)) == 2
+    _, stale, replacement = calls(runs)
+    assert repo.git("merge-base", changed, stale["commit"]) != changed
+    assert repo.git("merge-base", changed, replacement["commit"]) == changed
     assert not land.gh_calls("pr", "merge") and not _queue_admissions(land)
 
 
@@ -858,6 +875,82 @@ def test_12_a_conflicting_first_change_does_not_hide_a_compatible_pair(land, tmp
     paths = repo.git("ls-tree", "--name-only", run["commit"]).splitlines()
     assert "cart.py" in paths and "shipping.py" in paths and "apple.py" not in paths
     assert [call[2] for call in land.gh_calls("pr", "merge")] == [_number("fix/apple")]
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("phase", ["before-check", "after-check"])
+def test_13_transient_pull_request_read_preserves_the_shared_batch(phase, land, tmp_path, monkeypatch):
+    """A transient head read must not bypass or discard a shared batch."""
+    repo = land.repo
+    ready = _ready_pair(land, tmp_path, queued=False)
+    runs = repo.bin / "batch-runs.jsonl"
+    result = repo.bin / "result"
+    result.write_text("success", encoding="utf-8")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    transient = repo.bin / "gh-transient-pr-list"
+    waiting = repo.bin / "waiting"
+    # Exhaust the GitHub client's read retries once, before or after the shared run.
+    if phase == "after-check":
+        waiting.touch()
+        try:
+            _wake_batch(land, monkeypatch)
+            _wait_for(lambda: len(calls(runs)) == 1, timeout=90, detail=lambda: _runner_log(land))
+            transient.write_text("4", encoding="utf-8")
+        finally:
+            waiting.unlink(missing_ok=True)
+    else:
+        transient.write_text("4", encoding="utf-8")
+        _wake_batch(land, monkeypatch)
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    assert transient.read_text("utf-8") == "0" and "Could not check pull requests" in _runner_log(land)
+    batch_runs = calls(runs)
+    assert len(batch_runs) == 1, _runner_log(land)
+    assert not _queue_admissions(land)
+    merged = land.gh_calls("pr", "merge")
+    assert [call[2] for call in merged] == list(ready), _runner_log(land)
+
+
+def _failed_pair(land, tmp_path, monkeypatch):
+    _ready_pair(land, tmp_path, False)
+    runs = land.repo.bin / "batch-runs.jsonl"
+    (land.repo.bin / "result").write_text("failure", encoding="utf-8")
+    _wake_batch(land, monkeypatch)
+    _wait_for(lambda: bool(calls(runs)) and _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    assert not land.gh_calls("pr", "merge")
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("change", ["edit", "drop", "conflict", "disabled"])
+def test_14_a_held_pair_can_finish_after_members_or_workflow_change(change, land, tmp_path, monkeypatch):
+    """An edit needs close before a new check. Only compatible, active partners keep the hold."""
+    repo = land.repo
+    _failed_pair(land, tmp_path, monkeypatch)
+    if change == "edit":
+        land.commit(tmp_path / "repo-fix-cart", "cart.py", "# corrected\n",
+                    "Correct the cart\n\nProof list:\n- Done when: check: read cart.py")
+        corrected = repo.git("rev-parse", "fix/cart")
+    elif change == "drop":
+        land.gh.respond("pr", "close", _number("fix/shipping"), stdout="")
+        dropped = repo.forge("fix", "drop", "shipping", "--because", "Shipping can wait.")
+        assert dropped.returncode == 0, dropped.stdout + dropped.stderr
+    else:
+        if change == "conflict":
+            land.commit(repo.path, "shipping.py", "# different\n")
+        else:
+            land.commit(repo.path, ".github/workflows/forge.yml", BATCH_WORKFLOW.replace("forge-batch/**", "main"))
+        repo.git("push", "-q", "origin", "main")
+    (repo.bin / "result").write_text("success", encoding="utf-8")
+    _wake_batch(land, monkeypatch)
+    _wait_for(lambda: not _lock_is_free(_runner_lock(tmp_path)), detail=lambda: _runner_log(land))
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    merged = [call[2] for call in land.gh_calls("pr", "merge")]
+    assert _number("fix/cart") in merged, _runner_log(land)
+    runs = calls(repo.bin / "batch-runs.jsonl")
+    if change == "edit":
+        assert len(runs) == 2 and repo.git("merge-base", corrected, runs[1]["commit"]) == corrected
+    else:
+        assert len(runs) == 1
+    assert (_number("fix/shipping") in merged) == (change in ("edit", "disabled"))
 
 
 @pytest.mark.platform
