@@ -1,6 +1,13 @@
 {
   "base": "ffee61a5c10acc1d6366c5682361c27bfcc0db12",
   "branch": "fix/the-runner-holds-independent-builds-behi",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a27074-aa91-7073-bc75-c8fc1d31e854",
+    "head": null,
+    "start": "8719fdffd037b71c5099d1bf0385e5e266d3905a"
+  },
   "done_when": "With a ready pull request waiting for CI, independent unbuilt tasks and fixes use free builder slots while ready work keeps merge priority, dependents start after their blockers merge without a manual wake, FORGE_BOX_GUEST prevents runner startup, and missing registry paths are removed while valid entries survive on macOS, Linux, and Windows.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
