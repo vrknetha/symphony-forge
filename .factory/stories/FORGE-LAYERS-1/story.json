@@ -16,8 +16,16 @@
     "start": "475f0b8ac056d731ab6a2de40775fada79cb6476"
   },
   "doc": "plans/FORGE-LAYERS-1.md",
+  "drop": {
+    "at": "2026-12-13T08:07:59.660115+00:00",
+    "because": "Owner paused FORGE-LAYERS-1 temporarily after FEATURE merged so the top speed and token-efficiency stories finish first.",
+    "by": "vrknetha <vrknetha@gmail.com> 1797149279 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
   "human_touches": 2,
-  "status": "approved",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-07T01:10:49.228377+00:00",
