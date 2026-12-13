@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/checks.py\t64-bit GitHub check and status IDs make every published PR time record unreadable\tFORGE-ITEMTIME-1/CI",
+      "kind": "bug",
+      "path": "src/forge/checks.py",
+      "line": 962,
+      "text": "64-bit GitHub check and status IDs make every published PR time record unreadable",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/checks.py\tGrouped CI test jobs and commit statuses are missed as required CI time\tFORGE-ITEMTIME-1/CI",
       "kind": "bug",
       "path": "src/forge/checks.py",
