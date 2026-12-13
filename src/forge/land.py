@@ -509,7 +509,7 @@ def _problems(top: Path, item: str) -> None:
     """Show the coordinator the evidence that also goes into the worker's brief."""
     state = repo.read_state(item, top) or {}
     findings = score.open_findings(state.get("review") or {})
-    _, failing = worker._fix_round(state)
+    _, failing = worker._fix_round(top, item, state)
     if findings:
         say("Open findings:")
         for finding in findings:
