@@ -21,6 +21,17 @@
       "item": "FORGE-PR-READABILITY/BODY",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tA quoted Forge end marker inside a review can cut the shared record short and repeat history on refresh, as seen on pull request 524.",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 826,
+      "text": "A quoted Forge end marker inside a review can cut the shared record short and repeat history on refresh, as seen on pull request 524.",
+      "from": "worker",
+      "item": "FORGE-PR-READABILITY/BODY",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
