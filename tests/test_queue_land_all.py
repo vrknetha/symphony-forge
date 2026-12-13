@@ -507,6 +507,8 @@ def test_3_a_failed_check_naming_none_of_the_files_runs_again_once(client, monke
             "name": "tests", "bucket": "fail", "link": f"https://github.com/acme/shop/actions/runs/{run_id}/job/9{run_id}"}]))
         env.gh.respond("run", "view", "--job", f"9{run_id}", stdout="ConnectionResetError: the runner lost its network\n")
     (env.repo.bin / "heal-5").write_text("checks-fix-flaky.txt", "utf-8")  # only flaky's re-run passes
+    # The GitHub fixture reports both outcomes immediately, so the queue need not wait for fresh checks.
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
     done = _all(env)
     assert done.returncode == 1, done.stdout + done.stderr
     lines = done.stdout.splitlines()

@@ -12,8 +12,8 @@ description: Run Forge, which takes a story from approval to a merged pull reque
 
 Follow the coordinator rules in AGENTS.md for failures, decisions and replies.
 
-Use a helper agent only for independent work that can run in parallel or for a read across
-many files. Use the explorer for that read. Do small lookups and tool calls yourself.
+Delegate only for independent work that can run in parallel or a read across many files by the explorer.
+Do small lookups and tool calls yourself.
 
 When no one watches:
 
@@ -32,22 +32,24 @@ If it says `No work is left.`, wait for new work. Check with `forge board` or `f
 
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
 
-Start with `forge next` for the next command and five queue rows.
+`forge next` shows the next command and five rows.
 Use `forge next --offline` for local runner status and saved owner stops.
 Use plain `forge next` for current GitHub status.
-Use `forge next --watch` in a Forge repo terminal for live work. Close with `q` or `Ctrl+C`.
-Use `forge next --queue` or Now > Queue for every approved part and started fix, with its next step.
-A part removed from the plan frees its files. `forge next` names its branch once.
-Add missing After entries first so the runner waits. `forge task withdraw <KEY>/<TASK>` saves work and frees files.
+`forge next --watch` goes live in a repo terminal. Exit with `q` or `Ctrl+C`.
+`forge next --queue` or Now > Queue lists approved parts, started fixes and next steps.
+Forge checks local and published branches, checkouts, pull requests and saved starts.
+Early plans wait for checkout. Approved parts appear without one.
+Keep folders in place while checking cleanup records.
+Removed parts free their files. `forge next` names each branch once. The owner decides when to delete it.
+Add missing After entries so the runner waits. `forge task withdraw <KEY>/<TASK>` saves work and frees files.
 If `forge next` names another coordinator, use one chat to coordinate the repo.
 
-You can start ideas and continue work in Claude Code, Codex or Antigravity.
+Start or resume in Claude Code, Codex or Antigravity.
 
-Forge commands remove finished work folders and say how many they removed.
-This includes folders whose branch adds no changes to the default branch,
-even after a squash merge. Forge lists the finished folders it keeps, such as
-the current folder, folders in use and folders with local changes.
-`forge doctor --fix` can also handle a lockfile changed by tests.
+Forge commands remove finished work folders and report the count, even after a
+squash merge if the branch adds nothing to the default branch. Forge lists
+folders it keeps, including current, busy or changed folders.
+`forge doctor --fix` handles lockfiles changed by tests.
 
 ## Guide a person with little technical experience
 
@@ -218,11 +220,12 @@ Every client repo moves through seven steps. `forge next` names the current step
 
 **The cold read loop.** An independent reader finds gaps. The runner answers blocking notes in the plan, records choices in Notes and repeats the read. At the limit (default two), open story notes become checks the builders must prove. After a pass the runner asks the owner once for approval. Forge never approves. It exists because catching gaps here saves a build round.
 
-**The build and review loop.** Workers build and test. A separate reviewer checks fixes once and story parts up to twice. At the limit, ordinary findings become follow-ups. After two reviews an open P0 or unmet approved requirement can stop for the owner. It exists because workers miss their own mistakes.
+**The build and review loop.** It exists because builders miss bugs. Reviewers check fixes once, parts up to twice. At the limit, ordinary findings become follow-ups. After two reviews, a P0 or unmet approved requirement can stop for the owner.
 
-**The CI checks.** They exist because pull requests need clean runs. Close and merge wait for CI.
-Failures go to workers. CI excludes queue time, streams output, reports progress at most every
-five minutes and retries uv setup once.
+**The CI checks.** They exist because tests need clean runs. In CI-test repos, close and land
+publish only after review clears, then wait for CI. Merge waits too. Workers get blockers and failures.
+Unchanged code keeps its review. CI excludes queue time, streams output, reports progress at
+most every five minutes and retries uv setup once.
 
 Before handback, commit and run in the foreground from a clean checkout. Local builders run
 `forge test` across the change. CI builders run `forge test --round <base>` from the round's
@@ -346,10 +349,11 @@ pass on the `develop` tip. A version tag on `main` releases it. Anyone with writ
 can push directly to an unprotected release branch by skipping hooks. A refusal from GitHub's
 branch protection API gives no release proof.
 
-For Forge with `companions/starters/pyproject.toml`, require green `forge-full-suite` and
-`forge-companion-suite` on the cut commit. Use its successful Starter smoke artifact.
-Record and check all four wheel SHA-256 digests. Publish and verify all three companions
-on PyPI before core. Verify a fresh public install. See `docs/guide.md`.
+Forge with `companions/starters/pyproject.toml` (`docs/guide.md`)
+requires green `forge-full-suite` and `forge-companion-suite` on the cut commit.
+Before tagging, require `scripts/prepare_release_map.py` to pass.
+Check and save four Starter smoke SHA-256 sums. Publish and verify companions
+on PyPI before core. Test a fresh install. Attach the release map and verify its download.
 
 ## Merges and settings
 
