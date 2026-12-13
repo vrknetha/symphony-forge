@@ -7,7 +7,7 @@
     "head": null,
     "start": "ee2763d4f95900a1275906d6af44156ed10b5fb9"
   },
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "test_1_dependency_map_and_stage_timelines_use_the_command_data() in tests/test_board_dependency_timelines.py",
@@ -74,7 +74,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-13T17:56:22.389307+00:00",
@@ -102,12 +102,23 @@
       "at": "2026-12-13T19:26:59.357058+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-13T20:31:37.392288+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-13T19:26:59.357058+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_board_dependency_timelines.py",
-    "wait_id": "d0f3f51a-e465-4a06-b18c-fae5e633203a"
+    "reason": "Owner delegated overnight continuation with recommended option: run one more round to add the two small Work-1 test assertions.",
+    "wait_id": "d0f3f51a-e465-4a06-b18c-fae5e633203a",
+    "worker_round": 2
   },
   "stuck": {
     "close": "facf0359-c5fc-4d5c-83e7-b6f6bd1cb9d3",
@@ -115,6 +126,10 @@
     "keys": {},
     "round": 1
   },
+  "touch_ids": [
+    "983534f710806898cff7f397"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "codex"
 }
