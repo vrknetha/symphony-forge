@@ -8,8 +8,73 @@
     "start": "1deed63cebb82ef855ef0de25dc3fba692e2560f"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "command() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 102,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Antigravity Windows hooks fail exact-version detection in .forge/hooks.sh due to CRLF output",
+      "work": 1
+    },
+    {
+      "area": "_violation() in src/forge/deny.py",
+      "file": "src/forge/deny.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 102,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Antigravity deny rule blocks routine commands that mention agy or antigravity as an argument or path",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7eede0a2a3a85d9e71614d409877e1c95e690fd5fb9d0063f056dc2cd3e6784a",
+    "changed": "76d000739e0399dec3aedf873b567ba16cefbfaaacfa8c66519bcbfe9d22b0bf",
+    "commit": "c74a59129abece10672e2dd08f636280cfba252c",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nRunning the new Antigravity hook command on Windows executes `.forge/hooks.sh` in Git for Windows's `sh.exe`, where `forge_compatible` rejects the exact installed `forge` because `forge --version` emits CRLF.\n\nEvidence: `src/forge/sync.py:102` launches `. ./.forge/hooks.sh && forge hook <hook> || exit 2` through a Git shell alias (Git's MSYS2 `sh.exe` on Windows, where `igncr` is off by default). In `src/forge/sync.py:69-79`, `installed=$(forge --version </dev/null 2>/dev/null)` captures Windows Python's CRLF output (`src/forge/cli.py:276-277` sets UTF-8 without `newline=\"\\n\"`), leaving a trailing `\\r` in `$installed`. `[ \"$installed\" = \"forge v$forge_pin\" ]` (`src/forge/sync.py:70`) then evaluates false, and the `awk` check (`src/forge/sync.py:75-80`) exits `1` when all three version components are equal. As a result, `forge_compatible` returns 1 even when the exact pinned Forge is installed, forcing every Windows hook call to fall back to `uvx -q --from symphony-forge==<version>` (which runs the published PyPI package instead of the local/checkout `forge` in `.github/workflows/forge-next.yml:81`, or fails with exit 2 when offline, without `uvx`, or on an unreleased version). Strip `\\r` from `$installed` in `COMPATIBLE_FORGE` (`src/forge/sync.py:69`). As a sibling Windows CRLF issue in the same file, `merge_attributes` (`src/forge/sync.py:468-475`) does not keep `.forge/hooks.sh` LF-only (`text eol=lf`), so a client repo cloned on Windows with Git's default `core.autocrlf=true` checks out `.forge/hooks.sh` with CRLF and fails when sourced by Git's `sh.exe`.\n\nCase: normal use - Running any installed Antigravity hook on Windows with the pinned Forge installed, including `tests/test_agy_chat_approval.py::test_5_installed_hooks_verify_each_approval` on `windows-latest`.",
+        "file": "src/forge/sync.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 102,
+        "priority": "P1",
+        "title": "Antigravity Windows hooks fail exact-version detection in .forge/hooks.sh due to CRLF output",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\n`forge hook deny` blocks everyday commands (such as `uv run`, `git`, `pytest`, `ls`, `cd`, and path-prefixed `forge`) whenever any argument or path segment ends in `agy` or `antigravity`.\n\nEvidence: `src/forge/deny.py:99-106` runs `_rule(word.rsplit(\"/\", 1)[-1], ...)` for every word `i` in a command, and `src/forge/deny.py:144-145` returns `\"antigravity\"` for any bare word whose basename matches `(agy|antigravity)(\\.(exe|cmd|bat))?` case-insensitively with no required arguments. The allowlist at `src/forge/deny.py:102-104` only exempts seven exact `words[0]` strings (`echo`, `printf`, `rg`, `grep`, `which`, `forge`, `forge.exe`) without even stripping directory prefixes. Because `forge hook deny` runs in `PreToolUse` on every shell command across Claude Code, Codex, Antigravity chat, and Antigravity workers (`src/forge/antigravity.py:229-245`), routine commands are rejected with `Agents cannot start Antigravity`: e.g. `uv run --frozen forge close SHOP/INSTALL --reviewer antigravity`, `/opt/homebrew/bin/forge close shop --reviewer antigravity`, `pytest -k antigravity`, `uv run pytest -k agy`, `git grep antigravity`, `git switch -c fix/antigravity`, and `ls ~/.local/share/forge/antigravity`. Match the bare-word `antigravity` rule only when `word` is in command position (index 0 after env assignments, or immediately after a command-executing wrapper such as `sudo`, `env`, `xargs`, `nohup`, `command`, `exec`, `time`, `timeout`, `nice`, or `find -exec`).\n\nCase: normal use - An agent or coordinator runs `uv run --frozen forge ... --reviewer antigravity`, `pytest -k antigravity`, `git grep antigravity`, `git switch -c fix/antigravity`, or inspects `~/.local/share/forge/antigravity`, and `forge hook deny` blocks the command.",
+        "file": "src/forge/deny.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 102,
+        "priority": "P1",
+        "title": "Antigravity deny rule blocks routine commands that mention agy or antigravity as an argument or path",
+        "work": 1
+      }
+    ],
+    "id": "a558bb73-8f18-4601-b828-d6114bce28a0",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-13T13:11:17.277224+00:00",
@@ -19,6 +84,10 @@
       "at": "2026-12-13T13:11:58.973203+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T13:32:33.428943+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
