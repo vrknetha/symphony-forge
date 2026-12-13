@@ -58,23 +58,28 @@ def stop_body(body: str, stop: dict[str, Any] | None) -> str:
     return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", update, body, count=1, flags=re.S)
 
 
-def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) -> bool:
-    """An older local checkout can only clear its own published stop."""
-    pr = close._pull_request(top, record["branch"])
-    if not pr or pr["state"] != "OPEN":
-        return False
-    body = pr.get("body") or ""
+def payload(record: dict[str, Any]) -> dict[str, Any]:
     payload = {key: record[key] for key in ("head", "kind", "reason", "next_step", "recipient_login")}
     if question := record.get("question"):
         # Delivery times and checkout paths belong only to the sending machine.
         text = re.sub(r"""(?<!\w)(?:[A-Za-z]:[\\/]|/|~/|\\\\)[^\s"'<>]+""",
                       "[local path]", question["text"])
         payload["question"] = {"text": text, "accepted": question["first_accepted_at"] is not None}
+    return payload
+
+
+def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) -> bool:
+    """An older local checkout can only clear its own published stop."""
+    pr = close._pull_request(top, record["branch"])
+    if not pr or pr["state"] != "OPEN":
+        return False
+    body = pr.get("body") or ""
+    public = payload(record)
     if clear:
-        if stop_body(body, payload) != body:
+        if stop_body(body, public) != body:
             return False  # Another runner changed the published record.
     else:
         if pr.get("headRefOid") != record["head"]:
             return False
-    updated = close._refresh_record(top, item, {}, pr, runner_stop=None if clear else payload)
+    updated = close._refresh_record(top, item, {}, pr, runner_stop=None if clear else public)
     return not clear and bool(_MARKER.search(updated))

@@ -203,7 +203,7 @@ def retry(top: Path, item: str, branch: str, tree: Path, due: float, count: int)
             _write(path, data)
 
 
-def maintain(top: Path, now: float) -> float | None:
+def maintain(top: Path, now: float, *, wake: bool) -> float | None:
     """Classify old parks in place and publish changed records through the repo retry."""
     from forge import runner_questions, runner_recovery
 
@@ -260,7 +260,7 @@ def maintain(top: Path, now: float) -> float | None:
     for item, record in list(records.items()):
         if not record.get("question"):
             continue
-        updated = runner_questions.deliver(top, item, record, now)
+        updated = runner_questions.deliver(top, item, record, now, wake=wake)
         if updated != record:
             with codex._one_at_a_time(path):
                 latest = _read(path)
@@ -277,7 +277,8 @@ def maintain(top: Path, now: float) -> float | None:
     shared = data.get("shared_stops", {})
     for item in shared.keys() | records.keys():
         previous, current = shared.get(item), records.get(item)
-        if previous == current:
+        if (previous and current and previous["branch"] == current["branch"]
+                and runner_recovery.payload(previous) == runner_recovery.payload(current)):
             continue
         if current and runner_recovery.share(top, item, current):
             published = current

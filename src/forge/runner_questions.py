@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -25,8 +26,8 @@ def source(top: Path, item: str, tree: Path, message: str, signature: str) -> tu
         plan = story._text(tree / "plans" / f"{item}.md")
         if planrun.QUESTION in plan.splitlines():
             section = plan.partition(planrun.QUESTION + "\n")[2].split("\n##", 1)[0].strip()
-            if section == text:
-                return signature, text
+            if section and section in (text, text.removeprefix("Question:").strip()):
+                return signature, section
             return None
         notes = story._text(tree / "plans" / f"{item}.read.md")
         if story.stopped(*story._record(notes), repo.config(tree)["cold_read_rounds"]):
@@ -54,22 +55,35 @@ def attach(record: dict, previous: dict, identity: str, text: str, now: float) -
                               "next_attempt_at": now, "failed_attempts": 0, "retry_until": now + DAY}
 
 
-def deliver(top: Path, item: str, record: dict, now: float) -> dict | None:
+def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool) -> dict | None:
     """Return the updated stop, or clear it if the owner already answered."""
-    from forge import close, nextstep, stops
+    from forge import board_facts, close, nextstep, stops
 
     question = record["question"].copy()
-    tree = stops._worktree(top, item)
+    attempt = question["next_attempt_at"]
+    if question["first_accepted_at"] is None and now >= question["retry_until"]:
+        attempt = None
+    # Missing notifiers and exhausted retries wait for a normal wake, including old zero dates.
+    send = now >= attempt if attempt else wake
+    if os.name == "nt" and question["failed_attempts"]:
+        send = False
     if not story.KEY.fullmatch(item):
-        pr = close.branch_pr(tree, record)
+        if send:
+            pr = close.branch_pr(top, record)
+        else:
+            cached = board_facts.cached_prs(top) or {}
+            pr = next((row for row in cached.get("open", []) if row.get("headRefName") == record["branch"]
+                       and row.get("isCrossRepository") is False), None)
         waits = nextstep.wait_records(top, item, (pr or {}).get("body") or "")
         if any(w.get("id") == question["id"] and not w["open"] for w in waits):
             return None
-    if now < question["next_attempt_at"]:
+    if not send and attempt:
         return record
     recipient = record.get("recipient_login")
-    if recipient and (task.github_login(top, warn=False) or "").casefold() != recipient.lstrip("@").casefold():
-        return {**record, "retry_at": None}
+    if not send or (recipient and (task.github_login(top, warn=False) or "").casefold() != recipient.lstrip("@").casefold()):
+        question["next_attempt_at"] = None
+        return {**record, "question": question, "retry_at": None}
+    tree = stops._worktree(top, item)
     data = stops._read(stops._path(top))
     sig = data["told"].get(item)
     if (not sig or item in data["stopped"] or sig != stops._sig(top, item, tree)
@@ -85,10 +99,12 @@ def deliver(top: Path, item: str, record: dict, now: float) -> dict | None:
         question["next_attempt_at"] = now + DAY
     else:
         failures = question["failed_attempts"]
-        question["failed_attempts"] += 1
         if accepted is False and now < question["retry_until"]:
+            question["failed_attempts"] += 1
             due = min(now + min(60 * 2 ** min(failures, 5), 1800), question["retry_until"])
-        question["next_attempt_at"] = due or 0
+        elif not failures:
+            question["failed_attempts"] = 1
+        question["next_attempt_at"] = due
     return {**record, "question": question, "retry_at": due}
 
 
