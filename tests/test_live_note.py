@@ -8,8 +8,8 @@ import sys
 import pytest
 
 from conftest import FORGE_SHIM, machine_cores
+from installed_release import installed_target_release  # noqa: F401 -- pytest discovers the imported fixture here
 from test_short_guide import client_guides  # noqa: F401 -- pytest discovers the imported fixture here
-from test_upgrade_to_installed_release import installed_target_release  # noqa: F401 -- pytest discovers the imported fixture here
 from test_ask_command import _install_agy_with_autoreview
 from test_close import env  # noqa: F401 -- pytest discovers the imported fixture here
 from test_codex_worker import NOW, _codex_repo, _sent, sdk_data  # noqa: F401 -- pytest discovers the imported fixture here
