@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from test_close import FAILED, blocked, body, env, finding  # noqa: F401
+from test_close import FAILED, blocked, body, env, finding, folded_findings  # noqa: F401  # env is a pytest fixture
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 
 STORY = "review-unscored-findings"
@@ -42,7 +42,7 @@ def test_1_close_keeps_every_readable_finding_and_uses_unscored_priorities(env, 
     for entry in (first, second, advice, scored):
         assert entry["title"] in output
     # Unscored ordinary P1s remain visible as named follow-ups; lower priorities retain their bar.
-    published = body(env.gh_calls("pr", "edit")[-1])
+    published = folded_findings(body(env.gh_calls("pr", "edit")[-1]))
     for entry in (first, second):
         line = next(line for line in published.splitlines() if entry["title"] in line)
         assert "Named follow-up at the round limit" in line

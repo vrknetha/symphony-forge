@@ -1,5 +1,5 @@
 """Post-merge proof shows as pending after merge, never blocks, and carries across rounds."""
-from test_close import blocked, body, env, finding  # noqa: F401
+from test_close import blocked, body, env, finding, folded_findings  # noqa: F401  # env is a pytest fixture
 
 STORY = "FORGE-REVIEWPROOF-1"
 
@@ -91,10 +91,12 @@ def test_2_pending_after_merge_carries_across_rounds_and_stays_out_of_stop_accep
     accepted = env.close(item)
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     published = body(env.gh_calls("pr", "edit")[-1])
-    before_fold, _, rest = published.partition("<details>")
-    folded = rest.partition("</details>")[0]
+    before_fold = published.split("<details>", 1)[0]
+    # History retains the pending check. It must never appear among the accepted findings.
+    folded = folded_findings(published)
     assert "Review: clean, 1 dismissed, 0 advice." in before_fold
     assert "Pending after merge:" in before_fold
+    assert pending["title"] in before_fold
     assert "Run the full CI workflow on main" in before_fold
     assert "dismissed because" not in before_fold
     assert blocker["title"] in folded and "dismissed because" in folded
