@@ -1,0 +1,34 @@
+{
+  "base": "100bda78acd3b4c83fb2b9bc8c616ece02607deb",
+  "branch": "fix/a-pushed-branch-can-trigger-a-github-che",
+  "done_when": "The affected tests pass and show that first rounds keep their configured effort without an early GitHub check lookup, static design refusals happen before publication, and published screen changes still supply matching CI screenshots and failed test logs.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/land.py",
+    "src/forge/worker.py",
+    "tests/test_agent_lane_prioritizes_dependencies.py",
+    "tests/test_calm_guidance.py",
+    "tests/test_ci_review_screens.py",
+    "tests/test_client_screen_icon_guidance.py",
+    "tests/test_close_refuses_owner_design_rules.py",
+    "tests/test_effort_ladder.py",
+    "tests/test_main_heading_branches.py",
+    "tests/test_react_review_rules.py",
+    "tests/test_render_words.py",
+    "tests/test_shadcn_only.py",
+    "tests/test_theme_check.py",
+    "tests/test_uistandards_close.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T19:43:51.078582+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A pushed branch can trigger a GitHub check lookup before it has a pull request, which can raise the first worker round's effort, while screen review tests can reach the new CI wait without a matching test run even though static design checks already run first."
+}
