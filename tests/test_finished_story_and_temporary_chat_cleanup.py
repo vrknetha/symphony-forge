@@ -67,13 +67,15 @@ def test_2_next_recovers_only_stale_saved_chat_checkouts(repo, tmp_path, monkeyp
     folders = {}
     old = time.time() - 3600
     keep = ("fresh", "dirty", "local", "locked", "outside", "worker")
-    for case in ("stale", "sync", "busy", *keep):
+    for case in ("stale", "sync", "busy", "gone", *keep):
         root = tmp_path if case == "outside" else temporary
         folder = root / f"forge-chats-{case}" / "item"
         folders[case] = folder
         repo.git("worktree", "add", "-qb", f"fix/{case}", folder.as_posix())
         if case != "fresh":
             os.utime(folder / ".git", (old, old))
+    # Git still lists a vanished chat folder. It must not stop next from reading the rest.
+    folders["gone"].rename(temporary / "moved")
     repo.git("worktree", "lock", folders["locked"].as_posix())
     repo.git("commit", "--allow-empty", "-qm", "Local work", cwd=folders["local"])
     (folders["dirty"] / "notes").write_text("Keep me", encoding="utf-8")
