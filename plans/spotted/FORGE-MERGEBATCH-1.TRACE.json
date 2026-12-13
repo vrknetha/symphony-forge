@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/codex.py\tA missing chat checkout makes Forge fail during cleanup because the exception handler refers to subprocess without importing it.",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 202,
+      "text": "A missing chat checkout makes Forge fail during cleanup because the exception handler refers to subprocess without importing it.",
+      "from": "worker",
+      "item": "FORGE-MERGEBATCH-1/TRACE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
