@@ -1,8 +1,9 @@
 """v1 approval: one human approval binds a story doc's "What changes for you" and "Done when".
 
-`forge hook approval` runs after Claude Code's plan and question tools and after Codex's question
-tool or prompt submission. Each path checks the sender and event, rejects replays, and matches
-one waiting story by its section hash. The recorder also checks client sign-off and counts
+`forge hook approval` runs after Claude Code's plan and question tools, after Codex's question
+tool or prompt submission and before Antigravity invocations. Each path checks the sender and event,
+rejects replays, and matches one waiting story by its section hash.
+The recorder also checks client sign-off and counts
 answered questions as human touches.
 """
 from __future__ import annotations
@@ -13,7 +14,9 @@ import os
 import re
 import sys
 import uuid
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta
+from io import StringIO
 from pathlib import Path
 from typing import Any
 
@@ -170,9 +173,13 @@ def hook(args: Any) -> int:
     except ValueError:
         payload = None
     if not isinstance(payload, dict):
+        if os.environ.get("ANTIGRAVITY_CONVERSATION_ID"):
+            return 0
         repo.refuse(REFUSALS["bad_payload"])
     if payload.get("hook_event_name") == "UserPromptSubmit":
         return _typed(payload)
+    if payload.get("hookEventName") == "PreInvocation" and "hook_event_name" not in payload:
+        return _antigravity(payload)
     tool, answered = payload.get("tool_name"), _answered(payload)
     approving = tool == "ExitPlanMode" or (tool == "request_user_input" and _asks_approval(payload))
     if not approving and not (tool in QUESTIONS and answered):
@@ -238,29 +245,37 @@ def last_refusal(top: Path) -> Path:
     return repo.forge_dir(top) / "approval-refused.txt"
 
 
-def _typed(payload: dict[str, Any]) -> int:
-    if os.environ.get("FORGE_WORKER") == "1":
-        return 0
-    prompt = _text(payload.get("prompt"))
+def _typed_line(value: object, cwd: object) -> tuple[Path, str, str | None] | None:
+    """Ignore prose. Keep a missing or malformed code so the host can explain the refusal."""
+    prompt = _text(value)
     prefix = rf"approve[ \t]+({story.KEY.pattern})"
     start = re.match(prefix + r"(?=\s|$)", prompt, re.I | re.ASCII)
     if not start:
-        return 0
+        return None
     line = re.fullmatch(prefix + r"[ \t]+([0-9a-f]{6})", prompt, re.I | re.ASCII)
     typed_key = start[1]
     key = typed_key.upper()
-    cwd = payload.get("cwd")
     top = repo.root(cwd if isinstance(cwd, str) and Path(cwd).is_dir() else None)
     # A bare lowercase word can be prose ("approve the plan") or a real short story key.
     if not line and typed_key.isalpha() and typed_key.islower() and not any(
             key in story.stories_here(checkout) for checkout in _checkouts(top)):
+        return None
+    return top, key, line[2].lower() if line else None
+
+
+def _typed(payload: dict[str, Any]) -> int:
+    if os.environ.get("FORGE_WORKER") == "1":
         return 0
+    line = _typed_line(payload.get("prompt"), payload.get("cwd"))
+    if not line:
+        return 0
+    top, key, code = line
     try:
         if "agent_id" in payload:
             repo.refuse(REFUSALS["not_owner"])
-        if not line:
+        if not code:
             repo.refuse(REFUSALS["bad_line"])
-        _record_approval(top, payload, "codex", line[2].lower(), "turn_id", key)
+        _record_approval(top, payload, "codex", code, "turn_id", key)
     except repo.Refused as refusal:
         reason = str(refusal).partition("\nNext: ")[0]
         last_refusal(top).write_text(reason, encoding="utf-8")
@@ -284,6 +299,87 @@ def _checkouts(top: Path) -> dict[Path, None]:
     return dict.fromkeys([machine.main_checkout(top), *machine.remembered()])
 
 
+def _antigravity(payload: dict[str, Any]) -> int:
+    from forge import agy_approval
+
+    action = agy_approval.read(payload, CHOICES)
+    cwd = payload.get("cwd")
+    if not action or not isinstance(cwd, str) or not Path(cwd).is_dir():
+        return 0
+    typed_key = code = None
+    try:
+        if action.plan or action.ordinary:
+            top = repo.root(cwd)
+        else:
+            line = _typed_line(action.prompt, cwd)
+            if not line:
+                return 0
+            top, typed_key, code = line
+    except repo.Refused:
+        return 0
+    runtime = "antigravity"
+    marker = _marker(runtime, action.session, action.event)
+    used = repo.forge_dir(top) / "approvals" / marker
+    # A declined or refused action must not approve a later revision on replay.
+    used.parent.mkdir(exist_ok=True)
+    try:
+        used.touch(exist_ok=False)
+    except FileExistsError:
+        return 0
+    if action.ordinary:
+        for number in action.ordinary:
+            _touch(top, {"session_id": action.session, "tool_use_id": f"{action.event}:{number}"})
+        return 0
+    output = StringIO()
+    try:
+        with redirect_stdout(output), redirect_stderr(output):
+            if action.plan:
+                digest = story.approval_hash(action.plan)
+                if not digest:
+                    return 0
+                match = _match(top, digest, None)
+            elif code:
+                match = _match(top, code, typed_key)
+            else:
+                repo.refuse(REFUSALS["bad_line"])
+            key, path, digest, state = match
+            story_used = repo.forge_dir(path) / "approvals" / marker
+            if story_used != used and story_used.exists():
+                return 0
+            doc = (path / "plans" / f"{key}.md").read_text(encoding="utf-8")
+            if story.approval_hash(doc) != digest:
+                repo.refuse(REFUSALS["no_match"])
+            if action.plan:
+                if action.plan.replace("\r\n", "\n").strip() != story.above_builders(doc).strip():
+                    repo.refuse(REFUSALS["no_match"])
+                if action.choice != CHOICES[0]:
+                    if owner_touches.capture(path, key, state, f"approval:{marker}"):
+                        repo.write_state(key, state, path)
+                    return 0
+            try:
+                folder, rounds = _eligible(key, path, doc)
+            except repo.Refused:
+                if action.plan and owner_touches.capture(path, key, state, f"approval:{marker}"):
+                    repo.write_state(key, state, path)
+                raise
+            _save_approval(key, path, doc, digest, state, folder, rounds, runtime,
+                           action.session, action.event, marker, used, story_used)
+    except repo.Refused as refusal:
+        if action.plan and action.choice != CHOICES[0]:
+            return 0
+        message = str(refusal)
+        last_refusal(top).write_text(message.partition("\nNext: ")[0], encoding="utf-8")
+    else:
+        last_refusal(top).unlink(missing_ok=True)
+        message = output.getvalue().strip()
+    print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": message}}]}))
+    return 0
+
+
+def _marker(runtime: str, session: str, event: str) -> str:
+    return hashlib.sha256(f"{runtime}\0{session}\0{event}".encode("utf-8")).hexdigest()
+
+
 def _record_approval(top: Path, payload: dict[str, Any], runtime: str, code: str, event_field: str,
                      named_key: str | None = None) -> None:
     if _antigravity_input(payload):
@@ -291,10 +387,21 @@ def _record_approval(top: Path, payload: dict[str, Any], runtime: str, code: str
     session, event = _text(payload.get("session_id")), _text(payload.get(event_field))
     if not session or not event:
         repo.refuse(REFUSALS["no_identity"])
-    marker = hashlib.sha256(f"{runtime}\0{session}\0{event}".encode("utf-8")).hexdigest()
+    marker = _marker(runtime, session, event)
     chat_used = repo.forge_dir(top) / "approvals" / marker
     if chat_used.exists():
         repo.refuse(REFUSALS["replay"])
+    key, path, digest, state = _match(top, code, named_key)
+    story_used = repo.forge_dir(path) / "approvals" / marker
+    if story_used.exists():
+        repo.refuse(REFUSALS["replay"])
+    doc = (path / "plans" / f"{key}.md").read_text(encoding="utf-8")
+    folder, rounds = _eligible(key, path, doc)
+    _save_approval(key, path, doc, digest, state, folder, rounds, runtime, session, event,
+                   marker, chat_used, story_used)
+
+
+def _match(top: Path, code: str, named_key: str | None) -> tuple[str, Path, str, dict[str, Any]]:
     matches = []
     dropped = []
     for checkout in _checkouts(top):
@@ -316,14 +423,7 @@ def _record_approval(top: Path, payload: dict[str, Any], runtime: str, code: str
         repo.refuse(REFUSALS["dropped"], key=dropped[0])
     if not matches:
         repo.refuse(REFUSALS["no_match"])
-    key, path, digest, state = matches[0]
-    story_used = repo.forge_dir(path) / "approvals" / marker
-    if story_used.exists():
-        repo.refuse(REFUSALS["replay"])
-    doc = (path / "plans" / f"{key}.md").read_text(encoding="utf-8")
-    folder, rounds = _eligible(key, path, doc)
-    _save_approval(key, path, doc, digest, state, folder, rounds, runtime, session, event,
-                   marker, chat_used, story_used)
+    return matches[0]
 
 
 def _eligible(key: str, path: Path, doc: str) -> tuple[str | None, int]:
