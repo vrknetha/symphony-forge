@@ -810,24 +810,20 @@ recording traps from the story's review rounds.
 
 ## Steering a Codex worker
 
-Use `forge note <item> "<text>"` to reach a local Codex builder, fixer or plan reader
-during its turn from any checkout of the repo. For a question, use `forge note ask "<text>"`
-in the checkout where you asked it. A receipt means Codex took the note. The note does
-not change the item's Scope.
+From any checkout, use `forge note <item> "<text>"` during a local Codex build, fix or
+plan read. Use `forge note ask "<text>"` in the checkout where you asked.
+A receipt confirms delivery. Notes stay within Scope.
 
-Claude, Gemini, code reviews, turns between attempts and runs from before the upgrade
-cannot take live notes. If Forge refuses, it does not queue the text. For a build or fix,
-use `forge work <item> --note "<text>"`. For a question, use `forge ask "<text>"`.
-For a review or plan read, use `forge next`.
+Claude, Gemini, code reviews, runs between attempts and runs started before the
+upgrade cannot take live notes.
+Forge never queues refused notes. Use `forge ask "<text>"` for questions or `forge next`
+for reviews and plan reads. For a starting or running builder or fixer, use
+`forge work <item> --note "<text>"` or `forge land <item> --note "<text>"`.
+Queued notes stay in that round. Send handback notes to the same subagent and
+hand back its reply.
 
-Use `forge work <item> --note "<text>"` or `forge land <item> --note "<text>"` to guide a
-starting or running builder from any checkout of the same repo on this machine. A queued
-note stays in that round. If handback prints a note, send it to the same subagent,
-then hand back its reply.
-
-Open [worker steering and session recovery](run-reference.md#steering-a-codex-worker) when a worker asks a question, needs a note,
-or cannot start or resume. For tool choices, model and effort settings, and
-helpers, see [worker models and routing](settings-reference.md#worker-models-and-routing).
+See [questions and recovery](run-reference.md#steering-a-codex-worker)
+and [tools, models and effort](settings-reference.md#worker-models-and-routing).
 
 ## Build simple
 
