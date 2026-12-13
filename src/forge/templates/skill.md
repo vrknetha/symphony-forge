@@ -447,6 +447,15 @@ Show the user the exact Host access block from that run.
 `forge init` checks Git's author identity before writing files. If it fails, set
 `git config user.name "Your Name"` and `git config user.email "you@example.com"`, then retry.
 
+For a repo that Forge does not manage, run bare `forge init` in a terminal that can
+accept input. Forge checks that the repo is clean and current. It checks for an adoption branch and
+`forge.toml` before it asks questions or reads GitHub settings.
+
+Forge shows suggested values with their sources. The owner can keep or edit them. Forge asks only
+for missing answers and waits for the owner's confirmation before it changes the repo. Tell the
+owner to review each value in that terminal. See [Adopt a live app](adopt-reference.md#review-setup-before-adoption)
+for the full flow. Partial flags and noninteractive runs need all required answers as flags.
+
 For a new or existing repo, add `--tools antigravity` to the usual `forge init` options.
 Upgrades keep tool settings. To opt in, set `tools = "antigravity"` and run `forge doctor`.
 This overrides `workers`. Item choices and explicit `reviews` still take priority.
