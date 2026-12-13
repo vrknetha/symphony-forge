@@ -1,12 +1,15 @@
 # Keep Forge work moving without polling
 
-<n> parts · Risks: ... · New moving parts: ...
+7 parts · Risks: none one-way · New moving parts: native file notifications, a shared event wait, an on-demand SSH subscription and one GitHub watcher
 
 ## What changes for you
 
-- Ready work starts as soon as a machine slot opens, and one blocking wait tells you when Forge needs you.
-- A VM can keep approved work moving with the laptop and coordinator chat closed, and publish decisions for the owner to see.
-- Active pull requests share a GitHub watcher that checks for build and merge updates.
+- Ready work starts as soon as a machine slot opens. Leave one `forge next --wait` running to hear when Forge needs you. The chat spends no model tokens waiting. (Source: owner's request, 13 Dec 2026)
+- A virtual machine (VM) can keep approved work moving with the laptop and coordinator chat closed. You can see what needs your decision and act on it when you reconnect. Your approval and merge rules still apply. (Source: owner's request, 13 Dec 2026)
+- Active pull requests share a GitHub watcher that checks for build and merge updates. (Source: owner's request, 13 Dec 2026)
+- New and existing repos get the same behavior and instructions for starting the VM coordinator and receiving its stops at setup or upgrade. (Source: owner's request, 13 Dec 2026)
+
+Design: none (the existing terminal commands, notices and owner decisions stay the same)
 
 ## Why
 
@@ -14,58 +17,50 @@ The runner checks child processes and repo state on timers, the wait command rep
 
 ## Done when
 
-1. **First, add native filesystem notifications and blocking child-exit waits in runner_events.py, and verify on macOS, Linux, and Windows that either event wakes the runner with no periodic local scan.**
-2. **Freeing a machine slot admits the next eligible run immediately, and forge next --wait blocks until a new stop arrives or no work remains. Neither path uses timer polling or spends coordinator model tokens while waiting.**
-3. **SSH round completion wakes the runner without a 100 ms polling loop. Forge subscribes to remote capacity only while eligible work is waiting, without repeatedly running the lanes command.**
-4. **With the laptop and chat closed, a VM advances approved work and publishes stops the owner can see and act on. Owner approval and merge settings still apply.**
-5. **One watcher batches GitHub check and merge reads, uses conditional requests with ETags where supported, and backs off when results stay unchanged or GitHub throttles requests.**
-6. **New repos get the behavior at setup and existing repos get it on upgrade, with updated guidance for starting the VM coordinator and receiving its stops.**
+1. **First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.**
+2. **A free machine slot immediately admits the next eligible run, and one wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens on either path.**
+3. **A remote round wakes the runner when it ends without checking every tenth of a second, and Forge listens for free remote capacity only while eligible work waits, without repeatedly asking for the list of runs.**
+4. **With the laptop and chat closed, a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.**
+5. **One watcher groups GitHub build and merge checks, uses GitHub's version tags where supported and waits longer between requests when nothing changes or GitHub limits requests.**
+6. **New repos get this behavior at setup and existing repos get it on upgrade, with guidance for starting the VM coordinator and receiving its stops.**
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+Risks: none one-way. No data conversion, new hosted service or change to who may approve or merge. The VM uses an existing authorized checkout.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
-
-1. <Evidence, edge cases and the tests that prove item 1.>
+1. EVENTS goes first. In `runner_events.py` combine native filesystem notifications with blocking child waits. Pin one interface for registering paths and children, signaling a change, waiting until an optional deadline and closing subscriptions. Use it in the runner. Watch parent directories for atomic replacement. Arm before reading, retain changes during a pass and filter unrelated files and self-generated writes. Replace the tick, periodic all-repo pass and child polling. Keep explicit wakes, new repos, lock releases, reload, retries, install pause, disk recovery and idle exit working. Schedule remote checks only for outstanding remote work.
+   Run the same subprocess case on macOS, Linux and Windows. Hold a child open, show a quiet Git trace across former scan intervals, then wake by replacing a watched file. Separately release the child without touching watched files. Prove the next action runs with the old tick and pass beyond the test timeout. Record all three results before dependent parts start.
+2. SLOTS exercises the machine queue across processes and the close queue in `land --all`. Hold the last place, queue competitors and release it. Prove prompt admission in existing priority order, including a test handoff, without double admission. Recheck under the queue lock. A stopped or dead holder must still free its place. Keep load, memory and external runner limits. Retry pressure only while it blocks admission.
+   WAIT arms before claiming notices. With a previously seen stop still open, trace one silent blocked command, then add a different stop or finish the last work. Check one delivery or exactly `No work is left.`, no model call and no repeated local inventory. Preserve merge and failure notices, read-only Git receipts and remote-only work. Replace test readiness checks that count repeated worktree scans. MERGES supplies remote changes through the shared watcher.
+3. SSH uses the existing Linux host fixture. Stream output before exit, drain the last bytes and report completion even for a silent child. Replace the relay's nonblocking wait and 100 ms sleep. Keep the detached launcher, stop and interrupted-connection recovery. With both hosts full, queue eligible work and free the remote place first. Show it starts there once. If local capacity wins, cancel the subscription and run locally once. Count SSH calls. No repeated `forge lanes --json`, no subscription for ineligible work and none left after admission, cancellation or disconnect. Preserve local fallback when available.
+4. VM uses two independent clones and existing fake workers and GitHub. Publish an approved story, then leave the owner's clone and chat inactive. In the authorized VM clone fetch the story and run plain `forge next` once. End that session. Prove the detached runner starts an eligible part, publishes a blocking question through existing branch or pull request records and continues independent work. From the other clone receive the reason and next command once with `forge next --wait`. Reconnect to the VM, answer in the owning checkout and verify progress resumes and the old stop clears. Check unapproved work stays put, assignments and approver identity hold, human merge waits and agent merge still needs Ready. Keep VM-local failures available via `forge next --offline` on the VM.
+5. CHECKS establishes one active reader per repo across concurrent processes and linked worktrees. Reuse the common Git directory, lock and status cache. Pin registration, change delivery and unsubscribe for check and merge consumers, with a test crossing the reader and a waiting command. Batch due requests for distinct pull requests where supported, share identical reads and isolate results by repo, pull request and head. Keep cancellation, reruns and merge decisions with their existing owners.
+   MERGES joins runner merge waits, dependent work and published stops to that reader. With two active pull requests and multiple waiters, count requests and trace one changed check and one merge to the correct commands. Exercise a changed head, unchanged responses, throttling and recovery with the fake clock. Send the saved ETag in If-None-Match on supporting endpoints. A 304 retains the matching result. Bound increasing delays, honor retry and reset times, reset on progress and stop reading after the last subscriber leaves. A failed read cannot mean success or no work. Preserve fresh checks before merge and existing time limits.
+6. VM owns delivery. Check fresh init and adoption through sync and inspect the existing installed-release upgrade result. Verify the packaged dependency, identical coordinator guidance and unchanged repo settings. Show prerequisites, fetch and start commands, how to disconnect, receive published stops, recover local notices and answer on the VM. Plain `forge next` wakes the runner as it returns. A blocking wait alone cannot start it. Keep one outstanding wait and stop on no work.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| EVENTS | Wake the runner | A file change or child exit starts the next pass on all three systems. Quiet repos stay asleep. | 1 | src/forge/runner_events.py, src/forge/runner.py, pyproject.toml, uv.lock, tests/test_runner_events.py, tests/test_runner_keeps_work_moving.py | tests/test_runner_events.py::test_1_runner_wakes_on_either_event on all three systems, tests/test_runner_keeps_work_moving.py, tests/test_runner_ends_when_idle.py | none | yes | |
+| SLOTS | Fill a free place | The next eligible run takes a released place immediately. | 2 | src/forge/machine.py, src/forge/land.py, tests/test_lanes_agents.py, tests/test_lanes_tests.py, tests/test_land_releases_check_wait_slots.py | tests/test_lanes_agents.py, tests/test_lanes_tests.py, tests/test_land_releases_check_wait_slots.py, tests/test_runs_wait_for_machine_load.py | EVENTS | yes | |
+| WAIT | Wait once for a decision | One quiet command reports new stops or the end of work. | 2 | src/forge/stops.py, tests/test_runner_wait_for_stop.py, tests/test_wait_with_read_only_git.py | tests/test_runner_wait_for_stop.py::test_5_wait_returns_on_first_new_stop, tests/test_wait_with_read_only_git.py | EVENTS | yes | |
+| SSH | Use remote capacity when it opens | Waiting work can take a remote place. Round completion wakes Forge and ends the wait. | 3 | src/forge/box_ssh_rounds.py, src/forge/box_rounds.py, src/forge/adapters/box_ssh.py, src/forge/machine.py, src/forge/worker.py, tests/ssh_host.py, tests/test_ssh_round_lanes.py, tests/test_ssh_capacity.py | tests/test_ssh_capacity.py::test_3_remote_slot_and_round_wake_waiters, tests/test_ssh_round_lanes.py, tests/test_ssh_round_recovery.py | SLOTS | yes | |
+| CHECKS | Share build updates | Concurrent closes share batched reads and slow down on unchanged or throttled replies. | 5 | src/forge/github_watch.py, src/forge/git/github.py, src/forge/checks.py, tests/test_waiters_share_check_status.py, tests/test_check_waits_follow_api_quota.py, tests/test_github_watch.py | tests/test_github_watch.py::test_5_concurrent_waiters_share_updates, tests/test_waiters_share_check_status.py, tests/test_check_waits_follow_api_quota.py | EVENTS, FORGE-CIONLY-1/SCREENS-REVIEW | yes | |
+| MERGES | Wake work on GitHub changes | The same watcher wakes dependents on merge and delivers remote stops without local scans. | 2, 5 | src/forge/runner.py, src/forge/stops.py, src/forge/land.py, src/forge/github_watch.py, tests/test_runner_moves_approved_work_to_merge.py, tests/test_runner_keeps_work_moving.py, tests/test_wait_for_teammate_stop.py, tests/test_github_watch.py | tests/test_wait_for_teammate_stop.py::test_1_wait_reports_a_teammates_stop_without_a_local_checkout, extend tests/test_github_watch.py::test_5_concurrent_waiters_share_updates, tests/test_runner_moves_approved_work_to_merge.py::test_9_trace_two_ready_pull_requests_through_the_runner, tests/test_runner_keeps_work_moving.py | CHECKS, WAIT, SLOTS | yes | |
+| VM | Keep approved work moving while disconnected | A VM publishes decisions and resumes after an answer. New and upgraded repos explain how to use it. | 4, 6 | src/forge/runner.py, src/forge/stops.py, src/forge/nextstep.py, src/forge/templates/skill.md, tests/test_vm_runner.py, tests/test_setup.py | tests/test_vm_runner.py::test_4_vm_publishes_and_resumes, tests/test_runner_starts_parts_for_the_approver.py, tests/test_setup.py::test_28_sync, installed-release upgrade and guide checks in detail 6 | MERGES, FORGE-AGY-APPROVAL/INSTALL, FORGE-NOTES-1/CMD, FORGE-SETUPAPPROVAL-1/ADOPT | yes | |
 
-New moving parts: none
+New moving parts: watchdog with native observers only (1), runner_events.py for local event and exit waits (1–3), a demand-only SSH capacity stream (3), one shared GitHub watcher for active work (2, 4, 5). Setup and upgrade ship these with Forge (6).
 
 ## Notes
+
+- Ruling: Use the existing detached runner on an authorized VM clone. It starts after a successful command and exits when idle. An SSH round host alone cannot coordinate work. No permanent VM service, transfer of an active checkout or new notification account is needed.
+- Ruling: Use one packaged dependency to avoid three hand-written filesystem adapters. Keep child waits in the standard library. Run the platform test directly on each system. The installed-Forge matrix names specific tests, so a platform marker alone is insufficient. Leave the shared workflow with its current owner.
+- Ruling: Timers are for real retry deadlines and external data that can change without a local signal. Never use them to rescan local work, check slot releases or wake the chat. The interactive watch display is unchanged.
+- Ruling: The queue already replaces its file only on change. Subscribe to that change and preserve admission under lock. SSH readiness currently converts a busy host into a final local choice before admission. Keep the eligible remote option alive while queued and decide once before launching either worker.
+- Ruling: CHECKS waits for the current owner of checks.py. VM alone edits the shared coordinator template after its three current owners. Forge's own skill wrappers link to that template. Leave generated wrappers, command tables, approval code, workflow, comparison document and upgrade conversion test untouched. Other shared production and test paths are ordered by After.
+- Estimated hand-edited production files and changed production lines per part, excluding the generated lock and tests: EVENTS 3 / 320, SLOTS 2 / 180, WAIT 1 / 100, SSH 5 / 340, CHECKS 3 / 380, MERGES 4 / 280, VM 4 / 180. Reuse runner, lane, SSH host, fake clock and multi-pull-request fixtures. Budget 60–200 new test lines per part. Extend existing cases for the same rule and keep one numbered test per story criterion.
