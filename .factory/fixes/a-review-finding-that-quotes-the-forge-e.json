@@ -6,19 +6,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/backfill.py",
     "src/forge/pr_block.py",
     "src/forge/time_records.py",
     "tests/test_merge_history_preserves_notes.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T19:08:59.998963+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T19:10:37.294165+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "8b01b823c02373937283758df3a66e51ed097fe3",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "A review finding that quotes the Forge end marker can make Forge stop reading its own block early and duplicate history on refresh."
+  "why": "A review finding that quotes the Forge end marker can make Forge stop reading its own block early and duplicate history on refresh.",
+  "worker": "codex"
 }
