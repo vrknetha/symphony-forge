@@ -348,9 +348,12 @@ can push directly to an unprotected release branch by skipping hooks. A refusal 
 branch protection API gives no release proof.
 
 For Forge with `companions/starters/pyproject.toml`, require green `forge-full-suite` and
-`forge-companion-suite` on the cut commit. Use its successful Starter smoke artifact.
+`forge-companion-suite` on the cut commit. Before you tag, prepare the test map with
+`scripts/prepare_release_map.py` as shown in `docs/guide.md`. Stop if it fails.
+Use the successful Starter smoke artifact.
 Record and check all four wheel SHA-256 digests. Publish and verify all three companions
-on PyPI before core. Verify a fresh public install. See `docs/guide.md`.
+on PyPI before core. Verify a fresh public install. Attach the map to the GitHub release
+and verify the download. See `docs/guide.md`.
 
 ## Merges and settings
 
