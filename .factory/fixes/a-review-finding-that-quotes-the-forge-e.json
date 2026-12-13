@@ -13,6 +13,48 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/time_records.py",
+      "file": "src/forge/time_records.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 20,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Runner-stop refresh and board usage still stop at inline Forge end markers",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5f5abbe382e4232dc84cb9fbbd504414e4fcb958c189b45e67c38c9a5f6fb0d2",
+    "changed": "da45d0d72a1c48bb2e3d9bafab0f23696e615e574a49ff4a84fa5a016aaabaac",
+    "commit": "1f686b97814b2112b9b2307d7e700a9d889c1331",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - an upgraded client refreshes a runner stop on an open pull request or opens the board for merged pull requests published before this fix whose review finding quotes <!-- forge:end -->.\n\nThis change introduces `time_records.MANAGED_BLOCK` at `src/forge/time_records.py:20` so upgraded clients read existing blocks through the end marker on its own line, and updates `time_records.py`, `pr_block.py`, and `backfill.py` to use it. Two sibling pull-request block matchers still use the old un-anchored `<!-- forge:begin -->.*?<!-- forge:end -->` pattern and share the same root cause:\n\n1. `src/forge/runner_recovery.py:50-58` (`stop_body`, called by `src/forge/close.py:994` on the other branch of `_refresh_record`): matches `r\"<!-- forge:begin -->.*?<!-- forge:end -->\"`. On a pre-fix open pull request whose review finding quotes `<!-- forge:end -->` inline, publishing a runner stop stops at that inline quote and replaces it with `<!-- forge:runner-stop ... -->\\n<!-- forge:end -->` mid-line. That creates a literal `\\n<!-- forge:end -->` before `## How it went` and `<!-- forge:time-record -->`, causing `time_records.MANAGED_BLOCK` itself to truncate the block and duplicate history on later refreshes, while leaving a mid-line stop marker that `_MARKER` (`src/forge/runner_recovery.py:47`, anchored with `^`) cannot clear.\n2. `src/forge/board_merge_usage.py:14,38-41` (`_reports`): already imports `time_records` and uses `time_records.HISTORY_SECTION`, but keeps its own `MANAGED = re.compile(r\"<!-- forge:begin -->.*?<!-- forge:end -->\", re.S)`. On a pre-fix merged pull request within the 42-day board window whose finding quotes `<!-- forge:end -->` before the token summary lines (`src/forge/time_records.py:721-723`), `MANAGED.search(normalized)` truncates before `Build tokens:` / `Review tokens:` and drops the pull request from merge usage.\n\nReuse `time_records.MANAGED_BLOCK` in `src/forge/runner_recovery.py:58` and `src/forge/board_merge_usage.py:40` (removing the duplicate `MANAGED` regex at line 14).",
+        "file": "src/forge/time_records.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 20,
+        "priority": "P1",
+        "title": "Runner-stop refresh and board usage still stop at inline Forge end markers",
+        "work": 1
+      }
+    ],
+    "id": "9cb6aa3b-8360-4fb5-b42f-8b6f242db274",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/backfill.py",
@@ -20,7 +62,7 @@
     "src/forge/time_records.py",
     "tests/test_merge_history_preserves_notes.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T19:08:59.998963+00:00",
@@ -30,6 +72,10 @@
       "at": "2026-12-13T19:10:37.294165+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T19:36:26.798310+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
