@@ -1,0 +1,40 @@
+{
+  "base": "2508525882a991bd2e5b4cd228c6aca548df8a5a",
+  "branch": "fix/forge-reports-v1-2-61-and-has-no-v1-2-62",
+  "done_when": "The cut commit reports v1.2.62 across the package, installers, plugin and CI, and .github/release-notes-check.py passes with notes covering all client-visible changes since v1.2.61, preserving unresolved entries verbatim and repeating resolved titles verbatim under Fixed known issues.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    ".claude-plugin/marketplace.json",
+    "forge.toml",
+    "scripts/install-mac.sh",
+    "scripts/install-windows.ps1",
+    "src/forge/__init__.py",
+    "src/forge/mod/.claude-plugin/plugin.json",
+    "tests/test_release_version.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T22:46:57.720324+00:00",
+      "step": "start"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-13T22:46:56.945335+00:00",
+    "predicted_files": [
+      ".claude-plugin/marketplace.json",
+      "forge.toml",
+      "scripts/install-mac.sh",
+      "scripts/install-windows.ps1",
+      "src/forge/__init__.py",
+      "src/forge/mod/.claude-plugin/plugin.json"
+    ],
+    "question": "Allow this fix to change 6 code files: .claude-plugin/marketplace.json, forge.toml, scripts/install-mac.sh, scripts/install-windows.ps1, src/forge/__init__.py, src/forge/mod/.claude-plugin/plugin.json?",
+    "wait_id": "94411b59-1c22-4155-b6bd-7ac23510d2ce"
+  },
+  "touch_tracking": true,
+  "why": "Forge reports v1.2.61 and has no v1.2.62 notes explaining the client-visible changes already merged since that release."
+}
