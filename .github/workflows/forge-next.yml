@@ -7,6 +7,19 @@ on:
     paths:
       - 'src/forge/mod/**'
       - 'src/forge/runner_view.py'
+      - 'src/forge/runner.py'
+      - 'src/forge/runner_batch.py'
+      - 'src/forge/stops.py'
+      - 'src/forge/land.py'
+      - 'src/forge/merge.py'
+      - 'src/forge/merge_batch.py'
+      - 'src/forge/prcheck.py'
+      - 'src/forge/fullrun.py'
+      - 'tests/test_runner_moves_approved_work_to_merge.py'
+      - 'tests/test_train_land_all.py'
+      - 'tests/test_merge_skips_ci_without_overlap.py'
+      - 'tests/test_merge_batch.py'
+      - '.github/workflows/forge.yml'
       - 'src/forge/agy_approval.py'
       - 'src/forge/approval.py'
       - 'src/forge/state/agychat.py'
@@ -67,7 +80,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || matrix.os == 'macos-latest' && 20 || 10 }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
@@ -79,6 +92,16 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Check installed Antigravity commands for both approval choices
         run: uv run --frozen --python 3.11 pytest -q tests/test_agy_chat_approval.py::test_5_installed_hooks_verify_each_approval
+      - name: Check direct and queued merges and independent catch-ups
+        run: >-
+          uv run --frozen --python 3.11 pytest -q
+          tests/test_runner_moves_approved_work_to_merge.py::test_10_failed_shared_check_holds_the_batch_until_its_signature_changes
+          tests/test_runner_moves_approved_work_to_merge.py::test_11_retry_rejects_a_head_changed_during_the_shared_run
+          tests/test_runner_moves_approved_work_to_merge.py::test_13_transient_pull_request_read_preserves_the_shared_batch
+          tests/test_runner_moves_approved_work_to_merge.py::test_14_a_held_pair_can_finish_after_members_or_workflow_change
+          tests/test_train_land_all.py::test_2_land_finishes_work_before_waiting_for_a_shared_retry
+          tests/test_merge_skips_ci_without_overlap.py::test_1_merge_reuses_checks_only_for_clean_independent_catch_ups
+          -n 3
       - name: Check Windows runner view and stop notices
         if: runner.os == 'Windows'
         run: >-
