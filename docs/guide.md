@@ -943,11 +943,11 @@ GitHub runs this check using the workflow it already trusts on the default branc
 
 For Forge's maintainers:
 
-Cut one release a day at 05:00 UTC from the newest main commit whose Linux full run passed.
+Cut one release a day at 05:00 UTC from the newest main commit that passed both Linux workflows.
 Freeze the contents at the cut. Only a fix without which the
 release is unsafe or its checks cannot pass may join; later work waits for the next day.
 Publish within 30 minutes of the cut, without a separate owner yes.
-Skip the day when nothing merged since the last release or the cut commit has no passing Linux full run.
+Skip the day if nothing merged since the last release or either result is missing or unsuccessful.
 
 1. In a fix, set `__version__` in `src/forge/__init__.py` to the new version (without the `v`)
    and add `src/forge/release-notes/v<version>.md` for everything merged since the previous
@@ -965,15 +965,16 @@ Skip the day when nothing merged since the last release or the cut commit has no
    release after it (a fix without which the release is unsafe) also updates that notes file.
 2. Before the cut, reuse the passed nightly run on the bump's merge commit (or the last joining fix's).
    If the Linux full run is missing, start it with `gh workflow run forge.yml --ref main`.
-   The Linux full run must pass before the cut.
-   At 05:00 UTC, select the bump's merge commit (or the last joining fix's), once its Linux full
-   run passes. Record its full SHA (commit identifier) as the cut commit. It must contain the new version.
+   If Starter smoke is missing, run `gh workflow run starter-smoke.yml --ref main` while main still points to that commit.
+   Check `gh api repos/{owner}/{repo}/commits/<full cut SHA>/status`. Require `success` for both
+   `forge-full-suite` (core) and `forge-companion-suite` (Starter smoke) on that exact commit.
+   Record the full SHA (commit identifier) as the cut commit. It must contain the new version.
    The cut commit must be in main's first-parent history. Later merges can advance main while
    the run finishes.
    Reuse the passed nightly run on that exact commit. Do not start it again.
    The Linux workflow posts the full-run status that sign-off and release read.
-   If an essential fix must join, repeat the Linux full run and record its tested commit before the tag.
-   The same run records the release function map for an unreleased Forge version. The map is
+   If an essential fix must join, repeat both workflows and record the new cut commit before the tag.
+   The core run records the release function map for an unreleased Forge version. The map is
    only for Forge's own tests. New and existing client repos keep their current test selection.
    Use the Actions run linked from the passing full-run status. Check its `headSha` and
    `conclusion` with `gh run view <run ID> --json headSha,conclusion`. They must match the cut
@@ -996,8 +997,29 @@ Skip the day when nothing merged since the last release or the cut commit has no
    The tag push runs the plugin checks or reuses passed proof for the same tree.
    Confirm that run is green too.
 4. Install from the tag and check that `forge --version` prints `vX.Y.Z`.
+   Follow the link from `forge-companion-suite` to Starter smoke. Use
+   `gh run view <run ID> --json headSha,conclusion` to verify the cut SHA and `success`.
+   Download that run's artifact into an empty folder. Keep its four SHA-256 digests with the release.
+
+   ```sh
+   gh run download <run ID> --name forge-wheels-<full cut SHA> --dir <scratch>/wheels
+   cd <scratch>/wheels
+   shasum -a 256 -c SHA256SUMS
+   ```
+
+   Stop if any file is missing, any digest differs, or the four versions differ from X.Y.Z.
+   Use only these wheels. Never rebuild them. Publish the three companions first with
+   `uv publish symphony_forge_{starters,ui,aws}-X.Y.Z-*.whl` in Bash.
+   For each package, check `https://pypi.org/pypi/<package>/X.Y.Z/json`.
+   Match the public wheel filename and `digests.sha256` to the artifact for
+   `symphony-forge-starters`, `symphony-forge-ui` and `symphony-forge-aws`.
+   If any check fails, stop before the core upload. Keep the previous core version available.
+   Then run `uv publish symphony_forge-X.Y.Z-*.whl`. Check its public digest the same way.
+   From a clean folder with no local package sources, verify a fresh public install with
+   `uvx --no-cache --default-index https://pypi.org/simple --from symphony-forge==X.Y.Z forge --version`.
+   Confirm that it prints `vX.Y.Z`. Return to the Forge checkout.
    Publish the GitHub release from the cut commit's notes file, not the local one:
-   `git show <full cut SHA>:src/forge/release-notes/vX.Y.Z.md | gh release create vX.Y.Z <scratch>/forge-function-map.json.gz --notes-file -`.
+   `git show <full cut SHA>:src/forge/release-notes/vX.Y.Z.md | gh release create vX.Y.Z <scratch>/forge-function-map.json.gz <scratch>/wheels/SHA256SUMS --notes-file -`.
 5. Score the release. Nothing else starts this, a pull request never does, and it never holds the
    release. Use Claude only, in your own Claude Code session. Use no model whose id contains
    `fable` or `astra`.

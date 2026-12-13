@@ -53,7 +53,7 @@ def _map(path: Path, commit: str, *, tests=ALL, unsafe=()) -> Path:
 def _source_repo(repo, tmp_path, log: Path, *, source: bool = True) -> str:
     version = repo.forge("--version").stdout.split()[-1]
     command = (f'"{Path(sys.executable).as_posix()}" -m pytest tests -q '
-               "--splits {groups} --group {group}")
+               '--splits {groups} --group {group} -m "not forge_companion"')
     repo.write("forge.toml", f'version = "{version}"\n'
                + ('repo = "forge-source"\n' if source else "")
                + 'checks = ["tests"]\nfast_test = "forge test --pytest {base}"\n'
@@ -110,18 +110,25 @@ def _plumb(repo, client: Path, message: str) -> str:
 
 def test_2_pull_request_runs_tests_for_the_changed_function(repo, tmp_path, monkeypatch):
     log = tmp_path / "ran.log"
+    # The nightly map contains only core tests. The PR can still name an unchanged companion.
+    companion = "tests/test_companion.py"
+    marked = "import pytest\npytestmark = pytest.mark.forge_companion\n"
+    repo.write(companion, _tests(log, companion, ["test_proof", "test_unrelated"], marked))
     cut = _source_repo(repo, tmp_path, log)
     release_map = _map(tmp_path / "map.json.gz", cut)
     both = {1: release_map, 2: release_map}
-    changed = {"tests/test_changed.py": _tests(log, "tests/test_changed.py", ["test_changed", "test_new"])}
+    changed = {"tests/test_changed.py": _tests(log, "tests/test_changed.py", ["test_changed"])
+               + _tests(log, "tests/test_changed.py", ["test_new"], "import pytest\n@pytest.mark.forge_companion\n")}
 
-    _branch(repo, "change-a", cut, {"src/forge/shop.py": SHOP.replace("return 1", "return 10"),
-                                    **changed})
+    _branch(repo, "fix/change-a", cut, {"src/forge/shop.py": SHOP.replace("return 1", "return 10"),
+                                        ".factory/fixes/change-a.json": '{"branch":"fix/change-a"}', **changed})
+    repo.git("commit", "--allow-empty", "-qm",
+             f"Check the companion\n\nProof list:\n- Done when: {companion}::test_proof (reuse)")
     ran, output = _run(repo, monkeypatch, log, 2, both)
     assert "Running the full test suite" not in output, output
     assert ran[1] | ran[2] == {"tests/test_shop.py::test_a", "tests/test_changed.py::test_changed",
                                "tests/test_changed.py::test_new", "tests/test_reader.py::test_reads",
-                               *REQUIRED}, output
+                               f"{companion}::test_proof", *REQUIRED}, output
     assert not ran[1] & ran[2]
 
     # Main changes b after the release; a later pull request still runs b's tests, not a's.
