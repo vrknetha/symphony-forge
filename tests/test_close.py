@@ -312,6 +312,20 @@ def body(call: list[str]) -> str:
     return Path(call[call.index("--body-file") + 1]).read_text("utf-8")
 
 
+def submitted_bodies(env) -> list[dict[str, str]]:
+    """Read UTF-8 body snapshots captured at the GitHub edge."""
+    path = env.repo.bin / "submitted-bodies.jsonl"
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+
+
+def pr_section(published: str, title: str) -> str:
+    """Read a visible lead section from the body sent to GitHub."""
+    content = published.split(f"## {title}\n\n", 1)[1]
+    for marker in ("\n## ", "\nWhy:", "\n<details>"):
+        content = content.split(marker, 1)[0]
+    return content
+
+
 @pytest.fixture
 def env(repo, gh, tmp_path, monkeypatch) -> Forge:
     skill = tmp_path / "autoreview"
@@ -374,7 +388,20 @@ def _red_check(env):
     env.checks([run("tests (ubuntu-latest)", "failure"),
                 run("tests (windows-latest)", None, "in_progress"),
                 run("forge-pr-check"), run("lint")])
-    return {"draft": True, "item": env.start_fix()[0], "problem": "Checks failed on the pull request: tests.",
+    return {"draft": True, "ci": "failed", "item": env.start_fix()[0],
+            "problem": "Checks failed on the pull request: tests.",
+            "next": "forge work tidy-readme"}
+
+
+def _failed_local_tests(env):
+    env.use_local_tests()
+    config = (env.repo.path / "forge.toml").read_text("utf-8")
+    command = "git rev-parse --verify refs/heads/forge-body-test-missing"
+    env.commit(env.repo.path, "forge.toml", config.replace('test = "git --version"',
+                                                           f'test = "{command}"'))
+    env.repo.git("push", "-q", "origin", "main")
+    return {"draft": True, "local_tests": True, "item": env.start_fix()[0],
+            "problem": f"`{command}` failed on this machine; the next worker round gets its output.",
             "next": "forge work tidy-readme"}
 
 
@@ -382,7 +409,7 @@ def _red_check_not_named(env):
     # Every check on the head must be green, not only the ones forge.toml names.
     env.checks([run("tests"), run("forge-pr-check"), run("lint", "failure")],
                [{"context": "ci/deploy-preview", "state": "error"}])
-    return {"draft": True, "item": env.start_fix()[0],
+    return {"draft": True, "ci": "failed", "item": env.start_fix()[0],
             "problem": "Checks failed on the pull request: lint, ci/deploy-preview.",
             "next": "forge work tidy-readme"}
 
@@ -390,7 +417,7 @@ def _red_check_not_named(env):
 def _skipped_named_check(env):
     # A named check GitHub skipped tested nothing, so it is red.
     env.checks([run("tests", "skipped"), run("forge-pr-check")])
-    return {"draft": True, "item": env.start_fix()[0],
+    return {"draft": True, "ci": "failed", "item": env.start_fix()[0],
             "problem": "Checks failed on the pull request: tests.",
             "next": "forge work tidy-readme"}
 
@@ -398,7 +425,7 @@ def _skipped_named_check(env):
 def _pending_check_not_named(env):
     # A queued check has not started running; close now preserves that distinction.
     env.checks([run("tests"), run("forge-pr-check"), run("lint", None, "queued")])
-    return {"draft": True, "item": env.start_fix()[0],
+    return {"draft": True, "ci": "waiting", "item": env.start_fix()[0],
             "problem": "The checks are not green yet: lint is still queued.",
             "next": "forge close tidy-readme"}
 
@@ -406,21 +433,21 @@ def _pending_check_not_named(env):
 def _pending_check(env):
     # An explicit zero wait reports its limit as well as the running check.
     env.checks([run("tests (ubuntu-latest)", None, "in_progress"), run("forge-pr-check")])
-    return {"draft": True, "item": env.start_fix()[0],
+    return {"draft": True, "ci": "waiting", "item": env.start_fix()[0],
             "problem": "The checks are not green yet: GitHub has shown no check progress for 0 minutes: tests (ubuntu-latest) is still running.",
             "next": "forge close tidy-readme"}
 
 
 def _missing_required_check(env):
     env.checks([run("tests")])
-    return {"draft": True, "item": env.start_fix()[0],
+    return {"draft": True, "ci": "waiting", "item": env.start_fix()[0],
             "problem": "The checks are not green yet: forge-pr-check has not reported.",
             "next": "forge close tidy-readme"}
 
 
 def _github_api_error(env):
     env.gh.respond("api", stdout="HTTP 502: Bad Gateway", exit=1)
-    return {"draft": True, "item": env.start_fix()[0],
+    return {"draft": True, "ci": "waiting", "item": env.start_fix()[0],
             # A lasting server outage now has a bounded retry and a plain rerun instruction.
             "problem": "The checks are not green yet: GitHub did not answer. Rerun the command.",
             "next": "forge close tidy-readme"}
@@ -430,14 +457,14 @@ def _unnamed_check_run(env):
     # Valid named failures have their own cases. A malformed API row must not
     # become a failed check called None or invite an unnecessary worker round.
     env.checks([{}])
-    return {"draft": True, "item": env.start_fix()[0],
+    return {"draft": True, "ci": "waiting", "item": env.start_fix()[0],
             "problem": "The checks are not green yet: GitHub reported no check name.",
             "next": "forge close tidy-readme"}
 
 
 def _unnamed_commit_status(env):
     env.checks(GREEN, [{}])
-    return {"draft": True, "item": env.start_fix()[0],
+    return {"draft": True, "ci": "waiting", "item": env.start_fix()[0],
             "problem": "The checks are not green yet: GitHub reported no check name.",
             "next": "forge close tidy-readme"}
 
@@ -567,6 +594,7 @@ def _task_row_missing(env):
 
 
 GATES = [_review_fails_twice, _review_incomplete_twice, _open_serious_finding, _red_check,
+         _failed_local_tests,
          _red_check_not_named, _skipped_named_check, _pending_check_not_named, _pending_check,
          _missing_required_check, _github_api_error,
          pytest.param(_unnamed_check_run, marks=pytest.mark.platform),
@@ -583,6 +611,8 @@ def test_2_gates_check_outcomes(env, case, request):
         request.getfixturevalue("fake_clock")
     want = case(env)
     if want.get("draft"):  # a draft left by an earlier blocked review
+        from test_pull_request_body_limit import reject_oversized_bodies
+        reject_oversized_bodies(env)
         env.open_pr("", draft=True)
     done = env.close(want["item"], *want.get("args", []))
     for (where, path), manifest in want.get("kept", {}).items():
@@ -599,9 +629,24 @@ def test_2_gates_check_outcomes(env, case, request):
     if "clean" in want:  # the conflicting merge was undone
         assert env.repo.git("status", "--porcelain", cwd=want["clean"]) == ""
     if want.get("draft"):  # not green: still a draft; green on a retry: ready for review
+        bodies = submitted_bodies(env)
+        verification = pr_section(bodies[-1]["body"], "Verification")
+        assert verification.startswith("Review: clean")
+        reviews_before_retry = len(env.review_calls())
         assert not env.gh_calls("pr", "ready")
+        if want.get("local_tests"):
+            assert "Review: running.\n\nLocal tests: running." in pr_section(bodies[0]["body"], "Verification")
+            assert "Local tests: failed." in verification
+            assert "CI: not run." in verification
+            return
+        assert f"CI: {want['ci']}." in verification
         env.checks(GREEN)
-        assert env.close(want["item"]).returncode == 0
+        retried = env.close(want["item"])
+        assert retried.returncode == 0, retried.stdout + retried.stderr
+        refreshed = submitted_bodies(env)[-1]["body"]
+        refreshed_verification = pr_section(refreshed, "Verification")
+        assert "CI: passed." in refreshed_verification
+        assert len(env.review_calls()) == reviews_before_retry
         assert env.gh_calls("pr", "ready") == [["pr", "ready", "7"]]
         # gh prints only the JSON fields asked for, so the draft state must be requested.
         listing = env.gh_calls("pr", "list")[-1]
@@ -721,8 +766,13 @@ def test_18_close(env, kind):
     pushed = env.repo.git("ls-remote", "origin", branch).split()[0]
     assert pushed == env.repo.git("rev-parse", "HEAD", cwd=where)
     published = body(env.gh_calls("pr", "edit")[-1])
+    assert published.startswith("<!-- forge:begin -->\n## Summary\n\n")
+    assert published.count("<details>") == 1
+    assert "<summary>Forge run details</summary>" in published
     assert "## How it went" in published
     assert "waiting for the owner (ongoing)" in published
+    assert "Proof list:" in published
+    assert "## Dismissed and advisory findings" in published
 
     # A new commit needs a new round. The old contract dropped every dismissal; now a matching
     # file and title keeps it. A new P0 in normal use stops in round two and returns the PR to a draft.
@@ -805,7 +855,7 @@ def test_19_functional_check(env, task, answer, refused):
         # pull request's Forge block.
         assert check in env.prompt()
         [create] = env.gh_calls("pr", "create")
-        assert f"\n{check}\n<!-- forge:end -->" in body(create)
+        assert f"\n{check}\n\n</details>\n<!-- forge:end -->" in body(create)
 
 
 def _empty_commit_check(env):
@@ -819,7 +869,7 @@ def _empty_commit_check(env):
     env.reviews(CLEAN)
     assert env.close(item).returncode == 0
     assert len(env.review_calls()) == 2 and check in env.prompt()
-    assert f"\n{check}\n<!-- forge:end -->" in body(env.gh_calls("pr", "create")[-1])
+    assert f"\n{check}\n\n</details>\n<!-- forge:end -->" in body(env.gh_calls("pr", "create")[-1])
 
 
 # --- criterion 27: the pull request's title and summary ----------------------------------------
@@ -828,7 +878,11 @@ def _empty_commit_check(env):
     ("task", "Shoppers can save a basket: Save a basket", "Shoppers can save their basket with one click"),
     ("fix", "Readme greets new readers", "The readme opens with a greeting")])
 def test_27_title_and_summary(env, kind, title, summary):
-    item, where = env.start_task() if kind == "task" else env.start_fix()
+    from test_pull_request_body_limit import reject_oversized_bodies
+
+    changes = {"app.py": "print('saved')\n", "café.py": "message = '雪'\n"}
+    item, where = env.start_task(changes=changes) if kind == "task" else env.start_fix(changes)
+    reject_oversized_bodies(env)
     env.reviews(CLEAN, blocked(finding("P3", "Simpler (existing): the old loop")))
     assert env.close(item).returncode == 0
     [create] = env.gh_calls("pr", "create")
@@ -836,12 +890,30 @@ def test_27_title_and_summary(env, kind, title, summary):
     # Close now opens a draft before review, then makes it ready after both gates pass.
     assert "--draft" in create
     assert env.gh_calls("pr", "ready") == [["pr", "ready", "7"]]
-    assert body(create).splitlines()[1] == f"Done when: {summary}"
-    assert "CI passed" in body(create)
-    assert "waiting for the owner (ongoing)" in body(create)
+    writes = submitted_bodies(env)
+    published = next(write["body"] for write in writes if write["operation"] == "create")
+    assert published.startswith("<!-- forge:begin -->\n## Summary\n\n")
+    assert pr_section(published, "Summary").strip().rstrip(".") == summary
+    changes = pr_section(published, "What changed")
+    assert "app.py" in changes and "café.py" in changes
+    verification = pr_section(published, "Verification")
+    assert verification.startswith("Review: clean")
+    assert "CI: waiting." in verification
+    assert published.index("Why:") > published.index("## Verification")
+    assert published.index("Done when:") > published.index("## Verification")
+    assert published.count("<details>") == 1
+    assert "<summary>Forge run details</summary>" in published
+    final = next(write["body"] for write in reversed(writes) if write["operation"] == "edit")
+    assert "café.py" in pr_section(final, "What changed")
+    assert all("--body-file" in call for call in [create, *env.gh_calls("pr", "edit")])
+    assert "Review: clean" in pr_section(final, "Verification")
+    assert "CI: passed." in pr_section(final, "Verification")
+    assert "waiting for the owner (ongoing)" not in published
+    assert "waiting for the owner (ongoing)" in final
+    calls_before_refresh = len(env.review_calls())
 
     # Someone adds a line under Forge's block; the next round replaces only the block.
-    edited = body(create) + "Checked by hand on the staging shop.\n"
+    edited = final + "Checked by hand on the staging shop.\n"
     env.open_pr(edited)
     env.commit(where, "app.py", "print('tidied')\n")
     assert env.close(item).returncode == 0
@@ -850,11 +922,20 @@ def test_27_title_and_summary(env, kind, title, summary):
     edit = env.gh_calls("pr", "edit")[-1]
     assert "--title" not in edit
     begin, end = "<!-- forge:begin -->", "<!-- forge:end -->"
-    assert body(edit).split(begin)[0] == edited.split(begin)[0]
-    assert body(edit).split(end)[1] == edited.split(end)[1]
-    assert "Simpler (existing): the old loop" in body(edit) and body(edit).count(begin) == 1
-    assert "## How it went" in body(edit)
-    assert "CI passed" in body(edit)
-    assert "waiting for the owner (ongoing)" in body(edit)
+    refreshed = submitted_bodies(env)[-1]["body"]
+    assert refreshed.split(begin)[0] == edited.split(begin)[0]
+    assert refreshed.split(end)[1] == edited.split(end)[1]
+    assert "Simpler (existing): the old loop" in refreshed and refreshed.count(begin) == 1
+    assert refreshed.count("<details>") == 1
+    assert "<summary>Forge run details</summary>" in refreshed
+    assert "## How it went" in refreshed
+    assert "CI: passed." in pr_section(refreshed, "Verification")
+    assert "waiting for the owner (ongoing)" in refreshed
+    assert len(env.review_calls()) == calls_before_refresh + 1
     # This old fixture has no worker-start or earlier review counters to establish ordinals.
     assert len(re.findall(r"^Round unknown:", body(edit), re.M)) == 2
+
+    # Re-publishing the same head refreshes evidence without another model review.
+    refresh = env.close(item)
+    assert refresh.returncode == 0, refresh.stdout + refresh.stderr
+    assert len(env.review_calls()) == calls_before_refresh + 1

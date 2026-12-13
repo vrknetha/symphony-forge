@@ -358,6 +358,50 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
               "with its last message on stdin.")
 
 
+def _builder_summary(texts: list[str]) -> str:
+    """Keep only a short change summary from the worker's first paragraph."""
+    for text in texts:
+        if not isinstance(text, str):
+            continue
+        paragraph = re.sub(r"^(?:Report|Summary|What changed):\s*", "", text.strip(), flags=re.I).partition("\n")[0]
+        paragraph = re.split(r"(?<=[.!?])\s+", paragraph, maxsplit=1)[0]
+        if (not paragraph or paragraph.startswith(("#", "-", "*", ">", "`"))
+                or re.search(r"https?://|`|[<>]|\b[0-9a-fA-F]{7,64}\b|#[0-9]+", paragraph)
+                or re.match(r"(?:Question|Proof list|Before coding|Functional check|How it went|"
+                            r"Verification|Tests?|Live run|Why|Done when):?\b", paragraph, re.I)):
+            continue
+        summary = " ".join(paragraph.split())
+        if (len(summary) > 280 or len(summary.split()) < 3
+                or re.search(r"\b(?:tests?|checks?|CI) (?:passed|failed|ran)|\b(?:private|secret|password)\b", summary, re.I)
+                or not re.search(r"\b(?:now|can|adds?|removes?|shows?|keeps?|supports?|fixes|updates?|"
+                                 r"prevents?|lets?|[a-z]{3,}ed)\b", summary, re.I)):
+            continue
+        return summary
+    return ""
+
+
+def builder_report(top: Path, texts: list[str]) -> dict[str, str] | None:
+    """Keep the current builder wording in the existing local item record."""
+    summary = _builder_summary(texts)
+    return {"summary": summary, "head": repo.git("rev-parse", "HEAD", cwd=top)} if summary else None
+
+
+def current_report(top: Path, item: str, base: str, branch_diff: str) -> str:
+    """Return a builder summary only while the report still describes this branch diff."""
+    saved = codex._json(codex._item_file(top, item, ".json", "Build", create=False)).get("builder_report")
+    if not isinstance(saved, dict) or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", str(saved.get("head"))):
+        return ""
+    from forge import review
+
+    try:
+        state = repo.read_state(item, top) or {}
+        if review.fingerprint(saved["head"], item, top, state, base, branch_diff=True) != branch_diff:
+            return ""
+    except subprocess.CalledProcessError:  # A replay can remove the saved commit.
+        return ""
+    return _builder_summary([saved.get("summary", "")])
+
+
 def lock_alive(lock: Path) -> bool | None:
     """A completed native round frees its lock even while its host session survives."""
     owner, saved = codex._json(lock), codex._json(lock.with_suffix(".json"))
@@ -585,6 +629,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
     asked = worker.questions(*replies)
     identity = repo.record_event(top, item, "worker question", question=asked) if asked else None
     codex._record(path, question=asked or None, question_id=identity,
+                  builder_report=builder_report(top, replies) if not asked else None,
                   native_round=None,  # finished: next offers close
                   native={"session": owner["id"], "subagent": subagent,
                           "native_run": pending["entry"]["process"].get("native_run"),
