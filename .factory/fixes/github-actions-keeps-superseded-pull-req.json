@@ -1,0 +1,70 @@
+{
+  "base": "815c342da287ac5a7e75ed3a5dce4891ce1a7bec",
+  "branch": "fix/github-actions-keeps-superseded-pull-req",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2706d-5c1d-7ff1-9b96-ee613f82bca7",
+    "head": null,
+    "start": "dc08a9831fba52c82a402744d6397c9c34d339b5"
+  },
+  "done_when": "Workflows generated on init, sync, and upgrade let a newer push cancel the previous run\u2019s test groups while the required tests summary still fails when a group fails.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ef671b2e11bf5c0b001cbc1c2aee15ff2661dd1a3933b0a751077e5e1fa26847",
+    "changed": "d71a405be4ef84b15fdd5fb9a6d381c9281a94d1a34c6a6cf3738c20b863205a",
+    "commit": "3def510cc514e99ff6bf96612b99bad1e2e4b75e",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "51b02129-ff60-46a3-83f2-9d557243fb7d",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/prcheck.py",
+    "tests/test_ci_cancels_superseded_pull_request_runs.py",
+    "tests/test_ci_limits_pull_requests_to_linux.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T16:25:29.922208+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T17:22:22.958633+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T17:42:03.956871+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T19:49:54.958166+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T20:04:07.308702+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "417ecdef-85b1-432a-9270-69ae3cd77832",
+    "head": "db38584069bb8766e1cbaca9b4d78b722bd8c2c7",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "GitHub Actions keeps superseded pull-request test groups running because their job condition uses always(), wasting runner time in Forge and client repos. [GitHub workflow cancellation reference](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-cancellation)",
+  "worker": "codex"
+}
