@@ -319,10 +319,25 @@ def _check_attempts(checks: list[Row]) -> list[Row]:
 
 
 def history_events(events: list[Row]) -> list[Row]:
-    # Keep the last confirmed instant of each interrupted run within the record budget.
+    # Once a run ends, its end carries the token counts and its process is no longer live.
+    ends = {e["run_id"]: e for e in events if e.get("event") == "run end" and e.get("run_id")}
+    exits = {e["lane_id"] for e in events if e.get("event") in ("lane admitted", "lane left") and e.get("lane_id")}
     progress = {e.get("run_id"): e for e in events if e.get("event") == "progress"}
-    rows = [e for e in events if e.get("event") not in ("owner touch", "CI check observation")
-            and (e.get("event") != "progress" or progress.get(e.get("run_id")) is e)]
+    rows = []
+    for event in events:
+        name = event.get("event")
+        if name in ("owner touch", "CI check observation"):
+            continue
+        if name == "progress":
+            run = event.get("run_id")
+            stop = ends.get(run)
+            # A test attempt can lose its own end even when its enclosing run ends.
+            if progress[run] is not event or (stop and stop.get("end_known", True) and stop.get("kind") != "test"):
+                continue
+        if (name == "run start" and event.get("id") in ends
+                or name == "lane joined" and event.get("lane_id") in exits):
+            event = {key: value for key, value in event.items() if key != "process"}
+        rows.append(event)
     rows.extend(_check_attempts([e for e in events if e.get("event") == "CI check observation"]))
     return sorted(rows, key=lambda e: e.get("at") or "")
 

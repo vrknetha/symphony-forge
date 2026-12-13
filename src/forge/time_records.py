@@ -920,7 +920,6 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
     """Keep the published record under a fixed size: fold the oldest sentences, then
     intervals, then raw rows into the totals."""
     summary = json.loads(json.dumps(data["summary"])) if data.get("summary") else None
-    # Keep only the final progress observation per run; leave stage events intact.
     from forge import item_time
     rows = {"events": [_capped(e) for e in item_time.history_events(data["events"])],
             "timings": [_capped(t) for t in data["timings"]]}
@@ -951,7 +950,7 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
             # Fold the whole review rounds before the newest, each with the CI wait after its
             # review, up to where the newest round's work, tests or review start; when none is
             # left to cut, the newest round folds whole into its own line.
-            starts = sorted(at for name in rows for r in rows[name] if r.get("kind") != "ci" and (
+            starts = sorted(at for name in rows for r in rows[name] if r.get("kind") not in ("ci", "forge") and (
                 r.get("event") in ("run start", "lane joined", "work phase")
                 or r.get("step") in ("worker round", "test run", "review")) and (at := when(r.get("at") or r.get("start"))))
             cuts = [next((at for at in starts if at > end), None) for end in ends]
