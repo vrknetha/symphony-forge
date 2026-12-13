@@ -270,7 +270,7 @@ def _work(args: argparse.Namespace) -> bool:
     else:
         claude = _ready(top, config, kind, family, design, is_native)
     review.bound_review(top, item, state, state.get("review") or {})
-    findings, failing = _fix_round(state)
+    findings, failing = _fix_round(top, item, state)
     failed = not design and bool(findings or state.get("tests") or
                                  any(name == required or name.startswith(required + " (")
                                      for name, _ in failing for required in config.get("checks", [])))
@@ -733,16 +733,16 @@ def _changes(top: Path, start: str) -> tuple[str, set[str]]:
             f"```text\n{files}```\n"), paths
 
 
-def _fix_round(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+def _fix_round(top: Path, item: str, state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
     """A published screen change can fail CI before its first review."""
-    from forge import review
+    from forge import review, time_records
 
     tests = [("Tests on the close run", state["tests"])] if state.get("tests") else []
     result = state.get("review") or {}
-    branch = state.get("branch", "")
-    if result or (branch and not repo.run(
-            "git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{branch}").returncode):
-        tests.extend(_failing(branch))
+    last_ci = next((e for e in reversed(time_records.read(top, "events"))
+                    if e.get("item") == item and e.get("event") == "CI result"), {})
+    if result or last_ci.get("outcome") == "failed":
+        tests.extend(_failing(state["branch"]))
     return [finding for _, finding in review.blocking(result)], tests
 
 
