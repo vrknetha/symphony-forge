@@ -14,7 +14,7 @@
   "fix_kind_explicit": true,
   "human_touches": 2,
   "kind": "fix",
-  "round": 1,
+  "round": 2,
   "scope": [
     ".claude-plugin/marketplace.json",
     "forge.toml",
@@ -33,6 +33,11 @@
     {
       "at": "2026-12-13T22:47:34.854684+00:00",
       "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T22:52:29.187566+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
