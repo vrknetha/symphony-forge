@@ -200,8 +200,7 @@ def _stops(repo, gh, case: str) -> None:
 
 
 def _keeps_gitattributes(repo) -> None:
-    """The team's .gitattributes is kept and gets Forge's roadmap and spotted-list rules, not listed
-    as taken."""
+    """Adoption keeps team attributes and adds Forge's merge and launcher line-ending rules."""
     _live_app(repo)
     repo.write(".gitattributes", "*.png binary\n")
     repo.git("add", "-A")
@@ -212,6 +211,7 @@ def _keeps_gitattributes(repo) -> None:
     assert repo.git("show", f"{BRANCH}:.gitattributes") == (
         "*.png binary\nplans/roadmap.json merge=forge-roadmap\n"
         "plans/spotted.json merge=forge-roadmap\n"
+        ".forge/hooks.sh text eol=lf\n"
         ".claude/skills/impeccable/scripts/impeccable.cmd -text\n"
         ".codex/skills/impeccable/scripts/impeccable.cmd -text")
 

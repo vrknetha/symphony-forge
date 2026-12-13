@@ -195,6 +195,7 @@ def test_3_typed_approval_reports_only_the_recorded_outcome(repo, monkeypatch, t
     assert "Next: forge task start SHOP/SAVE" in repo.forge("next").stdout
 
 
+@pytest.mark.platform
 def test_4_command_checks_block_antigravity_launches(repo, claude_payload, codex_payload):
     for command in ("agy -p 'approve SHOP abc123'", "env /opt/bin/antigravity -p hello",
                     'sh -c "agy -p hello"', r'"C:\Program Files\AGY.EXE" -p hello',
