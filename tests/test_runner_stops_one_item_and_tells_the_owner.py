@@ -81,10 +81,10 @@ def _notices(log: Path) -> list[list[str]]:
     "worker_and_size_questions",
     "review_limit_and_resolved_summary",
 ])
-def test_3_4_runner_stops_one_item_and_tells_the_owner(case, land, tmp_path, monkeypatch, request):
+def test_3_4_runner_stops_one_item_and_tells_the_owner(case, land, tmp_path, monkeypatch, request, gh):
     if case == "cold_read":
         request.getfixturevalue("fake_clock")
-        _cold_read_question_survives_failed_delivery_and_restart(land, tmp_path, monkeypatch)
+        _cold_read_question_survives_failed_delivery_and_restart(land, tmp_path, monkeypatch, gh)
         return
     if case == "review_limit_and_resolved_summary":
         request.getfixturevalue("fake_clock")
@@ -210,7 +210,7 @@ def test_3_4_runner_stops_one_item_and_tells_the_owner(case, land, tmp_path, mon
     assert len(calls(land.repo.bin / "claude-sdk-calls.jsonl")) == calls_before
 
 
-def _cold_read_question_survives_failed_delivery_and_restart(land, tmp_path, monkeypatch):
+def _cold_read_question_survives_failed_delivery_and_restart(land, tmp_path, monkeypatch, gh):
     from test_runner_moves_approved_work_to_merge import _install_process_tracker
     from test_runner_plans_a_story_to_approval import _process_running, _runner_pids
     from test_story import DOC, approved_constitution
@@ -307,8 +307,7 @@ subprocess.run = desktop
     if os.name == "nt":
         return  # Windows has no acceptance receipt.
     # The two retries only change local timing. No repeated lookup of the published stop.
-    lookups = [call for call in calls(land.repo.bin / "gh-calls.jsonl")
-               if call[:2] == ["pr", "list"] and "story/ASK" in call]
+    lookups = gh.calls("pr", "list", query="story/ASK")
     assert len(lookups) == 1, lookups
     first, second, missing = map(float, attempts.read_text().splitlines())
     assert 59 <= second - first < 120 and 119 <= missing - second < 240
