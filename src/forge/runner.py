@@ -866,7 +866,6 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     schedule_repo_retry(top, now, "Forge could not check which parts can start.")
                     continue
                 start_retry = False
-                quiet.update((top, part) for part in ready - set(to_start))
                 if elsewhere:
                     pending_repos.add(top)
                 live = {run.get("item") for run in live_entries if run.get("repo_root") == top.as_posix()}
