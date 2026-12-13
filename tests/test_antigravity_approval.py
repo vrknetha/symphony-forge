@@ -21,22 +21,22 @@ def test_4_antigravity_approval_follows_verified_submission(
     monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "chat")
     refused = hook(repo, typed)
     assert refused.returncode == 0, refused.stderr
-    assert "approve this plan in Claude Code or Codex" in refused.stdout
+    assert "Forge cannot verify who sent this approval" in refused.stdout
     for payload in (claude_plan(claude_payload, DOC), codex_question(codex_payload, digest)):
         refused = hook(repo, payload)
         assert refused.returncode == 1
-        assert "approve this plan in Claude Code or Codex" in refused.stderr
+        assert "approve the plan in your own terminal" in refused.stderr
     monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID")
-    assert "approve this plan in Claude Code or Codex" in repo.forge("next").stdout
+    assert "forge story approve SHOP" in repo.forge("next").stdout
     refused = hook(repo, {**typed, "hookEventName": "PreInvocation", "conversationId": "chat"})
-    assert "approve this plan in Claude Code or Codex" in refused.stdout
+    assert "Forge cannot verify who sent this approval" in refused.stdout
     assert repo.git("rev-parse", "story/SHOP") == head
 
 
 def test_5_unverified_antigravity_prompts_leave_approval_pending_and_name_the_fallback(
     repo, monkeypatch,
 ):
-    """Rule: An Antigravity chat directs the owner to the same repo in a supported chat."""
+    """Rule: An Antigravity chat sends approval to the owner's terminal."""
     setup(repo, kind="client")
     ready(repo, "SHOP")
     digest = re.search(r"approve_plan_([0-9a-f]{64})", repo.forge("next").stdout)[1]
@@ -56,6 +56,9 @@ def test_5_unverified_antigravity_prompts_leave_approval_pending_and_name_the_fa
         assert answer.stdout == ""
     shown = repo.forge("next").stdout
     assert "is waiting for approval" in shown
-    assert "Open the same repo in Claude Code or Codex. Run forge next there to approve the plan." in shown
+    assert "Ask the owner to type in their terminal: forge story approve SHOP" in shown
     assert f"approve SHOP {digest[:6]}" not in shown
+    refused = repo.forge("story", "approve", "SHOP", input="y\n")
+    assert refused.returncode != 0
+    assert "Only a person can approve, in their own terminal. Nothing changed." in refused.stderr
     assert repo.git("rev-parse", "story/SHOP") == head

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from conftest import FORGE_SHIM, IDLE_MACHINE, ROOT, _install, _install_claude_sdk
 
-AUTOREVIEW_PIN = "ce14dcca09b3affb922ddcca11465619e67f5114"
+AUTOREVIEW_PIN = "cde3fcb2cbc032eeed269f975979f09ed023d8fe"
 
 SSH = '''#!{python}
 import json, os, shutil, subprocess, sys, threading

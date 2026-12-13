@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe merge was recorded and the runner exited, but the test was still waiting for the saved recovery state.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 174,
+      "text": "The merge was recorded and the runner exited, but the test was still waiting for the saved recovery state.",
+      "from": "worker",
+      "item": "FORGE-HEAVYMERGES-1/PANEL",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

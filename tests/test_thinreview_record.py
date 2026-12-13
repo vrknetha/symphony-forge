@@ -606,6 +606,7 @@ def _javascript_note_proof(env, monkeypatch):
         ("libs/shared/util/src/basket.test.ts",
          'import { basket } from "./basket.js";\n'
          'if (process.env.NOTE_VITEST_STATUS === "skipped") {\n'
+         '  // reason: prove that close refuses a skipped test named in the proof list\n'
          '  test.skip("shows saved basket", () => expect(basket).toBe(true));\n'
          '} else {\n'
          '  test("shows saved basket", () => expect(basket).toBe(true));\n'

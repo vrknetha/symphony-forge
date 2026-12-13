@@ -1,8 +1,8 @@
 """A brief Autoreview outage does not spend the review failure allowance.
 
-Test audit: close must recover after up to three connection retries, preserve
-two attempts for unreadable genuine reviews, and stop after the retry window.
-Two unreadable reviews are covered by
+Test audit: close must recover after up to three connection retries, reach the
+backup after a reply without a verdict, and stop after the retry window.
+The backup switch is covered by
 test_close_backup_reviewer.py::test_1_close_uses_the_named_backup_once, but it
 cannot expose a transient outage consuming that allowance, so this is new.
 No production seam is needed: the test drives real forge close and fakes only
@@ -34,12 +34,12 @@ def test_5_close_retries_connection_errors_without_spending_review_failures(env,
     _claude(env, True)
     _settings(env, _config(env) + 'reviews = "codex"\nreview_backup = "claude"\n')
     item, _ = env.start_fix()
-    env.reviews(*([CONNECTION_ERROR] * outages + [UNREADABLE, UNREADABLE, CLEAN]))
+    env.reviews(*([CONNECTION_ERROR] * outages + [UNREADABLE, CLEAN]))
     trace = _clock(env.repo)
 
     result = env.close(item)
 
     assert (result.returncode == 0) is recovers, result.stdout + result.stderr
     assert result.stderr.count("Review connection failed. Waiting") == min(outages, 3)
-    assert _engines(env) == (["codex"] * (outages + 2) + ["claude"] if recovers else ["codex"] * 4)
+    assert _engines(env) == (["codex"] * (outages + 1) + ["claude"] if recovers else ["codex"] * 4)
     assert _events(trace) == [["wait", delay] for delay in (30, 60, 120)[:min(outages, 3)]]

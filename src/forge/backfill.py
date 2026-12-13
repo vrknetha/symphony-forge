@@ -149,6 +149,10 @@ def rebuild(top: Path, pr: dict[str, Any], *, pushed_head: str = "", read_checks
         settings = tomllib.loads(story.show(top, commit, "forge.toml") or "")
         required = settings.get("checks", [])
         runs = _checks(top, commit) if read_checks and repo.test_place(settings) == "ci" else []
+        runs = [run for run in runs if run.get("head_sha", commit) == commit]
+        if pushed_head and runs:  # First publication can be the only read when close skips the wait.
+            from forge import checks
+            checks.observe(top, key, commit, required, runs)
         named = [run for run in runs if any(run.get("name") == want
                  or str(run.get("name") or "").startswith(want + " (") for want in required)]
         began = [time_records.when(run.get("started_at")) for run in named]
@@ -205,9 +209,8 @@ def seed(body: str, record: dict[str, Any]) -> str:
     previous = time_records.HISTORY_SECTION.search(managed[0]) if managed else None
     if previous and not time_records.from_body(body):
         # Keep rendered prose, not provenance comments inside the new JSON comment.
-        legacy = re.sub(r"<!--.*?-->", "", previous[0], flags=re.S)
-        record = {**record, "legacy_text": record.get("legacy_text") or
-                  legacy.removeprefix("## How it went\n").strip()}
+        legacy = re.sub(r"<!--.*?-->", "", previous["content"], flags=re.S)
+        record = {**record, "legacy_text": record.get("legacy_text") or legacy.strip()}
     marker = "<!-- forge:time-record " + json.dumps(record, separators=(",", ":")) + " -->\n"
     if "<!-- forge:begin -->" not in body:
         body = body.rstrip() + "\n\n<!-- forge:begin -->\n<!-- forge:end -->\n"
@@ -274,7 +277,7 @@ def run(top: Path) -> None:
             close._refresh_record(top, key, state, {**pr, "body": seed(pr.get("body") or "", record)})
         repaired.write_text("[]", "utf-8")  # Finish the batch before unrelated reads can fail.
         _past(top)
-        fetched = repo.run("git", "fetch", "-q", "--tags", "origin", cwd=top)
+        fetched = repo.fetch_tags(cwd=top)
         fetched.check_returncode()
         # The board reads its own known issues and releases when opened; doing
         # that here would fetch every historical PR on a fresh checkout.

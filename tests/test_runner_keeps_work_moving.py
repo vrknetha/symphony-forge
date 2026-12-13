@@ -17,6 +17,7 @@ from test_runner_moves_approved_work_to_merge import (  # noqa: F401
     _runner_exited, _runner_lock, _runner_log, _setup_two_part_story, _wait_for, runner_cleanup,
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
+from test_runner_wait_for_stop import _owner_stop
 
 STORY = "FORGE-RUNNER-2"
 
@@ -107,7 +108,7 @@ def _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload):
     _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
     assert land.repo.forge("fix", "start", "Owner stop", "--done", "Owner resumes",
                            "--slug", "owner-stop").returncode == 0
-    assert land.repo.forge("stop", "owner-stop").returncode == 0
+    _owner_stop(land.repo, "owner-stop")
     # Simulate an existing install so the old runner reaches the polling gap.
     legacy = tmp_path / "config" / "forge" / "runner-installed-at"
     legacy.parent.mkdir(parents=True, exist_ok=True)
@@ -273,10 +274,12 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
         assert inventory_reads() == reads_before
     else:
         if wait == "owner_stops_merge":
-            _wait_for(lambda: f"{STORY}/ONE is ready; a human merges" in _runner_log(land),
+            # The merge notice follows entry into the poll. The child's ready line comes first.
+            _wait_for(lambda: f"[stop {STORY}/ONE " in _runner_log(land),
                       timeout=45, detail=lambda: _runner_log(land))
             stopped = land.repo.forge("stop", f"{STORY}/ONE")
             assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+            assert "Stopped the run." in stopped.stdout
         _wait_for(lambda: _runner_exited(tmp_path), timeout=45 if wait == "owner" else 15,
                   detail=lambda: _runner_log(land))
     assert not (tmp_path / f"repo-{STORY}-TWO").exists()

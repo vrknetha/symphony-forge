@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from conftest import _install
+from conftest import _install, idle_land_children
 from test_land_checks import (FIX_ROUND, GREEN, ITEM, LINK, PASSING, RED, RUNS, _agent, _failing, _fix,
                               _queue, _red_then_green, _runs, _workers, env, land)  # noqa: F401
 
@@ -63,6 +63,7 @@ def _shared(env, *, human_merges=False):
     _queue(env, ["run", "view", "5", "--json", "attempt"], '{"attempt": 1}', '{"attempt": 2}')
     env.gh.respond("api", "repos/{owner}/{repo}/actions/jobs/11/logs", stdout="\n".join(
         timestamp + line for line in _report(SECOND).splitlines()))
+    idle_land_children(env.repo)
     done = env.repo.forge("land", "--all")
     assert done.returncode == 0, done.stdout + done.stderr
     return first, second, done.stdout

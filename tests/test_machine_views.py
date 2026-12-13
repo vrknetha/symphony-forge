@@ -568,6 +568,16 @@ def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeyp
     for row in expected["items"]:
         row["total_seconds"] = 59
         row["unknown_seconds"] = 59
+        row["item_time"] = {
+            "total_seconds": 59,
+            "seconds": {
+                "own_tests": 0, "waiting_in_line": 0, "waiting_for_ci": 0, "reviewing": 0,
+                "cold_read": 0, "building": 0, "waiting_for_answer": 0,
+                "waiting_for_approval": 0, "waiting_for_merge": 0,
+                "waiting_for_default_branch": 0, "waiting_for_dependency": 0,
+                "between_steps": 0, "unmeasured": 59,
+            },
+        }
         row["intervals"] = [{"start": "2026-10-04T10:00:00+00:00",
                              "end": "2026-10-04T10:00:59+00:00",
                              "category": "unknown", "kind": "unknown"}]

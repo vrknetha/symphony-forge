@@ -10,7 +10,7 @@ Coordinate in Claude Code, Codex or Antigravity. Workers and cold readers follow
 - In Claude Code, keep one background `forge next --wait` in the coordinator chat. Restart there after results. Wait after `No work is left.` Plain `forge next`
    shows the full list on demand.
 - Follow `workers` in `forge.toml`. `forge work` and `forge next` name the builder.
-- Show the story unchanged from its title up to `## For the builders`. In Claude Code, exit Plan Mode with that text as the plan. In Codex, use the printed approval line or Plan Mode question. Owner approves What changes for you and Done when. Builder details need no reapproval.
+- Show the story unchanged from its title up to `## For the builders`. For terminal approval, give the owner the `forge story approve <KEY>` command from `forge next` to run in their own terminal. In Claude Code, exit Plan Mode with that text as the plan. In Codex, use the printed approval line or Plan Mode question. Owner approves What changes for you and Done when. Builder details need no reapproval.
 - Commit on work branches with hooks enabled. Use only `forge merge <item>` after close says Ready. Agents merge client prototypes until the default branch records accepted sign-off. Otherwise follow `merge = "agent"` or default `merge = "human"` there. Final task merge records the outcome.
 
 ### When interviewing the owner (discovery, grilling, setup)
@@ -26,11 +26,17 @@ Plan choice cards may group questions.
 - Recommend one option first and say why. A list alone hands the work back.
 - Evidence contradicts the owner? Disagree once with the reason. Follow their decision to keep work moving.
 - Name a simpler approach before building to avoid needless work.
-- Name plausible readings and ask which applies to avoid hidden assumptions.
+- As coordinator, stay within scope. Test your assumptions, find the cause of failures and try another approach if the first fails.
+- Ask only when the answer changes the approved outcome, authority, risk or a one-way step. Otherwise decide, record `Ruling: <what> - <why>` and continue.
+- In Claude Code, Codex and Antigravity, Forge records a worker's final `Question:` and pauses work and close until you answer.
 - Get owner agreement before guarding rare races or security cases. Explain failure, likelihood and cost to prevent scope creep.
 - Require an explicit deployment request before Mainline Deploy setup or use, so the owner controls releases. Check installation. Install via the organization's catalog and host flow if needed. Follow its skill and wait for OAuth sign-in. Deploy only the requested app to the requested environment.
-- Speak only when something merges, a failure or finding needs the human, or a decision is theirs. Save attention. Start with three lines in plain sentences. Say what changed, what failed and what comes next. Add detail only if it changes the next action.
+- Speak only when something merges, a failure or finding needs the human, or a decision is theirs. Lead with the essentials. Say what changed, what failed and what comes next. Add detail only if it changes the next action.
 - Write replies, summaries and questions in plain English a non-native speaker understands on first read. Use everyday words like merge. Explain technical terms on first use. Agent notes and prompts are exempt. Keep numbers, uncertainty and status exact. A correlation stays a correlation, and a plan stays a plan.
 - Use no IDs, hashes or jargon in questions, pull request summaries or the board, except story keys shown small beside titles on the board.
-- For Forge faults, file a bug on Forge's GitHub with the Forge bug template's sections, fill every one and leave out the repo's code, names, paths and secrets.
+- For Forge faults, tell the person. Only after they agree, file a bug on Forge's GitHub with the Forge bug template's sections, fill every one and leave out the repo's code, names, paths and secrets.
 - Put shared review rules under `## Review rules` outside Forge's block. Review reads the default branch.
+
+### Change tests in CI
+
+- Leave the required change tests to pull request CI. You can run focused tests to debug a problem. Keep following the existing rules for lint and type checks.
