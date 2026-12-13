@@ -2,18 +2,23 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 
+import pytest
+
+from test_setup import _executable
 from test_story import DOC, GRILL, hook, ready, setup
 
 STORY = "FORGE-AGY-APPROVAL"
 OPTIONS = ["Approve plan", "Request changes", "Stop"]
 
 
-def _chat(repo, monkeypatch, tmp_path):
+def _chat(repo, monkeypatch, tmp_path, kind="forge-source"):
     monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
     monkeypatch.delenv("FORGE_RUNNER", raising=False)
-    setup(repo)
+    setup(repo, kind=kind)
     story = ready(repo, "SHOP")
     line = re.search(r"approve SHOP [a-f0-9]{6}", repo.forge("next").stdout)[0]
     home = tmp_path / "home"
@@ -187,4 +192,100 @@ def test_3_typed_approval_reports_only_the_recorded_outcome(repo, monkeypatch, t
     assert "Recorded the approval of Shoppers can save a basket." in _message(repo, event)
     _silent(repo, event)
     assert not reason.exists()
+    assert "Next: forge task start SHOP/SAVE" in repo.forge("next").stdout
+
+
+@pytest.mark.platform
+def test_4_command_checks_block_antigravity_launches(repo, claude_payload, codex_payload):
+    for command in ("agy -p 'approve SHOP abc123'", "env /opt/bin/antigravity -p hello",
+                    'sh -c "agy -p hello"', r'"C:\Program Files\AGY.EXE" -p hello',
+                    r"C:\bin\agy.exe -p hello", "MODE=test sudo -u user env agy -p hello",
+                    "find . -exec /opt/agy -p {} +", "xargs -n 1 nohup antigravity",
+                    "command time timeout 10 nice -n 2 agy", "exec uv run --frozen agy",
+                    "bash -e -c 'agy -p hello'", "cmd.exe /c agy -p hello",
+                    "powershell -Command agy -p hello"):
+        for build in (claude_payload, codex_payload):
+            payload = build("PreToolUse", "Bash", {"command": command})
+            result = repo.forge("hook", "deny", input=json.dumps(payload))
+            assert result.returncode == 2 and "start Antigravity" in result.stderr, command
+    for command in ("forge close shop --reviewer antigravity",
+                    "uv run --frozen forge close SHOP/INSTALL --reviewer antigravity",
+                    "/opt/homebrew/bin/forge close shop --reviewer antigravity",
+                    "pytest -k antigravity", "uv run pytest -k agy", "git grep antigravity",
+                    "git switch -c fix/antigravity", "ls ~/.local/share/forge/antigravity",
+                    "env MODE=test sudo ls /opt/agy", "find . -exec echo agy +",
+                    "command -v agy", "bash -lc 'git grep agy'", "git grep cmd agy"):
+        payload = codex_payload("PreToolUse", "Bash", {"command": command})
+        assert repo.forge("hook", "deny", input=json.dumps(payload)).returncode == 0, command
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("tap", [True, False], ids=["question", "typed"])
+def test_5_installed_hooks_verify_each_approval(repo, monkeypatch, tmp_path, tap):
+    story, line, log = _chat(repo, monkeypatch, tmp_path, kind="client")
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    repo.git("switch", "-c", "fix/install-chat")
+    for checkout in (repo.path, story):
+        synced = repo.forge("sync", cwd=checkout)
+        assert synced.returncode == 0, synced.stderr
+    group = json.loads((repo.path / ".agents/hooks.json").read_text("utf-8"))["forge-chat"]
+    [approval] = group["PreInvocation"]
+    [deny] = [h for entry in group["PreToolUse"] if entry["matcher"] == "run_command"
+              for h in entry["hooks"]]
+
+    # The installed version must work offline. Reproduce Windows pipe endings on POSIX too.
+    _executable(tmp_path / "uvx", "#!/bin/sh\necho 'Unexpected fallback to uvx' >&2\nexit 1\n")
+    if tap and os.name == "posix":
+        _executable(tmp_path / "forge", '#!/bin/sh\nif [ "$1" = --version ]; then\n'
+                    '  version=$("$XDG_BIN_HOME/forge" --version) || exit 1\n'
+                    '  printf "%s\\r\\n" "$version"\nelse exec "$XDG_BIN_HOME/forge" "$@"\nfi\n')
+
+    def run(handler, payload, cwd=repo.path):
+        shell = [os.environ["COMSPEC"], "/d", "/s", "/c"] if os.name == "nt" else ["/bin/sh", "-c"]
+        command = handler["command"]
+        # Pass the command verbatim to cmd, without Python's C-runtime argument escaping.
+        argv = subprocess.list2cmdline(shell) + ' "' + command + '"' if os.name == "nt" else [*shell, command]
+        result = subprocess.run(argv, cwd=cwd, env=dict(os.environ, UV_TOOL_BIN_DIR=str(tmp_path)),
+                                input=(json.dumps(payload) + "\r\n").encode(),
+                                capture_output=True, timeout=60)
+        assert result.returncode == 0 and not result.stderr, result.stderr
+        return json.loads(result.stdout) if result.stdout else None
+
+    if tap:
+        for program in ("agy", "antigravity"):
+            tool = {"name": "run_command", "args": {"CommandLine": f"{program} -p '{line}'"}}
+            blocked = run(deny, {"hookEventName": "PreToolUse", "toolCall": tool})
+            assert blocked["decision"] == "deny" and "start Antigravity" in blocked["reason"]
+
+    def action(index, plan, prompt):
+        if tap:
+            return _event(repo, log, index, "review", _question(plan), _answer("Approve plan"))
+        return _event(repo, log, index, prompt)
+
+    old = action(0, DOC, line)
+    current = DOC.replace("come back to it later", "open it tomorrow")
+    (story / "plans/SHOP.md").write_text(current, encoding="utf-8")
+    read = repo.forge("read", "SHOP")
+    assert read.returncode == 0, read.stderr
+    head = repo.git("rev-parse", "story/SHOP")
+    refusal = run(approval, old)["injectSteps"][0]["systemMessage"]["systemMessage"]
+    assert "matches no story doc waiting" in refusal and "Recorded the approval" not in refusal
+    fresh = re.search(r"approve SHOP [a-f0-9]{6}", repo.forge("next").stdout)[0]
+    assert fresh != line
+    event = action(3, current, fresh)
+    for marker in ("FORGE_WORKER", "FORGE_RUNNER"):
+        with monkeypatch.context() as worker:
+            worker.setenv(marker, "1")
+            assert run(approval, event) is None
+    log.unlink()
+    assert run(approval, event) is None
+    log.write_bytes(b"\xff")
+    assert run(approval, event) is None
+    assert repo.git("rev-parse", "story/SHOP") == head
+    assert "is waiting for approval" in repo.forge("next").stdout
+    message = run(approval, action(3, current, fresh))["injectSteps"][0]["systemMessage"]["systemMessage"]
+    assert "Recorded the approval of Shoppers can save a basket." in message
+    assert run(approval, {**event, "cwd": story.as_posix()}, story) is None
+    state = json.loads((story / ".factory/stories/SHOP/story.json").read_text("utf-8"))
+    assert state["human_touches"] == 1
     assert "Next: forge task start SHOP/SAVE" in repo.forge("next").stdout
