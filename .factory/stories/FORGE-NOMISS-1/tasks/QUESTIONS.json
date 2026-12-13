@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 4,
       "line": 899,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -28,7 +28,7 @@
       "gain": 4,
       "harm": 2,
       "line": 105,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -41,7 +41,7 @@
       "gain": 4,
       "harm": 2,
       "line": 91,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -51,54 +51,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1991155727829cf6cac09e3260adb009e86f0ce3ca0a56f864b1184566a13722",
-    "changed": "855d8ba6e2ca5b31ff39b82f485d4ac02f5ddef7df0218b7a144db6bcba0fe54",
-    "commit": "4f4c70645cabccf1340b5ee0af27b659e53b01f0",
+    "branch_diff": "183c2ce44f05954e241895295a58c1f8449a92aa807b199b95e9d67d8bc14942",
+    "changed": "8326c92e0741a86560b6001821e0d884e4d385673581bb267e76f4e9731b46de",
+    "commit": "a7c1f18c74f855b60fc85aa9ff8ab662db9849d3",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 4\nRaise: Security\nCase: normal use - an external fork pull request on a public repository uses an active Forge branch name and embeds a runner-stop marker matching its own fork head commit\n\n`src/forge/runner_questions.py:120` checks `pr.get(\"isCrossRepository\")` to reject fork PRs, and `src/forge/board_facts.py:896-900` calls `runner_questions.published(pr)` on open PRs returned by `board_facts.prs(top)`. However, `src/forge/board_facts.py:133` (`FIELDS`) and `src/forge/board_facts.py:444` (`_listing(top, \"open\", fields=FIELDS.removesuffix(\",files\"))`) never request `isCrossRepository` from GitHub (unlike `QUEUE_OPEN` at line 134 and `src/forge/nextstep.py:189`). As a result, `pr.get(\"isCrossRepository\")` is always `None` on `forge board`. Any external user on a public repo can open a fork PR with a matching `headRefName` and a `<!-- forge:runner-stop ... -->` marker matching the fork PR's own `headRefOid` to inject spoofed owner questions into `Needs you`, target any maintainer's `Me` view via `recipient_login`, and shadow the real PR's question (since line 896 takes the first matching open PR). Request `isCrossRepository` for open PRs in `board_facts.prs`.",
-        "file": "src/forge/board_facts.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 899,
-        "priority": "P1",
-        "title": "Cross-repository fork PR guard is bypassed on forge board",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - the owner approves a story, commits a reply to a plan question, or merges a pull request on GitHub and refreshes the board before a runner pass runs\n\n`src/forge/runner_questions.py:101-106` (`visible`) returns every `runner_stops` entry with a `question` unless the item is in `stopped`, without checking whether the stop is still active (`stops.parked` and `stops._still_waiting`, as `stops.open_list` does at `src/forge/stops.py:359-361`). `src/forge/board_facts.py:895-913` then looks up each item in `rows_by_id` (which includes `done`, `building`, and `approved, not started` rows) and creates a new `\"owner question\"` `Needs you` entry whenever `entry is None`. Because `src/forge/approval.py` never calls `stops.lift`, and committing a plan answer or merging a PR on GitHub neither lifts the stop nor wakes the runner, already-approved stories, answered questions, and merged items stay visible in `Needs you` on `forge board` (disagreeing with `forge next`) until a later runner pass runs `stops.maintain`.",
-        "file": "src/forge/runner_questions.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 105,
-        "priority": "P1",
-        "title": "Stale local questions remain in board Needs you after approval, answer, or merge",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Scale\nCase: normal use - a repo has an unanswered question on Windows, headless Linux without notify-send, or past 24 hours of desktop-notice failures while the runner builds or polls another item\n\nWhen `notify_stop` returns `None` (Windows or missing notifier) or `now >= question[\"retry_until\"]` (past 24 hours of failures), `src/forge/runner_questions.py:89-91` sets `question[\"next_attempt_at\"] = due or 0`. Because `src/forge/runner.py:453, 594-596, 779` calls `stops.maintain` every 30 seconds (and on every child exit) without `repo.command_cache()`, `now < 0` is always false on every pass while any other item runs: `deliver()` repeats `task.github_login` (`gh api user`), repeats `notify_stop` (re-invoking failing/15s-timeout desktop commands after 24 hours instead of waiting for a new wake), increments `failed_attempts` without bound, and rewrites `runner.json`. In addition, `src/forge/stops.py:278-295` compares `previous == current` on the full local stop record (including local `failed_attempts`, `next_attempt_at`, and `retry_at`) rather than the published PR payload, so every `failed_attempts` increment, backoff retry, or 24-hour reminder triggers a redundant `runner_recovery.share` (`gh pr list`) and a second `runner.json` write even when the published stop did not change.",
-        "file": "src/forge/runner_questions.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 91,
-        "priority": "P1",
-        "title": "Unpaced delivery retries and full-record share comparison churn GitHub and runner.json every pass",
-        "work": 1
-      }
-    ],
-    "id": "6e259fb1-642d-42b2-b0a8-5cdd18c0297e",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "efb8570e-dedb-4056-82e8-eb1499c0ffc3",
     "last_finding_number": 3,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T17:40:37.630231+00:00",
@@ -117,6 +82,10 @@
       "at": "2026-12-13T18:20:32.355183+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:49:30.407296+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
