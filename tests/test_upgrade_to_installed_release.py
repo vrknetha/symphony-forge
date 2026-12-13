@@ -257,6 +257,15 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert assert_released_history(trimmed, "ARCHIVE", tag) == before
 
     release = upgrade.repo.forge("--version").stdout.split()[-1]
+    hooks = ".agents/hooks.json"
+    earlier = json.loads(upgrade.show(hooks, "main"))
+    client_hook = {"type": "command", "command": "echo client"}
+    earlier["forge-chat"]["PreInvocation"] = [client_hook]
+    old_command = """sh -c '. "$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel)/.forge/hooks.sh" && forge hook {} || exit 2' || exit 2"""
+    earlier["forge-chat"]["SessionStart"][0]["command"] = old_command.replace("{}", "context")
+    for matcher in earlier["forge-chat"]["PreToolUse"]:
+        matcher["hooks"][0]["command"] = old_command.replace("{}", "deny")
+    upgrade.on_main(hooks, json.dumps(earlier, indent=2) + "\n")
     # Model the earlier generated workflow, before sync added the base to the test step.
     workflow = ".github/workflows/forge.yml"
     _, _, jobs = upgrade.show(workflow, "main").split("\n", 2)  # Drop the current header and digest.
@@ -327,6 +336,16 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         name = "upgrade-forge-to-" + release.replace(".", "-")
         assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),
                      release=release, name=name)
+        installed = json.loads(upgrade.show(hooks, f"fix/{name}"))
+        [kept, approval] = installed["forge-chat"]["PreInvocation"]
+        assert kept == client_hook and "forge hook approval" in approval["command"]
+        [startup] = installed["forge-chat"]["SessionStart"]
+        assert "forge hook context" in startup["command"]
+        tools = installed["forge-chat"]["PreToolUse"]
+        assert [entry["matcher"] for entry in tools] == ["run_command", "manage_task"]
+        for entry in tools:
+            [guard] = entry["hooks"]
+            assert "forge hook deny" in guard["command"]
         assert ('For GitHub merge protection settings, follow the "GitHub merge protection" '
                 'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.') in result.stdout
         # A missing snapshot input would send generated skills to model review.
