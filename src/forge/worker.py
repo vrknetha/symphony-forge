@@ -367,12 +367,11 @@ def _work(args: argparse.Namespace) -> bool:
             round_number = 1 + len({(entry["conversation"], entry["turn"])
                                     for line in turns.read_text(encoding="utf-8").splitlines()
                                     if "turn" in (entry := json.loads(line))}) if turns.exists() else 1
-        changes = ""
-        if thread:
+        changes = None
+        if thread and not merge_first:
             saved = session_record if is_native else session or codex.record(top, item)
             changes = _changes(top, saved.get("head") or saved["start"])
-        brief, subject = _brief(match, top, state, findings, failing, note, question, round_number,
-                                continued=bool(thread) and not merge_first, changes=changes)
+        brief, subject = _brief(match, top, state, findings, failing, note, question, round_number, changes)
         fresh_brief = None
         if thread:
             fresh_brief, _ = _brief(match, top, state, findings, failing, note, question,
@@ -507,8 +506,7 @@ def _work(args: argparse.Namespace) -> bool:
                         saved = codex.record(top, item)
                         fresh_brief = brief
                         brief, _ = _brief(match, top, state, findings, failing, note, question,
-                                          round_number, continued=True,
-                                          changes=_changes(top, saved.get("head") or saved["start"]))
+                                          round_number, _changes(top, saved.get("head") or saved["start"]))
                     on_codex = True
                 else:
                     saved = codex.record(top, item)[family]
@@ -719,19 +717,18 @@ def _approval(key: str, item: str, top: Path) -> str:
     return approved
 
 
-def _changes(top: Path, start: str) -> str:
-    """For a continued conversation: the commits since its last turn ended, and every changed file git
-    sees in the checkout since then, untracked files included through a temporary index, so git's
-    own index stays as it is."""
+def _changes(top: Path, start: str) -> tuple[str, set[str]]:
+    """Return the turn summary and changed paths, including untracked files and both sides of renames."""
     if repo.run("git", "cat-file", "-e", f"{start}^{{commit}}", cwd=top).returncode:
         start = git("hash-object", "-w", "-t", "tree", "--stdin", cwd=top)
         commits = "The previous commit is unavailable, so the list covers the entire checkout."
     else:
         commits = git("log", "--oneline", f"{start}..HEAD", cwd=top) or "None."
     files = repo.checkout_changes(top, start)
+    paths = {path for line in files.splitlines() for path in line.split("\t")[1:]}
     return (f"\n## Since your last turn\n\nThe new commits:\n\n{commits}\n\nChanged files in "
             "the checkout since your last turn ended, new files included:\n\n"
-            f"```text\n{files}```\n")
+            f"```text\n{files}```\n"), paths
 
 
 def _fix_round(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
@@ -790,7 +787,7 @@ def _test_place(top: Path) -> str:
 def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
            findings: list[dict[str, Any]], failing: list[tuple[str, str]],
            note: str | None = None, question: str | None = None,
-           round_number: int = 1, continued: bool = False, changes: str = "") -> tuple[str, str]:
+           round_number: int = 1, changes: tuple[str, set[str]] | None = None) -> tuple[str, str]:
     """The brief from templates/brief.md, where `<!-- if NAME -->` blocks stay only when NAME is
     on, and its subject: the task's name, or the fix's why."""
     on: set[str] = set()
@@ -862,17 +859,16 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
     if not sample_data:
         on.add("automated")
     if not sample_data and not match["task"] and repo.is_prototype(top):
-        from forge import design
-
         if design.working_build(top, story.landed_ref(top)):
             template = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
             values["prototype_proof"] = template.split("<!-- prototype-proof -->\n", 1)[1].split(
                 "<!-- sample-data-proof -->\n", 1)[0].strip()
     if user_facing:
         on.add("user-facing")
-    inline_design = user_facing or untyped_fix or continued
+    summary, changed = changes or ("", None)
+    inline_design = user_facing or untyped_fix or changed is not None
     values["design_context"], owned_design = design_context(
-        top, design_text, user_facing, inline_design=inline_design)
+        top, design_text, user_facing, inline_design=inline_design, changed=changed)
     values["theme_file"] = " (`apps/web/src/index.css`)" if (top / "apps/web/src/index.css").is_file() else ""
     if owned_design and inline_design:
         on.add("screen-design")
@@ -889,7 +885,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
             for f in findings) or "None."
         values["checks"] = "\n\n".join(
             f"### {name}\n\n```\n{tail}\n```" for name, tail in failing) or "None."
-    if continued:
+    if changed is not None:
         brief = values["summary"] + "\n\nThe earlier brief in this conversation still applies.\n"
         brief += f"Work in the checkout at `{values['checkout']}`.\n"
         brief += "\n" + START_HERE + "\n"
@@ -934,7 +930,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         if findings or failing:
             brief += (f"\n## Fix round\n\n### Open serious findings\n\n{values['findings']}\n"
                       f"\n### Failing checks\n\n{values['checks']}\n")
-        return brief + changes + "\n" + values["handover"] + "\n" + values["prototype_proof"] + "\n", subject
+        return brief + summary + "\n" + values["handover"] + "\n" + values["prototype_proof"] + "\n", subject
     values["standards"] = (HERE / "standards.md").as_posix()
     values["release_notes"] = (HERE / "release-notes").as_posix()
     values["conventions"] = str(CONVENTIONS)
@@ -991,7 +987,7 @@ def commit_nudge(top: Path, base: str, incoming: str = "") -> str:
 
 
 def design_context(top: Path, text: str, user_facing: bool, *, review_base: str = "",
-                   inline_design: bool = True) -> tuple[str, str]:
+                   inline_design: bool = True, changed: set[str] | None = None) -> tuple[str, str]:
     """The same design and short skill guidance on both hosts; only an owned canvas sets a gate."""
     from forge import autoreview, roles, sync
 
@@ -1021,6 +1017,9 @@ def design_context(top: Path, text: str, user_facing: bool, *, review_base: str 
     generated = autoreview.generated_paths(top, review_base, "HEAD", [
         name for name in names if (top / name).is_file()]) if review_base else set()
     for name in names:
+        if changed is not None and name not in changed:
+            parts.append(f"`{name}` (unchanged)")
+            continue
         path = top / name
         if path.is_file() and name in generated:
             size = repo.git("cat-file", "-s", f"HEAD:{name}", cwd=top)

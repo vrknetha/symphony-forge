@@ -923,10 +923,14 @@ def _machine_history(top: Path, *, queue: bool = False) -> Item:
     best: dict[str, Item] = {}
     step_counts = {}
     for rel, state, _ in copies:
-        identity = id(state)
-        if identity not in step_counts:
-            step_counts[identity] = len(_steps(state))
-        if rel not in best or step_counts[identity] > step_counts[id(best[rel])]:
+        current = best.setdefault(rel, state)
+        # The queue only needs counts to compare distinct versions. The board also ranks worktree ties.
+        if queue and current is state:
+            continue
+        for version in (current, state):
+            if id(version) not in step_counts:
+                step_counts[id(version)] = len(_steps(version))
+        if step_counts[id(state)] > step_counts[id(current)]:
             best[rel] = state
     for rel, state in best.items():
         match = STATE.fullmatch(rel)
