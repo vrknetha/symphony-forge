@@ -396,6 +396,10 @@ def started(entry: dict[str, Any] | int, pid: int | None = None) -> None:
                 at = repo.now()
                 run.update(entry, process=process, agent=process, started_at=at,
                            first_started_at=run.get("first_started_at") or at)
+                if run["kind"] == "test":
+                    # Standalone commands have one attempt and no enclosing review run.
+                    run.setdefault("run_id", run["id"])
+                    _lane_event(run, "lane started", at=at, run_id=run["run_id"])
                 entry.update(run)
                 return
     # Stop may win between admission and spawning. Do not leave a cancelled child running.
@@ -406,7 +410,8 @@ def started(entry: dict[str, Any] | int, pid: int | None = None) -> None:
 
 def leave(entry: dict[str, Any]) -> None:
     """Release an entry once its command has ended."""
-    with _queue() as runs:
+    finished = entry if entry["kind"] == "test" and entry.get("started_at") else None
+    with _queue(finished=finished) as runs:
         runs[:] = [run for run in runs if run["id"] != entry["id"] or
                    (not run.get("native") and run["process"]["pid"] != os.getpid()
                     and _running(run["process"]))]
@@ -783,7 +788,7 @@ def load() -> dict[str, Any]:
 
 def stop(args: Any) -> int:
     """A person cancels waiting entries or ends verified process trees before freeing places."""
-    from forge import board, box_rounds, box_ssh_rounds, codex, native, owner_touches, stops, task
+    from forge import board, box_rounds, box_ssh_rounds, codex, native, owner_touches, runner, stops, task
     if os.environ.get("FORGE_WORKER"):
         raise repo.Refused("Only a person can run forge stop; ask the person to stop the run.", "")
     if bool(args.entry_id) == bool(args.item) or (args.entry_id and args.repo):
@@ -843,7 +848,7 @@ def stop(args: Any) -> int:
                 box_ssh_rounds.stop(saved, args.item)
                 remote_stopped = True
                 actions.setdefault((root, args.item), set()).add(f"remote:{saved['round_id']}")
-        for target_root, target_item in targets:
+        for target_root, target_item in actions:
             stops.add(target_root, target_item)
         for run in selected:
             if run.get("native"):
@@ -873,6 +878,8 @@ def stop(args: Any) -> int:
             if "started" not in process or alive is None:
                 raise repo.Refused("Forge cannot verify this run's process; nothing was stopped.", "")
             live_waits.append(process)
+        if live_waits:
+            stops.add(target_root, target_item)
         for process in live_waits:
             if not codex._stop(process, False):
                 raise repo.Refused("Forge could not confirm the run stopped; its place is still held.", "")
@@ -886,6 +893,10 @@ def stop(args: Any) -> int:
             cleared = did_clear or cleared
             if did_clear and kind in lock_ids:
                 actions.setdefault((root, args.item), set()).add(lock_ids[kind])
+    stopped_poll = False
+    if root and [root.as_posix(), args.item] in runner.active().get("polling", ()):
+        stops.add(root, args.item)
+        stopped_poll = True
     for (target_root, target_item), identities in actions.items():
         tree = stops._worktree(target_root, target_item)
         if tree.resolve() == target_root.resolve():
@@ -901,13 +912,14 @@ def stop(args: Any) -> int:
             repo.commit_state(f"Record the owner's stop for {target_item}",
                               repo.write_state(target_item, state, tree), top=tree)
     print("Stopped Forge's hold; stop the subagent in your session too." if held else
-          "Stopped the run." if selected or stopped_wait or cleared or remote_stopped else "There is nothing to stop.")
+          "Stopped the run." if selected or stopped_wait or cleared or remote_stopped or stopped_poll
+          else "There is nothing to stop.")
     return 0
 
 
 def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
     """A surviving session alone does not keep an abandoned round busy."""
-    from forge import codex
+    from forge import codex, stops
 
     lock = codex._item_file(root, item, ".lock", kind)
     with codex._one_at_a_time(lock), _queue() as runs:
@@ -929,6 +941,7 @@ def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
         if any(codex._alive(saved[key]) is not False for key in ("driver", "app_server")
                if saved.get(key)):
             return False
+        stops.add(root, item)
         if saved.get("pending"):
             codex._record(record, pending=None)
         lock.unlink()
@@ -936,7 +949,7 @@ def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
 
 
 @contextlib.contextmanager
-def _queue(*, read_only: bool = False) -> Iterator[list[dict[str, Any]]]:
+def _queue(*, read_only: bool = False, finished: dict[str, Any] | None = None) -> Iterator[list[dict[str, Any]]]:
     """The machine's line of agent runs, to read and change while holding its lock."""
     from forge import codex
 
@@ -1005,9 +1018,21 @@ def _queue(*, read_only: bool = False) -> Iterator[list[dict[str, Any]]]:
             os.replace(path.with_suffix(".new"), path)
         remaining = {run["id"] for run in runs}
         live = {run["id"] for run in retained}
+        if finished and all(run["id"] != finished["id"] for run in before):
+            # Another command may already have removed the exited child or stopped it.
+            from forge import event_log
+
+            if finished.get("item") and not event_log.attempt_ended(Path(finished["checkout_root"]), finished["id"]):
+                _lane_event(finished, "test attempt end", run_id=finished["run_id"],
+                            at=finished.get("ended_at") or repo.now())
         for run in before:
             if run["id"] not in remaining:
-                _lane_event(run, "lane left", end_known=run["id"] in live)
+                ended = finished if finished and finished["id"] == run["id"] else None
+                known = bool(ended) or run["id"] in live
+                if known and run["kind"] == "test" and run.get("run_id"):
+                    _lane_event(run, "test attempt end", run_id=run["run_id"],
+                                at=(ended or {}).get("ended_at") or repo.now())
+                _lane_event(run, "lane left", end_known=known)
 
 
 def _identities(pids: set[int]) -> dict[int, dict[str, Any] | None]:

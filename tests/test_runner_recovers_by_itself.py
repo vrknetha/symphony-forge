@@ -15,6 +15,7 @@ from test_runner_moves_approved_work_to_merge import (
     _install_multi_gh, _runner_exited, _runner_log, _wait_for, runner_cleanup,  # noqa: F401
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
+from test_runner_wait_for_stop import _owner_stop
 from test_worker_runs_wait_for_machine_load import BUSY, stub_load
 
 STORY = "FORGE-RUNNER-3"
@@ -86,7 +87,7 @@ if _s.argv[1:] == ['land', {repair!r}] and _o.environ.get('FORGE_RUNNER'):
     assert stopped in log()
 
 
-def _fail_land(land, message, failures, *, expires=False):
+def _fail_land(land, message, failures):
     return f"""
 if _s.argv[1:] == ['land', 'recover-fix'] and _o.environ.get('FORGE_RUNNER'):
     path = _p.Path({(land.repo.bin / "fault-attempts").as_posix()!r})
@@ -94,8 +95,6 @@ if _s.argv[1:] == ['land', 'recover-fix'] and _o.environ.get('FORGE_RUNNER'):
     with path.open('a', encoding='utf-8') as out:
         out.write(str(_t.monotonic()) + '\\n')
     if len(attempts) < {failures}:
-        if {expires!r} and len(attempts) == 3:
-            _t.sleep(24 * 3600)
         print({message!r}, flush=True)
         _o._exit(1)
 """
@@ -123,8 +122,7 @@ def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(request, tmp_path,
     manual, _ = make_work(land.repo, "Manual fix")
     saved_path = _legacy_park(land, item, tmp_path / name,
                               "This fix pins Forge v1.2.1, but the default branch pins Forge v1.2.2.")
-    stopped = land.repo.forge("stop", manual)
-    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    _owner_stop(land.repo, manual)
     land.commit(land.repo.path, "default-update.txt", "An incoming change", "Update the default branch")
     base = land.repo.git("rev-parse", "HEAD")
     land.repo.git("push", "origin", "main")
@@ -212,8 +210,7 @@ def test_15_runner_saves_stops_without_changing_the_branch_or_index(land, tmp_pa
     if case == "conflicted":
         saved_path = _legacy_park(land, item, tree, "Merging main into the work branch conflicts in conflicting.txt.")
     else:
-        stopped = land.repo.forge("stop", item)
-        assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+        _owner_stop(land.repo, item)
         saved_path = land.repo.path / ".git/forge/runner.json"
 
     _runner(land, tmp_path, monkeypatch, "", install_gh=False)
@@ -246,7 +243,20 @@ def test_6_runner_waits_for_an_unpublished_pin(land, tmp_path, monkeypatch, fake
     _agent(land)
     item, _ = make_work(land.repo, "Recover fix")
     failure = "Because there is no version of symphony-forge==1.2.99, the requirements cannot be satisfied."
-    code = _fail_land(land, failure, 4 if expires else 2, expires=expires)
+    code = _fail_land(land, failure, 4 if expires else 2)
+    if expires:
+        # Advance between passes. A jump in the fourth child can race the runner's clock read.
+        code += f"""
+if any('forge.runner' in arg for arg in _s.orig_argv):
+    _log = _p.Path({(land.repo.path / ".git/forge/runner.log").as_posix()!r})
+    _sleep = _t.sleep
+    def _expire_pin(seconds):
+        if _log.exists() and _log.read_text('utf-8').count({failure!r}) >= 3:
+            _t.sleep = _sleep
+            seconds = 24 * 3600
+        _sleep(seconds)
+    _t.sleep = _expire_pin
+"""
     notices = _runner(land, tmp_path, monkeypatch, code, clock=True)
 
     def log():
@@ -258,6 +268,7 @@ def test_6_runner_waits_for_an_unpublished_pin(land, tmp_path, monkeypatch, fake
     assert (land.repo.bin / f"merged-fix-{item}").exists() is not expires, log()
     if expires:
         assert len(attempts) == 4
+        assert attempts[3] - attempts[0] >= 24 * 3600, attempts
         assert float((tmp_path / "clock/elapsed").read_text("utf-8")) >= 24 * 3600
         assert f"[stop {item} " in log()
     if os.name != "nt":

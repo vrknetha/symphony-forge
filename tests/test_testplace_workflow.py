@@ -335,7 +335,10 @@ def test_5_queue_tests_block_a_broken_combination(repo, gh, tmp_path, monkeypatc
     monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
     assert re.search(r"(?m)^  merge_group:", workflow)
-    run = _test_command(_jobs(workflow)["tests"])
+    job = _jobs(workflow)["tests"]
+    run = _test_command(job)
+    [checkout] = re.findall(r"(?m)^ +ref: \$\{\{ (.+?) \}\}$", job)
+    [group_base] = re.findall(r"(?m)^ +FORGE_MERGE_GROUP_BASE: \$\{\{ (.+?) \}\}$", job)
 
     def commit(message):
         repo.git("add", "-A", cwd=client)
@@ -343,13 +346,26 @@ def test_5_queue_tests_block_a_broken_combination(repo, gh, tmp_path, monkeypatc
                  "commit", "-qm", message, cwd=client)
         return repo.git("rev-parse", "HEAD", cwd=client)
 
-    def check(head, queue_base=""):
-        repo.git("checkout", "--detach", head, cwd=client)
+    def check(head, event_sha, queue_head="", queue_base=""):
+        # Simulate GitHub's event fields. Keep the fallback distinct even for the
+        # queue so checking out the last PR's test merge cannot pass unnoticed.
+        fields = {"github.sha": event_sha, "github.event.pull_request.head.sha": head,
+                  "github.event.merge_group.head_sha": queue_head,
+                  "github.event.merge_group.base_sha": queue_base}
+        ref = next(fields[key] for key in checkout.split(" || ") if fields[key])
+        repo.git("checkout", "--detach", ref, cwd=client)
+        assert repo.git("rev-parse", "HEAD", cwd=client) == (queue_head or event_sha)
         env = os.environ.copy()
+        env.update(GITHUB_SHA=event_sha, FORGE_MERGE_GROUP_BASE=fields[group_base])
         if queue_base:
-            env.update(GITHUB_EVENT_NAME="merge_group", FORGE_MERGE_GROUP_BASE=queue_base)
+            env.update(GITHUB_EVENT_NAME="merge_group")
+            assert env["FORGE_MERGE_GROUP_BASE"] == queue_base
         return subprocess.run(run, shell=True, cwd=client, env=env, capture_output=True,
                               text=True, encoding="utf-8", timeout=60)
+
+    def pr_checkout(head):
+        return repo.git("commit-tree", f"{head}^{{tree}}", "-p", base, "-p", head,
+                        "-m", "Simulated pull request test merge", cwd=client)
 
     toml = client / "forge.toml"
     config = toml.read_text(encoding="utf-8")
@@ -379,19 +395,26 @@ def test_5_queue_tests_block_a_broken_combination(repo, gh, tmp_path, monkeypatc
     old_locator = commit("Test the Save button by name")
     for head, path in ((rename, "src/button.html"), (old_locator, "tests/test_button_name.py")):
         assert repo.git("diff", "--name-only", base, head, cwd=client) == path
-        passed = check(head)
+        event_sha = pr_checkout(head)
+        assert event_sha != head
+        passed = check(head, event_sha)
         assert passed.returncode == 0 and "1 passed" in passed.stdout, passed.stdout + passed.stderr
 
+    # GitHub chooses the group after separate admissions. Simulate the first
+    # change in the queue base, distinct from main and the submitted PR head.
+    queue_base = repo.git("commit-tree", f"{rename}^{{tree}}", "-p", base,
+                          "-m", "Simulated first queue squash", cwd=client)
+    assert queue_base not in (base, rename)
     for name in ("Save", "Publish"):
         if name == "Publish":
             repo.git("checkout", "--detach", old_locator, cwd=client)
             locator.write_text(locator.read_text(encoding="utf-8").replace("'Save'", "'Publish'"),
                                encoding="utf-8")
         test_head = old_locator if name == "Save" else commit("Test the Publish button by name")
-        tree = repo.git("merge-tree", "--write-tree", rename, test_head, cwd=client)
-        queue_head = repo.git("commit-tree", tree, "-p", rename, "-p", test_head,
+        tree = repo.git("merge-tree", "--write-tree", queue_base, test_head, cwd=client)
+        queue_head = repo.git("commit-tree", tree, "-p", queue_base, "-p", test_head,
                               "-m", "Combine queued pull requests", cwd=client)
-        result = check(queue_head, rename)
+        result = check(test_head, pr_checkout(test_head), queue_head, queue_base)
         output = result.stdout + result.stderr
         if name == "Save":
             assert result.returncode != 0, output

@@ -21,11 +21,12 @@ REFUSALS = {
 }
 
 MARK = "Forge writes this role with forge sync from forge.toml's [models]; change forge.toml, not this file."
-BUILD = ("Build the bounded task you were handed, in this checkout and nothing more. Follow the repo's "
-         "AGENTS.md rules and the standards page. Write the end-to-end test first and watch it fail, "
-         "then take the smallest change that makes it pass. A file outside the task's Scope that the "
-         "change needs you may change; name it and why in your handoff. Stop only for a one-way step, "
-         "a security question or a new moving part. Run tests in the foreground, commit your own work "
+INVESTIGATE = "Within scope, test your assumptions, find the cause of failures and try another approach if the first fails. "
+BUILD = ("Build only the assigned task in this checkout. Follow AGENTS.md and the standards page. "
+         + INVESTIGATE +
+         "Follow the brief's test mode for what to write and run, and its rule for when to ask. "
+         "A file outside the task's Scope that the change needs you may change; name it and why in your handoff. "
+         "Run permitted tests in the foreground, commit your own work "
          "with a short plain-English message, and never commit to the default branch, skip the git "
          "hooks, push or merge.")
 READ_ONLY = ("Change no files: report what you found with exact paths, symbols and evidence, and "
@@ -40,11 +41,10 @@ ROLES = {
                  BUILD + " Keep keyboard access, labels and contrast, and handle loading, error and "
                          "empty states."),
     "tester": ("build", "Writes and fixes automated tests for a bounded task.",
-               BUILD + " Test behaviour at the boundary the user touches, never internals, and never "
+               BUILD + " When automated tests apply, test behaviour at the boundary the user touches, never internals, and never "
                        "weaken a test to hide a defect."),
     "refactorer": ("build", "Makes behaviour-preserving refactors for a bounded task.",
-                   BUILD + " Keep behaviour and validation exactly as they are; the existing tests "
-                           "must pass unchanged."),
+                   BUILD + " Preserve behaviour and validation. Existing tests must pass unchanged."),
     "explorer": ("explore", "Explores the codebase and traces dependencies without changing files.",
                  "Answer the question you were handed by reading the repo. " + READ_ONLY),
     "reader": ("grill", "Cold reads a plan for blocking defects without changing files.",
@@ -58,8 +58,8 @@ ROLES = {
                   "Give one recommendation, its reason and how sure you are, choosing the fewest "
                   "moving parts that meet Done-when, and name any new moving part. " + READ_ONLY),
     "debugger": ("review", "Finds the root cause of a hard failure.",
-                 "Reproduce the failure, then trace it to a confirmed root cause and the smallest "
-                 "fix, with the test that would fail without it. " + READ_ONLY),
+                 INVESTIGATE + "Use the brief's test mode. Report evidence and the smallest fix "
+                 "with the check that would fail without it. " + READ_ONLY),
     "security": ("review", "Checks trust boundaries, validation, permissions and secrets.",
                  "Check where input enters, that every data access checks permission, and that "
                  "secrets and personal data stay out of code and logs; state the evidence and the "
@@ -72,10 +72,14 @@ ROLES = {
 
 def worker_test_step(place: str, base: str, incoming: str) -> str:
     """Give full briefs, continued briefs and commit reminders the same instructions."""
+    handback = (" Then run `forge test --handback` in the foreground against the committed change. "
+                "It checks the committed proof list, applicable UI rules and standalone lint. "
+                "Fix and commit its failures, then rerun `forge test --handback` before handback. "
+                "If no standalone lint can be identified, leave lint on its existing check path.")
     if place == "sample":
         return ("commit your work on this branch first, then walk each demo step in a browser and "
-                "record its result in the `Proof list:`; "
-                "do not add or run automated tests or CI while `sample_data = true`.")
+                "record its result in the `Proof list:`; do not add or run automated tests or CI "
+                "while `sample_data = true`." + handback)
     if place == "local":
         return ("commit your work on this branch first, then run the change's related tests through "
                 "`forge test` in the foreground once, at the end of your turn. Wait for it to finish; "
@@ -84,7 +88,7 @@ def worker_test_step(place: str, base: str, incoming: str) -> str:
                 "merge base with `origin/<default branch>`, on at most two test processes; a picker "
                 "run of five or fewer related test files skips the lane's wait unless the test "
                 "command or pytest config has a doctest option. It always runs, including uncommitted "
-                "changes. Then commit any fixes. The nightly full run covers the rest.")
+                "changes. Then commit any fixes. The nightly full run covers the rest." + handback)
     resolution = ""
     if incoming:
         resolution = (f"Replace `<resolution-commit>` with the first merge on the first-parent history after {base} "
@@ -95,9 +99,10 @@ def worker_test_step(place: str, base: str, incoming: str) -> str:
     return (f"commit your work first, then run `forge test --round {base}` in the foreground "
             f"from a clean checkout. {resolution}Wait for it to finish. Fix and commit any failures, "
             "then rerun against the same base before handing back this round. Each run has 120 seconds "
-            "after admission. Leave tests that time out or cannot be selected safely to pull request CI. "
+            "after admission. If no tests are selected, no test command starts. Leave tests that time "
+            "out or cannot be selected safely to pull request CI. "
             "`forge test --change` runs separate lint and type checks on this machine. "
-            "Checks that share a script with tests run in CI.")
+            "Checks that share a script with tests run in CI." + handback)
 
 
 def model_family(model: str) -> str:

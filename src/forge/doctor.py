@@ -141,7 +141,8 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
         ref = entry.get("branch", "")
         if not ref.startswith("refs/heads/"): continue
         branch = ref.removeprefix("refs/heads/")
-        if branch.startswith(prefixes) and branch.partition("/")[2] not in names:
+        if (branch.startswith(prefixes) and branch.partition("/")[2] not in names
+                and not codex.chat_checkout(Path(entry["worktree"]))):
             trees[branch] = (entry["worktree"], entry["HEAD"])
     if not trees: return []
 
@@ -185,6 +186,11 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
             state = "merged"
         elif branch in closed:
             state = "closed"
+        elif (all_prs and branch.startswith("story/") and story.KEY.fullmatch(branch[6:])
+              and (_story_done(top, branch[6:]) or
+                   (repo.read_state(branch[6:], Path(folder)) or {}).get("status") == "done")):
+            if not saved_commit(top, head): continue
+            state = "done"
         elif branch in candidates and head in in_main:
             state = "in main"
         else:
@@ -198,9 +204,16 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
     return found
 
 
+def saved_commit(top: Path, head: str) -> bool:
+    """A matching tree alone cannot prove that a local commit was pushed."""
+    return bool(repo.git("for-each-ref", "--count=1", f"--contains={head}", "--format=%(refname)",
+                         "refs/remotes/origin", cwd=top)) or repo.run(
+        "git", "merge-base", "--is-ancestor", head, story.landed_ref(top), cwd=top).returncode == 0
+
+
 def _removable(path: Path, ref: str, head: str) -> bool:
     return (not (path / ".gitmodules").exists()
-            and repo.git("symbolic-ref", "--quiet", "HEAD", cwd=path) == ref
+            and repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=path) == ref
             and repo.git("show-ref", "--hash", "--verify", "HEAD", cwd=path) == head
             and not task.worktree_files(path))
 
@@ -300,6 +313,7 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
     kept = dict.fromkeys(path for path, *_ in finished)
     for path, branch, head, state, held, pr in finished:
         ref = f"refs/heads/{branch}"
+        confirmed = None
         try:
             if held or path in live: continue
             item = task.branch_item(branch, path)
@@ -309,10 +323,11 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                         and not task._merged(story.landed_ref(top), name, top)):
                     del kept[path]
                     continue
-                if (branch.startswith("story/") and state_record.get("status") not in ("done", "dropped")
-                        and not _story_done(top, name)):
-                    del kept[path]
-                    continue
+                if branch.startswith("story/") and state not in ("merged", "done"):
+                    finished_story = state_record.get("status") in ("done", "dropped") or _story_done(top, name)
+                    if not finished_story or (state == "in main" and not saved_commit(top, head)):
+                        del kept[path]
+                        continue
                 if events is None:
                     events = board._event_history(top)[1]
                 if board.active_runs(path, name, events.get(name, [])): continue
@@ -322,7 +337,10 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                             or not isinstance(pr.get("body"), str)
                             or not time_records.when(pr.get("mergedAt"))):
                         continue
-                    event_log.clean_test_output(top, name)
+                    confirmed = name
+                    if not any(row.get("event") == "item finished" for row in events.get(name, [])):
+                        repo.record_event(top, name, "item finished", at=pr["mergedAt"],
+                                          round=state_record.get("round"))
                     close._refresh_record(top, name, state_record, pr)
                 receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
                 if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
@@ -344,18 +362,25 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                 continue
             count += 1
             del kept[path]
-            if item:
+            if item and not confirmed:
                 event_log.clean_test_output(top, item[0])
             if repo.git("show-ref", "--hash", "--verify", ref, cwd=main) != head: continue
             deleted = repo.run("git", "branch", "-D", branch, cwd=main)
         except (OSError, ValueError, subprocess.SubprocessError, repo.Refused):
             continue
+        finally:
+            if confirmed:
+                with suppress(OSError, subprocess.SubprocessError, repo.Refused):
+                    event_log.clean_test_output(top, confirmed)
+                    event_log.clean_finished_item(top, confirmed)
         if report is not None:
             if deleted.returncode:
                 report(f"Removed {path}, but its branch {branch} is still here: "
                        f"{_last(deleted).rstrip('.')}.", f"git branch -D {branch}")
             elif state == "in main":
                 print(f"- Fixed: removed {path}. The default branch already has its changes.")
+            elif state == "done":
+                print(f"- Fixed: removed {path}. The story is complete and its commits are saved.")
             else:
                 print(f"- Fixed: removed {path}, whose pull request is {state}.")
     for path in kept:

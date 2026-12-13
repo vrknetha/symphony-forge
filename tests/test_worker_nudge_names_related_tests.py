@@ -27,6 +27,12 @@ def _related_test_skills(client):
         assert "run the change's related tests through `forge test`" in validation.lower()
         assert "in ci mode" in validation.lower()
         assert "forge test --round <base>" in validation
+        assert "forge test --handback" in validation
+        assert "proof list" in validation.lower()
+        assert "ui rules" in validation.lower()
+        assert "standalone lint" in validation.lower()
+        assert "fix and commit" in validation.lower()
+        assert "rerun `forge test --handback`" in validation
         assert "wider related tests, lint and type checks stay in pull request ci." in validation.lower()
         assert "previously failing tests" not in validation.lower()
         assert "watch a regression fail before the repair" not in validation.lower()
@@ -44,6 +50,11 @@ def _related_test_skills(client):
         assert "run the related tests through `forge test`" in refresh.lower()
         assert "ci mode" in refresh.lower()
         assert "do not run them here" in refresh.lower()
+        assert "forge test --round <base>" in guide
+        assert "forge test --handback" in guide
+        assert "proof list" in guide.lower()
+        assert "UI rules" in guide
+        assert "standalone lint" in guide
 
 
 @pytest.mark.parametrize("landed", ["local", "ci-conflict", "missing-config"])
@@ -91,9 +102,12 @@ def test_1_the_commit_nudge_and_continued_round_use_the_test_lane(repo, monkeypa
             assert f"first merge on the first-parent history after {before}" in call["brief"]
             assert f"with {incoming} as its other parent" in call["brief"]
             assert "forge test --round <resolution-commit>" in call["brief"]
+            assert "forge test --handback" in call["brief"]
         return
     assert "run the change's related tests through `forge test`" in initial["brief"].lower()
     assert "run the change's related tests through `forge test`" in nudged["brief"].lower()
+    for call in (initial, nudged):
+        assert "forge test --handback" in call["brief"].lower()
     _commit_test_fixes(nudged["brief"])
 
     if landed == "missing-config":
@@ -105,6 +119,7 @@ def test_1_the_commit_nudge_and_continued_round_use_the_test_lane(repo, monkeypa
     continued = calls(log)[-1]
     assert bool(continued["options"].get("resume"))
     assert "run the change's related tests through `forge test`" in continued["brief"].lower()
+    assert "forge test --handback" in continued["brief"].lower()
     _commit_test_fixes(continued["brief"])
 
 
@@ -139,6 +154,7 @@ def test_2_clients_receive_related_test_guidance_in_briefs_and_synced_skills(
     assert built.returncode == 0, built.stdout + built.stderr
     brief = " ".join(calls(log)[0]["brief"].split()).lower()
     assert "forge test --round " in brief
+    assert "forge test --handback" in brief
     assert "previously failing tests" not in brief
     assert "Never edit or delete a test to make it pass".lower() in brief
     assert "run the change's related tests through `forge test` in the foreground" not in brief

@@ -150,10 +150,15 @@ to increase deletion counts.
 Never edit source or tests while a test suite is running in the checkout.
 
 Follow `forge.toml`'s `test_place`. In local mode, use `forge test` for validation.
-In CI mode, commit first and run `forge test --round <base>` in the foreground.
-Use the base in this round's brief. Fix and commit failures, then run the same
-command with the same base before handback. Leave timeouts and unsafe selections to CI.
+In CI mode, commit first and run `forge test --round <base>` in the foreground,
+using this round's base. An empty selection starts no test command. Fix and commit
+failures, then rerun with the same base; timeouts and unsafe selections stay with CI.
 For sample-data prototypes, follow the browser proof instructions instead.
+
+In every mode, also run `forge test --handback` in the foreground against the
+committed change. It checks the proof list, applicable UI rules and standalone lint.
+Fix and commit failures, then rerun `forge test --handback`. If Forge cannot
+identify a separate lint step, lint stays on its existing path.
 
 1. Identify the smallest owner and sibling tests the task names in its Tests
    column; include the relevant `tests/` files when changing Forge itself.

@@ -172,6 +172,11 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
                prog=f"forge {args.words}")
     args.args = extra
+    if (top and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
+            and Path(top, "forge.toml").is_file()):
+        from forge import event_log
+
+        event_log.retain_local(Path(top), share_history=args.words in ("board", "next"))
     if args.words == "next" and args.watch:
         from forge import runner_view
 
@@ -282,6 +287,11 @@ def main(argv: list[str] | None = None) -> int:
             command = " ".join(map(str, error.cmd[:2]))
             detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
             refusal = Refused(problem.format(command=command, problem=detail), step)
+        words = sys.argv[1:] if argv is None else argv
+        if len(words) == 2 and words[0] == "land":
+            from forge import land_outcome
+
+            land_outcome.refused(words[1], refusal)
         print(refusal, file=sys.stderr)
         return refusal.code
     except KeyboardInterrupt:  # Ctrl-C: the human stopped it on purpose, so no traceback

@@ -21,14 +21,10 @@ def test_18_merge_refreshes_only_managed_history_and_keeps_handwritten_sections(
     before = "## How it went\n\nThe owner tested the basket with Ana.\n\n"
     after = "\n\n## How it went\n\nThe owner will check back next Tuesday.\n"
     published = before + generated + after
-    github_merge(env, f"fix/{item}")
-    gh = env.repo.bin / "gh"
-    source = gh.read_text("utf-8")
-    gh.write_text(source.replace('"isDraft": False',
-                                f'"isDraft": False, "body": {published!r}'), "utf-8")
+    last_edit = github_merge(env, f"fix/{item}", body=published)
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stderr
-    refreshed = body(env.gh_calls("pr", "edit")[-1])
+    refreshed = last_edit()
     committed = env.repo.git("log", "-1", "--format=%B", "origin/main")
     assert refreshed.startswith(before)
     assert refreshed.endswith(after)
@@ -59,17 +55,13 @@ def test_19_merge_adds_history_to_an_already_ready_pre_upgrade_pull_request(env)
     managed = "<!-- forge:begin -->\nReview: clean, 0 dismissed, 0 advice.\n<!-- forge:end -->"
     after = "\n\n## Owner notes\n\nCheck back next Tuesday.\n"
     published = before + managed + after
-    github_merge(env, f"fix/{item}")
-    gh = env.repo.bin / "gh"
-    source = gh.read_text("utf-8")
-    gh.write_text(source.replace('"isDraft": False',
-                                f'"isDraft": False, "body": {published!r}'), "utf-8")
+    last_edit = github_merge(env, f"fix/{item}", body=published)
 
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stdout + merged.stderr
     edits = env.gh_calls("pr", "edit")
     assert len(edits) == 1, "Merge must publish history on the already-ready legacy pull request"
-    refreshed = body(edits[0])
+    refreshed = last_edit()
     assert refreshed.startswith(before) and refreshed.endswith(after)
     generated = refreshed.split("<!-- forge:begin -->", 1)[1].split("<!-- forge:end -->", 1)[0]
     assert "Review: clean, 0 dismissed, 0 advice." in generated
