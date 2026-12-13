@@ -27,13 +27,13 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_ci_cancels_superseded_pull_request_runs.py",
     "tests/test_ci_limits_pull_requests_to_linux.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-13T16:25:29.922208+00:00",
@@ -47,13 +47,18 @@
     {
       "at": "2026-12-13T17:42:03.956871+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-13T19:49:54.958166+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "7de26cec2e6bbda6968bc96d32c303d99bcaa0c8",
+    "close": "417ecdef-85b1-432a-9270-69ae3cd77832",
+    "head": "db38584069bb8766e1cbaca9b4d78b722bd8c2c7",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "GitHub Actions keeps superseded pull-request test groups running because their job condition uses always(), wasting runner time in Forge and client repos. [GitHub workflow cancellation reference](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-cancellation)",
