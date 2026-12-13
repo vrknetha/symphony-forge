@@ -141,27 +141,18 @@ built no round. Close shows where it saved unreadable replies.
 Close retries the selected reviewer on temporary capacity or network errors. If a reviewer
 outage or confirmed CI interruption exhausts retries, evidence stays pending. Run the command
 shown. Forge keeps evidence for the same revision.
-When Forge prints `<item> waits for <fix>`, the runner resumes it when the default branch repair
-merges or stops for the owner. If a run hits an unpublished Forge release or a full disk, the
-runner sends one notice and retries for up to 24 hours. On a full disk it tries to remove finished
-work folders through the usual cleanup. If machine load or low memory keeps a run waiting for
-five minutes, Forge sends a notice and sends another when the run starts.
-It takes work with recorded activity in the last seven days. Approving or restoring a story, or
-taking a step on any of its parts, counts as activity. While work remains, the runner checks
-about every 30 seconds for parts that can start. It polls pull requests waiting for a human
-merge and removes finished folders.
-It ends when the remaining items need an owner answer or there is no work left. A Forge command
-wakes it again. If Forge's source files change, the runner starts a fresh copy between runs.
+When Forge prints `<item> waits for <fix>`, let the runner resume after the default branch
+repair merges. Answer any owner stop. For an unpublished release, full disk, heavy load or
+low memory, wait for the runner to retry. If it stops, follow the notice.
+The runner takes work with recorded activity in the last seven days. Approving or restoring
+a story or acting on a part counts. A Forge command wakes the runner.
 The runner can answer up to two builder questions per item. It uses the repository, the approved
 plan, or recorded decisions. It checks the cited file and sends the answer with
 `forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
 the builder still needs a choice. Questions about plan approval, wider scope, known defects,
 another review round, or a split go to the owner unless a recorded standing choice covers them.
-The runner puts its owner stops and their next steps on one list. Each new stop sends one desktop notice with the count of other open stops.
-Claude Code, Codex, and Antigravity show the total number of open stops at chat start.
-Claude Code and Codex update the count at the next shell command when it changes.
-The hooks show details only for reasons that no chat or wait has reported in this repo.
-Codex and Antigravity also show pending merges and failures on the hooks that can show text.
+Use `forge next` for the full list of owner stops and next steps. Chat hooks can omit
+previously reported details.
 Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
 No host can wake an idle chat.
 
@@ -268,12 +259,10 @@ The `notifications` module holds `Notification` in schema `notifications`, with
 `createdAtUtc` and `resolvedAtUtc` (null while the record waits).
 TypeScript uses `NotificationsApi` in `libs/notifications/contracts/src/service.ts`,
 token `NOTIFICATIONS_API`, and `NotificationsPrincipal = { id, organisationId }`.
-Call `notify(principal, recipientAccountId, subjectId, subjectName, message, tx?)` to add
-an open entry and `resolve(principal, subjectId, tx?)` to close all open entries for that
-record in the principal's organisation. Pass the feature's transaction as `tx`.
-Python uses `NotificationsService` in `app.notifications.service`:
-`notify(account, recipient_account_id, subject_id, subject_name, message)` and
-`resolve(account, subject_id)` use the caller's session and never commit.
+Pass the feature transaction as `tx` to both calls. Python's `NotificationsService` in
+`app.notifications.service` uses the caller's session and never commits.
+Notify the recipient with the subject ID, name and message. Resolve all open entries
+for the subject in the caller's organisation.
 
 Add `notify` in the same transaction as the change that makes a record wait;
 add `resolve` in the transaction of the action.
@@ -759,16 +748,10 @@ New Python starter apps keep the API contract file (`libs/shared/api-types/opena
 
 When you write the next plan or fix for a Python app and `git ls-files` lists one or both of those paths, offer the owner the move-over fix in one line, before more API parts.
 On a yes, run `forge start` from any work folder.
-The fix changes six files (`.gitignore`, `package.json`, `scripts/test.mjs`, `scripts/affected.mjs` and the two removed generated files), one over the five-code-file limit of a fix, so before the worker starts, run `forge fix allow-large "Move the API contract and its types out of git"` in the new fix's folder, as for any fix that corrects one kind of problem in every place it appears. The steps:
-
-1. Run `git rm --cached --ignore-unmatch libs/shared/api-types/openapi.json libs/shared/api-types/src/api-types.ts`. This removes only these two files from git's index, whichever of them is still tracked, and keeps them on disk. It does not stop when one of them is already untracked. Do not clean the work tree and use no path pattern.
-2. Add both paths to `.gitignore`.
-3. Start the `typecheck` script in `package.json` with `corepack pnpm run api-types && `.
-4. If `scripts/test.mjs` picks parts, run `api-types` before any `tsc` call, and let a change under `apps/api/app/` select the web part too, as the new starter does.
-5. Remove the two paths from the scope of planned parts. Leave their `After` links as they are: parts that add a module still share other files, such as `apps/api/app/main.py`.
-6. Delete these two files on disk, by their two full paths and nothing else (a file that is not there needs nothing). This is safe: `api-types` writes both files from the API code every time, and nothing else is in them. Then run the repo's test command. It must pass and must make both files again. Forge's local test runs in this checkout, so this step is what proves that a fresh copy works.
-
-A branch that changed one or both files gets a modify/delete conflict when it merges the default branch. Run `git rm --cached --ignore-unmatch libs/shared/api-types/openapi.json libs/shared/api-types/src/api-types.ts`: it keeps the removal for whichever of the two paths is still in the index, and does not stop on a path that is already gone. Then run its tests.
+The fix changes six files, over the five-code-file limit. Before the worker starts, run
+`forge fix allow-large "Move the API contract and its types out of git"` in the new fix's folder.
+Name the API contract in the fix so the worker gets the migration steps. Check that tests
+regenerate both files from scratch.
 
 Once in each new or existing repo, turn on GitHub's Dependabot security alerts with
 `gh api --method PUT repos/{owner}/{repo}/vulnerability-alerts`.
