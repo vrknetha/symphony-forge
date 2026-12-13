@@ -64,12 +64,14 @@ def test_1_recovers_abandoned_chat_checkout(healthy_repo, tmp_path, command):
 
 @pytest.mark.platform
 def test_2_next_lists_healthy_work_when_chat_checkout_is_unreadable(healthy_repo):
-    # Git stopped before it wrote the gitdir link back to the checkout.
+    # Git created the initialization lock but stopped before writing gitdir.
     admin = healthy_repo.path / ".git/worktrees/item"
     admin.mkdir(parents=True)
+    lock = admin / "locked"
+    lock.write_text("initializing", encoding="utf-8")
 
     result = healthy_repo.forge("next")
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "healthy-fix" in result.stdout
-    assert admin.is_dir()
+    assert lock.read_text(encoding="utf-8") == "initializing"
