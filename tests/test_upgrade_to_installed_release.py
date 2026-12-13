@@ -10,6 +10,14 @@ Pull request base audit: Extend `test_1_upgrade_to_installed_release_continues_d
 protect the generated test step's event base after an upgrade from v1.0.0. If sync keeps the old
 workflow, the test step cannot select tests from the pull request's checked base. This test owns the
 real upgrade path, while the fresh-client workflow test covers setup. No production seam is needed.
+
+Queue delivery audit:
+1. Protect the approved story part's presence in the queue after upgrading and both generated host
+   guides' move instructions.
+2. A release could update its guides but omit the shared queue command or lose the existing part.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; its current assertions cover
+   release history and guide sync, not the live queue.
+4. No production seam is needed; use the real upgraded command and GitHub test edge.
 """
 
 import json
@@ -227,6 +235,7 @@ pytestmark = pytest.mark.platform
 def test_1_upgrade_to_installed_release_continues_during_runs(
         upgrade, tmp_path, adopted, monkeypatch):
     history = History(upgrade, monkeypatch, adopted=False)
+    history.story()
     merged_url = "https://github.com/acme/shop/pull/321"
     history.prs.append({
         "number": 321, "state": "MERGED", "headRefName": "old-archive",
@@ -248,6 +257,15 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert assert_released_history(trimmed, "ARCHIVE", tag) == before
 
     release = upgrade.repo.forge("--version").stdout.split()[-1]
+    hooks = ".agents/hooks.json"
+    earlier = json.loads(upgrade.show(hooks, "main"))
+    client_hook = {"type": "command", "command": "echo client"}
+    earlier["forge-chat"]["PreInvocation"] = [client_hook]
+    old_command = """sh -c '. "$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel)/.forge/hooks.sh" && forge hook {} || exit 2' || exit 2"""
+    earlier["forge-chat"]["SessionStart"][0]["command"] = old_command.replace("{}", "context")
+    for matcher in earlier["forge-chat"]["PreToolUse"]:
+        matcher["hooks"][0]["command"] = old_command.replace("{}", "deny")
+    upgrade.on_main(hooks, json.dumps(earlier, indent=2) + "\n")
     # Model the earlier generated workflow, before sync added the base to the test step.
     workflow = ".github/workflows/forge.yml"
     _, _, jobs = upgrade.show(workflow, "main").split("\n", 2)  # Drop the current header and digest.
@@ -273,6 +291,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
         assert 'model: "claude-opus-5-5"' in previous
         upgrade.on_main(path, previous + "\n")
+    # History.story installs a reader model. Replace it with the earlier release's selection.
+    settings = re.sub(r"^models\.grill\.claude = .*\n", "", settings, flags=re.M)
     settings = ('models.grill.claude = { model = "opus", effort = "medium" }\n'
                 'models.explore.codex = { model = "gpt-6-luna", effort = "high" }\n' + settings)
     upgrade.on_main("forge.toml", settings)
@@ -309,12 +329,23 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             with monkeypatch.context() as local:
                 local.setenv("PATH", f"{plugins.bin}{os.pathsep}{os.environ['PATH']}")
                 result = upgrade.run(release)
-            assert [row["id"] for row in _state(plugins)["plugins"]] == ["symphony-forge@symphony-forge"]
+            assert [row["id"] for row in _state(plugins)["plugins"]] == [
+                "symphony-forge@symphony-forge"], result.stdout + result.stderr
             assert [row["name"] for row in _state(plugins)["markets"]] == ["symphony-forge"]
 
         name = "upgrade-forge-to-" + release.replace(".", "-")
         assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),
                      release=release, name=name)
+        installed = json.loads(upgrade.show(hooks, f"fix/{name}"))
+        [kept, approval] = installed["forge-chat"]["PreInvocation"]
+        assert kept == client_hook and "forge hook approval" in approval["command"]
+        [startup] = installed["forge-chat"]["SessionStart"]
+        assert "forge hook context" in startup["command"]
+        tools = installed["forge-chat"]["PreToolUse"]
+        assert [entry["matcher"] for entry in tools] == ["run_command", "manage_task"]
+        for entry in tools:
+            [guard] = entry["hooks"]
+            assert "forge hook deny" in guard["command"]
         assert ('For GitHub merge protection settings, follow the "GitHub merge protection" '
                 'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.') in result.stdout
         # A missing snapshot input would send generated skills to model review.
@@ -348,12 +379,18 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             folder = f"fix/{name}:{host}/skills/forge"
             guide = upgrade.repo.git("show", f"{folder}/SKILL.md")
             assert guide == expected
+            assert "forge next --queue" in guide
+            assert "forge next --move ITEM --before OTHER" in guide
+            assert "forge next --move ITEM --after OTHER" in guide
             assert "Use `forge next --offline` for local runner status and saved owner stops." in guide
             assert "Use plain `forge next` for current GitHub status." in guide
             assert "](prototype-reference.md#mainline-deploy)" in guide
             deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
             assert "## Mainline Deploy\n" in deployment
             assert "Deploy dev, and wait until dev reports healthy" in deployment
+        queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))
+        assert queue.returncode == 0, queue.stdout + queue.stderr
+        assert queue.stdout.count(published_item) == 1, queue.stdout
         for path in diagnostics:
             front = upgrade.show(path, f"fix/{name}").split("---", 2)[1].splitlines()
             assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path

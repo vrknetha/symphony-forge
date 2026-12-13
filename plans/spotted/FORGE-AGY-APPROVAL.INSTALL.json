@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/deny.py\tAntigravity deny rule blocks routine commands that mention agy or antigravity as an argument or path\tFORGE-AGY-APPROVAL/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/deny.py",
+      "line": 102,
+      "text": "Antigravity deny rule blocks routine commands that mention agy or antigravity as an argument or path",
+      "from": "blocking",
+      "item": "FORGE-AGY-APPROVAL/INSTALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/sync.py\tAntigravity Windows hooks fail exact-version detection in .forge/hooks.sh due to CRLF output\tFORGE-AGY-APPROVAL/INSTALL",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 102,
+      "text": "Antigravity Windows hooks fail exact-version detection in .forge/hooks.sh due to CRLF output",
+      "from": "blocking",
+      "item": "FORGE-AGY-APPROVAL/INSTALL",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

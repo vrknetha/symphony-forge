@@ -585,6 +585,8 @@ def _work(args: argparse.Namespace) -> bool:
                 asked = questions(final, *replies)
                 identity = repo.record_event(top, item, "worker question", question=asked) if asked else None
                 codex._record(codex._item_file(top, item, ".json", kind),
+                              builder_report=native.builder_report(top, [final, *replies])
+                              if outcome == "completed" and not asked else None,
                               question=asked or None, question_id=identity)
                 if asked:
                     print(f"{asked}\nNext: forge work {item} --note \"<answer>\"")
