@@ -381,9 +381,11 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                 if stops.stopped(top, item):
                     raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
                 if queued_pr or repo.git("rev-parse", f"origin/{default}", cwd=top) == checked_default:
+                    from forge import runner_batch
                     if "/" in item:
                         task.require_active(item, top)
                     if not queued_pr:
+                        runner_batch.require_current(top, item, head, default)
                         done = repo.run("gh", "pr", "merge", str(pr["number"]), "--squash",
                                         "--subject", pr["title"], "--body-file", "-", "--match-head-commit", head,
                                         cwd=top, input=body, timeout=60)
@@ -392,6 +394,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             body_path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
             body_path.write_bytes(body.encode("utf-8"))
             close._gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_path))
+            runner_batch.require_current(top, item, head, default)
             done = repo.run("gh", "api", "graphql", "-f", f"id={queued_pr['id']}", "-f", f"head={head}",
                             "-f", "query=mutation($id:ID!, $head:GitObjectID!) { "
                                   "enqueuePullRequest(input:{pullRequestId:$id, expectedHeadOid:$head}) "

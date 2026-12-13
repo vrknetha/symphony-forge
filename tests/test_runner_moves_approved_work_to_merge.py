@@ -254,6 +254,64 @@ def _install_multi_gh(env, tmp_path: Path, *, source: Path = ROOT / "src") -> No
     _install_process_tracker(env, tmp_path, source)
 
 
+BATCH_WORKFLOW = """on:
+  push:
+    branches: ['forge-batch/**']
+jobs:
+  tests:
+    env:
+      FORGE_GROUPS: '1'
+    steps:
+      - run: forge test --full
+"""
+
+
+def _install_batch_gh(env, tmp_path: Path) -> None:
+    remote = (tmp_path / "remote.git").as_posix()
+    script = GH.replace("PYTHON", sys.executable).replace("REMOTE", repr(remote))
+    batch = '''if args[:2] == ["run", "list"] and "--commit" in args:
+    branch = args[args.index("--branch") + 1]
+    commit = heads()["refs/heads/" + branch]
+    append_json(here / "batch-runs.jsonl", {"branch": branch, "commit": commit})
+    deadline = time.monotonic() + 90
+    while (here / "waiting").exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    answer(json.dumps([{"databaseId": 42, "headBranch": branch, "headSha": commit,
+                        "status": "completed", "conclusion": (here / "result").read_text("utf-8")}]))
+if args[:3] == ["run", "view", "42"]:
+    answer(json.dumps({"jobs": [{"name": "tests", "status": "completed", "conclusion": "success"}]}))
+'''
+    _install(env.repo.bin, "gh", script + batch + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
+    _install_process_tracker(env, tmp_path)
+    env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout="[]")
+
+
+def _wake_batch(land, monkeypatch, *command):
+    with monkeypatch.context() as wake:
+        wake.setenv("FORGE_RUNNER_TICK", "0.05")
+        wake.setenv("FORGE_RUNNER_PASS", "0.5")
+        wake.delenv("FORGE_NO_RUNNER")
+        result = land.repo.forge(*(command or ("lanes",)))
+        assert result.returncode == 0, result.stdout + result.stderr
+        return result.stdout
+
+
+def _ready_pair(land, tmp_path, queued, *, shared_input=False):
+    repo = land.repo
+    _install_batch_gh(land, tmp_path)
+    land.commit(repo.path, ".github/workflows/forge.yml", BATCH_WORKFLOW)
+    _agent(land, 'merge = "agent"\ntest_place = "ci"\nfast_test = "python quick.py"\n')
+    if queued:
+        (repo.bin / "merge-queue-enabled").touch()
+    ready = {}
+    for slug in ("cart", "shipping"):
+        _start_runner_fix(land, slug, f"{slug}/conftest.py" if shared_input else f"{slug}.py")
+        closed = land.close(slug)
+        assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
+        ready[_number(f"fix/{slug}")] = repo.git("rev-parse", f"fix/{slug}")
+    return ready
+
+
 def _idle_macos_memory(repo) -> None:
     # Keep inline children off the real memory reading without importing their Forge package.
     if sys.platform == "darwin":
@@ -593,8 +651,9 @@ def _start_runner_fix(land, slug, file):
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("queued", [False, True], ids=["direct", "github-queue"])
-def test_9_trace_two_ready_pull_requests_through_the_runner(queued, land, tmp_path, monkeypatch):
+@pytest.mark.parametrize("queued,custom", [(False, False), (True, False), (False, True)],
+                         ids=["direct", "github-queue", "custom-checks"])
+def test_9_trace_two_ready_pull_requests_through_the_runner(queued, custom, land, tmp_path, monkeypatch):
     """Before batching, each land waits on its own pushed head. The PR event tests a
     simulated merge instead (test_5_queue_tests_block_a_broken_combination).
     Direct: squash one, refresh and check the other. Queue: admit each original
@@ -605,6 +664,10 @@ def test_9_trace_two_ready_pull_requests_through_the_runner(queued, land, tmp_pa
     _install(repo.bin, "gh", GH.replace("PYTHON", sys.executable).replace("REMOTE", repr(remote))
              + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
     _install_process_tracker(land, tmp_path)
+    if custom:
+        config = (repo.path / "forge.toml").read_text("utf-8").replace('"tests", ', '')
+        land.commit(repo.path, "forge.toml", config + 'test_place = "ci"\n')
+        land.commit(repo.path, ".github/workflows/forge.yml", BATCH_WORKFLOW)
     _agent(land)
     if queued:
         (repo.bin / "merge-queue-enabled").touch()
@@ -624,6 +687,9 @@ def test_9_trace_two_ready_pull_requests_through_the_runner(queued, land, tmp_pa
         ready[_number(branch)] = pushed
     assert repo.git("merge-base", *ready.values()) == base
 
+    if not custom:
+        # A proposed trigger on this checkout cannot enable batching before it lands.
+        repo.write(".github/workflows/forge.yml", BATCH_WORKFLOW)
     start = len(land.gh_calls())
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
@@ -657,6 +723,7 @@ def test_9_trace_two_ready_pull_requests_through_the_runner(queued, land, tmp_pa
             assert head in checked
 
     assert set(ready.values()) <= checked, log
+    assert not any("--commit" in call for call in land.gh_calls("run", "list"))
     if queued:
         admitted = _queue_admissions(land)
         assert sorted((row["number"], row["head"]) for row in admitted) == sorted(ready.items()), log
@@ -683,11 +750,124 @@ def test_9_trace_two_ready_pull_requests_through_the_runner(queued, land, tmp_pa
 
 
 @pytest.mark.platform
+@pytest.mark.parametrize("queued", [False, True], ids=["direct", "github-queue"])
+@pytest.mark.parametrize("change", ["head", "target"])
+def test_10_failed_shared_check_holds_the_batch_until_its_signature_changes(
+        queued, change, land, tmp_path, monkeypatch):
+    """The individual trace cannot detect merging past a failed or stale shared run."""
+    repo = land.repo
+    ready = _ready_pair(land, tmp_path, queued, shared_input=change == "target")
+    runs = repo.bin / "batch-runs.jsonl"
+    result = repo.bin / "result"
+    spawns = tmp_path / "runner-spawns.jsonl"
+
+    def finished():
+        return _runner_exited(tmp_path) and all(
+            (repo.bin / f"merged-{number}").exists() for number in ready)
+
+    result.write_text("failure", encoding="utf-8")
+    _wake_batch(land, monkeypatch)
+    _wait_for(lambda: bool(calls(runs)) and _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    assert len(calls(runs)) == 1, _runner_log(land)
+    assert "The combined check did not pass for" in _runner_log(land)
+    assert not land.gh_calls("pr", "merge") and not _queue_admissions(land)
+
+    started = len(calls(spawns))
+    _wake_batch(land, monkeypatch)
+    _wait_for(lambda: len(calls(spawns)) > started, detail=lambda: _runner_log(land))
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    assert len(calls(runs)) == 1 and not land.gh_calls("pr", "merge") and not _queue_admissions(land)
+
+    if change == "target":
+        land.commit(repo.path, "note.md", "Unrelated change\n")
+        repo.git("push", "-q", "origin", "main")
+    else:
+        land.commit(tmp_path / "repo-fix-cart", "cart.py", "# corrected\n",
+                    "Correct the cart\n\nProof list:\n- Done when: check: read cart.py")
+        closed = land.close("cart")
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        ready[_number("fix/cart")] = repo.git("rev-parse", "fix/cart")
+    result.write_text("success", encoding="utf-8")
+    _wake_batch(land, monkeypatch)
+    if queued:
+        _wait_for(lambda: len(_queue_admissions(land)) == 2, timeout=90, detail=lambda: _runner_log(land))
+        admitted = _queue_admissions(land)
+        assert [(row["number"], row["head"]) for row in admitted] == list(ready.items())
+        assert not land.gh_calls("pr", "merge")
+        for row in admitted:
+            _confirm_github_merge(land, row["number"], row["head"])
+    _wait_for(finished, timeout=90, detail=lambda: _runner_log(land))
+    if not queued:
+        merged = [(call[2], call[call.index("--match-head-commit") + 1])
+                  for call in land.gh_calls("pr", "merge")]
+        assert [number for number, _ in merged] == list(ready), _runner_log(land)
+        assert merged[0][1] == ready[merged[0][0]]
+        second_head = merged[1][1]
+        assert (second_head != ready[merged[1][0]]) == (change == "target")
+        assert land.gh_calls("api", path=f"/commits/{second_head}/check-runs")
+    first, second = calls(runs)
+    assert first["branch"] != second["branch"] and first["commit"] != second["commit"]
+    for head in ready.values():
+        assert repo.git("merge-base", head, second["commit"]) == head
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("queued", [False, True], ids=["direct", "github-queue"])
+def test_11_retry_rejects_a_head_changed_during_the_shared_run(queued, land, tmp_path, monkeypatch):
+    """The retry action must keep both members reserved until the new result is verified."""
+    repo = land.repo
+    _ready_pair(land, tmp_path, queued)
+    runs = repo.bin / "batch-runs.jsonl"
+    (repo.bin / "result").write_text("cancelled", encoding="utf-8")
+    _wake_batch(land, monkeypatch)
+    _wait_for(lambda: bool(calls(runs)) and _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    waiting = repo.bin / "waiting"
+    waiting.touch()
+    try:
+        (repo.bin / "result").write_text("success", encoding="utf-8")
+        retry = _wake_batch(land, monkeypatch, "land", "cart")
+        assert "The runner will check these pull requests together again." in retry
+        _wait_for(lambda: len(calls(runs)) == 2, timeout=90, detail=lambda: _runner_log(land))
+        tree = tmp_path / "repo-fix-shipping"
+        land.commit(tree, "shipping.py", "# changed while waiting\n")
+        repo.git("push", "-q", "origin", "fix/shipping", cwd=tree)
+    finally:
+        waiting.unlink(missing_ok=True)
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    assert len(calls(runs)) == 2
+    assert not land.gh_calls("pr", "merge") and not _queue_admissions(land)
+
+
+@pytest.mark.platform
+def test_12_a_conflicting_first_change_does_not_hide_a_compatible_pair(land, tmp_path, monkeypatch):
+    """Selection must continue past a ready change incompatible with both later changes."""
+    repo = land.repo
+    _install_batch_gh(land, tmp_path)
+    land.commit(repo.path, ".github/workflows/forge.yml", BATCH_WORKFLOW)
+    _agent(land)
+    for slug in ("apple", "cart", "shipping"):
+        _start_runner_fix(land, slug, f"{slug}.py")
+        land.commit(tmp_path / f"repo-fix-{slug}", "shared.txt", "old" if slug == "apple" else "new",
+                    "Set shared value\n\nProof list:\n- Done when: check: read shared.txt")
+        closed = land.close(slug)
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+    (repo.bin / "result").write_text("failure", encoding="utf-8")
+    _wake_batch(land, monkeypatch)
+    _wait_for(lambda: _runner_log(land) and _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    [run] = calls(repo.bin / "batch-runs.jsonl")
+    paths = repo.git("ls-tree", "--name-only", run["commit"]).splitlines()
+    assert "cart.py" in paths and "shipping.py" in paths and "apple.py" not in paths
+    assert [call[2] for call in land.gh_calls("pr", "merge")] == [_number("fix/apple")]
+
+
+@pytest.mark.platform
 @pytest.mark.parametrize("case", ["agent", "human", "outside_current_items"])
 def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, monkeypatch):
     _install_multi_gh(land, tmp_path)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "30" if case == "agent" else "0.5")
+    if case != "agent":
+        land.commit(land.repo.path, ".github/workflows/forge.yml", BATCH_WORKFLOW)
     _agent(land, 'merge = "human"\n' if case == "human" else 'merge = "agent"\n')
     repo = land.repo
 

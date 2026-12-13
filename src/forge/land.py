@@ -117,6 +117,10 @@ def checkout_command(top: Path) -> list[str] | None:
 
 def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     """Use the item checkout for a named land run, or the current source project for its pin."""
+    from forge import runner_batch
+
+    if os.environ.get(runner_batch.PIN):
+        return None  # The runner's release owns the final shared check.
     if repo.ITEM.fullmatch(item):
         branches = (f"task/{item.replace('/', '-')}",) if "/" in item else (f"fix/{item}", f"forge/{item}")
         trees = story.worktrees(top)
@@ -237,6 +241,9 @@ def _land(args: argparse.Namespace) -> int:
                     repo.refuse(close.REFUSALS["not_started"], item=item)
             if not queued and not os.environ.get("FORGE_RUNNER"):
                 stops.lift(main_root, item)
+            if not os.environ.get("FORGE_RUNNER") and stops.retry_batch(main_root, item):
+                say("The runner will check these pull requests together again.")
+                return 0
             if not tool:
                 top = close._worktree(item)
             with stops.track_refusal(main_root, item, top):
@@ -418,11 +425,14 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                 say(f"{item} is ready; a human merges its pull request: {url}")
                 return land_outcome.publish(item, "wait", "human", url)
             say(f"Merging {item}.")
+            from forge import runner_batch
             try:
                 code = merge.merge(step)
                 if report and (merged or _merged(repo.root(), branch)):
                     return land_outcome.publish(item, "merged", "verified", code=code)
                 return land_outcome.publish(item, "wait", "queue", code=code)
+            except runner_batch.Changed:
+                return land_outcome.publish(item, "wait", "progress", "batch")
             except repo.Refused as error:
                 if error.entry is close.REFUSALS["conflict"]:
                     if _repair_conflict(step, top, error):
@@ -813,6 +823,11 @@ def ready_items(top: Path, current: str) -> set[str]:
     return found
 
 
+def land_order(tree: Path, item: str) -> tuple[int, str]:
+    return (int(repo.git("log", "-1", "--diff-filter=A", "--format=%ct", "--",
+                         repo.state_path(item), cwd=tree) or 0), item)
+
+
 def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     """Close and merge every change in close, bases before stacked fixes, otherwise oldest first.
     Run up to the agent places at once. An unready change waits for a ready agent merge or
@@ -834,8 +849,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         state = nextstep.at_ref(top, item, state, prs.get(branch))
         if state.get("status") == "dropped":
             continue
-        age = (int(repo.git("log", "-1", "--diff-filter=A", "--format=%ct", "--",
-                            repo.state_path(item), cwd=tree) or 0), item)
+        age = land_order(tree, item)
         try:
             task.require_active(item, tree)
         except repo.Refused as error:
