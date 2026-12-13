@@ -7,7 +7,8 @@ import tomllib
 
 import pytest
 
-from conftest import ROOT, _install
+from conftest import GH_STUB, ROOT, _install
+from test_close import env as env
 from test_board import DOC
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_story import GRILL, READER, approved_constitution, claude_plan, hook, new_story, ready, worktree
@@ -302,3 +303,88 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
     assert after_change.returncode == 0, after_change.stderr
     shop_map = next(m for m in json.loads(after_change.stdout)["dependency_maps"] if m["id"] == "SHOP")
     assert next(p for p in shop_map["parts"] if p["id"] == "SHOP/EXTRA")["status"] == "Not started"
+
+
+@pytest.mark.timeout(600)
+@pytest.mark.parametrize("stack_setting", [None, "off"])
+def test_2_board_json_tracks_dependency_waits_from_approval_through_merge(
+        env, monkeypatch, stack_setting):
+    # The stack status test checks a live wait. Only a fresh clone after both
+    # merges can expose missing history that local events would hide.
+    from test_last_task_records_story_outcome import github_merge
+    from test_stack_start import configured, reviewed, start
+
+    repo = configured(env, setting=stack_setting)
+
+    def at(value):
+        monkeypatch.setenv("FORGE_NOW", value)
+        monkeypatch.setenv("GIT_COMMITTER_DATE", value)
+
+    def dependency_seconds():
+        machine = repo.forge("board", "--json")
+        assert machine.returncode == 0, machine.stdout + machine.stderr
+        data = json.loads(machine.stdout)
+        part = next(child for item in data["items"] for child in item["children"]
+                    if child["id"] == "STACK/B")
+        return part["item_time"]["seconds"]["waiting_for_dependency"]
+
+    at("2026-09-25T10:10:00+00:00")
+    if stack_setting is None:
+        shown = repo.forge("next")
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+    assert dependency_seconds() == 600, "The unstarted wait begins at the recorded approval"
+
+    at("2026-09-25T10:20:00+00:00")
+    reviewed(env)
+    at("2026-09-25T10:25:00+00:00")
+    shown = repo.forge("next")
+    assert shown.returncode == 0, shown.stdout + shown.stderr
+    before_release = dependency_seconds()
+    if stack_setting is None:
+        assert before_release == 1200, "A reviewed base makes stacking eligible"
+        upper, _ = start(repo, "B")
+        at("2026-09-25T10:35:00+00:00")
+        env.commit(upper, "use.py", "B_VALUE = 1\n")
+        env.open_pr("")
+        closed = env.close("STACK/B")
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+
+        at("2026-09-25T10:40:00+00:00")
+        shown = repo.forge("next")
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+        assert dependency_seconds() == 1500, "The stacked merge wait is a separate interval"
+
+    else:
+        assert before_release == 1500, "With stacking off the wait continues until merge"
+
+    release_at = "2026-09-25T11:00:00+00:00"
+    at(release_at)
+    github_merge(env, "task/STACK-A", merged_at=release_at)
+    merged = repo.forge("merge", "STACK/A")
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    assert dependency_seconds() == (2700 if stack_setting is None else 3600)
+
+    _install(repo.bin, "gh", GH_STUB.format(python=sys.executable))
+    if stack_setting == "off":
+        at("2026-09-25T11:15:00+00:00")
+        upper, _ = start(repo, "B")
+        at("2026-09-25T11:20:00+00:00")
+        env.commit(upper, "use.py", "B_VALUE = 1\n")
+    else:
+        at("2026-09-25T11:05:00+00:00")
+    env.open_pr("")
+    closed = env.close("STACK/B")
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+
+    at("2026-09-25T11:30:00+00:00")
+    (repo.bin / "github-merged").unlink()
+    (repo.bin / "github-merge").rename(repo.bin / "github-merge-A")
+    github_merge(env, "task/STACK-B", merged_at="2026-09-25T11:30:00+00:00")
+    merged = repo.forge("merge", "STACK/B")
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    at("2026-09-25T11:35:00+00:00")
+    remote = env.tmp / "after-both-merges"
+    repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), str(remote))
+    repo.path = remote
+    assert dependency_seconds() == (2700 if stack_setting is None else 3600), (
+        "Completed parts keep their proven dependency waits")

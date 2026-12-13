@@ -427,7 +427,7 @@ def start(args: argparse.Namespace) -> None:
     if not match or not match["task"]:
         refuse(REFUSALS["bad_task"], item=item)
     key, task = match["key"], match["task"]
-    from forge import design, merge_records, owner_touches, story  # story imports this module's helpers
+    from forge import board, dependency_time, design, merge_records, owner_touches, story
     main = main_ref()
     top, doc_rel, story_branch = repo.root(), f"plans/{key}.md", f"story/{key}"
     published = story.plan_ref(top, key)
@@ -489,9 +489,12 @@ def start(args: argparse.Namespace) -> None:
     waiting = [dep for dep in waits_for(item, spec["after"]) if not _merged(main, dep)]
     scope = spec["scope"]
     stacked, refusal = can_start(item, waiting, scope, started, main, top)
+    blockers = waits_for(item, waiting, scope, started)
+    events = board._event_history(top)[1]
+    changes = dependency_time.before_start(top, item, spec["after"], blockers, (stacked, refusal),
+                                           approval, main, events, record=True)
     if refusal:
         raise refusal
-    blockers = waits_for(item, waiting, scope, started)
     tool = getattr(args, "tool", None)
     if tool:
         check_tool(top, item, tool, ref=stacked or start_base(main, key, spec), allow_native=False)
@@ -539,9 +542,11 @@ def start(args: argparse.Namespace) -> None:
     carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
              ) if source != base else None
     state = owner_touches.begin({"tool": tool} if tool else {})
+    state["steps"] = list(dependency_time.steps([*events.get(item, []), *changes], "pre_start"))
     if stacked:
         state.update(stacked_on=blockers[0], base=git("rev-parse", stacked))
     path = _new_checkout(item, branch, f"{key}-{task}", base, state, f"Start {item}", carry)
+    dependency_time.dependents(top, item, parsed["tasks"], approval, main, started, events)
     on = f" on top of {blockers[0]}" if stacked else ""
     print(f"Started {item}{on} on {branch} in {path}")
     print("Keep this part to about 400 changed lines outside tests and docs; close only warns when it is larger.")

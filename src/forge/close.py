@@ -23,7 +23,7 @@ from typing import Any, Callable, Literal
 from forge.close_remote import gh as _gh
 from forge.close_remote import blocked_in_ci, push_ready as _push_ready, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
 from forge.pr_block import bounded_body as _bounded_body
-from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
+from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, dependency_time, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 REFUSALS = {
@@ -258,6 +258,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         legacy_diff = review.fingerprint(previous["commit"], item, top, state,
                                          f"origin/{default}", branch_diff=True)
     stacked_waiting = bool(stacked_on and not task._merged(f"origin/{default}", stacked_on, top))
+    released = stacked_on and not stacked_waiting and dependency_time.stacked_wait(
+        top, item, stacked_on, state, f"origin/{default}", pr, blocked=False)
     review_ref, pr_target = f"origin/{default}", default
     if stacked_waiting:
         base = githooks.fix_base(top, state, review_ref, "HEAD")
@@ -483,7 +485,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         _save(top, item, state, message, *noted)
         for number, title in recorded.items():
             print(f"Dismissal recorded for finding {number}. {title}", flush=True)
-    elif noted or repo.git("diff", "--name-only", "HEAD", "--", repo.state_path(item), cwd=top):
+    elif released or noted or repo.git("diff", "--name-only", "HEAD", "--", repo.state_path(item), cwd=top):
         _save(top, item, state, f"Review of {item}: {result['status']}", *noted)
     local = ""
     if local_tests:
@@ -501,6 +503,9 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             finish("failed")
         elif stacked_waiting:
             finish()
+            dependency_time.stacked_wait(top, item, stacked_on, state, f"origin/{default}", pr, blocked=True)
+        if not serious:
+            dependency_time.released(top, item, f"origin/{default}")
         pr = _publish(top, item, state, branch, pr_target, pr, result, evidence,
                       lead=lead, verification=local + f"CI: {ci}.")
         _attach(top, item, branch)

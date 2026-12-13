@@ -446,6 +446,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                     enumerate(review.get("findings", []), 1)
                     if isinstance(f, dict) and n not in dismissed]
         worker, activity = None, by_item.get(item, [])
+        if kind == "task":
+            activity = readiness.get(item.split("/")[0], {}).get("dependency_events", {}).get(item, activity)
         if (not finished and not (kind == "story" and any(e.get("kind") == "read" for e in activity))
                 and native.lock_alive(codex._item_file(
                     top, item, ".lock", "Grill" if kind == "story" else "Build")) is not False):
@@ -712,7 +714,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         if item["kind"] != "story" or item["stage"] == "done":
             continue
         for tid, spec in task.rows(task.sections(story._plan(top, key, history=history))).items():
-            if ((task.developer(spec) or owners.get(key)) and repo.state_path(f"{key}/{tid}") not in history["expired"]
+            timed = f"{key}/{tid}" in readiness.get(key, {}).get("dependency_events", {})
+            if ((task.developer(spec) or owners.get(key) or timed) and repo.state_path(f"{key}/{tid}") not in history["expired"]
                     and not any(child["id"] == f"{key}/{tid}" for child in item["children"])):
                 child = row(f"{key}/{tid}", "task", spec.get("Name") or tid, {}, landed)
                 child.update(stage="unstarted", next=board_facts.machine_next(["Next: forge next"]))
