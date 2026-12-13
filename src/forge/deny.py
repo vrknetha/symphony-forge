@@ -31,7 +31,7 @@ REFUSALS = {
 }
 
 OPERATORS = set(";&|()<>")
-SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "eval"}
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "eval", "cmd", "powershell", "pwsh"}
 ALONE_BREAKERS = OPERATORS | set("`'\\\n{}=")
 COMMIT_VALUES = {"--message", "--file", "--author", "--date", "--template", "--reuse-message",
                  "--reedit-message", "--fixup", "--squash", "--trailer", "--cleanup",
@@ -99,12 +99,54 @@ def _violation(command: str) -> tuple[str, str] | None:
     for words in _commands(command):
         for i, word in enumerate(words):  # a program may follow sudo, env, xargs or find -exec
             rule = _rule(word.rsplit("/", 1)[-1], words[i + 1:], alone and i == 0)
-            if rule == "antigravity" and i and words[0] in {
-                    "echo", "printf", "rg", "grep", "which", "forge", "forge.exe"}:
-                continue  # A search term, printed name or Forge agent selection.
+            if rule == "antigravity" and not _command_position(words[:i]):
+                continue
             if rule:
                 return rule, " ".join(words)
     return None
+
+
+def _command_position(prefix: list[str]) -> bool:
+    """Only assignments and launchers may precede the program. Stop at an ordinary command."""
+    values = {
+        "sudo": {"-u", "--user", "-g", "--group", "-D", "--chdir"},
+        "env": {"-u", "--unset", "-C", "--chdir"},
+        "xargs": {"-I", "-n", "-P", "-L", "-d", "--max-args", "--max-procs"},
+        "nice": {"-n", "--adjustment"}, "time": {"-f", "-o"},
+        "timeout": {"-k", "-s", "--kill-after", "--signal"},
+        "uv": {"--project", "--python", "--with"}, "exec": {"-a"},
+        "nohup": set(), "command": set(),
+    }
+    i = 0
+    while i < len(prefix):
+        word = prefix[i]
+        i += 1
+        if (word in {"!", "if", "then", "elif", "else", "while", "until", "do", "{"}
+                or re.match(r"[A-Za-z_]\w*=", word)):
+            continue
+        program = word.rsplit("/", 1)[-1]
+        if program == "find":
+            actions = {"-exec", "-execdir", "-ok", "-okdir"}
+            for j in reversed(range(i, len(prefix))):
+                if prefix[j] in actions:
+                    return _command_position(prefix[j + 1:])
+            return False
+        if program not in values:
+            return False
+        if program == "uv":
+            if prefix[i:i + 1] != ["run"]:
+                return False
+            i += 1
+        while i < len(prefix) and prefix[i].startswith("-"):
+            option = prefix[i]
+            if program == "command" and option in {"-v", "-V"}:
+                return False
+            i += 2 if option in values[program] else 1
+            if option == "--":
+                break
+        if program == "timeout":
+            i += 1  # duration
+    return i == len(prefix)
 
 
 def _commands(text: str, depth: int = 0) -> Iterator[list[str]]:
@@ -134,9 +176,20 @@ def _commands(text: str, depth: int = 0) -> Iterator[list[str]]:
 def _run_by(command: list[str], depth: int) -> Iterator[list[str]]:
     """The commands in the script that a shell or eval in this command runs."""
     for i, word in enumerate(command):
-        if word.rsplit("/", 1)[-1] in SHELLS and depth < 4:
-            yield from _commands(" ".join(command[i + 1:]), depth + 1)
-            return
+        shell = word.rsplit("/", 1)[-1].lower().removesuffix(".exe")
+        if shell not in SHELLS or depth >= 4:
+            continue
+        # Start the nested command after the shell options, including bash -e -c and cmd /c.
+        start = i + 1
+        while start < len(command) and command[start].startswith("/" if shell == "cmd" else "-"):
+            option = command[start].lower()
+            start += 1
+            if option in {"/k", "-command"} or option.endswith("c"):
+                break
+        if start == i + 1 and shell != "eval" and not _command_position(command[:i]):
+            continue  # A shell name used as data, such as the search term in git grep cmd agy.
+        yield from _commands(" ".join(command[start:]), depth + 1)
+        return
 
 
 def _rule(program: str, args: list[str], alone: bool = False) -> str | None:

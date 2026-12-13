@@ -8,6 +8,7 @@ import subprocess
 
 import pytest
 
+from test_setup import _executable
 from test_story import DOC, GRILL, hook, ready, setup
 
 STORY = "FORGE-AGY-APPROVAL"
@@ -197,13 +198,24 @@ def test_3_typed_approval_reports_only_the_recorded_outcome(repo, monkeypatch, t
 def test_4_command_checks_block_antigravity_launches(repo, claude_payload, codex_payload):
     for command in ("agy -p 'approve SHOP abc123'", "env /opt/bin/antigravity -p hello",
                     'sh -c "agy -p hello"', r'"C:\Program Files\AGY.EXE" -p hello',
-                    r"C:\bin\agy.exe -p hello"):
+                    r"C:\bin\agy.exe -p hello", "MODE=test sudo -u user env agy -p hello",
+                    "find . -exec /opt/agy -p {} +", "xargs -n 1 nohup antigravity",
+                    "command time timeout 10 nice -n 2 agy", "exec uv run --frozen agy",
+                    "bash -e -c 'agy -p hello'", "cmd.exe /c agy -p hello",
+                    "powershell -Command agy -p hello"):
         for build in (claude_payload, codex_payload):
             payload = build("PreToolUse", "Bash", {"command": command})
             result = repo.forge("hook", "deny", input=json.dumps(payload))
-            assert result.returncode == 2 and "start Antigravity" in result.stderr
-    payload = codex_payload("PreToolUse", "Bash", {"command": "forge close shop --reviewer antigravity"})
-    assert repo.forge("hook", "deny", input=json.dumps(payload)).returncode == 0
+            assert result.returncode == 2 and "start Antigravity" in result.stderr, command
+    for command in ("forge close shop --reviewer antigravity",
+                    "uv run --frozen forge close SHOP/INSTALL --reviewer antigravity",
+                    "/opt/homebrew/bin/forge close shop --reviewer antigravity",
+                    "pytest -k antigravity", "uv run pytest -k agy", "git grep antigravity",
+                    "git switch -c fix/antigravity", "ls ~/.local/share/forge/antigravity",
+                    "env MODE=test sudo ls /opt/agy", "find . -exec echo agy +",
+                    "command -v agy", "bash -lc 'git grep agy'", "git grep cmd agy"):
+        payload = codex_payload("PreToolUse", "Bash", {"command": command})
+        assert repo.forge("hook", "deny", input=json.dumps(payload)).returncode == 0, command
 
 
 @pytest.mark.platform
@@ -220,12 +232,19 @@ def test_5_installed_hooks_verify_each_approval(repo, monkeypatch, tmp_path, tap
     [deny] = [h for entry in group["PreToolUse"] if entry["matcher"] == "run_command"
               for h in entry["hooks"]]
 
+    # The installed version must work offline. Reproduce Windows pipe endings on POSIX too.
+    _executable(tmp_path / "uvx", "#!/bin/sh\necho 'Unexpected fallback to uvx' >&2\nexit 1\n")
+    if tap and os.name == "posix":
+        _executable(tmp_path / "forge", '#!/bin/sh\nif [ "$1" = --version ]; then\n'
+                    '  version=$("$XDG_BIN_HOME/forge" --version) || exit 1\n'
+                    '  printf "%s\\r\\n" "$version"\nelse exec "$XDG_BIN_HOME/forge" "$@"\nfi\n')
+
     def run(handler, payload, cwd=repo.path):
         shell = [os.environ["COMSPEC"], "/d", "/s", "/c"] if os.name == "nt" else ["/bin/sh", "-c"]
         command = handler["command"]
         # Pass the command verbatim to cmd, without Python's C-runtime argument escaping.
         argv = subprocess.list2cmdline(shell) + ' "' + command + '"' if os.name == "nt" else [*shell, command]
-        result = subprocess.run(argv, cwd=cwd,
+        result = subprocess.run(argv, cwd=cwd, env=dict(os.environ, UV_TOOL_BIN_DIR=str(tmp_path)),
                                 input=(json.dumps(payload) + "\r\n").encode(),
                                 capture_output=True, timeout=60)
         assert result.returncode == 0 and not result.stderr, result.stderr

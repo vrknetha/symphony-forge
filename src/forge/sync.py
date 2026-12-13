@@ -67,6 +67,7 @@ forge_compatible() {
   command -v forge >/dev/null 2>&1 || return 1
   [ -z "$forge_pin" ] && return 0
   installed=$(forge --version </dev/null 2>/dev/null) || return 1
+  installed=${installed%"$(printf '\\r')"}
   [ "$installed" = "forge v$forge_pin" ] && return 0
   case "$installed" in
     'forge v'*) ;;
@@ -466,9 +467,9 @@ def _access_comment(top: str) -> str:
 
 
 def merge_attributes(text: str) -> str:
-    # The pinned Windows launcher has CRLF bytes; Git must keep the upstream copy unchanged.
-    rules = (ROADMAP_RULE, SPOTTED_RULE, *(f"{host}/skills/impeccable/scripts/impeccable.cmd -text"
-                                         for host in (".claude", ".codex")))
+    # Git's shell needs LF even on Windows. Keep the upstream .cmd files byte-for-byte.
+    rules = (ROADMAP_RULE, SPOTTED_RULE, f"{LAUNCHER} text eol=lf",
+             *(f"{host}/skills/impeccable/scripts/impeccable.cmd -text" for host in (".claude", ".codex")))
     missing = [rule for rule in rules if rule not in text.splitlines()]
     if missing:
         text = (f"{text.rstrip()}\n" if text.strip() else "") + "".join(f"{rule}\n" for rule in missing)

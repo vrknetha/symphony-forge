@@ -17,6 +17,10 @@ STORY = "FORGE-AGYCHAT-1"
 def test_1_init_adopt_and_sync_install_antigravity_chat(repo, gh, tmp_path):
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    # A teammate's clone has only the tracked attributes to protect Git's shell script.
+    clone = tmp_path / "windows"
+    repo.git("clone", "-q", "-c", "core.autocrlf=true", str(client), str(clone))
+    assert b"\r\n" not in (clone / ".forge/hooks.sh").read_bytes()
     hooks = client / ".agents/hooks.json"
     skills = client / ".agents/skills.json"
     assert json.loads(skills.read_text("utf-8")) == {"entries": [{"path": ".codex/skills"}]}
