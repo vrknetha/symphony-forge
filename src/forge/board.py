@@ -186,6 +186,8 @@ def active_runs(top: Path, item: str, activity: list[Item] | None = None,
                 and event["round"] != round_number):
             continue
         kind = event.get("kind")
+        if kind == "forge":  # Close and recovery measure time without reserving the item.
+            continue
         if kind in ("work", "worker") and not native.worker_alive(top, item, kind, event.get("round")):
             continue
         if kind in ("test", "read") and not item_time.live_step(item, event, activity, item_time.live_lanes(top)):
@@ -571,7 +573,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         for event in activity:
             event_kind = event.get("event")
             if event_kind == "run end":
-                if event.get("kind") == "ci":
+                if event.get("kind") in ("ci", "forge"):
                     continue
                 occurrence_kind, message = "run_finished", f"{event.get('kind', 'Run').capitalize()} finished"
             elif event_kind == "worker question" and event.get("id") == pending:
@@ -825,7 +827,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                "Review " + review_skip.label(e) if e.get("event") == "review result" else
                {"work": "Worker", "worker": "Worker", "ci": "Checks", "read": "Plan read",
                 "test": "Tests", "review": "Review"}.get(e.get("kind"), "Run") + " " + event_lines[e["event"]]}
-              for e in recorded if e.get("event") in (*event_lines, "worker question")][-20:]
+              for e in recorded if e.get("kind") != "forge" and e.get("event") in (*event_lines, "worker question")][-20:]
     time_records.save_body_validation(top)
     return {"version": __version__, "repo_root": repo_root(top),
             **({} if summary else {"daily_start_to_merge": time_records.daily_median(list(items.values()), viewer=viewer)}),
@@ -921,10 +923,14 @@ def _machine_history(top: Path, *, queue: bool = False) -> Item:
     best: dict[str, Item] = {}
     step_counts = {}
     for rel, state, _ in copies:
-        identity = id(state)
-        if identity not in step_counts:
-            step_counts[identity] = len(_steps(state))
-        if rel not in best or step_counts[identity] > step_counts[id(best[rel])]:
+        current = best.setdefault(rel, state)
+        # The queue only needs counts to compare distinct versions. The board also ranks worktree ties.
+        if queue and current is state:
+            continue
+        for version in (current, state):
+            if id(version) not in step_counts:
+                step_counts[id(version)] = len(_steps(version))
+        if step_counts[id(state)] > step_counts[id(current)]:
             best[rel] = state
     for rel, state in best.items():
         match = STATE.fullmatch(rel)
