@@ -17,6 +17,14 @@
     "start": "a5ad37f478959a12f3515dfd0233b439b7df5bb7"
   },
   "doc": "plans/FORGE-AGY-APPROVAL.md",
+  "drop": {
+    "at": "2026-12-13T02:20:41.382799+00:00",
+    "because": "Antigravity 1.5.30 writes ask_question answers after PostToolUse as MODEL and marks headless agy -p prompts as USER_EXPLICIT; hold until Antigravity adds a verified interactive-human signal.",
+    "by": "vrknetha <vrknetha@gmail.com> 1797128441 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
   "human_touches": 1,
   "status": "approved",
   "steps": [
@@ -35,6 +43,10 @@
     {
       "at": "2026-12-12T18:36:10.498868+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-12-13T11:00:46.514072+00:00",
+      "step": "restore"
     }
   ],
   "title": "Approve story plans in Antigravity chat",
