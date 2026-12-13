@@ -1,6 +1,13 @@
 {
   "base": "815c342da287ac5a7e75ed3a5dce4891ce1a7bec",
   "branch": "fix/github-actions-keeps-superseded-pull-req",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2706d-5c1d-7ff1-9b96-ee613f82bca7",
+    "head": null,
+    "start": "dc08a9831fba52c82a402744d6397c9c34d339b5"
+  },
   "done_when": "Workflows generated on init, sync, and upgrade let a newer push cancel the previous run\u2019s test groups while the required tests summary still fails when a group fails.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
