@@ -21,6 +21,12 @@ head, base, attempt and group to GitHub's artifact action and include the hidden
 directory. A missing or misnamed input leaves review without evidence after green
 tests. Extend the fresh-client workflow test to inspect that GitHub input contract.
 Hosted upload is a separate check of GitHub execution. No production seam is needed.
+
+Batch trigger audit: A CI client must run the generated full tests job for a push to
+`forge-batch/**`, and a local-test client must not trigger that job. A missing trigger leaves
+combined pull requests without a shared check. Extend the fresh-client and local-workflow tests,
+then check that sync, adoption, and installed upgrade deliver the trigger. These tests own the
+generated workflow delivery contract. No production seam is needed.
 """
 from __future__ import annotations
 
@@ -36,6 +42,7 @@ from textwrap import dedent
 from threading import Thread
 
 import pytest
+import yaml
 
 import conftest
 from test_setup import _fresh_client
@@ -53,6 +60,10 @@ def _test_command(tests_job: str) -> str:
     return json.loads(step)
 
 
+def _triggers(workflow: str) -> dict:
+    return yaml.load(workflow, Loader=yaml.BaseLoader)["on"]
+
+
 @pytest.mark.platform
 def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path, monkeypatch):
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
@@ -60,6 +71,8 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     repo.git("checkout", "-b", "fix/ci-workflow-test", cwd=client)
+    initial_workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    assert _triggers(initial_workflow)["push"]["branches"] == ["forge-batch/**"]
 
     version = tomllib.loads((client / "forge.toml").read_text(encoding="utf-8"))["version"]
     config = (client / "forge.toml").read_text(encoding="utf-8")
@@ -108,6 +121,7 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     assert synced.returncode == 0, synced.stdout + synced.stderr
 
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    assert _triggers(workflow)["push"]["branches"] == ["forge-batch/**"]
     tests_job = _jobs(workflow)["tests"]
     run = _test_command(tests_job)
     assert run == "forge test --change"
@@ -344,6 +358,7 @@ def test_4_local_workflow_has_no_test_jobs_even_with_a_tests_check(repo, gh, tmp
 
     assert synced.returncode == 0, synced.stdout + synced.stderr
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    assert "push" not in _triggers(workflow)
     names = _jobs(workflow)
     assert "tests" not in names and "tests-passed" not in names and "docs-check" not in names
     review = (client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
