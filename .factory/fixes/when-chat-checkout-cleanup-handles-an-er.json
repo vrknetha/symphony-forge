@@ -27,12 +27,12 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/codex.py",
     "tests/test_abandoned_chat_checkout.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-13T02:22:40.796961+00:00",
@@ -46,13 +46,18 @@
     {
       "at": "2026-12-13T05:29:44.604396+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-13T06:00:54.704052+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "317122cef57f33bcbd356859054adac228cb32b0",
+    "close": "09f3776f-8815-430a-998e-d1edbc101b3e",
+    "head": "f212d6cf3c5e81a72ade029143eb0a756e72c869",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "When chat checkout cleanup handles an error, the missing import raises a NameError and can stop the Forge command.",
