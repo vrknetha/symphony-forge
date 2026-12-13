@@ -46,7 +46,8 @@ def test_6_the_active_test_mode_agrees_with_builder_roles(env, sample):
     for role in ("tester", "refactorer"):
         rules = (where / ".claude/agents" / f"{role}.md").read_text("utf-8")
         assert "Follow the brief's test mode" in rules and "test first" not in rules
-    assert "pass unchanged" in rules
+        if role == "refactorer":
+            assert "pass unchanged" in rules
 
 
 def test_7_the_builder_gets_one_ask_or_decide_rule(rendered_brief, repo):
@@ -68,6 +69,7 @@ def test_8_builders_supply_evidence_and_get_no_three_check_limit(env):
     assert "Only the human dismisses" not in brief
 
 
+@pytest.mark.platform
 def test_9_a_builder_must_trace_the_cause_and_check_every_affected_path(env):
     item, _ = env.start_fix()
     brief = _work(env, item)
@@ -105,6 +107,7 @@ def test_10_antigravity_uses_the_frontend_standards_and_only_available_roles(env
 
 
 def test_11_builders_investigate_within_scope(rendered_brief, repo):
+    # _check_investigation asserts the same contract for each delivered prompt.
     _check_investigation(_mechanical(rendered_brief))
     for role in ("worker", "fixer", "debugger"):
         _check_investigation((repo.path / ".claude/agents" / f"{role}.md").read_text("utf-8"))
