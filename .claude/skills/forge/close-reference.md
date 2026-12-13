@@ -125,6 +125,19 @@ Close and `forge next` warn when this item and another open branch add the same 
 number under a `migrations` folder. The warning names both items and the number. It does not
 stop work or need a setting. Forge refreshes origin once and reads its branch snapshot without
 a checkout. Completed items do not cause warnings, even when their branches remain on origin.
+
+`forge close` checks changed module files for reads and writes through Prisma, SQLAlchemy
+and raw SQL. If another module owns the table, close stops and names the file, line and
+table. Use the owner's public service. For an exception, end the reported line with a
+comment containing `forge-db-ignore: <reason>`. Replace `<reason>` with an explanation,
+for example `-- forge-db-ignore: reconcile totals during the billing handover` in SQL.
+The waiver covers only that line. An empty reason or a comment above the line does not count.
+Close ignores untouched files.
+
+New and newly adopted apps with supported module layouts get this check on their first
+close. Existing apps get it with `forge upgrade`. Sync refreshes both hosts' guides.
+Init copies the selected starter's foreign-key tests. Upgrade keeps the app's tests and schemas.
+
 Close checks the tracked guide copies before review or CI waits when this branch changes
 guides or their templates. If they differ from sync's output, run `forge sync` (`uv run --frozen forge sync`
 in Forge's own checkout) in the folder close names, then commit the generated guides and run close again.
