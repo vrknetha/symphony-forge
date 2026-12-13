@@ -16,7 +16,7 @@ from typing import Any
 from forge import __version__, board, close, codex, doctor, event_log, land, land_outcome, machine, merge, nextstep, repo, runner_log, stops, story, task
 from forge import ideas, plan_scope, workqueue
 
-_SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "CI")
+_SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "FORGE_BOX_GUEST", "CI")
 CURRENT_DAYS = 7
 _RESTART = 75
 _PREVIOUS_PIN = "FORGE_RUNNER_PREVIOUS_PIN"
@@ -379,6 +379,8 @@ def _wake_mtime(path: Path) -> float:
 
 
 def main() -> int:
+    if os.environ.get("FORGE_BOX_GUEST"):
+        return 0
     state_dir = _state_dir()
     state_dir.mkdir(parents=True, exist_ok=True)
     lock_path = state_dir / "runner.lock"
