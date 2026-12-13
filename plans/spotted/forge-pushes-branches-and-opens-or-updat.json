@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/codex.py\tChat cleanup references subprocess without importing it when a temporary checkout is missing.",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 202,
+      "text": "Chat cleanup references subprocess without importing it when a temporary checkout is missing.",
+      "from": "worker",
+      "item": "forge-pushes-branches-and-opens-or-updat",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/close.py\tThree unmodified tests still expect blocked CI closes to push or edit pull requests",
       "kind": "edge",
       "path": "src/forge/close.py",
