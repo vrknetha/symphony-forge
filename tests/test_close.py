@@ -880,6 +880,7 @@ def _empty_commit_check(env):
 
 # --- criterion 27: the pull request's title and summary ----------------------------------------
 
+@pytest.mark.platform
 @pytest.mark.parametrize("kind, title, summary", [
     ("task", "Shoppers can save a basket: Save a basket", "Shoppers can save their basket with one click"),
     ("fix", "Readme greets new readers", "The readme opens with a greeting")])

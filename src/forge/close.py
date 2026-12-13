@@ -532,7 +532,9 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             ci = "passed" if names else "no required checks"
     except BaseException as error:
         finish("failed")
-        ci = "failed" if isinstance(error, repo.Refused) and error.entry is checks.REFUSALS["red"] else "waiting"
+        ci_failed = isinstance(error, repo.Refused) and error.entry in (
+            checks.REFUSALS["red"], checks.REFUSALS["timeout"])
+        ci = "failed" if ci_failed else "waiting"
         _publish(top, item, state, branch, default, pr, result, evidence,
                  lead=lead, verification=local + f"CI: {ci}.")
         raise

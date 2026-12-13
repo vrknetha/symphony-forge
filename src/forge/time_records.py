@@ -18,7 +18,7 @@ CATEGORIES = ("building", "own_tests", "reviewing", "fixing_findings", "waiting_
 LABELS = ("building", "own tests", "reviewing", "fixing findings", "waiting for CI",
           "waiting in line", "waiting for the owner", "unmeasured time")
 HISTORY_SECTION = re.compile(
-    r"## How it went\n.*?(?=\n(?:## |Proof list:|Before coding:|Functional check:|</details>|"
+    r"## How it went\r?\n(?P<content>.*?)(?=\r?\n(?:## |Proof list:|Before coding:|Functional check:|</details>|"
     r"<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
 RESUMED = "<!-- forge:history-resumed -->"
 
@@ -664,7 +664,7 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     previous = HISTORY_SECTION.search(managed[0]) if managed else None
     retained = data.get("legacy_text") or ""
     if previous and not from_body(published):
-        text = previous[0].removeprefix("## How it went\n").strip()
+        text = previous["content"].strip()
         marker = re.search(r"\n<!-- forge:history (\{.*\}) -->\s*$", text)
         complete = False
         if marker:

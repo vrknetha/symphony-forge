@@ -14,7 +14,7 @@ SUMMARY = "<summary>Forge run details</summary>"
 
 def replace_history(body: str, history: str) -> str:
     def update(block: re.Match[str]) -> str:
-        text = block[0]
+        text = block[0].replace("\r\n", "\n")
         section = time_records.HISTORY_SECTION.search(text)
         if section and SUMMARY in text:
             return text[:section.start()] + history + text[section.start() + len(section[0].rstrip("\n")):]
@@ -102,8 +102,8 @@ def replace(body: str, block: str) -> str:
     if not marked:
         return block + "\n\n" + body
     before = body[:marked.start()]
-    if not marked[0].startswith(BEGIN + "\n## Summary"):
-        before = re.sub(r"\AWhy: [^\n]*\nDone when: [^\n]*\n\n?", "", before)
+    if not marked[0].startswith((BEGIN + "\n## Summary", BEGIN + "\r\n## Summary")):
+        before = re.sub(r"\AWhy: [^\n]*\nDone when: [^\n]*\n(?:\r?\n)?", "", before)
         return block + ("\n\n" + before if before else "") + body[marked.end():]
     return before + block + body[marked.end():]
 
