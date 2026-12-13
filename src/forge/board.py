@@ -346,12 +346,14 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     starters = {} if cache is None else _starters(top)
 
     def row(item: str, kind: str, title: str, state: Item, where: Path | str) -> Item:
-        if cache is None:
-            return derive(item, kind, title, state, where)
-        # ponytail: a row's inputs are the facts that name its story or fix, a substring match that can
-        # over-include (SHOP-1 in SHOP-10) and only rebuilds more; a fact naming neither is not an input.
         own = item.split("/")[0]
+        observed = readiness.get(own, {}).get("dependency_events", {}).get(item)
+        if cache is None:
+            return derive(item, kind, title, state, where, observed)
+        # ponytail: substring matches can rebuild extra rows (SHOP-1 in SHOP-10).
+        # Include readiness observations because a different story can release this part.
         inputs = json.dumps([
+            observed,
             # A story's next step reads the default branch, so a story row also rebuilds when it moves.
             item, kind, title, state, str(where), tips.get(str(where)) if where != landed else None,
             tips.get(landed) if kind == "story" else None, [entry for entry in local if own in entry[0] + entry[1]],
@@ -377,7 +379,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 made["idle_seconds"] = max(0, (now - _when(made["idle_since"])).total_seconds())
                 made["stalled"] = made["idle_seconds"] > 86400
         else:
-            made = derive(item, kind, title, state, where)
+            made = derive(item, kind, title, state, where, observed)
             ready, waits = readiness.get(item), person_waits.get(item)
             cache["rebuilt"].append(item)
             running = made["worker"] or made["tests"] or made["activity"]["status"] == "running"
@@ -389,7 +391,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             person_waits[item] = waits
         return made
 
-    def derive(item: str, kind: str, title: str, state: Item, where: Path | str) -> Item:
+    def derive(item: str, kind: str, title: str, state: Item, where: Path | str, observed: list[Item] | None) -> Item:
         if kind == "story" and item in completed:
             state = {**state, **completed[item], "status": "done"}
         elif kind == "task" and item.split("/")[0] in completed:
@@ -445,9 +447,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         findings = [{"title": f.get("title") or "Untitled finding", "priority": f.get("priority")} for n, f in
                     enumerate(review.get("findings", []), 1)
                     if isinstance(f, dict) and n not in dismissed]
-        worker, activity = None, by_item.get(item, [])
-        if kind == "task":
-            activity = readiness.get(item.split("/")[0], {}).get("dependency_events", {}).get(item, activity)
+        worker, activity = None, observed if observed is not None else by_item.get(item, [])
         if (not finished and not (kind == "story" and any(e.get("kind") == "read" for e in activity))
                 and native.lock_alive(codex._item_file(
                     top, item, ".lock", "Grill" if kind == "story" else "Build")) is not False):

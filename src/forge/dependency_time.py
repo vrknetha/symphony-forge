@@ -1,4 +1,5 @@
 """Measure waits at task admission and at the separate stacked close gate."""
+import os
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -7,6 +8,10 @@ from forge import repo, task, time_records
 from forge.time_records import when
 
 Row = dict[str, Any]
+
+
+def allows_stack(top: Path, item: str, dep: str) -> bool:
+    return item.partition("/")[0] == dep.partition("/")[0] and repo.config(top)["stack"] != "off"
 
 
 def admissions(top, key, rows, states, main, history):
@@ -64,7 +69,11 @@ def before_start(top: Path, item: str, after: list[str], blockers: list[str], de
     approved, now = when(approval.get("at")), when(repo.now())
     if not approved or not now or approved > now:
         return []
-    _, refusal = decision
+    stacked, refusal = decision
+    # The runner cannot launch stacks. Its list already includes scope
+    # overlaps, so check the sole blocker for interactive eligibility.
+    if refusal and len(blockers) == 1 and os.environ.get("FORGE_RUNNER"):
+        stacked, refusal = task.can_start(item, blockers, [], {}, main, top, for_timing=True)
     events = by_item.get(item, [])
     starts = {e["dependency"]: e for e in events if e.get("event") == "dependency wait start"
               and e.get("phase") == "pre_start" and e.get("wait_id") and e.get("dependency")
@@ -79,19 +88,33 @@ def before_start(top: Path, item: str, after: list[str], blockers: list[str], de
             start = None
         if refusal and dep in blockers:
             if not start:
-                # An overlap can arise later. Only explicit, as yet unstarted prerequisites
-                # establish that the part was already blocked at approval.
+                # A scope overlap can arise later. An explicit prerequisite
+                # blocks from approval unless a review could have released it.
                 at = repo.now()
-                if dep in after and dep not in starts and not any(
-                        e.get("event") == "review result" and e.get("outcome") == "clean"
-                        for e in by_item.get(dep, [])):
+                reviewed = any(e.get("event") == "review result" and e.get("outcome") == "clean"
+                               for e in by_item.get(dep, []))
+                if dep in after and dep not in starts and not (reviewed and allows_stack(top, item, dep)):
                     at = approval["at"]
                 if record or at == approval["at"]:
                     changes.append(_start(item, dep, "pre_start", at))
-        elif start:
-            at = _merge_date(top, main, dep) if dep not in blockers else None
-            if when(at) and when(start["at"]) <= when(at) <= now:
-                changes.append(_end(start, at))
+            continue
+        if stacked and dep in blockers:
+            # Admission verified this single remote base. Another clone may
+            # have published its review without a local release event.
+            from forge import story
+
+            state = story.json_of(task.show(stacked, repo.state_path(dep), top))
+            reviews = [s.get("at") for s in state.get("steps", []) if s.get("step") == "review"]
+            at = reviews[-1] if reviews else None
+            if not start and dep in after and len(reviews) == 1 and when(at) and approved < when(at) <= now:
+                start = _start(item, dep, "pre_start", approval["at"])
+                changes.append(start)
+        elif start and dep not in blockers:
+            at = _merge_date(top, main, dep)
+        else:
+            continue
+        if start and when(at) and when(start["at"]) <= when(at) <= now:
+            changes.append(_end(start, at))
     if record:
         _save(top, changes)
     return changes
@@ -203,7 +226,8 @@ def released(top, dep, main, *, merged_at=None):
         row = rows.get(name)
         if row:
             after = plan_scope.after_parts(top, key, row, rows)
-            base, error = task.can_start(item, after, task.cell_list(row["Scope"]), busy, main, top)
+            base, error = task.can_start(item, after, task.cell_list(row["Scope"]), busy, main, top,
+                                         for_timing=True)
             if base and not error:
                 _save(top, [_end(e, at) for e in pending if e["item"] == item
                             and base == "origin/task/" + e["dependency"].replace("/", "-")])

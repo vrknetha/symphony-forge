@@ -320,12 +320,12 @@ def test_2_board_json_tracks_dependency_waits_from_approval_through_merge(
         monkeypatch.setenv("FORGE_NOW", value)
         monkeypatch.setenv("GIT_COMMITTER_DATE", value)
 
-    def dependency_seconds():
-        machine = repo.forge("board", "--json")
+    def dependency_seconds(cwd=None, item="STACK/B"):
+        machine = repo.forge("board", "--json", cwd=cwd)
         assert machine.returncode == 0, machine.stdout + machine.stderr
         data = json.loads(machine.stdout)
-        part = next(child for item in data["items"] for child in item["children"]
-                    if child["id"] == "STACK/B")
+        part = next(child for parent in data["items"] for child in parent["children"]
+                    if child["id"] == item)
         return part["item_time"]["seconds"]["waiting_for_dependency"]
 
     at("2026-09-25T10:10:00+00:00")
@@ -335,13 +335,20 @@ def test_2_board_json_tracks_dependency_waits_from_approval_through_merge(
     assert dependency_seconds() == 600, "The unstarted wait begins at the recorded approval"
 
     at("2026-09-25T10:20:00+00:00")
-    reviewed(env)
+    # A runner can publish a stackable base even though it cannot stack work itself.
+    with monkeypatch.context() as runner:
+        runner.setenv("FORGE_RUNNER", "1")
+        reviewed(env)
     at("2026-09-25T10:25:00+00:00")
-    shown = repo.forge("next")
-    assert shown.returncode == 0, shown.stdout + shown.stderr
     before_release = dependency_seconds()
     if stack_setting is None:
         assert before_release == 1200, "A reviewed base makes stacking eligible"
+        other = env.tmp / "after-review"
+        repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), str(other))
+        assert dependency_seconds(other) == 1200, "Another clone has only the approved plan and published review"
+        shown = repo.forge("next", cwd=other)
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+        assert "Next: forge task start STACK/B" in shown.stdout
         upper, _ = start(repo, "B")
         at("2026-09-25T10:35:00+00:00")
         env.commit(upper, "use.py", "B_VALUE = 1\n")
@@ -350,12 +357,16 @@ def test_2_board_json_tracks_dependency_waits_from_approval_through_merge(
         assert closed.returncode == 0, closed.stdout + closed.stderr
 
         at("2026-09-25T10:40:00+00:00")
-        shown = repo.forge("next")
+        with monkeypatch.context() as runner:
+            runner.setenv("FORGE_RUNNER", "1")
+            shown = repo.forge("next")
         assert shown.returncode == 0, shown.stdout + shown.stderr
         assert dependency_seconds() == 1500, "The stacked merge wait is a separate interval"
 
     else:
         assert before_release == 1500, "With stacking off the wait continues until merge"
+        shown = repo.forge("next")
+        assert shown.returncode == 0, shown.stdout + shown.stderr
 
     release_at = "2026-09-25T11:00:00+00:00"
     at(release_at)
@@ -363,6 +374,8 @@ def test_2_board_json_tracks_dependency_waits_from_approval_through_merge(
     merged = repo.forge("merge", "STACK/A")
     assert merged.returncode == 0, merged.stdout + merged.stderr
     assert dependency_seconds() == (2700 if stack_setting is None else 3600)
+    if stack_setting is None:
+        assert dependency_seconds(item="STACK/C") == 1200, "A later merge cannot extend an unstarted sibling's wait"
 
     _install(repo.bin, "gh", GH_STUB.format(python=sys.executable))
     if stack_setting == "off":
@@ -388,3 +401,36 @@ def test_2_board_json_tracks_dependency_waits_from_approval_through_merge(
     repo.path = remote
     assert dependency_seconds() == (2700 if stack_setting is None else 3600), (
         "Completed parts keep their proven dependency waits")
+
+
+def test_3_live_board_keeps_cross_story_wait_after_external_merge(env, monkeypatch):
+    # Audit: cross-story work cannot stack; an earlier clean review must not hide its approval wait,
+    # and a remote merge must end that wait in the cached live row.
+    # Existing test_2 proves same-story command snapshots, not cross-story cache refresh.
+    from test_board_server import clone, live, pushed, snapshot
+    from test_stack_start import configured, reviewed
+    from test_task import story
+
+    repo = configured(env)
+    other = DOC.replace("| none | no |", "| STACK/A | no |")
+    story(repo, other, other, "DEPEND")
+    repo.git("push", "-q", "origin", "story/DEPEND")
+
+    def seconds(url):
+        dependent = next(child for item in snapshot(url)["items"] for child in item["children"]
+                         if child["id"] == "DEPEND/SAVE")
+        return dependent["item_time"]["seconds"]["waiting_for_dependency"]
+
+    monkeypatch.setenv("FORGE_NOW", "2026-09-25T10:10:00+00:00")
+    reviewed(env)
+    shown = repo.forge("next")
+    assert shown.returncode == 0, shown.stdout + shown.stderr
+    teammate = clone(repo, env.tmp)
+
+    with live(repo, FORGE_NOW="2026-09-25T10:20:00+00:00") as url:
+        assert seconds(url) == 1200, "A clean review cannot release work in another story"
+        monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-09-25T10:15:00+00:00")
+        teammate.git("merge", "-q", "--squash", "origin/task/STACK-A")
+        pushed(teammate, "Merge the reviewed work", {})
+        repo.git("fetch", "-q", "origin")
+        assert seconds(url) == 900, "The live row keeps the wait up to the external merge"

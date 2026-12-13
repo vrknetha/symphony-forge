@@ -554,7 +554,7 @@ def start(args: argparse.Namespace) -> None:
 
 
 def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str, list[str]],
-              main: str, top: Path) -> tuple[str | None, repo.Refused | None]:
+              main: str, top: Path, *, for_timing: bool = False) -> tuple[str | None, repo.Refused | None]:
     """The shared waiting-part admission rule, returning its base or refusal."""
     try:
         key = item.split("/", 1)[0]
@@ -563,7 +563,7 @@ def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str
         if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
             raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
                                "Parts of another story must merge first.", "forge next")
-        stacked = stack_base(item, blockers, main, top)
+        stacked = stack_base(item, blockers, main, top) if for_timing or not os.environ.get("FORGE_RUNNER") else None
         if waiting and not stacked:
             refuse(REFUSALS["waiting"], item=item, deps=", ".join(waiting))
         for other, theirs in started.items():
@@ -606,10 +606,10 @@ def forge_merged(main: str, item: str, top: Path | None = None) -> str:
 
 def stack_base(item: str, blockers: list[str], main: str, top: Path | None = None) -> str | None:
     """The single reviewed remote base for a new part; refuse before any start mutation."""
+    from forge import dependency_time
+
     top = top or repo.root()
-    if not blockers or repo.config(top)["stack"] == "off" or os.environ.get("FORGE_RUNNER"):
-        return None
-    if any(base.split("/", 1)[0] != item.split("/", 1)[0] for base in blockers):
+    if not blockers or not all(dependency_time.allows_stack(top, item, base) for base in blockers):
         return None
     if len(blockers) != 1:
         refuse(REFUSALS["two_bases"], item=item, deps=", ".join(blockers))
