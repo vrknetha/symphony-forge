@@ -8,22 +8,50 @@
     "start": "cb2feedf7cb4e8d17de0cceef6ee8d4979bbcc62"
   },
   "human_touches": 0,
-  "known": [],
+  "known": [
+    {
+      "area": "_read() in src/forge/story.py",
+      "file": "src/forge/story.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 193,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Opting in to tools = \"antigravity\" on main does not reach open branches during reads, host access, or pre-merge close",
+      "work": 2
+    }
+  ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "072f0399e7b2054d56c429fcdaeb0af6bd85975572e2cd7a601a195abb3161e7",
-    "changed": "f089020a33e960be29569f098c8a77619a93ec319977c04c3977476418d13392",
-    "commit": "99cf0a55905a02aedf498b99b8d253f287f3c6be",
+    "branch_diff": "30164a41a5be30444b60bc605c62c9d3d91046ec8a4f6bbaa5864f598a481ea1",
+    "changed": "28c154179676634ff79b6c1ad3081c133fa8e501d2057de4b0fbc4a9e8de34ae",
+    "commit": "f20a6670543b01dcdeae9cf8c476db55687b11ad",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "04f3fb41-6172-48ee-b09c-a71c994f834c",
-    "last_finding_number": 0,
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an upgraded repo opts in to tools = \"antigravity\" on its default branch (without setting reviews) while a story or work branch is open, then runs forge read, forge doctor, or forge close in that worktree.\n\nIn src/forge/story.py:180-181,193, forge read refreshes origin/<default> and loads settings via routing.routed_reviews(top, repo.config(top), backup=is_story), then checks isolated = (config.get(\"reviews\") or config[\"tools\"]) == \"antigravity\" and standalone access at line 268. However, routing.routed_reviews (src/forge/routing.py:74-95) only routes \"reviews\" and \"review_backup\" from origin/<default>, never \"tools\" (unlike routing.routed at src/forge/routing.py:13,52-71 used by forge work and planrun). As a result, an open story branch branched before the opt-in keeps its stale tools = \"both\" (or claude/codex): forge read refuses standalone runs, selects the wrong reader inside a chat, and loses Antigravity read isolation if main migrated from reviews = \"antigravity\" to tools = \"antigravity\".\n\nTwo sibling callers share the same gap:\n- src/forge/host_access.py:120-127 passes raw cfg instead of work to routing.routed_reviews(top, cfg, backup=True), so forge doctor in an open worktree reports Antigravity for Builds while still reporting the stale tools family for Reviews and Cold reads.\n- src/forge/close.py:226 validates review_retry.close_config(top, routing.routed_reviews(top, cfg), ...) before _merge_default at line 231, so an open worktree can fail on the branch's stale tools setting before merging main's tools = \"antigravity\".\n\nIn tests/test_antigravity_review.py:118-120, the test masked this by committing tools = \"antigravity\" directly onto the story branch shop (unlike lines 59-60, which set reviews = \"antigravity\" only on main). Route \"tools\" through routed_reviews (or pass routed config where appropriate) and verify forge read on an open story branch without editing the branch's own forge.toml.",
+        "file": "src/forge/story.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 193,
+        "priority": "P1",
+        "title": "Opting in to tools = \"antigravity\" on main does not reach open branches during reads, host access, or pre-merge close",
+        "work": 2
+      }
+    ],
+    "id": "34f8e331-5e9e-4fa9-b990-b907779a9545",
+    "last_finding_number": 1,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T10:24:17.845380+00:00",
@@ -51,6 +79,10 @@
       "at": "2026-12-13T12:26:09.856018+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T13:19:39.881858+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
