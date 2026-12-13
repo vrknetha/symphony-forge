@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-CIONLY-1-SCREENS-REVIEW",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T17:18:03.764242+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T17:18:45.972018+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5846d4db96acd668149787d8cc04fa25cd03cf74",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
