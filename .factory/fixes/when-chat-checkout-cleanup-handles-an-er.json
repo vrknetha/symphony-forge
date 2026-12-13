@@ -16,14 +16,14 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "23955c9693103cfd0dc2fc9986cc9bc65ab1861ee9eb3a194ce5307083dcd3fd",
-    "changed": "2ed9948a3ecb8a8e08bd5a11c67e5177980dfb5a41296f54acf6ecaf0364ed88",
-    "commit": "23e6676970949fc37a741b7a367bc7802e69af3c",
+    "branch_diff": "b96d3929584ebcd225c9b0e89c109e02389a672eb23c26622306b7a541fe1ef3",
+    "changed": "b57de6678f12ec76820654bf01ee857b70f8989495257fcbf98ae2002836a35e",
+    "commit": "0507b29ebe2d42da9608b80bbc2971db44837332",
     "dismissals": [],
     "family": "antigravity",
     "finding_numbers": {},
     "findings": [],
-    "id": "53fabd39-9453-46cc-b097-01ff71f6317b",
+    "id": "8f99362c-b238-4ad9-9fa7-c6f32af859f0",
     "last_finding_number": 0,
     "status": "clean"
   },
@@ -32,7 +32,7 @@
     "src/forge/codex.py",
     "tests/test_abandoned_chat_checkout.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T02:22:40.796961+00:00",
@@ -51,6 +51,10 @@
       "at": "2026-12-13T06:00:54.704052+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T06:07:23.650395+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
