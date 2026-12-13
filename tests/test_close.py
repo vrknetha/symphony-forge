@@ -319,11 +319,17 @@ def submitted_bodies(env) -> list[dict[str, str]]:
 
 
 def pr_section(published: str, title: str) -> str:
-    """Read a visible lead section from the body sent to GitHub."""
+    """Read a section from the body sent to GitHub."""
     content = published.split(f"## {title}\n\n", 1)[1]
     for marker in ("\n## ", "\nWhy:", "\n<details>"):
         content = content.split(marker, 1)[0]
     return content
+
+
+def folded_findings(published: str) -> str:
+    """The fold now includes past rounds too. Only the findings section gives current decisions."""
+    details = published.split("<details>", 1)[1].split("</details>", 1)[0]
+    return pr_section(details, "Dismissed and advisory findings")
 
 
 @pytest.fixture

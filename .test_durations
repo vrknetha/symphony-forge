@@ -1763,7 +1763,7 @@
     "tests/test_merge_enable_requires_an_external_terminal.py::test_1_agent_refusal_names_a_terminal_outside_claude_code_or_codex[new-identities1]": 2.222924665780738,
     "tests/test_merge_enable_requires_an_external_terminal.py::test_1_agent_refusal_names_a_terminal_outside_claude_code_or_codex[new-identities2]": 2.7161577919032425,
     "tests/test_merge_history_preserves_notes.py::test_18_merge_refreshes_only_managed_history_and_keeps_handwritten_sections": 1.290100084000187,
-    "tests/test_merge_history_preserves_notes.py::test_19_merge_adds_history_to_an_already_ready_pre_upgrade_pull_request": 0.4912133759999051,
+    "tests/test_merge_history_preserves_notes.py::test_19_merge_adds_history_to_an_already_ready_pre_upgrade_pull_request[legacy-no-fold]": 0.4912133759999051,
     "tests/test_merge_ready.py::test_2_merge_setting_comes_from_default_branch": 0.7265069590000621,
     "tests/test_merge_ready.py::test_3_close_records_ready_and_next_names_merge[agent]": 1.525141167000129,
     "tests/test_merge_ready.py::test_3_close_records_ready_and_next_names_merge[human]": 1.4799927080000543,
