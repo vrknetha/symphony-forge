@@ -8,6 +8,7 @@ import subprocess
 import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
+from urllib.parse import quote
 from forge import board_facts, checks, close, codex, fasttest, github, githooks, prcheck, quicktest, repo, review, story, task, time_records
 
 COMMANDS = [{
@@ -121,6 +122,7 @@ def _shared_test_input(name: str) -> bool:
     path = Path(name)
     return (
         name.startswith((".github/workflows/", ".forge/"))
+        or "templates" in path.parts[:-1]
         or path.name in {"forge.toml", "conftest.py", "package.json", "pyproject.toml", "Pipfile",
                          "pytest.ini", "tox.ini", "setup.cfg", "pnpm-workspace.yaml", "nx.json",
                          "turbo.json", ".npmrc", ".nvmrc", ".node-version", ".python-version"}
@@ -132,7 +134,7 @@ def _shared_test_input(name: str) -> bool:
     )
 
 
-def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dict) -> bool:
+def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dict, pr: dict) -> bool:
     if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
         return False
     try:
@@ -144,6 +146,20 @@ def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dic
             own, incoming = (set(fasttest.git_files(*diff, tip)) for tip in (head, target))
             if any(name in own or _shared_test_input(name) for name in incoming
                    if not name.startswith(review.BOOKKEEPING)):
+                return False
+            # Rulesets can require a refresh before GitHub reports BEHIND.
+            # The pull request status also covers classic branch protection.
+            branch = quote(pr["baseRefName"], safe="")
+            response = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/rules/branches/{branch}")
+            rules = json.loads(response.stdout) if not response.returncode else None
+            if not isinstance(rules, list) or any(
+                rule["type"] == "required_status_checks"
+                and rule["parameters"]["strict_required_status_checks_policy"] is not False
+                for rule in rules
+            ):
+                return False
+            shown = repo.run("gh", "pr", "view", str(pr["number"]), "--json", "mergeStateStatus")
+            if shown.returncode or json.loads(shown.stdout)["mergeStateStatus"] != "CLEAN":
                 return False
             fast = config.get("fast_test")
             if fast and not re.search(r"\bforge test --pytest(?:\s|$)", fast):
@@ -172,7 +188,7 @@ def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dic
                         if parts and fasttest.mentions(test, ".".join(parts), source):
                             return False
             return True
-    except (OSError, ValueError, subprocess.CalledProcessError):
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError):
         return False
 
 
@@ -283,7 +299,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     repo.refuse(REFUSALS["dirty_retest"], item=item,
                                 files="\n".join(f"- {entry[3:]}" for entry in changes if entry))
                 if (restore_worktree or stacked_on or refreshed
-                        or not _reuse_checks(worktree, base, head, checked_default, config)):
+                        or not _reuse_checks(worktree, base, head, checked_default, config, pr)):
                     print(f"{default} moved; Forge will merge it into this branch and run the related tests.",
                           flush=True)
                     close._merge_default(worktree, item, branch, default,
