@@ -122,6 +122,7 @@ jobs:
       - run: "forge test --change"
         env:
           FORGE_PR_SHARED_INPUTS: ${{ needs.docs-check.outputs.shared-inputs }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         if: steps.parent-tests.outputs.reuse != 'true'
 
   tests-passed:
