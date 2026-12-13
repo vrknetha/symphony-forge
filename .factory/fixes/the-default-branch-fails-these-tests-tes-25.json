@@ -6,13 +6,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T23:34:26.311056+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T23:34:55.305012+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "08f294746c65ab0b68268a88065350afb9b2cb4a",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_ci_skips_unneeded_pull_request_jobs.py::test_1_pull_requests_filter_plugin_changes"
+  "why": "The default branch fails these tests: tests/test_ci_skips_unneeded_pull_request_jobs.py::test_1_pull_requests_filter_plugin_changes",
+  "worker": "codex"
 }
