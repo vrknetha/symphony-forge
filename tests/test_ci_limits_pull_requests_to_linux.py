@@ -1,26 +1,13 @@
 """Pull requests use Linux and keep their required checks."""
-import json
 import re
 import tomllib
 from pathlib import Path
 
+from workflow_expression import expression
+
 STORY = "FIX-FORGE-CI-LINUX-PRS"
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/forge-next.yml"
-
-
-def expression(text, **github):
-    """Evaluate one workflow ${{ }} expression for the given context values."""
-    inner = re.fullmatch(r"\$\{\{(.+)\}\}", text.strip(), re.S)
-    assert inner, f"Not an expression: {text}"
-    # ponytail: covers the ==, &&, || and fromJSON this workflow uses, not GitHub's full grammar.
-    code = re.sub(r"github\.[\w.]+", lambda name: repr(github.get(name[0][7:])), inner[1])
-    code = code.replace("needs.selection.outputs.test-only", repr(github.get("test_only", "false")))
-    code = code.replace("always()", "True")
-    code = code.replace("needs.docs-check.result", repr(github.get("docs_result", "success")))
-    code = code.replace("needs.docs-check.outputs.docs-only", repr(github.get("docs_only", "false")))
-    code = code.replace("needs.docs-check.outputs.shared-inputs", repr(github.get("shared_inputs", "false")))
-    return eval(code.replace("&&", " and ").replace("||", " or "), {"fromJSON": json.loads})
 
 
 def test_2_pull_requests_keep_closes_named_checks():
@@ -30,7 +17,7 @@ def test_2_pull_requests_keep_closes_named_checks():
         check != "forge-pr-check" for check in checks) else "local")
     assert "forge-pr-check" in checks
     workflow = (ROOT / ".github/workflows/forge.yml").read_text(encoding="utf-8")
-    # The required test gate answers to pull requests and merge queue entries. Evaluate the emitted
+    # The required test gate also answers to batch creation, never deletion. Evaluate the emitted
     # event condition and name without fixing its syntax.
     jobs = dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
                            workflow.split("\njobs:\n", 1)[1], re.M | re.S))
@@ -42,9 +29,15 @@ def test_2_pull_requests_keep_closes_named_checks():
         job = (jobs.get("tests-passed", jobs["tests"]) if name == "tests" else jobs[name])
         condition = re.search(r"^    if: (.+)$", job, re.M)[1]
         expected_events = {"pull_request", "merge_group"} if name == "tests" else {"workflow_run"}
-        for event in ("pull_request", "merge_group", "workflow_run", "push", "schedule", "workflow_dispatch"):
+        for event in ("pull_request", "merge_group", "workflow_run", "schedule", "workflow_dispatch"):
             assert bool(expression("${{ " + condition + " }}", event_name=event,
                                    **{"event.workflow_run.event": "pull_request"})) == (event in expected_events)
+        for deleted in (False, True):
+            push = {"event_name": "push", "event.deleted": deleted}
+            expected = name == "tests" and not deleted
+            assert bool(expression("${{ " + condition + " }}", **push)) == expected
+            if name == "tests":
+                assert (expression(re.search(r"^    name: (.+)$", job, re.M)[1], **push) == "tests") == expected
         if name == "tests":
             emitted_name = re.search(r"^    name: (.+)$", job, re.M)[1]
             for event in ("pull_request", "merge_group", "schedule", "workflow_dispatch"):

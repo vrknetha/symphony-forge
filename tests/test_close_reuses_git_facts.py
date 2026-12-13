@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from conftest import FORGE_SHIM
-from test_close import body, env  # noqa: F401 (the shared command fixture)
+from test_close import body, env, with_legacy_autoreview  # noqa: F401 (the shared command fixture)
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client, legacy_forge_source
 
 STORY = "one-forge-close-looks-up-the-same-git-fa"
@@ -36,8 +36,8 @@ def test_1_close_looks_up_shared_git_facts_once_and_batches_commit_messages(env,
         # neither the review's fingerprint nor the history to reuse is fabricated.
         source = legacy_forge_source(env.tmp)
         command = env.tmp / "base-forge"
-        command.write_text(FORGE_SHIM.format(python=sys.executable, src=str(source)),
-                           encoding="utf-8")
+        launcher = FORGE_SHIM.format(python=sys.executable, src=str(source))
+        command.write_text(with_legacy_autoreview(launcher, source), encoding="utf-8")
         reviewed = subprocess.run([sys.executable, str(command), "close", item],
                                   cwd=env.repo.path, input="", capture_output=True,
                                   text=True, timeout=60)

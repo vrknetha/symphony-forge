@@ -91,6 +91,7 @@ function facts(snapshot) {
   return {
     viewer, stages, queue, owners, signoff: snapshot.signoff || { line: '', open: [] },
     asks: snapshot.team.needs_you.filter((ask) => viewer === null || ask.kind === 'run' || ids.has(ask.id)), // a failed run has no owner
+    nightlyFullRun: snapshot.team.nightly_full_run || null,
     merged: viewer === null ? (kind === 'all' ? counted.parts + counted.fixes : counted[kind === 'task' ? 'parts' : 'fixes'])
       : recent.length,
     dailyMedian: snapshot.daily_start_to_merge?.[Board.view === 'me' ? 'me' : 'team']?.[kind]?.line
@@ -145,6 +146,16 @@ function ask(entry) {
     el('span', { class: 'ask-head' }, el('span', { class: 'verb' }, verb), el('span', { class: 'key' }, place)),
     el('span', { class: 'ask-title', title: entry.title }, entry.title),
     entry.reason === 'checks failed' && el('span', { class: 'ask-why' }, entry.detail));
+}
+
+function nightly(shown) {
+  const status = shown.nightlyFullRun;
+  if (!status?.title) return null;
+  return el('section', { class: 'ask', 'aria-label': status.title },
+    el('span', { class: 'ask-title' }, status.title),
+    el('span', { class: 'ask-why' }, status.detail),
+    status.url && el('a', { class: 'now-more', href: status.url, target: '_blank', rel: 'noopener noreferrer',
+      'data-focus': 'nightly-full-run-link' }, status.link_label || 'Open GitHub Actions'));
 }
 
 function strip(shown) {
@@ -220,7 +231,9 @@ function queueRow(row) {
       el('p', { class: 'queue-meta' }, row.kind === 'Story part' ? 'Part' : row.kind,
         storyKey ? [' · ', el('span', { class: 'key' }, storyKey)] : null),
       row.group && el('p', { class: 'queue-group' }, `Test group ${row.group}`)),
-    el('span', { class: 'queue-state', 'data-tone': stateTone }, row.state),
+    el('div', { class: 'queue-labels' },
+      el('span', { class: 'queue-state', 'data-tone': stateTone }, row.state),
+      row.moved && el('span', { class: 'queue-moved' }, 'Moved by you')),
     el('p', { class: 'queue-action' }, el('strong', {}, actionLabel), ' ', row.action));
 }
 
@@ -229,6 +242,10 @@ function queue(shown) {
     || (kind === 'task' && row.kind === 'Story part') || (kind === 'fix' && row.kind === 'Fix'));
   return el('section', { class: 'queue', 'aria-label': 'Queue', tabindex: '0', 'data-focus': 'queue:rows' },
     el('h2', {}, 'Queue ', el('span', { class: 'count' }, `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`)),
+    el('p', { class: 'queue-instructions' },
+      el('span', { 'aria-hidden': 'true' }, '>_'),
+      el('span', {}, 'Forge starts the first item that can start. To change the order, run ',
+        el('code', {}, 'forge next --move <item> --before <other>'), ' in the terminal. This page only shows the order.')),
     rows.length ? el('div', { class: 'queue-list' },
       el('div', { class: 'queue-columns', 'aria-hidden': 'true' },
         el('span', {}, '#'), el('span', {}, 'Item'), el('span', {}, 'State'), el('span', {}, 'What happens next')),
@@ -321,6 +338,7 @@ function render(main, snapshot) {
   lastFacts = shown;
   const screen = el('div', { class: 'now' },
     strip(shown),
+    nightly(shown),
     signoff(shown),
     el('div', { class: 'work' },
       el('section', { class: 'pipeline', 'aria-label': 'In flight' },

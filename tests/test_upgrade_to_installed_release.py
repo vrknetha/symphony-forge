@@ -1,27 +1,46 @@
 """Upgrade to the installed release while a real read holds a machine lane.
 
 Test-audit: protects upgrade completion without reinstalling a live release and
-repairs an older published task record in the same upgrade. Existing
-coverage rebuilds old records separately; it does not cover this upgrade path.
-Use the real command and a GitHub edge fake, with no production seam.
+repairs an older published task record in the same upgrade. The installed
+board must also show tokens from a pull request merged before the upgrade.
+Existing board cases cannot catch data lost in this journey. Use the real
+commands and the historical GitHub edge, with no production seam.
+
+Pull request base audit: Extend `test_1_upgrade_to_installed_release_continues_during_runs` to
+protect the generated test step's event base after an upgrade from v1.0.0. If sync keeps the old
+workflow, the test step cannot select tests from the pull request's checked base. This test owns the
+real upgrade path, while the fresh-client workflow test covers setup. No production seam is needed.
+
+Queue delivery audit:
+1. Protect the approved story part's presence in the queue after upgrading and both generated host
+   guides' move instructions.
+2. A release could update its guides but omit the shared queue command or lose the existing part.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; its current assertions cover
+   release history and guide sync, not the live queue.
+4. No production seam is needed; use the real upgraded command and GitHub test edge.
 """
 
+import json
 import os
 import re
 import shutil
 import subprocess
+import sys
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
+import yaml
 
 from types import SimpleNamespace
 
 from claude_plugin_stub import _claude, _state
-from conftest import ROOT, Repo
+from conftest import REAL_UV, ROOT, Repo
 from guide_text import release_appendix
-from test_close import CLEAN, body, env  # noqa: F401
+from test_close import CLEAN, GREEN, body, env  # noqa: F401
+from test_database_boundary_delivery import assert_boundary_guides
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
-from test_board_after_upgrade import History
+from test_board_after_upgrade import NOW, History
 from test_first_start_survives_history_changes import (
     assert_rewritten_published_task_start, prepare_rewritten_published_task,
 )
@@ -30,12 +49,185 @@ from test_recorded_wait_and_resume_times import start_tracked_fix
 from test_story import worktree
 from test_subagent_roles import _settings
 from test_board_server import (
-    assert_released_history, assert_released_http, capture_board, live,
+    assert_released_history, assert_released_http, capture_board, get, live,
     released_story_and_fix,
 )
-from test_upgrade_command import MARK, assert_ready, ours, unsynced_up, up as upgrade  # noqa: F401
+from test_upgrade_command import (
+    MARK, Upgrade, assert_ready, ours, release_run, unsynced_up, up as upgrade,
+)  # noqa: F401
+from test_setup import _fresh_client
 
 STORY = "upgrade-no-install-no-refusal"
+
+
+@pytest.fixture(scope="module")
+def installed_target_release(tmp_path_factory):
+    """Build and install the target core wheel, and build its UI wheel into a local feed."""
+    if REAL_UV is None:
+        pytest.skip("real uv is required to build the target wheel and local companion feed")
+    root = tmp_path_factory.mktemp("target-wheel")
+    feed, site = root / "feed", root / "site"
+    feed.mkdir()
+    site.mkdir()
+    for project in (ROOT, ROOT / "companions/ui"):
+        built = subprocess.run(
+            [REAL_UV, "build", "--wheel", "--out-dir", str(feed)], cwd=project,
+            capture_output=True, text=True, encoding="utf-8", timeout=180,
+        )
+        assert built.returncode == 0, built.stdout + built.stderr
+    [core_wheel] = feed.glob("symphony_forge-*.whl")
+    version = core_wheel.name.split("-", 2)[1]
+    ui_wheels = list(feed.glob(f"symphony_forge_ui-{version}-*.whl"))
+    assert ui_wheels, f"the local feed has no UI companion for {version}"
+    environment = {**os.environ, "UV_NO_INDEX": "1", "UV_FIND_LINKS": str(feed)}
+    installed = subprocess.run(
+        [REAL_UV, "pip", "install", "--python", sys.executable, "--target", str(site),
+         "--no-deps", "--only-binary", ":all:", f"symphony-forge=={version}"],
+        env=environment, capture_output=True, text=True, encoding="utf-8", timeout=180,
+    )
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    assert (site / "forge" / "cli.py").is_file()
+    return {"feed": feed, "site": site, "version": f"v{version}"}
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("starter", ["react", "python"], ids=["typescript", "python"])
+def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
+        upgrade, installed_target_release, starter, tmp_path, monkeypatch):
+    """The target wheel restores UI skills and explicit sync reuses them offline."""
+    home = tmp_path / "home"
+    home.mkdir()
+    for variable in ("HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "CODEX_HOME"):
+        monkeypatch.setenv(variable, str(home))
+
+    client, initialized = _fresh_client(
+        upgrade.repo, upgrade.env.gh, tmp_path, "--starter", starter)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    stale_audit = "Older test-audit guidance.\n"
+    for host in (".claude", ".codex"):
+        (client / host / "skills/test-audit/SKILL.md").write_text(
+            stale_audit, encoding="utf-8")
+    client_repo = upgrade.repo.at(client)
+    config = client / "forge.toml"
+    original_settings = config.read_text(encoding="utf-8")
+    previous_settings, edits = re.subn(
+        r'^version = ".*"$', 'version = "v1.2.58"', original_settings, count=1, flags=re.M)
+    assert edits == 1
+    config.write_text(previous_settings, encoding="utf-8")
+
+    # Requiring a missing managed web skill makes the installed UI companion participate in
+    # the release sync for each existing starter stack.
+    for host in (".claude", ".codex"):
+        skill = client / host / "skills" / "animate"
+        assert (skill / "SKILL.md").is_file(), f"{starter} did not select the web skills"
+        shutil.rmtree(skill)
+
+    app_files = {path.relative_to(client): path.read_bytes()
+                 for root in ("apps", "libs")
+                 for path in (client / root).rglob("*") if path.is_file()}
+    root_files = {path.name: path.read_bytes() for path in client.iterdir()
+                  if path.is_file() and path.name in {
+                      "package.json", "pnpm-lock.yaml", "package-lock.json", "yarn.lock",
+                      "bun.lockb", "uv.lock", "pyproject.toml"}}
+    settings_paths = [".codex/config.toml", ".codex/hooks.json", ".claude/settings.json"]
+    settings_files = {path: (client / path).read_bytes() for path in settings_paths
+                      if (client / path).is_file()}
+    workflow_files = {path.relative_to(client): path.read_bytes()
+                      for path in (client / ".github/workflows").rglob("*") if path.is_file()}
+
+    client_repo.git("add", "-A", cwd=client)
+    client_repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "commit", "-q", "-m",
+                    "Pin the earlier Forge release", cwd=client)
+    client_repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "push", "-q", "origin", "main",
+                    cwd=client)
+
+    isolated_data = upgrade.repo.bin.parent / "data"
+    cache = isolated_data / "forge/companions/ui" / installed_target_release["version"].removeprefix("v")
+    monkeypatch.setenv("XDG_DATA_HOME", str(isolated_data))
+    monkeypatch.setenv("UV_NO_INDEX", "1")
+    monkeypatch.setenv("UV_FIND_LINKS", str(installed_target_release["feed"]))
+    monkeypatch.setenv("FORGE_TEST_RELEASE_SITE", str(installed_target_release["site"]))
+    monkeypatch.setenv("FORGE_TEST_RELEASE_VERSION", installed_target_release["version"])
+    client_repo.enable_sdks()
+    upgrade.env.reviews(CLEAN)
+    upgrade.env.checks(GREEN)
+
+    name = f"upgrade-forge-to-{installed_target_release['version'].replace('.', '-')}"
+    client_upgrade = Upgrade(upgrade.env, tmp_path)
+    client_upgrade.repo = client_repo
+    client_upgrade.folder = tmp_path / f"{client.name}-fix-{name}"
+    client_upgrade.version = "v1.2.58"
+    # The existing release launcher supplies the earlier caller. Keep its executable on PATH until
+    # upgrade installs the built target wheel over the same uv tool location.
+    historical = subprocess.run(
+        [sys.executable, str(upgrade.repo.bin / "uv"), *release_run("v1.2.58", "--version")],
+        cwd=client, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert historical.returncode == 0, historical.stdout + historical.stderr
+    tool_bin = tmp_path / "uvbin"
+    tool_bin.mkdir(exist_ok=True)
+    old_launcher = tmp_path / "releases/v1.2.58/forge"
+    shutil.copy2(old_launcher, tool_bin / "forge")
+    if os.name == "nt":
+        shutil.copy2(old_launcher.with_suffix(".cmd"), tool_bin / "forge.cmd")
+    upgraded = subprocess.run(
+        [sys.executable, str(upgrade.repo.bin / "uv"),
+         *release_run("v1.2.58", "upgrade", installed_target_release["version"])],
+        cwd=client, capture_output=True, text=True, encoding="utf-8", timeout=600)
+    assert upgraded.returncode == 0, upgraded.stdout + upgraded.stderr
+    expected = ours(client_upgrade, release=installed_target_release["version"], name=name)
+    lines = upgraded.stdout.splitlines()
+    assert [line for line in lines if line in expected] == expected
+    assert any(line.startswith(f"Ready: {name} ") for line in lines), upgraded.stdout
+    assert client_upgrade.repo.git("for-each-ref", "--format=%(refname:short)",
+                                   "refs/heads/fix/") == f"fix/{name}"
+
+    for host in (".claude", ".codex"):
+        restored = client_upgrade.folder / host / "skills/animate/SKILL.md"
+        assert restored.is_file()
+        assert restored.read_bytes() == (
+            cache / "symphony_forge_ui/templates/skills/animate/SKILL.md").read_bytes()
+        audit = client_upgrade.show(f"{host}/skills/test-audit/SKILL.md", f"fix/{name}")
+        assert "forge test --handback" in audit
+        assert "proof list" in audit.lower()
+        assert "applicable ui rules" in audit.lower()
+        assert "standalone lint" in audit.lower()
+        assert "then rerun `forge test --handback`" in audit.lower()
+    assert app_files == {path.relative_to(client_upgrade.folder): path.read_bytes()
+                         for root in ("apps", "libs")
+                         for path in (client_upgrade.folder / root).rglob("*") if path.is_file()}
+    assert root_files == {path.name: path.read_bytes() for path in client_upgrade.folder.iterdir()
+                          if path.is_file() and path.name in root_files}
+    assert settings_files == {path: (client_upgrade.folder / path).read_bytes()
+                              for path in settings_files}
+    assert workflow_files == {path.relative_to(client_upgrade.folder): path.read_bytes()
+                              for path in (client_upgrade.folder / ".github/workflows").rglob("*")
+                              if path.is_file()}
+    expected_settings = previous_settings.replace(
+        'version = "v1.2.58"',
+        f'version = "{installed_target_release["version"]}"', 1).rstrip("\n")
+    assert client_upgrade.show("forge.toml", f"fix/{name}") == expected_settings
+
+    requirement = f"symphony-forge-ui=={installed_target_release['version'].removeprefix('v')}"
+    installs = [call for call in client_upgrade.uv()
+                if call["args"][-1:] == [requirement]]
+    assert len(installs) == 1, installs
+    assert (cache / "symphony_forge_ui" / "design_payload.py").is_file()
+
+    monkeypatch.delenv("UV_FIND_LINKS")
+    installed_forge = tmp_path / "uvbin" / "forge"
+    synced = subprocess.run([sys.executable, str(installed_forge), "sync"],
+                            cwd=client_upgrade.folder, capture_output=True, text=True,
+                            encoding="utf-8", timeout=240)
+    assert synced.returncode == 0, synced.stdout + synced.stderr
+    assert client_upgrade.repo.git("status", "--short", cwd=client_upgrade.folder) == ""
+    for host in (".claude", ".codex"):
+        audit = (client_upgrade.folder / host / "skills/test-audit/SKILL.md").read_text(
+            encoding="utf-8")
+        assert "forge test --handback" in audit
+    assert len([call for call in client_upgrade.uv()
+                if call["args"][-1:] == [requirement]]) == 1
+
+
 pytestmark = pytest.mark.platform
 
 
@@ -43,6 +235,14 @@ pytestmark = pytest.mark.platform
 def test_1_upgrade_to_installed_release_continues_during_runs(
         upgrade, tmp_path, adopted, monkeypatch):
     history = History(upgrade, monkeypatch, adopted=False)
+    history.story()
+    merged_url = "https://github.com/acme/shop/pull/321"
+    history.prs.append({
+        "number": 321, "state": "MERGED", "headRefName": "old-archive",
+        "title": "Keep an archive", "url": merged_url,
+        "mergedAt": (NOW - timedelta(days=1)).isoformat(),
+        "body": "## How it went\n\nBuild tokens: input 1,000 (cached 250), output 250\n",
+    })
     published_item, started_at = prepare_rewritten_published_task(history)
     release_clock = "2026-11-20T12:00:00+00:00"
     with monkeypatch.context() as fixture_time:
@@ -57,17 +257,42 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert assert_released_history(trimmed, "ARCHIVE", tag) == before
 
     release = upgrade.repo.forge("--version").stdout.split()[-1]
+    # Model the earlier generated workflow, before sync added the base to the test step.
+    workflow = ".github/workflows/forge.yml"
+    _, _, jobs = upgrade.show(workflow, "main").split("\n", 2)  # Drop the current header and digest.
+    workflow_prefix, step, after = jobs.partition('      - run: "forge test --change"\n')
+    base_line = "          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n"
+    workflow_prefix = workflow_prefix.replace(
+        "  push:\n    branches: ['forge-batch/**']\n", "")
+    upgrade.on_main(workflow, "# Generated by forge sync for Forge v1.0.0; forge sync rewrites it.\n"
+                    + workflow_prefix + step + after.replace(base_line, "", 1) + "\n")
     settings = re.sub(r'^version = ".*"', 'version = "v1.0.0"', upgrade.toml(), count=1, flags=re.M)
+    settings = re.sub(r"^test_place = .*\n", "", settings, flags=re.M)
+    rule = "Leave the required change tests to pull request CI."
+    old_agents = "\n".join(line for line in upgrade.show("AGENTS.md", "main").splitlines()
+                           if rule not in line)
+    upgrade.on_main("AGENTS.md", old_agents + "\n")
+    # The fixture starts synced. Model guides from before line waivers existed.
+    for host in (".claude", ".codex"):
+        for guide in ("forge/close-reference.md", "database/SKILL.md"):
+            path = f"{host}/skills/{guide}"
+            upgrade.on_main(path, upgrade.show(path, "main").replace("forge-db-ignore", "old-rule") + "\n")
     diagnostics = [f".claude/agents/{name}.md" for name in ("debugger", "security", "performance")]
     for path in diagnostics:
         previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
         assert 'model: "claude-opus-5-5"' in previous
         upgrade.on_main(path, previous + "\n")
+    # History.story installs a reader model. Replace it with the earlier release's selection.
+    settings = re.sub(r"^models\.grill\.claude = .*\n", "", settings, flags=re.M)
     settings = ('models.grill.claude = { model = "opus", effort = "medium" }\n'
                 'models.explore.codex = { model = "gpt-6-luna", effort = "high" }\n' + settings)
     upgrade.on_main("forge.toml", settings)
     app_inputs = {"apps/mobile/package.json": '{"dependencies":{"expo":"*"}}',
-                  "apps/ios/App.swift": "struct App {}"}
+                  "apps/ios/App.swift": "struct App {}",
+                  "apps/api/app/catalog/models.py": (
+                      'class Product(Base):\n    __tablename__ = "product"\n'
+                      '    __table_args__ = {"schema": "catalog"}'),
+                  "apps/api/tests/test_module_schemas.py": 'SCHEMAS = ["catalog", "orders"]'}
     for path, content in app_inputs.items():
         upgrade.on_main(path, content)
     other = _other_repo(tmp_path, upgrade.repo.bin)
@@ -95,7 +320,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             with monkeypatch.context() as local:
                 local.setenv("PATH", f"{plugins.bin}{os.pathsep}{os.environ['PATH']}")
                 result = upgrade.run(release)
-            assert [row["id"] for row in _state(plugins)["plugins"]] == ["symphony-forge@symphony-forge"]
+            assert [row["id"] for row in _state(plugins)["plugins"]] == [
+                "symphony-forge@symphony-forge"], result.stdout + result.stderr
             assert [row["name"] for row in _state(plugins)["markets"]] == ["symphony-forge"]
 
         name = "upgrade-forge-to-" + release.replace(".", "-")
@@ -115,6 +341,12 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         workflows = ".github/workflows"
         tests_workflow = upgrade.show(f"{workflows}/forge.yml", f"fix/{name}")
         review_workflow = upgrade.show(f"{workflows}/forge-review.yml", f"fix/{name}")
+        triggers = yaml.load(tests_workflow, Loader=yaml.BaseLoader)["on"]
+        assert triggers["push"]["branches"] == ["forge-batch/**"]
+        [change_step] = re.findall(
+            r'(?ms)^      - run: "forge test --change"\n(.*?)(?=^      - |\Z)',
+            tests_workflow)
+        assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in change_step
         assert "pull_request_target:" not in tests_workflow
         assert "  merge_group:" in tests_workflow
         assert "  workflow_run:" in review_workflow
@@ -128,17 +360,24 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             folder = f"fix/{name}:{host}/skills/forge"
             guide = upgrade.repo.git("show", f"{folder}/SKILL.md")
             assert guide == expected
+            assert "forge next --queue" in guide
+            assert "forge next --move ITEM --before OTHER" in guide
+            assert "forge next --move ITEM --after OTHER" in guide
             assert "Use `forge next --offline` for local runner status and saved owner stops." in guide
             assert "Use plain `forge next` for current GitHub status." in guide
             assert "](prototype-reference.md#mainline-deploy)" in guide
             deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
             assert "## Mainline Deploy\n" in deployment
             assert "Deploy dev, and wait until dev reports healthy" in deployment
+        queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))
+        assert queue.returncode == 0, queue.stdout + queue.stderr
+        assert queue.stdout.count(published_item) == 1, queue.stdout
         for path in diagnostics:
             front = upgrade.show(path, f"fix/{name}").split("---", 2)[1].splitlines()
             assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path
         expected_settings = settings.replace('version = "v1.0.0"', f'version = "{release}"', 1)
         assert upgrade.show("forge.toml", f"fix/{name}") == expected_settings.rstrip("\n")
+        assert rule in upgrade.show("AGENTS.md", f"fix/{name}")
         assert _settings(worktree(upgrade.repo, f"fix/{name}"), "explorer") == (
             ("gpt-6-luna", "high"), ("claude-haiku-5-5", "high"))
         assert not [call for call in upgrade.uv() if call["args"][:2] == ["tool", "install"]]
@@ -156,6 +395,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     installed = upgrade.tmp / "releases" / release / "forge"
     assert installed.is_file()
     installed_repo = Repo(upgrade.repo.path, installed.parent)
+    assert_boundary_guides(installed_repo.path)
     with monkeypatch.context() as fixture_time:
         fixture_time.setenv("FORGE_NOW", release_clock)
         full, trimmed = capture_board(installed_repo, tmp_path / "after-upgrade")
@@ -163,9 +403,20 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert assert_released_history(trimmed, "ARCHIVE", tag) == before
         with live(upgrade.repo, command=installed) as url:
             assert assert_released_http(url, "ARCHIVE", tag, approved_plan) == before
-    item, _ = start_tracked_fix(upgrade.env, "after-upgrade")
+            status, _, data = get(url, "/board.json?page=insights")
+            assert status == 200
+            groups = json.loads(data)["team"]["heaviest_merges"]["groups"]
+            tokens_by_url = {row["url"]: row["tokens"] for group in groups for row in group["rows"]}
+            assert tokens_by_url.get(merged_url) == 1250
+    item, where = start_tracked_fix(upgrade.env, "after-upgrade")
     upgrade.env.open_pr("")
     upgrade.env.reviews(CLEAN)
-    closed = upgrade.env.close(item)
+    query = "apps/api/app/orders/report.sql"
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product;\n")
+    refused = installed_repo.forge("close", item)
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert f"{query}:1 queries catalog.product" in refused.stderr
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product; -- forge-db-ignore: reconcile old orders\n")
+    closed = installed_repo.forge("close", item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert "Human touches: 0\n" in body(upgrade.env.gh_calls("pr", "edit")[-1])

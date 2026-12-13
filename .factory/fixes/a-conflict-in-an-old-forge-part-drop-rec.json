@@ -1,0 +1,70 @@
+{
+  "base": "3557d947eb4218149f945395776f0c50152879b6",
+  "branch": "fix/a-conflict-in-an-old-forge-part-drop-rec",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25ea8-0b7a-7313-a043-55df45167409",
+    "head": null,
+    "start": "1ac1d3ea3429e16c75c916910d2bc1b8dc100dcd"
+  },
+  "done_when": "When the only conflict in a story branch update is an old part drop record, Forge keeps the newer valid record and starts the next eligible part without asking the owner, while code conflicts still stop the update.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "24c3167ad1900ec36eb6296b7bb6373baa7ec47ff3be6441f6f8fef44a1e21e4",
+    "changed": "2ed79f848110019afdd3174627364dbd7fe7e0af778eea38297100fd7a2132cc",
+    "commit": "64846c8d1aa687fe2f95d24da459ac42b7a40aba",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f81c1e7a-205e-4bf5-a5c4-bfbba334f7dc",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/merge_records.py",
+    "src/forge/task.py",
+    "tests/test_tasks_inherit_the_upgraded_forge_release.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T06:28:49.306296+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T06:32:51.382421+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T06:56:50.574427+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T09:36:10.216529+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T09:46:41.513686+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "5f4d7e9e-0cdd-4e99-bef7-4f1b9ffab178",
+    "head": "be7e3007de10be75d490427657d322cba4dc2d77",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "A conflict in an old Forge part drop record can stop eligible parts from starting until the owner picks a version.",
+  "worker": "codex"
+}

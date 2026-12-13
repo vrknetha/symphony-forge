@@ -36,13 +36,16 @@ def test_1_waiters_share_one_status_read_per_minute(client, monkeypatch):
     clock.write_text(clock.read_text(encoding="utf-8")
                      + f"time.monotonic = lambda: float(Path({json.dumps(offset.as_posix())}).read_text('utf-8'))\n",
                      encoding="utf-8")
-    for elapsed, expected in [(0, 1), (59, 1), (60, 2)]:
+    # Quota expires before status. Refreshing either must leave the other intact.
+    before = len(env.gh_calls("api", "rate_limit"))
+    for elapsed, expected, quota_reads in [(0, 1, 1), (59, 1, 2), (60, 2, 2)]:
         offset.write_text(str(elapsed), encoding="utf-8")
         done = env.repo.forge("land", ITEM)
         assert done.returncode == 1, done.stdout + done.stderr
         # The wait now names each active matrix job instead of the tests group.
         for runner in ("windows-latest", "ubuntu-latest"):
             assert f"tests ({runner}) is still running" in done.stderr
+        assert len(env.gh_calls("api", "rate_limit")) - before == quota_reads
         assert len(env.gh_calls("api", path="/check-runs?")) == expected
         assert len(env.gh_calls("pr", "view", BRANCH,
                                query="mergeable,headRefOid,number,headRefName")) == expected
