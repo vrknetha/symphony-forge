@@ -254,6 +254,8 @@ def _install_multi_gh(env, tmp_path: Path, *, source: Path = ROOT / "src") -> No
     _install_process_tracker(env, tmp_path, source)
 
 
+# Closing and merging both changes can exceed 90 seconds on Windows.
+BATCH_TIMEOUT = 240 if os.name == "nt" else 90
 BATCH_WORKFLOW = """on:
   push:
     branches: ['forge-batch/**']
@@ -801,13 +803,13 @@ def test_10_failed_shared_check_holds_the_batch_until_its_signature_changes(
     result.write_text("success", encoding="utf-8")
     _wake_batch(land, monkeypatch)
     if queued:
-        _wait_for(lambda: len(_queue_admissions(land)) == 2, timeout=90, detail=lambda: _runner_log(land))
+        _wait_for(lambda: len(_queue_admissions(land)) == 2, timeout=BATCH_TIMEOUT, detail=lambda: _runner_log(land))
         admitted = _queue_admissions(land)
         assert [(row["number"], row["head"]) for row in admitted] == list(ready.items())
         assert not land.gh_calls("pr", "merge")
         for row in admitted:
             _confirm_github_merge(land, row["number"], row["head"])
-    _wait_for(finished, timeout=90, detail=lambda: _runner_log(land))
+    _wait_for(finished, timeout=BATCH_TIMEOUT, detail=lambda: _runner_log(land))
     if not queued:
         merged = [(call[2], call[call.index("--match-head-commit") + 1])
                   for call in land.gh_calls("pr", "merge")]
@@ -848,7 +850,7 @@ def test_11_retry_rejects_a_head_changed_during_the_shared_run(queued, land, tmp
         (repo.bin / "result").write_text("failure", encoding="utf-8")
     finally:
         waiting.unlink(missing_ok=True)
-    _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=BATCH_TIMEOUT, detail=lambda: _runner_log(land))
     _, stale, replacement = calls(runs)
     assert repo.git("merge-base", changed, stale["commit"]) != changed
     assert repo.git("merge-base", changed, replacement["commit"]) == changed
@@ -901,7 +903,7 @@ def test_13_transient_pull_request_read_preserves_the_shared_batch(phase, land, 
     else:
         transient.write_text("4", encoding="utf-8")
         _wake_batch(land, monkeypatch)
-    _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=BATCH_TIMEOUT, detail=lambda: _runner_log(land))
     assert transient.read_text("utf-8") == "0" and "Could not check pull requests" in _runner_log(land)
     batch_runs = calls(runs)
     assert len(batch_runs) == 1, _runner_log(land)
@@ -942,7 +944,7 @@ def test_14_a_held_pair_can_finish_after_members_or_workflow_change(change, land
     (repo.bin / "result").write_text("success", encoding="utf-8")
     _wake_batch(land, monkeypatch)
     _wait_for(lambda: not _lock_is_free(_runner_lock(tmp_path)), detail=lambda: _runner_log(land))
-    _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=BATCH_TIMEOUT, detail=lambda: _runner_log(land))
     merged = [call[2] for call in land.gh_calls("pr", "merge")]
     assert _number("fix/cart") in merged, _runner_log(land)
     runs = calls(repo.bin / "batch-runs.jsonl")
