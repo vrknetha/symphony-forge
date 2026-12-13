@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-MERGEBATCH-1-REUSE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T08:52:09.646495+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T08:52:54.049771+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "167f2b9bc27d86e2047468dcdfa83ab5563fbfd4",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
