@@ -76,7 +76,16 @@ def guidance(top: Path, key: str, title: str, digest: str, text: str) -> list[st
     terminal = (f"Next: Show {shown} in its story worktree. "
                 f"Ask the owner to type in their terminal: forge story approve {key}")
     if agychat.here():
-        return [waiting, terminal]
+        return [
+            waiting,
+            f"Next: In Antigravity, show {shown} unchanged, alone in the same turn immediately "
+            'before one single-choice ask_question call. Ask "Approve this plan?" with options '
+            '"Approve plan", "Request changes", "Stop". '
+            f"Or show the unchanged plan and ask the owner to type exactly: approve {key} {digest[:6]}",
+            'Check for "Recorded the approval" and run forge next. If the plan changes, show it '
+            "again with the new code. If Forge cannot verify the answer, use the terminal option.",
+            terminal,
+        ]
     return [waiting,
             f"Next: in Claude Code, show {shown} in Plan Mode and exit Plan Mode with it as the plan",
             *codex_guidance(shown, key, digest), terminal]

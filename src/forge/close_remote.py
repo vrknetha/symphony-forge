@@ -247,11 +247,12 @@ def blocked_in_ci(top: Path, state: dict) -> bool:
     return (state.get("review") or {}).get("status") == "blocked" and repo.config(top)["test_place"] == "ci"
 
 
-def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True) -> bool:
+def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True,
+               for_screens: bool = False) -> bool:
     """Merge rejected remote history; retry other push failures after 1, 2 and 4 seconds."""
     # Close also flushes committed records on early exits, including review refusals.
     item, state = review.branch_item(branch, top) or (branch, {})
-    if blocked_in_ci(top, state):
+    if not for_screens and blocked_in_ci(top, state):
         return False
     tags = repo.git("for-each-ref", "--format=%(refname)", "--merged", branch,
                     "refs/tags/forge-start/", cwd=top).splitlines()

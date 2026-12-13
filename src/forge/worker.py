@@ -734,16 +734,16 @@ def _changes(top: Path, start: str) -> tuple[str, set[str]]:
 
 
 def _fix_round(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
-    """The open findings at the bar and the failing checks, close's own test run among them, once
-    close has run."""
-    tests = [("Tests on the close run", state["tests"])] if state.get("tests") else []
-    result = state.get("review")
-    if not result:  # no review yet: no pull request to read checks from
-        return [], tests
+    """A published screen change can fail CI before its first review."""
     from forge import review
 
-    findings = [finding for _, finding in review.blocking(result)]
-    return findings, tests + _failing(state.get("branch", ""))
+    tests = [("Tests on the close run", state["tests"])] if state.get("tests") else []
+    result = state.get("review") or {}
+    branch = state.get("branch", "")
+    if result or (branch and not repo.run(
+            "git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{branch}").returncode):
+        tests.extend(_failing(branch))
+    return [finding for _, finding in review.blocking(result)], tests
 
 
 def _failing(branch: str) -> list[tuple[str, str]]:
