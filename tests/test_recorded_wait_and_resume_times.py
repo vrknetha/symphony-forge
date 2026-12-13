@@ -305,7 +305,7 @@ def test_3_test_time_ends_at_the_stop_or_last_progress_after_parent_loss(env, ca
     at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
     clock = shared_clock(env)
     clock.write_text(at(0), "utf-8")
-    log = _with_test_command(env)
+    _with_test_command(env)
     script = env.tmp / "suite.py"
     script.write_text(script.read_text("utf-8").replace(
         'while not', 'while not (tmp / "report").exists():\n    time.sleep(0.05)\n'
@@ -314,7 +314,8 @@ def test_3_test_time_ends_at_the_stop_or_last_progress_after_parent_loss(env, ca
     parent, output = start(where, env.tmp, env.repo, "test")
     child = None
     try:
-        _running(env, log, f"start {where.name}")
+        # The child can write its log before Forge records the start of the attempt.
+        _until(lambda: row(env.repo, item)["tests"] is not None, "Forge to show the test running")
         clock.write_text(at(4), "utf-8")
         (env.tmp / "report").touch()
         _until(lambda: (row(env.repo, item)["tests"] or {}).get("total") == 1, "test progress")
