@@ -307,13 +307,22 @@ def test_5_runner_resumes_planning_after_a_committed_change(
         assert "Person added: Keep this edit." in doc.read_text("utf-8")
     if source == "owner_answer":
         question = "Which parser should the plan use?"
+        monkeypatch.setenv("FORGE_NO_RUNNER", "1")
+
+        def board_questions():
+            board = land.repo.forge("board", "--json")
+            assert board.returncode == 0, board.stderr
+            return [entry.get("question") for entry in json.loads(board.stdout)["team"]["needs_you"]]
+
         content = doc.read_text("utf-8")
         assert f"### Question for the owner\n\n{question}" in content
+        assert question in board_questions()
         answer = content.replace(f"### Question for the owner\n\n{question}",
                                  f"### Question for the owner\n\n{question}\n\nUse the existing parser.")
         doc.write_text(answer, encoding="utf-8")
         land.repo.git("add", "plans/PLAN.md", ".factory/stories/PLAN/story.json", cwd=folder)
         land.repo.git("commit", "-q", "-m", "Answer the plan question", cwd=folder)
+        assert question not in board_questions()  # Refresh before the runner sees the commit.
         state_path = folder / ".factory/stories/PLAN/story.json"
         wake(lambda: json.loads(state_path.read_text("utf-8"))["human_touches"] == 1)
         assert json.loads(state_path.read_text("utf-8"))["human_touches"] == 1

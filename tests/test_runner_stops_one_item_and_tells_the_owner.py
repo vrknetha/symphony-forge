@@ -244,6 +244,10 @@ passed: no
 2. Blocking: Saving deletes another basket.
    Gain 4, Work 1, Harm 5
 """)
+    pr = land.repo.bin / "pr-story-ASK.json"
+    pr.write_text(json.dumps({"number": 7, "state": "OPEN", "headRefName": "story/ASK",
+                              "headRefOid": land.repo.git("rev-parse", "HEAD", cwd=folder),
+                              "body": "<!-- forge:begin -->\n<!-- forge:end -->"}), encoding="utf-8")
     if os.name != "nt":
         # Another question has no notifier while the basket retries keep the runner awake.
         made = land.repo.forge("story", "new", "ALSO", "Save a receipt")
@@ -298,8 +302,14 @@ subprocess.run = desktop
                 if question in entry.get("question", "")]
 
     assert basket_questions() == [False]
+    published = json.loads(pr.read_text("utf-8"))["body"]
+    assert question in published and '"accepted": false' in published
     if os.name == "nt":
         return  # Windows has no acceptance receipt.
+    # The two retries only change local timing. No repeated lookup of the published stop.
+    lookups = [call for call in calls(land.repo.bin / "gh-calls.jsonl")
+               if call[:2] == ["pr", "list"] and "story/ASK" in call]
+    assert len(lookups) == 1, lookups
     first, second, missing = map(float, attempts.read_text().splitlines())
     assert 59 <= second - first < 120 and 119 <= missing - second < 240
     assert len(_notices(log)) == 2 and question in " ".join(_notices(log)[0])
@@ -308,14 +318,15 @@ subprocess.run = desktop
     wake()
     assert sum(question in " ".join(args) for args in _notices(log)) == 3
     assert basket_questions() == [True]
+    assert '"accepted": true' in json.loads(pr.read_text("utf-8"))["body"]
     assert pending not in land.repo.forge("next").stdout
     answered = land.repo.forge("read", "ASK", "--resolve", "accept", "--reason",
                                "Keep a separate copy", cwd=folder)
     assert answered.returncode == 0, answered.stderr
-    assert basket_questions() == []  # Refresh before the next runner pass.
     with (tmp_path / "clock/sitecustomize.py").open("a", encoding="utf-8") as startup:
         startup.write("\nwall = time.time\ntime.time = lambda: wall() + 86400 + float(offset.read_text())\n")
     wake()
     assert sum(question in " ".join(args) for args in _notices(log)) == 3
     assert basket_questions() == []
+    assert question not in json.loads(pr.read_text("utf-8"))["body"]
     assert len(attempts.with_suffix(".missing").read_text().splitlines()) == 1
