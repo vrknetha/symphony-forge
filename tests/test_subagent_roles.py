@@ -91,9 +91,8 @@ def test_1_sync_writes_roles_for_both_hosts_from_forge_toml(repo, adopted):
         assert set(claude) <= {"name", "description", "model", "effort"}
         for old in ("constitution", "write scope", "Luna/max"):
             assert old not in instructions
-        # Today's rules: building roles test first, commit and never push or merge; the rest
-        # change nothing.
-        rules = (("Write the end-to-end test first and watch it fail",
+        # The active brief decides test execution, even for a role loaded before the task.
+        rules = (("Follow the brief's test mode",
                   "A file outside the task's Scope that the change needs you may change; name it "
                   "and why in your handoff.",
                   "commit your own work with a short plain-English message",

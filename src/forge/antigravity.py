@@ -393,8 +393,8 @@ def review_design_context(top: Path, cfg: dict, changes: str, user_facing: bool)
     elif re.search(r"^Design: none \(", changes, re.M):
         parts.append("Use `docs/design/prototype/` for context if present. Its components add no requirement.")
     if user_facing:
-        parts.append("### Frontend\n\nUse impeccable for layout and copy and emil-design-eng for motion "
-                     "and interactions. " + roles.ROLES["frontend"][2].removeprefix(roles.BUILD).strip())
+        parts.append("### Frontend\n\nFollow the design-skill rules in the Frontend section of the standards page. "
+                     + roles.ROLES["frontend"][2].removeprefix(roles.BUILD).strip())
     audit = sync._synced_text(".codex/skills/test-audit/SKILL.md", "skills/test-audit/SKILL.md")
     parts.append("### test-audit\n\n" + audit.split("## Authoring gate\n", 1)[1].split("## Junk patterns", 1)[0].strip())
     return "\n\n".join(parts), owned
