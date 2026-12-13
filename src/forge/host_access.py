@@ -79,7 +79,7 @@ def _reviews(cfg: dict, key: str, state: dict) -> str:
 
 
 def _reads(top: Path, cfg: dict, key: str, here: str | None) -> str:
-    text = "A coordinator must start the read. "
+    text = "" if cfg["tools"] == "antigravity" else "A coordinator must start the read. "
     selected = cfg.get("reviews")
     if selected:
         return (text + f"{NAMES[selected]} runs in the background only when another tool coordinates. "

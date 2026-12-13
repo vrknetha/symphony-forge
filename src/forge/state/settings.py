@@ -77,7 +77,7 @@ DEFAULTS = {"repo": "client", "stage": "live", "workers": "codex", "tools": "bot
 FAMILIES = ("codex", "claude", "antigravity")
 CHOICES = {"repo": ("client", "forge-source"), "stage": ("live", "prototype"),
            "workers": (*FAMILIES, "split"), "reviews": FAMILIES, "review_backup": FAMILIES,
-           "tools": ("both", "claude", "codex"), "merge": ("agent", "human"),
+           "tools": ("both", "claude", "codex", "antigravity"), "merge": ("agent", "human"),
            "codex_fast": ("needed", "off", "always"), "stop_default": ("narrow", "off"), "stack": ("on", "off"),
            "test_place": ("ci", "local"), "test_select": ("related", "small")}
 # signoff pins the client's sign-off record: a decision directly under docs/decisions whose slug
@@ -229,7 +229,7 @@ def worker(cfg: dict[str, Any], kind: str, design: bool,
     chosen = design_models(cfg, family) if design else worker_models(cfg, kind, family)
     why = ("the owner chose it for this item" if tool else f"tools = {family}"
            + (", with the design model as it is user-facing" if design else "")
-           if cfg["tools"] != "both" and family != "antigravity" else
+           if cfg["tools"] == family else
            ("it is user-facing" if design else "it isn't user-facing") + " (workers = split)"
            if cfg["workers"] == "split" else f"workers = {family}"
            + (", with the design model as it is user-facing" if design else ""))
