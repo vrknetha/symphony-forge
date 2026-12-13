@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-NOTES-1-CMD",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T17:23:00.741268+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T18:00:12.307848+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "7caabce8c76e73b8f1194af1455cf0a98de2a6b4",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
