@@ -25,13 +25,15 @@ from test_testplace_workflow import _jobs, _test_command
 STORY = "FORGE-PRTESTS-1/SELECT"
 
 
+@pytest.mark.platform
 @pytest.mark.skipif(sys.platform == "win32", reason="A file retry needs pytest-timeout signal recovery")
 def test_1_mapped_timeout_still_fails_when_an_always_run_test_passes(repo, tmp_path, monkeypatch):
     # The grouped fixture-change retry already picks the whole file. Only the release map
     # selects test_a here, so dropping it on retry would let its passing sibling hide the timeout.
     log = tmp_path / "ran.log"
     file = "tests/test_shop.py"
-    shop_tests = (_tests(log, file, ["test_a"], "import pytest, threading\n@pytest.mark.timeout(0.2, method='signal')\n")
+    timeout = "import pytest, threading\n@pytest.mark.timeout(0.2, method='signal')\n"
+    shop_tests = (_tests(log, file, ["test_a"], timeout)
                   + "    threading.Event().wait(timeout=5)\n"
                   + _tests(log, file, ["test_b", "test_other"]))
     repo.write(".forge/always-tests.txt", f"{file}::test_other\n")

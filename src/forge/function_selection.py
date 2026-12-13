@@ -18,7 +18,11 @@ PLUGIN = """
 def pytest_collection_modifyitems(config, items):
     # Only core tests enter the release map. Keep companions available for file and proof picks.
     files, ids = PICKED, ()
-    if MAP_TESTS is not None:
+    if MAP_TESTS is not None and hasattr(config, "_forge_prior_passed") and not config.option.splits:
+        # A file retry cannot validate the full inventory. Keep either first-run selection
+        # in the retried files, including path picks if the original collection disagreed.
+        files, ids = MAP_FILES.union(PICKED), MAP_IDS
+    elif MAP_TESTS is not None:
         collected = {name(item.nodeid) for item in items if item.get_closest_marker("forge_companion") is None}
         odd = sorted(node for node in collected ^ MAP_TESTS if node.split("::")[0] not in MAP_CHANGED)
         if odd:
