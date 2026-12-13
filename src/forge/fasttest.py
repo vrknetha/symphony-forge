@@ -19,10 +19,11 @@ from forge import docskip, init, machine, proof, quicktest, repo
 COMMANDS = [{"words": "test", "run": "test", "changes_state": False,
              "args": [(("--pytest",), {"dest": "base", "metavar": "BASE"}),
                       (("--round",), {"metavar": "BASE"}),
+                      (("--handback",), {"action": "store_true"}),
                       (("--full",), {"action": "store_true"}),
                       (("--change",), {"action": "store_true"})], "position": 35,
              "help": "Run tests in the machine test lane; --change selects related tests and checks",
-             "listing": "| `forge test` | Run fast_test (else test) in the machine test lane; `--round <base>` checks the committed round for up to 120 seconds; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |"}]
+             "listing": "| `forge test` | Run fast_test (else test) in the machine test lane; `--round <base>` checks the committed round for up to 120 seconds; `--handback` checks committed proof, UI rules and standalone lint; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |"}]
 
 
 def git_files(command: str, *args: str) -> list[str]:
@@ -351,6 +352,12 @@ def close_tests(base: str) -> int:
 
 
 def test(args) -> int:
+    if args.handback:
+        from forge import roundtest
+
+        if args.full or args.change or args.base is not None or args.round is not None:
+            raise repo.Refused("Run forge test --handback on its own.", "")
+        return roundtest.handback()
     if args.round is not None:
         from forge import roundtest
 
