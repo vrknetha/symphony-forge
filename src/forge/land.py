@@ -661,13 +661,17 @@ def _job_log(top: Path, job: str, run: str = "", conclusion: str = "") -> str | 
     return text if not log.returncode or conclusion == "cancelled" else None
 
 
-def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None) -> bool:
+def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None,
+                  tests_only: bool = False) -> bool:
     attempt = ("--attempt", str(exhausted_attempt)) if exhausted_attempt is not None else ()
     shown = repo.run("gh", "run", "view", run, "--json", "jobs", *attempt, cwd=top)
     try:
         jobs = json.loads(shown.stdout)["jobs"] if not shown.returncode else []
     except (ValueError, KeyError, TypeError):
         jobs = []
+    if tests_only:
+        jobs = [job for job in jobs if job.get("name") == "tests"
+                or re.fullmatch(r"test group \d+ of \d+", job.get("name", ""))]
     failed = [job for job in jobs if job.get("conclusion") in
               ("failure", "cancelled", "timed_out", "startup_failure")]
     if not failed:
@@ -684,13 +688,15 @@ def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None) 
     return True
 
 
-def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False) -> str:
+def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False,
+             tests_only: bool = False) -> str:
     """Return the run that is still waiting, or gh for a refusal."""
     from forge.close_remote import write
 
     folder = repo.forge_dir(top) / "reruns"
     receipts = {run: folder / f"{run}-{attempt}" for run in runs}
-    if not confirmed and not all(receipts[run].is_file() or _interruption(top, run) for run in runs):
+    if not confirmed and not all(receipts[run].is_file() or _interruption(top, run, tests_only=tests_only)
+                                 for run in runs):
         return "gh"
     for run in runs:
         def observed():
