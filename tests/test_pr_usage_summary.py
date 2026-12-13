@@ -193,6 +193,8 @@ def test_2_pr_how_it_went_shows_token_totals_coverage_and_shortened_history(env,
     assert "input 0" not in none_section
 
     # Case C: shortened history through real compaction adds the notice sentence inside How it went.
+    env.use_local_tests()
+    env.repo.git("merge", "--no-edit", "origin/main", cwd=where)
     env.open_pr(refreshed_body)
     env.commit(where, "feature.py", "print('v3')\n", "Round 3\n\nProof list:\n- Done when: check: synthetic fixture")
     many = [finding("P0", "Main blocker", "feature.py"),
@@ -290,6 +292,7 @@ def test_3_pr_how_it_went_shows_change_size_for_fix_and_task(env):
     assert "Size: L (401 lines in 1 file)" in _how_it_went(_pr_body(env))
 
     # Blocked close has no ready record -> no Size line.
+    env.use_local_tests()
     fix_blocked, _ = _new_fix(env, "size-blocked")
     env.reviews(blocked(finding("P0", "Crash on load", "feature.py")))
     assert env.close(fix_blocked).returncode == 1

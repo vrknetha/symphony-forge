@@ -11,6 +11,7 @@ STORY = "not-done-with-added-words"
 @pytest.mark.parametrize("owner_item", [True, False], ids=["approved", "builder-detail"])
 def test_1_extended_done_when_title_blocks_but_builder_details_stay_follow_ups(env, adopted, owner_item):
     setup_client(env, adopted)
+    env.use_local_tests()
     owner = "A shopper can save a basket."
     detail = "The greeting uses a separate formatter"
     # Story tasks keep the approved-prefix rule; every Not-done now holds a fix.

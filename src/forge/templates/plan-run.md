@@ -1,4 +1,5 @@
 Write the plan for <KEY>.
+Within scope, test your assumptions, find the cause of failures and try another approach if the first fails.
 
 Work in this story folder. Read `plans/<KEY>.md`, the relevant repo rules,
 and the code and tests needed to set task scope. If Notes contain a question

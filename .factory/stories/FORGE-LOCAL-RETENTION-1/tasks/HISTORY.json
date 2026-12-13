@@ -1,0 +1,118 @@
+{
+  "branch": "task/FORGE-LOCAL-RETENTION-1-HISTORY",
+  "chat": {
+    "approval": "891cbd24b584458f696082700c290bd5bb85a4efd3f3cbc1fa2b461117f6c192",
+    "claude": null,
+    "conversation": "01a26bc3-4eb6-7071-ab39-89865a8f1c6a",
+    "head": null,
+    "start": "d204f5d242c2aecee7315c4e3f22ba654110ba07"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_maintain() in src/forge/event_log.py",
+      "file": "src/forge/event_log.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 254,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Real inactive thread logs are never trimmed because sibling .json records always keep conversation or claude",
+      "work": 1
+    },
+    {
+      "area": "compact() in src/forge/state/event_log.py",
+      "file": "src/forge/state/event_log.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 90,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "compact() ignores pending and required bytes and never retires finished merge waits, causing >16 MiB thrashing",
+      "work": 1
+    }
+  ],
+  "land": {
+    "conflict": "3f3b2c4178f66b253b2b2f84e481b01148239822",
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "aef98177bd63c2920e11cdc9255cd0325da430f115c5dc8d08fec0e19bfefe76",
+    "changed": "df4280ee54f0a2f4a54725c5db6859e6426863322f4f4c4258b1a651619f3080",
+    "commit": "23885e234c4c22f018f7773267bf60fcb3d8878f",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "73febb5d-e478-41c7-8e55-5d342abfd1af",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T16:24:11.693063+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T19:37:54.906581+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T20:19:51.947124+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T20:20:22.002193+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T20:35:49.257443+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T02:58:35.048355+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T03:19:28.955536+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T03:19:51.287297+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T03:24:56.367854+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T05:03:58.990606+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T05:34:06.618185+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "1a6d565b-756f-455c-a539-cb0d0898b4a8",
+    "head": "39387287c90f0ead1b3f25f6d1e6343b8154d42b",
+    "keys": {},
+    "round": 4
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}
