@@ -137,7 +137,7 @@ Forge retries cancelled checks twice. A quota or usage limit switches reviewers 
 costs no attempt. Close tries the named backup after one review with no verdict. Without a
 backup, two unreadable replies can also trigger a switch. Set `review_backup` to `codex`,
 `claude` or `antigravity`. The next reviewer must be signed in, allowed by `tools` and have
-built no round. Antigravity needs `tools = "both"`. Close shows where it saved unreadable replies.
+built no round. Close shows where it saved unreadable replies.
 Close retries the selected reviewer on temporary capacity or network errors. If a reviewer
 outage or confirmed CI interruption exhausts retries, evidence stays pending. Run the command
 shown. Forge keeps evidence for the same revision.
@@ -373,8 +373,8 @@ See [builder selection and comparisons](settings-reference.md#worker-models-and-
 Claude work in a Claude Code chat runs as a background subagent. Codex does the same in a
 Codex chat when `codex_fast` is on. Work outside its own chat, including background runs, uses
 a separate process (the kit): the Claude Agent SDK or Codex app server. Codex builds also use the app
-server when `codex_fast` is off or absent. A one-tool repo waits for a coordinating session.
-Antigravity work uses `agy acp`.
+server when `codex_fast` is off or absent. Claude-only and Codex-only repos need a coordinating session.
+Antigravity work uses `agy acp`. With `tools = "antigravity"`, run `forge work` and `forge read` from a terminal.
 With both tools, Autoreview uses Codex for Claude and Antigravity builds.
 Codex reviews its builds until Claude passes the recorded cases. Missing review tools stop review.
 Claude code reviews and design builds default to `claude-sonnet-5-5` at high effort.
@@ -445,7 +445,10 @@ Show the user the exact Host access block from that run.
 `forge init` checks Git's author identity before writing files. If it fails, set
 `git config user.name "Your Name"` and `git config user.email "you@example.com"`, then retry.
 
-When `forge init` writes settings, it checks `claude auth status` and `codex login status`.
+For a new or existing repo, add `--tools antigravity` to the usual `forge init` options.
+Upgrades keep tool settings. To opt in, set `tools = "antigravity"` and run `forge doctor`.
+This overrides `workers`. Item choices and explicit `reviews` still take priority.
+Without `--tools`, `forge init` checks `claude auth status` and `codex login status`.
 If only Claude is signed in, it sets `tools = "claude"` and `workers = "claude"` and says so.
 If only Codex is signed in, it sets `tools = "codex"` and `workers = "codex"`.
 Otherwise it sets `workers = "claude"`. Claude builds, Codex reviews, and the first cold read uses

@@ -534,7 +534,14 @@ merging when the repo allows agent merges.
 
 ## Workers and conversations
 
-Ask your agent to run everything in Claude, run everything in Codex, or use both. In a settings
+To use Antigravity for builds, plan reads and reviews, add `--tools antigravity` to your
+`forge init` command for a new or existing repo. Without the flag, setup still checks
+Claude and Codex sign-in. Upgrades keep your tool choices. To opt in after upgrade, set
+`tools = "antigravity"` in `forge.toml` and run `forge doctor`. This overrides a saved
+`workers = "claude"`. Item choices and explicit `reviews` still take priority.
+You can run `forge work` and `forge read` directly in a terminal.
+
+You can also ask your agent to use Claude, Codex, or both. In a settings
 fix it sets `tools = "claude"` with `workers = "claude"`, `tools = "codex"` with
 `workers = "codex"`, or `tools = "both"`. Both is the default when the setting is absent;
 with one tool `workers` is ignored, including for design work. Upgrade Forge before adding
@@ -605,7 +612,7 @@ changing settings to refresh subagent roles.
 Normal, light and prototype sign-off reviews run through Autoreview. A one-tool repo uses its
 own tool. With both tools, Codex reviews Claude and Antigravity builds. Codex-built work also
 keeps its Codex review until Claude passes the recorded cases. A missing reviewer stops code
-review. Prototype sign-off still uses Codex when installed and Claude otherwise.
+review. With both tools, prototype sign-off uses Codex when installed and Claude otherwise.
 If all three families built the item, close selects an installed family that did not build
 the latest round. If merge needs another review, it uses the family that reviewed at close.
 New repos use Astra at high effort for Codex code reviews, including working-prototype reviews.

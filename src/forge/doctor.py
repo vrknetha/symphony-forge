@@ -660,10 +660,8 @@ def doctor(args: argparse.Namespace) -> int:
         else: add(problem, REPAIR if repairs and not args.fix else install)
     if args.fix and pinned == f"v{__version__}":
         sync.preflight_ui(cfg)
-    antigravity_selected = cfg["workers"] == "antigravity" or cfg.get("reviews") == "antigravity"
-    workers = cfg["workers"] if cfg["tools"] == "both" else cfg["tools"]
-    if cfg["workers"] == "antigravity":
-        workers = "antigravity"
+    workers = cfg["workers"] if cfg["tools"] == "both" else repo.worker_family(cfg, False)
+    antigravity_selected = workers == "antigravity" or cfg.get("reviews") == "antigravity"
     if item := task.branch_item(repo.current_branch(top), top):
         workers = item[1].get("tool") or workers
     if antigravity_selected:
@@ -675,7 +673,7 @@ def doctor(args: argparse.Namespace) -> int:
         on_claude = workers != "codex"
     programs = {"codex": shutil.which(os.environ.get("CODEX_BIN") or "codex"),
                 "claude": shutil.which("claude")}
-    if (cfg["tools"] != "both" and not programs[cfg["tools"]]
+    if (cfg["tools"] in programs and not programs[cfg["tools"]]
             and (not antigravity_selected or cfg["tools"] == "codex" and on_codex
                  or cfg["tools"] == "claude" and on_claude)):
         add(f"{cfg['tools']} is not installed or not on PATH.", INSTALL[cfg["tools"]])
@@ -870,7 +868,7 @@ def doctor(args: argparse.Namespace) -> int:
     if rows:
         if compared: print(compared)
     else:
-        print(f"Everything {'checks' if trusted or cfg['tools'] == 'claude' else 'else checks'} out for Forge {cfg['version']}.")
+        print(f"Everything {'checks' if trusted or cfg['tools'] != 'both' else 'else checks'} out for Forge {cfg['version']}.")
         print(compared)
     cores = getattr(os, "process_cpu_count", os.cpu_count)() or 2
     runners = machine.busy_runners()
