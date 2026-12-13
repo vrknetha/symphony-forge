@@ -8,22 +8,73 @@
     "start": "ee2763d4f95900a1275906d6af44156ed10b5fb9"
   },
   "human_touches": 0,
-  "known": [],
+  "known": [
+    {
+      "area": "test_1_dependency_map_and_stage_timelines_use_the_command_data() in tests/test_board_dependency_timelines.py",
+      "file": "tests/test_board_dependency_timelines.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 259,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Test: 2: reused question and merge wait test never checks item_time split",
+      "work": 1
+    },
+    {
+      "area": "_read() in src/forge/story.py",
+      "file": "src/forge/story.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 391,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Test: 2: Claude direct cold read timing and plan hash are untested",
+      "work": 1
+    }
+  ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b6b6c0ce536d22a3b19f57f00b864976de51cad6a2cb468308c1a33b89a76f9c",
+    "branch_diff": "5cdccecd97d2707ae39b69046836057dee393ef408d84c2ff43fbee3430bec71",
     "changed": "450a9ff1b7336aa1d05489daec0f89333d103eead86d947b333f0647eae8e089",
-    "commit": "eab37f64de6191415d21edf19d1d0940215dbc33",
+    "commit": "1b8efc514d5f34f57fa3a58c9e6987e35f3faf6a",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "03d4c1d4-b4e2-494d-935d-7541bf5e0fec",
-    "last_finding_number": 0,
-    "status": "clean"
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - A worker question and a human merge wait are recorded and viewed on the board, and the proof test passes even if item_time omits or swaps waiting_for_answer and waiting_for_merge.\nThe Proof list reuses `tests/test_recorded_wait_and_resume_times.py::test_5_worker_question_and_human_merge_keep_every_wait_boundary` to prove Done-when 2's waits for a person to answer or merge, but lines 223-232 only assert the legacy combined `current[\"time_breakdown\"][\"waiting_for_owner\"]` and `current[\"intervals\"]` (`waiting_for_owner`). Neither `test_5` nor any other test in the suite asserts non-zero `item_time[\"seconds\"][\"waiting_for_answer\"]` or `item_time[\"seconds\"][\"waiting_for_merge\"]`, so breaking the split in `src/forge/item_time.py:240-251` would leave the test suite green. Add `item_time[\"seconds\"]` assertions for both `waiting_for_answer` and `waiting_for_merge` in `test_5` alongside the existing board row check (pinned here to the nearest changed person-wait board assertion).",
+        "file": "tests/test_board_dependency_timelines.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 259,
+        "priority": "P1",
+        "title": "Test: 2: reused question and merge wait test never checks item_time split",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - A Codex-coordinated repo with tools = \"both\" runs direct cold reads through Claude (_sdk_read), and removing read_result=result would leave all tests passing.\nThis change wires `read_result=result` through `_sdk_read` (`src/forge/story.py:390-391, 1029, 1039-1040`) so Claude direct cold reads record `plan_hash`, `round`, `run_started_at`, and `run_ended_at`. While `tests/test_codex_reader.py:156-166` and `tests/test_antigravity_review.py:170-185` verify those fields for Codex and Antigravity direct reads, the Claude direct read right below in `tests/test_codex_reader.py:194-203` (`repo.forge(\"read\", \"WISH\")`) checks only `reader: claude (opus)` and path rewriting, and no other test checks `plan_hash` or `run_started_at`/`run_ended_at` for `_sdk_read`. Assert `WISH`'s `run start`/`run end` (`plan_hash`, `round`) and `plans/WISH.read.md` (`run_started_at`, `run_ended_at`) in `tests/test_codex_reader.py`.",
+        "file": "src/forge/story.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 391,
+        "priority": "P1",
+        "title": "Test: 2: Claude direct cold read timing and plan hash are untested",
+        "work": 1
+      }
+    ],
+    "id": "39c1f383-f92f-409b-baf3-12f1292fc88d",
+    "last_finding_number": 2,
+    "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-13T17:56:22.389307+00:00",
@@ -42,8 +93,22 @@
       "at": "2026-12-13T19:05:08.690486+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T19:26:59.354753+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T19:26:59.357058+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-13T19:26:59.357058+00:00",
+    "file": "tests/test_board_dependency_timelines.py",
+    "wait_id": "d0f3f51a-e465-4a06-b18c-fae5e633203a"
+  },
   "stuck": {
     "close": "facf0359-c5fc-4d5c-83e7-b6f6bd1cb9d3",
     "head": "a4c7e08bde42af6788ea35056d49b5d93f315403",
