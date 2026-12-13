@@ -20,7 +20,7 @@
       "gain": 3,
       "harm": 3,
       "line": 12,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -30,29 +30,16 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ba4d3a81d0e743765196b559215dd94894e4ec4c738b57d4275c448519109040",
-    "changed": "1b472ea6159217d2d220496a2ebb5249bd2101fb7f8c897f45073c6bfdd77404",
-    "commit": "16cb60787ffe80cdfce0d378ed7d78958d721b91",
+    "branch_diff": "a017d115d662e2f5f5efe4cad11887bf573c43a23a9eb1b6425d537215eae9c0",
+    "changed": "5033273d3502abe92180382467477f63d202c8d8b75c0e2232053fc2daa919af",
+    "commit": "b4576546f83b9276f96c20b5675243445a1ac681",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - the background runner starts a build-only round for an unbuilt item while another ready pull request waits for CI, and the worker either asks a question or finishes without committing work.\n\nThe new test in tests/test_build_only_stops.py:12-32 drives `forge land` once through private runner-internal environment variables (`FORGE_RUNNER`, `_FORGE_LAND_BUILD_ONLY`, `_FORGE_LAND_RESULT`) and reads the internal `land.result` JSON list format (lines 16-27) instead of testing through the background runner boundary.\n\nNew evidence not weighed by the branch's Ruling (\"Reproduce both outcomes through land\"):\n1. Internal format coupling: asserting `\"owner\" in outcome` and `question in outcome` against `land.result` and injecting `_FORGE_LAND_BUILD_ONLY` / `_FORGE_LAND_RESULT` violates the test-audit rule against internal record formats and private calls; any behaviour-preserving refactor of the runner-to-land protocol breaks this test.\n2. Unproven Done-when behaviour at the runner boundary: `len(_workers(env)) == 1` only checks a single `forge land` call (which already ran one worker before this fix) and never runs the runner loop. Today's code could still fail the Done-when item while this test passes: if `land_outcome.consume` rejected an empty refusal message (`src/forge/land_outcome.py:64`, unchecked by line 24) or the runner failed to park the refusal and started a second worker on the next pass (`src/forge/runner.py:668-676, 945, 972-977`), or if a missing `question_id` prevented `stops.try_answer` from matching (`src/forge/stops.py:706`, unchecked by line 27) or delayed surfacing the question until the ready pull request finished CI.\n\nTest both outcomes at the runner boundary with a ready pull request waiting for CI (as in tests/test_builds_during_ready_checks.py:24-60), asserting that the question is surfaced immediately while CI is still pending and that an empty round stops and parks after one worker without starting another.",
-        "file": "tests/test_build_only_stops.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 12,
-        "priority": "P1",
-        "title": "Test: A build-only run surfaces a recorded worker question immediately and stops after an empty round without starting another worker.",
-        "work": 2
-      }
-    ],
-    "id": "bf352068-e111-4cf2-af02-b078205307bb",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d60d4d24-9659-4628-a39e-2dfae1f17115",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "scope": [
@@ -60,7 +47,7 @@
     "tests/test_runner_answers_builder_questions.py",
     "tests/test_runner_builds_a_started_fix.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T18:19:34.225991+00:00",
@@ -91,6 +78,10 @@
       "at": "2026-12-13T18:40:06.509898+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:49:02.371842+00:00",
+      "step": "review"
     }
   ],
   "stop": {
