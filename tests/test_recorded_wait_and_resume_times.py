@@ -31,6 +31,8 @@ def shared_clock(env) -> Path:
         "from forge.cli import main",
         "from forge import repo\nfrom pathlib import Path\n"
         f"repo.now = lambda: Path({json.dumps(clock.as_posix())}).read_text('utf-8')\n"
+        "from forge.state import event_log, item_records\n"
+        "event_log.now = item_records.now = repo.now\n"
         "from forge.cli import main"), "utf-8")
     return clock
 
@@ -276,7 +278,13 @@ def test_7_cancelled_queued_test_publishes_its_wait_end(env):
                     process.communicate(timeout=30)
                     pytest.fail("A Forge test process did not stop after its release signal")
 
-    clock.write_text(at(20), "utf-8")
+    for seconds in (20, 100):
+        clock.write_text(at(seconds), "utf-8")
+        cancelled = row(env.repo, item)
+        assert cancelled["tests"] is None
+        assert cancelled["item_time"]["seconds"]["waiting_in_line"] == 10
+        assert cancelled["item_time"]["seconds"]["own_tests"] == 0
+
     env.gh.respond("pr", "view", stdout=json.dumps({"url": "https://github.com/acme/shop/pull/7"}))
     closed = env.repo.forge("land", item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
@@ -285,6 +293,64 @@ def test_7_cancelled_queued_test_publishes_its_wait_end(env):
     assert f"Wait started: {at(0)}" in history
     assert f"Wait ended: {at(10)} (cancelled)" in history
     assert "Human touches: 1\n" in history
+
+
+@pytest.mark.parametrize("cancel", [True, False], ids=["cancelled", "lost"])
+def test_3_test_time_ends_at_the_stop_or_last_progress_after_parent_loss(env, cancel):
+    """A test can outlive Forge. A later board read must not extend the child's time."""
+    from test_fix_agent_runs_wait_in_line import _until
+    from test_lanes_agents import alive, start
+
+    began = datetime(2026, 11, 18, tzinfo=timezone.utc)
+    at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
+    clock = shared_clock(env)
+    clock.write_text(at(0), "utf-8")
+    log = _with_test_command(env)
+    script = env.tmp / "suite.py"
+    script.write_text(script.read_text("utf-8").replace(
+        'while not', 'while not (tmp / "report").exists():\n    time.sleep(0.05)\n'
+        'print("collected 1 item", flush=True)\nwhile not'), "utf-8")
+    item, where = start_tracked_fix(env, "attempt-time")
+    parent, output = start(where, env.tmp, env.repo, "test")
+    child = None
+    try:
+        _running(env, log, f"start {where.name}")
+        clock.write_text(at(4), "utf-8")
+        (env.tmp / "report").touch()
+        _until(lambda: (row(env.repo, item)["tests"] or {}).get("total") == 1, "test progress")
+        lanes = json.loads(env.repo.forge("lanes", "--json").stdout)
+        entry = next(run for run in lanes["tests"]["entries"] if run["item"] == item)
+        child = entry["process"]["pid"]
+        assert parent.poll() is None, output.read_text("utf-8")
+        parent.kill()
+        parent.wait(timeout=30)
+        clock.write_text(at(7), "utf-8")
+        live = row(env.repo, item)
+        assert live["tests"] is not None
+        assert live["item_time"]["seconds"]["own_tests"] == 7
+        clock.write_text(at(10), "utf-8")
+        if cancel:
+            stopped = env.repo.forge("stop", "--id", entry["id"])
+            assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    finally:
+        (env.tmp / "report").touch()
+        (env.tmp / f"release-{where.name}").touch()
+        if parent.poll() is None:
+            parent.kill()
+        parent.wait(timeout=30)
+        if child:
+            _until(lambda: not alive(child), "test process to exit")
+
+    for seconds in (20, 100):
+        clock.write_text(at(seconds), "utf-8")
+        current = row(env.repo, item)
+        assert current["tests"] is None
+        assert current["activity"]["status"] == "idle"
+        split = current["item_time"]["seconds"]
+        assert split["own_tests"] == (10 if cancel else 4)
+        assert split["waiting_in_line"] == 0
+        if not cancel:
+            assert split["unmeasured"] == seconds - 4
 
 
 def test_8_forge_merge_refreshes_how_it_went_with_github_merge_time(env, monkeypatch):
