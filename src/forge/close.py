@@ -18,7 +18,7 @@ import time
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 from forge.close_remote import gh as _gh
 from forge.close_remote import blocked_in_ci, push_ready as _push_ready, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
@@ -73,17 +73,17 @@ WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default
 
 
 def close(args: argparse.Namespace) -> int:
-    from forge import box_rounds, land, stops
+    from forge import box_rounds, land
     if (tool := getattr(args, "tool", None)) and args.resolve != "switch":
         repo.refuse(REFUSALS["bad_choice"], item=args.item)
     with land.using_worktree(repo.root(), args.item):
         top = _worktree(args.item, tool=tool)
-        with stops.track_refusal(top, args.item, top):
+        with checks.track_close(top, args.item) as finish:
             box_rounds.clear_prepared(top, args.item, "review", f"forge close {args.item}")
-            return checks.publish_on_exit(top, args.item, lambda: _close(args, top))
+            return checks.publish_on_exit(top, args.item, lambda: _close(args, top, finish))
 
 
-def _close(args: argparse.Namespace, top: Path) -> int:
+def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> int:
     from forge import backfill, land, nextstep, records, review_retry, routing
     from forge.merge import ENABLE
 
@@ -182,6 +182,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             if not defaulted:
                 repo.record_event(top, item, "owner wait end", wait_id=state["stop"].get("wait_id"))
             if choice != "accept" and checks.push_after_checks(top, repo.current_branch(top), wait=False):
+                finish()
                 _refresh_record(top, item, state)
             if choice == "accept":
                 print(f"Recorded the human's choice.\nNext: forge land {item}")
@@ -215,6 +216,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         if adopting:  # forge-pr-check can run now that the default branch has Forge, so require it
             init.protect(top, default, cfg["checks"])
         _attach(top, item, branch)
+        finish()
         repo.record_event(top, item, "item finished")
         _refresh_record(top, item, state, pr)
         if not retried_history and backfill.upgrade_fix(top, item, state):
@@ -238,6 +240,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
             if blocked_in_ci(top, state):
                 raise
             checks.push_after_checks(top, branch)
+            finish("failed")
             if pr:  # keep its review block; only the shared time record changes
                 _refresh_record(top, item, state, pr)
             else:
@@ -469,6 +472,10 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     if local_tests or not serious:
         checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
         head = repo.git("rev-parse", "HEAD", cwd=top)
+        if (failed and not stopped) or serious:
+            finish("failed")
+        elif stacked_waiting:
+            finish()
         pr = _publish(top, item, state, branch, pr_target, pr, result, evidence)
         _attach(top, item, branch)
 
@@ -511,6 +518,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
                         branch=branch, progress=getattr(args, "wait_for_progress", False),
                         slot=getattr(args, "check_slot", None))
     except BaseException:
+        finish("failed")
         _publish(top, item, state, branch, default, pr, result, evidence)
         raise
     # Publish successful CI with Ready, or once before restarting on a refreshed head.
@@ -522,6 +530,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     pr = _pull_request(top, branch) or pr
     _merge_default(top, item, branch, default, pr, cfg, publish=False)
     if repo.git("rev-parse", "HEAD", cwd=top) != head:
+        finish()
         _publish(top, item, state, branch, default, pr, result, evidence)
         repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None),
                         accepted=choice == "accept", before=getattr(args, "pin_before", None))
@@ -531,6 +540,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
         again.no_review = False
         return close(again)
     if stacked_waiting:
+        finish()
         if not task._merged(f"origin/{default}", stacked_on, top):
             print(f"Reviewed {item}; it is tested and merges after {stacked_on} merges.")
             print("Next: forge next")
@@ -545,6 +555,7 @@ def _close(args: argparse.Namespace, top: Path) -> int:
     merge = merger(top, state)
     path = repo.ready_path(item, top)
     path.parent.mkdir(parents=True, exist_ok=True)
+    finish()
     if merge == "human":
         pending = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")
         if not pending:
