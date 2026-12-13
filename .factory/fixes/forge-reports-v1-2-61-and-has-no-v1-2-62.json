@@ -2,6 +2,13 @@
   "allow_large": "Owner approved cutting v1.2.62 and delegated overnight continuation; version bump requires updating all matching v1.2.62 version pins and release notes together.",
   "base": "2508525882a991bd2e5b4cd228c6aca548df8a5a",
   "branch": "fix/forge-reports-v1-2-61-and-has-no-v1-2-62",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a27197-1663-79f2-9314-896c68dbebfd",
+    "head": null,
+    "start": "142358cf98d5172ad9944d4754057ce2a0afa841"
+  },
   "done_when": "The cut commit reports v1.2.62 across the package, installers, plugin and CI, and .github/release-notes-check.py passes with notes covering all client-visible changes since v1.2.61, preserving unresolved entries verbatim and repeating resolved titles verbatim under Fixed known issues.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
