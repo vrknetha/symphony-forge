@@ -14,6 +14,47 @@
   "fix_kind_explicit": true,
   "human_touches": 2,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.62.md",
+      "file": "src/forge/release-notes/v1.2.62.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 18,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: v1.2.62 notes say interface rules instead of UI rules for forge test --handback",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c4ca76ca308f52fde239422d29b740c7fd9883de572b86b2434692d451a477c9",
+    "changed": "e1b24099d752c50a7dbdb24d719a3c402ccdbf9ef461ff7c28075ce726b285f6",
+    "commit": "02b980b891d22aa9f1196b5ee2f847a211f2baa0",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\n`src/forge/release-notes/v1.2.62.md:18` tells agents to run `forge test --handback` \"to check committed proof, interface rules and separate lint checks.\" In the implementation, `handback()` in `src/forge/roundtest.py:129-166` runs `proof.check`, `app_baseline.check` (UI rules), and `quicktest.lint_steps` (standalone lint), matching `src/forge/fasttest.py:26` and `src/forge/templates/skill.md:226-227`; it does not check `forge.toml` `interfaces` rules. Using \"UI rules\" instead of \"interface rules\" avoids confusing UI checks with Forge's interface-path rules.",
+        "file": "src/forge/release-notes/v1.2.62.md",
+        "gain": 2,
+        "harm": 1,
+        "line": 18,
+        "priority": "P2",
+        "title": "Follow-up: v1.2.62 notes say interface rules instead of UI rules for forge test --handback",
+        "work": 1
+      }
+    ],
+    "id": "b9e9bf04-3c59-46bb-9bf2-b2f38a6616d7",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 2,
   "scope": [
     ".claude-plugin/marketplace.json",
@@ -24,7 +65,7 @@
     "src/forge/mod/.claude-plugin/plugin.json",
     "tests/test_release_version.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T22:46:57.720324+00:00",
@@ -39,6 +80,10 @@
       "at": "2026-12-13T22:52:29.187566+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T23:01:17.011217+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
