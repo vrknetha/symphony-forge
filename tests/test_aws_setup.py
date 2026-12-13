@@ -550,6 +550,8 @@ def _aws_installed_companion_runs_all_runner_commands(repo, gh, tmp_path, monkey
         core_files = archive.namelist()
         assert "forge/box.py" in core_files
         assert "forge/aws.py" not in core_files
+        assert "forge/adapters/aws.py" not in core_files
+        assert "forge/adapters/aws_install.py" not in core_files
         github_app = archive.read("forge/templates/github_app.mjs")
     with zipfile.ZipFile(aws_wheel) as archive:
         aws_files = archive.namelist()

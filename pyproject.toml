@@ -43,6 +43,8 @@ exclude = [
     "/src/forge/feature_tests.py",
     "/src/forge/design_payload.py",
     "/src/forge/aws.py",
+    "/src/forge/adapters/aws.py",
+    "/src/forge/adapters/aws_install.py",
     "/src/forge/aws_install.py",
     "/src/forge/templates/aws/",
     "/src/forge/templates/skills/animate/",
