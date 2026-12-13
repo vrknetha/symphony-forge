@@ -9,6 +9,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 
 from conftest import ROOT, _install
 from test_close import CLEAN, CODEX_STUB, PIN, run
@@ -83,6 +84,7 @@ def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     cfg = tomllib.loads(config)
     assert (cfg["repo"], cfg["stage"], cfg["merge"], cfg["test"]) == (
         "client", "live", "human", "npm ci && npm test")
+    assert cfg["test_place"] == "ci"
     # Adoption now requires Forge's app-test job beside the client's checks.
     assert cfg["checks"] == ["build", "lint", "tests", "forge-pr-check"]
     assert cfg["interfaces"] == ["api/routes/**", "db/migrations/**"]
@@ -105,7 +107,10 @@ def _adopts(repo, gh, tmp_path, monkeypatch) -> None:
     for host in (".claude", ".codex"):
         for name in ("impeccable", "emil-design-eng"):
             assert f"{host}/skills/{name}/SKILL.md" in delivered
-    assert "  merge_group:" in repo.git("show", f"{BRANCH}:.github/workflows/forge.yml")
+    workflow = repo.git("show", f"{BRANCH}:.github/workflows/forge.yml")
+    triggers = yaml.load(workflow, Loader=yaml.BaseLoader)["on"]
+    assert triggers["push"]["branches"] == ["forge-batch/**"]
+    assert "merge_group" in triggers
     assert "  review-merge-group:" in repo.git("show", f"{BRANCH}:.github/workflows/forge-review.yml")
     assert "forge hook pre-commit" in (Path(repo.git(
         "rev-parse", "--path-format=absolute", "--git-path", "hooks")) / "pre-commit").read_text()

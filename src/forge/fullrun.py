@@ -164,7 +164,12 @@ def run(top: Path) -> int:
     head = repo.git("rev-parse", "HEAD", cwd=top)
     event = os.environ.get("GITHUB_EVENT_NAME")
     generated = bool(os.environ.get("GITHUB_RUN_ID")) and "FORGE_GROUP" in os.environ
-    event_checkout = generated and (event == "schedule" or (
+    batch = generated and event == "push" and re.fullmatch(
+        r"refs/heads/forge-batch/.+", os.environ.get("GITHUB_REF", ""))
+    if batch and os.environ.get("GITHUB_SHA") != head:
+        raise repo.Refused("The batch checkout does not match the pushed commit.",
+                           "Check out the commit in GITHUB_SHA and run forge test --full again.")
+    event_checkout = generated and (batch or event == "schedule" or (
         event == "workflow_dispatch" and os.environ.get("GITHUB_REF") == f"refs/heads/{default}"
         and os.environ.get("GITHUB_SHA") == head))
     sha = head if event_checkout else latest(top)
