@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-LEANINSTR-1-BUILD",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T09:45:11.240528+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T09:46:01.524366+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "6abff4782503b954c379e0fb07c94e4dc9877a7e",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
