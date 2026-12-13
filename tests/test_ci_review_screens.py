@@ -86,6 +86,19 @@ def _client(env, tmp_path):
     assert "[1, 2]" in workflow and "path: .forge/screens/*.png" in workflow
 
 
+def screen_checks(env, where, conclusion="success"):
+    """Supply the pull request test run for this screen commit and the final checks."""
+    head = env.repo.git("rev-parse", "HEAD", cwd=where)
+    env.checks(GREEN)  # The review commit has its own final checks.
+    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]",
+                   f"repos/{{owner}}/{{repo}}/commits/{head}/check-runs?per_page=100",
+                   stdout=json.dumps(_check("tests", 111, head, conclusion)))
+    workflow = _workflow(123, 111, head, 7, path=".github/workflows/forge.yml")
+    workflow.update(conclusion=conclusion)
+    env.gh.respond("api", "--paginate", "--jq", ".workflow_runs[]", stdout=json.dumps(workflow))
+    env.gh.respond("api", "--paginate", "--jq", ".jobs[]", stdout=json.dumps(_job("tests", 11, 111, conclusion)))
+
+
 def _ci_run(env, head, artifacts):
     checks = [_check("tests", 111, head), _check("test group 1 of 2", 111, head),
               _check("test group 2 of 2", 111, head), _check("forge-pr-check", 300, head, "failure"),
@@ -180,12 +193,7 @@ def test_2_land_uses_existing_recovery_for_failed_screen_ci(land, monkeypatch, t
     env.commit(env.repo.path, workflow_path, (client / workflow_path).read_text("utf-8"))
     env.repo.git("push", "-q", "origin", "main")
     where = _fix(env, "working", worked=True, changes={"apps/web/src/orders.tsx": "export default () => <main />;\n"})
-    head = env.repo.git("rev-parse", "HEAD", cwd=where)
-    env.checks([_check("tests", 111, head, "failure")])
-    workflow = _workflow(123, 111, head, 7, path=".github/workflows/forge.yml")
-    workflow.update(conclusion="failure")
-    env.gh.respond("api", "--paginate", "--jq", ".workflow_runs[]", stdout=json.dumps(workflow))
-    env.gh.respond("api", "--paginate", "--jq", ".jobs[]", stdout=json.dumps(_job("tests", 11, 111, "failure")))
+    screen_checks(env, where, "failure")
     _red_checks(env)
     # Stop at the repair handoff. A second build would need its own GitHub run.
     monkeypatch.setenv("STUB_CLAUDE_EXIT", "3")
