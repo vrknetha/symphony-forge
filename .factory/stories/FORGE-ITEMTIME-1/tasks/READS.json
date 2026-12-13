@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-ITEMTIME-1-READS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T17:56:22.389307+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
