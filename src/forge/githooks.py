@@ -162,12 +162,14 @@ def _antigravity_hooks(top: Path) -> str:
         def kept(handlers: Any, action: str) -> list[dict]:
             if not isinstance(handlers, list) or any(not isinstance(h, dict) for h in handlers):
                 raise ValueError("expected a list of hook handlers")
-            return [h for h in handlers if h.get("command") != sync.command(action)]
+            owned = (sync.command(action), sync.command(action, antigravity=True))
+            return [h for h in handlers if h.get("command") not in owned]
 
         def handler(action: str) -> dict[str, str]:
-            return {"type": "command", "command": sync.command(action)}
+            return {"type": "command", "command": sync.command(action, antigravity=True)}
 
         group["SessionStart"] = kept(group.get("SessionStart", []), "context") + [handler("context")]
+        group["PreInvocation"] = kept(group.get("PreInvocation", []), "approval") + [handler("approval")]
         tools = group.get("PreToolUse", [])
         if not isinstance(tools, list):
             raise ValueError("expected a list of tool matchers")
