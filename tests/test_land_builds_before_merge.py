@@ -10,6 +10,7 @@ from conftest import GH_STUB, _install
 from test_close import env  # noqa: F401
 from test_land import GH, ITEM, URL, _agent, _fix, _land, _workers, land  # noqa: F401
 from test_stacked_fixes_count_only_their_own_changes import configured
+from test_story import worktree
 from test_tools_session_hold import Session
 
 STORY = "land-builds-before-merge"
@@ -23,7 +24,11 @@ def test_1_land_builds_unbuilt_fixes_and_accepts_record_only_work(land, previous
         python=sys.executable, remote=land.repo.git("remote", "get-url", "origin"), url=URL)
         + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
     _agent(land)
-    where = _fix(land)
+    # The runner now recommends only recent work. Start the fix with a dated step.
+    started = land.repo.forge("fix", "start", "Readme greets new readers", "--slug", ITEM,
+                              "--done", "The readme opens with a greeting")
+    assert started.returncode == 0, started.stdout + started.stderr
+    where = worktree(land.repo, f"fix/{ITEM}")
     if worked:
         land.commit(where, "plans/result.md", "The requested record\n", "Write the requested record")
     amended = land.repo.forge("fix", "amend", ITEM, "--done", "The requested record exists",
