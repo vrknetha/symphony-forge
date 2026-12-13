@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-PR-READABILITY-BODY",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T14:26:20.904058+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T14:27:03.570757+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "a2af971a52b98d17ee23e2771d6eabc8062e33f8",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
