@@ -1,0 +1,18 @@
+{
+  "base": "2508525882a991bd2e5b4cd228c6aca548df8a5a",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-25",
+  "done_when": "These tests pass on the default branch: tests/test_ci_skips_unneeded_pull_request_jobs.py::test_1_pull_requests_filter_plugin_changes",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T23:34:26.311056+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_ci_skips_unneeded_pull_request_jobs.py::test_1_pull_requests_filter_plugin_changes"
+}
