@@ -54,7 +54,7 @@
     "last_finding_number": 1,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/land.py",
     "tests/test_runner_answers_builder_questions.py",
@@ -86,6 +86,11 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-13T18:40:06.509898+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -98,10 +103,10 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": null,
-    "head": "77d43c88aff9c2b1482b4f6af5ea3b11952db814",
+    "close": "839c2079-b54a-4078-baae-ff8b9e705edf",
+    "head": "3b3603ccf37d1c6e059e3b8352e40e1f3611af6e",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_ids": [
     "2e514f799e6c5f17028e58d5"
