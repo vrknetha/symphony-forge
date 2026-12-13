@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 92,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -28,7 +28,7 @@
       "gain": 3,
       "harm": 3,
       "line": 85,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -41,7 +41,7 @@
       "gain": 3,
       "harm": 3,
       "line": 450,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -51,54 +51,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f39e6f5e178b49389c81f285ca5f37ed683cf3cc685ccb241813d85bfad373cc",
-    "changed": "bf59d93b05d16e4f24c77bdc40f5d692113223a217a2e22621ea90c5d2a50ea9",
-    "commit": "af57636f1dae10b314e3c56344cd10e0a2b9fb8a",
+    "branch_diff": "38227ef36153ae96b5affde52e7953b1d085672115527f2381388f287b69c10c",
+    "changed": "470f02a028b3e1640cbb133a07301126c1cd8f30e1b97966ae325f44057a9512",
+    "commit": "024e1d20b71161b27f2d722838b178d55c12fb14",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional: Pre-start dependency waits drop to zero on the board and are permanently lost when starting a stacked part if the prerequisite was closed by the background runner or on another machine.\nCase: normal use - the background runner (FORGE_RUNNER=1) or another machine closes an earlier part cleanly while stacking is enabled, then the user views the board or starts the stacked dependent part.\nEvidence: In src/forge/dependency_time.py:206, released() calls task.can_start() -> task.stack_base() (src/forge/task.py:610), which returns None whenever FORGE_RUNNER is set (set by src/forge/runner.py:343,392 for routine runner builds/closes), so close.py:508 records no dependency wait end (and a remote machine's close never writes to this clone's local event log). When the user later runs forge board --json, forge next, or forge task start without FORGE_RUNNER, task.can_start() admits the part by stacking (decision=(stacked, None)) while the unmerged prerequisite is still in blockers. src/forge/dependency_time.py:67,91-94 discards stacked and sets at = _merge_date(...) if dep not in blockers else None, emitting no end event. Because src/forge/nextstep.py:772 marks the part \"Can start now\", src/forge/item_time.py:114-121 returns dependency_phase=None and item_time.py:267-274 counts 0s on the board; then src/forge/task.py:545 carries only paired steps(..., \"pre_start\") (empty) into state[\"steps\"], and dependency_time.py:189-190 skips already-started parts on the later merge, permanently losing the pre-start wait. The same FORGE_RUNNER suppression hits dependency_time.py:206 from merge.py:503 when a runner merge leaves one reviewed base.",
-        "file": "src/forge/dependency_time.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 92,
-        "priority": "P1",
-        "title": "Pre-start wait is dropped when stacking becomes eligible via the runner or another clone",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional: When an explicit prerequisite already has a clean review event while waiting for CI or merge, before_start refuses to start the dependent part's pre-start wait at approval even when stacking is impossible (cross-story After or stack = \"off\").\nCase: normal use - approving a story whose part has a cross-story After dependency (such as waiting on another story's reviewed PR) or running with stack = \"off\" when the prerequisite passed review before forge next ran.\nEvidence: src/forge/dependency_time.py:84-90 sets at = approval[\"at\"] only when not any(e.get(\"event\") == \"review result\" and e.get(\"outcome\") == \"clean\" for e in by_item.get(dep, [])). For a cross-story dependency, starting the prerequisite does not call dependents() on the dependent story, and src/forge/task.py:610-615 never allows stacking across stories or when stack == \"off\"\u2014so a clean review never unblocked the dependent part. Because by_item.get(dep) already contains a clean review result, before_start leaves at = repo.now(), omitting the wait entirely on read-only board snapshots (record=False at line 89) and losing all wait time from approval until forge next runs.",
-        "file": "src/forge/dependency_time.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 85,
-        "priority": "P1",
-        "title": "Cross-story or non-stacking pre-start wait skips approval time when prerequisite already passed review",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional: On the live cached board, an unstarted task waiting on another story drops its dependency wait to zero when that prerequisite merges on GitHub or another machine.\nCase: normal use - a live board server caches an unstarted task with a cross-story After dependency, then the prerequisite merges via GitHub (default merge = \"human\") or another clone.\nEvidence: src/forge/board.py:449-450 makes task derivation depend on readiness.get(item.split(\"/\")[0], {}).get(\"dependency_events\", {}).get(item), but the cache key inputs in src/forge/board.py:354-367 filters all facts by own = item.split(\"/\")[0], excludes tips.get(landed) for tasks (line 357), and omits readiness[own][\"dependency_events\"][item]. When another story's prerequisite merges on origin/main without writing a local event for this task, the parent story rebuilds and updates readiness[own][\"parts\"][tid] to \"Can start now\" and readiness[own][\"dependency_events\"][item] with the synthetic dependency wait end, while the task row hits cache (line 369) and recomputes item_time.account() (line 374) using stale cached accounting_facts (without the end event) and the new dependency_phase=None, dropping waiting_for_dependency to 0.",
-        "file": "src/forge/board.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 450,
-        "priority": "P1",
-        "title": "Live board row cache omits cross-story readiness dependency events",
-        "work": 1
-      }
-    ],
-    "id": "b0c02475-d080-4d56-8170-6b89ebe57633",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "148acceb-8273-4f55-9246-84c70926a1aa",
     "last_finding_number": 3,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T18:27:58.253763+00:00",
@@ -117,6 +82,10 @@
       "at": "2026-12-13T21:01:20.984056+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T21:22:37.977252+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
