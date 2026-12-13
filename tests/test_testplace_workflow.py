@@ -1,14 +1,14 @@
 """Generated CI runs the related-test command from a detached pull-request checkout.
 
 Test-audit gate:
-1. Protects selection against the event's queue base and refusal when that base is invalid.
-   Also checks exact member reviews and release selection before reporting the queue result.
-2. A stale checkout can reject a valid queue entry, while a missing review or wrong status
-   context or commit can leave the queue unprotected. The old release rejects valid upgrades.
-3. Extend `test_1_ci_workflow_installs_the_pin_and_runs_change_tests`; it already proves detached
-   CI selection but does not cover invalid bases or execute the generated review.
-4. The test runs generated Forge commands and the review script in client checkouts; no production
-   seam is needed.
+1. Protects generated client checks that pass the pull request base, run a changed related test,
+   run an always-test, skip an unrelated test and keep lint. It also protects queue-base validation,
+   review status and release selection.
+2. A missing event base can select tests against a stale default branch. A broken client fallback
+   can skip a changed test, a required test or lint, or include an unrelated test.
+3. Extend `test_1_ci_workflow_installs_the_pin_and_runs_change_tests`; it already runs the generated
+   check and proves queue selection, but it does not cover client pull request selection.
+4. The test runs the generated Forge command in a client checkout; no production seam is needed.
 
 Done-when 2 audit: A button rename and a new locator test each pass alone, but the
 queue test fails on their combined tree until the locator is fixed. Running tests
@@ -64,7 +64,8 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     version = tomllib.loads((client / "forge.toml").read_text(encoding="utf-8"))["version"]
     config = (client / "forge.toml").read_text(encoding="utf-8")
     config = "\n".join(line for line in config.splitlines()
-                       if line.partition("=")[0].strip() not in {"test", "fast_test"})
+                       if line.partition("=")[0].strip() not in {"test", "fast_test", "always_test"})
+    config = 'always_test = ["tests/test_required.py"]\n' + config
     python = json.dumps(Path(sys.executable).as_posix())
     command = f'{python} lint.py && {python} -m pytest tests -q'
     (client / "forge.toml").write_text("test = " + json.dumps(command) + "\n" + config + "\n",
@@ -95,6 +96,13 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
         f"    with open({json.dumps(str(receipts / 'shipping'))}, 'a', encoding='utf-8') as runs:\n"
         "        runs.write('ran\\n')\n",
         encoding="utf-8")
+    (client / "tests/test_required.py").write_text(
+        "from pathlib import Path\n"
+        f"RECEIPT = {json.dumps(str(receipts / 'required'))}\n"
+        "def test_required():\n"
+        "    with Path(RECEIPT).open('a', encoding='utf-8') as runs:\n"
+        "        runs.write('ran\\n')\n",
+        encoding="utf-8")
 
     synced = repo.forge("sync", cwd=client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
@@ -103,6 +111,9 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     tests_job = _jobs(workflow)["tests"]
     run = _test_command(tests_job)
     assert run == "forge test --change"
+    [change_step] = re.findall(
+        r'(?ms)^      - run: "forge test --change"\n(.*?)(?=^      - |\Z)', tests_job)
+    assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in change_step
     assert f"uv tool install symphony-forge=={version.removeprefix('v')}" in tests_job
     assert "--splits" not in tests_job
     assert "merge_group:" in workflow.split("concurrency:", 1)[0]
@@ -173,6 +184,23 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
         assert refused.returncode != 0
         assert ("GitHub's merge queue base is missing or is not part of this checkout. "
                 "Rerun the checks on a fresh queue entry.") in (refused.stdout + refused.stderr)
+
+    repo.git("checkout", "--detach", head, cwd=client)
+    for receipt in (client / "lint-receipt", receipts / "cart", receipts / "required",
+                    receipts / "shipping"):
+        receipt.unlink(missing_ok=True)
+    pull_request_env = env | {
+        "GITHUB_EVENT_NAME": "pull_request",
+        "BASE_SHA": event_base,
+        "FORGE_MERGE_GROUP_BASE": "",
+    }
+    pull_request = subprocess.run(run, shell=True, cwd=client, env=pull_request_env,
+                                  capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert pull_request.returncode == 0, pull_request.stdout + pull_request.stderr
+    assert (client / "lint-receipt").read_text(encoding="utf-8") == "ran"
+    assert (receipts / "cart").read_text(encoding="utf-8").splitlines() == ["ran"]
+    assert (receipts / "required").read_text(encoding="utf-8").splitlines() == ["ran"]
+    assert not (receipts / "shipping").exists()
 
     review = (client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
     review_job = _jobs(review)["review-merge-group"]

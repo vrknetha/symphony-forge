@@ -787,9 +787,14 @@ fix's folder:
 3. Follow the repo's `test_place`. In local mode, run the related tests through
    `forge test`. In CI mode, do not run them here. Follow the round and handback steps above.
    By default, any check besides the review-only `forge-pr-check` selects CI.
-   Use `test` for nightly runs and `fast_test` for change selection. GitHub pull requests that
-   change shared templates, test or build settings, or ignore files run all `test` groups,
-   or `fast_test` if `test` is unset. Setup and upgrade sync this rule.
+   Use `test` for nightly runs and `fast_test` for change selection. GitHub checks use the pull
+   request base or a newer default branch commit in the checkout. Reruns use the same rule.
+   If Forge cannot use its release map for grouped pytest runs, the log says why. Forge then
+   uses the same path rules as clients. Both `small` and `related` include changed tests,
+   workflow readers, Proof list tests, `always_test` and `.forge/always-tests.txt`.
+   The default `related` mode also checks imports, file references and `conftest.py`.
+   GitHub pull requests that change shared templates, test or build settings, or ignore files
+   run all `test` groups, or `fast_test` if `test` is unset. Setup, adoption and upgrade sync these rules.
    With the owner's agreement, set `test_select = "small"` in a settings fix for pytest repos
    with a nightly full run. See [Slow CI](slow-ci-reference.md).
    Doctor warns if `test` looks like change selection. Commit, then `forge close <fix>`.
