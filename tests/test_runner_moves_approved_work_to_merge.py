@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import GH_STUB, ROOT, _install
+from conftest import GH_STUB, ROOT, _install, _left
 from test_close import CLEAN, env  # noqa: F401
 from test_land import COMMITS, URL, _agent, land  # noqa: F401
 from test_queue_land_all import GH, _confirm_github_merge, _number, _queue_admissions
@@ -944,7 +944,9 @@ def test_14_a_held_pair_can_finish_after_members_or_workflow_change(change, land
     (repo.bin / "result").write_text("success", encoding="utf-8")
     _wake_batch(land, monkeypatch)
     _wait_for(lambda: not _lock_is_free(_runner_lock(tmp_path)), detail=lambda: _runner_log(land))
-    _wait_for(lambda: _runner_exited(tmp_path), timeout=BATCH_TIMEOUT, detail=lambda: _runner_log(land))
+    # Land can hand conflict repair to a worker that outlives the runner lock.
+    _wait_for(lambda: _runner_exited(tmp_path) and (change != "conflict" or not _left(tmp_path)),
+              timeout=BATCH_TIMEOUT, detail=lambda: _runner_log(land))
     merged = [call[2] for call in land.gh_calls("pr", "merge")]
     assert _number("fix/cart") in merged, _runner_log(land)
     runs = calls(repo.bin / "batch-runs.jsonl")
