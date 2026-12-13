@@ -44,10 +44,10 @@ def test_18_merge_refreshes_only_managed_history_and_keeps_handwritten_sections(
     assert "CI passed, then passed" in committed
 
 
-@pytest.mark.parametrize("legacy_details", ["missing", "empty", "unfinished"],
-                         ids=["legacy-no-fold", "fold-without-history", "fold-without-proof-or-functional"])
+@pytest.mark.parametrize("legacy_details", ["missing", "findings", "empty", "unfinished"],
+                         ids=["legacy-no-fold", "legacy-findings", "fold-without-history", "fold-without-proof-or-functional"])
 def test_19_merge_adds_history_to_an_already_ready_pre_upgrade_pull_request(env, legacy_details):
-    # Audit: extend this real merge path for three distinct legacy body shapes. Existing close
+    # Audit: extend this real merge path for four distinct legacy body shapes. Existing close
     # coverage only publishes the new format. A missing fold needs one added; an empty fold needs
     # history inserted inside it; and an unfinished section with no proof or functional evidence
     # must retain its closing tag during replacement. Only GitHub is faked.
@@ -62,7 +62,11 @@ def test_19_merge_adds_history_to_an_already_ready_pre_upgrade_pull_request(env,
     ready.write_text(json.dumps({"commit": head, "review": "clean"}) + "\n", "utf-8")
     before = "## How it went\n\nThe owner tested the basket with Ana.\n\n"
     managed = "<!-- forge:begin -->\nReview: clean, 0 dismissed, 0 advice."
-    if legacy_details == "empty":
+    if legacy_details == "findings":
+        managed += ("\n\n<details>\n<summary>Dismissed and advisory findings</summary>\n\n"
+                    "- Use a shorter label.\n\n</details>\n\n## How it went\n\nEarlier totals.\n\n"
+                    "Functional check: Saved a basket.")
+    elif legacy_details == "empty":
         managed += ("\n\n<details>\n<summary>Forge run details</summary>\n\n"
                     "Proof list:\n- Done when: check: the basket keeps its rows\n\n"
                     "Before coding:\nNeed: Keep basket rows visible.\n"
@@ -88,7 +92,10 @@ def test_19_merge_adds_history_to_an_already_ready_pre_upgrade_pull_request(env,
     assert generated.count("<summary>Forge run details</summary>") == 1
     assert generated.count("<details>") == generated.count("</details>") == 1
     assert generated.index("## How it went") < generated.index("</details>")
-    if legacy_details == "empty":
+    if legacy_details == "findings":
+        folded = generated.split("<details>", 1)[1].split("</details>", 1)[0]
+        assert "Use a shorter label." in folded and "Functional check: Saved a basket." in folded
+    elif legacy_details == "empty":
         assert "Proof list:\n- Done when: check: the basket keeps its rows" in generated
         assert "Existing code reused: Basket table." in generated
     elif legacy_details == "unfinished":

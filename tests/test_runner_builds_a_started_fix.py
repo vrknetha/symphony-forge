@@ -168,6 +168,7 @@ def test_2_runner_builds_a_started_fix(case, land, tmp_path, monkeypatch, reques
         module.read_text("utf-8").replace('        Path(f"work-{done + 1}.txt").write_text("worked\\n", encoding="utf-8")\n', edit_toml),
         "utf-8",
     )
+    monkeypatch.setenv("STUB_CLAUDE_RESULT", "Updated the welcome text in greeting.py.")
     started_cfg = land.repo.forge(
         "fix", "start", "Update cold read rounds",
         "--done", "cold_read_rounds is set to 1 in forge.toml",
@@ -176,6 +177,9 @@ def test_2_runner_builds_a_started_fix(case, land, tmp_path, monkeypatch, reques
     assert started_cfg.returncode == 0, started_cfg.stderr
     _wait_for(lambda: (land.repo.bin / "merged-fix-settings-fix").exists() and _runner_exited(tmp_path))
     assert not (tmp_path / "repo-fix-settings-fix").exists()
+    settings_body = json.loads(_pr_path(land, "fix/settings-fix").read_text("utf-8"))["body"]
+    lead = settings_body.split("## Verification", 1)[0]
+    assert "forge.toml" in lead and "greeting.py" not in lead
     settings_calls = calls(land.repo.bin / "claude-sdk-calls.jsonl")
     assert "Workers never edit `forge.toml`" not in settings_calls[-1]["prompt"]
     land.repo.git("fetch", "-q", "origin", "main")

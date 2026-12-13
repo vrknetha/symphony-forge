@@ -20,10 +20,17 @@ def replace_history(body: str, history: str) -> str:
             return text[:section.start()] + history + text[section.start() + len(section[0].rstrip("\n")):]
         if SUMMARY in text:
             return text.replace(SUMMARY, SUMMARY + "\n\n" + history, 1)
-        fold = f"<details>\n{SUMMARY}\n\n{history}\n\n</details>\n"
         if section:
-            return text[:section.start()] + fold + text[section.end():]
-        return text.replace(END, fold + END, 1)
+            text = text[:section.start()] + text[section.end():]
+        # Older bodies folded only findings, then printed history and proof below them.
+        old = "<details>\n<summary>Dismissed and advisory findings</summary>"
+        if old in text:
+            text = text.replace(old, "## Dismissed and advisory findings", 1).replace("</details>", "", 1)
+        start = re.search(r"(?m)^(?:## Dismissed and advisory findings|Proof list:|Before coding:|Functional check:)", text)
+        index = start.start() if start else text.index(END)
+        evidence = text[index:text.index(END)].strip()
+        contents = history + ("\n\n" + evidence if evidence else "")
+        return text[:index].rstrip() + f"\n\n<details>\n{SUMMARY}\n\n{contents}\n\n</details>\n" + END
 
     return re.sub(re.escape(BEGIN) + ".*?" + re.escape(END), update, body, count=1, flags=re.S)
 
@@ -49,7 +56,8 @@ def _sentence(text: str) -> str:
                   r"|#[0-9]+|\b[0-9a-fA-F]{7,64}\b", "", text)
     text = " ".join(text.strip(" []:.-").split())
     if len(text.split()) < 2 or re.search(
-            r"[<>]|https?://|Traceback|^\$ |^(?:more work|worker round|work done|tests? passed|update files)$", text, re.I):
+            r"[<>]|https?://|Traceback|^\$ |^(?:more work|worker round|work done|tests? passed|update files|"
+            r"round \d+|implement fix|(?:I )?(?:completed|finished) (?:the )?(?:work|task|fix))$", text, re.I):
         return ""
     if len(text) > 240:
         text = text[:240].rsplit(" ", 1)[0].rstrip(",.")
