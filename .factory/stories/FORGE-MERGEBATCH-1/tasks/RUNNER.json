@@ -47,23 +47,50 @@
       "security": false,
       "title": "Transient GitHub errors in runner_batch._head silently bypass batching or drop approved batches without retrying",
       "work": 1
+    },
+    {
+      "area": "select() in src/forge/runner_batch.py",
+      "file": "src/forge/runner_batch.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 155,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Invalidated 1-member batch holds launch solo forge-batch runs and can trap a single PR",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2881dce9844c4390408d2730beb9a34ddc74cfe7fdb12ba0761eb612d8f67b31",
-    "changed": "51a8dc522f6669fd2b91857f1ddfa1fd8a6db7fa223ce0f3db9d77d7edaa3097",
-    "commit": "b227e6124ecc2827e34b7c85406559a93ea52c14",
+    "branch_diff": "13f09c1601ceb7bbffa5ee570a59f17efd654c5a69c4dec593b52992d54e6303",
+    "changed": "59c32d9a0af8f5d74eb2b77ca2ff99b6ec6b67cc082ea1445d7b3dc1ef0b8a29",
+    "commit": "bf70956e0b6298ccd643f655681114f0402aa4ee",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "55805d6c-aed9-45d8-ae19-4aebf6a1436d",
-    "last_finding_number": 3,
+    "finding_numbers": {
+      "1": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - after the first member of a two-PR batch merges or enters the merge queue, an outside commit moves the default branch, a catch-up check wait retries after pushing a refreshed head, the second PR is edited, or the runner restarts before the second member finishes.\nIn `src/forge/runner_batch.py:44-45`, `Batch.advance()` writes a 1-member batch reservation (`stops.save_batch(top, self.members, \"\")`) to `runner.json` after the first member of a 2-PR batch finishes so `active` can land the final member. In `select()` (`src/forge/runner_batch.py:136-156`), the `len(remaining) < 2` release check only runs inside `if remaining != saved:` (`lines 141-145`). When the stored row already has one member and that item is still active locally, `remaining == saved` skips the `< 2` check:\n- If `active` is invalidated or absent at line 151 (outside commit on `origin/<default>` failing `active.covers`, `merge.py:327` pushing a catch-up head before a retry/timeout so `members != active.members`, a user edit, or a runner restart), lines 155-156 create and return a single-member `Batch(target, members)` instead of releasing the hold. The runner then pushes a `forge-batch/` branch and runs `forge test --full` for a single PR, prevents it from pairing with another ready PR, and if that solo run fails or is cancelled, `Batch.finish()` (`lines 31-34`) persists a 1-member failed batch in `runner.json` so `forge land <item>` (`src/forge/land.py:425-429`) refuses to merge it directly and loops on solo `forge-batch/` runs.\n- Similarly, if the single remaining member is edited locally after `active` is gone (so it is absent from `heads` at line 148), the 1-member hold is not cleared, so after closing it still hits `stops.in_batch` and triggers a solo `forge-batch/` run.\nRelease any held row with `len(remaining) < 2` whenever `active` does not cover it (before returning a new `Batch` at line 155, and when `not active` at line 148).",
+        "file": "src/forge/runner_batch.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 155,
+        "priority": "P1",
+        "title": "Invalidated 1-member batch holds launch solo forge-batch runs and can trap a single PR",
+        "work": 1
+      }
+    ],
+    "id": "43406785-f5c6-4389-8d35-5d9244873692",
+    "last_finding_number": 4,
     "status": "clean"
   },
   "round": 4,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T19:04:09.969638+00:00",
@@ -96,6 +123,10 @@
       "at": "2026-12-13T20:47:59.759948+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T20:56:12.268217+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

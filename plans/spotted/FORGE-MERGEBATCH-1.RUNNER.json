@@ -32,6 +32,17 @@
       "item": "FORGE-MERGEBATCH-1/RUNNER",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_batch.py\tInvalidated 1-member batch holds launch solo forge-batch runs and can trap a single PR",
+      "kind": "edge",
+      "path": "src/forge/runner_batch.py",
+      "line": 155,
+      "text": "Invalidated 1-member batch holds launch solo forge-batch runs and can trap a single PR",
+      "from": "review",
+      "item": "FORGE-MERGEBATCH-1/RUNNER",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
