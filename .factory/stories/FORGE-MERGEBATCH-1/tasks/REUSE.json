@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-MERGEBATCH-1-REUSE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T08:52:09.646495+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
