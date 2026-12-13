@@ -77,6 +77,9 @@ def test_1_close_and_land_wait_for_the_human_choice(env, tmp_path, monkeypatch, 
 
 @pytest.mark.parametrize("choice", ["more", "split", "accept"])
 def test_2_recorded_choice_unlocks_the_item(env, choice):
+    if choice == "more":
+        # This case reads the follow-ups on a blocked draft.
+        env.use_local_tests()
     item, where = stopped(env)
     before = len(env.review_calls())
     no_reason = env.close(item, "--resolve", choice)

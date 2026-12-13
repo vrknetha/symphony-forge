@@ -220,11 +220,12 @@ Every client repo moves through seven steps. `forge next` names the current step
 
 **The cold read loop.** An independent reader finds gaps. The runner answers blocking notes in the plan, records choices in Notes and repeats the read. At the limit (default two), open story notes become checks the builders must prove. After a pass the runner asks the owner once for approval. Forge never approves. It exists because catching gaps here saves a build round.
 
-**The build and review loop.** Workers build and test. A separate reviewer checks fixes once and story parts up to twice. At the limit, ordinary findings become follow-ups. After two reviews an open P0 or unmet approved requirement can stop for the owner. It exists because workers miss their own mistakes.
+**The build and review loop.** It exists because builders miss bugs. Reviewers check fixes once, parts up to twice. At the limit, ordinary findings become follow-ups. After two reviews, a P0 or unmet approved requirement can stop for the owner.
 
-**The CI checks.** They exist because pull requests need clean runs. Close and merge wait for CI.
-Failures go to workers. CI excludes queue time, streams output, reports progress at most every
-five minutes and retries uv setup once.
+**The CI checks.** They exist because tests need clean runs. In CI-test repos, close and land
+publish only after review clears, then wait for CI. Merge waits too. Workers get blockers and failures.
+Unchanged code keeps its review. CI excludes queue time, streams output, reports progress at
+most every five minutes and retries uv setup once.
 
 Before handback, commit and run in the foreground from a clean checkout. Local builders run
 `forge test` across the change. CI builders run `forge test --round <base>` from the round's
