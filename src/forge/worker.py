@@ -43,8 +43,8 @@ SETTINGS_ALLOWED = ("This item's Done-when names `forge.toml`. Edit only the nam
                     "`forge.toml` and nothing else there. To run an extra suite, run its command "
                     "directly alongside `forge test`.")
 START_HERE = ("Do not read the coordinator guide (the forge skill's `SKILL.md`): this brief has "
-              "everything a worker needs. Start from the files and tests this brief names, and "
-              "search the rest of the repo only for what they call or what calls them. "
+              "everything a worker needs. Start from the files and tests this brief names and "
+              "search only affected paths through callers, callees, config, schemas and tests. "
               "Do not use `forge next` to choose work: it guides the coordinator across all items. "
               "Run it when this brief needs it. "
               "If this round has no failed checks or open findings, complete this brief; "
@@ -857,11 +857,11 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
                       allowance=state.get("allow_large") or "No recorded allowance")
         known_non_ui = bool(state.get("fix_kind_explicit") and fix_kind and not user_facing)
         topic_text = "\n".join((values["why"], values["done"]))
-    values["prototype_proof"] = ""
-    sample_data = not match["task"] and repo.sample_data(top)
-    if sample_data:
-        values["prototype_proof"] = sample_proof()
-    elif not match["task"] and repo.is_prototype(top):
+    sample_data = repo.sample_data(top)
+    values["prototype_proof"] = sample_proof() if sample_data else ""
+    if not sample_data:
+        on.add("automated")
+    if not sample_data and not match["task"] and repo.is_prototype(top):
         from forge import design
 
         if design.working_build(top, story.landed_ref(top)):
@@ -922,10 +922,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         if user_facing:
             brief += "\n" + LIVE_RUN + "\n"
         brief += ("\nBefore you stop, " + values["test_step"] + "\n")
-        if sample_data:
-            brief += ("\nWhile `sample_data = true`, `forge close` does not run tests or CI. "
-                      "Commit your browser-walk results in the `Proof list:`.\n")
-        else:
+        if not sample_data:
             brief += ("\n`forge close` pushes the committed branch and runs CI on every platform. "
                       "CI output reaches you in your next round. If you need CI evidence, commit and "
                       "stop instead of asking the coordinator to push or run CI. CI is the merge gate. "
@@ -964,6 +961,8 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         on.add("database")
     else:
         on.add("database-reference")
+    if sample_data:
+        on.discard("browser")
     text = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
     text = text.split("<!-- prototype-proof -->\n", 1)[0]
     text = re.sub(r"<!-- if ([\w-]+) -->\n(.*?)<!-- end -->\n",
