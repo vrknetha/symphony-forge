@@ -871,32 +871,17 @@ def round_number(top: Path, item: str, state: dict[str, Any]) -> int | None:
 def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         base: str, selected: dict[str, str], previous: dict[str, Any],
         signoff_prompt: str = "", light: bool = False, tested: str = "",
-        images: set[str] | None = None, only: set[str] | None = None) -> dict[str, Any]:
+        images: set[str] | None = None, only: set[str] | None = None,
+        screen_run: tuple[int, str, dict[str, Any]] | None = None) -> dict[str, Any]:
     """Review the branch head and recover from an unfinished review when possible."""
     engine, remote = review_retry.placement(top,
         {**cfg, "reviews": ""} if signoff_prompt and cfg.get("reviews") == "antigravity" else cfg,
         state.get("worker"), item, bool(signoff_prompt))
-    from forge import antigravity, design, records, story  # story imports review indirectly
+    from forge import antigravity, design, records, review_screens, story  # story imports review indirectly
     prototype = (light and not signoff_prompt and state.get("kind") == "fix"
                  and repo.is_prototype(top, cfg, (base, "HEAD")) and design.working_build(top, base))
     head = repo.git("rev-parse", "HEAD", cwd=top)
     base_tip = repo.git("rev-parse", base, cwd=top) if remote is not None else ""
-    screenshots = ()
-    if not signoff_prompt and cfg["repo"] == "client":
-        folder = top / ".forge" / "screens"
-        if folder.is_dir() and folder.resolve() == top.resolve() / ".forge" / "screens":
-            # shortcut: timestamps approximate the reviewed version; record the commit if review needs exact provenance.
-            committed = int(repo.git("log", "-1", "--format=%ct", head, cwd=top))
-            screenshots = tuple(path for path in sorted(folder.glob("*.png"))
-                                if not path.is_symlink() and path.is_file() and path.stat().st_mtime > committed)
-    prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, engine, prototype, screenshots)
-    block = (Path(__file__).parent / "templates" / "review.md").read_text(encoding="utf-8")
-    if rules := story.agents_section(top, "Review rules"):
-        own = block.split("<!-- review-rules -->\n", 1)[1].split("\n<!-- ", 1)[0]
-        prompt += "\n\n" + string.Template(own.strip()).substitute(review_rules=rules)
-    if constitution := records.constitution(top):
-        own = block.split("<!-- constitution -->\n", 1)[1].split("\n<!-- ", 1)[0]
-        prompt += "\n\n" + string.Template(own.strip()).substitute(constitution=constitution)
     product = ([name for name in repo.git("ls-files", "-z", f"--with-tree={head}", cwd=top).split("\0")
                 if name and not name.startswith((*BOOKKEEPING, "docs/decisions/"))]
                if signoff_prompt else [])
@@ -908,6 +893,19 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     with (tempfile.TemporaryDirectory(prefix="forge-review-", ignore_cleanup_errors=True) as folder,
           antigravity.clean_git(Path(folder)) if engine == "antigravity" else contextlib.nullcontext() as hooks):
         tmp = Path(folder)
+        screenshots = ()
+        if screen_run and screen_run[1] == head:
+            screenshots = review_screens.download(top, item, *screen_run, tmp)
+        elif not signoff_prompt and cfg["repo"] == "client" and repo.test_place(cfg) == "local":
+            screenshots = review_screens.local(top, head)
+        prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, engine, prototype, screenshots)
+        block = (Path(__file__).parent / "templates" / "review.md").read_text(encoding="utf-8")
+        if rules := story.agents_section(top, "Review rules"):
+            own = block.split("<!-- review-rules -->\n", 1)[1].split("\n<!-- ", 1)[0]
+            prompt += "\n\n" + string.Template(own.strip()).substitute(review_rules=rules)
+        if constitution := records.constitution(top):
+            own = block.split("<!-- constitution -->\n", 1)[1].split("\n<!-- ", 1)[0]
+            prompt += "\n\n" + string.Template(own.strip()).substitute(constitution=constitution)
         tree, out = tmp / "tree", tmp / "review.json"
         saved = repo.forge_dir(top) / f"review-{item.replace('/', '-')}.json"
         saved.unlink(missing_ok=True)
