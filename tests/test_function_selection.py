@@ -52,7 +52,7 @@ def _map(path: Path, commit: str, *, tests=ALL, unsafe=()) -> Path:
     return path
 
 
-def _source_repo(repo, tmp_path, log: Path, *, source: bool = True) -> str:
+def _source_repo(repo, tmp_path, log: Path, *, source: bool = True, shop_tests: str = "") -> str:
     version = repo.forge("--version").stdout.split()[-1]
     command = (f'"{Path(sys.executable).as_posix()}" -m pytest tests -q '
                '--splits {groups} --group {group} -m "not forge_companion"')
@@ -65,6 +65,8 @@ def _source_repo(repo, tmp_path, log: Path, *, source: bool = True) -> str:
     repo.write("src/forge/shop.py", SHOP)
     repo.write(TEMPLATE, "def test_auth():\n    assert 1\n")
     _write_tests(repo.write, log)
+    if shop_tests:
+        repo.write("tests/test_shop.py", shop_tests)
     repo.git("add", "-A")
     repo.git("commit", "-qm", "Release")
     repo.git("push", "-q", "origin", "HEAD:main")

@@ -13,12 +13,43 @@ Test-audit:
 import json
 import os
 import subprocess
+import sys
 
-from test_groups_pytest import _branch, _commit_setup, _new_client, _settings
+import pytest
+
+from test_function_selection import SHOP, _map, _source_repo, _tests
+from test_groups_pytest import _branch, _commit_setup, _group, _new_client, _settings
 from test_merged_default_branch_pull_requests_run_normal_groups import _commit
 from test_testplace_workflow import _jobs, _test_command
 
 STORY = "FORGE-PRTESTS-1/SELECT"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="A file retry needs pytest-timeout signal recovery")
+def test_1_mapped_timeout_still_fails_when_an_always_run_test_passes(repo, tmp_path, monkeypatch):
+    # The grouped fixture-change retry already picks the whole file. Only the release map
+    # selects test_a here, so dropping it on retry would let its passing sibling hide the timeout.
+    log = tmp_path / "ran.log"
+    file = "tests/test_shop.py"
+    shop_tests = (_tests(log, file, ["test_a"], "import pytest, threading\n@pytest.mark.timeout(0.2, method='signal')\n")
+                  + "    threading.Event().wait(timeout=5)\n"
+                  + _tests(log, file, ["test_b", "test_other"]))
+    repo.write(".forge/always-tests.txt", f"{file}::test_other\n")
+    cut = _source_repo(repo, tmp_path, log, shop_tests=shop_tests)
+    repo.git("switch", "-qc", "change-a")
+    repo.write("src/forge/shop.py", SHOP.replace("return 1", "return 10"))
+    repo.git("commit", "-qam", "Change a")
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    monkeypatch.setenv("FORGE_FUNCTION_MAP_PATH", str(_map(tmp_path / "map.gz", cut)))
+    monkeypatch.setenv("FORGE_FUNCTION_MAP_TAG", "v9.9.9")
+
+    results = [_group(repo, repo.path, monkeypatch, group, 2) for group in (1, 2)]
+    output = "".join(result.stdout + result.stderr for result in results)
+    ran = log.read_text("utf-8").splitlines()
+    assert ran.count(f"{file}::test_a") == 2, output
+    assert f"{file}::test_other" in ran and f"{file}::test_b" not in ran, output
+    assert sum(result.returncode != 0 for result in results) == 1, output
+    assert "Timeout" in output and "Flaky test files:" not in output, output
 
 
 def test_2_pull_request_rerun_selects_again_after_main_moves(repo, gh, tmp_path, monkeypatch):
