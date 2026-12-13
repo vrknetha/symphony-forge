@@ -6,18 +6,31 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/land.py",
     "tests/test_runner_answers_builder_questions.py",
     "tests/test_runner_builds_a_started_fix.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T18:19:34.225991+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T18:21:52.955940+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "77d43c88aff9c2b1482b4f6af5ea3b11952db814",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Build-only land reports progress even when the worker leaves a question or finishes an empty round, so questions can be delayed and the runner can start the same build repeatedly."
+  "why": "Build-only land reports progress even when the worker leaves a question or finishes an empty round, so questions can be delayed and the runner can start the same build repeatedly.",
+  "worker": "codex"
 }
