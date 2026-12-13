@@ -300,7 +300,6 @@ def test_3_test_time_ends_at_the_stop_or_last_progress_after_parent_loss(env, ca
     """A test can outlive Forge. A later board read must not extend the child's time."""
     from test_fix_agent_runs_wait_in_line import _until
     from test_lanes_agents import alive, start
-    from test_lanes_tests import rows
 
     began = datetime(2026, 11, 18, tzinfo=timezone.utc)
     at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
@@ -312,19 +311,23 @@ def test_3_test_time_ends_at_the_stop_or_last_progress_after_parent_loss(env, ca
         'while not', 'while not (tmp / "report").exists():\n    time.sleep(0.05)\n'
         'print("collected 1 item", flush=True)\nwhile not'), "utf-8")
     item, where = start_tracked_fix(env, "attempt-time")
+    entry = None
+
+    def lane_started():
+        nonlocal entry
+        lanes = json.loads(env.repo.forge("lanes", "--json").stdout)
+        entry = next((run for run in lanes["tests"]["entries"]
+                      if run["item"] == item and run["started_at"]), None)
+        return entry is not None
+
     parent, output = start(where, env.tmp, env.repo, "test")
-    child = None
     try:
         _running(env, log, f"start {where.name}")
-        # The child can log its start before Forge records it on the shared clock.
-        _until(lambda: any(run["item"] == item and run["started_at"] for run in rows(env.repo)),
-               "Forge to record the test start before advancing the clock")
+        # The child can write its log before Forge records the start on the shared clock.
+        _until(lane_started, "Forge to record the test start")
         clock.write_text(at(4), "utf-8")
         (env.tmp / "report").touch()
         _until(lambda: (row(env.repo, item)["tests"] or {}).get("total") == 1, "test progress")
-        lanes = json.loads(env.repo.forge("lanes", "--json").stdout)
-        entry = next(run for run in lanes["tests"]["entries"] if run["item"] == item)
-        child = entry["process"]["pid"]
         assert parent.poll() is None, output.read_text("utf-8")
         parent.kill()
         parent.wait(timeout=30)
@@ -342,8 +345,8 @@ def test_3_test_time_ends_at_the_stop_or_last_progress_after_parent_loss(env, ca
         if parent.poll() is None:
             parent.kill()
         parent.wait(timeout=30)
-        if child:
-            _until(lambda: not alive(child), "test process to exit")
+        if entry:
+            _until(lambda: not alive(entry["process"]["pid"]), "test process to exit")
 
     for seconds in (20, 100):
         clock.write_text(at(seconds), "utf-8")
