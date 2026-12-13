@@ -10,7 +10,12 @@ import pytest
 
 from conftest import machine_cores
 from test_close import env  # noqa: F401
+from test_land import _workers, land  # noqa: F401 -- the runner pair uses the land fixture
 from test_queue_land_all import _fix, _number, _settings, client  # noqa: F401
+from test_runner_moves_approved_work_to_merge import (
+    _failed_pair,
+    runner_cleanup,  # noqa: F401 -- stop detached children even on a failed assertion
+)
 
 STORY = "FORGE-MERGEBASE-1-FRESH"
 
@@ -87,6 +92,29 @@ def test_1_two_ready_batch_members_merge_on_their_own_passing_checks(train, monk
     assert tested == set(heads.values())
     for slug in ("aa", "bb"):
         assert env.repo.git("show", f"main:{slug}.py", cwd=env.remote) == f"print('{slug}')"
+
+
+@pytest.mark.parametrize("command", [("--all",), ("cart", "shipping"), ("cart",),
+                                     ("cart", "--tool", "claude", "--note", "Keep the cart total.")])
+def test_2_land_finishes_work_before_waiting_for_a_shared_retry(land, tmp_path, monkeypatch, command):
+    """A failed shared check must defer the merge without swallowing close or worker instructions."""
+    repo = land.repo
+    _failed_pair(land, tmp_path, monkeypatch)
+    if command == ("cart",):
+        land.commit(tmp_path / "repo-fix-cart", "cart.py", "# corrected\n",
+                    "Correct the cart\n\nProof list:\n- Done when: check: read cart.py")
+    done = repo.forge("land", *command)
+    output = done.stdout + done.stderr
+    if "--note" in command:
+        assert any(command[-1] in worker["brief"] for worker in _workers(land)), output
+    else:
+        assert done.returncode == 0 and "Closing cart." in output, output
+        if command == ("cart",):
+            assert repo.git("rev-parse", "origin/fix/cart") == repo.git("rev-parse", "fix/cart")
+        else:
+            assert "Closing shipping." in output and "Waiting (2)" in output, output
+            assert "it waits for the shared check." in output, output
+    assert not _merge_heads(land)
 
 
 def test_3_a_named_batch_never_merges_a_candidate_whose_checks_fail(train, monkeypatch):

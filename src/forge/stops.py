@@ -169,6 +169,38 @@ def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = 
             _write(path, data)
 
 
+def held_batches(top: Path) -> list[dict]:
+    return _read(_path(top)).get("batches", [])
+
+
+def in_batch(top: Path, item: str) -> bool:
+    return any(item in row["members"] for row in held_batches(top))
+
+
+def save_batch(top: Path, members: dict[str, str], target: str | None) -> None:
+    """Replace the whole reservation. An empty target requests a fresh check."""
+    path = _path(top)
+    with codex._one_at_a_time(path):
+        data = _read(path)
+        batches = [row for row in data.get("batches", []) if not members.keys() & row["members"].keys()]
+        if target is not None:
+            batches.append({"target": target, "members": members})
+        data["batches"] = batches
+        _write(path, data)
+
+
+def retry_batch(top: Path, item: str, ready: set[str]) -> bool:
+    path = _path(top)
+    with codex._one_at_a_time(path):
+        data = _read(path)
+        for row in data.get("batches", []):
+            if row["target"] and item in row["members"] and row["members"].keys() <= ready - set(data["stopped"]):
+                row["target"] = ""
+                _write(path, data)
+                return True
+    return False
+
+
 def recovery(top: Path, item: str) -> dict[str, Any]:
     return _read(_path(top)).get("runner_stops", {}).get(item, {})
 
