@@ -1,6 +1,13 @@
 {
   "base": "0665b2c98d7bd7a174b3835e308804657c039c84",
   "branch": "fix/when-chat-checkout-cleanup-handles-an-er",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26dc8-e564-7ff2-a1aa-4a8fa2fad388",
+    "head": null,
+    "start": "49d199934c62bdcc60b1637b18508430e4e53adc"
+  },
   "done_when": "Forge skips an interrupted checkout it cannot read and lists healthy work for newly set up or adopted repos and existing repos after upgrade.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
