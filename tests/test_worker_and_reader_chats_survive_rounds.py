@@ -576,7 +576,7 @@ def test_11_split_design_falls_back_after_clean_failure_without_hiding_worker_ed
         assert done.returncode == 0, done.stdout + done.stderr
         assert "fell back to Codex" in done.stdout and "exit code 3" in done.stdout
         assert len(codex) == 1
-        assert "## Tests first" in codex[0]["input"][0]["text"]
+        assert "## Test instructions" in codex[0]["input"][0]["text"]
         assert (calls(claude)[-1]["options"]["model"], calls(claude)[-1]["options"]["effort"]) == ("opus", "medium")
 
 

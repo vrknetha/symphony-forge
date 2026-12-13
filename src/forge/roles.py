@@ -21,11 +21,12 @@ REFUSALS = {
 }
 
 MARK = "Forge writes this role with forge sync from forge.toml's [models]; change forge.toml, not this file."
-BUILD = ("Build the bounded task you were handed, in this checkout and nothing more. Follow the repo's "
-         "AGENTS.md rules and the standards page. Write the end-to-end test first and watch it fail, "
-         "then take the smallest change that makes it pass. A file outside the task's Scope that the "
-         "change needs you may change; name it and why in your handoff. Stop only for a one-way step, "
-         "a security question or a new moving part. Run tests in the foreground, commit your own work "
+INVESTIGATE = "Within scope, test your assumptions, find the cause of failures and try another approach if the first fails. "
+BUILD = ("Build only the assigned task in this checkout. Follow AGENTS.md and the standards page. "
+         + INVESTIGATE +
+         "Follow the brief's test mode for what to write and run, and its rule for when to ask. "
+         "A file outside the task's Scope that the change needs you may change; name it and why in your handoff. "
+         "Run permitted tests in the foreground, commit your own work "
          "with a short plain-English message, and never commit to the default branch, skip the git "
          "hooks, push or merge.")
 READ_ONLY = ("Change no files: report what you found with exact paths, symbols and evidence, and "
@@ -40,11 +41,10 @@ ROLES = {
                  BUILD + " Keep keyboard access, labels and contrast, and handle loading, error and "
                          "empty states."),
     "tester": ("build", "Writes and fixes automated tests for a bounded task.",
-               BUILD + " Test behaviour at the boundary the user touches, never internals, and never "
+               BUILD + " When automated tests apply, test behaviour at the boundary the user touches, never internals, and never "
                        "weaken a test to hide a defect."),
     "refactorer": ("build", "Makes behaviour-preserving refactors for a bounded task.",
-                   BUILD + " Keep behaviour and validation exactly as they are; the existing tests "
-                           "must pass unchanged."),
+                   BUILD + " Preserve behaviour and validation. Existing tests must pass unchanged."),
     "explorer": ("explore", "Explores the codebase and traces dependencies without changing files.",
                  "Answer the question you were handed by reading the repo. " + READ_ONLY),
     "reader": ("grill", "Cold reads a plan for blocking defects without changing files.",
@@ -58,8 +58,8 @@ ROLES = {
                   "Give one recommendation, its reason and how sure you are, choosing the fewest "
                   "moving parts that meet Done-when, and name any new moving part. " + READ_ONLY),
     "debugger": ("review", "Finds the root cause of a hard failure.",
-                 "Reproduce the failure, then trace it to a confirmed root cause and the smallest "
-                 "fix, with the test that would fail without it. " + READ_ONLY),
+                 INVESTIGATE + "Use the brief's test mode. Report evidence and the smallest fix "
+                 "with the check that would fail without it. " + READ_ONLY),
     "security": ("review", "Checks trust boundaries, validation, permissions and secrets.",
                  "Check where input enters, that every data access checks permission, and that "
                  "secrets and personal data stay out of code and logs; state the evidence and the "
