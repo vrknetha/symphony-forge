@@ -230,6 +230,9 @@ def test_5_worker_question_and_human_merge_keep_every_wait_boundary(env, monkeyp
     assert current["total_seconds"] == 120 + 5 * 24 * 60 * 60
     assert current["time_breakdown"]["waiting_for_owner"] == pytest.approx(
         60 + 5 * 24 * 60 * 60, abs=5)
+    seconds = current["item_time"]["seconds"]
+    assert seconds["waiting_for_answer"] == 60
+    assert seconds["waiting_for_merge"] == 5 * 24 * 60 * 60
 
 
 def test_7_cancelled_queued_test_publishes_its_wait_end(env):

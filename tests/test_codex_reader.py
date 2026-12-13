@@ -151,19 +151,22 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
     data = doc.read_bytes()
     blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
     assert data.decode("utf-8") in turns[-1]["input"][0]["text"]
-    for fact in (f"read_hash: {blob}", "reader: codex (gpt-6.1-terra)", f"read_at: {NOW}"):
-        assert fact in written, written
-    events = [json.loads(line) for line in
-              (repo.path / ".git" / "forge" / "events.jsonl").read_text("utf-8").splitlines()]
-    end = next(e for e in reversed(events) if e.get("item") == "SHOP" and e["event"] == "run end"
-               and e.get("kind") == "read" and e.get("outcome") == "completed")
-    start = next(e for e in events if e.get("id") == end["run_id"])
-    assert start["event"] == "run start" and start["kind"] == "read"
-    assert start["round"] == end["round"] == 1
-    assert start["plan_hash"] == blob
-    assert start["at"] == end["at"] == NOW
-    assert f"run_started_at: {NOW}" in written
-    assert f"run_ended_at: {NOW}" in written
+    assert "reader: codex (gpt-6.1-terra)" in written
+
+    def check_read(item, plan_hash, result):
+        events = _lines(repo.path / ".git" / "forge" / "events.jsonl")
+        end = next(e for e in reversed(events) if e.get("item") == item and e["event"] == "run end"
+                   and e.get("kind") == "read" and e.get("outcome") == "completed")
+        start = next(e for e in events if e.get("id") == end["run_id"])
+        assert start["item"] == item and start["event"] == "run start" and start["kind"] == "read"
+        assert start["round"] == end["round"] == 1
+        assert start["plan_hash"] == plan_hash
+        assert start["at"] == end["at"] == NOW
+        for fact in (f"read_hash: {plan_hash}", f"read_at: {NOW}",
+                     f"run_started_at: {NOW}", f"run_ended_at: {NOW}"):
+            assert fact in result, result
+
+    check_read("SHOP", blob, written)
     assert json.loads(state.read_text("utf-8"))["status"] == "read"
     turn_log = repo.path / ".git" / "forge" / "threads" / "read" / "SHOP.log"
     assert [(line["kind"], line.get("status")) for line in _lines(turn_log)][-2:] == [
@@ -189,7 +192,8 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
     # Under Codex the reader is Claude, read-only, on the grill kind's model and effort.
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-coordinator")
     wish = new_story(repo, "WISH")
-    (wish / "plans" / "WISH.md").write_text(DOC, encoding="utf-8")
+    (wish / "plans" / "WISH.md").write_text(DOC.replace("a basket", "a wish list"), encoding="utf-8")
+    wish_hash = repo.git("hash-object", "--", "plans/WISH.md", cwd=wish)
     (repo.bin / "claude-says.md").write_text(f"1. see {wish.resolve()}/docs/b.md\n", encoding="utf-8")
     assert repo.forge("read", "WISH").returncode == 0
     [call] = claude_calls(claude)
@@ -201,6 +205,7 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
     assert Path(call["cwd"]).resolve() == wish.resolve()
     wished = (wish / "plans" / "WISH.read.md").read_text("utf-8")
     assert "reader: claude (opus)" in wished and "see /docs/b.md" in wished
+    check_read("WISH", wish_hash, wished)
     (repo.bin / "claude-says.md").unlink()
     monkeypatch.delenv("STUB_CODEX_TEXT")
     assert len(_stub(stub)) == before
