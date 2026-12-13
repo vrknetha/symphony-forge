@@ -8,7 +8,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from forge import board, board_facts, codex, githooks, machine, mainred, native, nextstep, owner_choices, repo, review, stops, story, task
+from forge import board, board_facts, codex, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task
 
 Item = dict[str, Any]
 CHECK_WAIT = "Wait for the checks to finish."
@@ -126,7 +126,7 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             elif pr:
                 status, action = "Waiting", CHECK_WAIT
             elif current_approval:
-                status, action = owner_stops.get(item) or plan_wait() or _unstarted(top, item, spec, history, busy(), title)
+                status, action = owner_stops.get(item) or plan_wait() or _unstarted(top, item, spec, parts, history, busy(), title)
             else:
                 continue
             add(item, "Story part", title(item), status, action)
@@ -178,10 +178,11 @@ def _plan_wait(top: Path, key: str, record: Item, plan: str, path: Path | None, 
     return None
 
 
-def _unstarted(top: Path, item: str, spec: Item, history: Item, busy: dict[str, list[str]],
+def _unstarted(top: Path, item: str, spec: Item, parts: Item, history: Item, busy: dict[str, list[str]],
                title: Callable[[str], str]) -> tuple[str, str]:
     main = history["landed"]
-    after, scope = task.cell_list(spec.get("After", "")), task.cell_list(spec.get("Scope", ""))
+    after = plan_scope.after_parts(top, item.split("/", 1)[0], spec, parts, history)
+    scope = task.cell_list(spec.get("Scope", ""))
     _, error = repo.command_fact(("can start", item, tuple(after), tuple(scope), main), top,
                                  lambda: task.can_start(item, after, scope, busy, main, top))
     pending = [dep for dep in task.waits_for(item, after, scope, busy) if not task._merged(main, dep, top)]

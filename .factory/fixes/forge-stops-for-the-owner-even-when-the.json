@@ -1,0 +1,178 @@
+{
+  "base": "ef33eb3f51cfa55bd85847aa23df3c0e35feeee2",
+  "branch": "fix/forge-stops-for-the-owner-even-when-the",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a237b5-0c30-7bf3-8dc9-123761ea5e9f",
+    "head": null,
+    "start": "3e0b7df59ff4952cbae596bd7f656cad72708887"
+  },
+  "done_when": "In new and upgraded client repos, forge land immediately gives the assigned worker the conflicting file list and one attempt, resumes normal checks after a repair, and asks the owner only when the worker needs a product decision or the same conflict remains.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_work() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 389,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Product-decision repair brief lets the worker leave the merge unfinished, so the owner's answer can't reach the worker",
+      "work": 1
+    },
+    {
+      "area": "_git_status() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 646,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Deleting _dirty_after_restore crashes every completed remote build round in box_rounds.execute",
+      "work": 1
+    }
+  ],
+  "land": {
+    "conflict": "8549f218ee4473773e44f3fa1033fbea36aa023c",
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4ef32f19a2c1de131dece35ed93f34fff70ef7b29895d574f2b79b708d225d56",
+    "changed": "0c277c5b77d637e42bda0508049bc55ab53b3837988a7add73fb1b4a24f5aabc",
+    "commit": "ca2caf143a19f8d025f7eb7a2e38fcb94812bcd2",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "3b2d4c02-9e1e-49d0-ae0b-17dd00e9f7d9",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 14,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/land.py",
+    "src/forge/worker.py",
+    "tests/test_land.py",
+    "tests/test_merge_refreshes_behind_base.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T17:00:12.097715+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T17:02:19.542770+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T17:17:46.941163+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:44:59.692486+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:47:02.098869+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T17:17:28.821467+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T17:33:48.562151+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T17:35:41.712869+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T18:44:40.747445+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T08:01:35.288946+00:00",
+      "round": 9,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T08:22:41.238639+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T09:02:27.568719+00:00",
+      "round": 10,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T09:33:45.239213+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T12:27:26.351126+00:00",
+      "round": 11,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T12:41:19.359275+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T13:11:31.952036+00:00",
+      "round": 12,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T13:19:57.244293+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T14:08:54.708792+00:00",
+      "round": 13,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T14:16:16.753898+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T19:49:23.879027+00:00",
+      "round": 14,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T20:57:23.347462+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "1ab29935-42b4-414e-b76a-e37a91c5ee19",
+    "head": "7cfe32203b64c4329673230edc951e163ce3c8bd",
+    "keys": {},
+    "round": 13
+  },
+  "why": "Forge stops for the owner even when the worker could resolve an ordinary merge conflict, and the audit recorded waits of 46 minutes to 11 hours.",
+  "worker": "codex"
+}

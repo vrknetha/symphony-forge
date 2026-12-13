@@ -1,62 +1,23 @@
 """A Linux machine the team owns, reached with ssh: its setup and its turn-off."""
 import hashlib
 import posixpath
-import re
 import shlex
 import sys
 import tomllib
 from pathlib import Path
 from typing import Any, NoReturn
 
-from forge import box, codex, githooks, machine, repo, sync, task
+from forge import githooks, machine, repo, sync, task
+from forge.adapters import box, codex
+from forge.adapters.box_ssh import (
+    CONFIG, DONE, KIT, NAME, PATH, PROBE_TOOLS, PYTHON, SETUP_REVIEW_AND_TRUST, SSH, _holds, _last, agy_profile, ssh,
+)
 
 FOLDER = "forge-host"
-# The SSH launcher writes runs/<round>/.done after the driver exits.
-DONE = ".done"
-SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30",
-       "-o", "ServerAliveCountMax=4"]
-NAME = re.compile(r"[A-Za-z0-9_.@:%\[\]-]+")
-PATH = 'PATH="$HOME/.local/bin:$PATH"; '
-KIT = f'"${{XDG_DATA_HOME:-$HOME/.local/share}}/forge/codex-sdk/openai-codex-{codex.SDK_PIN}"'
-CONFIG = '"${CODEX_HOME:-$HOME/.codex}/config.toml"'
-PROBE_TOOLS = """
-from pathlib import Path
-import subprocess
-import sys
-from forge import antigravity, claude_sdk, repo
-
-family, clone, setup, mode = sys.argv[1:]
-if family == 'claude':
-    if setup == 'yes' and claude_sdk.sdk_problem():
-        try:
-            claude_sdk.install()
-        except repo.Refused as error:
-            sys.exit(str(error).splitlines()[0])
-    problem = claude_sdk.sdk_problem()
-    if not problem and setup == 'yes' and subprocess.run(
-        ['claude', 'auth', 'status'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    ).returncode:
-        print('Claude Code is not signed in.', file=sys.stderr)
-        sys.exit(2)
-else:
-    problem = antigravity.problem()
-    if not problem:
-        signed_in, reason = antigravity.signed_in(Path(clone), mode=mode)
-        if signed_in is not True:
-            problem = "Forge's Antigravity profile is not signed in." if signed_in is False else reason
-if problem:
-    sys.exit(problem)
-"""
-
-
-def agy_profile(clone: str) -> str:
-    return posixpath.join(posixpath.dirname(clone), "antigravity")
 
 
 def tool_problem(host: str, clone: str, family: str, *, setup: bool = False,
                  cold_read: bool = False) -> tuple[str, str]:
-    from forge.box_ssh_rounds import PYTHON
-
     if family == "claude":
         check = 'command -v claude >/dev/null || { echo "Claude Code is missing." >&2; exit 2; };'
         if not setup:
@@ -87,18 +48,6 @@ def tool_problem(host: str, clone: str, family: str, *, setup: bool = False,
             ) if done.returncode else ("", "")
 
 
-def ssh(host: str, script: str, *, input: str | None = None):
-    """Run a script on the machine; ssh's own failure (exit 255) is a ProviderError."""
-    done = repo.run(*SSH, host, PATH + script, input=input)
-    if done.returncode == 255:
-        raise box.ProviderError("ssh", _last(done.stderr))
-    return done
-
-
-def _last(text: str) -> str:
-    return (text.strip().splitlines() or [""])[-1]
-
-
 def _folder(top: Path) -> str:
     main = machine.main_checkout(top)
     return f"{FOLDER}/{main.name}-{hashlib.sha256(main.as_posix().encode()).hexdigest()[:6]}"
@@ -109,6 +58,8 @@ def _refuse(problem: str, next_step: str) -> NoReturn:
 
 
 def setup(top: Path, args: Any) -> int:
+    from forge import review
+
     cfg = repo.config(top)
     saved = box.record(top) or {}
     host = args.host or saved.get("host")
@@ -184,6 +135,10 @@ echo "CONFIG $(echo {CONFIG})"; cat {CONFIG} 2>/dev/null; true''')
                '&& git -C "$C" config core.hooksPath "$C/.git/hooks"', "Making Forge's folder", hook if make else None)
     if done.returncode:
         _refuse(f"Forge could not make its folder on {host}: {_last(done.stderr)}.", again)
+    setup_args = shlex.join([SETUP_REVIEW_AND_TRUST, clone, review.AUTOREVIEW_PIN])
+    done = remote(f"python3 -I -c {setup_args}", "Finishing box setup")
+    if done.returncode:
+        _refuse(f"Forge could not finish setup on {host}. {_last(done.stderr)}", again)
     try:
         trusted = tomllib.loads(config).get("projects", {}).get(clone, {}).get("trust_level") == "trusted"
     except tomllib.TOMLDecodeError:
@@ -209,48 +164,6 @@ echo "CONFIG $(echo {CONFIG})"; cat {CONFIG} 2>/dev/null; true''')
     print(f"{host} is set up for this repo ({got.get('CORES', '?')} processors). "
           f"{', '.join(ready)} build rounds can run there.")
     return 0
-
-
-def _holds(top: Path, saved: dict[str, Any]) -> dict[str, Any]:
-    """What Forge's folder on the machine holds: running rounds, loose files, stashes, commits not back."""
-    tips = repo.git("for-each-ref", "--format=%(objectname)", "refs/heads", "refs/remotes", cwd=top)
-    out = ssh(saved["host"], f'''F={shlex.quote(posixpath.dirname(saved["clone"]))}; C="$F/clone"
-[ -d "$F" ] || exit 0
-cd "$F" || {{ echo "ERR cannot open $F"; exit 0; }}
-known=""; while read s; do git -C "$C" cat-file -e "$s^{{commit}}" 2>/dev/null && known="$known $s"; done
-git --version >/dev/null 2>&1 || echo "ERR git does not run"
-for d in runs/*; do
-  [ -f "$d/process.json" ] || [ -f "$d/request.json" ] || continue
-  [ -f "$d/{DONE}" ] || echo "RUN $d"; done
-gits=$(find runs -name .git -type f 2>&1) || echo "ERR find: $gits"
-for g in $gits; do d=$(dirname "$g")
-  st=$(git -C "$d" status --porcelain -uall --ignored 2>&1) || {{ echo "ERR status of $d: $st"; continue; }}
-  printf '%s\\n' "$st" | sed "s|^|FILE $d |"; done
-st=$(git -C "$C" stash list 2>&1) || echo "ERR stash list: $st"
-[ -z "$st" ] || printf '%s\\n' "$st" | sed 's/^/STASH /'
-bs=$(git -C "$C" for-each-ref --format='%(refname:short) %(objectname)' refs/heads 2>&1) || echo "ERR branches: $bs"
-printf '%s\\n' "$bs" | while read b s; do [ -n "$b" ] || continue
-  n=$(git -C "$C" rev-list --count "$s" --not $known 2>&1) || {{ echo "ERR commits of $b: $n"; continue; }}
-  echo "BRANCH $b $n"; done
-exit 0''', input=tips + "\n")
-    if out.returncode or "\nERR " in "\n" + out.stdout:
-        error = next((line[4:] for line in out.stdout.splitlines() if line.startswith("ERR ")), _last(out.stderr))
-        raise box.ProviderError("inspect", error)
-    found: dict[str, Any] = {"running": None, "files": {}, "stash": [], "branches": []}
-    for line in out.stdout.splitlines():
-        kind, _, rest = line.partition(" ")
-        if kind == "RUN" and not found["running"]:
-            found["running"] = rest
-        elif kind == "FILE":
-            where, _, entry = rest.partition(" ")
-            path = entry[3:].strip('"')
-            if not (entry.startswith("!!") and set(path.rstrip("/").split("/")) & repo.CACHES):
-                found["files"].setdefault(where, []).append(path + (" (ignored)" if entry.startswith("!!") else ""))
-        elif kind == "STASH":
-            found["stash"].append(rest)
-        elif kind == "BRANCH" and rest.rsplit(" ", 1)[1] != "0":
-            found["branches"].append(rest.rsplit(" ", 1))
-    return found
 
 
 def off(top: Path, saved: dict[str, Any], yes: bool) -> int:

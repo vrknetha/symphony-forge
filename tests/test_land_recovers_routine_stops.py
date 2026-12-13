@@ -13,7 +13,7 @@ import pytest
 
 from conftest import _install
 from test_close import CLEAN, env, run  # noqa: F401
-from test_land import ITEM, RUNS, _agent, _fix, _land, _queue, _runs, land  # noqa: F401
+from test_land import ITEM, RUNS, _agent, _fix, _land, _queue, _runs, _workers, land  # noqa: F401
 from test_close_reruns_cancelled_ci import RUN_LIST, _check, _workflow
 from test_land_waits_for_check_progress import clock  # noqa: F401
 from test_readloop_rounds import _no_claude
@@ -46,7 +46,7 @@ def _fix_for_place(env, place: str):
 
 @pytest.mark.parametrize("place", ["ci", "local"])
 @pytest.mark.parametrize("result", ["second-pass", "third-cancelled", "failed"])
-def test_1_cancelled_second_attempt_retries_once_and_other_stops_stay_red(
+def test_1_cancelled_checks_wait_after_the_limit_and_other_failures_stay_red(
         clock, monkeypatch, place, result):
     _agent(clock)
     _fix_for_place(clock, place)
@@ -66,8 +66,14 @@ def test_1_cancelled_second_attempt_retries_once_and_other_stops_stay_red(
                '{"attempt": 2}', '{"attempt": 3}')
         monkeypatch.setenv("FORGE_CHECKS_WAIT", "600")
     elif result == "third-cancelled":
-        _queue(clock, RUNS, *_runs([_check("tests", "cancelled")]))
+        _queue(clock, RUNS, *_runs([_check("tests", "cancelled"), _check("forge-pr-check", "success", suite=6)]))
         _queue(clock, RUN_LIST, _workflow(5, 77, attempt=3))
+        clock.gh.respond("run", "view", "77", "--json", "jobs", "--attempt", "3",
+                         stdout=json.dumps({"jobs": [
+                             {"name": "tests", "conclusion": "cancelled", "databaseId": 701}]}))
+        clock.gh.respond("run", "view", "77", "--job", "701", "--log",
+                         stderr="log not found" if place == "local" else "",
+                         exit=int(place == "local"))
     else:
         _queue(clock, RUNS, *_runs([_check("tests", "failure")]))
 
@@ -78,6 +84,12 @@ def test_1_cancelled_second_attempt_retries_once_and_other_stops_stay_red(
         assert clock.gh_calls("run", "rerun") == [["run", "rerun", "77", "--failed"]], (
             done.stdout + done.stderr + repr(clock.gh_calls("run", "rerun")))
         assert len(clock.gh_calls("run", "view", "77", "--json", "attempt")) >= 2
+    elif result == "third-cancelled":
+        assert done.returncode == 1, done.stdout + done.stderr
+        assert "Evidence is pending: fresh GitHub checks for this revision are missing." in done.stderr
+        assert f"Next: forge land {ITEM}" in done.stderr
+        assert not _workers(clock)
+        assert not clock.gh_calls("run", "rerun")
     else:
         assert done.returncode == 1, done.stdout + done.stderr
         assert "Checks failed on the pull request: tests." in done.stderr
@@ -134,3 +146,21 @@ def test_3_review_fallback_requires_the_helpers_invalid_body_reason(land, reason
     assert done.returncode == (0 if switched else 1), done.stdout + done.stderr
     if not switched:
         assert f"Autoreview did not finish a review twice in a row: {reason}" in done.stderr
+
+
+def test_4_land_all_reports_exhausted_reviewer_retries_as_waiting(land, fake_clock, monkeypatch, tmp_path):
+    # The single-land fallback tests cannot catch a queue turning pending evidence into an owner stop.
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    # The queue starts inline Python, so it does not get the test launcher's idle load reading.
+    with (tmp_path / "clock" / "sitecustomize.py").open("a", encoding="utf-8") as startup:
+        startup.write("\nos.getloadavg = lambda: (0.0, 0.0, 0.0)\n")
+    _fix(land, "reviewing", worked=True)
+    unavailable = {"exit": 3, "report": None, "say": "connection reset by peer"}
+    land.reviews(*([unavailable] * 16))
+
+    done = land.repo.forge("land", "--all")
+
+    output = done.stdout + done.stderr
+    assert f"Waiting (1): {ITEM}" in output and "Needs you (0): none" in output, output
+    assert f"Next: forge land {ITEM}" in output
+    assert "Fix round " not in output

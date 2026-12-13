@@ -135,6 +135,29 @@ def test_4_read_retries_do_not_replay_a_pull_request_write(client):
     assert len(client.gh_calls("pr", "create")) == 1
 
 
+@pytest.mark.parametrize("accepted", [True, False])
+def test_8_close_reads_before_repeating_an_interrupted_create(client, accepted):
+    item, _ = client.start_fix()
+    bad_answers(client, 1, stderr="Connection reset", prefix=("pr", "create"))
+    lookup = ("pr", "list", "--head", "fix/tidy-readme", "--base", "main")
+    if accepted:
+        client.gh.respond(*lookup, stdout=json.dumps([
+            {"number": 7, "url": "https://github.com/acme/shop/pull/7"}]))
+    else:
+        client.gh.respond(*lookup, stderr="Connection reset", exit=1)
+
+    done = client.close(item)
+
+    assert len(client.gh_calls("pr", "create")) == 1
+    if accepted:
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert f"Ready: {item}" in done.stdout
+    else:
+        assert done.returncode != 0
+        assert "Evidence is pending: confirmation of the pull request update is missing." in done.stderr
+        assert f"Next: forge close {item}" in done.stderr
+
+
 def test_5_check_reads_retry_without_losing_json_streams(client):
     item, _ = client.start_fix()
     prefix = ("api", "--paginate", "--jq", ".check_runs[]")

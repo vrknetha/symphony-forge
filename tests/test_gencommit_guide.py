@@ -100,7 +100,10 @@ def test_4_an_earlier_python_app_keeps_its_committed_files(unsynced_up):
     changed = sorted(set(repo.git("diff", "--name-only", adopted).splitlines() + repo.git(
         "ls-files", "--others", "--exclude-standard").splitlines()))
     # Upgrade and sync write Forge's own files and .gitignore, and no app file or product document.
-    assert not [p for p in changed if not SYNCED.fullmatch(p) and p != ".gitignore"], changed
+    setup_action = ".github/actions/forge-setup/action.yml"
+    unexpected = [p for p in changed if not SYNCED.fullmatch(p) and p not in {".gitignore", setup_action}]
+    assert not unexpected, changed
+    assert setup_action in changed
     assert not [p for p in changed if p.startswith(("apps/", "libs/"))], changed
     for rel, content in before.items():
         assert (repo.path / rel).read_bytes() == content, rel

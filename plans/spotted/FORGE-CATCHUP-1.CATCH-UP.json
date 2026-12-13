@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_merge_skips_ci_without_overlap.py\tTest: 2: tests/test_merge_skips_ci_without_overlap.py::test_1_merge_reuses_checks_only_for_clean_independent_catch_ups\tFORGE-CATCHUP-1/CATCH-UP",
+      "kind": "bug",
+      "path": "tests/test_merge_skips_ci_without_overlap.py",
+      "line": 22,
+      "text": "Test: 2: tests/test_merge_skips_ci_without_overlap.py::test_1_merge_reuses_checks_only_for_clean_independent_catch_ups",
+      "from": "blocking",
+      "item": "FORGE-CATCHUP-1/CATCH-UP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

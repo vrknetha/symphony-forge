@@ -15,7 +15,7 @@ STORY = "when-forge-close-merges-the-default-bran"
 
 @pytest.mark.platform
 @pytest.mark.parametrize("kind", ["new", "source", "source CRLF", "code conflict",
-                                  "new code conflict", "source code conflict"])
+                                  "new code conflict", "source code conflict", "source guide conflict"])
 def test_1_close_merges_sync_output_and_stops_on_code_conflicts(env, kind, tmp_path):
     repo = env.repo
     config = (repo.path / "forge.toml").read_text()
@@ -83,8 +83,9 @@ def test_1_close_merges_sync_output_and_stops_on_code_conflicts(env, kind, tmp_p
         text = (where / template).read_text(encoding="utf-8")
         # write_text translates LF to CRLF on Windows. Keep these distant source edits LF;
         # close must resolve the generated copies, and must never discard a template conflict.
-        for folder, content in ((where, text + "\nWorker guidance.\n"),
-                                (repo.path, "<!-- Default guidance -->\n" + text)):
+        incoming = (text + "\nDefault guidance.\n" if kind == "source guide conflict"
+                    else text.replace("# Forge\n", "# Forge\n<!-- Default guidance -->\n", 1))
+        for folder, content in ((where, text + "\nWorker guidance.\n"), (repo.path, incoming)):
             (folder / template).write_bytes(content.encode("utf-8"))
             repo.git("add", "--", template, cwd=folder)
             repo.git("commit", "-q", "-m", "Update the skill template", cwd=folder)
@@ -107,9 +108,10 @@ def test_1_close_merges_sync_output_and_stops_on_code_conflicts(env, kind, tmp_p
     # The source case runs close from the fix's own checkout, as a worker does.
     closed = (repo.forge("close", item, cwd=where) if kind == "source code conflict"
               else env.close(item))
-    if kind.endswith("code conflict"):
+    if kind.endswith(" conflict"):
         assert closed.returncode == 1
-        assert "conflicts in" in closed.stderr and "app.py" in closed.stderr
+        path = "src/forge/templates/skill.md" if kind == "source guide conflict" else "app.py"
+        assert "conflicts in" in closed.stderr and path in closed.stderr
         assert "syntax" not in closed.stderr and "forge close" in closed.stderr
         if kind == "source code conflict":
             assert "src/forge/nextstep.py" in closed.stderr
@@ -128,7 +130,8 @@ def test_1_close_merges_sync_output_and_stops_on_code_conflicts(env, kind, tmp_p
     assert len(repo.git("rev-list", "--parents", "-1", merge, cwd=where).split()) == 3
     assert (where / skill).read_text(encoding="utf-8") != original.replace("# Forge", "# Default Forge", 1)
     if kind.startswith("source"):
-        output = (where / skill).read_text(encoding="utf-8")
+        assert (where / skill).read_text(encoding="utf-8") == original
+        output = (where / "src/forge/templates/skill.md").read_text(encoding="utf-8")
         assert "Worker guidance." in output and "Default guidance" in output
     synced = repo.forge("sync", cwd=where)
     assert synced.returncode == 0, synced.stderr

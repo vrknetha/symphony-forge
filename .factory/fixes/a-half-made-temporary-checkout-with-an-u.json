@@ -1,0 +1,80 @@
+{
+  "base": "388f73faed9d166e2f5b9f649178fd3983a40be2",
+  "branch": "fix/a-half-made-temporary-checkout-with-an-u",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25fc4-1706-7792-b723-7300921bc1f2",
+    "head": null,
+    "start": "3dd1ae9b4f66c84428da96b8e59eda9cda49a960"
+  },
+  "done_when": "After Forge is interrupted while creating a temporary chat checkout, all three entry points continue processing healthy work, and Forge clears the abandoned checkout without manual cleanup.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0e5343efb5fa68fe4ac5b1d011132917bf06f53d5432a9a2533be7eecad634f7",
+    "changed": "03e2b0702f02436bed72927b4178d5be680ec907a035bd12dc96213b544ddf69",
+    "commit": "68d20da706f03e79f13212487a449444f82e2acd",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e8cf51a4-19d8-4703-af6a-0eca56f54324",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 3,
+  "scope": [
+    "src/forge/codex.py",
+    "src/forge/story.py",
+    "tests/test_next_skips_deleted_worktrees.py",
+    "tests/test_sync_reader_chats_in_symlinked_temp.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T11:42:58.817135+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T11:43:33.367622+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T12:08:19.081170+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T03:15:07.729023+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T03:21:24.414848+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T06:25:33.330084+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T06:31:57.386859+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f47e55b2-cd45-4aa8-a60f-864dc8d2d3b6",
+    "head": "a4ba8ddeb5bcae5fe0a5e598e28063c5b270c35c",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "why": "A half-made temporary checkout with an unreadable HEAD can block `forge next`, the runner and the PreCompact hook until someone removes it.",
+  "worker": "codex"
+}

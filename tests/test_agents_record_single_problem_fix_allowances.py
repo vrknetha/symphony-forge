@@ -67,7 +67,8 @@ def test_1_agents_record_single_problem_allowances_and_review_checks_the_reason(
     reason = "Repair missing labels in every place they appear without changing an interface"
     allowed = repo.forge("fix", "allow-large", reason, cwd=folder)
     assert allowed.returncode == 0, allowed.stderr
-    env.commit(folder, "README.md", "# Labels are present\n")
+    env.commit(folder, "README.md", "# Labels are present\n",
+               "Add the labels\n\nProof list:\n- Done when: check: I read the README and found the labels.")
     env.checks(GREEN)
     closed = env.close("repair-missing-labels")
     assert closed.returncode == 0, closed.stdout + closed.stderr

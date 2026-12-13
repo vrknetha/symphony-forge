@@ -106,7 +106,9 @@ def test_21_close_warns_about_a_kind_mismatch_without_blocking(env, kind, path, 
                          "--kind", kind)
     assert started.returncode == 0, started.stdout + started.stderr
     folder = repo.path.parent / "repo-fix-repair-the-app"
-    env.commit(folder, path, "# app\n")
+    message = ("Document the app\n\nProof list:\n- Done when: check: I found the app heading in the README."
+               if path == "docs/readme.md" else "More work")
+    env.commit(folder, path, "# app\n", message)
     closed = env.close("repair-the-app")
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert ("Warning: The changed files do not match this fix's worker kind" in closed.stdout) == warns

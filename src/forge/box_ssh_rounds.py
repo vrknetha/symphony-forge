@@ -10,15 +10,12 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
-from forge import box, box_ssh, repo
+from forge import repo
+from forge.adapters import box, box_ssh
+from forge.adapters.box_ssh import PYTHON
+from forge.box_ssh import tool_problem
 from forge.box_rounds import TURN_NAMES, Request, Result
 
-PYTHON = '''tools=$(uv tool dir) || exit 1
-python="$tools/symphony-forge/bin/python"
-[ -x "$python" ] || python="$tools/forge/bin/python"
-[ -x "$python" ] || exit 1
-export PATH="$(dirname "$python"):$PATH"
-'''
 GUEST = "forge.box_rounds"
 
 # Keep the model and its stdin alive when the SSH log connection drops.
@@ -156,7 +153,7 @@ forge lanes --json || exit 5''')
     if busy:
         raise box.ProviderError("busy", f"{host} is busy")
     if family != "codex":
-        problem, fix = box_ssh.tool_problem(host, saved["clone"], family, cold_read=operation == "read")
+        problem, fix = tool_problem(host, saved["clone"], family, cold_read=operation == "read")
         if problem:
             label = "build" if operation == "work" else TURN_NAMES[operation]
             hint = f". To fix it, {fix}" if operation == "read" and fix else ""
@@ -194,10 +191,7 @@ git index-pack --stdin >/dev/null
         subprocess.run(["git", "pack-objects", "--revs", "--stdout"], input=(head + "\n").encode(),
                        cwd=tree, stdout=pack, stderr=subprocess.PIPE, check=True)
         pack.seek(0)
-        sent = subprocess.run([*box_ssh.SSH, saved["host"], box_ssh.PATH + script],
-                              stdin=pack, capture_output=True)
-    if sent.returncode:
-        raise box.ProviderError("transfer", sent.stderr.decode("utf-8", errors="replace").strip())
+        box_ssh.send(saved["host"], script, pack)
     return base, head
 
 
@@ -235,10 +229,7 @@ git -C "$clone" symbolic-ref refs/remotes/origin/HEAD {shlex.quote(base)}
 {checkout}
 '''
         with bundle.open("rb") as source:
-            sent = subprocess.run([*box_ssh.SSH, saved["host"], box_ssh.PATH + script],
-                                  stdin=source, capture_output=True)
-    if sent.returncode:
-        raise box.ProviderError("transfer", sent.stderr.decode("utf-8", errors="replace").strip())
+            box_ssh.send(saved["host"], script, source)
     return base_tip
 
 
@@ -256,21 +247,7 @@ nohup "$python" -I -c {shlex.quote(LAUNCHER)} "$run" {GUEST} \
   </dev/null >>"$run/output.log" 2>&1 &
 exec "$python" -I -c {shlex.quote(RELAY)} "$run" "$!"
 '''
-    with subprocess.Popen([*box_ssh.SSH, saved["host"], box_ssh.PATH + script],
-                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          text=True, encoding="utf-8", errors="replace") as process:
-        try:
-            started(process.pid)
-            assert process.stdin is not None and process.stdout is not None
-            with process.stdin:
-                process.stdin.write(json.dumps(asdict(request)) + "\n")
-            for line in process.stdout:
-                emit(line)
-            if status := process.wait():
-                raise box.ProviderError("ssh", f"the connection ended with status {status}")
-        finally:
-            if process.poll() is None:
-                process.terminate()
+    box_ssh.stream(saved["host"], script, json.dumps(asdict(request)), started, emit)
 
 
 def prepared_result(saved: dict[str, Any], retry: str, *, discard: bool = False) -> Result | None:
@@ -292,6 +269,19 @@ fi''')
         return Result(**json.loads(ended.stdout))
     except (ValueError, TypeError):
         return Result("failed", "", "", "")
+
+
+def plan_request(saved: dict[str, Any], retry: str) -> Request:
+    try:
+        received = box_ssh.ssh(saved["host"], f"cat {shlex.quote(posixpath.join(folder(saved), 'request.json'))}")
+        if received.returncode:
+            raise box.ProviderError("request", "the saved request is unavailable")
+        request = Request(**json.loads(received.stdout))
+        if not isinstance(request.inputs, dict):
+            raise ValueError("invalid plan inputs")
+        return request
+    except (box.ProviderError, OSError, ValueError, TypeError) as error:
+        raise repo.Refused(f"Forge cannot load the plan request on {saved['host']}: {error}.", retry) from error
 
 
 def collect(top: Path, saved: dict[str, Any]) -> tuple[Result, str]:
