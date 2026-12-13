@@ -397,8 +397,7 @@ def _failed_local_tests(env):
     env.use_local_tests()
     config = (env.repo.path / "forge.toml").read_text("utf-8")
     command = "git rev-parse --verify refs/heads/forge-body-test-missing"
-    env.commit(env.repo.path, "forge.toml", config.replace('test = "git --version"',
-                                                           f'test = "{command}"'))
+    env.commit(env.repo.path, "forge.toml", f'fast_test = "{command}"\n' + config)
     env.repo.git("push", "-q", "origin", "main")
     return {"draft": True, "local_tests": True, "item": env.start_fix()[0],
             "problem": f"`{command}` failed on this machine; the next worker round gets its output.",
