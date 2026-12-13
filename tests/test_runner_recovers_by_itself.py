@@ -262,8 +262,9 @@ def test_16_oversized_runner_log_keeps_the_latest_stop_and_bounded_memory(land, 
     selected = f"Resolve the conflict.\nNext: forge land {item}"
     prefix = f"[stop {item} {signature}] "
     measured = """
-import atexit, runpy, sys, tracemalloc
+import atexit, os, runpy, sys, tracemalloc
 sys.argv = sys.argv[1:]
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
 tracemalloc.start()
 atexit.register(lambda: print("FORGE_PEAK=", tracemalloc.get_traced_memory()[1]))
 runpy.run_path(sys.argv[0], run_name="__main__")
