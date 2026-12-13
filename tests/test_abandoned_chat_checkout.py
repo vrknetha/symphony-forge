@@ -13,15 +13,21 @@ from test_runner_moves_approved_work_to_merge import _wait_for
 STORY = "FIX-A-HALF-MADE-TEMPORARY-CHECKOUT-WITH-AN-U"
 
 
-@pytest.mark.platform
-@pytest.mark.parametrize("command", [("next",), ("hook", "handoff"), ("runner",)])
-def test_1_recovers_abandoned_chat_checkout(repo, tmp_path, monkeypatch, command):
+@pytest.fixture
+def healthy_repo(repo, tmp_path, monkeypatch):
     for name in ("HOME", "USERPROFILE"):
         monkeypatch.setenv(name, str(tmp_path))
     _client(repo)
     started = repo.forge("fix", "start", "Keep healthy work visible",
                          "--done", "Show healthy work", "--slug", "healthy-fix")
     assert started.returncode == 0, started.stdout + started.stderr
+    return repo
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("command", [("next",), ("hook", "handoff"), ("runner",)])
+def test_1_recovers_abandoned_chat_checkout(healthy_repo, tmp_path, command):
+    repo = healthy_repo
     if command == ("runner",):
         registered = repo.forge("next")
         assert registered.returncode == 0, registered.stdout + registered.stderr
@@ -54,3 +60,16 @@ def test_1_recovers_abandoned_chat_checkout(repo, tmp_path, monkeypatch, command
         assert "healthy-fix" in report
     assert not abandoned.exists()
     assert not admin.exists()
+
+
+@pytest.mark.platform
+def test_2_next_lists_healthy_work_when_chat_checkout_is_unreadable(healthy_repo):
+    # Git stopped before it wrote the gitdir link back to the checkout.
+    admin = healthy_repo.path / ".git/worktrees/item"
+    admin.mkdir(parents=True)
+
+    result = healthy_repo.forge("next")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "healthy-fix" in result.stdout
+    assert admin.is_dir()
