@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 24,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -25,32 +25,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0de060e837d0789cf8921348618f471de9b0bd84605d2df786d9b8272a43582f",
-    "changed": "c613226f4b6e16aa8625efe7cdfd230bebb7beb4fd942bd4fc849af6645ee19c",
-    "commit": "c3dfbc34b7f42c5fbf0c9f32f13a1a4d6409103d",
+    "branch_diff": "9eacf4e4946e201f4c9291ee463ff37158ac5df1d5bdfdd3d09bafd3bab73b15",
+    "changed": "93b7d1873f426069b2bb042c9eaa6f69e68b28d428f7e52612e1b9007df5c66d",
+    "commit": "c64508887c800a0861ef4e7871a06b97a9f4fbcf",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Forge's own CI runs grouped pull request checks with `test_select = \"small\"` (`forge.toml:11`), `--timeout=150` (`forge.toml:7`), subprocess tests that `PICKED` omits when unchanged (`tests/test_rules.py:28-35`), Proof list tests, and `.forge/always-tests.txt`. Whenever a test selected by the release map (`MAP_IDS`) times out on attempt 1, the built-in single retry (`src/forge/review.py:700-717`) narrows `config.args` to the failed file (`src/forge/fasttest.py:716-719`) before collection. Because only that file (plus Proof list `FILES` from `src/forge/fasttest.py:642`) is collected, `collected ^ MAP_TESTS` at `src/forge/function_selection.py:22-24` is always non-empty (`odd`). Previously, `if odd:` returned early without filtering `items`, so the retried file's tests ran. Now `if odd:` leaves `files, ids = PICKED, ()` and runs `filter_items(config, items, files, ids)` (`src/forge/function_selection.py:20-30`), which deselects the timed-out `MAP_IDS` test because its unchanged file is not in `PICKED`. If the retried command still collects any Proof list test (`FILES`/`TASKS`) or an always-run test in the same file (such as `tests/test_close.py::test_18_close` or `tests/test_task.py::test_16_task_start` in `.forge/always-tests.txt`), pytest runs only that unrelated passing test and exits 0, silently turning a timed-out function-selected test into \"Flaky test files: ... They passed on the one retry\" (`src/forge/review.py:716-717`). Otherwise `filter_items` deselects every test and pytest exits 5 (not converted on `attempt == 1` at `src/forge/review.py:696`), breaking retry with \"No tests ran\". On a non-interrupted file retry (`hasattr(config, \"_forge_prior_passed\")` with `splits` cleared), skip the full-collection `MAP_TESTS` mismatch check so the retried file's selected tests actually execute.",
-        "file": "src/forge/function_selection.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 24,
-        "priority": "P1",
-        "title": "Timeout retry of a function-selected test drops the timed-out test and can falsely pass",
-        "work": 1
-      }
-    ],
-    "id": "16cc8612-2faa-4d7c-8c63-4129d7443a9c",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "baa2b146-5479-46fe-a5b5-18514aa8cddf",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T01:04:49.162078+00:00",
@@ -69,6 +56,10 @@
       "at": "2026-12-13T08:48:33.770990+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T09:02:41.890602+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
