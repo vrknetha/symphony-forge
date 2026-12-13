@@ -1,6 +1,13 @@
 {
   "base": "100bda78acd3b4c83fb2b9bc8c616ece02607deb",
   "branch": "fix/a-pushed-branch-can-trigger-a-github-che",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a270ef-48aa-7a61-b7bd-b2eea6c2c42c",
+    "head": null,
+    "start": "3e0b16d061b89f7f3e79ba6f051d210b0d0774dd"
+  },
   "done_when": "The affected tests pass and show that first rounds keep their configured effort without an early GitHub check lookup, static design refusals happen before publication, and published screen changes still supply matching CI screenshots and failed test logs.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
