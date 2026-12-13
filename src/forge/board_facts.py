@@ -441,7 +441,7 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: 
             return (listing(now) if fresh or start == starts[-1] else
                     _cached(top, f"prs-week-{start:%Y-%m-%d}", listing, seconds=86400))
         opened = (open_read.result() if open_read is not None else
-                  _listing(top, "open", fields=FIELDS.removesuffix(",files")))
+                  _listing(top, "open", fields=FIELDS.removesuffix(",files") + ",isCrossRepository"))
         if opened is None and not fresh:
             return None
         with ThreadPoolExecutor(len(starts) + 2) as pool:
@@ -862,7 +862,7 @@ def busy(check: Item) -> bool:
 
 
 def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_waits: dict[str, list[Item]],
-              now: datetime, runs: list[Item]) -> list[Item]:
+              best: dict[str, Any], github: Item | None, now: datetime, runs: list[Item]) -> list[Item]:
     """Every item waiting on a person, oldest first, as `nextstep.person_waits` decides it: the
     waits each part's and fix's row worked out, failed checks idle a day or more, each story's plan approval or blocking problem,
     and the failed full test run."""
@@ -883,6 +883,29 @@ def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_wa
                 waits.append({"reason": "checks failed", "since": row["idle_since"],
                               "detail": f"Checks failed, no activity for {time_records.plain(row['idle_seconds'])}"})
         found += [_entry(row, wait["reason"], wait["detail"], wait["since"], now) for wait in waits]
+    from forge import runner_questions
+
+    rows_by_id = {row["id"]: row for row in rows}
+    branches = {}
+    for row in rows:
+        state = best.get(repo.state_path(row["id"]), ({}, None))[0]
+        branch = state.get("branch") or (f"task/{row['id'].replace('/', '-')}" if row["kind"] == "task"
+                                         else f"{row['kind']}/{row['id']}")
+        branches[branch] = row["id"]
+    questions = runner_questions.visible(top, branches, (github or {}).get("open", []))
+    entries_by_id = {entry["id"]: entry for entry in found if entry.get("id") in rows_by_id}
+    for item, question in questions.items():
+        row = rows_by_id.get(item)
+        if row is None or row["state"] in ("done", "building", "approved, not started"):
+            continue
+        entry = entries_by_id.get(item)
+        if entry is None:
+            entry = _entry(row, "owner question", None, None, now)
+            found.append(entry)
+            entries_by_id[item] = entry
+        entry["question"] = question["text"]
+        entry["question_accepted"] = question["accepted"]
+        entry["recipient_login"] = question.get("recipient_login")
     found += runs
     for entry in found:
         entry["waited_seconds"] = entry.pop("seconds")
@@ -1068,7 +1091,8 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
     later, clause = board_trends.facts(top, history, counts, list(items.values()), github, names)
     now = time_records.when(repo.now()) or datetime.now(timezone.utc)
     rows = [row for parent in items.values() for row in (parent, *parent["children"])]
-    waiting = needs_you(top, rows, readiness, person_waits, now, failed_runs(top, items, best, now))
+    waiting = needs_you(top, rows, readiness, person_waits, best, github, now,
+                        failed_runs(top, items, best, now))
     slow = blocked(top, rows, best, maps, now)
     work = [counts[kind][state] for state in ("in progress", "ready to merge") for kind in ("parts", "fixes")]
     building = counts["stories"]["building"]

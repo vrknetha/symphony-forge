@@ -196,7 +196,7 @@ def next_step(args: Any) -> int:
         return 0
     offered: dict[str, str] = {}
     lines = warnings + stops.full_report(top, _report(top, history, schedules=True, numbers=True, facts=facts,
-                                                     offered=offered))
+                                                     offered=offered), github.get("open", []))
     lines += intake.missing_plan_lines(top, history) + machine.removed_part_lines(top, history)
     step = ([journey.step_line(top, _report_config(top, {}), history, idle=_idle(top)[0] in lines)]
             if (top / "forge.toml").is_file() else [])
