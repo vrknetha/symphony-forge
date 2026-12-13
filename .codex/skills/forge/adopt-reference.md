@@ -65,8 +65,8 @@ keep existing settings until that fix changes them. An explicit `test_place` kee
    `Imported from <path>.` Don't rewrite them.
 6. Read the review comments of about the last 100 merged pull requests. Each rule reviewers enforce
    repeatedly becomes a House rule citing the pull requests it came from.
-7. Ask which paths Forge must never change. The `forge init` review records who approves stories
-   and who merges pull requests. Do not ask those questions again when setup recorded their answers.
+7. Check who approves stories, who merges pull requests, and what must never be touched.
+   Use the answers from `forge init`. Ask only the remaining questions, one at a time, with options.
 8. Write the answers and the reviewers' rules under `## House rules` in AGENTS.md, outside Forge's
    block. The repo's own rules win where they differ from Forge's default-stack conventions.
    A rule every review must follow, such as which tests a kind of change needs, goes under
