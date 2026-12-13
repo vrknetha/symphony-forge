@@ -10,7 +10,7 @@ description: Run Forge, which takes a story from approval to a merged pull reque
 
 ### Working style
 
-Use one or two lines unless the owner asks for more. Give changes, concerns and the owner's next step.
+Follow the coordinator rules in AGENTS.md for failures, decisions and replies.
 
 Delegate only for independent work that can run in parallel or a read across many files by the explorer.
 Do small lookups and tool calls yourself.
@@ -53,7 +53,7 @@ folders it keeps, including current, busy or changed folders.
 
 ## Guide a person with little technical experience
 
-Only when their words leave the work unclear, ask one short question about their work and part in it: are they showing a customer an idea, finding out what a customer needs, or building the real app? Ask about the work, not their job title. Take that path when they answer. Never wait for the answer: choose the likeliest path, say which you chose, and continue. Store nothing and add no setting.
+If the answer changes the outcome, ask whether they want to show an idea, learn what a customer needs or build the real app. Ask about the work, not their job title. Store nothing and add no setting.
 
 Lead in plain words. Tell the person where they are, what you will do next, and what
 you need from them. Use everyday words instead of Forge's terms or commands with
@@ -197,7 +197,7 @@ Forge keeps unmerged commits and local changes.
 To extend a story, the explorer can return its key with `Lane: plan`. Forge adds to the plan
 in the same branch and worktree. Read the revised plan before approval.
 
-The human approves stories and chooses between options. In a client repo with `stage = "prototype"` and no accepted sign-off on the fetched default
+The human approves stories. In a client repo with `stage = "prototype"` and no accepted sign-off on the fetched default
 branch, the agent runs `forge merge <item>` once `forge close` says Ready. A live client repo
 uses its merge setting before and after sign-off. Signed-off prototypes and Forge's own repo
 also follow the default branch's `forge.toml`: the human merges by default (`merge = "human"`),
@@ -301,8 +301,8 @@ A change the FDE says can wait goes to the later list with `forge start "Do this
 See the [spec and decision commands](settings-reference.md#choose-a-command-for-the-work).
 
 Understand each human decision, direction and idea. Save each in the same turn;
-never leave it only in chat. Grill new directions one question at a time, with your
-recommendation first. Save the answer before moving to the next question.
+never leave it only in chat. Grill new directions only when AGENTS.md calls for a decision.
+Ask one question at a time, recommendation first. Save each answer before the next question.
 
 - Put a choice about an item in its plan's Notes or the recorded choice:
   `forge close <item> --resolve <more|split|accept> --reason "<human's choice>"`.
@@ -361,7 +361,7 @@ See [CI runners](settings-reference.md#ci-runners) for runner setup and queued c
 The `merge` setting is the owner's, because it is a gate on your own work: never change it to
 `"agent"` or run `forge merge enable`, even when the owner asks, and never merge a change to it.
 When agent merges are off and the owner wants you to merge, tell them to run `forge merge enable`
-in a terminal outside Claude Code or Codex; it opens the change for them to merge. See [Enable agent merges](settings-reference.md#enable-agent-merges) for switch and repair details.
+in a terminal outside Claude Code, Codex or Antigravity. It opens the change for them to merge. See [Enable agent merges](settings-reference.md#enable-agent-merges) for switch and repair details.
 
 Give each question one line of context and a header of 12 characters or less. Use 1-5 word options
 that say what happens, with the recommended one first for decisions. Use no IDs, paths or slugs in
@@ -373,11 +373,6 @@ human, and board and `forge next` lines. Briefs, guides and code stay as they ar
 
 Give status updates in one shape: `Ready to merge (n): ... · Needs you (n): ...`.
 
-Write each reply, summary and question for the human in plain English that a non-native speaker
-understands on the first read, as AGENTS.md says: everyday words in place of agent slang, each
-technical term explained once, three plain lines on what changed, what failed and what comes
-next, and status, numbers and uncertainty kept exact.
-
 ## Tools
 
 **Who does what.** The coordinator is the app the developer opens (Claude Code, Codex or Antigravity).
@@ -388,8 +383,7 @@ Claude work in a Claude Code chat runs as a background subagent. Codex does the 
 Codex chat when `codex_fast` is on. Work outside its own chat, including background runs, uses
 a separate process (the kit): the Claude Agent SDK or Codex app server. Codex builds also use the app
 server when `codex_fast` is off or absent. A one-tool repo waits for a coordinating session.
-Antigravity work uses `agy acp` until a live check on 1.5.17 verifies that the chat receives
-a helper's final message.
+Antigravity work uses `agy acp`.
 With both tools, Autoreview uses Codex for Claude and Antigravity builds.
 Codex reviews its builds until Claude passes the recorded cases. Missing review tools stop review.
 Claude code reviews and design builds default to `claude-sonnet-5-5` at high effort.
@@ -415,15 +409,15 @@ Stale rounds record nothing.
 **Native builds.** `forge work` and `forge land` print the role, model, checkout and brief.
 Pass the last message to `forge handback <item> --round <n> --subagent <id>` on stdin or with `--text`.
 Wait for the builder to finish. Its last message must start with `Report:` or the round stays open.
-Handback restores `forge.toml` and records any `Question:`. Follow the printed next step.
+Handback restores `forge.toml`. Follow the printed next step.
+In Claude Code, Codex and Antigravity, Forge records a worker's final `Question:` and pauses work and close until you answer.
 
 **Upgrade first.** Follow Upgrade Forge before adding `tools`.
 
 ## Reporting a Forge bug
 
-When Forge itself misbehaves (a wrong or confusing message, a refusal that shouldn't happen, a
-crash, a command that reports success but did nothing, generated files that contradict each
-other), file a bug on Forge's GitHub. No client code, names, paths or secrets: describe what Forge did.
+For any Forge fault, including conflicting generated files, tell the person.
+File a bug on Forge's GitHub only after they agree. No client code, names, paths or secrets.
 Read the template text from GitHub and drop its front matter:
 
 ```
@@ -435,7 +429,7 @@ Fill every section, then save the filled body with your own file-writing tool as
 The template's sections, which the body file keeps exactly:
 
 - `## Forge version`: Output of `forge --version` and the pinned version in `forge.toml`.
-- `## Host and operating system`: The host (Claude Code or Codex) and the operating system.
+- `## Host and operating system`: The host (Claude Code, Codex or Antigravity) and the operating system.
 - `## Command and output`: The exact command and full output, with private names replaced.
 - `## Expected and actual`: Expected vs what happened.
 - `## Steps to reproduce`: Upgraded from which version, new or adopted repo, and the forge.toml settings without secrets.
@@ -443,7 +437,7 @@ The template's sections, which the body file keeps exactly:
 - `## Tried and workaround`: What was tried, and any workaround.
 - `## How often`: How often: always, sometimes or once.
 
-File it with no prompt:
+After consent, use:
 
 ```
 gh issue create --repo vrknetha/symphony-forge --title "<short plain title>" --body-file <that file>
@@ -557,7 +551,7 @@ If the owner chooses to switch chats at the next quiet moment, run
 line per open decision, lesson and log path for your own background jobs. Add a log
 path when the job starts. If the note does not exist, run `forge hook handoff` first.
 Tell the owner the note is ready in one plain line. In Claude, use `/clear`.
-In Codex, start a new chat.
+In Codex or Antigravity, start a new chat.
 
 ## Hand over to another machine or person
 
@@ -609,14 +603,13 @@ unless they ask. Note each one in the handoff so a new session doesn't repeat it
 
 ## New directions
 
-Grill any request with more than one reasonable reading or no stated done-when before starting a
-fix or story. Ask one question at a time with your recommendation and why; look up facts in the
-repo instead of asking the human. A clear request with a stated done-when can go straight ahead.
+For more than one reasonable reading or no stated done-when, look up facts in the repo
+before starting a fix or story. Base your recommendation on those facts.
+Apply the decision rule in AGENTS.md. A clear request can go straight ahead.
 
-When the human states a new direction, principle or value, grill how it applies before changing
-anything. Ask one question at a time with your recommended answer and why; look up facts in the
-repo instead of asking the human. Continue until the plan for applying it is agreed, then make
-the changes.
+If the owner must decide how a new direction, principle or value applies, grill it
+before changing anything. Ask one question at a time with your recommended answer and why.
+Wait until the plan for applying it is agreed, then make the changes.
 
 ## Discovery
 
@@ -631,7 +624,7 @@ and sign-off. Read [Adopt a live app](adopt-reference.md) for a live app.
 
 ### Client questions for sign-off
 
-Open answers do not block work
+Use the topics in the table. Open answers do not block work
 or sign-off, and `not known yet` is an accepted answer.
 
 | Topic | Question | Options (default first) | Ask by |

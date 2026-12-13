@@ -46,7 +46,7 @@ def test_9_synced_guides_explain_tools_and_the_session_handoff(repo):
         assert "Claude work in a Claude Code chat runs as a background subagent." in tools
         assert ("Work outside its own chat, including background runs, uses a separate process "
                 "(the kit): the Claude Agent SDK or Codex app server.") in tools
-        assert ("Antigravity work uses `agy acp` until a live check on 1.5.17 verifies "
-                "that the chat receives a helper's final message.") in tools
+        # The transport stays, without a pending version check.
+        assert "Antigravity work uses `agy acp`" in tools
     brief = (ROOT / "src/forge/templates/brief.md").read_text(encoding="utf-8")
     assert "A subagent never runs `forge handback`, `forge work` or `forge stop` itself." in brief
