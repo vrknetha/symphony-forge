@@ -7,6 +7,18 @@ on:
     paths:
       - 'src/forge/mod/**'
       - 'src/forge/runner_view.py'
+      - 'src/forge/agy_approval.py'
+      - 'src/forge/approval.py'
+      - 'src/forge/state/agychat.py'
+      - 'src/forge/deny.py'
+      - 'src/forge/githooks.py'
+      - 'src/forge/sync.py'
+      - '.agents/hooks.json'
+      - 'tests/test_agy_chat_approval.py'
+      - 'tests/test_antigravity_approval.py'
+      - 'tests/test_antigravity_chat.py'
+      - 'tests/test_upgrade_to_installed_release.py'
+      - 'tests/test_upgrade_synced.py'
       - '.claude-plugin/marketplace.json'
       - '.github/workflows/forge-next.yml'
       - 'tests/test_desktop_pane_finds_installed_forge.py'
@@ -65,6 +77,8 @@ jobs:
         with:
           python-version: '3.11'
       - uses: astral-sh/setup-uv@v6
+      - name: Check installed Antigravity commands for both approval choices
+        run: uv run --frozen --python 3.11 pytest -q tests/test_agy_chat_approval.py::test_5_installed_hooks_verify_each_approval
       - name: Check Windows runner view and stop notices
         if: runner.os == 'Windows'
         run: >-

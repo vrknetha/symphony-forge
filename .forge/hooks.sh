@@ -8,6 +8,7 @@ forge_compatible() {
   command -v forge >/dev/null 2>&1 || return 1
   [ -z "$forge_pin" ] && return 0
   installed=$(forge --version </dev/null 2>/dev/null) || return 1
+  installed=${installed%"$(printf '\r')"}
   [ "$installed" = "forge v$forge_pin" ] && return 0
   case "$installed" in
     'forge v'*) ;;
