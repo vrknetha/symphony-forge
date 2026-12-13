@@ -300,6 +300,7 @@ def test_3_test_time_ends_at_the_stop_or_last_progress_after_parent_loss(env, ca
     """A test can outlive Forge. A later board read must not extend the child's time."""
     from test_fix_agent_runs_wait_in_line import _until
     from test_lanes_agents import alive, start
+    from test_lanes_tests import rows
 
     began = datetime(2026, 11, 18, tzinfo=timezone.utc)
     at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
@@ -315,6 +316,9 @@ def test_3_test_time_ends_at_the_stop_or_last_progress_after_parent_loss(env, ca
     child = None
     try:
         _running(env, log, f"start {where.name}")
+        # The child can log its start before Forge records it on the shared clock.
+        _until(lambda: any(run["item"] == item and run["started_at"] for run in rows(env.repo)),
+               "Forge to record the test start before advancing the clock")
         clock.write_text(at(4), "utf-8")
         (env.tmp / "report").touch()
         _until(lambda: (row(env.repo, item)["tests"] or {}).get("total") == 1, "test progress")
