@@ -171,7 +171,7 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
 
 
 def read(args: Any) -> int:
-    from forge import antigravity, planrun, routing
+    from forge import planrun, routing
     top, doc, notes, is_story = _paths(args.target)
     repo._work_branch(top)  # pyright: ignore[reportPrivateUsage]
     if not (args.resolve or args.reason):
@@ -180,18 +180,19 @@ def read(args: Any) -> int:
         routing.refresh_reviews(top, args.target)
     config = routing.routed_reviews(top, repo.config(top), backup=is_story)
     with ExitStack() as stack:
-        def protect_read() -> None:
-            tmp = stack.enter_context(tempfile.TemporaryDirectory())
-            stack.enter_context(antigravity.clean_git(Path(tmp), checkout=top))
-            antigravity.require_unfiltered(top, [_rel(top, doc), _rel(top, notes)])
-        if config.get("reviews") == "antigravity":
-            protect_read()
-        return _read(args, top, doc, notes, is_story, config, protect_read)
+        return _read(args, top, doc, notes, is_story, config, stack)
 
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
-          protect_read: Callable[[], None]) -> int:
+          stack: ExitStack) -> int:
     from forge import antigravity, box_rounds, records, roles  # records imports story
+    def protect_read() -> None:
+        tmp = stack.enter_context(tempfile.TemporaryDirectory())
+        stack.enter_context(antigravity.clean_git(Path(tmp), checkout=top))
+        antigravity.require_unfiltered(top, [_rel(top, doc), _rel(top, notes)])
+    isolated = (config.get("reviews") or config["tools"]) == "antigravity"
+    if isolated:
+        protect_read()
     target, here = args.target, repo.coordinator()
     if here is None:
         repo.route(config, config["tools"], command="read", item=target)
@@ -217,10 +218,10 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
             if problem := read_notes.invalid(findings, _text(doc)):
                 repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
             record["read_hash"] = _store(top, doc.read_bytes(), rel)
-        _write(notes, _notes(record, findings))
         changed = [rel, _rel(top, notes), *([folder] if folder else [])]
-        if config.get("reviews") == "antigravity":
+        if isolated:
             antigravity.require_unfiltered(top, changed)
+        _write(notes, _notes(record, findings))
         if is_story and (state := repo.read_state(target, top)) is not None:
             from forge import owner_touches
 
@@ -243,7 +244,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
                     question=read_question(_text(doc), old))
     doc_hash = repo.git("hash-object", "--", str(doc), cwd=top)
     if doc_hash == record.get("read_hash") and read_notes.at_limit(record, findings, limit):
-        return _accept_read_limit(top, doc, notes, record, findings, is_story, config)
+        return _accept_read_limit(top, doc, notes, record, findings, is_story, isolated)
     if (not record.get("read_bar") and record.get("passed") == "no" and passed(record, findings)
             and not undisposed(findings) and doc_hash == record.get("read_hash")):
         print("The cold read has no blocking notes.\nNext: forge next")
@@ -264,7 +265,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     number = undisposed(findings) if later else ""
     if number:
         repo.refuse(REFUSALS["no_disposition"], number=number, notes=_rel(top, notes))
-    if here is None:  # neither app, or one running inside the other
+    if here is None and config["tools"] != "antigravity":
         repo.refuse(REFUSALS["coordinator"], target=target)
     saved = codex.record(top, target, "Grill")
     recorded = ("codex" if record.get("conversation") else "claude" if record.get("session") else
@@ -272,9 +273,9 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     recorded = recorded or ("codex" if saved.get("conversation") else "claude" if saved.get("claude") else "")
     paths = rel, _rel(top, notes)
     retry = f"Run forge read {target} again."
-    conflict = is_story and config.get("reviews") == here
-    reader, gone, remote = roles.plan_reader(top, target, config, here, recorded, paths, retry, conflict)
-    if conflict and reader == "antigravity":
+    conflict = is_story and here is not None and config.get("reviews") == here
+    reader, gone, remote = roles.plan_reader(top, target, config, here or "", recorded, paths, retry, conflict)
+    if reader == "antigravity" and not isolated:
         protect_read()
     source = repo.LOCAL if "reviews" in config.get("local", {}) else "forge.toml"
     selector = f"{source}'s {'reviews' if config.get('reviews') else 'tools'}"
@@ -416,14 +417,14 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
 
 
 def _accept_read_limit(top: Path, doc: Path, notes: Path, record: dict[str, str], findings: str,
-                      is_story: bool, config: dict[str, Any]) -> int:
+                      is_story: bool, isolated: bool) -> int:
     findings, record = read_notes.accept_limit(record, findings, is_story)
     text = _text(doc)
     if problem := read_notes.invalid(findings, text):
         repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
     folder = design.check(top, text) if is_story else None
     changed = [_rel(top, doc), _rel(top, notes), *([folder] if folder else [])]
-    if config.get("reviews") == "antigravity":
+    if isolated:
         from forge.antigravity import require_unfiltered
         require_unfiltered(top, changed)
     _write(notes, _notes(record, findings))
