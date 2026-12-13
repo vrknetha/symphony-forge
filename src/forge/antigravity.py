@@ -462,7 +462,8 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
          on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
     """Run a read-only turn against a filtered copy of the checkout."""
     from forge import review, story
-    helper = Path(__file__).with_name("review_process.py")
+    from forge.adapters import review_process
+    helper = Path(review_process.__file__)
     pinned = review.helper().resolve()
     listed = repo.run("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", cwd=top)
     listed.check_returncode()
