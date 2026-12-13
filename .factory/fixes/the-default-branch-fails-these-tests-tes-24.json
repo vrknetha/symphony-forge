@@ -1,0 +1,18 @@
+{
+  "base": "ada57961232f91fd494e3fa61a586e9acb723586",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-24",
+  "done_when": "These tests pass on the default branch: tests/test_planner_sees_owned_paths.py::test_1_writer_sees_paths_owned_by_started_parts",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T20:48:43.768856+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_planner_sees_owned_paths.py::test_1_writer_sees_paths_owned_by_started_parts"
+}
