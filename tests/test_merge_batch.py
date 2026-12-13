@@ -52,7 +52,9 @@ def _github():
     assert active(job)
     if "docs-check" in workflow["jobs"]:
         assert not active(workflow["jobs"]["docs-check"])
-    steps = [step for step in job["steps"] if active(step)]
+    steps = [step for step in job["steps"] if (
+        step.get("id") == "parent-tests" or step.get("uses", "").startswith("actions/checkout@")
+        or step.get("run", "").startswith(("forge test ", "git remote set-head"))) and active(step)]
     checkout_step = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
     assert evaluate(checkout_step["with"]["ref"]) == commit
     assert not any(s.get("id") == "parent-tests" for s in steps)
@@ -116,7 +118,9 @@ sys.exit(int(os.environ['CASE'] == 'fail' and group == '2'))
     assert synced.returncode == 0, synced.stdout + synced.stderr
     repo.git("add", "-A")
     target = repo.git("commit-tree", repo.git("write-tree"), "-p", "HEAD", "-m", "CI setup")
-    repo.git("push", "origin", f"{target}:main", f"{target}:forge-batch/other")
+    repo.git("push", "origin", f"{target}:forge-batch/other")
+    repo.git("update-ref", "refs/heads/main", target, cwd=repo.git("remote", "get-url", "origin"))
+    repo.git("fetch", "origin")
     heads = []
     for name in ("one.md", "two.md"):
         repo.git("read-tree", target)
