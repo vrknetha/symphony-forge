@@ -6,6 +6,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/land.py",
     "src/forge/machine.py",
@@ -13,13 +14,25 @@
     "tests/test_onechat_registry.py",
     "tests/test_runner_moves_approved_work_to_merge.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T17:20:22.451159+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-13T17:30:21.551311+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "f7ec73ce7145e23808b8b48430b8dd81d770396e",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The runner holds independent builds behind ready pull requests waiting for CI and can suppress temporarily blocked parts until an external wake. Remote build guests can start a runner, and the local repo registry keeps missing paths on disk."
+  "why": "The runner holds independent builds behind ready pull requests waiting for CI and can suppress temporarily blocked parts until an external wake. Remote build guests can start a runner, and the local repo registry keeps missing paths on disk.",
+  "worker": "codex"
 }
