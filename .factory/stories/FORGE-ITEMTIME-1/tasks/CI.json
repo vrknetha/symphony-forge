@@ -7,7 +7,7 @@
     "head": null,
     "start": "c4bd2c2ff5ff615795f145b9051aa4d50ab1f1df"
   },
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "observe() in src/forge/checks.py",
@@ -89,7 +89,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-13T00:30:13.171186+00:00",
@@ -117,12 +117,23 @@
       "at": "2026-12-13T09:22:24.315416+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-13T10:11:09.950269+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-13T09:22:24.315416+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/checks.py",
-    "wait_id": "8a431e7b-67b6-43c9-94f6-f1aeb04497bf"
+    "reason": "Owner chose one more round to fix 64-bit GitHub check and status ID handling so PR time records stay readable.",
+    "wait_id": "8a431e7b-67b6-43c9-94f6-f1aeb04497bf",
+    "worker_round": 2
   },
   "stuck": {
     "close": "f5a00164-6ea1-48cc-9dbf-9c878bbd6396",
@@ -130,6 +141,10 @@
     "keys": {},
     "round": 1
   },
+  "touch_ids": [
+    "1149aa8d08396e8bc874f895"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "codex"
 }
