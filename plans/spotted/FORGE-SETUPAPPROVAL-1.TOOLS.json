@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/story.py\tOpting in to tools = \"antigravity\" on main does not reach open branches during reads, host access, or pre-merge close",
+      "kind": "edge",
+      "path": "src/forge/story.py",
+      "line": 193,
+      "text": "Opting in to tools = \"antigravity\" on main does not reach open branches during reads, host access, or pre-merge close",
+      "from": "review",
+      "item": "FORGE-SETUPAPPROVAL-1/TOOLS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

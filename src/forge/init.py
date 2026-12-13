@@ -18,6 +18,8 @@ COMMANDS = [{
     "help": "Set up a new repo: forge.toml, the docs skeleton, the first commit, then sync",
     "args": [(("--starter",), {"nargs": "?", "const": "react", "choices": ["react", "python"],
                                  "help": "start a new app from a starter: react (the default) or python (a FastAPI backend)"}),
+             (("--tools",), {"choices": ["both", "claude", "codex", "antigravity"],
+                             "help": "choose the tools for builds, reads and reviews"}),
              (("--actions",), {"choices": ["yes", "no"],
                                "help": "whether this repo runs GitHub Actions"}),
              (("--test",), {"help": "a repo with history: its test command"}),
@@ -32,7 +34,7 @@ COMMANDS = [{
              (("--never-touch",), {"action": "append", "metavar": "PATH",
                                    "help": "a repo with history: a path agents never change"})],
     "position": 10,
-    "listing": "| `forge init` | Sets up a new repo: `forge.toml`, the docs skeleton, the first commit, then `forge sync` |",
+    "listing": "| `forge init` | Sets up a new repo or adopts an existing one. Use `--tools antigravity` to select Antigravity. |",
 }]
 
 REFUSALS = {
@@ -181,8 +183,10 @@ def signed_in(tool: str, top: Path | None = None, *, executable: str | None = No
     return None
 
 
-def _settings(stage: str, test_place: str, test: str, checks: list[str], interfaces: list[str],
-              merge: str = "", runner: str = "ubuntu-24.04", fast_test: str = "") -> str:
+def _tool_settings(tools: str | None) -> str:
+    if tools:
+        worker = "claude" if tools == "both" else tools
+        return f'tools = "{tools}"\nworkers = "{worker}"\n'
     claude, codex = signed_in("claude"), signed_in("codex")
     installed = antigravity.version()
     if not antigravity.problem(installed):
@@ -197,10 +201,15 @@ def _settings(stage: str, test_place: str, test: str, checks: list[str], interfa
         print("Only Codex is signed in. Forge uses Codex for all work.")
     elif claude is False and codex is False:
         print("Sign in to Claude or Codex before you start work. Forge keeps Claude as the worker.")
+    return workers
+
+
+def _settings(stage: str, test_place: str, test: str, checks: list[str], interfaces: list[str],
+              merge: str = "", runner: str = "ubuntu-24.04", fast_test: str = "", tools: str | None = None) -> str:
     return ("# Forge's settings. Your coding agent keeps this file: ask it to change a setting or "
             "upgrade Forge.\n"
             f'version = "v{__version__}"\nrepo = "client"\nstage = "{stage}"\n'
-            + (f'merge = "{merge}"\n' if merge else "") + workers +
+            + (f'merge = "{merge}"\n' if merge else "") + _tool_settings(tools) +
             f'test_place = "{test_place}"\n'
             'groups = 1\n'
             f"test = {json.dumps(test)}\n"
@@ -237,7 +246,8 @@ def _starter_files(starter: str) -> dict[str, Path]:
 
 
 def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
-              starter: str | None = None, sources: dict[str, Path] | None = None) -> dict[str, str]:
+              starter: str | None = None, sources: dict[str, Path] | None = None,
+              tools: str | None = None) -> dict[str, str]:
     """forge.toml, the docs skeleton and an empty roadmap: repo-relative path -> text."""
     skeleton = sync.TEMPLATES / "skeleton"
     test = ("node scripts/test.mjs" if starter else
@@ -251,7 +261,7 @@ def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
         "forge.toml": (sync.read(top / "forge.toml") if (top / "forge.toml").exists() else
                        _settings("prototype", "ci" if actions == "yes" else "local", test,
                                 ["tests", "forge-pr-check"] if actions == "yes" else [],
-                                INTERFACES, runner=runner, fast_test=fast_test)),
+                                INTERFACES, runner=runner, fast_test=fast_test, tools=tools)),
         **{path.relative_to(skeleton).as_posix(): path.read_text(encoding="utf-8")
            for path in sorted(skeleton.rglob("*")) if path.is_file()
            and (starter or test == NODE_TEST or path.name not in ("Dockerfile", ".dockerignore", "services.toml"))},
@@ -418,7 +428,7 @@ def init(args: argparse.Namespace) -> None:
     for rel in sources:
         if (top / rel).exists():
             repo.refuse(REFUSALS["starter_app"], path=rel)
-    scaffold = _scaffold(top, args.actions, args.runner, args.starter, sources)
+    scaffold = _scaffold(top, args.actions, args.runner, args.starter, sources, args.tools)
     sync.preflight_ui(repo._config_text(scaffold["forge.toml"]))  # pyright: ignore[reportPrivateUsage]
     if (top / "Dockerfile").exists():
         scaffold.pop("services.toml", None)
@@ -474,7 +484,7 @@ def _adopt(top: Path, args: argparse.Namespace) -> None:
             if check not in checks:
                 checks.append(check)
     toml = _settings("live", "ci" if args.actions == "yes" else "local", args.test,
-                     checks, args.interfaces, merge="human", runner=args.runner)
+                     checks, args.interfaces, merge="human", runner=args.runner, tools=args.tools)
     cfg = repo._config_text(toml)  # pyright: ignore[reportPrivateUsage]
     # Files sync merges into keep the team's lines; any other file Forge writes whole, so one
     # already there with other text is the team's, and adoption stops before changing anything.
