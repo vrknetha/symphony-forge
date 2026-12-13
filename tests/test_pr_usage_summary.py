@@ -8,12 +8,16 @@ corrupt round lines, place lines outside How it went, double-count tokens on ref
 retries or plan reads, misclassify change size or boundaries, or leak token/cost fields onto the
 board. Closest existing tests are `tests/test_effort_records.py` and
 `tests/test_item_time_history.py`; no existing test asserts these PR lines. No production seam is
-added.
+added. This file also checks that a repeat close keeps the single run-details fold and readable
+history comments while the board CLI reads equal history and totals from old and folded bodies.
+Test 4 is extended because its board check did not compare the two body formats. There is no new
+production seam.
 """
 import json
 import os
 import re
 import sys
+from datetime import datetime, timezone
 
 import pytest
 
@@ -89,6 +93,34 @@ def _how_it_went(pr_body: str) -> str:
     return section[1]
 
 
+def _run_details(pr_body: str) -> str:
+    details = re.search(r"<details>\n<summary>Forge run details</summary>\n\n(.*?)\n</details>",
+                        pr_body, re.S)
+    assert details, "PR body must keep one closed run-details section"
+    assert pr_body.count("<summary>Forge run details</summary>") == 1
+    assert pr_body.count("<details>") == pr_body.count("</details>") == 1
+    for kind in ("history", "time-record"):
+        marker = re.search(rf"<!-- forge:{kind} (\{{.*?\}}) -->", details[1], re.S)
+        assert marker, f"PR body missing its {kind} comment"
+        json.loads(marker[1])
+    return details[1]
+
+
+def _board_totals_for_body(env, item, body):
+    branch = f"fix/{item}"
+    head = env.repo.git("ls-remote", "origin", f"refs/heads/{branch}").split()[0]
+    env.gh.respond("pr", "list", "--state", "open", stdout=json.dumps([{
+        "number": 7, "headRefName": branch, "headRefOid": head, "state": "OPEN",
+        "title": "Keep the basket", "url": "https://github.com/acme/shop/pull/7",
+        "isDraft": False, "body": body,
+    }]))
+    # Board pull request lists are cached for a minute; each CLI read must see this body.
+    for cache in env.tmp.rglob("prs-cache.json"):
+        cache.unlink()
+    board_row = row(env.repo, item)
+    return {key: board_row[key] for key in ("time_breakdown", "rounds")}
+
+
 def _new_fix(env, slug="usage-fix", changes=None):
     env.gh.respond("pr", "list", stdout="[]")
     fix, where = env.start(slug, f"fix/{slug}", f".factory/fixes/{slug}.json",
@@ -108,7 +140,9 @@ def test_1_pr_how_it_went_shows_build_model_and_effort(env, tmp_path, monkeypatc
     closed = env.close(fix)
     assert closed.returncode == 0, closed.stdout + closed.stderr
 
-    section = _how_it_went(_pr_body(env))
+    published = _pr_body(env)
+    _run_details(published)
+    section = _how_it_went(published)
     elapsed = r"(?:unknown|\d+ (?:seconds?|minutes?|hours?))"
     assert re.search(
         rf"^working: {elapsed}; waiting: {elapsed}; unmeasured time: {elapsed}\n\n"
@@ -160,6 +194,7 @@ def test_2_pr_how_it_went_shows_token_totals_coverage_and_shortened_history(env,
     second_close = env.close(fix)
     assert second_close.returncode == 0, second_close.stdout + second_close.stderr
     ready_body = _pr_body(env)
+    _run_details(ready_body)
     ready_section = _how_it_went(ready_body)
     assert "Build: gpt-6.1-sol at low, gpt-6.1-sol at high" in ready_section
     assert "Build tokens: input 2,400 (cached 2,000), output 600; 2 of 3 runs reported tokens" in ready_section
@@ -173,6 +208,7 @@ def test_2_pr_how_it_went_shows_token_totals_coverage_and_shortened_history(env,
     assert third_close.returncode == 0, third_close.stdout + third_close.stderr
     assert len(env.gh_calls("pr", "edit")) > edits_before
     refreshed_body = _pr_body(env)
+    _run_details(refreshed_body)
     refreshed_section = _how_it_went(refreshed_body)
     assert "Build tokens: input 2,400 (cached 2,000), output 600; 2 of 3 runs reported tokens" in refreshed_section
     assert "Review tokens: input 15,000 (cached 6,000), output 1,200" in refreshed_section
@@ -307,13 +343,30 @@ def test_3_pr_how_it_went_shows_change_size_for_fix_and_task(env):
     assert "Size: S (12 lines in 1 file)" in _how_it_went(_pr_body(env))
 
 
-def test_4_pr_how_it_went_shows_cost_unavailable_and_board_unchanged(env):
+def test_4_pr_how_it_went_shows_cost_unavailable_and_board_unchanged(env, monkeypatch):
     fix, _ = _new_fix(env, "cost-check")
     env.reviews(CLEAN)
     assert env.close(fix).returncode == 0
-    section = _how_it_went(_pr_body(env))
+    published = _pr_body(env)
+    section = _how_it_went(published)
     assert "Cost: unavailable" in section
     assert not re.search(r"\$\d", section)
     item_row = row(env.repo, fix)
     for forbidden in ("cost", "tokens", "input_tokens", "output_tokens", "build_tokens", "size"):
         assert forbidden not in item_row
+    _run_details(published)
+    legacy = published.replace("<details>\n<summary>Forge run details</summary>\n\n", "", 1)
+    legacy = legacy.replace("\n</details>", "", 1)
+    # Use a clone with no local Forge records, so the CLI must read the supplied PR body.
+    original = env.repo.path
+    peer = env.tmp / "board-peer"
+    env.repo.git("clone", "-q", env.repo.git("remote", "get-url", "origin"), str(peer))
+    env.repo.path = peer
+    monkeypatch.setenv("FORGE_NOW", datetime.now(timezone.utc).isoformat())
+    try:
+        old_totals = _board_totals_for_body(env, fix, legacy)
+        new_totals = _board_totals_for_body(env, fix, published)
+    finally:
+        env.repo.path = original
+    assert old_totals["rounds"]
+    assert old_totals == new_totals

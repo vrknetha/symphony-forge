@@ -22,6 +22,7 @@ from typing import Any, Callable, Literal
 
 from forge.close_remote import gh as _gh
 from forge.close_remote import blocked_in_ci, push_ready as _push_ready, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
+from forge.pr_block import bounded_body as _bounded_body
 from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
@@ -382,6 +383,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                     review.commit_paragraph(top, review_ref, "Functional check:")) if part),
                 done_when_proof.for_close(top, item, review_ref, local_tests=local_tests))
     repo.record_event(top, item, "close result")  # a stuck worker counts failures once per close
+    lead = pr_block.opening(top, item, base, head, _title(top, item, state)[2], branch_diff)
     failed = 0
     if not fresh:
         if pending := time_records.pending_merge_wait(top, item, (pr or {}).get("body") or ""):
@@ -390,7 +392,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         command = review.close_test(top, base, head=head) if local_tests else ""
         if pr and local_tests:
             pr = _publish(top, item, state, branch, pr_target, pr,
-                          {"status": "reviewing", "findings": [], "dismissals": []}, evidence)
+                          {"status": "reviewing", "findings": [], "dismissals": []}, evidence,
+                          lead=lead, verification="Local tests: running.")
         start, clock = repo.now(), time.monotonic()
         outcome = "failed"
         selected: dict[str, str] = {}
@@ -469,6 +472,12 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             print(f"Dismissal recorded for finding {number}. {title}", flush=True)
     elif noted or repo.git("diff", "--name-only", "HEAD", "--", repo.state_path(item), cwd=top):
         _save(top, item, state, f"Review of {item}: {result['status']}", *noted)
+    local = ""
+    if local_tests:
+        outcome = ("failed" if failed else "skipped" if not command or tested.startswith(
+            review.DOCS_ONLY.partition("{command}")[0]) else "passed")
+        local = f"Local tests: {outcome}.\n\n"
+    ci = "not run" if local_tests else "waiting"
     if local_tests or not serious:
         checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
         head = repo.git("rev-parse", "HEAD", cwd=top)
@@ -476,7 +485,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             finish("failed")
         elif stacked_waiting:
             finish()
-        pr = _publish(top, item, state, branch, pr_target, pr, result, evidence)
+        pr = _publish(top, item, state, branch, pr_target, pr, result, evidence,
+                      lead=lead, verification=local + f"CI: {ci}.")
         _attach(top, item, branch)
 
     print(f"Review: {review_skip.label(result)}.", flush=True)
@@ -512,14 +522,21 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             f"finding {review.display_number(result, n)} ({f['title'].rstrip('.')})" for n, f in serious))
     # forge-pr-check runs from the base branch, which gets Forge when adoption merges.
     try:
-        if (not local_tests or checks.required(top, default, head) is not None) and not stacked_waiting:
-            checks.wait(top, item, head, [name for name in cfg["checks"]
-                                         if not (adopting and name == "forge-pr-check")],
+        required = checks.required(top, default, head) if local_tests else None
+        if (not local_tests or required is not None) and not stacked_waiting:
+            names = required if required is not None else [
+                name for name in cfg["checks"] if not (adopting and name == "forge-pr-check")]
+            checks.wait(top, item, head, names,
                         branch=branch, progress=getattr(args, "wait_for_progress", False),
                         slot=getattr(args, "check_slot", None))
-    except BaseException:
+            ci = "passed" if names else "no required checks"
+    except BaseException as error:
         finish("failed")
-        _publish(top, item, state, branch, default, pr, result, evidence)
+        ci_failed = isinstance(error, repo.Refused) and error.entry in (
+            checks.REFUSALS["red"], checks.REFUSALS["timeout"])
+        ci = "failed" if ci_failed else "waiting"
+        _publish(top, item, state, branch, default, pr, result, evidence,
+                 lead=lead, verification=local + f"CI: {ci}.")
         raise
     # Publish successful CI with Ready, or once before restarting on a refreshed head.
     if pr and pr.get("isDraft") and not stacked_waiting:  # a blocked review left it a draft
@@ -531,7 +548,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     _merge_default(top, item, branch, default, pr, cfg, publish=False)
     if repo.git("rev-parse", "HEAD", cwd=top) != head:
         finish()
-        _publish(top, item, state, branch, default, pr, result, evidence)
+        _publish(top, item, state, branch, default, pr,
+                 {"status": "reviewing", "findings": [], "dismissals": []}, ("", ""))
         repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None),
                         accepted=choice == "accept", before=getattr(args, "pin_before", None))
         again = argparse.Namespace(**vars(args))
@@ -564,7 +582,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
              **({"skipped": result["skipped"]} if result.get("skipped") else {})}
     if "/" in item and state.get("stacked_on"):
         ready["base"] = base
-    _publish(top, item, state, branch, default, pr, result, evidence, ready=ready)
+    _publish(top, item, state, branch, default, pr, result, evidence, ready=ready,
+             lead=lead, verification=local + f"CI: {ci}.")
     temp = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, suffix=".tmp", delete=False)
     try:
         with temp:
@@ -968,7 +987,8 @@ def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, A
 
 def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: str,
              pr: dict[str, Any] | None, result: dict[str, Any],
-             evidence: tuple[str, str], *, ready: dict[str, Any] | None = None) -> dict[str, Any]:
+             evidence: tuple[str, str], *, ready: dict[str, Any] | None = None,
+             lead: str = "", verification: str = "Checks: waiting.") -> dict[str, Any]:
     """Open the pull request, or refresh its contract and Forge's block. While the review is
     blocked or the local tests failed, the pull request is a draft."""
     check, proof = evidence
@@ -992,15 +1012,18 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
     if rebuilding and rebuilt is None:
         # Keep rendered local observations, but no record that would retire the missing-history retry.
         history = re.sub(r"\n<!-- forge:time-record \{.*?\} -->", "", history, flags=re.S)
-    block = pr_block.render(result, "\n\n".join(part for part in (history, proof, check) if part))
+    title, why, summary = _title(top, item, state)
+    if not lead:
+        lead = pr_block.opening(top, item, f"origin/{default}", repo.resolve_commit(top, "HEAD"), summary)
+    block = pr_block.render(result, lead, verification, f"Why: {why}\nDone when: {summary}",
+                            "\n\n".join(part for part in (history, proof, check) if part))
     draft = pr is None or result["status"] == "blocked" or bool(state.get("tests"))
     # The body goes through a file under .git/forge/: in argv it meets length limits, and a
     # multi-line argument can't pass through a Windows .cmd shim.
     body_file = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
     if pr is None:
-        title, why, summary = _title(top, item, state)
-        notes = f"{state['notes']}\n\n" if state.get("notes") else ""
-        body_file.write_bytes(_bounded_body(f"Why: {why}\nDone when: {summary}\n\n{notes}{block}\n").encode("utf-8"))
+        notes = f"\n\n{state['notes']}" if state.get("notes") else ""
+        body_file.write_bytes(_bounded_body(f"{block}{notes}\n").encode("utf-8"))
         create = ("--base", default, "--head", branch, "--title", title, "--body-file",
                   str(body_file))
         if "/" in item:
@@ -1015,112 +1038,19 @@ def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: 
         return _publish(top, item, state, branch, default,
                         {"number": number, "state": "OPEN",
                          "body": body_file.read_text(encoding="utf-8"), "isDraft": is_draft},
-                        result, evidence, ready=ready)
+                        result, evidence, ready=ready, lead=lead, verification=verification)
     if not any(event.get("item") == item and event.get("event") == "pull request published"
                and event.get("number") == pr["number"] for event in time_records.read(top, "events")):
         repo.record_event(top, item, "pull request published", number=pr["number"])
     if draft and not pr.get("isDraft"):
         _draft(top, "pr", "ready", str(pr["number"]), "--undo", item=item)
     body = pr.get("body") or ""
-    marked = re.compile(re.escape(pr_block.BEGIN) + ".*?" + re.escape(pr_block.END), re.S)
-    new = (marked.sub(lambda _: block, body, count=1) if marked.search(body)
-           else f"{body.rstrip()}\n\n{block}\n")
-    _, _, summary = _title(top, item, state)
-    new = re.sub(r"^Done when:.*$", lambda _: f"Done when: {summary}", new, count=1, flags=re.M)
-    new = _bounded_body(new)
+    new = _bounded_body(pr_block.replace(body, block))
     if new != body:
         body_file.write_bytes(new.encode("utf-8"))
         _gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_file), item=item)
         print("Updated the pull request's review block.")
     return {**pr, "body": new}
-
-
-def _bounded_body(body: str, *, suffix: str = "") -> str:
-    """Keep every GitHub write bounded, cutting duplicated and advisory detail before the contract."""
-    limit = 65536 - len(suffix.encode("utf-8"))  # Reserve the final merge trailer.
-    note = ("Some detail was shortened to fit GitHub's pull request limit. "
-            "Git holds the full contract and proof; missing time evidence remains unknown.")
-    if len(body.encode("utf-8")) <= limit:
-        return body + suffix
-    body = body.replace(note + "\n", "")
-    body = re.sub(r"\n<!-- forge:history .*? -->", "", body)
-    body = re.sub(r"(?m)^([^\n<]+)\n(?:\1\n)+", r"\1\n", body)
-    budget = limit - len((note + "\n\n\n\n").encode("utf-8"))
-
-    def clip(text: str, size: int) -> str:
-        return text.encode("utf-8")[:max(0, size)].decode("utf-8", errors="ignore")
-
-    def cut(match: re.Match[str]) -> str:
-        text = match[0]
-        excess = len(body.encode("utf-8")) - budget
-        if excess <= 0:
-            return text
-        suffix = "\n</details>" if text.startswith("<details>") else ""
-        return clip(text.removesuffix("</details>"), max(256, len(text.encode("utf-8")) - excess - len(suffix))) + suffix
-
-    # These have full source evidence elsewhere, unlike the current contract and blocking status.
-    for pattern in (r"<details>.*?</details>",
-                    r"Proof list:.*?(?=\n(?:## |Functional check:|<!-- forge:)|\Z)",
-                    r"Functional check:.*?(?=\n(?:## |Proof list:|<!-- forge:)|\Z)",
-                    r"## How it went\n.*?(?=\n(?:Proof list:|Functional check:|<!-- forge:)|\Z)"):
-        body = re.sub(pattern, cut, body, flags=re.S)
-
-    # Keep completion metadata valid even when the owner supplied an exceptionally long outcome.
-    def outcome(match: re.Match[str]) -> str:
-        try:
-            data = json.loads(match[1])
-            record = {"key": clip(data["key"], 512), "outcome": clip(data["outcome"], 2048)}
-            return "Forge-story-done: " + json.dumps(record | ({"queued_default": True} if data.get("queued_default") else {}))
-        except (ValueError, KeyError, TypeError):
-            return ""
-
-    if len(body.encode("utf-8")) > budget:
-        body = re.sub(r"^Forge-story-done: (\{.*\})$", outcome, body, flags=re.M)
-    # Shorten long prose before source history; retain small owner notes and the review state.
-    lines = body.splitlines(keepends=True)
-    protected = ("Why:", "Done when:", "Review:", "The review found", "- Finding ")
-    def prose(minimum: int) -> str:
-        excess = sum(len(line.encode("utf-8")) for line in lines) - budget
-        essential = {next((i for i, line in enumerate(lines) if line.startswith(prefix)), -1)
-                     for prefix in protected[:4]}
-        for index in sorted(range(len(lines)), key=lambda i: (
-                lines[i].startswith(protected), -len(lines[i]) if minimum else i)):
-            if excess <= 0:
-                break
-            line = lines[index]
-            if line.rstrip() in (pr_block.BEGIN, pr_block.END) or line.startswith(
-                    ("<!-- forge:time-record ", "Forge-story-done:", "Human touches: ")):
-                continue
-            keep = max(minimum, 64 if index in essential else 0)
-            size = len(line.encode("utf-8"))
-            if size > keep:
-                target = max(keep, size - excess)
-                lines[index] = clip(line, target - 1).rstrip() + "\n" if target else ""
-                excess -= size - len(lines[index].encode("utf-8"))
-        return "".join(lines)
-    body = prose(256)
-
-    marker = re.search(r"<!-- forge:time-record (\{.*?\}) -->", body, re.S)
-    if marker and len(body.encode("utf-8")) > budget:
-        record = time_records.from_body(body)
-        before, after = body[:marker.start()], body[marker.end():]
-        if record:
-            record = {k: record.get(k) for k in (
-                "events", "timings", "summary", "state", "ready", "rebuilt", "start_checked", "clean_reviews", "ended_at")}
-            record["truncated"] = True
-            while True:
-                body = before + "<!-- forge:time-record " + json.dumps(record, separators=(",", ":")) + " -->" + after
-                if len(body.encode("utf-8")) <= budget:
-                    break
-                rows = next((record[name] for name in ("events", "timings", "clean_reviews") if record.get(name)), None)
-                if rows is None:
-                    break
-                del rows[:max(1, len(rows) // 4)]
-        else:
-            body = before + after
-    lines = body.splitlines(keepends=True)
-    body = prose(0)
-    return body.rstrip() + "\n\n" + note + "\n" + suffix
 
 
 def _title(top: Path, item: str, state: dict[str, Any]) -> tuple[str, str, str]:
