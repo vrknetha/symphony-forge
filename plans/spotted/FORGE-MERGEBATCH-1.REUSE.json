@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/merge.py\tNew branch-rules check breaks existing batch reuse test in tests/test_train_land_all.py\tFORGE-MERGEBATCH-1/REUSE",
+      "kind": "bug",
+      "path": "src/forge/merge.py",
+      "line": 153,
+      "text": "New branch-rules check breaks existing batch reuse test in tests/test_train_land_all.py",
+      "from": "blocking",
+      "item": "FORGE-MERGEBATCH-1/REUSE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

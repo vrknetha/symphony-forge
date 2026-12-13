@@ -8,8 +8,49 @@
     "start": "a943a1f417342ff6c868b3074d8ee92c0fe84b2d"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_reuse_checks() in src/forge/merge.py",
+      "file": "src/forge/merge.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 153,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "New branch-rules check breaks existing batch reuse test in tests/test_train_land_all.py",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3331f4aa5bd0cbb212bd625c8e3c9ef85082a155f3542ee46c76330119ec148b",
+    "changed": "1d6fb76362070336ea411d793eaeb83ea2625d5d35eef9ced09aac2bb26de4d7",
+    "commit": "128e7389a455cd07d8377b1800143661bd8380da",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running the existing test suite (`tests/test_train_land_all.py::test_1_two_ready_batch_members_merge_on_their_own_passing_checks`) after `_reuse_checks` starts querying branch rulesets.\n\n`_reuse_checks` now calls `gh api repos/{owner}/{repo}/rules/branches/{branch}` and returns `False` unless the JSON response is a list (`src/forge/merge.py:153-160`). In `tests/test_train_land_all.py:72-88`, `test_1_two_ready_batch_members_merge_on_their_own_passing_checks` verifies that the second ready fix (`bb`) reuses its passing head after `aa` advances `main`. That test uses the `train`/`client` fixture (`tests/test_queue_land_all.py:226-253`), which sets up `_fresh_client` (`tests/test_setup.py:244`: `gh.respond(\"api\", stdout=\"{}\")`) and installs `GH` + `GH_STUB` without a handler for `rules/branches/main` (`tests/test_queue_land_all.py:26-203`, `tests/conftest.py:277-286`). When `bb` calls `gh api repos/{owner}/{repo}/rules/branches/main`, `GH_STUB` falls back to the catch-all `[\"api\"]` rule and returns `\"{}\"`, so `not isinstance(rules, list)` evaluates to `True`, forcing `bb` to merge `origin/main` and push a new head. Both assertions in `tests/test_train_land_all.py:83,86` (`_merge_heads(env)` matching `heads[\"bb\"]` and `tested == set(heads.values())`) then fail.\n\nUpdating `tests/test_train_land_all.py::test_1_two_ready_batch_members_merge_on_their_own_passing_checks` (allowed outside Scope as an existing test broken by the change) to respond `[]` for `repos/{owner}/{repo}/rules/branches/main` fixes the regression without changing shared fixtures.",
+        "file": "src/forge/merge.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 153,
+        "priority": "P1",
+        "title": "New branch-rules check breaks existing batch reuse test in tests/test_train_land_all.py",
+        "work": 1
+      }
+    ],
+    "id": "5b669e49-ca7f-428f-94f2-04e088c9b8c9",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-13T08:52:09.646495+00:00",
@@ -19,6 +60,10 @@
       "at": "2026-12-13T08:52:54.049771+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T09:10:50.357488+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
