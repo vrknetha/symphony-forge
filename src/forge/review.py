@@ -430,7 +430,7 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
 
 
 def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
-                 base: str, previous: dict[str, Any], tested: str, prototype: bool = False,
+                 base: str, previous: dict[str, Any], tested: str, engine: str, prototype: bool = False,
                  screenshots: tuple[Path, ...] = ()) -> str:
     """The plain review instructions for this task or fix, from templates/review.md."""
     from forge import antigravity, story, worker  # story imports review indirectly
@@ -504,7 +504,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
         chosen.append("app-rules")
     chosen += ["review-footer", "design-context"]
     values["design_context"], owned_design = (antigravity.review_design_context(
-        top, cfg, values.get("changes", ""), user_facing) if cfg.get("reviews") == "antigravity"
+        top, cfg, values.get("changes", ""), user_facing) if engine == "antigravity"
         else worker.design_context(top, doc_text, user_facing, review_base=previous.get("commit") or base))
     if owned_design:
         values["design_folder"] = owned_design
@@ -889,7 +889,7 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
             committed = int(repo.git("log", "-1", "--format=%ct", head, cwd=top))
             screenshots = tuple(path for path in sorted(folder.glob("*.png"))
                                 if not path.is_symlink() and path.is_file() and path.stat().st_mtime > committed)
-    prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, prototype, screenshots)
+    prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, engine, prototype, screenshots)
     block = (Path(__file__).parent / "templates" / "review.md").read_text(encoding="utf-8")
     if rules := story.agents_section(top, "Review rules"):
         own = block.split("<!-- review-rules -->\n", 1)[1].split("\n<!-- ", 1)[0]
