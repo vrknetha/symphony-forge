@@ -38,8 +38,8 @@ def _event(repo, log, index, prompt, *steps):
             "invocationNum": int(bool(steps)), "initialNumSteps": index + len(rows)}
 
 
-def _question(plan=DOC):
-    question = {"question": "Approve this plan?", "is_multi_select": False, "options": OPTIONS}
+def _question(plan=DOC, **settings):
+    question = {"question": "Approve this plan?", "options": OPTIONS, **settings}
     if not plan:
         question.update(question="Which colour?", options=["Blue", "Red"])
     return {"type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE", "content": plan,
@@ -86,7 +86,7 @@ def test_1_pre_invocation_requires_the_current_recorded_action(repo, monkeypatch
     log.write_text(previous + log.read_text("utf-8"), encoding="utf-8")
     _silent(repo, {**event, "lastUserInput": line})
     _silent(repo, {**_event(repo, log, 11, line, _question()), "invocationNum": 0})
-    call = _question()
+    call = _question(is_multi_select=False)
     for index, (planner, answer) in enumerate((
         ({**call, "tool_calls": call["tool_calls"] * 2}, _answer("Approve plan")),
         (call, dict(_answer("Approve plan"), tool_call_id="unrelated")),
@@ -108,7 +108,8 @@ def test_1_pre_invocation_requires_the_current_recorded_action(repo, monkeypatch
 def test_2_tap_matches_the_shown_plan_and_counts_each_answer_once(repo, monkeypatch, tmp_path):
     story, _, log = _chat(repo, monkeypatch, tmp_path)
     state = story / ".factory/stories/SHOP/story.json"
-    stale = _question(DOC.replace("People lose", "Shoppers lose"))  # Same approval hash, changed Why.
+    # Same approval hash, changed Why.
+    stale = _question(DOC.replace("People lose", "Shoppers lose"), is_multi_select=False)
     refused = _message(repo, _event(repo, log, 0, "review", stale, _answer("Approve plan")))
     assert "matches no story doc waiting" in refused and "Next: forge next" in refused
     for index, choice, cwd in ((3, "", story), (6, "User Skipped", story),
@@ -119,19 +120,36 @@ def test_2_tap_matches_the_shown_plan_and_counts_each_answer_once(repo, monkeypa
         _silent(repo, event)
     assert json.loads(state.read_text("utf-8"))["human_touches"] == 1
     shown = dict(_question(), tool_calls=[])
-    declined = _event(repo, log, 15, "review", shown, dict(_question(), content=""),
-                      _answer("Request changes"))
+    for index, (call, choice) in enumerate((
+        (_question(), "User Skipped"), (_question(), " "),
+        (_question(is_multi_select=True), "Approve plan"),
+        (_question(is_multi_select=0), "Approve plan"),
+    )):
+        _silent(repo, _event(repo, log, 15 + index * 3, "review", call, _answer(choice)))
+    # Two plans without an intervening answer cannot identify one reviewed plan.
+    _silent(repo, _event(repo, log, 27, "review", shown, _question(), _answer("Approve plan")))
+    assert json.loads(state.read_text("utf-8"))["human_touches"] == 1
+    questions = [shown, dict(_question(), content=""), _answer("Request changes")]
+    declined = _event(repo, log, 31, "review", *questions)
     _silent(repo, declined)
     _silent(repo, declined)
     assert json.loads(state.read_text("utf-8"))["human_touches"] == 2
-    assert "matches no story doc waiting" in repo.forge("next").stdout
-    event = _event(repo, log, 19, "review", _question(), _answer("Approve plan"))
-    assert "Recorded the approval of Shoppers can save a basket." in _message(repo, event)
-    _silent(repo, {**event, "invocationNum": 2, "cwd": story.as_posix()})
+    # The host records free text from Other as the answer. It never grants approval.
+    questions.extend([_question(is_multi_select=False), _answer("Please clarify the timing")])
+    feedback = _event(repo, log, 31, "review", *questions)
+    feedback["invocationNum"] = 2
+    _silent(repo, feedback)
+    _silent(repo, feedback)
     assert json.loads(state.read_text("utf-8"))["human_touches"] == 3
+    assert "matches no story doc waiting" in repo.forge("next").stdout
+    event = _event(repo, log, 31, "review", *questions, _question(), _answer("Approve plan"))
+    event["invocationNum"] = 3
+    assert "Recorded the approval of Shoppers can save a basket." in _message(repo, event)
+    _silent(repo, {**event, "invocationNum": 4, "cwd": story.as_posix()})
+    assert json.loads(state.read_text("utf-8"))["human_touches"] == 4
     result = repo.forge("next").stdout
     assert "Next: forge task start SHOP/SAVE" in result
-    assert "a story usually needs a person 3 times" in result
+    assert "a story usually needs a person 4 times" in result
 
 
 def test_3_typed_approval_reports_only_the_recorded_outcome(repo, monkeypatch, tmp_path):
@@ -141,7 +159,7 @@ def test_3_typed_approval_reports_only_the_recorded_outcome(repo, monkeypatch, t
     for index, prompt, expected in (
         (0, wrong, "matches no story doc waiting"),
         (1, line.replace("SHOP", "OTHER"), "matches no story doc waiting"),
-        (2, line[:-1], "The approval line must read"),
+        (2, line[:-1].lower(), "The approval line must read"),
     ):
         event = _event(repo, log, index, prompt)
         message = _message(repo, event)
@@ -163,7 +181,9 @@ def test_3_typed_approval_reports_only_the_recorded_outcome(repo, monkeypatch, t
     config.write_text(original, encoding="utf-8")
     _silent(repo, event)
     assert "sign-off isn't recorded" in reason.read_text("utf-8")
-    event = _event(repo, log, 5, line)
+    pasted = f"  ApPrOvE shop\t{line[-6:].upper()} \n"
+    event = _event(repo, log, 5, pasted)
+    _silent(repo, {**event, "lastUserInput": line})
     assert "Recorded the approval of Shoppers can save a basket." in _message(repo, event)
     _silent(repo, event)
     assert not reason.exists()

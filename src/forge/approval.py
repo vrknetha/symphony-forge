@@ -245,29 +245,37 @@ def last_refusal(top: Path) -> Path:
     return repo.forge_dir(top) / "approval-refused.txt"
 
 
-def _typed(payload: dict[str, Any]) -> int:
-    if os.environ.get("FORGE_WORKER") == "1":
-        return 0
-    prompt = _text(payload.get("prompt"))
+def _typed_line(value: object, cwd: object) -> tuple[Path, str, str | None] | None:
+    """Ignore prose. Keep a missing or malformed code so the host can explain the refusal."""
+    prompt = _text(value)
     prefix = rf"approve[ \t]+({story.KEY.pattern})"
     start = re.match(prefix + r"(?=\s|$)", prompt, re.I | re.ASCII)
     if not start:
-        return 0
+        return None
     line = re.fullmatch(prefix + r"[ \t]+([0-9a-f]{6})", prompt, re.I | re.ASCII)
     typed_key = start[1]
     key = typed_key.upper()
-    cwd = payload.get("cwd")
     top = repo.root(cwd if isinstance(cwd, str) and Path(cwd).is_dir() else None)
     # A bare lowercase word can be prose ("approve the plan") or a real short story key.
     if not line and typed_key.isalpha() and typed_key.islower() and not any(
             key in story.stories_here(checkout) for checkout in _checkouts(top)):
+        return None
+    return top, key, line[2].lower() if line else None
+
+
+def _typed(payload: dict[str, Any]) -> int:
+    if os.environ.get("FORGE_WORKER") == "1":
         return 0
+    line = _typed_line(payload.get("prompt"), payload.get("cwd"))
+    if not line:
+        return 0
+    top, key, code = line
     try:
         if "agent_id" in payload:
             repo.refuse(REFUSALS["not_owner"])
-        if not line:
+        if not code:
             repo.refuse(REFUSALS["bad_line"])
-        _record_approval(top, payload, "codex", line[2].lower(), "turn_id", key)
+        _record_approval(top, payload, "codex", code, "turn_id", key)
     except repo.Refused as refusal:
         reason = str(refusal).partition("\nNext: ")[0]
         last_refusal(top).write_text(reason, encoding="utf-8")
@@ -298,16 +306,17 @@ def _antigravity(payload: dict[str, Any]) -> int:
     cwd = payload.get("cwd")
     if not action or not isinstance(cwd, str) or not Path(cwd).is_dir():
         return 0
+    typed_key = code = None
     try:
-        top = repo.root(cwd)
+        if action.plan or action.ordinary:
+            top = repo.root(cwd)
+        else:
+            line = _typed_line(action.prompt, cwd)
+            if not line:
+                return 0
+            top, typed_key, code = line
     except repo.Refused:
         return 0
-    line = None
-    if not action.plan and not action.ordinary:
-        prefix = rf"approve[ \t]+({story.KEY.pattern})"
-        if not re.match(prefix + r"(?=\s|$)", action.prompt):
-            return 0
-        line = re.fullmatch(prefix + r"[ \t]+([0-9a-f]{6})", action.prompt)
     runtime = "antigravity"
     marker = _marker(runtime, action.session, action.event)
     used = repo.forge_dir(top) / "approvals" / marker
@@ -329,8 +338,8 @@ def _antigravity(payload: dict[str, Any]) -> int:
                 if not digest:
                     return 0
                 match = _match(top, digest, None)
-            elif line:
-                match = _match(top, line[2], line[1])
+            elif code:
+                match = _match(top, code, typed_key)
             else:
                 repo.refuse(REFUSALS["bad_line"])
             key, path, digest, state = match

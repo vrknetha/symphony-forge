@@ -69,12 +69,11 @@ def read(payload: dict[str, Any], choices: list[str]) -> Action | None:
     return Action(session, str(previous), prompt=prompt) if len(turn) == 1 else None
 
 
-def _question(turn: list[dict[str, Any]], session: str, choices: list[str]) -> Action | None:
+def _exchange(
+    planner: dict[str, Any], result: dict[str, Any],
+) -> tuple[str, list[dict[str, Any]], list[str]] | None:
     # PostToolUse runs before the answer reaches disk. The next PreInvocation sees both
     # steps, but 1.5.30 omits tool IDs, so only a single call at this index is identifiable.
-    if len(turn) < 3:
-        return None
-    planner, result = turn[-2:]
     calls = planner.get("tool_calls")
     content = result.get("content")
     if (planner.get("type") != "PLANNER_RESPONSE" or result.get("type") != "GENERIC"
@@ -107,25 +106,49 @@ def _question(turn: list[dict[str, Any]], session: str, choices: list[str]) -> A
         if not line.startswith(label):
             return None
         answers.append(line[len(label):].strip())
+    return event, questions, answers
+
+
+def _question(turn: list[dict[str, Any]], session: str, choices: list[str]) -> Action | None:
+    if len(turn) < 3:
+        return None
+    planner, result = turn[-2:]
+    exchange = _exchange(planner, result)
+    if not exchange:
+        return None
+    event, questions, answers = exchange
+    answered = tuple(i for i, answer in enumerate(answers) if answer and answer != "User Skipped")
+    if not answered:
+        return None
     question = questions[0]
     if not any(q.get("question") == "Approve this plan?" for q in questions):
-        answered = tuple(i for i, answer in enumerate(answers) if answer and answer != "User Skipped")
-        return Action(session, event, ordinary=answered) if answered else None
+        return Action(session, event, ordinary=answered)
+    multi = question.get("is_multi_select")
     if (len(questions) != 1 or question.get("options") != choices
-            or question.get("is_multi_select") is not False or answers[0] not in choices):
+            or (multi is not None and multi is not False)):
         return None
+    shown_index = len(turn) - 2
     shown = planner.get("content")
     if not shown and len(turn) > 3:
         prior = turn[-3]
         if (prior.get("type") == "PLANNER_RESPONSE" and prior.get("source") == "MODEL"
                 and prior.get("status") == "DONE" and not prior.get("tool_calls")
                 and prior["step_index"] + 1 == planner["step_index"]):
+            shown_index -= 1
             shown = prior.get("content")
     if not isinstance(shown, str) or not shown.startswith("# "):
         return None
-    headings = [line for row in turn if row.get("type") == "PLANNER_RESPONSE"
-                for line in str(row.get("content", "")).splitlines() if line.startswith("## ")]
+    headings = shown.splitlines()
     if (len(re.findall(r"^# ", shown, re.M)) != 1
             or headings.count("## What changes for you") != 1 or headings.count("## Done when") != 1):
         return None
+    # An answered question ends its presentation even when the same user turn continues.
+    for i in range(shown_index - 1, 0, -1):
+        row = turn[i]
+        if _exchange(turn[i - 1], row):
+            break
+        if row.get("type") == "PLANNER_RESPONSE" and any(
+                line in ("## What changes for you", "## Done when")
+                for line in str(row.get("content", "")).splitlines()):
+            return None
     return Action(session, event, plan=shown, choice=answers[0])
