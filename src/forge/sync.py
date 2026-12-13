@@ -90,12 +90,17 @@ CODEX_SESSION_END_TIMEOUT = 3
 EXECUTABLE = {f"{host}/skills/impeccable/scripts/impeccable" for host in (".claude", ".codex")}
 
 
-def command(hook: str) -> str:
+def command(hook: str, *, antigravity: bool = False) -> str:
     """A host hook command that fails closed (decision 0038, ported), with forge from the launcher.
 
     If forge can't launch, the inner guard turns that into exit 2; if sh itself can't, the outer
     one does. Exit 2 is the code both hosts treat as blocking.
     """
+    if antigravity:
+        # Git runs shell aliases at the worktree root. Both cmd.exe and sh keep the
+        # double-quoted argument intact, even when the worktree path has spaces.
+        return (f'git -c "alias.forge-hook=!. ./{LAUNCHER} && forge hook {hook} || exit 2" '
+                'forge-hook || exit 2')
     return (f"sh -c '. \"$(git -C \"${{CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel)/{LAUNCHER}\" && forge hook {hook} || exit 2'"
             " || exit 2")
 

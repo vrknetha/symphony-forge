@@ -16,6 +16,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 REFUSALS = {
+    "antigravity": ("Agents cannot start Antigravity because it can submit an approval.",
+                    "ask the owner to open Antigravity in their own terminal"),
     "payload": ("The hook input is not a JSON object, so Forge cannot check the command.",
                 "forge doctor"),
     "destructive": ('Forge blocks "{found}" because it can destroy work that cannot be recovered.',
@@ -97,6 +99,9 @@ def _violation(command: str) -> tuple[str, str] | None:
     for words in _commands(command):
         for i, word in enumerate(words):  # a program may follow sudo, env, xargs or find -exec
             rule = _rule(word.rsplit("/", 1)[-1], words[i + 1:], alone and i == 0)
+            if rule == "antigravity" and i and words[0] in {
+                    "echo", "printf", "rg", "grep", "which", "forge", "forge.exe"}:
+                continue  # A search term, printed name or Forge agent selection.
             if rule:
                 return rule, " ".join(words)
     return None
@@ -105,6 +110,8 @@ def _violation(command: str) -> tuple[str, str] | None:
 def _commands(text: str, depth: int = 0) -> Iterator[list[str]]:
     """Each simple command's words, including those run by sh -c, eval, $(...) and backticks."""
     text = text.replace("\n", ";").replace("`", "$(")
+    # POSIX shlex otherwise consumes the last separator in an unquoted Windows path.
+    text = re.sub(r"\\(?=(?:agy|antigravity)\b)", "/", text, flags=re.I)
     try:
         lexer = shlex.shlex(text, posix=True, punctuation_chars=True)
         lexer.whitespace_split = True
@@ -134,6 +141,8 @@ def _run_by(command: list[str], depth: int) -> Iterator[list[str]]:
 
 def _rule(program: str, args: list[str], alone: bool = False) -> str | None:
     """The rule a program and its arguments break, if any. `alone`: this is the whole command."""
+    if re.fullmatch(r"(agy|antigravity)(\.(exe|cmd|bat))?", program.rsplit("\\", 1)[-1], re.I):
+        return "antigravity"
     short = _short(args)
     if program == "rm" and ({"r", "R"} & short or "--recursive" in args) and (
             "f" in short or "--force" in args) and not (alone and _in_temp(args)):
