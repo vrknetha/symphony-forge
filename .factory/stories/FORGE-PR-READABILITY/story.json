@@ -1,4 +1,11 @@
 {
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26eab-cfcb-7e01-86f2-d7672edc0214",
+    "head": null,
+    "start": "fdbe9bb3fb3369f3b25345a0a58d408ac37fbb09"
+  },
   "doc": "plans/FORGE-PR-READABILITY.md",
   "human_touches": 0,
   "status": "planning",
