@@ -1,0 +1,12 @@
+{
+  "branch": "task/FORGE-SETUPAPPROVAL-1-ADOPT",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T15:05:31.240819+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
