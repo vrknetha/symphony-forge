@@ -172,7 +172,14 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
                prog=f"forge {args.words}")
     args.args = extra
+    if args.words == "next" and (args.move or args.before or args.after):
+        if (len(args.move or []) != 1 or len(args.before or []) + len(args.after or []) != 1
+                or args.wait or args.offline or args.queue or args.watch):
+            refuse(REFUSALS["usage"], prog="forge next",
+                   problem="Use --move ITEM with either --before OTHER or --after OTHER and no other options")
+        args.queue = True
     if (top and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
+            and not (args.words == "next" and args.move)
             and Path(top, "forge.toml").is_file()):
         from forge import event_log
 

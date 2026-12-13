@@ -20,7 +20,7 @@ import pytest
 import conftest
 from aws_fakes import aws_calls, aws_client, clear_aws_calls, cross_budget, install_fake_aws
 from test_approval import _digest
-from test_close import PIN, body, env, finding, report, run  # noqa: F401 (env is a fixture)
+from test_close import PIN, body, env, finding, pr_section, report, run  # noqa: F401  # env is a pytest fixture
 from test_host_access import without_host_access
 from test_setup import _executable, _hook_commands, _version
 from test_story import DOC, READER, claude_plan, codex_question, ready, setup, worktree
@@ -514,10 +514,15 @@ def test_8_plain_english(env, monkeypatch):
     for item, _ in (env.start_task(), env.start_fix()):
         assert env.close(item).returncode == 0
     creates = env.gh_calls("pr", "create")
-    shown = [text for call in creates for text in (call[call.index("--title") + 1],
-                                                   body(call).splitlines()[0])]
-    assert shown == ["Shoppers can save a basket: Save a basket", "Why: Shoppers lose their basket when they leave.",
-                     "Readme greets new readers", "Why: Readme greets new readers"]
+    # Summary now opens the pull request. Why still explains the problem below Verification.
+    shown = []
+    for call in creates:
+        published = body(call)
+        shown.extend([call[call.index("--title") + 1], pr_section(published, "Summary").strip(),
+                      next(line for line in published.splitlines() if line.startswith("Why: "))])
+    assert shown == ["Shoppers can save a basket: Save a basket", "Shoppers can save their basket with one click.",
+                     "Why: Shoppers lose their basket when they leave.",
+                     "Readme greets new readers", "The readme opens with a greeting.", "Why: Readme greets new readers"]
     assert not [(text, _not_plain(text)) for text in shown if _not_plain(text)]
 
     # A story waiting for approval: the question is exactly "Approve this plan?".

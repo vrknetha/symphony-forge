@@ -18,7 +18,8 @@ CATEGORIES = ("building", "own_tests", "reviewing", "fixing_findings", "waiting_
 LABELS = ("building", "own tests", "reviewing", "fixing findings", "waiting for CI",
           "waiting in line", "waiting for the owner", "unmeasured time")
 HISTORY_SECTION = re.compile(
-    r"## How it went\n.*?(?=\n(?:## |Proof list:|Functional check:|<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
+    r"## How it went\r?\n(?P<content>.*?)(?=\r?\n(?:## |Proof list:|Before coding:|Functional check:|</details>|"
+    r"<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
 RESUMED = "<!-- forge:history-resumed -->"
 
 
@@ -663,7 +664,7 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     previous = HISTORY_SECTION.search(managed[0]) if managed else None
     retained = data.get("legacy_text") or ""
     if previous and not from_body(published):
-        text = previous[0].removeprefix("## How it went\n").strip()
+        text = previous["content"].strip()
         marker = re.search(r"\n<!-- forge:history (\{.*\}) -->\s*$", text)
         complete = False
         if marker:
@@ -1122,11 +1123,8 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
 
 def refresh_record(top: Path, key: str, state: dict[str, Any], body: str, *, ended_at: str | None = None) -> str:
     history = how_it_went(top, key, state, body, preserve_ready=True, ended_at=ended_at)
-    def replace(block: re.Match[str]) -> str:
-        text, count = HISTORY_SECTION.subn(
-            lambda old: history + old[0][len(old[0].rstrip("\n")):], block[0], count=1)
-        return text if count else text.replace("<!-- forge:end -->", history + "\n<!-- forge:end -->", 1)
-    return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", replace, body, count=1, flags=re.S)
+    from forge import pr_block
+    return pr_block.replace_history(body, history)
 
 
 def _claim(intervals: list[dict[str, Any]], fold: dict[str, Any]) -> list[dict[str, Any]]:

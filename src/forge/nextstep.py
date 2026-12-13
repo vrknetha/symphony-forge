@@ -30,8 +30,12 @@ COMMANDS = [
         "words": "next", "run": "next_step", "changes_state": False,
         "help": "Say where things stand and give the exact next command",
         "args": [(("--wait",), {"action": "store_true", "help": "Wait for new stops, merges, and failures"}), (("--offline",), {"action": "store_true", "help": "Show local runner status and saved owner stops"}),
+                 (("--move",), {"action": "append", "metavar": "ITEM", "help": "Move an item in the work queue"}),
+                 (("--before",), {"action": "append", "metavar": "OTHER", "help": "Put the item before this key"}),
+                 (("--after",), {"action": "append", "metavar": "OTHER", "help": "Put the item after this key"}),
                  (("--queue",), {"action": "store_true", "help": "Show all items in the work queue"}), (("--watch",), {"action": "store_true", "help": "Show live runner progress in a terminal"})], "position": 50,
-        "listing": "| `forge next [--queue \\| --wait \\| --offline \\| --watch]` | Shows current GitHub status and a queue preview, the full work queue, new stops, merges and failures as they happen, saved local status, or live runner progress in a terminal |",
+        "listing": "| `forge next [--queue \\| --wait \\| --offline \\| --watch]` | Shows current GitHub status and a queue preview, the full work queue, new stops, merges and failures as they happen, saved local status, or live runner progress in a terminal |\n"
+                   "| `forge next --move ITEM --before OTHER` or `forge next --move ITEM --after OTHER` | Changes the order in this clone. Holds, dependencies and checks still apply. |",
     },
     {
         "words": "hook context", "run": "context_hook", "changes_state": False,
@@ -172,8 +176,7 @@ def next_step(args: Any) -> int:
         pending = {"failed": pool.submit(board_facts.failed_schedules, top, refresh_outdated=not args.queue),
                    "checks": checks_read, "github": github_read}
         activity = pool.submit(board._event_history, top)
-        warning_read = pool.submit(migration_warnings.warnings, top)
-        warnings = warning_read.result()
+        warnings = [] if args.move else migration_warnings.warnings(top)
         history = board._machine_history(top, queue=True)
         activity.result()
         facts = {name: future.result() for name, future in pending.items()}
@@ -185,8 +188,9 @@ def next_step(args: Any) -> int:
     if github:
         github["open"] = [pr for pr in opened if pr.get("isCrossRepository") is not True]
     facts["queue"] = workqueue.rows(top, history, facts["github"], facts["checks"],
-                                   any(run["full_run"] and not run.get("outdated") for run in facts["failed"]))
-    facts["queue"] = recovery.queue_rows(facts["queue"], facts["recovery"])
+                                   any(run["full_run"] and not run.get("outdated") for run in facts["failed"]), facts["recovery"])
+    if args.move:
+        return workqueue.move(top, facts["queue"], args.move[0], (args.before or args.after)[0], bool(args.after))
     if args.queue:
         print("\n".join(workqueue.lines(facts["queue"])))
         return 0

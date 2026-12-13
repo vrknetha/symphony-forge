@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, board, close, codex, doctor, event_log, land, land_outcome, machine, merge, nextstep, repo, runner_log, stops, story, task
-from forge import ideas, plan_scope
+from forge import ideas, plan_scope, workqueue
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "CI")
 CURRENT_DAYS = 7
@@ -91,6 +91,19 @@ def _current(cutoff: datetime, *records: dict[str, Any], approval_at: Any = None
     dates = [approval_at, *(step.get("at") for record in records
                             for step in record.get("steps", []) if isinstance(step, dict))]
     return any(at is not None and at >= cutoff for at in map(_parse_time, dates))
+
+
+def cutoff_time() -> datetime:
+    """The start of the runner's current-work window."""
+    return (_parse_time(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=CURRENT_DAYS)
+
+
+def current_story(cutoff: datetime, record: dict[str, Any], parts: Any) -> bool:
+    """Whether approval or restored/part activity puts a story in the runner window."""
+    restored = {"steps": [step for step in record.get("steps", [])
+                          if isinstance(step, dict) and step.get("step") == "restore"]}
+    approval = record.get("approval") or {}
+    return _current(cutoff, restored, *parts, approval_at=approval.get("at"))
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -245,9 +258,7 @@ def _current_parts(top: Path, cutoff: datetime) -> tuple[set[str], dict[str, dic
                 parts[tid] = repo.read_state(item, trees[branch]) or {}
             else:
                 parts[tid] = nextstep.remote_state(top, item, branch)
-        restored = {"steps": [step for step in record.get("steps", [])
-                              if isinstance(step, dict) and step.get("step") == "restore"]}
-        if _current(cutoff, restored, *parts.values(), approval_at=approval.get("at")):
+        if current_story(cutoff, record, parts.values()):
             current.add(key)
             pending.update((f"{key}/{tid}", rows[tid]) for tid, state in parts.items() if not state)
     return current, pending
@@ -745,7 +756,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         if pass_needed:
             if not running and _source_mtime() != source_mtime:
                 return _RESTART
-            cutoff = (_parse_time(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=CURRENT_DAYS)
+            cutoff = cutoff_time()
             live_entries = machine.entries()
             for top in remembered:
                 if top not in pass_needed:
@@ -851,27 +862,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     schedule_repo_retry(top, now, "Forge could not check which parts can start.")
                     continue
                 start_retry = False
-                for part in to_start:
-                    disk_key = (top, part)
-                    done = subprocess.run(
-                        _child_cmd(["task", "start", part]), cwd=top,
-                        env=_runner_env({"FORGE_RUNNER": "1"}),
-                        stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                        encoding="utf-8", errors="replace")
-                    combined = f"{done.stdout}{done.stderr}"
-                    if combined:
-                        _log_append(top, f"[task start {part}] {combined}")
-                    if done.returncode == 0:
-                        worked_repos.add(top)
-                    elif _DISK_FULL in combined:
-                        raise OSError(errno.ENOSPC, _DISK_FULL)
-                    elif _transient(combined):
-                        start_retry = True
-                    elif part in _part_work(top, {part: unstarted[part]}, local_names, unavailable)[0]:
-                        quiet.add((top, part))
                 quiet.update((top, part) for part in ready - set(to_start))
-                if to_start:
-                    local_items = _local_started(top)
                 if elsewhere:
                     pending_repos.add(top)
                 live = {run.get("item") for run in live_entries if run.get("repo_root") == top.as_posix()}
@@ -882,13 +873,14 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                  or stops.recovery(top, item).get("kind") == "routine"
                                  or (item.split("/", 1)[0] in current if "/" in item else _current(cutoff, state))]
                 active_keys = {(top, item) for item, *_ in current_items} | {(top, key) for key in plans}
+                active_keys.update((top, item) for item in to_start)
                 for key in [k for k in set(retries) | set(attempts) | set(resource_waits)
                             if k[0] == top and k not in active_keys]:
                     clear_item_retry(key)
                 for key in [k for k in polling if k[0] == top and k not in active_keys]:
                     update_poll(key, None)
                 try:
-                    merge_ready = land.ready_items(top, "") if len(local_items) > 1 else set()
+                    merge_ready = land.ready_items(top, "") if len(local_items) + len(to_start) > 1 else set()
                 except subprocess.CalledProcessError as exc:
                     if exc.cmd[:2] != ["git", "fetch"]:
                         raise
@@ -898,14 +890,6 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     _log_append(top, f"[runner] git fetch failed: {detail}\n")
                     schedule_repo_retry(top, now, "Forge could not fetch changes from the remote repository.")
                     continue
-                if start_retry:
-                    schedule_repo_retry(top, now, "Forge could not start a waiting part.")
-                else:
-                    repo_retries.pop(top, None)
-                    repo_attempts.pop(top, None)
-                    # A pass that skipped the fetch tells us nothing about recovery.
-                    if needs_fetch or len(local_items) > 1:
-                        stops.clear_failure(top, "repo_retry")
                 # The land queue owns close work while it holds the repo lock.
                 merge_ready = {item for item, _, tree, _ in current_items
                                if item in merge_ready and (top, item) not in quiet
@@ -914,9 +898,36 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                and ((top, item) in running or _lock_free(top, "all"))}
                 # A catch-up merge can advance the branch before it updates the ready receipt.
                 merge_ready.update(item for root, item in running_ready if root == top)
-                for item, branch, tree, state in current_items:
+                local = {item: (branch, tree, state) for item, branch, tree, state in current_items}
+                for item in workqueue.ordered_ids(top, [*local, *to_start]):
                     key = (top, item)
                     disk_key = key
+                    if item in local:
+                        branch, tree, state = local[item]
+                    else:
+                        done = subprocess.run(
+                            _child_cmd(["task", "start", item]), cwd=top,
+                            env=_runner_env({"FORGE_RUNNER": "1"}),
+                            stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+                        combined = f"{done.stdout}{done.stderr}"
+                        if combined:
+                            _log_append(top, f"[task start {item}] {combined}")
+                        if done.returncode == 0:
+                            worked_repos.add(top)
+                        elif _DISK_FULL in combined:
+                            raise OSError(errno.ENOSPC, _DISK_FULL)
+                        elif _transient(combined):
+                            start_retry = True
+                            continue
+                        else:
+                            if item in _part_work(top, {item: unstarted[item]}, local_names, unavailable)[0]:
+                                quiet.add(key)
+                            continue
+                        branch = "task/" + item.replace("/", "-")
+                        tree = story.worktrees(top).get(branch)
+                        if not tree or not (state := repo.read_state(item, tree)):
+                            continue
                     was_merged = task._merged(f"origin/{default}", item, top)
                     if key in running or key in quiet or key in polling:
                         continue
@@ -974,6 +985,14 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         continue
                     proc, out_path = _spawn(top, item, mode="plan", tree=tree)
                     running[key] = (proc, out_path, f"story/{item}")
+                if start_retry:
+                    schedule_repo_retry(top, now, "Forge could not start a waiting part.")
+                else:
+                    repo_retries.pop(top, None)
+                    repo_attempts.pop(top, None)
+                    # A pass that skipped the fetch tells us nothing about recovery.
+                    if needs_fetch or len(local_items) + len(to_start) > 1:
+                        stops.clear_failure(top, "repo_retry")
 
         disk_key = None
         if merge_happened:

@@ -424,7 +424,7 @@ Simplest option: <the first rung of the ladder that works, and why; for each che
 Existing code reused: <the existing code you will use, or none and why>
 
 Use `git commit --allow-empty` with that paragraph in the commit body. Keep the original
-three lines. Forge copies them into the pull request summary and gives them to the reviewer.
+three lines. Forge puts them in Forge run details and gives them to the reviewer.
 Answer these principles in the three lines:
 
 Four principles govern every change.
