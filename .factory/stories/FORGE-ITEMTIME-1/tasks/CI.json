@@ -54,7 +54,7 @@
       "gain": 5,
       "harm": 5,
       "line": 962,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 2,
       "security": false,
@@ -64,32 +64,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "d4bfb08942c408085abf5f239eb2c4360327c90319c72e33df145dc6c772609f",
-    "changed": "d1d13073d84b637aaa3af267e697ab60f629162e8a1d2a79e63249e889748025",
-    "commit": "499102971bc4d444d6c843e8803e8f0d9596f4f9",
+    "branch_diff": "194d78222eba9fa86ac5295d4469b4eee459aec80fa4fc3e0d61034ab69f7bfc",
+    "changed": "6669384862c4318499ad325d2c744d2b2f222c5412748b370c2713e077ff9d90",
+    "commit": "f3c6da3bdc05c3d767d746c0e1916f3b48e14f2f",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 1, Harm 5\nRaise: Data loss\nCase: normal use - every real GitHub pull request using CI checks or commit statuses produces 64-bit integer IDs (tens of billions) that break `time_records.from_body()` on every subsequent read.\n\n`src/forge/checks.py:954,961-963` records `check_id=run[\"id\"]` and `attempt=run.get(\"run_attempt\") or run.get(\"attempt\") or run[\"id\"]` as raw JSON integers in `CI check observation` events, and `src/forge/checks.py:989-990` (`_status_runs`) likewise records `attempt=attempt or row[\"id\"]` as the raw integer status ID for commit statuses such as `forge-pr-check`. On real GitHub repositories, both `/commits/{sha}/check-runs` (`check_runs[].id`, where GitHub also omits `run_attempt`) and `/commits/{sha}/status` (`statuses[].id`) return 64-bit integers in the tens of billions (far above `315_360_000`).\n\nWhen `close._publish()` writes those `CI check observation` events into `<!-- forge:time-record {...} -->` (kept by `src/forge/item_time.py:326`), `src/forge/time_records.py:833` (`_from_body`) parses every JSON integer with `parse_int=lambda text: int(_sane(text))`, where `_sane` (`src/forge/time_records.py:767-775`) rejects any number above `TEN_YEARS = 10 * 365 * 86400` (`315_360_000`) with `ValueError`. `_from_body` catches `Exception` at `src/forge/time_records.py:865-866` and silently returns `{}`, discarding the entire published `forge:time-record` on every board read (`src/forge/time_records.py:1026-1028`), triggering repeated rebuilds (`src/forge/close.py:976`), and treating subsequent publishes as legacy resumed PRs (`src/forge/time_records.py:665`). Both `tests/test_close_overlaps_review_and_ci.py:15-16,104-114` and `tests/test_land_waits_for_running_checks.py:27-36,44` masked this by using tiny IDs (`1`..`105`) and parsing the record with raw `json.loads` instead of `time_records.from_body()`. Stringifying `check_id` (`str(run[\"id\"])`) and ID-derived `attempt` (`str(run[\"id\"])` / `str(row[\"id\"])`) keeps all record numbers within `_sane`'s bounds while preserving `item_time._check_attempts()` identity matching (`src/forge/item_time.py:309`).",
-        "file": "src/forge/checks.py",
-        "gain": 5,
-        "harm": 5,
-        "line": 962,
-        "priority": "P0",
-        "title": "64-bit GitHub check and status IDs make every published PR time record unreadable",
-        "work": 1
-      }
-    ],
-    "id": "f5a29189-d24d-4cd9-80b4-425dc257cd40",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "a32fa6f5-c1fa-4b2d-94b1-f9db3d94598e",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T00:30:13.171186+00:00",
@@ -129,6 +116,10 @@
       "at": "2026-12-13T10:25:46.711696+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T10:35:18.165912+00:00",
+      "step": "review"
     }
   ],
   "stop": {
