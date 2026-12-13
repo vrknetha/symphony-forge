@@ -217,19 +217,21 @@ Every client repo moves through seven steps. `forge next` names the current step
    When a release adds a migration file, Mainline takes a backup at Promote. Mainline runs one test restore before the first launch. Mainline checks the release for the added file itself and does both; the agent does neither and writes no mark. The migration rule belongs to FORGE-EXPAND-1.
 7. **Run and improve.** People use the app, and each new request or problem goes back to step 5. Follow [After a demo](#after-a-demo) for demo notes. You can say: "Users asked for <request>" or "This is broken: <problem>".
 
-**The cold read loop.** A reader who did not write the plan reads it cold and lists its gaps. The background runner answers blocking notes in the plan, records choices in its Notes, and starts the next read. At the round limit (the repo's setting, two by default), open story notes become checks the builders must prove. When the read passes, the runner sends one notice for the owner to approve the plan. Forge never approves it. It exists because a gap found in the plan costs minutes, but the same gap found in the code costs a build round.
+**The cold read loop.** An independent reader finds gaps. The runner answers blocking notes in the plan, records choices in Notes and repeats the read. At the limit (default two), open story notes become checks the builders must prove. After a pass the runner asks the owner once for approval. Forge never approves. It exists because catching gaps here saves a build round.
 
-**The build and review loop.** It exists because reviewers catch problems workers miss. Workers build and test each part. A fix gets one full review, a story part up to two. At the limit, ordinary findings become named follow-ups. After two reviews, an open P0 or unmet approved requirement can stop work for the owner.
+**The build and review loop.** It exists because builders miss bugs. Reviewers check fixes once, parts up to twice. At the limit, ordinary findings become follow-ups. After two reviews, a P0 or unmet approved requirement can stop for the owner.
 
-**The CI checks.** They exist because each change needs tests on a clean machine.
-In CI-test repos, close and land keep blocked changes local. Once review clears, they publish
-and wait for CI. Workers get findings and failures. Unchanged code keeps its review.
-CI streams test output, reports progress at most every five minutes and retries uv setup once.
-Test time excludes queue time.
+**The CI checks.** They exist because tests need clean runs. In CI-test repos, close and land
+publish only after review clears, then wait for CI. Merge waits too. Workers get blockers and failures.
+Unchanged code keeps its review. CI excludes queue time, streams output, reports progress at
+most every five minutes and retries uv setup once.
 
-For CI-test repos, run `forge test --round <base>` before handback. Use a clean checkout and the
-commit at the start of the round. Forge uses CI selection and has 120 seconds from lane admission.
-Regular checks cover what the round cannot run safely or in time.
+Before handback, commit and run in the foreground from a clean checkout. Local builders run
+`forge test` across the change. CI builders run `forge test --round <base>` from the round's
+starting commit. CI selection gets 120 seconds after admission. Empty selections start nothing.
+CI covers timeouts and unsafe selections. Both then run `forge test --handback` for proof list
+entries, applicable UI rules and standalone lint. Bundled lint stays on its usual path.
+Fix failures, commit and rerun the failed command with the same base this round.
 
 ## GitHub merge protection
 
@@ -327,28 +329,29 @@ recommendation first. Save the answer before moving to the next question.
   with start, hold or drop choices. Ask the owner. Do not hold or drop the item yourself. A daily
   notice gives the same choices.
 
-## Switch a live repo to a separate production branch
+## Switch to a production branch
 
-New and newly adopted repos use one branch. Forge leaves the setting unset until the owner asks to switch.
+Keep one branch until the owner requests a switch.
 
-1. Pause the runner and routine merges. Have the owner identify and point production automation
-   at `main` before changing the default branch.
-2. Create `develop` at the current production commit on `main` and push it to GitHub. Then
+1. Pause the runner and routine merges. Have the owner point production automation at `main`.
+2. Create `develop` at the current production commit on `main`, push it, then
    change the default branch on GitHub to `develop`.
-3. In each coordinator and worker clone, run `git fetch origin` and then
-   `git remote set-head origin --auto`.
+3. In each clone run `git fetch origin` then `git remote set-head origin --auto`.
 4. Retarget open pull requests from `main` to `develop` in place. Keep stacked pull requests
    on their parent branches.
-5. Configure the checks on `develop`, including the pull request check and the nightly full run.
-   Use a settings fix to add `release_branch = "main"` to `forge.toml` and run `forge sync` on
-   that fix. Review and merge the setting and the synced workflow through the normal checked path
-   into `develop`. Then resume the runner and routine merges.
+5. Configure the checks on `develop` (PR and nightly). In a settings fix, add
+   `release_branch = "main"` to `forge.toml`. Run `forge sync`, review and merge the setting and
+   the synced workflow through the normal checked path into `develop`. Resume merges and the runner.
 
-Run `forge release <tag>` only on the owner's explicit release instruction. The newest
-`develop` commit needs a passing full test run. Work merged into `develop` waits for a release
-until a version tag on `main` includes it. Anyone with write access can push directly to an
-unprotected release branch by skipping local Git hooks. A refusal from GitHub's branch
-protection API gives no release proof.
+Run `forge release <tag>` only on the owner's explicit release instruction. The full suite must
+pass on the `develop` tip. A version tag on `main` releases it. Anyone with write access
+can push directly to an unprotected release branch by skipping hooks. A refusal from GitHub's
+branch protection API gives no release proof.
+
+For Forge with `companions/starters/pyproject.toml`, require green `forge-full-suite` and
+`forge-companion-suite` on the cut commit. Use its successful Starter smoke artifact.
+Record and check all four wheel SHA-256 digests. Publish and verify all three companions
+on PyPI before core. Verify a fresh public install. See `docs/guide.md`.
 
 ## Merges and settings
 
@@ -450,6 +453,10 @@ gh issue create --repo vrknetha/symphony-forge --title "<short plain title>" --b
 
 See the [setup and repair recipes](settings-reference.md#set-up-or-repair-forge).
 
+At setup, show the user the exact Host access block from `forge init` or `forge doctor`.
+After a tool change takes effect, run `forge doctor`.
+Show the user the exact Host access block from that run.
+
 `forge init` checks Git's author identity before writing files. If it fails, set
 `git config user.name "Your Name"` and `git config user.email "you@example.com"`, then retry.
 
@@ -473,10 +480,7 @@ After each clone, install the pinned `version` in `forge.toml` with
 `uv tool install symphony-forge==<release>` (use the pin, such as `v1.2.4`).
 Run `forge sync` to refresh files and install Git hooks. Then run `forge doctor --fix`.
 In Husky repos, sync preserves the team's hooks and adds Forge's checks to the committed
-`.husky/pre-commit` and `.husky/pre-push`, through `.forge/hooks.sh`. Commit those additions;
-`npm install` can rebuild `.husky/_` without removing Forge's checks.
-The team's commands run first in a child shell; successful `exit` or `exec` cannot skip
-Forge, both pre-push checks receive Git's input, and a team hook failure still blocks Git.
+`.husky/pre-commit` and `.husky/pre-push`, through `.forge/hooks.sh`. Commit those additions.
 Follow Doctor's repair steps before starting work.
 
 Doctor warns about committed edits to the Playwright skill. `forge doctor --fix` can
@@ -786,7 +790,7 @@ fix's folder:
 2. Pull each Dockerfile's base image at its current tag, or move it to the newest patch of the
    same tag, and rebuild the image.
 3. Follow the repo's `test_place`. In local mode, run the related tests through
-   `forge test`. In CI mode, do not run them here.
+   `forge test`. In CI mode, do not run them here. Follow the round and handback steps above.
    By default, any check besides the review-only `forge-pr-check` selects CI.
    Use `test` for nightly runs and `fast_test` for change selection. GitHub pull requests that
    change shared templates, test or build settings, or ignore files run all `test` groups,

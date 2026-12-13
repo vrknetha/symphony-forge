@@ -899,18 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-SETUPAPPROVAL-1",
-      "title": "Set up Forge and approve plans from any supported agent",
-      "order": 137
-    },
-    {
-      "key": "FORGE-RUNVIEW-1",
-      "title": "Runner progress and alerts across hosts",
-      "order": 137
-    },
-    {
-      "key": "FORGE-TESTSETUP-1",
-      "title": "Run Forge tests faster and offline",
+      "key": "FORGE-LANDOUTCOME-1",
+      "title": "Send routine stops back to the builder",
       "order": 137
     },
     {
@@ -995,6 +985,26 @@
       "order": 137
     },
     {
+      "key": "FORGE-CATCHUP-1",
+      "title": "Stop repeating client CI on clean catch-up merges",
+      "order": 138
+    },
+    {
+      "key": "FORGE-CHECK-EVIDENCE-1",
+      "title": "Keep temporary failures from opening needless fix rounds",
+      "order": 138
+    },
+    {
+      "key": "FORGE-RUNVIEW-1",
+      "title": "Runner progress and alerts across hosts",
+      "order": 137
+    },
+    {
+      "key": "FORGE-TESTSETUP-1",
+      "title": "Run Forge tests faster and offline",
+      "order": 137
+    },
+    {
       "key": "FORGE-LAYERS-1",
       "title": "Give Forge four layers with one-way imports",
       "order": 137
@@ -1030,11 +1040,6 @@
       "order": 138
     },
     {
-      "key": "FORGE-CHECK-EVIDENCE-1",
-      "title": "Keep temporary failures from opening needless fix rounds",
-      "order": 138
-    },
-    {
       "key": "FORGE-ASKCONTEXT-1",
       "title": "Keep context across Forge questions",
       "order": 138
@@ -1050,24 +1055,19 @@
       "order": 138
     },
     {
-      "key": "FORGE-CATCHUP-1",
-      "title": "Stop repeating client CI on clean catch-up merges",
-      "order": 138
-    },
-    {
       "key": "FORGE-PRTEST-1",
       "title": "Catch more test failures before they reach main",
       "order": 137
     },
     {
-      "key": "FORGE-PARTWITHDRAW-1",
-      "title": "Withdraw a story part that started too early",
-      "order": 139
-    },
-    {
       "key": "FORGE-NOMISS-1",
       "title": "Every unfinished Forge item stays visible and keeps moving",
       "order": 139
+    },
+    {
+      "key": "FORGE-SETUPAPPROVAL-1",
+      "title": "Set up Forge and approve plans from any supported agent",
+      "order": 137
     },
     {
       "key": "FORGE-CIONLY-1",
@@ -1085,19 +1085,9 @@
       "order": 137
     },
     {
-      "key": "FORGE-TESTCPU-1",
-      "title": "Run Forge\u2019s full test suite with less CPU time",
-      "order": 137
-    },
-    {
-      "key": "FORGE-HEAVYMERGES-1",
-      "title": "See which recent merges used the most tokens",
+      "key": "FORGE-HOST-ACCESS",
+      "title": "Show what each Forge tool can access",
       "order": 140
-    },
-    {
-      "key": "FORGE-LEANINSTR-1",
-      "title": "Give Forge agents leaner instructions",
-      "order": 141
     },
     {
       "key": "FORGE-DB-BOUNDARIES-1",
@@ -1110,9 +1100,24 @@
       "order": 137
     },
     {
-      "key": "FORGE-HOST-ACCESS",
-      "title": "Show what each Forge tool can access",
+      "key": "FORGE-TESTCPU-1",
+      "title": "Run Forge\u2019s full test suite with less CPU time",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PARTWITHDRAW-1",
+      "title": "Withdraw a story part that started too early",
+      "order": 139
+    },
+    {
+      "key": "FORGE-HEAVYMERGES-1",
+      "title": "See which recent merges used the most tokens",
       "order": 140
+    },
+    {
+      "key": "FORGE-LEANINSTR-1",
+      "title": "Give Forge agents leaner instructions",
+      "order": 141
     }
   ],
   "epics": [
