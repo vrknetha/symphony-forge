@@ -67,12 +67,15 @@ def test_1_failed_checks_idle_for_a_day_need_you(env, monkeypatch, previous):
     assert set(listed()[0]) == {item, "red"}
 
 
+ACCEPTED_QUESTION = 'Which total should the basket show?'
+PENDING_QUESTION = 'Which receipt should the owner check?'
 BROWSER = r"""
 import os
 import json, sys
 from playwright.sync_api import expect, sync_playwright
 url, mine, theirs = sys.argv[1], json.loads(sys.argv[2]), sys.argv[3]
 REASON = 'Checks failed, no activity for 7 days'
+ACCEPTED_QUESTION, PENDING_QUESTION = sys.argv[4:6]
 with sync_playwright() as p:
     browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
                                 headless=True, args=['--no-sandbox'])
@@ -93,6 +96,12 @@ with sync_playwright() as p:
                 entry = full.get_by_role('button').filter(has=page.get_by_text(title, exact=True))
                 expect(entry).to_have_count(1)
                 expect(entry).to_contain_text(REASON)
+            accepted = full.get_by_role('button').filter(has=page.get_by_text(ACCEPTED_QUESTION, exact=True))
+            expect(accepted).to_contain_text('Delivery slots')
+            expect(accepted).not_to_contain_text('Desktop notice pending.')
+            pending = full.get_by_role('button').filter(has_text=PENDING_QUESTION)
+            expect(pending).to_contain_text('Refund page')
+            expect(pending).to_contain_text('Desktop notice pending.')
             page.keyboard.press('Escape')
             page.get_by_role('button', name='Me', exact=True).click()
             me = page.get_by_role('region', name='Needs you')
@@ -100,9 +109,10 @@ with sync_playwright() as p:
             expect(me).to_contain_text('5 need you')
             me.get_by_role('button', name='and 2 more').click()
             full = page.get_by_role('dialog', name='Needs you, all 5')
-            for title in mine:
+            for title in [mine[0], *mine[2:], theirs]:
                 expect(full.get_by_text(title, exact=True)).to_have_count(1)
-            expect(page.get_by_text(theirs, exact=True)).to_have_count(0)  # another person's item stays out
+            expect(full.get_by_text(PENDING_QUESTION)).to_be_visible()
+            expect(full.get_by_text(ACCEPTED_QUESTION, exact=True)).to_have_count(0)
     finally:
         browser.close()
 """
@@ -118,17 +128,30 @@ def test_2_six_idle_failed_fixes_fit_the_first_screen_and_me_shows_only_the_view
 
     def opened(n, slug, title):
         head = client.git("rev-parse", f"fix/{slug}")
+        body = ""
+        if n in (1, 5):
+            question, accepted, recipient = ((ACCEPTED_QUESTION, True, "ben") if n == 1
+                                             else (PENDING_QUESTION, False, "asha"))
+            stop = json.dumps({
+                "head": head, "kind": "owner", "reason": "An owner decision", "next_step": "Answer the question",
+                "recipient_login": recipient,
+                "question": {"text": question, "accepted": accepted},
+            })
+            body = f"<!-- forge:begin -->\n<!-- forge:runner-stop {stop} -->\n<!-- forge:end -->"
         return {"number": 20 + n, "headRefName": f"fix/{slug}", "headRefOid": head, "state": "OPEN",
-                "title": title, "body": "", "isDraft": False,
+                "title": title, "body": body, "isDraft": False,
                 "author": {"login": "ben" if n == 5 else "asha"},  # the last one is another person's
                 "url": f"https://github.com/acme/shop/pull/{20 + n}", "commits": checks(head, "FAILURE")}
 
-    gh.respond("api", "graphql", stdout=json.dumps({"data": {"repository": {"pullRequests": {"nodes": [
-        opened(n, slug, title) for n, (slug, title) in enumerate(zip(slugs, titles))]}}}}))
+    rows = [opened(n, slug, title) for n, (slug, title) in enumerate(zip(slugs, titles))]
+    gh.respond("api", "graphql", stdout=json.dumps({"data": {"repository": {"pullRequests": {"nodes": rows}}}}))
+    gh.respond("pr", "list", "--state", "open", stdout=json.dumps(rows))
+    gh.respond("pr", "list", "--state", "merged", stdout="[]")
     gh.respond("api", "user", stdout="asha\n")
     week = (datetime.now(timezone.utc) + 7 * DAY).isoformat()
     with live(client, FORGE_NOW=week) as url:
         shown = subprocess.run([REAL_UV or "uv", "run", "--no-project", "--python", "3.11", "--with",
                                 "playwright==1.55.0", "python", "-c", BROWSER, url, json.dumps(titles[:5]),
-                                titles[5]], capture_output=True, text=True, encoding="utf-8", timeout=300)
+                                titles[5], ACCEPTED_QUESTION, PENDING_QUESTION],
+                               capture_output=True, text=True, encoding="utf-8", timeout=300)
         assert shown.returncode == 0, shown.stdout + shown.stderr

@@ -65,6 +65,11 @@ def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) 
         return False
     body = pr.get("body") or ""
     payload = {key: record[key] for key in ("head", "kind", "reason", "next_step", "recipient_login")}
+    if question := record.get("question"):
+        # Delivery times and checkout paths belong only to the sending machine.
+        text = re.sub(r"""(?<!\w)(?:[A-Za-z]:[\\/]|/|~/|\\\\)[^\s"'<>]+""",
+                      "[local path]", question["text"])
+        payload["question"] = {"text": text, "accepted": question["first_accepted_at"] is not None}
     if clear:
         if stop_body(body, payload) != body:
             return False  # Another runner changed the published record.
