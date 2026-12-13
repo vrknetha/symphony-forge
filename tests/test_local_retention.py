@@ -10,7 +10,11 @@ from test_codex_worker import NOW, _codex_repo, _lines, _sent
 from test_close import env  # noqa: F401  # Fixture for land.
 from test_land import land  # noqa: F401  # Isolated runner repository.
 from test_lanes_agents import make_work
-from test_runner_recovers_by_itself import _runner, _runner_exited, _wait_for, runner_cleanup  # noqa: F401  # Stop children.
+from test_runner_moves_approved_work_to_merge import (
+    _runner_exited, _runner_log, _wait_for, runner_cleanup,  # noqa: F401  # Stop children.
+)
+from test_runner_recovers_by_itself import _runner
+from test_runner_wait_for_stop import _owner_stop
 
 pytestmark = pytest.mark.platform
 STORY = "FORGE-LOCAL-RETENTION-1"
@@ -138,19 +142,11 @@ def test_1_next_rotates_event_and_thread_history_twice_and_keeps_board_and_resum
 
 
 def test_2_running_runner_limits_all_histories_without_another_command(land, tmp_path, monkeypatch):
-    item, name = make_work(land.repo, "Hold pass")
-    (tmp_path / name / "unfinished.txt").write_text("work in progress", encoding="utf-8")
+    item, _ = make_work(land.repo, "Hold pass")
     folder = land.repo.path / ".git/forge"
-    gate = tmp_path / "hold"
-    _runner(land, tmp_path, monkeypatch, f"""
-if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
-    gate = _p.Path({gate.as_posix()!r})
-    gate.touch()
-    deadline = _t.monotonic() + 90
-    while gate.exists() and _t.monotonic() < deadline:
-        _t.sleep(0.05)
-""")
-    _wait_for(gate.exists)
+    _runner(land, tmp_path, monkeypatch, "")
+    # A ready pull request keeps the runner awake without a child command.
+    _wait_for(lambda: f"[stop {item} " in _runner_log(land), timeout=90, detail=lambda: _runner_log(land))
     thread = folder / "threads/read/OLD.log"
     thread.parent.mkdir(parents=True, exist_ok=True)
     events = folder / "events.jsonl"
@@ -167,5 +163,5 @@ if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
             for path in (thread, events):
                 assert any(row.get("id") == f"latest-{index}" for row in _lines(path))
     finally:
-        gate.unlink(missing_ok=True)
+        _owner_stop(land.repo, item)
     _wait_for(lambda: _runner_exited(tmp_path), timeout=60)
