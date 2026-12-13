@@ -290,10 +290,18 @@ def record_progress(top: Path, item: str, run_id: str, **fields: Any) -> None:
     event_log.record_progress(repo.forge_dir(top), item, run_id, **fields)
 
 
+def attempt_ended(top: Path, lane_id: str) -> bool:
+    """Keep the stop command's confirmed end when the test parent returns later."""
+    return any(row.get("lane_id") == lane_id and row.get("event") == "test attempt end"
+               for row in event_log.history_rows(repo.forge_dir(top)))
+
+
 def read(top: Path) -> list[dict[str, Any]]:
     from forge import machine
 
     def interrupted(open_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        # The child can outlive Forge. The board checks its lane and last progress directly.
+        open_runs = [row for row in open_runs if row.get("kind") != "test" or not row.get("lane_id")]
         identities = machine._identities({row["process"]["pid"] for row in open_runs})
         return [start for start in open_runs if not machine._running(start["process"], identities)]
 
