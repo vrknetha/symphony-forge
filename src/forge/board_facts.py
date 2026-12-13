@@ -131,7 +131,7 @@ STORY_STATES = ("done", "building", "approved, not started", "waiting for approv
 IN_PROGRESS_STATES = ("building", "in progress", "ready to merge")  # the board page's In progress group
 WORK_STATES = ("done", "ready to merge", "in progress", "to do")
 FIELDS = "headRefName,headRefOid,state,title,body,mergedAt,mergedBy,author,number,url,isDraft,updatedAt,files"
-QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft"
+QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft,isCrossRepository"
 NUMBERS_MERGED = "headRefName,number,state,mergedAt,files"
 
 
@@ -286,12 +286,58 @@ def queue_prs(top: Path, pool: ThreadPoolExecutor, *, numbers: bool) -> tuple[Fu
     open_fields = QUEUE_OPEN + (",number,state" if numbers else "")
     opened = pool.submit(_listing, top, "open", fields=open_fields)
     github = pool.submit(prs, top, fresh=True, open_read=opened,
-                         merged_fields=NUMBERS_MERGED if numbers else "headRefName")
+                         merged_fields=(NUMBERS_MERGED if numbers else "headRefName") + ",isCrossRepository")
 
     def checks() -> list[Item]:
         return [] if opened.result() == [] else machine_prs(top)  # Only a successful empty list can skip checks.
 
     return github, pool.submit(checks)
+
+
+def recovery_pr_history(top: Path, branches: set[str]) -> dict[str, set[str]]:
+    """Check exact heads in batches, beyond recent merges. Omit incomplete answers."""
+    found: dict[str, set[str]] = {}
+    if not branches or not shutil.which("gh"):
+        return found
+    names = sorted(branches)
+    for offset in range(0, len(names), 150):
+        batch = {f"head_{name.encode().hex()}": name for name in names[offset:offset + 150]}
+        fields = " ".join(
+            f"{alias}: pullRequests(first: 25, headRefName: {json.dumps(name)}) "
+            "{ nodes { state isCrossRepository } pageInfo { hasNextPage } }" for alias, name in batch.items())
+        query = ("query FinishedFolders($owner: String!, $name: String!) { "
+                 "repository(owner: $owner, name: $name) { " + fields + " } }")
+        done = repo.run("gh", "api", "graphql", "-F", "query=@-", "-F", "owner={owner}", "-F", "name={repo}",
+                        input=query, cwd=top, timeout=10)
+        try:
+            response = json.loads(done.stdout) if not done.returncode else {}
+            pages = response["data"]["repository"]
+            if response.get("errors") or not isinstance(pages, dict):
+                break
+        except (ValueError, TypeError, KeyError):
+            break
+        for alias, name in batch.items():
+            try:
+                page = pages[alias]
+                rows = page["nodes"]
+                if (page["pageInfo"]["hasNextPage"] is False and isinstance(rows, list)
+                        and all(row["state"] in ("OPEN", "CLOSED", "MERGED")
+                                and type(row["isCrossRepository"]) is bool for row in rows)):
+                    found[name] = {row["state"] for row in rows if not row["isCrossRepository"]}
+            except (TypeError, KeyError):
+                continue
+    return found
+
+
+def queue_listing(top: Path, state: str, fields: str) -> list[Item]:
+    if not shutil.which("gh"):
+        return []
+    return [row for row in _listing(top, state, fields=fields) or [] if isinstance(row.get("headRefName"), str)]
+
+
+def same_repo_branches(rows: list[Item]) -> set[str]:
+    return {row["headRefName"] for row in rows if row.get("isCrossRepository") is not True
+            and isinstance(row.get("headRefName"), str)}
 
 
 def cached_prs(top: Path) -> Item | None:

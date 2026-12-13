@@ -1,19 +1,13 @@
 """Machines that run a repo's work besides this laptop: providers, and the record of the box this clone uses."""
 import importlib
-import json
 from pathlib import Path
 from types import ModuleType
-from typing import Any, cast
+from typing import Any
 
 from forge import repo
+from forge.adapters import box
+from forge.adapters.box import ProviderError, _file, record, save
 from forge.state.settings import PROVIDERS as PROVIDERS, config_problem as config_problem
-
-
-class ProviderError(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code, self.message = code, message
-
 
 RUNNERS_OFF = ('This repo\'s forge.toml has runners = "off", so Forge manages no CI runners.',
                'ask the owner, then choose a provider in a settings fix: runners = "aws" and '
@@ -21,28 +15,9 @@ RUNNERS_OFF = ('This repo\'s forge.toml has runners = "off", so Forge manages no
 
 
 def provider(name: str) -> ModuleType:
-    if name == "aws":
-        from forge.companion import load
-        return cast(ModuleType, load(name))
-    return importlib.import_module(f"forge.{PROVIDERS[name][1]}")
+    from forge.companion import load
 
-
-def _file(top: Path) -> Path:
-    return repo.forge_dir(top) / "box.json"  # shared by every worktree of one clone, never committed
-
-
-def record(top: Path) -> dict[str, Any] | None:
-    try:
-        return json.loads(_file(top).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-
-
-def save(top: Path, saved: dict[str, Any] | None) -> None:
-    if saved is None:
-        _file(top).unlink(missing_ok=True)
-    else:
-        _file(top).write_text(json.dumps(saved), encoding="utf-8")
+    return box.provider(name, load, lambda module: importlib.import_module(f"forge.{module}"))
 
 
 def runners(top: Path, args: Any) -> int:
