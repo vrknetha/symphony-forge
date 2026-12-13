@@ -1123,6 +1123,11 @@
       "key": "FORGE-LEANINSTR-1",
       "title": "Give Forge agents leaner instructions",
       "order": 141
+    },
+    {
+      "key": "FORGE-ORPHAN-1",
+      "title": "Forge finds and finishes missing work automatically",
+      "order": 137
     }
   ],
   "epics": [

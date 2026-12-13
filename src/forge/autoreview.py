@@ -4,17 +4,21 @@ from __future__ import annotations
 import contextlib
 import json
 import re
-import sys
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from forge import machine, read_notes, repo, score
+from forge.adapters import autoreview as transport
+from forge.adapters.autoreview import (
+    CODEX_DOTTED_TRUST_FAILURE as CODEX_DOTTED_TRUST_FAILURE,
+    UNREADABLE_ANTIGRAVITY_REPLY, interruption as interruption,
+)
 
 PRIORITIES = ("P0", "P1", "P2", "P3")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
 REPAIR_FOLLOWUP = "Follow-up: new finding below P0 in a repair review"
-UNREADABLE_ANTIGRAVITY_REPLY = "Unreadable Antigravity reply: "
-CODEX_DOTTED_TRUST_FAILURE = "Codex rejected the review folder's trust setting because the folder path contains a dot"
+capture = partial(transport.capture, agent_process=machine.agent_process)
 
 
 def repair_findings(findings: list[dict[str, Any]], previous: dict[str, Any],
@@ -156,88 +160,6 @@ def spent(folder: Path) -> dict[str, Any]:
         return {}
     return {"chat": runs[0]["chat"], **{key: sum(counts) if (counts := [
         run[key] for run in runs if type(run.get(key)) is int]) else None for key in TOKENS}}
-
-
-def interruption(reason: str, log: Path) -> str:
-    if reason.startswith(UNREADABLE_ANTIGRAVITY_REPLY) or re.search(
-            r"invalid body|unsupported model|sign.in|permission|configuration", reason, re.I):
-        return ""
-    detail = reason + ("\n" + log.read_text(encoding="utf-8", errors="replace") if log.is_file() else "")
-    if re.search(r"at capacity|overloaded", detail, re.I):
-        return "capacity"
-    if any(marker.casefold() in detail.casefold() for marker in repo.NETWORK) or re.search(
-        r"connection (?:failed|refused|error)|"
-        r"network (?:is )?unreachable|temporary failure in name resolution|fetch failed|request timed out|"
-        r"ETIMEDOUT|ECONNRESET|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH", detail, re.I):
-        return "connection"
-    return ""
-
-
-def capture(argv: list[str], cwd: Path, out: Path, selected: dict[str, str], top: Path,
-            item: str, run_id: str | None = None, *,
-            env: dict[str, str] | None = None) -> tuple[int, str, str | None]:
-    """Run Autoreview once and collect its original report for the coordinator."""
-    from forge import review_process  # importing it here avoids sync's hook-import cycle
-    out.unlink(missing_ok=True)
-    # The run's output file: what a person sees when they open the run from the pane.
-    log = repo.forge_dir(top) / f"review-{run_id}.log" if run_id else None
-    antigravity = env is not None and env.get("FORGE_REVIEW_ENGINE") == "antigravity"
-    engine_started = not antigravity
-    launch_failure = ""
-    with (review_process.owned(argv, cwd, env=env) as proc,
-          log.open("wb") if log else contextlib.nullcontext() as saved,
-          machine.agent_process(proc, log)):
-        last = ""
-        pending = b""
-        for line in proc.stdout or []:  # streamed as bytes: its progress is how a person watches it
-            line = line.replace(b"\0", b"")
-            # Claude's failure trailer contains its result JSON. Hold it until we
-            # can name a sign-in failure without printing the raw result first.
-            if not antigravity and "claude" in argv and (pending or line.lstrip().startswith(b"{")
-                                                        or b"claude engine failed" in line):
-                pending += line
-                last = line.decode("utf-8", "replace").strip() or last
-                continue
-            if not engine_started:
-                # The helper's engine label and model describe its placeholder runner.
-                if line.startswith((b"engine: ", b"model: ", b"thinking: ", b"fallback_model: ")):
-                    continue
-                engine_started = line.startswith(b"Antigravity runs ")
-            sys.stderr.buffer.write(line)
-            sys.stderr.flush()
-            if saved:
-                saved.write(line)
-                saved.flush()
-            last = line.decode("utf-8", "replace").strip() or last
-            if "codex" in argv and re.match(
-                    r"Error: unknown configuration field `projects\.\*\.[^`]+` for -c/--config\.", last):
-                launch_failure = CODEX_DOTTED_TRUST_FAILURE
-            if match := re.fullmatch(r"(model|thinking): (.*)", last):
-                selected[{"model": "model", "thinking": "effort"}[match[1]]] = match[2]
-            elif match := re.fullmatch(
-                    r"codex model \S+ is unavailable for this account; retrying with (\S+)", last):
-                selected["model"] = match[1]
-            if run_id and line.strip():
-                repo.record_progress(top, item, run_id, step=" ".join(last.split()), **selected)
-        code = proc.wait()
-    trailer = pending.decode("utf-8", "replace")
-    for match in re.finditer(r"(?m)^\s*\{", trailer):
-        try:
-            result, _ = json.JSONDecoder().raw_decode(trailer[match.end() - 1:])
-        except ValueError:
-            continue
-        if (result.get("is_error") is True and isinstance(result.get("result"), str)
-                and result["result"].startswith("Not logged in")):
-            raise repo.Refused("Claude is not signed in. Next: run claude and sign in, "
-                               f"then forge close {item}.", "")
-    if pending:
-        sys.stderr.buffer.write(pending)
-        sys.stderr.flush()
-    try:
-        raw = out.read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        raw = None
-    return code, launch_failure if code and raw is None and launch_failure else last, raw
 
 
 def findings(code: int, last: str, raw: str | None, strict: bool) -> tuple[list[dict[str, Any]], str]:
