@@ -12,7 +12,7 @@
   "done_when": "The cut commit reports v1.2.62 across the package, installers, plugin and CI, and .github/release-notes-check.py passes with notes covering all client-visible changes since v1.2.61, preserving unresolved entries verbatim and repeating resolved titles verbatim under Fixed known issues.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "round": 1,
   "scope": [
@@ -43,10 +43,11 @@
     "round": null
   },
   "touch_ids": [
+    "355581e920ad56429ed5d15b",
     "d4b8c0c3fefbc89e89bbd329"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Forge reports v1.2.61 and has no v1.2.62 notes explaining the client-visible changes already merged since that release.",
   "worker": "codex"
 }
