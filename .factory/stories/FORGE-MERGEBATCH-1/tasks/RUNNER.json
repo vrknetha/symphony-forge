@@ -90,45 +90,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "07a2783bf6b64b03ed750ef9fb88c063323810da2a3400ea1091de484b6ad831",
-    "changed": "c5621b45a8e56c1ac75a7a842240a51c0cf66ad932c92ef11342a607645610fd",
-    "commit": "80f4db871cdcf1e88d883e4b504d1466865f5ddf",
+    "branch_diff": "28345e4cdff34469d039ebb2f32d5834a017fb3878875ee39d01dd531c6a8247",
+    "changed": "540a09b193d02cb9cf35678fbe4575298c0443ddf021060fdb23736e8b034536",
+    "commit": "bcb579e1050960f1a8e134ed5bcaeaf214dea2cb",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 5,
-      "2": 6
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a batch member stops for the owner during land (merge failure, GitHub queue removal, closed or draft pull request, or failed review/tests on an edited fix), leaving its healthy partner permanently held in runner.json.\nWhen a landing batch member exits with outcome.kind == \"owner\", src/forge/runner.py:637-639 calls batch.advance(top, False) (keeping all members in runner.json with target == \"\") and src/forge/runner.py:691-693 calls stops.ended(), which marks the member parked via data[\"told\"] while leaving stops.stopped(top, item) false. On the next pass and across restarts, src/forge/runner.py:918-927 excludes parked items (not stops.parked(top, item, tree)) from merge_ready and candidates. Because src/forge/runner_batch.py:127-132 only calls _head() for candidates, the parked member is never checked or added to departed even if its PR was closed, drafted, or removed from the queue. At src/forge/runner_batch.py:138-140, remaining checks item in local, item not in departed, not stops.stopped(top, item), and not task._merged(target, item, top), but omits not stops.parked(top, item, local[item][1]). As a result, remaining stays equal to saved, line 148 skips the row, line 165 keeps the healthy partner in reserved, runner.py:942 drops batches[top], and runner.py:955 skips the healthy partner indefinitely. Running forge land <partner> also hits src/forge/land.py:425-429 where stops.in_batch is true and stops.retry_batch returns false (target is \"\" or the parked partner is not in ready_items), refusing to merge the healthy partner. Exclude stops.parked(top, item, local[item][1]) from remaining at src/forge/runner_batch.py:139 (which remains false for routine retries, local edits, and held batch failures) and cover it in tests.",
-        "file": "src/forge/runner_batch.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 139,
-        "priority": "P1",
-        "title": "Owner-stopped batch partner permanently strands its healthy partner",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - another commit or a Forge upgrade pull request merges onto origin/<default> on GitHub before the runner selects an unheld pair of ready local pull requests.\nAt src/forge/runner.py:836-840, needs_fetch is only true when ready, elsewhere, waiting_merge, top in tidy_needed, or reserved is non-empty. When two local fixes or already-started tasks are ready and no batch is held yet (reserved is empty), the runner skips git fetch origin, and src/forge/land.py:802-825 (ready_items) does not fetch origin/<default> either. src/forge/runner_batch.py:120-124 then resolves target = repo.git(\"rev-parse\", f\"origin/{default}\", cwd=top) and evaluates enabled(top, target) against the stale local tracking ref. If an upgrade PR just landed forge-batch/** on origin/<default> (or disabled it), enabled() reads the stale workflow and bypasses batching (or launches an unwanted batch). If any other commit merged onto origin/<default> on GitHub, the runner pushes a forge-batch/ branch built from the stale target and waits for a full combined CI run, only for src/forge/merge.py:375,388 and src/forge/runner_batch.py:180 (require_current) to detect the moved remote default branch after CI finishes, reject the passing batch via Changed, and force a second full CI run. Fetch origin/<default> before reading target when select() evaluates an unheld batch (src/forge/runner.py:935 already converts transient git fetch CalledProcessError into a repo retry).",
-        "file": "src/forge/runner_batch.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 120,
-        "priority": "P1",
-        "title": "Unheld batch selection reads a stale origin/<default> without fetching",
-        "work": 1
-      }
-    ],
-    "id": "17691c8c-e1e9-4a40-8028-c130bc6ccd4e",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9beb46a4-71bf-4ff7-bab2-02f19a6f6b26",
     "last_finding_number": 6,
     "status": "clean"
   },
   "round": 6,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-13T19:04:09.969638+00:00",
@@ -179,6 +153,10 @@
       "at": "2026-12-13T21:42:25.127095+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T21:45:56.068874+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
