@@ -15,7 +15,7 @@
       "gain": 4,
       "harm": 3,
       "line": 115,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -28,7 +28,7 @@
       "gain": 4,
       "harm": 3,
       "line": 126,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -41,7 +41,7 @@
       "gain": 3,
       "harm": 3,
       "line": 308,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -51,54 +51,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "38f535193c31afe5e33ce5f37054788f7cf38ee2ffd5aabdfbf82686de8e08d8",
-    "changed": "dd33df5f4c160c28189a744f9859802cdcaf11a6b440c5d48f7cf2b6dba1df1d",
-    "commit": "17f2202e22b448c6b68fad7ba3b2725aea25d6dc",
+    "branch_diff": "8af4316c6dde9d95e416238523b2038061dff1abc81f1f872a70ea8778a11163",
+    "changed": "826e9ee2cb4dcf225292b8e47ea03481d5952ab2c2e8a8fdc817e0a479f57b0f",
+    "commit": "f6b2aae502c8d39f748b3bec55bac404ff218ea6",
     "dismissals": [],
     "family": "antigravity",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nIn src/forge/agy_approval.py:114-116, _question rejects any approval question where question.get(\"is_multi_select\") is not False or answers[0] not in choices. In Antigravity's ask_question schema, only question and options are required; is_multi_select is optional and defaults to false, and neither plans/FORGE-AGY-APPROVAL.md nor src/forge/approval.py requires callers to pass it explicitly. When a coordinator omits is_multi_select, question.get(\"is_multi_select\") is None, so None is not False returns None and silently drops the owner's Approve plan or Request changes tap with no approval, no refusal, and no owner touch. On the same line, answers[0] not in choices silently drops the owner touch when the owner answers \"Approve this plan?\" via Antigravity's built-in Other option with non-empty feedback (not \"User Skipped\"), even though src/forge/approval.py:346-349 already restricts approval to CHOICES[0]. tests/test_agy_chat_approval.py:42 always sets \"is_multi_select\": False, so the test misses omitted is_multi_select. Accept False or None for is_multi_select (rejecting True and invalid values), and allow any non-empty non-skipped answer to reach approval.py as a non-approval touch.\nCase: normal use - an Antigravity coordinator calls ask_question with the required question and options fields (omitting optional is_multi_select), or the owner replies to Approve this plan? via Other.",
-        "file": "src/forge/agy_approval.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 115,
-        "priority": "P1",
-        "title": "Tap approval silently drops ask_question calls that omit optional is_multi_select or receive Other",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nsrc/forge/agy_approval.py:51-53 clears turn only on USER_INPUT rows, while ask_question results are recorded as GENERIC rows (src/forge/agy_approval.py:80). Then src/forge/agy_approval.py:126-130 counts \"## What changes for you\" and \"## Done when\" across every PLANNER_RESPONSE in turn and returns None unless each appears once. When two waiting stories are presented sequentially via ask_question in one turn (approve Story 1, receive the injected confirmation, then present Story 2), or when the owner taps Request changes, answers a follow-up ask_question, and the coordinator presents the revised plan in the same turn, turn holds both PLANNER_RESPONSE plans, so headings.count(...) is 2 and the second tap is silently dropped with no approval, no refusal, and no touch. tests/test_agy_chat_approval.py:28-38 overwrites transcript_full.jsonl with a single-action turn on each call and never tests sequential ask_question interactions in one turn. Scope the ambiguity check to PLANNER_RESPONSE steps since the previous ask_question result (and check headings in shown itself) so multiple plans before one question remain rejected while sequential approvals in a turn succeed.\nCase: normal use - in one chat turn, the owner approves one waiting story via tap (or taps Request changes and answers a follow-up question) and the coordinator presents the next or revised plan with ask_question.",
-        "file": "src/forge/agy_approval.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 126,
-        "priority": "P1",
-        "title": "Turn-wide heading count silently drops a second or revised plan tap in the same turn",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nIn src/forge/approval.py:306-310 and 333, _antigravity matches action.prompt without stripping leading or trailing whitespace and without case-insensitive matching. By contrast, Codex's _typed in src/forge/approval.py:251-264 (tested in tests/test_codex_typed_approval.py:60) strips whitespace, uses re.I | re.ASCII, normalizes the key to upper case and the code to lower case, and skips ordinary lowercase prose. In Antigravity, pasting \"approve SHOP 123456 \" with a trailing space or newline, or typing uppercase hex, matches line 308 but fails line 310, causing a false bad_line refusal that overwrites last_refusal; a leading space, capitalized \"Approve SHOP 123456\", or lowercase key fails line 308 and is silently ignored with no approval and no feedback. Strip the prompt after transcript verification and apply the same case-insensitive matching and lowercase-prose guard as _typed.\nCase: normal use - an owner pastes approve KEY CODE with a leading or trailing space, or types Approve KEY CODE, a lowercase key, or uppercase hex in Antigravity chat.",
-        "file": "src/forge/approval.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 308,
-        "priority": "P1",
-        "title": "Typed Antigravity approval rejects whitespace and case variations that Codex accepts",
-        "work": 1
-      }
-    ],
-    "id": "dcc439d6-f7bd-4186-a399-f4b3fecebdfb",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0f08ad4f-fbd7-425a-9cb5-6bec5fa47922",
     "last_finding_number": 3,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-12T18:50:03.234207+00:00",
@@ -127,6 +92,10 @@
       "at": "2026-12-13T12:41:07.629610+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-13T12:49:14.870209+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
