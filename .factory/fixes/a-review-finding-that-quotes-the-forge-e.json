@@ -1,0 +1,24 @@
+{
+  "base": "e352be6986b70ba172e9e29af2398f7d2295de0a",
+  "branch": "fix/a-review-finding-that-quotes-the-forge-e",
+  "done_when": "Refreshing a pull request whose review finding quotes the Forge end marker leaves one complete history block and preserves the original finding in the decoded record.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/backfill.py",
+    "src/forge/pr_block.py",
+    "src/forge/time_records.py",
+    "tests/test_merge_history_preserves_notes.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-13T19:08:59.998963+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "A review finding that quotes the Forge end marker can make Forge stop reading its own block early and duplicate history on refresh."
+}
