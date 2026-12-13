@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from test_board_how_it_went import published as publish_to_board
 from test_close import CLEAN, blocked, body, env, finding, run  # noqa: F401  # pytest discovers env here
 from test_item_time_history import row
 
@@ -101,7 +102,7 @@ def test_3_close_counts_overlapping_review_and_ci_once_through_ready(env):
     clock, at = _clock(env)
     item, _ = env.start_fix(accounting_since=at(0))
     current = [
-        {**run("docs-check"), "id": 100, "started_at": at(11), "completed_at": at(12)},
+        {**run("docs-check"), "id": 60_000_000_100, "started_at": at(11), "completed_at": at(12)},
         {**run("test group 1 of 2"), "id": 101, "started_at": at(12), "completed_at": at(13)},
         {**run("tests"), "id": 102, "run_attempt": 2,
          "started_at": at(13), "completed_at": at(14)},
@@ -111,7 +112,7 @@ def test_3_close_counts_overlapping_review_and_ci_once_through_ready(env):
     ]
     # The generated review workflow reports a commit status after the tests finish.
     env.checks(current, statuses=[{"context": "forge-pr-check", "state": "success",
-                                   "id": 103, "created_at": at(15)}])
+                                   "id": 70_000_000_103, "created_at": at(15)}])
     # The first attempt disappears after the observation at 10. Its nonterminal
     # completion field cannot extend it into the next attempt.
     prior_attempt = {**run("tests", None, "in_progress"), "id": 102, "run_attempt": 1,
@@ -139,3 +140,10 @@ def test_3_close_counts_overlapping_review_and_ci_once_through_ready(env):
     assert item_time["seconds"]["waiting_for_ci"] == 10  # 4–10 and 11–15
     assert item_time["seconds"]["reviewing"] == 4
     assert item_time["seconds"]["building"] == 6  # 10–11 and 15–20
+
+    # A fresh clone must read the same times from the PR even with 64-bit GitHub IDs.
+    publish_to_board(env, item)
+    peer = env.tmp / "peer"
+    env.repo.git("clone", "-q", env.repo.git("remote", "get-url", "origin"), str(peer))
+    env.repo.path = peer
+    assert row(env.repo, item)["item_time"] == item_time

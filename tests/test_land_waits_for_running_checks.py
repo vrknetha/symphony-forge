@@ -32,8 +32,8 @@ def test_1_land_waits_for_running_checks_then_reports_missing_checks(
     mixed = running + [run("test group 7 of 7", None, "queued")]
     finished = [{**run(job["name"]), "id": job["id"], "completed_at": end} for job in groups]
     _queue(env, RUNS, *_runs(*([running] * 10), mixed, [docs, *finished, run("tests")]))
-    pending = {"context": "forge-pr-check", "state": "pending", "id": 11, "created_at": start}
-    passed = {**pending, "state": "success", "id": 12, "created_at": end}
+    pending = {"context": "forge-pr-check", "state": "pending", "id": 70_000_000_011, "created_at": start}
+    passed = {**pending, "state": "success", "id": 70_000_000_012, "created_at": end}
     _queue(env, ["api", "--paginate", "--jq", ".statuses[]"], *_runs(*([[pending]] * 11), [passed]))
     done = env.repo.forge("land", ITEM)
     assert done.returncode == 0, done.stdout + done.stderr
@@ -44,7 +44,9 @@ def test_1_land_waits_for_running_checks_then_reports_missing_checks(
     events = _history(published)["events"]
     assert any(e["event"] == "review result" for e in events)
     checks = [e for e in events if e["event"] == "CI check observation"]
-    assert {e["check_id"] for e in checks} >= {1, 2, 3, 4, 5, 6, 10}
+    # IDs are opaque text. The result keeps the pending status's attempt ID.
+    assert {e["check_id"] for e in checks} >= {"1", "2", "3", "4", "5", "6", "10"}
+    assert any(e["attempt"] == str(pending["id"]) and e["completed_at"] == end for e in checks)
     assert sum(e["started_at"] == start and e["completed_at"] == end for e in checks) == 7
 
     (env.repo.bin / "gh-queues.json").write_text("[]", encoding="utf-8")
