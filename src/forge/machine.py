@@ -210,6 +210,24 @@ def _place(run: dict[str, Any], lane: list[dict[str, Any]], size: int) -> int:
     return 1 + sum(not _admitted(row) for row in lane[:lane.index(run)])
 
 
+def _order_work_waiters(top: Path, lane: list[dict[str, Any]]) -> None:
+    """Apply this clone's saved queue order within its existing work-wait positions."""
+    from forge import workqueue
+
+    positions = [i for i, run in enumerate(lane)
+                 if run.get("kind") == "work" and run.get("repo_root") == top.as_posix()
+                 and not _admitted(run) and not run.get("suspended_by")
+                 and (not run.get("test_backlog") or run.get("near_end"))
+                 and (key := repo.ITEM.fullmatch(run.get("item") or "")) and (key["task"] or key["fix"])]
+    if len(positions) < 2:
+        return
+    waiting = [lane[i] for i in positions]
+    order = workqueue.ordered_ids(top, (run["item"] for run in waiting))
+    rank = {item: index for index, item in enumerate(order)}
+    for index, run in zip(positions, sorted(waiting, key=lambda run: rank[run["item"]])):
+        lane[index] = run
+
+
 def _title(path: Path, item: str | None, state: dict[str, Any], read: bool = False, target: bool = False) -> str | None:
     """An item's plain name: a fix's why, a story's title, a part's name from its plan.
     A read's `target` that is a decision or spec read by name takes the document's heading, even
@@ -313,6 +331,8 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                     raise repo.Refused("This run was stopped while waiting; it will not start.", "")
                 lane = [run for run in runs if (run["kind"] == "test") == (kind == "test")
                         and (kind == "test" or not run.get("free"))]
+                if kind == "work":
+                    _order_work_waiters(Path(entry["repo_root"]), lane)
                 place = _place(mine, lane, size)
                 holders = [run for run in lane if _admitted(run)]
                 occupied = test_allocation(holders) if kind == "test" else len(holders)

@@ -16,19 +16,149 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import REAL_UV
+from conftest import REAL_UV, machine_cores
 from test_board_server import client, live, snapshot
+from test_close import env  # noqa: F401  # required by the land fixture
+from test_land import _agent, land
+from test_runner_moves_approved_work_to_merge import (
+    TWO_PART_PLAN, _approve, _install_multi_gh, _runner_exited, _runner_log,
+    _setup_two_part_story, _wait_for, runner_cleanup,
+)
+from test_worker import calls
 
 STORY = "FORGE-WORKQUEUE-1"
 
 
+@pytest.mark.platform
 @pytest.mark.timeout(600)
-def test_1_views_share_the_work_queue(client, gh, tmp_path, monkeypatch):
-    """The command and live board expose one ordered queue to the person using Forge."""
+def test_3_restart_picks_eligible_work_in_saved_order(land, tmp_path, monkeypatch, claude_payload, runner_cleanup):
+    """Launching in order alone would let the prerequisite jump ahead when the slot opens."""
+    repo = land.repo
+    _install_multi_gh(land, tmp_path)
+    machine_cores(repo, 2)
+    _agent(land)
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    with monkeypatch.context() as start:
+        start.delenv("FORGE_NO_RUNNER")
+        assert repo.forge("lanes").returncode == 0
+        _wait_for(lambda: _runner_exited(tmp_path))
+
+    folder = _setup_two_part_story(land, fresh=True)
+    _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+    fix, first, blocked = "queue-fix", "SHOP-1/ONE", "SHOP-1/TWO"
+    started = repo.forge("fix", "start", "Check the basket", "--done", "The basket works", "--slug", fix)
+    assert started.returncode == 0, started.stderr
+    with live(repo) as url:
+        assert [row["key"] for row in snapshot(url)["queue"]] == [first, blocked, fix]
+        moved = repo.forge("next", "--move", first, "--after", fix)
+        assert moved.returncode == 0, moved.stderr
+    with live(repo) as url:
+        rows = snapshot(url)["queue"]
+        assert [row["key"] for row in rows] == [blocked, fix, first]
+        assert rows[0]["state"] == "Waiting" and "First part" in rows[0]["action"]
+        shown = repo.forge("next", "--queue")
+        assert shown.stdout.splitlines() == _terminal_rows(rows), shown.stdout + shown.stderr
+        preview = repo.forge("next")
+        assert f"Runner's next action: build {fix}." in preview.stdout, preview.stdout + preview.stderr
+
+    # Keep the only place busy until both workers are queued. A real lane holder
+    # releases it on EOF so the scheduler decides which worker starts.
+    holder = subprocess.Popen([sys.executable, "-c", """
+from pathlib import Path
+import sys
+from forge import machine
+run = machine.join("ask", Path.cwd(), None, None, None)
+sys.stdin.read()
+machine.leave(run)
+"""], cwd=repo.path, stdin=subprocess.PIPE)
+    path = tmp_path / "config/forge/agent-runs.json"
+
+    def runs():
+        return json.loads(path.read_text("utf-8")) if path.exists() else []
+
+    log = repo.bin / "claude-sdk-calls.jsonl"
+    try:
+        _wait_for(lambda: any(r.get("admitted") and r["kind"] == "ask" for r in runs()))
+        monkeypatch.delenv("FORGE_NO_RUNNER")
+        assert repo.forge("lanes").returncode == 0
+        _wait_for(lambda: {r["item"] for r in runs() if r["kind"] == "work" and not r.get("admitted")}
+                  == {fix, first}, timeout=90, detail=lambda: _runner_log(land))
+        assert not calls(log) and not (tmp_path / "repo-SHOP-1-TWO").exists()
+    finally:
+        holder.stdin.close()
+        assert holder.wait(timeout=30) == 0
+    _wait_for(lambda: (repo.bin / "merged-task-SHOP-1-TWO").exists() and _runner_exited(tmp_path),
+              timeout=180, detail=lambda: _runner_log(land))
+    folders = [Path(call["cwd"]).name for call in calls(log)]
+    assert folders.index("repo-fix-queue-fix") < folders.index("repo-SHOP-1-ONE")
+    report = _runner_log(land)
+    assert report.index(f"Merged {first}") < report.index(f"Started {blocked}"), report
+
+
+@pytest.mark.timeout(600)
+def test_4_setup_ships_the_work_queue(repo, gh, tmp_path):
+    """New and adopted repos can read and move queued fixes with both host guides installed.
+
+    Test-audit:
+    1. Protect setup delivery: after fresh init and live-app adoption, people can read and move
+       queue items and both host guides explain the command.
+    2. Setup could omit queue CLI support or leave one host guide without move instructions.
+    3. New; closest `tests/test_live_adopt.py::test_4_a_repo_with_history_adopts_forge` and
+       `tests/test_setup.py::test_29_doctor`; they check adoption and init, but not queue use or
+       the queue instructions in both guides.
+    4. No test-only production seam; this calls Forge's command entry point.
+    """
+    from test_live_adopt import ANSWERS, _live_app
+    from test_setup import _fresh_client
+
+    def exercise(root: Path, start_at: Path) -> None:
+        for slug in ("setup-first", "setup-second"):
+            started = repo.forge("fix", "start", f"Set up {slug}", "--done", f"{slug} is set up",
+                                 "--slug", slug, "--kind", "mechanical", cwd=start_at)
+            assert started.returncode == 0, started.stdout + started.stderr
+
+        shown = repo.forge("next", "--queue", cwd=root)
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+        assert shown.stdout.index("[setup-first]") < shown.stdout.index("[setup-second]"), shown.stdout
+
+        moved = repo.forge("next", "--move", "setup-second", "--before", "setup-first", cwd=root)
+        assert moved.returncode == 0, moved.stdout + moved.stderr
+        reordered = repo.forge("next", "--queue", cwd=root)
+        assert reordered.returncode == 0, reordered.stdout + reordered.stderr
+        assert reordered.stdout.index("[setup-second]") < reordered.stdout.index("[setup-first]"), reordered.stdout
+
+        for host in (".claude", ".codex"):
+            guide = (root / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+            assert "forge next --queue" in guide
+            assert "forge next --move ITEM --before OTHER" in guide
+            assert "forge next --move ITEM --after OTHER" in guide
+
+    fresh_home = tmp_path / "fresh"
+    fresh_home.mkdir()
+    fresh, initialized = _fresh_client(repo, gh, fresh_home)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    gh.respond("pr", "list", stdout="[]")
+    gh.respond("api", "graphql", stdout=json.dumps({
+        "data": {"repository": {"pullRequests": {"nodes": []}}}}))
+    exercise(fresh, fresh)
+
+    _live_app(repo)
+    gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
+               stdout='{"message":"Branch not protected","status":"404"}')
+    adopted = repo.forge("init", *ANSWERS)
+    assert adopted.returncode == 0, adopted.stdout + adopted.stderr
+    adopted_root = repo.path.parent / f"{repo.path.name}-fix-adopt-forge"
+    exercise(adopted_root, repo.path)
+
+
+@pytest.fixture
+def mixed_queue(client, gh, monkeypatch):
     client.git("config", "core.hooksPath", (client.path.parent / "no-hooks").as_posix())
     gh.respond("api", "user", "--jq", ".login", stdout="queue-user")
     merged_key, merged_branch = "QUEUE-DONE/MERGED", "task/QUEUE-DONE-MERGED"
@@ -241,36 +371,44 @@ The team needs one ordered view of its work.
     gh.respond("run", "view", "41", "--log-failed", stdout="")
     monkeypatch.setenv("FORGE_NOW", "2026-12-08T09:00:00Z")
 
-    # A worktree keeps the old roadmap. Only main's roadmap changes, moving the merged cleanup
-    # row ahead of the active story. Every view must read that one current order.
+    # Linked worktrees have different roadmaps. Before the first move, key order now
+    # replaces roadmap and plan order for both views.
     roadmap_path = client.path / "plans" / "roadmap.json"
     roadmap = json.loads(roadmap_path.read_text(encoding="utf-8"))
     roadmap["items"] = [roadmap["items"][1], roadmap["items"][0], *roadmap["items"][2:]]
     roadmap_path.write_text(json.dumps(roadmap), encoding="utf-8")
 
     expected = [
-        _row(1, merged_key, merged_title, "Story part", "Merged",
-             "Remove its finished work folder."),
-        _row(2, f"{STORY}/PICK", names["PICK"], "Story part", "Can start now", "Start building."),
-        _row(3, f"{STORY}/LOCAL", names["LOCAL"], "Story part", "Testing together",
-             "Wait for the shared checks to finish.", "A"),
-        _row(4, f"{STORY}/REMOTE", names["REMOTE"], "Story part", "In review",
-             "Act on the review when it finishes."),
-        _row(5, f"{STORY}/HELD", names["HELD"], "Story part", "Held",
-             "Wait for the full test run to pass on the default branch."),
-        _row(6, f"{STORY}/ASK", names["ASK"], "Story part", "Needs you",
+        _row(1, f"{STORY}/ASK", names["ASK"], "Story part", "Needs you",
              "Answer the worker’s question."),
-        _row(7, f"{STORY}/STALE", names["STALE"], "Story part", "Waiting",
-             "Wait for the checks to finish."),
-        _row(8, f"{STORY}/PAUSED", names["PAUSED"], "Story part", "Held", "You paused this work."),
-        _row(9, f"{STORY}/PARENT", names["PARENT"], "Story part", "Held",
-             "Wait for the full test run to pass on the default branch."),
-        _row(10, f"{STORY}/DEPENDENT", names["DEPENDENT"], "Story part", "Waiting",
+        _row(2, f"{STORY}/DEPENDENT", names["DEPENDENT"], "Story part", "Waiting",
              f"Wait for “{names['PARENT']}” to merge."),
+        _row(3, f"{STORY}/HELD", names["HELD"], "Story part", "Held",
+             "Wait for the full test run to pass on the default branch."),
+        _row(4, f"{STORY}/LOCAL", names["LOCAL"], "Story part", "Testing together",
+             "Wait for the shared checks to finish.", "A"),
+        _row(5, f"{STORY}/PARENT", names["PARENT"], "Story part", "Held",
+             "Wait for the full test run to pass on the default branch."),
+        _row(6, f"{STORY}/PAUSED", names["PAUSED"], "Story part", "Held", "You paused this work."),
+        _row(7, f"{STORY}/PICK", names["PICK"], "Story part", "Can start now", "Start building."),
+        _row(8, f"{STORY}/REMOTE", names["REMOTE"], "Story part", "In review",
+             "Act on the review when it finishes."),
+        _row(9, f"{STORY}/STALE", names["STALE"], "Story part", "Waiting",
+             "Wait for the checks to finish."),
+        _row(10, merged_key, merged_title, "Story part", "Merged",
+             "Remove its finished work folder."),
         _row(11, parked_key, parked_title, "Fix", "Needs you", "Merge the pull request."),
         _row(12, "queue-fix", "Fix the shared queue issue", "Fix", "Testing together",
              "Wait for the shared checks to finish.", "A"),
     ]
+    return expected, worktrees
+
+
+@pytest.mark.timeout(600)
+def test_1_views_share_the_work_queue(client, mixed_queue):
+    """The command and live board expose one ordered queue to the person using Forge."""
+    expected, worktrees = mixed_queue
+    merged_key, merged_branch = "QUEUE-DONE/MERGED", "task/QUEUE-DONE-MERGED"
     shown = client.forge("next", "--queue")
     assert shown.returncode == 0, shown.stdout + shown.stderr
     assert shown.stdout.splitlines() == _terminal_rows(expected), shown.stdout
@@ -300,7 +438,7 @@ The team needs one ordered view of its work.
         assert board["queue"] == expected
         fallback_key = f"{STORY}/PICK"
         assert board["viewer"] == "queue-user"
-        _look_at_queue(url, expected, fallback_key)
+        _browser(_BROWSER, url, json.dumps(expected), fallback_key)
 
         # The queue leaves even a now-clean merged worktree for the ordinary cleanup path.
         folder = worktrees[merged_branch]
@@ -318,6 +456,101 @@ The team needs one ordered view of its work.
         assert after_queue.returncode == 0, after_queue.stderr
         assert merged_key not in after_queue.stdout
         assert merged_key not in {row["key"] for row in snapshot(url)["queue"]}
+
+
+@pytest.mark.timeout(600)
+def test_2_move_saves_only_the_order(client, mixed_queue):
+    """Moves change the live order across checkouts without touching work, even when a target is held."""
+    expected, trees = mixed_queue
+    held, pick, blocked = (f"{STORY}/{part}" for part in ("HELD", "PICK", "DEPENDENT"))
+    keys = [row["key"] for row in expected]
+
+    def contents():
+        files = {path: path.read_bytes() for tree in (client.path, *trees.values())
+                 for path in tree.rglob("*") if path.is_file() and ".git" not in path.parts}
+        return client.git("show-ref"), client.git("worktree", "list", "--porcelain"), files
+
+    with live(client) as url:
+        assert snapshot(url)["queue"] == expected
+        before = contents()
+        moves = []
+        for key, direction, tree in [(pick, "--before", trees["fix/queue-fix"]),
+                                     (blocked, "--after", trees[f"task/{STORY}-LOCAL"])]:
+            old = keys.index(key) + 1
+            keys.remove(key)
+            keys.insert(keys.index(held) + int(direction == "--after"), key)
+            moves.append([tree.as_posix(), key, direction, held, old, keys.index(key) + 1, keys.copy()])
+        _browser(_MOVES, url, sys.executable, str(client.bin / "forge"), json.dumps(moves))
+        assert contents() == before
+        rows = snapshot(url)["queue"]
+        assert [row["key"] for row in rows] == keys
+        assert {row["key"] for row in rows if row.get("moved")} == {pick, blocked}
+        assert next(row for row in rows if row["key"] == held)["state"] == "Held"
+
+    saved = client.git("config", "--local", "--get", "forge.queueOrder")
+    valid = ("--move", held, "--before", pick)
+    for args, reason in [
+        (("--move",), "expected one argument"), (("--move", held, "--after"), "expected one argument"),
+        (("--move", held), "Use --move"), (("--before", pick), "Use --move"),
+        (("--move", "missing", "--before", held), "No item in the queue"),
+        (("--move", held, "--after", "missing"), "No item in the queue"),
+        (("--move", held, "--after", held), "Choose two different items"),
+        *((valid + extra, "Use --move") for extra in [
+            ("--after", blocked), ("--before", blocked), ("--move", pick), ("--queue",), ("--wait",), ("--offline",)]),
+    ]:
+        refused = client.forge("next", *args)
+        assert refused.returncode and reason in refused.stderr, refused
+        assert client.git("config", "--local", "--get", "forge.queueOrder") == saved
+
+    # A new key sorts first alphabetically among the fixes, but follows all saved work.
+    new = client.forge("fix", "start", "Add a receipt", "--done", "The receipt prints", "--slug", "add-receipt")
+    assert new.returncode == 0, new.stderr
+    keys.append("add-receipt")
+    path = trees["fix/parked-fix"] / ".factory/fixes/parked-fix.json"
+    original = path.read_bytes()
+    path.write_text(json.dumps({**json.loads(original), "status": "dropped"}), encoding="utf-8")
+    hidden = client.forge("board", "--json")
+    assert [row["key"] for row in json.loads(hidden.stdout)["queue"]] == [k for k in keys if k != "parked-fix"]
+    moved = client.forge("next", "--move", blocked, "--before", pick)
+    assert moved.returncode == 0, moved.stderr
+    keys.remove(blocked)
+    keys.insert(keys.index(pick), blocked)
+    path.write_bytes(original)
+    returned = client.forge("board", "--json")
+    assert [row["key"] for row in json.loads(returned.stdout)["queue"]] == keys
+
+
+_MOVES = r"""
+import json, subprocess, sys
+from playwright.sync_api import expect, sync_playwright
+url, python, forge, moves = sys.argv[1:]
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel='chrome', executable_path=__import__('os').environ.get('PLAYWRIGHT_CHROME_EXECUTABLE_PATH'),
+                                headless=True, args=['--no-sandbox'])
+    try:
+        page = browser.new_page()
+        page.goto(url + '#queue')
+        queue = page.get_by_role('region', name='Queue')
+        expect(queue).to_contain_text('forge next --move <item> --before <other>', timeout=60000)
+        entries = queue.get_by_role('listitem')
+        moved = set()
+        for cwd, key, direction, held, old, new, keys in json.loads(moves):
+            done = subprocess.run([python, forge, 'next', '--move', key, direction, held], cwd=cwd,
+                                  capture_output=True, text=True, encoding='utf-8', timeout=120)
+            assert done.returncode == 0 and f'from {old} to {new}.' in done.stdout, done
+            assert 'is next: "Build the first useful part"' in done.stdout, done
+            if direction == '--after':
+                assert 'Wait for “Keep the reviewed parent for its human merge” to merge.' in done.stdout, done
+            moved.add(key)
+            expect(entries.nth(new - 1)).to_contain_text('Moved by you', timeout=60000)
+            for i, item in enumerate(keys):
+                expect(entries.nth(i).get_by_text('Moved by you')).to_have_count(int(item in moved))
+        page.emulate_media(color_scheme='dark')
+        page.set_viewport_size({'width': 375, 'height': 812})
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    finally:
+        browser.close()
+"""
 
 
 def _row(place: int, key: str, title: str, kind: str, state: str, action: str,
@@ -454,10 +687,10 @@ with sync_playwright() as p:
 """
 
 
-def _look_at_queue(url: str, rows: list[dict], missing_key: str) -> None:
+def _browser(script, *args):
     shown = subprocess.run([REAL_UV or "uv", "run", "--no-project", "--python", "3.11", "--with",
                             "playwright==1.55.0", "--with", "axe-playwright-python==0.1.4", "python", "-c",
-                            _BROWSER, url, json.dumps(rows), missing_key], capture_output=True, text=True,
+                            script, *args], capture_output=True, text=True,
                            encoding="utf-8", timeout=300)
     assert shown.returncode == 0, shown.stdout + shown.stderr
 
