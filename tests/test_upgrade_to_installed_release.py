@@ -328,9 +328,11 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
         assert 'model: "claude-opus-5-5"' in previous
         upgrade.on_main(path, previous + "\n")
-    # History.story installs a reader model. Replace it with the earlier release's selection.
-    settings = re.sub(r"^models\.grill\.claude = .*\n", "", settings, flags=re.M)
-    settings = ('models.grill.claude = { model = "opus", effort = "medium" }\n'
+    # History.story installs a reader model. Replace it with the earlier release's selection
+    # and configure native Claude work so upgrade proves unused private SDKs stay absent.
+    settings = re.sub(r"^(?:tools|workers|models\.grill\.claude) = .*\n", "", settings, flags=re.M)
+    settings = ('tools = "claude"\nworkers = "claude"\n'
+                'models.grill.claude = { model = "opus", effort = "medium" }\n'
                 'models.explore.codex = { model = "gpt-6-luna", effort = "high" }\n' + settings)
     upgrade.on_main("forge.toml", settings)
     app_inputs = {"apps/mobile/package.json": '{"dependencies":{"expo":"*"}}',
@@ -358,14 +360,26 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         if adopted:
             result = upgrade.run(release)
         else:
-            # Upgrade runs the new release's sync, which moves Forge's old plugin.
+            # Upgrade runs the new release's sync, which moves Forge's old plugin and must leave
+            # absent private SDKs uninstalled for a native Claude chat even with codex on PATH.
             plugins = SimpleNamespace(bin=tmp_path / "claude-plugins")
             plugins.bin.mkdir()
             _claude(plugins, markets=[{"name": "forge", "source": "github", "repo": "knacklabs/symphony-forge"}],
                     plugins=[{"id": "forge@forge", "version": "1.2.55", "scope": "user", "enabled": True}])
+            _install(plugins.bin, "codex", f"#!{sys.executable}\nprint('codex-cli 0.1.0')\n")
+            no_sdks = tmp_path / "upgrade-no-sdks"
             with monkeypatch.context() as local:
+                local.delenv("CODEX_THREAD_ID", raising=False)
+                local.setenv("CLAUDECODE", "1")
+                local.setenv("FORGE_NO_RUNNER", "1")
+                local.setenv("XDG_DATA_HOME", str(no_sdks))
                 local.setenv("PATH", f"{plugins.bin}{os.pathsep}{os.environ['PATH']}")
                 result = upgrade.run(release)
+            assert not (no_sdks / "forge" / "claude-sdk").exists()
+            assert not (no_sdks / "forge" / "codex-sdk").exists()
+            assert not [call for call in upgrade.uv()
+                        if call["args"][:2] == ["pip", "install"]
+                        and call["args"][-1].startswith(("claude-agent-sdk==", "openai-codex=="))]
             assert [row["id"] for row in _state(plugins)["plugins"]] == [
                 "symphony-forge@symphony-forge"], result.stdout + result.stderr
             assert [row["name"] for row in _state(plugins)["markets"]] == ["symphony-forge"]

@@ -108,23 +108,17 @@ elif args[:2] == ["pip", "install"]:
 
 
 def test_4_setup_prepares_only_selected_routes(repo, gh, tmp_path, monkeypatch):
-    # Audit: protects selective SDK setup in sync/doctor, CLI-backed Autoreview without SDKs,
-    # explicit reader SDK repair + forge read, background Claude SDK, and two-tool cold reads.
-    # Regression: installing an unused SDK when the other CLI is on PATH, or skipping a needed SDK.
-    # Closest: test_3_local_reviews_installs_the_reader_sdk (does not cover native no-SDK routes,
-    # CLI Autoreview without SDKs, background Claude route, or two-tool Claude->Codex read).
+    # Audit: protects selective SDK setup from initial forge init through sync/doctor,
+    # CLI-backed Autoreview without SDKs, explicit reader SDK repair + forge read,
+    # background Claude SDK, and two-tool cold reads.
+    # Regression: installing an unused SDK at init/sync/doctor when the other CLI is on PATH,
+    # or skipping a needed SDK.
+    # Closest: test_3_local_reviews_installs_the_reader_sdk (does not cover init/native no-SDK
+    # routes, CLI Autoreview without SDKs, background Claude route, or two-tool Claude->Codex read).
     # No production seam needed; exercises real init, sync, doctor, close, and read commands.
     repo.enable_sdks()
-    gh.respond("auth", "status")
-    client, initialized = _fresh_client(repo, gh, tmp_path)
-    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-    for host in (".claude", ".codex"):
-        guide = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
-        assert "install a private Codex or Claude Agent SDK only for configured routes that use it" in guide
-        assert "existing repos get them when upgraded with `forge upgrade <release>`" in guide
-        assert "pass a mechanical review check without calling a model" in guide
-
-    data = Path(os.environ["XDG_DATA_HOME"])
+    source_data = Path(os.environ["XDG_DATA_HOME"])
+    clean_data = tmp_path / "clean-data"
     seeds = {}
     pins = {}
     sdk_envs = {}
@@ -132,15 +126,15 @@ def test_4_setup_prepares_only_selected_routes(repo, gh, tmp_path, monkeypatch):
         ("codex", "codex-sdk", "openai-codex"),
         ("claude", "claude-sdk", "claude-agent-sdk"),
     ):
-        sdk_root = data / "forge" / folder
+        sdk_root = source_data / "forge" / folder
         sdk_env, = (path for path in sdk_root.iterdir() if path.is_dir())
         pins[family] = (sdk_env / "forge-sdk-ready").read_text(encoding="utf-8").strip()
         seed = tmp_path / f"seed-{family}"
         shutil.copytree(sdk_env, seed, symlinks=True)
         (seed / "forge-sdk-ready").unlink()
         seeds[package] = seed.as_posix()
-        sdk_envs[family] = sdk_env
-        patient(lambda p=sdk_env: shutil.rmtree(p))
+        sdk_envs[family] = clean_data / "forge" / folder / sdk_env.name
+    monkeypatch.setenv("XDG_DATA_HOME", str(clean_data))
 
     _install(
         repo.bin, "uv",
@@ -148,19 +142,15 @@ def test_4_setup_prepares_only_selected_routes(repo, gh, tmp_path, monkeypatch):
     )
     calls_path = repo.bin / "uv-sdk-calls.jsonl"
     calls_path.write_text("", encoding="utf-8")
-
-    codex_home = tmp_path / "codex-home"
-    codex_home.mkdir()
-    (codex_home / "config.toml").write_text(
-        f'[projects.{json.dumps(str(client.resolve()))}]\ntrust_level = "trusted"\n',
-        encoding="utf-8")
-    monkeypatch.setenv("CODEX_HOME", str(codex_home))
     _install(repo.bin, "claude", f'#!{sys.executable}\nimport sys\n'
              'print("2.1.300 (Claude Code)" if sys.argv[1:] == ["--version"] else "Logged in")\n')
     _install(repo.bin, "codex", f'#!{sys.executable}\nimport sys\n'
              f'print("codex-cli {pins["codex"]}" if sys.argv[1:] == ["--version"] '
              'else "Logged in using ChatGPT")\n')
     monkeypatch.delenv("CODEX_BIN", raising=False)
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("FORGE_NO_RUNNER", "1")
     _install_autoreview(tmp_path, monkeypatch)
 
     def clear_sdks():
@@ -176,12 +166,29 @@ def test_4_setup_prepares_only_selected_routes(repo, gh, tmp_path, monkeypatch):
             if json.loads(line)[:2] == ["pip", "install"]
         ]
 
-    # 1. Claude coordinating chat with tools="claude", workers="claude", no reviews, FORGE_NO_RUNNER=1:
-    # both CLIs are on PATH, yet both private SDKs stay absent through sync and doctor.
-    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
-    monkeypatch.setenv("CLAUDECODE", "1")
-    monkeypatch.setenv("FORGE_NO_RUNNER", "1")
-    (client / "forge.local.toml").write_text('tools = "claude"\nworkers = "claude"\n', encoding="utf-8")
+    # 1. Fresh repo setup in a Claude coordinating chat with tools="claude", workers="claude",
+    # no reviews, FORGE_NO_RUNNER=1, both CLIs on PATH, and neither private SDK installed:
+    # init, sync, and doctor keep both SDKs absent.
+    assert not sdk_envs["codex"].exists()
+    assert not sdk_envs["claude"].exists()
+    gh.respond("auth", "status")
+    client, initialized = _fresh_client(repo, gh, tmp_path, "--tools", "claude")
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    assert uv_installs() == []
+    assert not sdk_envs["codex"].exists()
+    assert not sdk_envs["claude"].exists()
+    for host in (".claude", ".codex"):
+        guide = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        assert "install a private Codex or Claude Agent SDK only for configured routes that use it" in guide
+        assert "existing repos get them when upgraded with `forge upgrade <release>`" in guide
+        assert "pass a mechanical review check without calling a model" in guide
+
+    codex_home = tmp_path / "codex-home"
+    codex_home.mkdir()
+    (codex_home / "config.toml").write_text(
+        f'[projects.{json.dumps(str(client.resolve()))}]\ntrust_level = "trusted"\n',
+        encoding="utf-8")
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
 
     for cmd in (("sync",), ("doctor",), ("doctor", "--fix")):
         done = repo.forge(*cmd, cwd=client)
