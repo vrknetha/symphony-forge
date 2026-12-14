@@ -318,10 +318,8 @@ Ask one question at a time, recommendation first. Save each answer before the ne
   When you, a planner or a worker think of something useful that nothing needs, add one line
   `- <YYYY-MM-DD>: <the idea>` to `plans/ideas.md` in the branch in hand and build nothing for it.
   Remove a saved-for-later entry when the owner says to do it now, as the command table explains.
-- `forge hook context` and `forge next` show the open idea list, and `forge next` shows how long
-  pending work has been idle. A stale item shows a question
-  with start, hold or drop choices. Ask the owner. Do not hold or drop the item yourself. A daily
-  notice gives the same choices.
+- `forge hook context` and `forge next` show open ideas; `forge next` shows how long pending work
+  has been idle. Stale items and the daily notice offer start, hold or drop: ask the owner first.
 
 ## Switch to a production branch
 
