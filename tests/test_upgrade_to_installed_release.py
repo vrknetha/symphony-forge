@@ -35,9 +35,9 @@ import yaml
 from types import SimpleNamespace
 
 from claude_plugin_stub import _claude, _state
-from conftest import REAL_UV, ROOT, Repo
+from conftest import REAL_UV, ROOT, Repo, _install
 from guide_text import release_appendix
-from installed_release import installed_target_release  # noqa: F401 -- pytest discovers the imported fixture here
+from installed_release import installed_target_release, uv_no_index_config  # noqa: F401 -- pytest discovers the imported fixture here
 from test_close import CLEAN, GREEN, body, env  # noqa: F401
 from test_database_boundary_delivery import assert_boundary_guides
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
@@ -115,7 +115,7 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     isolated_data = upgrade.repo.bin.parent / "data"
     cache = isolated_data / "forge/companions/ui" / installed_target_release["version"].removeprefix("v")
     monkeypatch.setenv("XDG_DATA_HOME", str(isolated_data))
-    monkeypatch.setenv("UV_NO_INDEX", "1")
+    monkeypatch.setenv("UV_CONFIG_FILE", uv_no_index_config(tmp_path))
     monkeypatch.setenv("UV_FIND_LINKS", str(installed_target_release["feed"]))
     monkeypatch.setenv("FORGE_TEST_RELEASE_SITE", str(installed_target_release["site"]))
     monkeypatch.setenv("FORGE_TEST_RELEASE_VERSION", installed_target_release["version"])
@@ -136,6 +136,13 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     assert historical.returncode == 0, historical.stdout + historical.stderr
     tool_bin = tmp_path / "uvbin"
     tool_bin.mkdir(exist_ok=True)
+    monkeypatch.setenv("UV_TOOL_BIN_DIR", str(tool_bin))
+    _install(
+        tool_bin, "uvx",
+        f"#!{sys.executable}\nimport subprocess, sys\n"
+        "args = [arg for arg in sys.argv[1:] if arg != '-q']\n"
+        f"sys.exit(subprocess.run([sys.executable, {str(upgrade.repo.bin / 'uv')!r}, 'tool', 'run', *args]).returncode)\n",
+    )
     old_launcher = tmp_path / "releases/v1.2.58/forge"
     shutil.copy2(old_launcher, tool_bin / "forge")
     if os.name == "nt":
@@ -164,7 +171,7 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         '    if (here / "uv-install-fails").exists():\n'
         '        sys.exit("error: Failed to fetch the release: network is unreachable")\n'
         f'    assert args[-1] == {expected_req!r}, args\n'
-        f'    real_env = {{k: v for k, v in os.environ.items() if k != "UV_NO_INDEX"}}\n'
+        f'    real_env = {{k: v for k, v in os.environ.items() if k not in ("UV_NO_INDEX", "UV_CONFIG_FILE")}}\n'
         f'    real_env["UV_CACHE_DIR"] = {uv_cache!r}\n'
         f'    real_env["UV_TOOL_DIR"] = {str(tmp_path / "uvtools")!r}\n'
         f'    real_env["UV_TOOL_BIN_DIR"] = {str(tool_bin)!r}\n'
