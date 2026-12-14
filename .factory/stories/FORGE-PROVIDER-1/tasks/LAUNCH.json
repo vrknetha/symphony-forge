@@ -187,7 +187,7 @@
     "last_finding_number": 7,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -202,13 +202,23 @@
     {
       "at": "2026-12-14T12:20:26.948366+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T12:23:40.276258+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "745cde1fb6822076a5707f49e4361ca7614f740f",
-    "keys": {},
-    "round": null
+    "close": "36a7a6f4-85cb-4864-a0d3-9adaba6d0a0c",
+    "head": "b8c963bd7b3a34ddcbd142c4a12f062f3b81fd1b",
+    "keys": {
+      "the open P0 failed launches permanently consume capacity and can leave paid instances running in src/forge/templates/aws/admit.mjs": 1,
+      "the open P0 not done: a third starts only after aws confirms that a machine is gone in src/forge/templates/aws/admit.mjs": 1,
+      "the open P0 not done: each machine takes one job in src/forge/templates/aws/admit.mjs": 1,
+      "the open P0 test: with the limit at 2, six queued jobs and a repeated delivery start at most two machines in tests/test_aws_capacity.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
