@@ -175,6 +175,15 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
     }
   }
 
+  async function cleanupPendingRunners() {
+    for (const [, slot] of slots.entries()) {
+      if (!slot.assignedJobId?.N) {
+        await cleanupRunner(slot);
+        await deleteSecretQuietly(secrets, DeleteSecretCommand, slot.secretName?.S).catch(() => {});
+      }
+    }
+  }
+
   async function releaseUnlaunchedSlot(slotKey, slot) {
     const workKeys = (slot.work?.L ?? []).map((entry) => entry.S).filter(Boolean);
     if (!workKeys.length && slot.jobId?.N) workKeys.push(`work#${slot.jobId.N}`);
@@ -194,7 +203,8 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
     const minutes = Math.max(0, Math.ceil((now - launchTime) / 60));
     await deleteSecretQuietly(secrets, DeleteSecretCommand, slot.secretName?.S);
     await cleanupRunner(slot);
-    const assigned = slot.assignedBranch?.S || (slot.assignedJobId?.N ? slot.branch?.S : '');
+    const sameJob = slot.assignedJobId?.N && slot.assignedJobId.N === slot.jobId?.N;
+    const assigned = slot.assignedBranch?.S || (sameJob ? slot.branch?.S : '');
     const doneBranch = slot.state?.S === 'failed' ? '' : (assigned || '');
     try {
       await db.send(new PutItemCommand({
@@ -451,7 +461,10 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
       let liveJob;
       try {
         ctx = await ghContext(installationId);
-        if (!ctx.repo.private) continue;
+        if (!ctx.repo.private) {
+          await cleanupPendingRunners();
+          continue;
+        }
         liveJob = await readJob(ctx.repo.fullName, jobId, ctx.token);
       } catch {
         continue;
@@ -515,9 +528,7 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
       continue;
     }
     if (!ctx.repo.private) {
-      for (const [, slot] of slots.entries()) {
-        if (!slot.assignedJobId?.N) await cleanupRunner(slot);
-      }
+      await cleanupPendingRunners();
       break;
     }
     let job;
