@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 424,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -32,43 +32,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "4bb7ec32e81afe41cf7e5a27d597ee6d25142151c4697ad5c9f249d3ea6866d8",
-    "changed": "e1f5ce53b1ef33293aa06ecabc294ecdcb9601751a7ce5115f389dd6e9114d23",
-    "commit": "e8961b2e6d4612126265494637bfd85bd9a73819",
+    "branch_diff": "8f09c11a1a501aa31d76f96eedbed881c1ac0bde6dc3ce9dba47379fbb54fd12",
+    "changed": "365866957ce228b548b00db45baf9d3dfb286d9b4e942d7093f040ced390a3e1",
+    "commit": "b96ba02becc6bf453985eaaca67d76f91176cbad",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - upgrading an existing repository configured for native Claude work.\nThe installed-release test adds only guide-text assertions. They would pass if upgrade published the new guide but continued installing the unnecessary Claude SDK. The new setup test also enables both SDKs before initialization at tests/test_personal_reader_sdk.py:117 and removes them afterward. Its selective installation checks exercise subsequent sync and doctor commands. Exercise the installed release's upgrade with an initially absent, unnecessary SDK and assert it stays absent, while preserving the existing upgrade checks.",
-        "file": "tests/test_upgrade_to_installed_release.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 424,
-        "priority": "P1",
-        "title": "Test: New repos get the changes at setup and existing repos get them on upgrade",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\nThe close test checks that the Autoreview fake received `--engine codex`, but the Codex CLI stub records no invocation. The cold-read checks at lines 291 and 326 likewise accept any successful exit. A successful fallback to another reader would satisfy those assertions, particularly when both SDKs are installed. Record the actual tool calls at the existing stub boundaries and assert the selected family for each scenario.",
-        "file": "tests/test_personal_reader_sdk.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 258,
-        "priority": "P2",
-        "title": "Follow-up: Verify the selected CLI and cold-reader invocations",
-        "work": 2
-      }
-    ],
-    "id": "30b6e8c5-cdb8-49b8-b4e1-0161eaa077e3",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9f3db1da-5151-4f3a-aa35-13b0a5752ddd",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T13:09:31.023084+00:00",
@@ -95,6 +71,10 @@
       "at": "2026-12-14T15:32:11.120848+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T15:41:34.365687+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
