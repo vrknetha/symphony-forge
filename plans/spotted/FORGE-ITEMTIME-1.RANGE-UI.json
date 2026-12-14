@@ -98,6 +98,17 @@
       "item": "FORGE-ITEMTIME-1/RANGE-UI",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tSync the updated board instructions into both Forge skill copies",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 520,
+      "text": "Sync the updated board instructions into both Forge skill copies",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
