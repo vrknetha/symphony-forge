@@ -1293,10 +1293,12 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         return
 
     if case == "local_branch_without_worktree_resumes":
-        # Local-only started branch with no worktree: runner reopens it via task.pick_up and merges.
+        # Already 8-day-old local-only started branch with no worktree: runner reopens via task.pick_up and merges.
         _agent(land)
+        monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
         assert land.repo.forge("fix", "start", "Local branch", "--done", "Resumes without worktree",
                                "--slug", "local-only").returncode == 0
+        monkeypatch.delenv("FORGE_NOW", raising=False)
         branch = "fix/local-only"
         land.repo.git("worktree", "remove", str(tmp_path / "repo-fix-local-only"))
         # Remove the remote ref so the branch exists only locally.
@@ -1312,7 +1314,8 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
 
     if case == "human_merge_after_24h_resumes_dependent_work":
         # Default merge = "human": polling continues past 24 hours with no age cutoff; a merge after
-        # 24 hours still removes ONE's folder and resumes dependent part TWO, and closing TWO's PR ends the poll.
+        # 24 hours still removes ONE's folder and resumes dependent part TWO, and closing TWO's PR ends
+        # the poll with a concrete stop and next step for the remaining branch.
         _agent(land, 'merge = "human"\n')
         folder = _setup_two_part_story(land)
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
@@ -1332,12 +1335,19 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         _wait_for(lambda: "SHOP-1/TWO is ready; a human merges" in _runner_log(land),
                   timeout=60.0, detail=lambda: _runner_log(land))
         assert not (tmp_path / "repo-SHOP-1-ONE").exists()
-        # Closing TWO's PR confirms closure and ends the poll cleanly.
+        # Closing TWO's PR confirms closure, ends the poll, and records a stop with a concrete next step.
         pr_path = land.repo.bin / "pr-task-SHOP-1-TWO.json"
         pr_data = json.loads(pr_path.read_text("utf-8"))
         pr_data["state"] = "CLOSED"
         pr_path.write_text(json.dumps(pr_data), "utf-8")
         _wait_for(lambda: _runner_exited(tmp_path), timeout=60.0, detail=lambda: _runner_log(land))
+        saved = json.loads((land.repo.path / ".git/forge/runner.json").read_text("utf-8"))
+        stop = saved.get("runner_stops", {}).get("SHOP-1/TWO", {})
+        assert "closed without merging" in stop.get("reason", ""), saved
+        assert "forge land SHOP-1/TWO" in stop.get("next_step", ""), saved
+        offline = land.repo.forge("next", "--offline")
+        assert offline.returncode == 0 and "closed without merging" in offline.stdout, offline.stdout
+        assert "Next: forge land SHOP-1/TWO" in offline.stdout, offline.stdout
         return
 
     if case == "two_part_human_merge":

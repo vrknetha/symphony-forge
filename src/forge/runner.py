@@ -521,6 +521,27 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             tidy_needed.add(top)
             pass_needed.add(top)
 
+    def record_closed_pr(top: Path, item: str) -> None:
+        key = (top, item)
+        update_poll(key, None)
+        clear_item_retry(key)
+        default = repo.default_branch(top)
+        if task._merged(f"origin/{default}", item, top):
+            record_merge(top, item)
+            return
+        if _item_dropped(top, item):
+            stops.lift(top, item)
+            quiet.add(key)
+            pass_needed.add(top)
+            return
+        reason = f"The pull request for {item} was closed without merging, and its branch is still open."
+        step = f"Next: forge land {item} to reopen it, or drop the item if it is no longer needed"
+        if stops.recovery(top, item).get("reason") != reason:
+            stops.lift(top, item, keep_stop=True)
+            stops.ended(top, item, 0, [], message=reason, next_step=step)
+        quiet.add(key)
+        pass_needed.add(top)
+
     def run_pass() -> int | bool | None:
         nonlocal disk_top, disk_key, info_written, last_wake, next_pass
         now = time.monotonic()
@@ -692,10 +713,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     record_merge(top, item)
                     merge_happened = True
                 elif pr_state == "CLOSED":
-                    update_poll(key, None)
-                    clear_item_retry(key)
-                    quiet.add(key)
-                    pass_needed.add(top)
+                    record_closed_pr(top, item)
                 else:
                     info["delay"] = min(info["delay"] * 2, _POLL_CAP)
                     info["next"] = now + info["delay"]
@@ -939,7 +957,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 record_merge(top, item)
                                 merge_happened = True
                             elif pr_state == "CLOSED":
-                                quiet.add(key)
+                                record_closed_pr(top, item)
                             elif pr_state is None:
                                 schedule_item_retry(key, 0, [], now)
                             else:

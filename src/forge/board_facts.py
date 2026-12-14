@@ -907,7 +907,8 @@ def busy(check: Item) -> bool:
 
 
 def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_waits: dict[str, list[Item]],
-              best: dict[str, Any], github: Item | None, now: datetime, runs: list[Item]) -> list[Item]:
+              best: dict[str, Any], github: Item | None, now: datetime, runs: list[Item],
+              maps: list[Item] | None = None) -> list[Item]:
     """Every item waiting on a person, oldest first, as `nextstep.person_waits` decides it: the
     waits each part's and fix's row worked out, failed checks idle a day or more, each story's plan approval or blocking problem,
     and the failed full test run."""
@@ -940,22 +941,42 @@ def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_wa
     open_prs = github.get("open", []) if github is not None else cached_open_prs(top)
     visible = work_queue.visible_stops(top, branches, open_prs)
     entries_by_id = {entry["id"]: entry for entry in found if entry.get("id") in rows_by_id}
+    part_titles = {part["id"]: part.get("title") or part["id"]
+                   for entry in (maps or []) for part in entry.get("parts", [])}
     for item, stop in visible.items():
         row = rows_by_id.get(item)
-        if row is None or row["state"] in ("done", "building", "approved, not started"):
+        if row is not None and row["state"] == "done":
             continue
+        if row is None:
+            parent = rows_by_id.get(item.split("/", 1)[0]) if "/" in item else None
+            if parent is not None and parent["state"] == "done":
+                continue
+            row = {"id": item, "kind": "task" if "/" in item else ("story" if story.KEY.fullmatch(item) else "fix"),
+                   "title": part_titles.get(item, item)}
         entry = entries_by_id.get(item)
         if entry is None:
             reason = "owner question" if stop.get("question") else stop.get("kind") or "owner"
             entry = _entry(row, reason, stop.get("reason"), None, now)
+            if stop.get("next_step"):
+                entry["next_step"] = stop["next_step"]
             found.append(entry)
             entries_by_id[item] = entry
-        if stop.get("next_step"):
-            entry["next_step"] = stop["next_step"]
+        elif not stop.get("question") and (stop.get("kind") == "manual"
+                                           or "closed without merging" in (stop.get("reason") or "")):
+            entry["reason"] = stop.get("kind") or entry["reason"]
+            if stop.get("reason"):
+                entry["detail"] = stop["reason"]
+            if stop.get("next_step"):
+                entry["next_step"] = stop["next_step"]
         if question := stop.get("question"):
             entry["question"] = question["text"]
             entry["question_accepted"] = question["accepted"]
             entry["recipient_login"] = stop.get("recipient_login")
+            if stop.get("next_step"):
+                if entry["reason"] in ("owner question", "worker question", "approval", "review loop"):
+                    entry["next_step"] = stop["next_step"]
+                else:
+                    entry["question_next_step"] = stop["next_step"]
     found += runs
     for entry in found:
         entry["waited_seconds"] = entry.pop("seconds")
@@ -1142,7 +1163,7 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
     now = time_records.when(repo.now()) or datetime.now(timezone.utc)
     rows = [row for parent in items.values() for row in (parent, *parent["children"])]
     waiting = needs_you(top, rows, readiness, person_waits, best, github, now,
-                        failed_runs(top, items, best, now))
+                        failed_runs(top, items, best, now), maps)
     slow = blocked(top, rows, best, maps, now)
     work = [counts[kind][state] for state in ("in progress", "ready to merge") for kind in ("parts", "fixes")]
     building = counts["stories"]["building"]

@@ -206,7 +206,7 @@ def recovery(top: Path, item: str) -> dict[str, Any]:
 
 
 def _record(top: Path, item: str, branch: str, tree: Path, kind: str, now: float | None,
-            *, reason: str = "") -> dict[str, Any]:
+            *, reason: str = "", next_step: str = "") -> dict[str, Any]:
     from forge import board_facts, time_records
 
     key, _, part = item.partition("/")
@@ -221,7 +221,7 @@ def _record(top: Path, item: str, branch: str, tree: Path, kind: str, now: float
         "owner": ("Forge needs a decision or a check from you.", "Run forge next for the next step."),
     }[kind]
     return {"branch": branch, "head": repo.git("rev-parse", "HEAD", cwd=tree), "kind": kind,
-            "reason": reason or default_reason, "next_step": step, "retry_at": now,
+            "reason": reason or default_reason, "next_step": next_step or step, "retry_at": now,
             "recipient_login": assigned or board_facts.person({"events": events}, field="started_by")["login"]}
 
 
@@ -260,6 +260,7 @@ def maintain(top: Path, now: float, *, wake: bool) -> float | None:
             current = records.get(item)
             signature = data["told"].get(item)
             source = None
+            custom_reason, custom_step = "", ""
             if item in data["stopped"]:
                 kind = "manual"
             elif signature and signature == _sig(top, item, tree):
@@ -271,16 +272,21 @@ def maintain(top: Path, now: float, *, wake: bool) -> float | None:
                 kind = "owner" if source else runner_recovery.classify(message, tree)
                 if current and kind == "routine" and current["kind"] == "owner":
                     kind = "owner"  # The runner has already used its retry budget.
+                if kind == "owner" and not source and message.startswith("The pull request for "):
+                    body, _, step = message.partition("\nNext: ")
+                    custom_reason, custom_step = body.strip(), step.strip()
             elif current and current["kind"] == "routine" and current["head"] == repo.git(
                     "rev-parse", "HEAD", cwd=tree):
                 continue
             else:
                 records.pop(item, None)
                 continue
-            if current and current["kind"] == kind and current["head"] == repo.git("rev-parse", "HEAD", cwd=tree):
+            if (current and current["kind"] == kind and current["head"] == repo.git("rev-parse", "HEAD", cwd=tree)
+                    and (not custom_reason or current.get("reason") == custom_reason)):
                 record = current.copy()
             else:
-                record = _record(top, item, branch, tree, kind, now if kind == "routine" else None)
+                record = _record(top, item, branch, tree, kind, now if kind == "routine" else None,
+                                 reason=custom_reason, next_step=custom_step)
             if source:
                 runner_questions.attach(record, current or {}, *source, now)
             elif record.get("question"):
@@ -471,6 +477,13 @@ def full_report(top: Path, lines: list[str], prs: list[dict] | None = None) -> l
             lines.extend([pr.get("url", ""), text, step])
         if question and not question["accepted"]:
             lines.append(f"{pr.get('url', '')} {runner_questions.PENDING}")
+    items, _ = work_queue.unfinished(top, prs=prs)
+    for item, entry in items.items():
+        if not entry.stop or entry.stop.get("kind") != "remote":
+            continue
+        step = work_queue._next_line(entry.stop["next_step"])
+        if step not in lines and entry.stop["reason"] not in report:
+            lines.extend([f"{item} needs you:", entry.stop["reason"], step])
     return lines
 
 

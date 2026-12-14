@@ -296,13 +296,17 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
         _wait_for(past_24h, timeout=60, detail=lambda: _runner_log(land))
         assert inventory_reads() == reads_before
         assert not _runner_exited(tmp_path), _runner_log(land)
-        # Closing the PR ends the poll and lets the runner exit cleanly without extra inventory reads.
+        # Closing the PR ends the poll, records a concrete stop for the open branch, and exits cleanly.
         pr_path = land.repo.bin / f"pr-task-{STORY}-ONE.json"
         pr_data = json.loads(pr_path.read_text("utf-8"))
         pr_data["state"] = "CLOSED"
         pr_path.write_text(json.dumps(pr_data), "utf-8")
         _wait_for(lambda: _runner_exited(tmp_path), timeout=60, detail=lambda: _runner_log(land))
         assert inventory_reads() == reads_before
+        saved = json.loads((land.repo.path / ".git/forge/runner.json").read_text("utf-8"))
+        stop = saved.get("runner_stops", {}).get(f"{STORY}/ONE", {})
+        assert "closed without merging" in stop.get("reason", ""), saved
+        assert f"forge land {STORY}/ONE" in stop.get("next_step", ""), saved
     else:
         if wait == "owner_stops_merge":
             # The merge notice follows entry into the poll. The child's ready line comes first.
