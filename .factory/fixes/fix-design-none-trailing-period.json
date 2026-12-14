@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T17:55:02.875326+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T17:57:13.672051+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "a741af13c46dd062a08a6e3d5b693fe0c150415b",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "forge read refuses a Design: none (<why>). line when it ends with a trailing full stop (GitHub #264)"
+  "why": "forge read refuses a Design: none (<why>). line when it ends with a trailing full stop (GitHub #264)",
+  "worker": "antigravity"
 }
