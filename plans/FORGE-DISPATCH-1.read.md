@@ -1,21 +1,19 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-14T02:54:41.292803+00:00
-seconds: 212.288
-read_hash: 68a433477b124b0beaa3f07ffedfe3152118542d
-round: 1
-passed: no
-doc_seen: 68a433477b124b0beaa3f07ffedfe3152118542d
+read_at: 2026-12-14T03:17:45.336371+00:00
+seconds: 59.526
+read_hash: b860ed9fc7f35d9262c9f936367a4b16934e467e
+round: 2
+passed: yes
+doc_seen: b860ed9fc7f35d9262c9f936367a4b16934e467e
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 90e20b6ffbc4869c159c4e1445d58056378727a1
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a27276-1387-7bd3-a99a-053b998c27a2
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-14T02:51:08.826340+00:00
-run_ended_at: 2026-12-14T02:54:41.108101+00:00
 ---
 # Cold read notes
 
@@ -83,4 +81,18 @@ Only a genuine trade-off goes to the human, as a question with options.
 7. Advisory: Split: HOSTS → machine capacity and disk recovery.
    Raise: Plan gap
    `plans/FORGE-DISPATCH-1.md:36–40,52` combines destination selection with recovery from failed local writes across repositories. Each has an independent outcome. Machine admission lives in `src/forge/machine.py:265–356`, while disk retry and timeout handling live in `src/forge/runner.py:478–529,1008–1023`. Separate the two changes and order their shared runner edits.
+   Gain 3, Work 2, Harm 3
+
+## Round 2
+
+8. Disputed keep 2: The new fallback assigns queued checks to the wrong pool when job labels are missing.
+   Raise: Functional
+   Case: normal use - A repository uses separate test and regular runners, and GitHub cannot return job labels.
+   `plans/FORGE-DISPATCH-1.md:42` assigns `tests` and `test group N of M` to the test runner. `src/forge/prcheck.py:155–160` names the regular runner’s final result job `tests`, and `src/forge/prcheck.py:851–856` sends documentation tests to the regular runner. The fallback can block the free pool while admitting work to the full one. Use the generated workflow’s actual routing and withhold admission when the destination remains ambiguous. Prove both cases without labels.
+   Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+9. Advisory: Split: CI → pool admission and releasing merge priority.
+   Raise: Plan gap
+   `plans/FORGE-DISPATCH-1.md:42–44,58` combines two independently demonstrable outcomes. Pool admission determines whether new checks can start. Releasing merge priority lets unrelated work proceed during existing check waits. The first concerns `src/forge/checks.py:398–400,843–850`. The second changes separate scheduling rules in `src/forge/land.py:928–931` and `src/forge/runner.py:899–900,967–976`. Give each outcome its own task and order their shared edits.
    Gain 3, Work 2, Harm 3
