@@ -8,9 +8,9 @@ from test_stacked_fixes_count_only_their_own_changes import configured, land_on_
 STORY = "review-after-replay"
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
-def test_1_reused_review_passes_pr_check_after_replay(env, previous):
-    repo = configured(env, previous)
+@pytest.mark.parametrize("_previous", [False], ids=["new"])
+def test_1_reused_review_passes_pr_check_after_replay(env, _previous):
+    repo = configured(env, False)
     fix, where = started(repo, "Repair a greeting")
     env.commit(where, "src/greeting.py", "GREETING = 'Hello'\n",
                "Work\n\nProof list:\n- Done when: check: The fixture's greeting was checked.")

@@ -236,10 +236,6 @@ def test_2_git_merges_and_release_tags_set_idea_states(intake, tmp_path):
     shown = _next(repo, top)
     assert "SHIPPED-1: Keep the shipped idea visible is saved for later." in shown
 
-    partial_drop = repo.forge("story", "drop", "PARTIAL-1", "--because", "Stop the rest", cwd=top)
-    assert partial_drop.returncode == 1
-    assert "PARTIAL-1 has started parts, so it cannot be dropped." in partial_drop.stdout + partial_drop.stderr
-
     peer = tmp_path / "idea-list-old-checkout"
     repo.git("clone", "-q", repo.git("remote", "get-url", "origin", cwd=top), str(peer), cwd=top)
     _write(repo, peer, "plans/roadmap.json", json.dumps({"items": []}))
@@ -281,6 +277,7 @@ def test_3_session_and_next_report_stale_git_work_without_changing_it(
         ("OLD-ONE", "Four day approved story", ("ONE",), "2026-11-24T12:00:00+00:00"),
         ("OLD-TWO", "Another old approved story", ("ONE",), "2026-11-24T12:00:00+00:00"),
         ("RECENT-ONE", "Recent approved story", ("ONE",), "2026-11-29T12:00:00+00:00"),
+        ("UNDATED-ONE", "Undated approved story", ("ONE",), None),
         ("DEFAULT-ONLY", "Story with a default branch update", ("ONE",), "2026-11-24T12:00:00+00:00"),
         ("PARTIAL-ONE", "Partly merged story", ("ONE", "TWO"), "2026-11-24T12:00:00+00:00"),
         ("MERGED-OLD", "Completed story waiting for a release", ("ONE",), "2026-11-24T12:00:00+00:00"),
@@ -328,6 +325,14 @@ def test_3_session_and_next_report_stale_git_work_without_changing_it(
             force_paths=(".factory/fixes/old-fix.json",))
     repo.git("checkout", "-q", "main", cwd=top)
     _publish_default(repo, top)
+    recent_fix = "2026-11-30T06:00:00+00:00"
+    with monkeypatch.context() as clock:
+        clock.setenv("FORGE_NOW", recent_fix)
+        clock.setenv("GIT_AUTHOR_DATE", recent_fix)
+        clock.setenv("GIT_COMMITTER_DATE", recent_fix)
+        started = repo.forge("fix", "start", "Fix a recent issue", "--done", "The recent issue is fixed",
+                             "--kind", "mechanical", "--slug", "recent-fix", cwd=top)
+        assert started.returncode == 0, started.stdout + started.stderr
 
     real_git = shutil.which("git")
     assert real_git
@@ -395,17 +400,26 @@ def test_3_session_and_next_report_stale_git_work_without_changing_it(
         "Story with a default branch update", "Partly merged story", "Fix an older issue",
     }
     assert "Recent approved story" not in "\n".join(stale_lines)
+    assert "Fix a recent issue" not in "\n".join(stale_lines)
     assert "Held story" not in "\n".join(stale_lines)
     assert state_snapshot() == before
 
     shown = _next(repo, top)
+    shown_lines = shown.splitlines()
+    assert "Recent approved story is approved. Idle for 1 day." in shown_lines, shown
+    assert "Fix a recent issue is in progress. Idle for 6 hours." in shown_lines, shown
+    assert "Undated approved story is approved." in shown_lines, shown
+    assert "Four day approved story is approved." in shown_lines, shown
+    assert "Four day approved story has not moved for 4 days." in shown_lines, shown
+    assert "Fix an older issue is in progress." in shown_lines, shown
+    assert "Fix an older issue has not moved for 5 days." in shown_lines, shown
+    assert "Held story is held for later." in shown_lines, shown
     assert ("Ask the owner: start, hold or drop? Start: forge task start OLD-ONE/ONE. "
             "Hold: forge story drop OLD-ONE --later. "
             'Drop: forge story drop OLD-ONE --because "<reason>".') in shown, shown
     partial_ask = next(line for line in shown.splitlines()
                        if line.startswith("Ask the owner:") and "PARTIAL-ONE" in line)
-    assert "Drop: not possible once a part has merged; hold it." in partial_ask
-    assert 'Drop: forge story drop PARTIAL-ONE --because' not in partial_ask
+    assert 'Drop: forge story drop PARTIAL-ONE --because "<reason>".' in partial_ask
     assert "Merged and waiting for a release: Completed story waiting for a release." in shown, shown
     fix_ask = next(line for line in shown.splitlines()
                    if line.startswith("Ask the owner:") and "old-fix" in line)

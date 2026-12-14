@@ -61,7 +61,8 @@ def show(args: argparse.Namespace) -> int:
         state = (f"Dismissed: {dismissed[n]}." if n in dismissed else
                  f"Follow-up: {f['follow_up']}." if f.get("follow_up") else
                  "Open: blocks the merge." if n in holding else "Open: does not block the merge.")
-        print(f"\n{n}. {score.severity(f)} {f['title']} ({f['file']}:{f['line']})\n{state}\n{f['body']}")
+        print(f"\n{review.display_number(result, n)}. {score.severity(f)} {f['title']} "
+              f"({f['file']}:{f['line']})\n{state}\n{f['body']}")
     return 0
 
 
@@ -91,11 +92,32 @@ def _modes_kept(top: Path, base: str, head: str) -> bool:
     return True
 
 
+def generated_settings(item: str, state: dict[str, Any], previous: str, current: str) -> bool:
+    """Permit version changes and the model edits made by an actual upgrade."""
+    from forge import upgrade
+
+    old = tomllib.loads(previous)
+    new = tomllib.loads(current)
+    old.pop("version", None)
+    release = new.pop("version", None)
+    if old == new:
+        return True
+    if release and upgrade.made(item, state, release):
+        try:
+            edited, _ = sync.upgrade_review_models(previous)
+        except ValueError:
+            return False
+        expected = tomllib.loads(edited)
+        expected.pop("version", None)
+        return expected == new
+    return False
+
+
 def upgrade_only(top: Path, item: str, cfg: dict[str, Any], base: str, head: str, files: list[str],
                  previous: dict[str, Any]) -> bool:
     """True when this is the fix forge upgrade made and its branch changed only the value of
-    forge.toml's version line, its own record and files exactly as forge sync writes them (content
-    and mode), and no earlier review of it still blocks. Anything else, or any error, gets the
+    forge.toml's version and review-model migration, its own record and files exactly as forge
+    sync writes them (content and mode), and no earlier review of it still blocks. Any error gets the
     model review. An item that is not named like an upgrade fix costs no git call."""
     from forge import upgrade  # upgrade imports close, which imports this module
 
@@ -111,8 +133,9 @@ def upgrade_only(top: Path, item: str, cfg: dict[str, Any], base: str, head: str
         if not upgrade.made(item, json.loads(blob(head, repo.state_path(item))), release):
             return False
         old, new = blob(base, "forge.toml"), blob(head, "forge.toml")
-        if (tomllib.loads(new).get("version") != release or tomllib.loads(old).get("version") == release
-                or repo.set_version(old, release) != new or not _modes_kept(top, base, head)):
+        expected, _ = sync.upgrade_review_models(repo.set_version(old, release))
+        if (tomllib.loads(old).get("version") == release or expected != new
+                or not _modes_kept(top, base, head)):
             return False
         rest = set(files) - {"forge.toml", repo.state_path(item)}
         return rest <= sync.synced(top, cfg, base, head, sorted(rest))

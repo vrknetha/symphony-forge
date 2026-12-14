@@ -47,11 +47,11 @@ def test_1_init_and_sync_ship_setup_migration_and_advisory_pr_size(repo, gh, tmp
                             "Review it independently", "Audit leftovers after the merge"):
             assert instruction in guide
 
-    workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    workflow = (client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
     step = workflow.split("      - name: Report pull request size\n", 1)[1]
     assert "continue-on-error: true" in step and "if: always()" in step
-    assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in step
-    assert "HEAD_SHA: ${{ github.event.pull_request.head.sha }}" in step
+    assert "BASE_SHA: ${{ steps.pull.outputs.base }}" in step
+    assert "HEAD_SHA: ${{ steps.pull.outputs.head }}" in step
     script = re.search(r"        run: \|\n((?:          .*\n)+)", step)[1]
     script = "\n".join(line[10:] for line in script.splitlines())
     if os.name != "nt":

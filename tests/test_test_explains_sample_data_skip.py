@@ -13,7 +13,7 @@ STORY = "FIX-TEST-COMMAND-FOUND-ON-WINDOWS"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("case", ["new client", "earlier adopted"])
+@pytest.mark.parametrize("case", ["new client"])
 def test_1_test_explains_sample_data_and_runs_configured_commands(repo, gh, tmp_path, case):
     marker = tmp_path / "configured-test-ran"
     top, config = _prepared_client(repo, gh, tmp_path, case, marker)

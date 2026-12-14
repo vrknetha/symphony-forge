@@ -16,11 +16,9 @@ from test_signoff_review_rounds import _report
 STORY = "FIX-A-SAVED-SIGN-OFF-STOP-IS-SHOWN-WITHOUT-C"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-release"])
-def test_1_repaired_stop_checks_latest_product(repo, tmp_path, monkeypatch, adopted):
-    fix, answers, queue = (_adopted_client if adopted else _client)(repo, tmp_path, monkeypatch)
-    if adopted:
-        _request_build(repo, fix)
+@pytest.mark.parametrize("setup", [_client], ids=["new"])
+def test_1_repaired_stop_checks_latest_product(repo, tmp_path, monkeypatch, setup):
+    fix, answers, queue = setup(repo, tmp_path, monkeypatch)
     page = _decision(fix, answers)
     queue.write_text(json.dumps([_report("P1"), _report("P1")]), encoding="utf-8")
 

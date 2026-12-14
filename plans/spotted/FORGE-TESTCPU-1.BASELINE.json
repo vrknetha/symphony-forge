@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/prcheck.py\tReport runner CPU writes only to GITHUB_STEP_SUMMARY, hiding CPU seconds from gh and GitHub APIs\tFORGE-TESTCPU-1/BASELINE",
+      "kind": "bug",
+      "path": "src/forge/prcheck.py",
+      "line": 729,
+      "text": "Report runner CPU writes only to GITHUB_STEP_SUMMARY, hiding CPU seconds from gh and GitHub APIs",
+      "from": "blocking",
+      "item": "FORGE-TESTCPU-1/BASELINE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

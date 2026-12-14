@@ -86,6 +86,7 @@ def test_1_specs_state_each_rule_once(repo, client):
     assert "When a change edits a rule, update the lines that name its ID in the same change." in brief
 
 
+@pytest.mark.parametrize("client", ["new"], indirect=True)
 def test_2_accept_lists_the_spec_lines_that_name_its_rules(repo, client):
     top, _, _ = client
     _ok(repo.forge("sync", cwd=top))

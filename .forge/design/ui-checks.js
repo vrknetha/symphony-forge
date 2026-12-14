@@ -107,8 +107,6 @@ async function check(files) {
       /<button\b[^>]*\baria-label\s*=\s*['"][^'"]*sidebar[^'"]*['"]/i.test(text) :
       /<Sidebar\b[^>]*\bcollapsible\s*=\s*(?:\{\s*)?['"]icon['"]/.test(components);
     if (!fold) report('shell-fold', shell.index, 'Let the sidebar fold to an icon rail.');
-    if (!/<(?:CommandDialog|CommandInput)\b|<[\w:-]+\b[^>]*\b(?:type|role)\s*=\s*(?:\{\s*)?['"]search['"]/.test(components))
-      report('shell-search', shell.index, 'Add a search control to the app shell.');
   }
 
   const windows = process.platform === 'win32';
@@ -120,6 +118,7 @@ async function check(files) {
   if (!launcher) return { problems, note };
   files = files.filter(file => !excluded(file));
   const allowed = new Set(files.map(file => path.resolve(file)));
+  const detectorEnv = { ...process.env, IMPECCABLE_NO_TELEMETRY: '1' };
   for (let offset = 0; offset < files.length; offset += 50) {
     const batch = files.slice(offset, offset + 50).map(file =>
       './' + slash(path.relative(process.cwd(), path.resolve(file))));
@@ -127,13 +126,14 @@ async function check(files) {
     if (windows) {
       // Expand arguments from the environment once, with delayed expansion off.
       // This keeps spaces and shell characters in client file names literal.
-      const env = { ...process.env, FORGE_UI_LAUNCHER: launcher };
+      const env = { ...detectorEnv, FORGE_UI_LAUNCHER: launcher };
       batch.forEach((file, i) => { env[`FORGE_UI_TARGET_${i}`] = file; });
       const args = batch.map((file, i) => `"%FORGE_UI_TARGET_${i}%"`).join(' ');
       result = spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/v:off', '/s', '/c',
         `""%FORGE_UI_LAUNCHER%" detect --json --no-advisory ${args}"`],
       { encoding: 'utf8', env, windowsVerbatimArguments: true });
-    } else result = spawnSync(launcher, ['detect', '--json', '--no-advisory', ...batch], { encoding: 'utf8' });
+    } else result = spawnSync(launcher, ['detect', '--json', '--no-advisory', ...batch],
+      { encoding: 'utf8', env: detectorEnv });
     if (result.status === 127 || result.error?.code === 'ENOENT') return { problems, note };
     if (result.error || ![0, 2].includes(result.status))
       throw new Error(`The design checker could not check ${batch.join(', ')}: ${result.error?.message || result.stderr}`);

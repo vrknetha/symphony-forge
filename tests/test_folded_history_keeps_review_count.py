@@ -17,6 +17,7 @@ from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_item_time_history import row
 from test_pull_request_body_limit import publish_snapshot
 from test_pull_request_time_summaries import EARLIER, repeat_round
+from test_story import hook
 from test_worker import install_claude
 
 STORY = "FIX-STORY-ROUNDS"
@@ -32,7 +33,7 @@ def unreviewed(copies):
 # ponytail: 200 seeded rounds through a real close, as in the long-history test; they need more than the 150 s default.
 @pytest.mark.timeout(600)
 @pytest.mark.parametrize("previous", [False], ids=["new-client"])
-def test_4_a_folded_history_counts_only_its_reviews(env, previous, monkeypatch):
+def test_4_a_folded_history_counts_only_its_reviews(env, previous, monkeypatch, claude_payload):
     client(env, previous)
     version = env.repo.forge("--version").stdout.split()[-1]
     env.commit(env.repo.path, "forge.toml", f'version = "{version}"\nstage = "live"\n'
@@ -40,7 +41,11 @@ def test_4_a_folded_history_counts_only_its_reviews(env, previous, monkeypatch):
                'checks = ["tests", "forge-pr-check"]\n'
                'models.build = { model = "opus", effort = "high" }\n')
     env.repo.git("push", "-q", "origin", "main")
-    item, where = env.start_fix(round=EARLIER)
+    item, where = env.start_fix(round=EARLIER, touch_tracking=True)
+    question = {"questions": [{"question": "Which label?", "options": [{"label": "Basket"}]}]}
+    answer = claude_payload("PostToolUse", "AskUserQuestion", question,
+                            {"answers": {"Which label?": "Basket"}}, cwd=where)
+    assert hook(env.repo, answer).returncode == 0
     install_claude(env.repo)
     env.reviews({"exit": 0, "report": report(finding("P2", "Basket label stays unclear"))})
     worked = env.repo.forge("work", item)
@@ -70,6 +75,7 @@ def test_4_a_folded_history_counts_only_its_reviews(env, previous, monkeypatch):
     published = body(env.gh_calls("pr", "edit")[-1])
     record = re.search(r"<!-- forge:time-record .*? -->", published, re.S)[0]
     assert len(record.encode("utf-8")) > 20_000 - 1_000  # the history really was cut down to its budget
+    assert published.count("Human touches: 1\n") == 1
 
     publish_snapshot(env, item, published)
     clone = env.tmp / "peer-clone"

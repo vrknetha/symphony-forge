@@ -1,11 +1,10 @@
 """Small selections share the test budget, replacing the earlier five-file bypass."""
 import json
-import shutil
 import sys
 
 import pytest
 
-from conftest import ROOT, machine_cores
+from conftest import machine_cores
 from test_close import Forge, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_lanes_agents import start
@@ -15,23 +14,15 @@ STORY = "reviews-skip-agent-line"
 
 
 @pytest.mark.parametrize("adopted,file_count,compound,other_suite,doctest", [
-    (adopted, *case)
-    for adopted in (False, True)
+    (False, *case)
     for case in ((5, False, False, False), (6, False, False, False), (5, True, False, False),
                  (5, False, True, False), (5, False, False, "command"),
                  (5, False, False, "config"))
-    if not adopted or case in ((5, False, False, False), (6, False, False, False))
 ])
 def test_2_related_test_selections_share_the_test_budget(env, tmp_path, release_server, monkeypatch,
                                                       adopted, file_count, compound, other_suite, doctest):
     server, connections = release_server
     repo = env.repo
-    if adopted:
-        # A client adopted on an earlier release gets this on upgrade, with no setting to change.
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        version = repo.forge("--version").stdout.split()[-1]
-        config = (repo.path / "forge.toml").read_text("utf-8").replace('version = "v1.2.2"', f'version = "{version}"')
-        repo.write("forge.toml", "\n".join(line for line in config.splitlines() if not line.startswith("test =")) + "\n")
     # The holder must fill the shared process budget before we check admission.
     machine_cores(repo, 4)  # two test processes, both reserved by the holder
     other = _other_repo(tmp_path, repo.bin)

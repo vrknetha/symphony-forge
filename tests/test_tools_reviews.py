@@ -1,11 +1,9 @@
 """Reviews use the chosen tool and honour model settings without an ignored-entry note."""
 import json
 import re
-import shutil
 
 import pytest
 
-from conftest import ROOT, patient
 from test_setup import _fresh_client, _stub_forge
 
 from test_close import env  # noqa: F401
@@ -13,11 +11,10 @@ from test_close import env  # noqa: F401
 STORY = "FORGE-TOOLS-1"
 
 
-@pytest.mark.parametrize("tools,engine", [("both", "codex"), ("new doctor", ""),
-                                         ("adopted doctor", "")])
+@pytest.mark.parametrize("tools,engine", [("both", "codex"), ("new doctor", "")])
 def test_7_reviews_use_the_repos_tool_and_configured_models(env, tmp_path, monkeypatch, tools, engine):
     if not engine:
-        _doctor_defaults(env, tmp_path, monkeypatch, tools == "adopted doctor")
+        _doctor_defaults(env, tmp_path, monkeypatch)
         return
     settings = env.repo.path / "forge.toml"
     env.commit(env.repo.path, "forge.toml", settings.read_text("utf-8")
@@ -36,23 +33,10 @@ def test_7_reviews_use_the_repos_tool_and_configured_models(env, tmp_path, monke
     assert args[args.index("--thinking") + 1] == "codex=xhigh"
 
 
-def _doctor_defaults(env, tmp_path, monkeypatch, adopted):
+def _doctor_defaults(env, tmp_path, monkeypatch):
     repo = env.repo
-    if adopted:
-        client = repo.path
-        patient(lambda: shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client,
-                                         dirs_exist_ok=True))
-        repo.git("add", "-A", cwd=client)
-        repo.git("commit", "--allow-empty", "-qm", "Adopt earlier Forge", cwd=client)
-        version = repo.forge("--version").stdout.split()[-1]
-        config = client / "forge.toml"
-        config.write_text(re.sub(r'^version = .*$', f'version = "{version}"',
-                                 config.read_text("utf-8"), flags=re.M), "utf-8")
-        repo.git("commit", "--allow-empty", "-qam", "Pin current Forge", cwd=client)
-        repo.git("push", "-q", "origin", "main", cwd=client)
-    else:
-        client, initialized = _fresh_client(repo, env.gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    client, initialized = _fresh_client(repo, env.gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     started = repo.forge("fix", "start", "Upgrade settings", "--done", "Settings work",
                          "--kind", "mechanical", cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr

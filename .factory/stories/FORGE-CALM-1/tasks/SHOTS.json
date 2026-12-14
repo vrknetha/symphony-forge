@@ -1,0 +1,48 @@
+{
+  "branch": "task/FORGE-CALM-1-SHOTS",
+  "chat": {
+    "approval": "dc95b3af559a06e7f2522c0c510627b3c15f9936f6cb44d00fb0b068435c9fa6",
+    "claude": null,
+    "conversation": "01a2490b-ae89-7d22-b51c-1453ba0e4a8f",
+    "head": null,
+    "start": "a67c7a543f702e6c31fa9a48bb911db2b8899542"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c092c2edc4244fea1c2f0b35aced95d0e42bb93432ffb2d6d7436962408fee7c",
+    "changed": "db45d8330af2396799d016de29ac299003aa31f899f3d4ed863de5460eae433f",
+    "commit": "be452f6eaf77c8333d1b6e2d46cdf913d4c3aec5",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5f75da77-7bea-417f-a126-50220dd58422",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T01:50:00.776723+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T01:50:30.266880+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T02:16:08.242360+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "a4e9cf12c46d62ac2c4b0e3c3fc74cd446f8f36e",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

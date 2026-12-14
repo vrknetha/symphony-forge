@@ -4,13 +4,18 @@ import shutil
 from pathlib import Path
 
 
-def copy_assistant(app: Path) -> None:
-    """Apply the TypeScript README steps to an app created by `forge init`."""
-    skill = app / ".codex" / "skills" / "agents" / "assistant-module" / "typescript"
+def assistant_template(app: Path, stack: str) -> Path:
+    skill = app / ".codex" / "skills" / "agents" / "assistant-module" / stack
     if not skill.exists():
-        skill = app / ".claude" / "skills" / "agents" / "assistant-module" / "typescript"
+        skill = app / ".claude" / "skills" / "agents" / "assistant-module" / stack
     if not skill.is_dir():
         raise AssertionError(f"the assistant template is missing from {skill}")
+    return skill
+
+
+def copy_assistant(app: Path) -> None:
+    """Apply the TypeScript README steps to an app created by `forge init`."""
+    skill = assistant_template(app, "typescript")
 
     shutil.copytree(skill / "libs" / "assistant", app / "libs" / "assistant")
     shutil.copyfile(
@@ -31,12 +36,12 @@ def copy_assistant(app: Path) -> None:
     )
 
     base_schema = app / "apps" / "api" / "prisma" / "schema" / "base.prisma"
-    _replace_once(
+    replace_once(
         base_schema,
         'schemas  = ["core", "history", "mcp", "notifications", "projects"]',
         'schemas  = ["assistant", "core", "history", "mcp", "notifications", "projects"]',
     )
-    _replace_once(app / "prisma.config.ts", "export default defineConfig({\n", (
+    replace_once(app / "prisma.config.ts", "export default defineConfig({\n", (
         "export default defineConfig({\n"
         "  experimental: { externalTables: true },\n"
         "  tables: { external: [\n"
@@ -45,12 +50,12 @@ def copy_assistant(app: Path) -> None:
         "  ] },\n"
     ))
     organisations = app / "apps" / "api" / "prisma" / "schema" / "organisations.prisma"
-    _replace_once(organisations, "  notifications       Notification[]\n", (
+    replace_once(organisations, "  notifications       Notification[]\n", (
         "  notifications       Notification[]\n"
         "  assistantChats      AssistantChat[]\n"
     ))
     auth = app / "apps" / "api" / "prisma" / "schema" / "auth.prisma"
-    _replace_once(auth, "  deletedProjects   Project[] @relation(\"ProjectDeletedBy\")\n", (
+    replace_once(auth, "  deletedProjects   Project[] @relation(\"ProjectDeletedBy\")\n", (
         "  deletedProjects   Project[] @relation(\"ProjectDeletedBy\")\n"
         "  createdChats      AssistantChat[] @relation(\"ChatCreatedBy\")\n"
         "  modifiedChats     AssistantChat[] @relation(\"ChatModifiedBy\")\n"
@@ -80,30 +85,30 @@ def copy_assistant(app: Path) -> None:
         })
     _edit_json(root_package, edit_root_package)
     oxlint_config = app / ".oxlintrc.json"
-    _replace_once(
+    replace_once(
         oxlint_config,
         '          { "sourceTag": "scope:notifications", "onlyDependOnLibsWithTags": ["scope:notifications", "scope:core", "scope:shared", "type:contracts"] },\n',
         '          { "sourceTag": "scope:notifications", "onlyDependOnLibsWithTags": ["scope:notifications", "scope:core", "scope:shared", "type:contracts"] },\n'
         '          { "sourceTag": "scope:assistant", "onlyDependOnLibsWithTags": ["scope:assistant", "scope:core", "scope:shared", "type:contracts"] },\n',
     )
     dockerfile = app / "Dockerfile"
-    _replace_once(
+    replace_once(
         dockerfile,
         "; exec corepack pnpm run start:prod\"]",
         "; corepack pnpm run assistant:setup || { echo 'Assistant storage setup failed. Check DATABASE_URL and the assistant package.' >&2; exit 1; }; exec corepack pnpm run start:prod\"]",
     )
     app_module = app / "apps" / "api" / "src" / "app.module.ts"
-    _replace_once(app_module, "import { Module } from '@nestjs/common';\n", (
+    replace_once(app_module, "import { Module } from '@nestjs/common';\n", (
         "import { Module } from '@nestjs/common';\n"
         "import { AssistantModule } from '@app/assistant-server';\n"
     ))
-    _replace_once(app_module, "    HealthModule,\n", (
+    replace_once(app_module, "    HealthModule,\n", (
         "    HealthModule,\n"
         "    AssistantModule,\n"
     ))
     # The copied app has five additional tables even when the module is not
     # imported. Keep the exact catalog check and include their owning schema.
-    _replace_once(app / "apps/api/test/database.e2e-spec.ts",
+    replace_once(app / "apps/api/test/database.e2e-spec.ts",
                   "      Notification: 'notifications',\n", (
         "      Notification: 'notifications',\n"
         "      AssistantChat: 'assistant',\n"
@@ -112,7 +117,7 @@ def copy_assistant(app: Path) -> None:
     ))
 
 
-def _replace_once(path: Path, old: str, new: str) -> None:
+def replace_once(path: Path, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
     if text.count(old) != 1:
         raise AssertionError(f"copy step did not match one location in {path}")

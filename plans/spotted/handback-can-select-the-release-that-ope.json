@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_design_skills.py\tOn Linux CI, Forge doctor reports missing design skills after the new client test adds a web app.",
+      "kind": "bug",
+      "path": "tests/test_design_skills.py",
+      "line": 94,
+      "text": "On Linux CI, Forge doctor reports missing design skills after the new client test adds a web app.",
+      "from": "worker",
+      "item": "handback-can-select-the-release-that-ope",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_work_round_release_after_upgrade.py\tTest: test_1_pending_handback_runs_the_release_that_opened_the_round passes even if handback never runs the opening release",
+      "kind": "edge",
+      "path": "tests/test_work_round_release_after_upgrade.py",
+      "line": 41,
+      "text": "Test: test_1_pending_handback_runs_the_release_that_opened_the_round passes even if handback never runs the opening release",
+      "from": "review",
+      "item": "handback-can-select-the-release-that-ope",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

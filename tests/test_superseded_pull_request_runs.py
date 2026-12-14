@@ -18,7 +18,7 @@ STORY = "FIX-SUPERSEDED-PR-RUNS"
 
 @pytest.mark.parametrize("history,command,newer,stuck", [
     ("new", "close", False, False), ("new", "doctor", False, False),
-    ("upgraded", "close", False, False), ("new", "doctor", True, False),
+    ("new", "doctor", True, False),
     ("new", "close", False, True), ("new", "doctor", False, True)])
 @pytest.mark.parametrize("event", ["pull_request", "pull_request_target"])
 def test_1_cancel_only_older_runs_of_the_same_pull_request(clock, history, command, newer, stuck, event):

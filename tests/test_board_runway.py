@@ -150,7 +150,9 @@ def test_7_first_screen(env, monkeypatch, previous):
     assert closed.returncode == 1 and "reached the round limit" in closed.stderr, closed.stdout + closed.stderr
     accepted = env.repo.forge("close", "speed-0", "--resolve", "accept", "--reason",
                               "Keep the current page speed for this version", cwd=tree)
-    assert accepted.returncode == 0 and "Ready:" in accepted.stdout, accepted.stdout + accepted.stderr
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    closed = env.repo.forge("close", "speed-0", cwd=tree)
+    assert closed.returncode == 0 and "Ready:" in closed.stdout, closed.stdout + closed.stderr
     # Merged pull requests for the trends: one through Forge two weeks ago, one around it today.
     github(env, [pr(1, "task/OLD-T1", BEN, now - timedelta(days=14)),
                  pr(2, "quick-patch", ANA, now - timedelta(hours=1), "Patch the login page"),

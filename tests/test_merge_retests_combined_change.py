@@ -22,9 +22,8 @@ STORY = "FIX-MERGE-RETESTS-COMBINED-CHANGE"
 # Existing green cases touch separate files and stub the review status as green.
 # Run the real PR check at GitHub's check boundary; reuse the command cases and
 # assert no extra model review. No production seam or second test owner is needed.
-# Audit: separate files keep the published head after local combined tests.
-# Shared files require checks on the new head. The old test required no wait
-# even after a push, so it missed GitHub's required-check refusal. Extend this
+# Audit: every base move needs a fresh head after local combined tests.
+# The old test required no wait for changes in separate files. Extend this
 # command test with head/check observations at GitHub's edge, without new seams.
 @pytest.mark.parametrize("previous,case,fast", [(False, "red", True), (False, "green", False), (False, "dirty-unstaged", True), (False, "dirty-staged", True), (False, "dirty-untracked", True), (False, "late-test", True), (False, "no-wait", True), (False, "review", True), (False, "proof-history", True)], ids=["new-red", "fallback-green", "dirty-unstaged", "dirty-staged", "dirty-untracked", "late-test", "no-wait", "review-new", "proof-history"])
 def test_1_merge_retests_combined_change_and_names_failures(env, tmp_path, previous, case, fast):
@@ -42,6 +41,10 @@ def test_1_merge_retests_combined_change_and_names_failures(env, tmp_path, previ
         "subprocess.run(['git', 'add', 'right.txt'], cwd=other, check=True)\n"
         "subprocess.run(['git', 'commit', '-qm', 'Another change lands'], cwd=other, check=True)\n"
         "subprocess.run(['git', 'push', '-q', 'origin', 'main'], cwd=other, check=True)\n")
+    advance_once = (
+        f"if len(pathlib.Path({json.dumps(log.as_posix())}).read_text(encoding='utf-8').splitlines()) == 1:\n"
+        + "".join(f"    {line}" for line in advance.splitlines(keepends=True))
+        if case == "late-test" else "")
     command = f'"{sys.executable}" verify.py'
     config = (setup / "forge.toml").read_text("utf-8").replace(
         'test = "python verify.py"', 'test = ' + json.dumps(command))
@@ -62,7 +65,7 @@ def test_1_merge_retests_combined_change_and_names_failures(env, tmp_path, previ
         f"with pathlib.Path({json.dumps(log.as_posix())}).open('a', encoding='utf-8') as out:\n"
         "    out.write(json.dumps([head, base, os.environ['FORGE_TEST_LANE']]) + '\\n')\n"
         "status = subprocess.call([sys.executable, '-m', 'pytest', 'tests', '-q'])\n"
-        + (advance if case == "late-test" else "") + "sys.exit(status)\n"))
+        + advance_once + "sys.exit(status)\n"))
     env.commit(setup, "left.txt", "0\n")
     env.commit(setup, "right.txt", "0\n")
     if case == "review":
@@ -170,23 +173,35 @@ def test_1_merge_retests_combined_change_and_names_failures(env, tmp_path, previ
     # Configured selection excludes PR files already checked by CI. A full
     # command without {base} still discovers its own merge base as before.
     assert base == (original if fast else advanced) and lane
-    assert all(row[0] == head and row[1] == base and row[2] for row in tested)
-    env.repo.git("merge-base", "--is-ancestor", advanced, head)
-    # The late change touches right.txt, outside the item's files. The new
-    # contract permits it immediately after the first combined test.
-    if case.startswith("late"):
-        assert len(tested) == 1
-    if case == "red":
+    assert all(row[2] for row in tested)
+    if case == "late-test":
+        assert len(tested) == 2
+        assert len({row[0] for row in tested}) == 2
+        assert [row[1] for row in tested] == [original, tested[0][0]]
+    else:
+        assert all(row[0] == head and row[1] == base for row in tested)
+    for test_head, test_base, _ in tested:
+        env.repo.git("merge-base", "--is-ancestor", test_base, test_head)
+    env.repo.git("merge-base", "--is-ancestor", advanced, tested[-1][0])
+    if case in ("red", "late-test"):
         assert merged.returncode != 0
         assert "The combined change failed its tests.\n" in merged.stderr
         assert "tests/test_limits.py::test_combined_limit" in merged.stdout + merged.stderr
         assert f"Next: forge work {item}" in merged.stderr
         assert not env.gh_calls("pr", "merge")
-        assert env.repo.git("rev-parse", "main", cwd=remote) == advanced
+        published = env.repo.git("ls-remote", "origin", "refs/heads/fix/tidy-readme").split()[0]
+        if case == "red":
+            assert published == original
+        else:
+            env.repo.git("merge-base", "--is-ancestor", head, published)
+            assert published != tested[-1][0]
+    elif case == "no-wait":
+        assert merged.returncode != 0, merged.stdout + merged.stderr
+        assert "CI is still queued" in merged.stderr
+        assert (env.repo.bin / "ci-polled").exists()
+        assert not env.gh_calls("pr", "merge")
     else:
         assert merged.returncode == 0, merged.stdout + merged.stderr
-        if case == "no-wait":
-            assert not (env.repo.bin / "ci-polled").exists()
         attempts = env.gh_calls("pr", "merge")
         assert len(attempts) == 1
         published = attempts[0][attempts[0].index("--match-head-commit") + 1]
@@ -201,6 +216,7 @@ def test_1_merge_retests_combined_change_and_names_failures(env, tmp_path, previ
             assert "forge-pr-check passed for fix/tidy-readme." in (env.repo.bin / "pr-gate.log").read_text("utf-8")
             assert len(env.review_calls()) == reviews
         else:
-            assert published == original
+            assert published != original
+            env.repo.git("merge-base", "--is-ancestor", advanced, published)
             assert len(env.gh_calls("api", path=original_check_runs_path)) == before_original_check_runs
             assert len(env.gh_calls("api", path=original_status_path)) == before_original_status

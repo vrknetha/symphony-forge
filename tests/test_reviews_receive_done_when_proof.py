@@ -1,5 +1,4 @@
 """Proof-list prompt contracts prove delivery, not whether a model obeys them."""
-import shutil
 from pathlib import Path
 
 import pytest
@@ -24,43 +23,24 @@ def flat(text):
     return " ".join(text.split())
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["init", "sync-after-earlier-adoption"])
-def test_1_clients_receive_proof_list_instructions(repo, gh, tmp_path, monkeypatch, adopted):
+@pytest.mark.parametrize("_adopted", [False], ids=["init"])
+def test_1_clients_receive_proof_list_instructions(repo, gh, tmp_path, monkeypatch, _adopted):
     log = install_claude(repo)
     version = repo.forge("--version").stdout.split()[-1]
-    if adopted:
-        shutil.copytree(Path(__file__).parent / "fixtures/adopted-v1.2.2/client",
-                        repo.path, dirs_exist_ok=True)
-        repo.git("add", "-A")
-        repo.git("commit", "--allow-empty", "-q", "-m", "Adopt on an earlier release")
-        repo.git("push", "-q", "origin", "main")
-        client = repo.path
-    else:
-        client, made = _fresh_client(repo, gh, tmp_path)
-        assert made.returncode == 0, made.stdout + made.stderr
-    if not adopted:
-        assert WORKER_RULE in flat((client / ".codex/skills/forge/SKILL.md").read_text("utf-8"))
+    client, made = _fresh_client(repo, gh, tmp_path)
+    assert made.returncode == 0, made.stdout + made.stderr
+    assert WORKER_RULE in flat((client / ".codex/skills/forge/close-reference.md").read_text("utf-8"))
     config = client / "forge.toml"
     text = config.read_text("utf-8").replace('version = "v1.2.2"', f'version = "{version}"')
     text = text.replace('workers = "codex"', 'workers = "claude"').replace(
         'workers = "split"', 'workers = "claude"')
-    if adopted:
-        config.write_text(text, encoding="utf-8")
-        repo.git("add", "-A", cwd=client)
-        repo.git("commit", "--allow-empty", "-q", "-m", "Use the installed Forge", cwd=client)
-        repo.git("push", "-q", "origin", "main", cwd=client)
     made = repo.forge("fix", "start", "Check proof guidance", "--done", "Proof is listed",
                       "--kind", "mechanical", cwd=client)
     assert made.returncode == 0, made.stdout + made.stderr
     where = Path(made.stdout.splitlines()[0].rsplit(" in ", 1)[1])
-    if not adopted:
-        (where / "forge.toml").write_text(text, encoding="utf-8")
-    if adopted:
-        synced = repo.forge("sync", cwd=where)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        assert (where / "forge.toml").read_text("utf-8") == text
+    (where / "forge.toml").write_text(text, encoding="utf-8")
     for host in (".codex", ".claude"):
-        skill = flat((where / host / "skills/forge/SKILL.md").read_text("utf-8"))
+        skill = flat((where / host / "skills/forge/close-reference.md").read_text("utf-8"))
         assert WORKER_RULE in skill
         assert NAMES_RULE in skill
         assert REVIEW_RULE in skill

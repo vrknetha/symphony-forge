@@ -1,10 +1,9 @@
 """Test wait messages describe host pressure even behind another waiter."""
 import json
-import shutil
 
 import pytest
 
-from conftest import ROOT, Repo, machine_cores
+from conftest import Repo, machine_cores
 from test_close import env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _until
 from test_lanes_agents import start
@@ -15,24 +14,15 @@ from test_waiting_runs_name_holders import stop_command
 STORY = "test-lane-stuck-waiter"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_waiters_report_memory_and_load_then_start_in_order(
         env, tmp_path, release_server, monkeypatch, adopted):
     # Contract: host pressure must not appear as running tests. The previous
     # implementation checked memory/load messages only for the first waiter.
     repo = env.repo
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        version = repo.forge("--version").stdout.split()[-1]
-        config = repo.path / "forge.toml"
-        config.write_text(config.read_text("utf-8").replace('version = "v1.2.2"',
-                                                          f'version = "{version}"'), "utf-8")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Upgrade the earlier client")
-    else:
-        client, result = _fresh_client(repo, env.gh, tmp_path)
-        assert result.returncode == 0, result.stdout + result.stderr
-        env.repo = repo = Repo(client, repo.bin)
+    client, result = _fresh_client(repo, env.gh, tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    env.repo = repo = Repo(client, repo.bin)
     repo.git("config", "core.hooksPath", str(tmp_path / "fixture-hooks"))
     config = (repo.path / "forge.toml").read_text("utf-8")
     env.commit(repo.path, "forge.toml", "\n".join(line for line in config.splitlines()

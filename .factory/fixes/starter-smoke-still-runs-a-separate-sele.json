@@ -1,0 +1,72 @@
+{
+  "base": "85ff27931798047eb19c41ee3debe04ec384e1b8",
+  "branch": "fix/starter-smoke-still-runs-a-separate-sele",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c32-d01b-7081-baef-b94e4de1226a",
+    "head": null,
+    "start": "c71818f38032a4d3d13f33c9976cd0ee2ce8dc41"
+  },
+  "done_when": "Scheduled and manual runs use one matrix with no selector or pull request concurrency rules, and all eight smoke jobs keep their names, steps, test arguments, and time limits and run independently when a job fails.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ac783425ea9a57209392bfc2ebb65da92c918baeb056ed46e9e690f713a3ca1e",
+    "changed": "b3481af32d6606080be87e0a42eb855808d3f070a0c13523efce41c28a279170",
+    "commit": "ed2953cc3745697ce7d852348afe06e3cc58f9ad",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4c764651-1adb-4182-8970-185dcb6858cd",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    ".github/workflows/starter-smoke.yml",
+    "scripts/smoke_select.py",
+    "tests/test_affected_own.py",
+    "tests/test_live_starter_nightly.py",
+    "tests/test_smoke_fixture_selection.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T16:24:43.012169+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T16:32:06.837585+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T16:44:21.781643+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T17:28:18.872516+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T17:33:21.624373+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "ad414bde-7c4d-4412-a58f-47d5d5f532b6",
+    "head": "8e83aee7e805be5faf009afc98237781557f815a",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Starter smoke still runs a separate selection job and carries pull request concurrency rules, while eight job definitions repeat the same setup.",
+  "worker": "codex"
+}

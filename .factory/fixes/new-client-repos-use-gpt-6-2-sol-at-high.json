@@ -1,0 +1,54 @@
+{
+  "base": "fad5663527675efae927cddfff8c0e995bad847e",
+  "branch": "fix/new-client-repos-use-gpt-6-2-sol-at-high",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23b9e-8605-7352-810e-c36040021e5d",
+    "head": null,
+    "start": "b74d1103eb84b6e6b3327f0497495249315eec81"
+  },
+  "done_when": "A new repo set up with forge init has gpt-6.2-sol at high effort for Codex review, light_review and grill in forge.toml, and an existing repo's model settings stay unchanged after upgrade.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "21d9edbb91b6cef434a6b9dfb3b1c450f7df6e256d25fe9ce8930781e38b9b5c",
+    "changed": "953ac62c5a6c97b3fe18e2447d215e2fda8b2e2f57ebe94e408db787f23b5f03",
+    "commit": "4d8d152b199df33a7b01f319563c1fc2f700d403",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "35364955-4e92-47e3-8a0c-fcfb375610c1",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-03T11:15:48.880799+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T11:16:12.343230+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T11:24:19.473958+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "af824ad41d52b48e82ded01bf5cf7ccb0f69362f",
+    "keys": {},
+    "round": null
+  },
+  "why": "New client repos use gpt-6.2-sol at high effort for Codex code reviews (review and light_review) and cold reads (grill), instead of gpt-6.1-terra at max. The owner chose this on 3 Dec 2026 without a replay trial. Change the MODELS defaults that forge init writes in src/forge/init.py, the guide lines in src/forge/templates/skill.md and docs/guide.md, and the tests that assert the init defaults. Leave explore and existing repos' settings unchanged (upgrade and sync keep model settings). New client repo: gets Sol high for reviews and cold reads. Existing client repo: keeps its current forge.toml models on upgrade.",
+  "worker": "codex"
+}

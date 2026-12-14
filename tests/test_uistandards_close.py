@@ -6,7 +6,8 @@ import sys
 
 import pytest
 
-from test_close import CLEAN, GREEN, env
+from test_ci_review_screens import screen_checks
+from test_close import CLEAN, env
 from test_score_notes import _client_repo as setup_client
 from conftest import _install
 
@@ -23,7 +24,7 @@ def _commit_main(repo, tmp_path, message):
     repo.git("-c", f"core.hooksPath={hooks}", "push", "-q", "origin", "main")
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adopted-client"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
     env, tmp_path, monkeypatch, adopted
 ):
@@ -41,6 +42,7 @@ def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
     assert launcher.is_file()
     monkeypatch.setenv("IMPECCABLE_HOME", str(tmp_path / "impeccable-home"))
     monkeypatch.delenv("IMPECCABLE_BIN", raising=False)
+    monkeypatch.setenv("IMPECCABLE_NO_TELEMETRY", "0")
 
     if adopted:
         old = "apps/web/src/old-screen.tsx"
@@ -62,7 +64,7 @@ def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
             {ui: "<main><h1>New</h1><p>Work</p></main>\n"},
         )
 
-        env.checks(GREEN)
+        screen_checks(env, where)
         env.reviews(CLEAN)
         untouched = env.close(item)
         assert untouched.returncode == 0, untouched.stdout + untouched.stderr
@@ -70,7 +72,7 @@ def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
 
         env.commit(where, old,
                    '<main><h1>Old</h1><div className="p-[13px]">Changed old spacing</div></main>\n')
-        env.checks(GREEN)
+        screen_checks(env, where)
         env.reviews(CLEAN)
         refused = env.close(item)
         output = refused.stdout + refused.stderr
@@ -83,27 +85,22 @@ def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
             "{/* forge-ui-ignore spacing-scale: Keep this existing measurement */}\n"
             '<main><h1>Old</h1><div className="p-[13px]">Changed old spacing</div></main>\n'
         ))
-        env.checks(GREEN)
+        screen_checks(env, where)
         env.reviews(CLEAN)
         waived = env.close(item)
         assert waived.returncode == 0, waived.stdout + waived.stderr
         assert "The design checker did not run. The other design checks still ran." in waived.stdout
         return
 
-    # The shipped command implementation contains a search role, but it is not the app shell.
-    command = repo.path / "libs/shared/ui/src/components/ui/command.tsx"
-    command.parent.mkdir(parents=True, exist_ok=True)
-    command.write_text("export function CommandDialog() { return <div role=\"search\" />; }\n",
-                       encoding="utf-8")
-    _commit_main(repo, tmp_path, "Keep the shipped command component")
     monkeypatch.delenv("IMPECCABLE_LAUNCHER_PROBE", raising=False)
 
     css = "apps/web/src/brand.css"
     # Model only the external checker's report and waiver response. Keep the
     # launcher and Forge's checks real, without a live release download.
     engine = tmp_path / "checker-engine"
-    _install(tmp_path, engine.name, f"#!{sys.executable}\n" + '''import json, sys
+    _install(tmp_path, engine.name, f"#!{sys.executable}\n" + '''import json, os, sys
 from pathlib import Path
+assert os.environ.get("IMPECCABLE_NO_TELEMETRY") == "1"
 findings = []
 for arg in sys.argv[1:]:
     path = Path(arg)
@@ -153,7 +150,7 @@ sys.exit(2 if findings else 0)
     )
 
     def close():
-        env.checks(GREEN)
+        screen_checks(env, where)
         env.reviews(CLEAN)
         return env.close(item)
 
@@ -162,7 +159,6 @@ sys.exit(2 if findings else 0)
     assert refused.returncode == 1, output
     assert f"{shell}:" in output and "spacing-scale" in output
     assert f"{shell}:" in output and "shell-fold" in output
-    assert f"{shell}:" in output and "shell-search" in output
     assert f"{canvas}:1 shell-fold" in output
     assert f"{css}:1 gradient-text:" in output
     assert ignored_test not in output
@@ -173,11 +169,10 @@ sys.exit(2 if findings else 0)
     assert lines[checker + 1].strip().removesuffix(".") == (
         "/* impeccable-disable gradient-text -- <reason> */")
 
-    # A waiver without a reason must leave all three Forge problems in place.
+    # Missing search is advisory in review. Close still requires reasons to waive fold and spacing.
     env.commit(where, shell, (
         "{/* forge-ui-ignore spacing-scale: */}\n"
         "{/* forge-ui-ignore shell-fold: */}\n"
-        "{/* forge-ui-ignore shell-search: */}\n"
         'import { SidebarProvider } from "./components/ui/sidebar";\n'
         'import { AppSidebar } from "./components/AppSidebar";\n'
         "export function Shell() {\n"
@@ -192,7 +187,7 @@ sys.exit(2 if findings else 0)
     still_refused = close()
     output = still_refused.stdout + still_refused.stderr
     assert still_refused.returncode == 1, output
-    for rule in ("spacing-scale", "shell-fold", "shell-search"):
+    for rule in ("spacing-scale", "shell-fold"):
         assert rule in output
     assert f"{canvas}:" in output and "shell-fold" in output
 
@@ -200,7 +195,6 @@ sys.exit(2 if findings else 0)
     env.commit(where, shell, (
         "{/* forge-ui-ignore spacing-scale: Keep this measured client spacing */}\n"
         "{/* forge-ui-ignore shell-fold: The current sidebar uses a custom layout */}\n"
-        "{/* forge-ui-ignore shell-search: Search is supplied by another route */}\n"
         'import { SidebarProvider } from "./components/ui/sidebar";\n'
         'import { AppSidebar } from "./components/AppSidebar";\n'
         "export function Shell() {\n"

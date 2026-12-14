@@ -14,6 +14,7 @@ def test_5_read_and_approved_plans_can_drop(intake, claude_payload, monkeypatch,
     repo, top, owner, *_ = intake
     # The ready SDK lets the plan reader use Codex, whose real trust check
     # needs this test's own project approval and isolated configuration.
+    repo.enable_codex_sdk()
     home = tmp_path / "codex-home"
     home.mkdir()
     (home / "config.toml").write_text(
@@ -82,16 +83,3 @@ def test_5_read_and_approved_plans_can_drop(intake, claude_payload, monkeypatch,
     restored = repo.forge("story", "drop", "APPROVED", "--undo", cwd=top)
     assert restored.returncode == 0, restored.stdout + restored.stderr
     assert "APPROVED" in repo.forge("next", cwd=top).stdout
-    started = repo.forge("task", "start", "APPROVED/SAVE", cwd=top)
-    assert started.returncode == 0, started.stdout + started.stderr
-    # After a part merges, its record survives only on the default branch.
-    part = _checkout(repo, top, "task/APPROVED-SAVE")
-    repo.git("merge", "-q", "--no-ff", "task/APPROVED-SAVE", "-m", "Merge saved basket part", cwd=top)
-    _land_setup(repo, top, "publish-merged-part")
-    repo.git("worktree", "remove", str(part), cwd=top)
-    repo.git("branch", "-d", "task/APPROVED-SAVE", cwd=top)
-    repo.git("push", "origin", "--delete", "task/APPROVED-SAVE", cwd=top)
-    refused = repo.forge("story", "drop", "APPROVED", "--because", "Keep it for later", cwd=top)
-    assert refused.returncode == 1
-    assert refused.stderr == ("APPROVED has started parts, so it cannot be dropped.\n"
-                              "Next: forge close APPROVED/SAVE\n")

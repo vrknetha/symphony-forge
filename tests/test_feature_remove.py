@@ -551,7 +551,8 @@ DELETES = {
 # the upgrade fix's record and the pin in forge.toml. No app file and nothing under docs/.
 SYNCED = re.compile(rf"(\.claude|\.codex|\.forge)/.+|\.factory/fixes/{re.escape(UPGRADE)}\.json"
                     r"|\.agents/(hooks|skills)\.json"
-                    r"|\.gitattributes|\.github/workflows/forge\.yml|AGENTS\.md|forge\.toml")
+                    r"|\.gitattributes|\.github/workflows/forge(?:-review|-nightly-fallback)?\.yml"
+                    r"|AGENTS\.md|forge\.toml")
 
 
 def _flat(text: str) -> str:

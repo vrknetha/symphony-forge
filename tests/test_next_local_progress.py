@@ -6,14 +6,12 @@ so neither stale-check nor stale-merge advice was covered.
 """
 import json
 import re
-import shutil
 
 import pytest
 
-from conftest import ROOT
 from test_board_status_and_times import _board, _records, _row
 from test_machine_views import github, pull
-from test_setup import _fresh_client, _version
+from test_setup import _fresh_client
 from test_story import setup, worktree
 from test_task import DOC, story
 from test_close import body, env  # noqa: F401
@@ -54,27 +52,9 @@ def test_8_ready_pull_request_without_worktree_follows_the_merge_policy(env, mer
 
 
 def _client(repo, gh, tmp_path, adopted):
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt on the earlier release")
-        repo.git("switch", "-qc", "fix/upgrade-client")
-        repo.write(".factory/fixes/upgrade-client.json", json.dumps({
-            "branch": "fix/upgrade-client", "why": "Upgrade Forge", "status": "started",
-            "done_when": "The adopted client uses this release"}))
-        config = repo.path / "forge.toml"
-        config.write_text(config.read_text("utf-8").replace("v1.2.2", _version(repo)), "utf-8")
-        synced = repo.forge("sync")
-        assert synced.returncode == 0, synced.stderr
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Upgrade the adopted client")
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "fix/upgrade-client")
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = client
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
     # Start from the generated release's committed client files, as another developer would.
     remote = repo.git("remote", "get-url", "origin")
     checkout = tmp_path / "client-checkout"
@@ -86,7 +66,7 @@ def _client(repo, gh, tmp_path, adopted):
     setup(repo, kind="client", keys=("BOARD",))
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_4_failed_checks_override_next_only_for_the_current_pull_request_head(repo, gh, tmp_path, adopted):
     _client(repo, gh, tmp_path, adopted)
     made = repo.forge("fix", "start", "Repair the page", "--done", "The page works", "--slug", "page")
@@ -96,9 +76,14 @@ def test_4_failed_checks_override_next_only_for_the_current_pull_request_head(re
     failed["headRefOid"] = repo.git("rev-parse", "fix/page")
     failed["commits"]["nodes"][0]["commit"]["oid"] = failed["headRefOid"]
     github(gh, [failed])
+    first_call = len(gh.calls())
     matching = repo.forge("next")
+    assert matching.returncode == 0, matching.stderr
     assert "The fix page's checks failed." in matching.stdout
     assert "Next: forge work page" in matching.stdout
+    calls = gh.calls()[first_call:]
+    assert any(call[:4] == ["pr", "list", "--state", "open"] for call in calls)
+    assert any(call[:2] == ["api", "graphql"] for call in calls)
     board, _, full = _board(repo, tmp_path)
     assert _row(board, "page")["stage"] == "checks failed"
     assert _row(full, "page")["status"] == "Checks failed"
@@ -165,14 +150,15 @@ def test_4_failed_checks_override_next_only_for_the_current_pull_request_head(re
         assert plain.returncode == 0, plain.stderr
         assert any(phrase in plain.stdout for phrase in (
             "is ready to merge", "ready and waiting for someone to merge"))
+    assert passing["url"] in plain.stdout
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 @pytest.mark.parametrize("local", ["remote-only", "behind"])
 def test_7_current_remote_failures_survive_missing_or_behind_local_branch(
         repo, gh, tmp_path, adopted, local):
     # Only GitHub is faked; real pushes, fetches and branch cleanup reproduce a
-    # teammate's checkout. The earlier owner had only a newer local repair.
+    # teammate's checkout. The owner has only a newer local repair.
     _client(repo, gh, tmp_path, adopted)
     made = repo.forge("fix", "start", "Repair the page", "--done", "The page works", "--slug", "page")
     assert made.returncode == 0, made.stderr
@@ -215,7 +201,7 @@ def test_7_current_remote_failures_survive_missing_or_behind_local_branch(
     assert any(re.search(r"commit\s*\{\s*oid\b", argument) for argument in query)
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_5_next_requires_fetch_before_recording_a_remotely_merged_story(repo, gh, tmp_path, adopted):
     _client(repo, gh, tmp_path, adopted)
     doc = "\n".join(line for line in DOC.splitlines()

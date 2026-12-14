@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/checks.py\tCheck-wait connection refusal breaks land, land --all, and runner outage recovery",
+      "kind": "edge",
+      "path": "src/forge/checks.py",
+      "line": 31,
+      "text": "Check-wait connection refusal breaks land, land --all, and runner outage recovery",
+      "from": "review",
+      "item": "a-brief-outage-can-stop-land-or-close-ma",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/github.py\tGitHub write retries miss gh's real DNS failure message",
+      "kind": "edge",
+      "path": "src/forge/github.py",
+      "line": 216,
+      "text": "GitHub write retries miss gh's real DNS failure message",
+      "from": "review",
+      "item": "a-brief-outage-can-stop-land-or-close-ma",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/review_retry.py\tReview connection retries inspect only the final output line, missing mid-review outages",
+      "kind": "edge",
+      "path": "src/forge/review_retry.py",
+      "line": 285,
+      "text": "Review connection retries inspect only the final output line, missing mid-review outages",
+      "from": "review",
+      "item": "a-brief-outage-can-stop-land-or-close-ma",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

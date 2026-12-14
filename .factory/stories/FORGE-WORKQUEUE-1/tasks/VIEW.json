@@ -1,0 +1,184 @@
+{
+  "branch": "task/FORGE-WORKQUEUE-1-VIEW",
+  "chat": {
+    "approval": "0afd06a5da40ecd9032b8f7e2e0a2c9bfe728b0dafe76d93b55a55b521c48270",
+    "claude": null,
+    "conversation": "01a253f6-d9a0-74c0-a35a-f92953c1d3e2",
+    "head": null,
+    "start": "6a4ad37be5ff5b5bbde88690d29f530ffa238b31"
+  },
+  "known": [
+    {
+      "area": "_mark_groups() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 287,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Items share a testing mark when the existing check data identifies the group",
+      "work": 2
+    },
+    {
+      "area": "rows() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 43,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: Derive the queue order from a common roadmap",
+      "work": 2
+    },
+    {
+      "area": "rows() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 77,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: Preserve the recorded reason for parked work",
+      "work": 1
+    },
+    {
+      "area": "_unstarted() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 185,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: Show the runner's dependency wait for unstarted stacked work",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/now.js",
+      "file": "src/forge/board_app/now.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 209,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: Remove queue-move and priority claims until they work",
+      "work": 1
+    },
+    {
+      "area": "src/forge/board_app/now.js",
+      "file": "src/forge/board_app/now.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 88,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: Respect the Me selection in the queue",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/now.js",
+      "file": "src/forge/board_app/now.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 193,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Functional: Open queue records in the existing side panel",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/now.js",
+      "file": "src/forge/board_app/now.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 300,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: rendered check",
+      "work": 2
+    },
+    {
+      "area": "test_1_views_share_the_work_queue() in tests/test_work_queue.py",
+      "file": "tests/test_work_queue.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 162,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Items share a testing mark when the existing check data identifies the group",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0313cfaed02fb488bc32e68ea1e27d85ff5355c2be9cd705cab79dec079a5e0d",
+    "changed": "734ec89447c35bfe08056e6bb76b0e3fe0e61ca16e2f260150d4efe049d49f69",
+    "commit": "14ea7c34cca1d69fce4339b4a4da7b6a104b5387",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e6790ae6-aac8-408d-abe2-8c522b145023",
+    "last_finding_number": 9,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T04:43:23.972691+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T04:43:34.179586+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T07:12:05.729073+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T07:12:23.820570+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T09:57:35.115144+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T10:57:44.341395+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T11:05:33.630520+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f5c16bde-ca6a-430e-ba77-2094a4d07891",
+    "head": "6f568e2a0b7d1119f7baa5fcb879deac979159bd",
+    "keys": {},
+    "round": 2
+  },
+  "worker": "codex"
+}

@@ -6,17 +6,14 @@ import pytest
 
 from test_codex_worker import _sent, sdk_data  # noqa: F401
 from test_steer_resume import _ready, _writer
-from test_worker_and_reader_chats_survive_rounds import _adopted
 
 STORY = "work-starts-fresh-when-conversation-held"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_work_starts_fresh_with_whole_brief_when_conversation_is_held(
         repo, monkeypatch, sdk_data, claude_session, adopted):
     # The old contract refused work. The new contract continues without closing the holder.
-    if adopted:
-        _adopted(repo)
     _, calls, _ = _ready(repo, monkeypatch, sdk_data)
     first_prompt = _sent(calls, "turn/start")[0]["input"][0]["text"]
     monkeypatch.setenv("STUB_RESUME_ERROR", "hold")

@@ -44,7 +44,7 @@ def test_1_handback_keeps_inherited_and_incoming_settings(client, monkeypatch, t
     (parent / "forge.toml").write_text(inherited, "utf-8")
     client.git("commit", "-qam", "Set the parent test command", cwd=parent)
     started = client.forge("fix", "start", "Child product", "--done", "Product work is done",
-                           "--kind", "mechanical", cwd=parent)
+                           "--kind", "mechanical", "--parent", "fix/parent-settings", cwd=parent)
     assert started.returncode == 0, started.stdout + started.stderr
     child = client.path.parent / f"{client.path.name}-fix-child-product"
     # This contract needs native handback; installed SDK rounds use the driver instead.
@@ -81,7 +81,7 @@ def test_1_handback_keeps_inherited_and_incoming_settings(client, monkeypatch, t
         client.git("add", "product.txt", cwd=child)
         client.git("commit", "-qm", "Finish product work", cwd=child)
         returned = host.forge("handback", "child-product", "--round", number,
-                              "--subagent", "builder", "--text", "Done.", cwd=child)
+                              "--subagent", "builder", "--text", "Report: Done.", cwd=child)
         assert returned.returncode == 0, returned.stdout + returned.stderr
         assert (child / "forge.toml").read_text("utf-8") == expected
         assert (child / "product.txt").read_text("utf-8") == "Product work\n"

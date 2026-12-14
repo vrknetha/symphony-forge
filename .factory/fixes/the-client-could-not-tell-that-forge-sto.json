@@ -1,0 +1,86 @@
+{
+  "base": "1787ee0b0fe6c1e8ac4f80b4f0978dac83866455",
+  "branch": "fix/the-client-could-not-tell-that-forge-sto",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25550-a0c2-7153-b36e-8cab0d9e4816",
+    "head": null,
+    "start": "11b20400618f50fa3590b6e1565d393af2406670"
+  },
+  "done_when": "Command help, the forge next hold line, and the shipped skill show how to hold with forge story drop --later and resume with --undo, and the runner leaves an otherwise ready next part unstarted after an earlier part merges until the hold is lifted.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 96,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Shipped skill template exceeds the 63,000-byte CI limit",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "159d0015c5922e05defbe691d5a54adde0de943b6dcf45145ed8aaef6168a8cf",
+    "changed": "b9a2f3dc6b8a2d0f61766dddb42e52bb3f2ff933756efab9ca3a7ee6e5a75e29",
+    "commit": "bc1b76b1f1a05ba35e9d06cc1603c5aeaa15ffdd",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "aacbecab-1582-4a9f-8b13-af5aec8b679b",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/ideas.py",
+    "src/forge/intake.py",
+    "tests/test_idea_list.py",
+    "tests/test_next_shows_held_stories.py",
+    "tests/test_story_hold.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T10:55:54.186310+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T11:01:14.278318+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T11:26:05.388095+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T12:17:03.396062+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T12:37:40.060087+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e4b455af-6770-4eaa-a735-a88225f6b1b5",
+    "head": "e12dab7dbeb7e75413ecaa4dadcd367ba7837c54",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "The client could not tell that forge story drop can temporarily hold a story, so the runner started a later part during the release freeze.",
+  "worker": "codex"
+}

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board.py\tLive board row cache omits cross-story readiness dependency events\tFORGE-ITEMTIME-1/DEPS",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 450,
+      "text": "Live board row cache omits cross-story readiness dependency events",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/DEPS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/dependency_time.py\tCross-story or non-stacking pre-start wait skips approval time when prerequisite already passed review\tFORGE-ITEMTIME-1/DEPS",
+      "kind": "bug",
+      "path": "src/forge/dependency_time.py",
+      "line": 85,
+      "text": "Cross-story or non-stacking pre-start wait skips approval time when prerequisite already passed review",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/DEPS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/dependency_time.py\tPre-start wait is dropped when stacking becomes eligible via the runner or another clone\tFORGE-ITEMTIME-1/DEPS",
+      "kind": "bug",
+      "path": "src/forge/dependency_time.py",
+      "line": 92,
+      "text": "Pre-start wait is dropped when stacking becomes eligible via the runner or another clone",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/DEPS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

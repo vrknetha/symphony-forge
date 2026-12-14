@@ -1,0 +1,44 @@
+{
+  "approval": {
+    "at": "2026-12-08T04:23:23.642434+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01X47tTJuxv9vaair4kti3Aw",
+    "hash": "477e6878e9d502e29e34609c848c4a1aadda3808ce4540e9f2d5aa565f24d27d",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25222-dbd6-72c1-a815-7f03d0f62671",
+    "head": null,
+    "start": "a56fa731ef62c658aa2118e0f87df58a6dae7e39"
+  },
+  "doc": "plans/FORGE-ITEMTIME-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-03T08:33:19.449450+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T19:14:59.468669+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T21:00:48.096122+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-08T04:23:28.652190+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "See where every minute of an item went",
+  "touch_ids": [
+    "6ecd4f1b60552fb97dc0591c",
+    "b6d6781b6ff289202b128399"
+  ],
+  "touches": 2
+}

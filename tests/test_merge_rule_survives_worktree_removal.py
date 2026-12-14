@@ -74,6 +74,7 @@ def test_1_merge_rule_survives_removing_the_worktree_that_registered_it(
         python=sys.executable, src=str(work / "src")))
     if setup != "init":
         command = ["sync"] if setup == "sync" else ["doctor", "--fix"]
+        repo.enable_sdks()
         done = subprocess.run([sys.executable, str(repo.bin / "work-forge"), *command],
                               cwd=work, capture_output=True, text=True)
         if setup == "sync":

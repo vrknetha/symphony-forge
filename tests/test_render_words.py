@@ -24,6 +24,7 @@ import pytest
 
 from conftest import ROOT
 from test_app_constitution import _fixture_git
+from test_ci_review_screens import screen_checks
 from test_close import CLEAN, GREEN, env  # noqa: F401
 from test_sample_setup import ADOPTED, _prepared_client, _settings
 from test_setup import _fresh_client
@@ -56,6 +57,7 @@ const page = {
   url: () => at,
   waitForLoadState: async () => {},
   evaluate: async (run) => (run.name === 'measure' ? { overflow: '', cutText: '' } : undefined),
+  screenshot: async () => {},
 };
 for (const run of tests) await run({ page });
 writeFileSync(process.argv[2], 'ran');
@@ -129,7 +131,7 @@ def test_4_new_and_existing_repos_get_the_rendered_check_and_the_phone_question(
         assert "Phone view" not in later.stdout + later.stderr
 
     # A screen change: the worker's brief and the review prompt are what Forge delivers.
-    item, _ = env.start("orders-screen", "fix/orders-screen", ".factory/fixes/orders-screen.json",
+    item, where = env.start("orders-screen", "fix/orders-screen", ".factory/fixes/orders-screen.json",
                         {"kind": "fix", "why": "Show the orders screen", "done_when": "The orders screen opens"},
                         {"apps/web/src/pages/orders.tsx": "export function Orders() { return <main>Orders</main>; }\n"})
     log = install_claude(repo)
@@ -145,7 +147,7 @@ def test_4_new_and_existing_repos_get_the_rendered_check_and_the_phone_question(
     assert "When you add a sample-data prototype's first tests, list every screen" in brief
     env.reviews(CLEAN)
     env.open_pr("")
-    env.checks(GREEN)
+    screen_checks(env, where)
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     prompt = " ".join(env.prompt().split())
@@ -153,7 +155,7 @@ def test_4_new_and_existing_repos_get_the_rendered_check_and_the_phone_question(
     assert "as P1 `Gate: rendered check`" in prompt
 
 
-@pytest.mark.parametrize("case", ["new client", "earlier adopted"])
+@pytest.mark.parametrize("case", ["new client"])
 def test_5_a_sample_data_prototype_runs_no_rendered_check_before_signoff(env, tmp_path, case):
     node = shutil.which("node")
     if not node:
@@ -168,16 +170,8 @@ def test_5_a_sample_data_prototype_runs_no_rendered_check_before_signoff(env, tm
     _settings(config, test=command, fast_test=command)
     repo.write("docs/decisions/0000-prototype-build.md",
                '---\nstatus: accepted\nconfirmed_by: "Owner"\n---\n# Build the sample demo\n')
-    if case == "earlier adopted":
-        # An earlier-adopted repo gets the helper by moving to this release with sync, on a branch.
-        repo.git("switch", "-qc", "fix/upgrade")
-        synced = repo.forge("sync")
-        assert synced.returncode == 0, synced.stdout + synced.stderr
     repo.git("add", "-A")
     _fixture_git(repo, tmp_path, "commit", "-q", "-m", "Enable the sample-data prototype")
-    if case == "earlier adopted":
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "fix/upgrade")
     _fixture_git(repo, tmp_path, "push", "-q", "origin", "main")
 
     def build(name: str, files: dict[str, str], done: str = "The screens are ready", **settings: object):

@@ -10,14 +10,17 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import owner_touches, repo
+from forge.state.item_records import date_transitions as date_transitions, now as now
 
 CATEGORIES = ("building", "own_tests", "reviewing", "fixing_findings", "waiting_for_ci",
               "waiting_in_line", "waiting_for_owner", "nothing_running")
 LABELS = ("building", "own tests", "reviewing", "fixing findings", "waiting for CI",
           "waiting in line", "waiting for the owner", "unmeasured time")
+MANAGED_BLOCK = re.compile(r"<!-- forge:begin -->.*?\n<!-- forge:end -->", re.S)
 HISTORY_SECTION = re.compile(
-    r"## How it went\n.*?(?=\n(?:## |Proof list:|Functional check:|<!-- forge:end -->)|\Z)", re.S)
+    r"## How it went\r?\n(?P<content>.*?)(?=\r?\n(?:## |Proof list:|Before coding:|Functional check:|</details>|"
+    r"<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
 RESUMED = "<!-- forge:history-resumed -->"
 
 
@@ -26,26 +29,6 @@ RECORD_BUDGET = 20_000  # bytes of shared detail; older rounds fold into the tot
 ROUND_CATEGORIES = {"work": CATEGORIES[:4], "in_line": ("waiting_in_line",),
                     "waiting_for_person": ("waiting_for_owner", "nothing_running"),
                     "waiting_for_checks": ("waiting_for_ci",)}
-
-
-def date_transitions(state: dict[str, Any], previous: dict[str, Any]) -> None:
-    """Keep lifecycle instants in the committed state, independent of local logs."""
-    if not previous:
-        return  # Creating or moving a state file is not a worker resume or a new hold.
-    stop, old = state.get("stop") or {}, previous.get("stop") or {}
-    steps = state.get("steps", [])
-    if stop and (not old or stop.get("at") != old.get("at")):
-        stop.setdefault("at", repo.now())
-        steps.append({"step": "hold", "at": stop["at"], "round": state.get("round")})
-    if stop.get("choice") and (stop.get("choice"), stop.get("reason"), stop.get("by")) != (
-            old.get("choice"), old.get("reason"), old.get("by")):
-        steps.append({"step": "owner decision", "at": repo.now(), "round": state.get("round"),
-                      "choice": stop["choice"], "by": stop.get("by")})
-    if (isinstance(state.get("round"), int) and state["round"] != previous.get("round")
-            and state.get("status") in ("working", "fixing")):
-        steps.append({"step": "resume", "at": repo.now(), "round": state.get("round")})
-    if steps:
-        state["steps"] = steps
 
 
 def _lifecycle(state: dict[str, Any], key: str) -> list[dict[str, Any]]:
@@ -263,20 +246,24 @@ def item(top: Path, key: str, state: dict[str, Any], *,
     def work_category(number: int | None) -> str:
         return phases.get(number, "unknown")
 
+    from forge import codex
+
     run_ends = {e.get("run_id"): e for e in events if e.get("event") == "run end"}
-    for index, e in enumerate(events):
+    last_progress = {e.get("run_id"): e.get("at") for e in events if e.get("event") == "progress"}
+    for e in events:
         if e.get("event") != "run start":
             continue
         finish = run_ends.get(e.get("id"))
-        a, b = when(e.get("at")), when(finish.get("at")) if finish else end
+        a = when(e.get("at"))
+        if finish and finish.get("end_known", True):
+            b = when(finish.get("at"))
+        elif not finish and not merged and e.get("process") and codex._alive(e["process"]) is True:
+            b = end
+        else:
+            b = when(last_progress.get(e.get("id")))
         category = {"work": work_category(e.get("round")),
                     "worker": work_category(e.get("round")),
                     "test": "own_tests", "review": "reviewing", "ci": "waiting_for_ci"}.get(e.get("kind"))
-        if not finish and any(f.get("event") == "lane left" and f.get("end_known") is False
-                              and f.get("round") == e.get("round") and
-                              f.get("kind") == ("work" if e.get("kind") == "worker" else e.get("kind"))
-                              for f in events[index + 1:]):
-            category = "unknown"
         if a and b and category:
             spans.append((a, b, category, e.get("round")))
     for t in timings:
@@ -297,9 +284,8 @@ def item(top: Path, key: str, state: dict[str, Any], *,
                            and f.get("event") in ("lane admitted", "lane left")), None)
             a = when(e.get("at"))
             b = when(finish.get("at")) if finish and finish.get("end_known", True) else None
-            if finish is None:
-                # An abandoned wait cannot span later item activity.
-                b = when(events[index + 1].get("at")) if index + 1 < len(events) else end
+            if finish is None and not merged and e.get("process") and codex._alive(e["process"]) is True:
+                b = end
             if a and b:
                 spans.append((a, b, "waiting_in_line", e.get("round")))
             elif a and end:
@@ -382,6 +368,8 @@ def item(top: Path, key: str, state: dict[str, Any], *,
                     choices[0][0] if choices else None)
 
     totals: dict[str, float | None] = dict.fromkeys(CATEGORIES)
+    if state.get("touch_tracking") is True and (complete_since or merged):
+        totals["waiting_for_owner"] = 0
     per_attempt: dict[int, dict[str, float]] = {}
     owner_done: dict[int, float] = {}
     owner_open: set[int] = set()
@@ -556,10 +544,11 @@ def change_size(top: Path, review_ref: str) -> tuple[int, int]:
     return lines, len(kept)
 
 
-def token_usage(events: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
+def token_usage(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Count runs and sum recorded tokens per kind from run end events."""
     kinds = {"work": "build", "worker": "build", "review": "review", "read": "read"}
-    totals = {name: {"runs": 0, "reported": 0, "input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
+    fields = ("input_tokens", "cached_input_tokens", "output_tokens")
+    totals = {name: {"runs": 0, "reported": 0, "partial": 0, **dict.fromkeys(fields)}
               for name in ("build", "review", "read")}
     seen_runs: set[str] = set()
     for event in events:
@@ -575,16 +564,11 @@ def token_usage(events: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
             seen_runs.add(run_id)
         entry = totals[bucket]
         entry["runs"] += 1
-        inp = event.get("input_tokens")
-        if type(inp) is int:
-            entry["reported"] += 1
-            entry["input_tokens"] += inp
-            cached = event.get("cached_input_tokens")
-            out = event.get("output_tokens")
-            if type(cached) is int:
-                entry["cached_input_tokens"] += cached
-            if type(out) is int:
-                entry["output_tokens"] += out
+        reported = {key: event[key] for key in fields if type(event.get(key)) is int}
+        entry["reported"] += bool(reported)
+        entry["partial"] += 0 < len(reported) < len(fields)
+        for key, count in reported.items():
+            entry[key] = (entry[key] or 0) + count
     return totals
 
 
@@ -625,12 +609,15 @@ def _usage_lines(events: list[dict[str, Any]], ready: dict[str, Any] | None, sho
         if not entry["runs"]:
             continue
         if not entry["reported"]:
-            lines.append(f"{label}: no tokens recorded")
+            lines.append(f"{label}: no tokens recorded (input unknown, cached input unknown, output unknown)")
         else:
-            line = (f"{label}: input {entry['input_tokens']:,} "
-                    f"(cached {entry['cached_input_tokens']:,}), output {entry['output_tokens']:,}")
+            inp, cached, out = (f"{entry[field]:,}" if entry[field] is not None else "unknown"
+                                for field in ("input_tokens", "cached_input_tokens", "output_tokens"))
+            line = f"{label}: input {inp} (cached {cached}), output {out}"
             if entry["reported"] < entry["runs"]:
                 line += f"; {entry['reported']} of {entry['runs']} runs reported tokens"
+            if entry["partial"]:
+                line += ". Some counts are unknown."
             lines.append(line)
     size = (ready or {}).get("size")
     if isinstance(size, dict) and type(size.get("lines")) is int and type(size.get("files")) is int:
@@ -647,8 +634,12 @@ def _usage_lines(events: list[dict[str, Any]], ready: dict[str, Any] | None, sho
     return lines
 
 
+CI_REVIEW_REUSED = "Close reused the clean review after a CI repair."
+
+
 def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "", *,
-               preserve_ready: bool = False, ended_at: str | None = None) -> str:
+               preserve_ready: bool = False, ended_at: str | None = None,
+               ready: dict[str, Any] | None = None) -> str:
     records = {name: _observations(top, key, state, name)
                for name in ("events", "timings")}
     data = _combined(top, key, state, published, ended_at=ended_at, **records)
@@ -658,10 +649,11 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
                                               and e.get("outcome") == "clean"]]}.values())
     # Only close publishes readiness; a history refresh may come from an older checkout.
     if not preserve_ready:
-        try:
-            ready = json.loads(repo.ready_path(key, top).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            ready = {}
+        if ready is None:
+            try:
+                ready = json.loads(repo.ready_path(key, top).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                ready = {}
         head = repo.git("rev-parse", "HEAD", cwd=top)
         data["ready"] = None
         if ready.get("commit") == head and ready.get("review") == "clean":
@@ -669,11 +661,11 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
             if review := state.get("review"):
                 data["clean_reviews"] = list({r.get("id") or r.get("commit"): r
                                               for r in [*data["clean_reviews"], review]}.values())
-    managed = re.search(r"<!-- forge:begin -->.*?<!-- forge:end -->", published, re.S)
+    managed = MANAGED_BLOCK.search(published)
     previous = HISTORY_SECTION.search(managed[0]) if managed else None
     retained = data.get("legacy_text") or ""
     if previous and not from_body(published):
-        text = previous[0].removeprefix("## How it went\n").strip()
+        text = previous["content"].strip()
         marker = re.search(r"\n<!-- forge:history (\{.*\}) -->\s*$", text)
         complete = False
         if marker:
@@ -700,9 +692,18 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     if (older := data.get("summary")) and older["total_seconds"] is not None:
         starts.append(when(older["until"]) - timedelta(seconds=older["total_seconds"]))
     start_steps = [{"step": "start", "at": min(starts).isoformat()}] if starts else []
+    tracked, touches = owner_touches.evidence(top, key, data["state"], events=records["events"])
+    merge = data["state"].get("touch_merge")
+    if merge and merge != "automated":
+        touches.add(merge)
+    count = len(touches) if tracked and (data["state"].get("status") != "merged" or merge) else "unknown"
     base = {**_capped({**{name: data.get(name) for name in ("ready", "rebuilt", "start_checked", "truncated", "ended_at")},
                        "state": {"status": data["state"].get("status"),
-                                 "steps": start_steps}}),
+                                 "steps": [*start_steps, *[s for s in data["state"].get("steps", [])
+                                            if s.get("step") in ("dependency wait", "default branch hold", "default branch release")]],
+                                 **{k: data["state"][k] for k in ("accounting_since", "approval") if k in data["state"]},
+                                 "touch_tracking": tracked,
+                                 "touch_ids": sorted(touches), "touch_merge": merge}}),
             "legacy_text": legacy[:7999] + "…" if legacy and len(legacy) > 8000 else legacy}
     clean = [{k: r[k] for k in ("id", "commit", "at", "round", "outcome") if k in r} for r in data["clean_reviews"]]
     # Close's saved review snapshot has no round or time: keep only the newest one.
@@ -720,6 +721,8 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     current = times + "\n\n" + "\n".join(r["line"] for r in view["rounds"]
                                             if str(r["round"]) not in retained_rounds)
     current += "\n\n" + "\n".join(_usage_lines(rows["events"], data.get("ready"), bool(summary)))
+    if any(e.get("event") == "review reused after CI repair" for e in rows["events"]):
+        current += "\n\n" + CI_REVIEW_REUSED
     if starts:
         current += "\n\nStarted: " + min(starts).isoformat()
     if data.get("ended_at"):
@@ -756,10 +759,11 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
         current = "Rebuilt from history.\n\n" + current
     if data.get("truncated"):
         current = "Older time detail was shortened to fit GitHub; missing time is unknown.\n\n" + current
+    current = f"Human touches: {count}\n\n" + re.sub(r"(?m)^Human touches: [^\n]*\n\n", "", current)
     saved = {name: checkpoint(found) for name, found in records.items()}
     shared = {**base, "clean_reviews": clean, **rows, "summary": summary}
     return "## How it went\n\n" + current.rstrip() + "\n<!-- forge:history " + json.dumps(saved) + " -->" + \
-        "\n<!-- forge:time-record " + json.dumps(shared, separators=(",", ":")) + " -->"
+        "\n<!-- forge:time-record " + record_json(shared) + " -->"
 
 
 TEN_YEARS = 10 * 365 * 86400
@@ -787,7 +791,8 @@ def view_body(body: str) -> dict[str, Any]:
 def _validation_cache(top: Path | None = None) -> dict[str, Any]:
     def read():
         try:
-            code = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+            source = Path(__file__)
+            code = hashlib.sha256(source.read_bytes() + source.with_name("item_time.py").read_bytes()).hexdigest()
             path = repo.forge_dir(top) / "body-validation-cache.json"
         except OSError:
             return {"path": None, "bodies": {}, "dirty": False}
@@ -819,7 +824,7 @@ def save_body_validation(top: Path) -> None:
 
 
 def _from_body(body: str) -> dict[str, Any]:
-    block = re.search(r"<!-- forge:begin -->.*?<!-- forge:end -->", body or "", re.S)
+    block = MANAGED_BLOCK.search(body or "")
     match = re.search(r"<!-- forge:time-record (\{.*?\}) -->", block[0], re.S) if block else None
     if not match:
         return {}
@@ -848,7 +853,11 @@ def _from_body(body: str) -> dict[str, Any]:
         cache = _validation_cache()
         digest = hashlib.sha256(match[1].encode("utf-8")).hexdigest()
         if digest not in cache["bodies"]:
-            _board_rounds(merged({}, data))
+            from forge import item_time
+            item_time.validate_record(data)
+            validated = _board_rounds(merged({}, data))
+            item_time.account(Path("."), "", validated["state"], validated["events"], validated["timings"],
+                              now=when(repo.now()), ended_at=validated["ended_at"], summary=validated.get("summary"))
         "".join((data.get("summary") or {}).get(field) or "" for field in ("started_by", "approved_by"))
         (data.get("ready") or {}).get("commit")
         "".join([data.get("legacy_text") or ""])
@@ -899,6 +908,11 @@ def _settled(row: dict[str, Any], number: int, until: datetime) -> bool:
     return at is not None and at < until
 
 
+def record_json(record: dict[str, Any]) -> str:
+    """Keep quoted comment endings inside the JSON until the reader decodes them."""
+    return json.dumps(record, separators=(",", ":")).replace("-->", r"--\u003e")
+
+
 def _capped(value: Any) -> Any:
     """Free text in a published row has a fixed maximum length."""
     if isinstance(value, dict):
@@ -913,33 +927,37 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
     """Keep the published record under a fixed size: fold the oldest sentences, then
     intervals, then raw rows into the totals."""
     summary = json.loads(json.dumps(data["summary"])) if data.get("summary") else None
-    # Progress is live-only: the board reads it locally, and a long round records it every ten
-    # seconds. Stage events stay.
-    rows = {"events": [_capped(e) for e in data["events"] if e.get("event") != "progress"],
+    from forge import item_time
+    rows = {"events": [_capped(e) for e in item_time.history_events(data["events"])],
             "timings": [_capped(t) for t in data["timings"]]}
     def kept() -> list[dict[str, Any]]:
         return [r for r in clean if not summary or not _settled(r, summary["round"], when(summary["until"]))]
 
-    while len(json.dumps({**base, "clean_reviews": kept(), **rows, "summary": summary}, separators=(",", ":"))) \
-            > RECORD_BUDGET:
+    while (excess := len(record_json({**base, "clean_reviews": kept(), **rows, "summary": summary}))
+           - RECORD_BUDGET) > 0:
         if summary and len(summary["rounds"]) > 2:  # The newest summarised line stays its own.
             summary["rounds"][:2] = [_fold(*summary["rounds"][:2])]
         elif summary and summary["intervals"]:
             # Dropped intervals keep their range and per-kind seconds for the story's time.
-            dropped = summary["intervals"][:max(1, len(summary["intervals"]) // 2)]
+            dropped = summary["intervals"][:item_time.prefix_to_fold(summary["intervals"], excess)]
             del summary["intervals"][:len(dropped)]
             folded = summary.get("folded") or {"start": dropped[0]["start"]}
             for span in dropped:
                 folded[span["kind"]] = round(folded.get(span["kind"], 0)
                                              + (when(span["end"]) - when(span["start"])).total_seconds(), 3)
             summary["folded"] = {**folded, "end": dropped[-1]["end"]}
+        elif summary and summary.get("accounted"):
+            item_time.fold(summary, excess)
         else:
+            if summary and not rows["timings"] and all(r.get("at") == summary["until"] and
+                    r.get("reason") == "merge" for r in rows["events"]):
+                break
             times = sorted(at for name in rows for r in rows[name] if (at := when(r.get("at") or r.get("start"))))
             ends = sorted(at for r in rows["events"] if r.get("event") == "review result" and (at := when(r.get("at"))))
             # Fold the whole review rounds before the newest, each with the CI wait after its
             # review, up to where the newest round's work, tests or review start; when none is
             # left to cut, the newest round folds whole into its own line.
-            starts = sorted(at for name in rows for r in rows[name] if r.get("kind") != "ci" and (
+            starts = sorted(at for name in rows for r in rows[name] if r.get("kind") not in ("ci", "forge") and (
                 r.get("event") in ("run start", "lane joined", "work phase")
                 or r.get("step") in ("worker round", "test run", "review")) and (at := when(r.get("at") or r.get("start"))))
             cuts = [next((at for at in starts if at > end), None) for end in ends]
@@ -980,14 +998,30 @@ def _summarised(data: dict[str, Any], summary: dict[str, Any] | None, rows: dict
     people = {field: (summary or {}).get(field) or next(
         (event.get("by") for event in past["events"] if event.get("event") == name), None)
         for field, name in (("started_by", "item started"), ("approved_by", "plan approved"))}
-    return ({**kept, **people, "until": until.isoformat(), "round": number, "folded": (summary or {}).get("folded")},
-            {name: [r for r in rows[name] if not _settled(r, number, until)] for name in rows})
+    remaining = {name: [r for r in rows[name] if not _settled(r, number, until)] for name in rows}
+    closed = {r.get("wait_id") for r in past["events"] if r.get("event") == "owner wait end"}
+    merged_at = when(data.get("ended_at"))
+    for wait in rows["events"]:
+        if (wait.get("event") == "owner wait start" and wait.get("reason") == "merge"
+                and _settled(wait, number, until) and wait.get("id") not in closed
+                and (merged_at is None or until < merged_at)):
+            # Keep the unfinished part of the wait after folding its earlier interval.
+            remaining["events"].append({**wait, "round": number, "at": until.isoformat()})
+    from forge import item_time
+    return ({**kept, **people, **item_time.checkpoint(data, summary, past, until),
+             "until": until.isoformat(), "round": number, "folded": (summary or {}).get("folded")},
+            remaining)
 
 
 def combined(top: Path, key: str, state: dict[str, Any], published: str, *,
              events: list[dict[str, Any]] | None = None, timings: list[dict[str, Any]] | None = None,
-             ended_at: str | None = None) -> dict[str, Any]:
-    return _board_rounds(_combined(top, key, state, published, events=events, timings=timings, ended_at=ended_at))
+             ended_at: str | None = None, snapshot: datetime | None = None,
+             dependency_phase: str | None = None) -> dict[str, Any]:
+    from forge import item_time
+    data = _combined(top, key, state, published, events=events, timings=timings, ended_at=ended_at)
+    return {**_board_rounds(data), **item_time.account(top, key, data["state"], data["events"], data["timings"],
+            now=snapshot or when(repo.now()), ended_at=data["ended_at"], summary=data.get("summary"),
+            dependency_phase=dependency_phase)}
 
 
 def _combined(top: Path, key: str, state: dict[str, Any], published: str, *,
@@ -1020,6 +1054,7 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
     """Union observations, then derive once so overlapping snapshots never add time."""
     if not published:
         return {**local, "source": "local"}
+    from forge import item_time
     # A reconstructed review and its original local observation are the same review.
     # Accepting findings can commit a clean snapshot of the same blocked review.
     events = [*local.get("events", []), *published.get("events", [])]
@@ -1047,13 +1082,21 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
         for number, result in enumerate(reviews, 1):
             if isinstance(result.get("findings"), list):
                 result["review_round"] = number
-    state = {**published.get("state", {}), **local.get("state", {})}
-    starts = [step for data in (local, published) for step in data.get("state", {}).get("steps", [])
-              if step.get("step") == "start" and when(step.get("at"))]
-    if starts:
-        state = {**state, "steps": [min(starts, key=lambda step: step["at"])]}
+    earlier, latest = published.get("state", {}), local.get("state", {})
+    state = {**earlier, **latest}
+    if local.get("ended_at") or published.get("ended_at"):
+        state["status"] = "merged"
+    state["touch_tracking"] = earlier.get("touch_tracking") is True or latest.get("touch_tracking") is True
+    state["touch_ids"] = sorted(owner_touches.identities(earlier.get("touch_ids")) |
+                                owner_touches.identities(latest.get("touch_ids")))
+    state["touch_merge"] = latest.get("touch_merge")
+    if not state["touch_merge"] and local.get("ended_at") in (None, published.get("ended_at")):
+        saved = earlier.get("touch_merge")
+        if saved == "automated" or (isinstance(saved, str) and saved in state["touch_ids"]):
+            state["touch_merge"] = saved
+    state["steps"] = item_time.merge_steps(latest, earlier)
     if summary:
-        recovered = min((when(step["at"]) for step in starts), default=None)
+        recovered = next((when(step["at"]) for step in state["steps"] if step.get("step") == "start"), None)
         previous = until - timedelta(seconds=summary["total_seconds"]) if summary["total_seconds"] is not None else None
         if recovered and previous and recovered < previous:
             summary = copy.deepcopy(summary)
@@ -1065,13 +1108,14 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
             else:
                 summary["intervals"].insert(0, {"start": recovered.isoformat(), "end": previous.isoformat(),
                                                "category": "unknown", "kind": "unknown"})
-        state = {**state, "steps": [{"step": "start", "at": summary["until"]}]}
-    data = item(Path("."), "", state, events=[{**r, "item": ""} for r in rows["events"]],
+    # The suffix starts at the cut. Its lifecycle events already went through the filter above.
+    recent_state = {**state, "steps": [{"step": "start", "at": summary["until"]}]} if summary else state
+    data = item(Path("."), "", recent_state, events=[{**r, "item": ""} for r in rows["events"]],
                 timings=[{**r, "item": ""} for r in rows["timings"]],
                 ended_at=local.get("ended_at") or published.get("ended_at"),
                 summary=summary)
     if summary:
-        data = {**_summed(summary, data), "summary": summary}
+        data = {**_summed(summary, data), "state": state, "summary": summary}
     data.update(rows, source="pull request and local" if local.get("events") or local.get("timings")
                 else "pull request", rebuilt=bool(local.get("rebuilt") or published.get("rebuilt")),
                 start_checked=bool(local.get("start_checked") or published.get("start_checked")))
@@ -1085,10 +1129,8 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
 
 def refresh_record(top: Path, key: str, state: dict[str, Any], body: str, *, ended_at: str | None = None) -> str:
     history = how_it_went(top, key, state, body, preserve_ready=True, ended_at=ended_at)
-    def replace(block: re.Match[str]) -> str:
-        text, count = HISTORY_SECTION.subn(lambda _: history + "\n", block[0], count=1)
-        return text if count else text.replace("<!-- forge:end -->", history + "\n<!-- forge:end -->", 1)
-    return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", replace, body, count=1, flags=re.S)
+    from forge import pr_block
+    return pr_block.replace_history(body, history)
 
 
 def _claim(intervals: list[dict[str, Any]], fold: dict[str, Any]) -> list[dict[str, Any]]:

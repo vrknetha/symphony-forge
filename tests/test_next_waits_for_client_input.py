@@ -11,7 +11,7 @@ from test_board_dependency_timelines import _client
 STORY = "FIX-PLAIN-START"
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_next_waits_for_a_client_note_or_brief_content(repo, gh, tmp_path, history):
     _client(repo, gh, tmp_path, history)
     config = repo.path / "forge.toml"

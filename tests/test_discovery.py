@@ -36,8 +36,8 @@ def _client(repo, gh, tmp_path: Path) -> Path:
 
 
 def _discovery(client: Path) -> str:
-    """The skill's Discovery section as synced for both hosts, which must match."""
-    skills = {(client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8") for host in HOSTS}
+    """The reference's Discovery section as synced for both hosts, which must match."""
+    skills = {(client / host / "skills/forge/fde.md").read_text(encoding="utf-8") for host in HOSTS}
     assert len(skills) == 1
     [skill] = skills
     return " ".join(skill.split("\n## Discovery\n")[1].split("\n## ")[0].split())

@@ -10,7 +10,6 @@ from conftest import FORGE_SHIM, ROOT, _install, patient
 from test_codex_worker import _sent, sdk_data  # noqa: F401
 from test_codex_resume import _resuming
 from test_fix_claude_workers_start_a_fresh_session_eve import FIX, _started
-from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_setup import _fresh_client
 from test_worker import calls, install_claude
 
@@ -29,28 +28,14 @@ def _invitation(brief):
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "previous-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_1_workers_invite_delegation_and_codex_enables_configured_helpers(
         repo, gh, tmp_path, monkeypatch, sdk_data, previous, request):
     # Setup and sync deliver roles without requiring a new forge.toml setting. The prompt
     # and SDK settings sent by forge work are the contract; third-party stubs only record them.
-    if previous:
-        client = _new_repo(repo, gh, tmp_path)
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client,
-                        dirs_exist_ok=True)
-        path = client / "forge.toml"
-        path.write_text(path.read_text("utf-8").replace(
-            'version = "v1.2.2"', f'version = "{repo.forge("--version").stdout.split()[-1]}"'),
-            encoding="utf-8")
-        repo.git("switch", "-q", "-c", "fix/delegation", cwd=client)
-        before = path.read_bytes()
-        synced = repo.forge("sync", cwd=client)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        assert path.read_bytes() == before
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.git("switch", "-q", "-c", "fix/delegation", cwd=client)
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.git("switch", "-q", "-c", "fix/delegation", cwd=client)
     for host, suffix in ((".codex", ".toml"), (".claude", ".md")):
         for role in ("explorer", "tester", "coder"):
             assert (client / host / "agents" / (role + suffix)).is_file()
@@ -79,8 +64,6 @@ def test_1_workers_invite_delegation_and_codex_enables_configured_helpers(
     # Seed the landed setup as the upgrade tests do, before there is an active fix record.
     repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "commit", "--allow-empty", "-q", "-m",
              "Set up client workers", cwd=client)
-    if previous:
-        repo.git("branch", "main", cwd=client)
     repo.git("switch", "-q", "main", cwd=client)
     repo.git("merge", "-q", "--ff-only", "fix/delegation", cwd=client)
     repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "push", "-q", "origin", "main",

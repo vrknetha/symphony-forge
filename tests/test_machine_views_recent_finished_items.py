@@ -156,7 +156,16 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     assert "LIVE/SAVE" not in rows["LIVE"]["next"]["line"]
     assert rows["LIVE"]["next"]["line"] == "1 part of Live story can start now."
     assert rows["LIVE"]["next"]["command"] == "forge task start LIVE/PENDING"
-    assert "LIVE/SAVE" not in repo.forge("next").stdout
+    # The merged task remains in its old worktree's queue until cleanup, while
+    # the existing story advice continues to point at the remaining part.
+    old_task = tmp_path / "old-task-worktree"
+    queued = repo.forge("next", "--queue", cwd=old_task)
+    assert queued.returncode == 0, queued.stderr
+    assert "LIVE/SAVE" in queued.stdout
+    plain = repo.forge("next")
+    assert plain.returncode == 0, plain.stderr
+    preview_start = plain.stdout.index(queued.stdout.splitlines()[0])
+    assert "LIVE/SAVE" not in plain.stdout[:preview_start]
     repo.git("switch", "-q", "main")
     added = {}
     task_lines = []
@@ -192,10 +201,13 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     # Active rows and advice still ignore archived inventory. Maps and counts now
     # retain that history; verify their additions separately from the live OS load.
     changing = {"machine", "dependency_maps", "team"}
+    assert second["queue"] == first["queue"]
     assert rows["LIVE"]["status"] == "In progress: 2 of 3 parts finished"
-    # The progress sentence includes the twelve archived parts in the current plan.
+    # The progress and part position both count all parts in the current plan.
     expected = {**first, "items": [
-        {**row, "status": "In progress: 14 of 15 parts finished"} if row["id"] == "LIVE" else row
+        {**row, "status": "In progress: 14 of 15 parts finished", "children": [
+            {**rows["LIVE"]["children"][0], "part_position": "Part 2 of 15"}
+        ]} if row["id"] == "LIVE" else row
         for row in first["items"]]}
     assert {key: value for key, value in second.items() if key not in changing} == {
         key: value for key, value in expected.items() if key not in changing}

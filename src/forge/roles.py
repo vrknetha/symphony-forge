@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from forge import repo
 
@@ -21,11 +21,12 @@ REFUSALS = {
 }
 
 MARK = "Forge writes this role with forge sync from forge.toml's [models]; change forge.toml, not this file."
-BUILD = ("Build the bounded task you were handed, in this checkout and nothing more. Follow the repo's "
-         "AGENTS.md rules and the standards page. Write the end-to-end test first and watch it fail, "
-         "then take the smallest change that makes it pass. A file outside the task's Scope that the "
-         "change needs you may change; name it and why in your handoff. Stop only for a one-way step, "
-         "a security question or a new moving part. Run tests in the foreground, commit your own work "
+INVESTIGATE = "Within scope, test your assumptions, find the cause of failures and try another approach if the first fails. "
+BUILD = ("Build only the assigned task in this checkout. Follow AGENTS.md and the standards page. "
+         + INVESTIGATE +
+         "Follow the brief's test mode for what to write and run, and its rule for when to ask. "
+         "A file outside the task's Scope that the change needs you may change; name it and why in your handoff. "
+         "Run permitted tests in the foreground, commit your own work "
          "with a short plain-English message, and never commit to the default branch, skip the git "
          "hooks, push or merge.")
 READ_ONLY = ("Change no files: report what you found with exact paths, symbols and evidence, and "
@@ -40,11 +41,10 @@ ROLES = {
                  BUILD + " Keep keyboard access, labels and contrast, and handle loading, error and "
                          "empty states."),
     "tester": ("build", "Writes and fixes automated tests for a bounded task.",
-               BUILD + " Test behaviour at the boundary the user touches, never internals, and never "
+               BUILD + " When automated tests apply, test behaviour at the boundary the user touches, never internals, and never "
                        "weaken a test to hide a defect."),
     "refactorer": ("build", "Makes behaviour-preserving refactors for a bounded task.",
-                   BUILD + " Keep behaviour and validation exactly as they are; the existing tests "
-                           "must pass unchanged."),
+                   BUILD + " Preserve behaviour and validation. Existing tests must pass unchanged."),
     "explorer": ("explore", "Explores the codebase and traces dependencies without changing files.",
                  "Answer the question you were handed by reading the repo. " + READ_ONLY),
     "reader": ("grill", "Cold reads a plan for blocking defects without changing files.",
@@ -58,8 +58,8 @@ ROLES = {
                   "Give one recommendation, its reason and how sure you are, choosing the fewest "
                   "moving parts that meet Done-when, and name any new moving part. " + READ_ONLY),
     "debugger": ("review", "Finds the root cause of a hard failure.",
-                 "Reproduce the failure, then trace it to a confirmed root cause and the smallest "
-                 "fix, with the test that would fail without it. " + READ_ONLY),
+                 INVESTIGATE + "Use the brief's test mode. Report evidence and the smallest fix "
+                 "with the check that would fail without it. " + READ_ONLY),
     "security": ("review", "Checks trust boundaries, validation, permissions and secrets.",
                  "Check where input enters, that every data access checks permission, and that "
                  "secrets and personal data stay out of code and logs; state the evidence and the "
@@ -70,13 +70,48 @@ ROLES = {
 }
 
 
+def worker_test_step(place: str, base: str, incoming: str) -> str:
+    """Give full briefs, continued briefs and commit reminders the same instructions."""
+    handback = (" Then run `forge test --handback` in the foreground against the committed change. "
+                "It checks the committed proof list, applicable UI rules and standalone lint. "
+                "Fix and commit its failures, then rerun `forge test --handback` before handback. "
+                "If no standalone lint can be identified, leave lint on its existing check path.")
+    if place == "sample":
+        return ("commit your work on this branch first, then walk each demo step in a browser and "
+                "record its result in the `Proof list:`; do not add or run automated tests or CI "
+                "while `sample_data = true`." + handback)
+    if place == "local":
+        return ("commit your work on this branch first, then run the change's related tests through "
+                "`forge test` in the foreground once, at the end of your turn. Wait for it to finish; "
+                "rerun only what failed. Run tests only through `forge test`: it runs forge.toml's "
+                "`fast_test`, or `test` when none is set, in the machine's one test lane with `{base}` as the "
+                "merge base with `origin/<default branch>`, on at most two test processes; a picker "
+                "run of five or fewer related test files skips the lane's wait unless the test "
+                "command or pytest config has a doctest option. It always runs, including uncommitted "
+                "changes. Then commit any fixes. The nightly full run covers the rest." + handback)
+    resolution = ""
+    if incoming:
+        resolution = (f"Replace `<resolution-commit>` with the first merge on the first-parent history after {base} "
+                      f"with {incoming} as its other parent. Find it with "
+                      f'`git log --first-parent --merges --reverse --format="%H %P" {base}..HEAD`. '
+                      "Use that merge commit as the base for every run. ")
+        base = "<resolution-commit>"
+    return (f"commit your work first, then run `forge test --round {base}` in the foreground "
+            f"from a clean checkout. {resolution}Wait for it to finish. Fix and commit any failures, "
+            "then rerun against the same base before handing back this round. Each run has 120 seconds "
+            "after admission. If no tests are selected, no test command starts. Leave tests that time "
+            "out or cannot be selected safely to pull request CI. "
+            "`forge test --change` runs separate lint and type checks on this machine. "
+            "Checks that share a script with tests run in CI." + handback)
+
+
 def model_family(model: str) -> str:
     if model.startswith("gemini"):
         return "antigravity"
     return "claude" if re.match(r"claude|opus|sonnet|haiku|fable", model) else "codex"
 
 
-def _earlier_builder(item: str, family: str) -> bool:
+def earlier_builders(item: str) -> set[str]:
     """Find past worker choices in Git, since each round replaces the worker in the state."""
     from forge.story import json_of
 
@@ -89,8 +124,9 @@ def _earlier_builder(item: str, family: str) -> bool:
             continue
         commits = repo.git("log", "--full-history", "--format=%H", ref, "--", path, cwd=top)
         snapshots = repo.blob_texts(top, [f"{sha}:{path}" for sha in commits.splitlines()])
-        return any(json_of(text).get("worker") == family for text in snapshots.values())
-    return False
+        return {worker for text in snapshots.values()
+                if (worker := json_of(text).get("worker")) in repo.FAMILIES}
+    return set()
 
 
 # Claude must match Terra max on the recorded cases (11 of 13 defects, no more false blocks).
@@ -98,21 +134,48 @@ CODEX_BUILD_REVIEW_EXCEPTION = "codex"
 FAMILY_NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
 
 
-def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
+def review_family(cfg: dict[str, Any], built_by: str | None, item: str,
+                  available: Callable[[str], bool] | None = None) -> str:
     """Select the reviewer for this build and honor explicit family exclusions."""
     selected = cfg.get("reviews")
     codex_bin = os.environ.get("CODEX_BIN") or "codex"
     tools = cfg["tools"]
+    def require(family: str, explicit: bool) -> str:
+        if available and available(family):
+            return family
+        return _require_reviewer(family, tools, codex_bin, explicit)
+
     if not selected and tools == "both" and not built_by:
         # Old work without a builder record has no family to exclude.
+        if available:
+            for family in ("codex", "claude"):
+                if available(family):
+                    return family
         return "codex" if shutil.which(codex_bin) else "claude"
     family = selected or tools
     if family == "both":
         family = CODEX_BUILD_REVIEW_EXCEPTION if built_by == "codex" else "codex"
-    name = FAMILY_NAMES[family]
-    if selected and (family == built_by or _earlier_builder(item, family)):
+    if cfg.get("_merge_reviewer"):
+        return require(family, bool(selected))
+    earlier = earlier_builders(item) if selected or built_by in repo.FAMILIES else set()
+    if built_by in repo.FAMILIES and set(repo.FAMILIES) <= earlier | {built_by}:
+        candidates = [candidate for candidate in dict.fromkeys((family, *repo.FAMILIES))
+                      if candidate != built_by]
+        for candidate in candidates[:-1]:
+            try:
+                return require(candidate, True)
+            except repo.Refused:
+                pass
+        return require(candidates[-1], True)
+    if selected and (family == built_by or family in earlier):
+        name = FAMILY_NAMES[family]
         repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.",
                      f"ask the owner to choose another family with forge close {item} --reviewer <family>"))
+    return require(family, bool(selected))
+
+
+def _require_reviewer(family: str, tools: str, codex_bin: str, selected: bool) -> str:
+    name = FAMILY_NAMES[family]
     if family == "antigravity":
         from forge import antigravity
         if message := antigravity.problem():
@@ -124,7 +187,45 @@ def review_family(cfg: dict[str, Any], built_by: str | None, item: str) -> str:
     return family
 
 
-def read_family(cfg: dict[str, Any], here: str, recorded: str) -> tuple[str, bool]:
+def plan_reader(top: Path, target: str, cfg: dict[str, Any], here: str, recorded: str,
+                paths: tuple[str, ...], retry: str, conflict: bool) -> tuple[str, bool, dict[str, Any] | None]:
+    from forge import agent_tools, antigravity, box_rounds, init
+
+    if not conflict:
+        remote = box_rounds.read_candidate(top, target, cfg, here, recorded, paths, retry)
+        reader, gone = (remote["tool"], False) if remote else read_family(cfg, here, recorded)
+        return reader, gone, remote
+
+    problems = []
+    for family in dict.fromkeys((cfg.get("review_backup"), *repo.FAMILIES)):
+        if not family or family == here or cfg["tools"] not in ("both", family):
+            continue
+        remote = box_rounds.read_candidate(top, target, {**cfg, "reviews": family}, here, recorded, paths, retry)
+        if remote:
+            return family, False, remote
+        name = FAMILY_NAMES[family]
+        if problem := agent_tools.tool(family).health():
+            problems.append(problem)
+            continue
+        if family == "antigravity":
+            signed_in, _ = antigravity.signed_in(top)
+        else:
+            executable = os.environ.get(f"{family.upper()}_BIN") or family
+            if not shutil.which(executable):
+                problems.append(f"{name} is not installed.")
+                continue
+            signed_in = init.signed_in(family, top, executable=executable)
+        if signed_in:
+            return family, False, None
+        problems.append(f"{name} is signed out." if signed_in is False else
+                        f"Forge could not check the sign-in for {name}.")
+    detail = " ".join(problems) or f'tools = "{cfg["tools"]}" excludes every other reader.'
+    repo.refuse((f"{FAMILY_NAMES[here]} wrote this plan. No independent reader is available. {detail}",
+                 "Check the allowed tools and run forge doctor. " + retry))
+
+
+def read_family(cfg: dict[str, Any], here: str, recorded: str,
+                available: Callable[[str], bool] | None = None) -> tuple[str, bool]:
     from forge import claude_sdk, codex
 
     configured = cfg.get("reviews")
@@ -132,6 +233,14 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str) -> tuple[str, boo
         name = FAMILY_NAMES[here]
         repo.refuse((f"{name} wrote this plan, so Forge will not let {name} read it.",
                      "set reviews in forge.local.toml to another family"))
+    if available is not None:
+        selected = configured or cfg["tools"]
+        order = ((selected,) if selected != "both" else tuple(dict.fromkeys(
+            family for family in (recorded, "codex", "claude")
+            if family in ("codex", "claude") and (family != here or family == recorded))))
+        host_reader = next((family for family in order if available(family)), "")
+        if host_reader or selected != "both" or here != "antigravity":
+            return host_reader, False
     if configured == "antigravity":
         return configured, False
     installed = {"claude": here == "claude" or not claude_sdk.sdk_problem(),
@@ -143,7 +252,9 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str) -> tuple[str, boo
     if configured or cfg["tools"] != "both":
         return configured or cfg["tools"], gone
     if here == "antigravity" and not any(installed.values()):
-        return "antigravity", False
+        return ("antigravity" if available is None or available("antigravity") else ""), False
+    if available is not None:
+        return "", False
     if recorded in installed and not gone:
         return recorded, gone
     if not installed[other]:

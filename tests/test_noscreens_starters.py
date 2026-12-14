@@ -95,20 +95,14 @@ def _earlier_app(repo, gh, tmp_path):
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("starter", ["typescript", "python", "earlier adopted"])
+@pytest.mark.parametrize("starter", ["typescript", "python"])
 def test_1_a_new_app_has_no_screens_and_keeps_its_api(
     repo, gh, tmp_path, starter, tmp_path_factory,
 ):
-    # Audit: init must leave new apps with the API and build-only web setup, and sync must not
-    # rewrite app code in an earlier-adopted repo. A screen copied into either starter or an
-    # upgrade that edits app files would fail. Existing starter checks do not own this generated
+    # Audit: init must leave new apps with the API and build-only web setup. A screen copied into
+    # either starter would fail. Existing starter checks do not own this generated
     # tree contract; the live starter tests below use its real API and browser entry points.
     # Forge init and sync are the tested boundary; this needs no production seam.
-    if starter == "earlier adopted":
-        client = _earlier_app(repo, gh, tmp_path)
-        assert (client / "apps/web/src/app.tsx").is_file()
-        return
-
     init_args = ("--starter", "python") if starter == "python" else ("--starter",)
     client, initialized = _fresh_client(repo, gh, tmp_path, *init_args)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr

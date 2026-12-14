@@ -1,12 +1,11 @@
 """A reused agent process id does not drop a run whose Forge process still runs."""
 import json
 import os
-import shutil
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, machine_cores
+from conftest import machine_cores
 from test_close import env  # noqa: F401
 from test_conflicting_pull_requests_stop_check_waits import _publish_default
 from test_codex_worker import sdk_data  # noqa: F401
@@ -18,9 +17,9 @@ from test_story import worktree
 STORY = "pid-reuse-keeps-run"
 
 
-@pytest.fixture(params=["new", "adopted"])
+@pytest.fixture(params=["new"])
 def client(env, lane_adapter, request):
-    """A repo made by forge init, or one adopted on an earlier release, on this release's settings."""
+    """A repo made by forge init."""
     repo = env.repo
     config = (repo.path / "forge.toml").read_text(encoding="utf-8")
     if request.param == "new":
@@ -32,11 +31,6 @@ def client(env, lane_adapter, request):
             with (Path(home) / "config.toml").open("a", encoding="utf-8") as trusted:
                 trusted.write(f'\n[projects.{json.dumps(str(path))}]\ntrust_level = "trusted"\n')
         repo.git("switch", "-qc", "fix/upgrade-client")
-    else:
-        repo.git("switch", "-qc", "fix/upgrade-client")
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt the earlier release")
     repo.write(".factory/fixes/upgrade-client.json", json.dumps({
         "kind": "fix", "branch": "fix/upgrade-client", "status": "working",
         "why": "Refresh client guidance", "done_when": "Guidance uses this release"}))
@@ -53,6 +47,7 @@ def client(env, lane_adapter, request):
 
 @pytest.mark.platform
 def test_1_a_reused_agent_pid_keeps_the_run_while_forge_runs(env, tmp_path, person, client):
+    env.repo.enable_claude_sdk()
     repo = env.repo
     machine_cores(repo, 2)
     item, name = make_work(repo, "First typo")

@@ -1,11 +1,9 @@
 """The tools setting overrides workers at the real work boundary."""
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, patient
 from test_close import env  # noqa: F401
 from test_codex_worker import _codex_repo, _sent, sdk_data  # noqa: F401
 from test_setup import _fresh_client, _stub_forge
@@ -72,25 +70,12 @@ def test_1_tools_choose_one_tool_without_changing_the_work_process(repo, monkeyp
 
 
 @pytest.mark.parametrize("tools,workers", [("claude", "codex"), ("codex", "claude")])
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "adopted-release"])
+@pytest.mark.parametrize("repo_age", [False], ids=["new"])
 def test_10_doctor_checks_the_selected_tool_instead_of_workers(env, tmp_path, monkeypatch,
-                                                             tools, workers, adopted):
+                                                             tools, workers, repo_age):
     repo = env.repo
-    if adopted:
-        client = repo.path
-        patient(lambda: shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client,
-                                         dirs_exist_ok=True))
-        repo.git("add", "-A", cwd=client)
-        repo.git("commit", "--allow-empty", "-qm", "Adopt earlier Forge", cwd=client)
-        config = client / "forge.toml"
-        version = repo.forge("--version").stdout.split()[-1]
-        config.write_text(re.sub(r'^version = .*$', f'version = "{version}"',
-                                 config.read_text("utf-8"), flags=re.M), "utf-8")
-        repo.git("commit", "--allow-empty", "-qam", "Pin current Forge", cwd=client)
-        repo.git("push", "-q", "origin", "main", cwd=client)
-    else:
-        client, initialized = _fresh_client(repo, env.gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    client, initialized = _fresh_client(repo, env.gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     started = repo.forge("fix", "start", "Choose tools", "--done", "Doctor checks chosen tool",
                          "--kind", "mechanical", cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
@@ -115,7 +100,7 @@ def test_10_doctor_checks_the_selected_tool_instead_of_workers(env, tmp_path, mo
     monkeypatch.setenv("XDG_DATA_HOME", str(home / "data"))
     monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
-    # This boundary owns selected-tool SDK/trust checks on new and adopted clients.
+    # This boundary owns selected-tool SDK/trust checks on new clients.
     # Sync now supplies both skills, so a missing global copy is no longer a gap.
     # The delivery test owns their contents; no fake global skills or new seam needed.
     _stub_forge(tmp_path, monkeypatch)

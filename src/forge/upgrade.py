@@ -20,6 +20,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from forge import close, codex, event_log, land, machine, native, quicktest, repo, runner, story, task
+from forge.release_notes import version_order as _numbers
 
 COMMANDS = [{
     "words": "upgrade", "run": "upgrade", "changes_state": False,
@@ -495,12 +496,6 @@ def _newest(timeout: float = 10) -> str:
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         repo.refuse(REFUSALS["no_newest"], reason=str(error).strip().rstrip("."))
     return tag
-
-
-def _numbers(version: str) -> tuple[int, ...]:
-    """A version's three numbers, then 1 for a release or 0 for a prerelease, which comes before it."""
-    found = re.match(r"v?(\d+)\.(\d+)\.(\d+)(.*)", version)
-    return (*map(int, found.groups()[:3]), 0 if found[4] else 1) if found else ()
 
 
 def _on_path() -> tuple[str, str]:

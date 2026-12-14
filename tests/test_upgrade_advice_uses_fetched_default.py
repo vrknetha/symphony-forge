@@ -3,11 +3,8 @@
 Existing pin coverage checks the notice but never follows its merge instruction.
 Only uv is faked; git and Forge execute the advice against a stale local default.
 """
-import shutil
-
 import pytest
 
-from conftest import ROOT
 from test_fix_when_the_installed_forge_differs_from_th import _uv
 from test_setup import _fresh_client, _version
 
@@ -16,16 +13,12 @@ pytestmark = pytest.mark.platform
 STORY = "skipped-next"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
-def test_6_upgrade_advice_merges_the_fetched_default(repo, gh, tmp_path, adopted):
+@pytest.mark.parametrize("client_age", [False], ids=["new-client"])
+def test_6_upgrade_advice_merges_the_fetched_default(repo, gh, tmp_path, client_age):
     version = _version(repo)
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = client
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
     repo.git("switch", "-q", "-c", "fix/old-work")
     repo.write("forge.toml", 'version = "v1.2.2"\n')
     repo.git("add", "-A")

@@ -3,17 +3,17 @@ STORY = "FORGE-PROTO-1"
 
 TOPICS = (
     "Sign-off person", "Demo workflow", "Users and roles", "Existing systems",
-    "Sign-in", "Personal data", "Production host", "Data import", "Email or SMS",
+    "Sign-in", "Phone view", "Personal data", "Production host", "Data import", "Email or SMS",
     "Domain", "Backups and uptime", "Log retention",
 )
 
 
-def test_4_sync_gives_both_agents_the_prototype_route_and_twelve_topics(repo):
-    # Audit: sync must deliver the prototype route and all twelve topics to both hosts.
+def test_4_sync_gives_both_agents_the_prototype_route_and_signoff_topics(repo):
+    # Audit: client sync must deliver the prototype route and the full table to both hosts.
     # Stale or missing guide copies break this contract; other topic tests cover init
     # and cold-read prompts. Keep this command-boundary check without a production seam.
     version = repo.forge("--version").stdout.split()[-1]
-    repo.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\n')
+    repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\n')
     repo.git("checkout", "-q", "-b", "fix/prototype-guidance")
     done = repo.forge("sync")
     assert done.returncode == 0, done.stderr

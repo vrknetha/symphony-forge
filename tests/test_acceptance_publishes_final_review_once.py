@@ -28,9 +28,8 @@ def test_1_acceptance_publishes_once_after_final_review_records(env, previous):
     stopped = env.close(item)
     assert stopped.returncode == 1, stopped.stdout + stopped.stderr
     assert "reached the round limit" in stopped.stderr
-    env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
 
-    # Observe real remote branch updates only during acceptance, after the stopped review.
+    # Observe branch updates from recording acceptance through the next close.
     updates = env.tmp / "accepted-heads"
     hook = Path(env.repo.git("remote", "get-url", "origin")) / "hooks" / "post-receive"
     hook.write_text(f'#!/bin/sh\ncat >> "{updates.as_posix()}"\n', encoding="utf-8")
@@ -40,11 +39,13 @@ def test_1_acceptance_publishes_once_after_final_review_records(env, previous):
     accepted = env.close(item, "--resolve", "accept", "--reason", reason)
 
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    accepted = env.close(item)
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     heads = [line.split()[1] for line in updates.read_text("utf-8").splitlines()
              if line.split()[2] == f"refs/heads/fix/{item}"]
     assert len(heads) == 1, heads
     assert heads == [env.repo.git("rev-parse", "HEAD", cwd=where)]
-    published = body(env.gh_calls("pr", "edit")[-1])
+    published = body(env.gh_calls("pr", "create")[-1])
     assert "Review: clean, 1 dismissed" in published
     assert f"Human accepted the remaining finding: {reason}" in published
     for field in (".check_runs[]", ".statuses[]"):

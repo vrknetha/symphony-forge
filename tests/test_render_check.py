@@ -12,16 +12,15 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
+from conftest import ROOT, prepared_npm_environment
 from test_close import env  # noqa: F401
 from test_setup import _fresh_client
-from test_story import setup
 from test_uistandards_canvas import _browser
 
 STORY = "FORGE-RENDER-1"
 pytestmark = pytest.mark.platform
 STARTER = ROOT / "src/forge/templates/starter"
-CASES = [pytest.param(False, id="new client"), pytest.param(True, id="earlier adopted")]
+CASES = [pytest.param(False, id="new client")]
 
 SR_ONLY = ("position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;"
            "clip:rect(0,0,0,0);white-space:nowrap;border-width:0")
@@ -73,6 +72,7 @@ def installed(tmp_path_factory):
     npm = shutil.which("npm")
     assert npm, "npm is required to run the rendered check in a real browser."
     done = subprocess.run([npm, "install", "--no-audit", "--no-fund", *wanted], cwd=root / "apps/web",
+                          env={**os.environ, **prepared_npm_environment(root)},
                           capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, "npm could not install the pinned browser tools:\n" + done.stdout + done.stderr
     return root
@@ -105,15 +105,8 @@ def site(tmp_path, monkeypatch):
     server.shutdown()
 
 
-def shipped(repo, gh, tmp_path, adopted) -> Path:
-    """The folder where init (new client) or sync (earlier adopted repo) puts the helper."""
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        setup(repo, kind="client")
-        repo.git("checkout", "-qb", "fix/render")
-        synced = repo.forge("sync")
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        return repo.path / ".forge/design"
+def shipped(repo, gh, tmp_path) -> Path:
+    """The folder where init puts the helper in a new client."""
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     return client / ".forge/design"
@@ -190,22 +183,17 @@ def fix_with_test_command(forge, command: list[str], changes: dict[str, str] | N
     return forge.start_fix(changes)
 
 
-@pytest.mark.parametrize("adopted", CASES)
-def test_1_a_closing_ui_change_lists_rendered_problems_or_says_none(request, repo, gh, tmp_path, installed, site, adopted):
+@pytest.mark.parametrize("_adopted", CASES)
+def test_1_a_closing_ui_change_lists_rendered_problems_or_says_none(request, repo, gh, tmp_path, installed, site, _adopted):
     # Test audit: protects what close shows for the listed screens, and the helper's types.
     # Credible regression: lines lost in the merged output of a real Playwright run, a clean screen that
     # stays silent, or a declaration that breaks the app's type check.
     # Real Chrome, the starter's config and the real `forge close` run; no seam in production code.
-    helper = shipped(repo, gh, tmp_path, adopted)
+    helper = shipped(repo, gh, tmp_path)
     clean = [{"name": "orders", "path": "/clean.html"}, {"name": "table", "path": "/box.html", "phone": True}]
     command = prepare(installed, helper, clean)
     for typecheck in typed(installed):
         assert typecheck.returncode == 0, typecheck.stdout + typecheck.stderr
-    if adopted:
-        done = run(command)
-        assert done.returncode == 0, done.stdout + done.stderr
-        assert checks(done) == {"orders": f"no problems ({DESKTOP})", "table": f"no problems ({BOTH})"}
-        return
     # As the starter's config runs in CI, where Playwright adds the dot reporter: its marks come
     # before the lines of the merged output.
     forge = request.getfixturevalue("env")
@@ -225,17 +213,14 @@ def test_1_a_closing_ui_change_lists_rendered_problems_or_says_none(request, rep
     assert checks(closed) == {"orders": f"no problems ({DESKTOP})", "table": f"no problems ({BOTH})"}, closed.stdout
 
 
-@pytest.mark.parametrize("adopted", CASES)
+@pytest.mark.parametrize("_adopted", CASES)
 def test_2_each_rendered_problem_names_its_screen_width_and_theme_and_stops_close(
-        request, repo, gh, tmp_path, installed, site, adopted):
+        request, repo, gh, tmp_path, installed, site, _adopted):
     # Test audit: protects the exact screen, width and theme of each problem, the waiver and close's output.
     # Credible regression: a problem reported at the wrong width or theme, a wrong page called clean,
     # a waiver that hides more than its kind, or the lines pushed out of close's tail by later output.
-    if not adopted:
-        in_browser(repo, gh, tmp_path, installed)
+    in_browser(repo, gh, tmp_path, installed)
     forge = request.getfixturevalue("env")
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", forge.repo.path, dirs_exist_ok=True)
     # Close shows every rendered line, one of them behind the dot reporter's marks, when 60 lines of
     # other output follow them.
     stand_in = ("print('Rendered check: orders: no problems (1440 only, light and dark)')\n"
@@ -251,7 +236,7 @@ def test_2_each_rendered_problem_names_its_screen_width_and_theme_and_stops_clos
 
 
 def in_browser(repo, gh, tmp_path, installed):
-    helper = shipped(repo, gh, tmp_path, False)
+    helper = shipped(repo, gh, tmp_path)
     reason = "The name ends in dots on purpose"
     screens = [{"name": "redirected", "path": "/go"}, {"name": "missing", "path": "/missing.html"},
                {"name": "hash-route", "path": "/hash.html#/orders"},
@@ -298,22 +283,19 @@ def in_browser(repo, gh, tmp_path, installed):
     assert checks(bare)["orders"].startswith(f"no problems ({DESKTOP}); low contrast not checked")
 
 
-@pytest.mark.parametrize("adopted", CASES)
-def test_3_phone_width_is_checked_only_when_the_screen_asks_for_it(repo, gh, tmp_path, installed, site, adopted):
+@pytest.mark.parametrize("_adopted", CASES)
+def test_3_phone_width_is_checked_only_when_the_screen_asks_for_it(repo, gh, tmp_path, installed, site, _adopted):
     # Test audit: protects desktop always, and 375 only by the screen's flag.
     # Credible regression: phone width always on (fails apps with no phone view), phone replacing desktop,
     # or a phone width that only resizes a page that was loaded at desktop width.
-    helper = shipped(repo, gh, tmp_path, adopted)
-    screens = [{"name": "desktop-only", "path": "/phone-only.html"}] + ([] if adopted else [
+    helper = shipped(repo, gh, tmp_path)
+    screens = [{"name": "desktop-only", "path": "/phone-only.html"},
         {"name": "with-phone", "path": "/phone-only.html?phone", "phone": True},
         {"name": "clean-phone", "path": "/clean.html", "phone": True},
         {"name": "desktop-defect", "path": "/desktop-only.html", "phone": True},
-        {"name": "mobile-script", "path": "/mobile-script.html", "phone": True}])
+        {"name": "mobile-script", "path": "/mobile-script.html", "phone": True}]
     done = run(prepare(installed, helper, screens))
     assert checks(done)["desktop-only"] == f"no problems ({DESKTOP})", done.stdout
-    if adopted:
-        assert done.returncode == 0, done.stdout + done.stderr
-        return
     assert done.returncode == 1, done.stdout + done.stderr
     both = [(375, "light", "overflow"), (375, "dark", "overflow")]
     assert set(problems(done)) == (at("with-phone", *both) | at("mobile-script", *both)

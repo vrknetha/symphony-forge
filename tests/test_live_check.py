@@ -40,7 +40,8 @@ def test_5_only_named_tests_job_ships_and_doctor_compares_protection(repo, gh, t
     assert repo.forge("sync").returncode == 0
     workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")
     assert "\n  tests:\n" not in workflow
-    assert "\n  forge-pr-check:\n" in workflow
+    review = (repo.path / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
+    assert "\n  forge-pr-check:\n" in review
 
     endpoint = "repos/{owner}/{repo}/branches/main/protection"
     gh.respond("api", endpoint, stdout=json.dumps({"required_status_checks": {

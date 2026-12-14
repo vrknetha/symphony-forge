@@ -37,17 +37,16 @@ def test_1_dismissal_follows_the_same_finding_after_main_merge(env, previous, sa
     env.repo.git("fetch", "-q", "origin", cwd=where)
     env.repo.git("merge", "-q", "--no-edit", "origin/main", cwd=where)
     env.repo.git("merge-base", "--is-ancestor", moved, "HEAD", cwd=where)
-    # A saved dismissal keeps its clean review. Otherwise a different finding takes the old
-    # number, and only the matching title and file may be dismissed in the new review.
+    # A saved dismissal keeps its clean review. In a new review, the same title and
+    # file keep their number and the new finding gets its own.
     env.reviews(blocked(finding("P2", "Optional cleanup"), safe))
     result = env.close(item, *(() if saved else dismissal))
     assert result.returncode == 0, result.stdout + result.stderr
     reviews = 1 if saved else 2
     assert len(env.review_calls()) == reviews
     shown = body(env.gh_calls("pr", "edit")[-1])
-    number = 1 if saved else 2
-    assert f"Finding {number} (P1): Already safe (app.py:22): dismissed because app.py:22" in shown
-    assert "Finding 1 (P2): Optional cleanup (app.py:1): dismissed" not in shown
+    assert "Finding 1 (P1): Already safe (app.py:22): dismissed because app.py:22" in shown
+    assert "Finding 2 (P2): Optional cleanup (app.py:1): dismissed" not in shown
     if saved:
         assert "Optional cleanup" not in shown
     again = env.close(item)

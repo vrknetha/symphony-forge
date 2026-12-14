@@ -45,7 +45,8 @@ def test_1_old_branches_explain_the_pin_after_a_fetched_upgrade(repo, gh, tmp_pa
     repo.git("switch", "-q", "-c", "fix/old-work")
     log = _uv(repo)
     notice = f"Merge origin/main into this branch to use Forge {version} and its rules."
-    command = ("fix", "start", "Tidy the readme", "--done", "It reads well")
+    # Sync follows this checkout's pin. Independent fix starts now follow the published default.
+    command = ("sync",)
     before = repo.forge(*command)
     assert before.returncode == 3
     original = (f"Forge {version} is installed, but this repo pins v1.2.2, so v1.2.2 "

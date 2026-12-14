@@ -8,12 +8,11 @@
 """
 from __future__ import annotations
 
-import re
-
 import pytest
 
 from conftest import ROOT
-from test_close import CLEAN, GREEN, env
+from test_ci_review_screens import screen_checks
+from test_close import CLEAN, env
 from test_score_notes import _client_repo as setup_client
 from test_uistandards_close import _commit_main
 
@@ -24,10 +23,7 @@ COPY = "docs/design/tokens.json"
 SCREEN = "libs/shared/ui/src/screen.tsx"
 STARTER = (ROOT / "src/forge/templates/starter" / CSS).read_text(encoding="utf-8")
 TOKENS = (ROOT / "tests/fixtures/design-system/tokens.json").read_text(encoding="utf-8")
-OLD = re.sub(r"/\* Theme names.*?\n\}\n", "", STARTER, flags=re.S)
-
-
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adopted-client"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_close_reports_a_theme_that_differs_from_the_approved_copy(env, tmp_path, monkeypatch, adopted):
     # Test audit:
     # 1. Protect close's theme comparison, its refusal text and its one-comment waivers.
@@ -39,7 +35,7 @@ def test_3_close_reports_a_theme_that_differs_from_the_approved_copy(env, tmp_pa
     monkeypatch.delenv("IMPECCABLE_BIN", raising=False)
     monkeypatch.setenv("IMPECCABLE_LAUNCHER_PROBE", "1")
     repo = env.repo
-    for rel, text in ((CSS, OLD if adopted else STARTER), (COPY, TOKENS)):
+    for rel, text in ((CSS, STARTER), (COPY, TOKENS)):
         (repo.path / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo.path / rel).write_text(text, encoding="utf-8")
     _commit_main(repo, tmp_path, "Keep the theme and its approved copy")
@@ -52,25 +48,10 @@ def test_3_close_reports_a_theme_that_differs_from_the_approved_copy(env, tmp_pa
                                          if path.endswith(".tsx") else "x = 1\n")})
 
     def close(item):
-        env.checks(GREEN)
+        screen_checks(env, where)
         env.reviews(CLEAN)
         done = env.close(item)
         return done.returncode, done.stdout + done.stderr
-
-    if adopted:
-        # The copy holds 12 names that the earlier theme file lacks.
-        item, where = start("screen", SCREEN)
-        code, out = close(item)
-        assert code == 1, out
-        assert f"{CSS}:1 theme-drift: --font-heading is missing in the app" in out
-        assert "forge-ui-ignore theme-drift --font-heading: <reason>" in out
-        env.commit(where, CSS, STARTER)
-        assert close(item)[0] == 0
-        # A change that touches no screen and no theme file is not checked.
-        other, _ = start("script", "tool.py")
-        code, out = close(other)
-        assert code == 0, out
-        return
 
     item, where = start("screen", SCREEN)
     assert close(item)[0] == 0, "the starter equals the real fixture"
@@ -137,19 +118,19 @@ def test_3_close_reports_a_theme_that_differs_from_the_approved_copy(env, tmp_pa
     assert close(item)[0] == 0
 
     # A change to the app's theme file alone, with no screen and no copy change, is checked.
-    only, _ = start("theme", CSS, drift)
+    only, where = start("theme", CSS, drift)
     code, out = close(only)
     assert code == 1 and "theme-drift: --primary (light) is oklch(0.5 0 0) in the app" in out, out
 
     # A change to the approved copy alone is checked, and only the committed files count.
-    alone, there = start("copy", COPY, TOKENS.replace('"light": "oklch(0.205 0 0)"', '"light": "oklch(0.3 0 0)"', 1))
+    alone, where = start("copy", COPY, TOKENS.replace('"light": "oklch(0.205 0 0)"', '"light": "oklch(0.3 0 0)"', 1))
     finding = "--primary (light) is oklch(0.205 0 0) in the app and oklch(0.3 0 0)"
     code, out = close(alone)
     assert code == 1 and finding in out, out
-    (there / COPY).write_bytes(TOKENS.encode("utf-8"))
+    (where / COPY).write_bytes(TOKENS.encode("utf-8"))
     code, out = close(alone)
     assert code == 1 and finding in out, "an uncommitted fix is not published"
-    env.commit(there, COPY, TOKENS)
-    env.commit(there, CSS, STARTER + "/* The theme matches its approved copy. */\n")
+    env.commit(where, COPY, TOKENS)
+    env.commit(where, CSS, STARTER + "/* The theme matches its approved copy. */\n")
     code, out = close(alone)
     assert code == 0, out

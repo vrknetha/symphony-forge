@@ -165,17 +165,19 @@ if args and args[0] == "api" and any("/check-runs" in arg for arg in args):
 
 
 class History:
-    def __init__(self, up, monkeypatch):
+    def __init__(self, up, monkeypatch, *, adopted=True):
         self.up, self.env, self.repo = up, up.env, up.repo
         self.monkeypatch, self.prs, self.checks = monkeypatch, [], {}
         self.main = self.repo.path
         self.remote = self.repo.git("remote", "get-url", "origin")
         self.at(NOW)
+        self.repo.git("config", "core.hooksPath", (up.tmp / "no-hooks").as_posix())
+        if not adopted:
+            return
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", self.main, dirs_exist_ok=True)
         old = (self.main / "forge.toml").read_text("utf-8").replace('"v1.2.2"', '"v1.2.11"')
         old = old.replace('workers = "codex"', 'workers = "claude"')
         self.repo.write("forge.toml", old)
-        self.repo.git("config", "core.hooksPath", (up.tmp / "no-hooks").as_posix())
         self.repo.git("add", "-A")
         self.repo.git("commit", "--allow-empty", "-qm", "Client adopted on an earlier release")
         self.repo.git("push", "-q", "origin", "main")

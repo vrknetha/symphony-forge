@@ -45,7 +45,16 @@ def test_6_reviews_hold_schema_that_breaks_the_skill(env, tmp_path, monkeypatch,
 
     with monkeypatch.context() as patch:
         patch.setattr(repo, "git", fixture_git)
-        item, where = env.start_approved_task(STORY_DOC)
+        # Database guidance is conditional, so this task names its table and migration.
+        database_doc = (
+            STORY_DOC.replace("Shoppers lose their basket when they leave.",
+                              "The basket table must store each basket's saved data.")
+            .replace("Shoppers can save their basket with one click",
+                     "The basket table stores each saved basket")
+            .replace("`app.py` | `tests/test_app.py`",
+                     "`app.py`, `migrations/001_baskets.sql` | `tests/test_app.py`")
+        )
+        item, where = env.start_approved_task(database_doc)
     log = install_claude(repo)
     worked = repo.forge("work", item)
     assert worked.returncode == 0, worked.stdout + worked.stderr

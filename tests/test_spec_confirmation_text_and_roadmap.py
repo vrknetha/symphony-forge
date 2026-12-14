@@ -1,4 +1,6 @@
 """Command regressions for current confirmation and required roadmap lines."""
+import pytest
+
 from test_records import SPEC, ITEMS, _ok
 from test_spec_rules import client, _write  # noqa: F401
 
@@ -13,6 +15,7 @@ def notes(repo, top):
            "## Round 1\n\nNo findings.\n")
 
 
+@pytest.mark.parametrize("client", ["new"], indirect=True)
 def test_1_edited_spec_needs_current_text_confirmation(repo, client):
     top, _, _ = client
     # Roadmap publication follows client sign-off, independently of spec confirmation.
@@ -35,6 +38,7 @@ def test_1_edited_spec_needs_current_text_confirmation(repo, client):
     assert _ok(repo.forge(*CONFIRM, cwd=top)) == "docs/specs/invoices.md is already confirmed.\n"
 
 
+@pytest.mark.parametrize("client", ["new"], indirect=True)
 def test_2_no_roadmap_lines_refused_before_confirmation(repo, client):
     top, _, _ = client
     for body in (SPEC.replace(ITEMS, ""), SPEC.split("## Roadmap")[0]):

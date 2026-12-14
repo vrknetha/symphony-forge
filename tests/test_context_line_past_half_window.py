@@ -29,8 +29,8 @@ def test_1_context_line_past_half_window(repo, tmp_path, monkeypatch):
             output = json.loads(result.stdout)["hookSpecificOutput"]
             assert output["hookEventName"] == "PreToolUse"
             assert output["additionalContext"] == (
-                f"This chat uses {expected} tokens. Hand over at the next quiet moment: "
-                "see Handoff in the Forge guide."
+                f"This chat uses {expected} tokens. Consider handing off at the next quiet moment. "
+                "The owner can continue in this chat. See Handoff in the Forge guide."
             )
 
     def claude(output, *, model="claude-haiku-5-5", input_tokens=100_000, cache=200_000,

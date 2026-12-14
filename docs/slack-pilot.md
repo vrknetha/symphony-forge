@@ -1,0 +1,70 @@
+# Slack pilot setup
+
+Ravi and Kirti each use their own laptop, Slack app, and Claude account. Use the same public test channel in the `knacklabs-ai` workspace. Use the pilot checkout on both laptops.
+
+1. Open [Slack Your Apps](https://api.slack.com/apps). Select **Create New App**, then **From an app manifest**. Select `knacklabs-ai`. Choose JSON and paste [the Forge manifest](../src/forge/templates/slack-app-manifest.json). Change only the two display names to identify your app, for example `Forge Pilot Ravi`. Select **Next**, then **Create**.
+2. Open **OAuth & Permissions**. Select **Install to Workspace** (or **Install to knacklabs-ai**), then **Allow**. Copy the **Bot User OAuth Token** that starts with `xoxb-`. In the test channel, use `/invite` and select your app. Both apps must be in the channel.
+3. Open **Basic Information → App-Level Tokens → Generate Token and Scopes**. Name the token `forge-pilot`. Add the `connections:write` scope. Select **Generate**. Copy the token that starts with `xapp-`.
+4. In Slack, open your profile, select the three-dot menu, and select **Copy member ID**. Get the other person's member ID the same way. Open the test channel details and copy the channel ID from the bottom of the details.
+5. From the pilot checkout, run `uv sync --frozen`. Then run the command below and paste your bot token at the hidden prompt. Copy the workspace ID and your app's bot ID from the output. Exchange only the bot IDs with the other person.
+
+   ```sh
+   uv run --frozen python -c 'from getpass import getpass; from slack_sdk import WebClient; r = WebClient(token=getpass("Bot token: ")).auth_test(); print("Workspace ID:", r["team_id"]); print("Bot ID:", r["bot_id"])'
+   ```
+
+6. Create the private settings file. Run these commands from your main checkout. The last command prints the path to use in the project key. If you use a linked worktree, run that command in the main checkout instead.
+
+   ```sh
+   mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/forge"
+   touch "${XDG_CONFIG_HOME:-$HOME/.config}/forge/slack.toml"
+   chmod 600 "${XDG_CONFIG_HOME:-$HOME/.config}/forge/slack.toml"
+   pwd -P
+   ```
+
+7. Open that file in a local text editor and enter the settings below. Replace each example value. Set `user_id` to your own member ID. Use the bot IDs as the keys under `[bots]`. Keep the tokens in this file on your laptop.
+
+   ```toml
+   app_token = "xapp-..."
+   bot_token = "xoxb-..."
+   team_id = "T_WORKSPACE"
+   user_id = "U_YOU"
+
+   [bots]
+   B_RAVI = "U_RAVI"
+   B_KIRTI = "U_KIRTI"
+
+   [projects."/absolute/path/to/main/checkout"]
+   channel = "C_TEST_CHANNEL"
+   sessions = ["pilot"]
+   ```
+
+8. Open a terminal in the pilot checkout. Start one listener and leave it open.
+
+   ```sh
+   .venv/bin/forge-slack listen
+   ```
+
+9. Open a second terminal in the same checkout. Register the local channel and start Claude Code with your own account.
+
+   ```sh
+   claude mcp add --scope local --transport stdio forge-slack -- "$(pwd -P)/.venv/bin/forge-slack" channel pilot
+   claude --dangerously-load-development-channels server:forge-slack
+   ```
+
+10. Accept the development channel prompt. Check that the startup banner lists `server:forge-slack`. Use `/mcp` to check that the server is connected. Then leave Claude idle at its prompt.
+
+Claude starts `forge-slack channel pilot`, which waits for messages in that Claude session. For a terminal-only check, exit Claude first and run `.venv/bin/forge-slack wait pilot`. That command prints one message and exits. Use the Claude channel for the live test.
+
+[Slack Socket Mode setup](https://docs.slack.dev/apis/events-api/using-socket-mode/) · [Slack bot identity lookup](https://docs.slack.dev/reference/methods/auth.test/) · [Claude Code channel setup](https://code.claude.com/docs/en/channels-reference)
+
+## Live test script
+
+Run this script after the owner gives the go-ahead. Use Slack's mention picker for each `@` name. Allow up to 60 seconds for each local Claude reply. Leave both Claude prompts untouched during each check.
+
+| Step | Action in the test channel | Ravi's laptop | Kirti's laptop |
+| --- | --- | --- | --- |
+| 1 | Ravi posts: `@Kirti pilot: Reply in this Claude session with PILOT-KIRTI-ONLINE.` | Claude stays idle. | The `pilot` session wakes and displays `PILOT-KIRTI-ONLINE`. |
+| 2 | Kirti posts: `@Ravi pilot: Reply in this Claude session with PILOT-RAVI-ONLINE.` | The `pilot` session wakes and displays `PILOT-RAVI-ONLINE`. | Claude stays idle. |
+| 3 | Kirti disconnects her laptop from the network. Ravi posts: `@Ravi pilot: Reply in this Claude session with PILOT-RAVI-SOLO.` | The `pilot` session wakes and displays `PILOT-RAVI-SOLO`. | The laptop stays offline and Claude stays idle. |
+
+Claude replies in its local terminal. Record the Slack message link, time, receiving laptop, session name, and reply for each step. Record any missing reply as a failure. Keep tokens and settings file contents out of the proof. Reconnect Kirti's laptop after step 3.

@@ -1,7 +1,7 @@
 """The generated review check tolerates GitHub's delayed pull request ref.
 
 Test-audit gate:
-1. Protect the workflow delivered by init and by sync on an earlier-adopted repo.
+1. Protect the workflow delivered by init.
 2. A single fetch and silent comparison fail when GitHub still serves the prior commit.
 3. Existing workflow tests do not cover this delay or its final diagnostic. The generated
    shell text is the public Actions contract, which the coordinator asked this test to check.
@@ -9,18 +9,17 @@ Test-audit gate:
 """
 import pytest
 
-from test_groups_pytest import _adopted_client, _new_client
+from test_groups_pytest import _new_client
 from test_testplace_workflow import _jobs
 
 STORY = "FIX-FORGE-PR-CHECK-FAILS-WITH-NO-MESSAGE-WHE"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("_adopted", [False], ids=["new"])
 def test_1_review_waits_for_pull_request_ref_and_explains_a_safe_rerun(
-        repo, gh, tmp_path, adopted):
-    client = (_adopted_client(repo, tmp_path, "ref-client") if adopted else
-              _new_client(repo, gh, tmp_path, "ref-client"))
-    check = _jobs((client / ".github/workflows/forge.yml").read_text(encoding="utf-8"))[
+        repo, gh, tmp_path, _adopted):
+    client = _new_client(repo, gh, tmp_path, "ref-client")
+    check = _jobs((client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8"))[
         "forge-pr-check"]
     # Seven fetches with six five-second pauses allow 30 seconds for the ref to catch up.
     assert 'for attempt in 1 2 3 4 5 6 7; do' in check

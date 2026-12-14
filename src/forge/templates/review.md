@@ -99,7 +99,8 @@ scope and constitution, and accept explicit exceptions that explain why an item 
 - An offline state, including a clear message for an online-only app.
 - Tablet widths for the shell, a table and a form.
 - The keyboard path: tab order, Cmd+K, Cmd+B and Esc to close dialogs, where those controls exist.
-- Each row-level object has an extended detail screen, with tabs for related data, activity and files.
+- A record opens in a side panel from its list. Add a separate detail screen with tabs only when
+  the job needs related data, activity or files.
 
 Report a missing applicable item as P1. These checks belong to the production story, not canvas sign-off.
 
@@ -146,6 +147,8 @@ explanations when evidence changes the approach. Report missing lines or unjusti
 complexity under the normal Simpler rule.
 
 <!-- rules -->
+Within scope, test your assumptions, find the cause of failures and try another approach if the first fails.
+
 ## Tests on the close run
 $test_run
 
@@ -239,13 +242,13 @@ whether it can be cut: Is it needed at all? Deleting beats fixing. Report it as 
 `Cut or defer: <what>` in a cold read or `Simpler: <what> → cut` in a review, scored Gain 1 or 2.
 
 ## What blocks the merge
-A finding blocks only when it names a case that happens in normal use. Include
-`Case: normal use - <the scenario>` or `Case: rare - <the scenario>` in each finding that
-would block. A rare case never blocks. A security hole or data loss that any user can reach
-is normal use. Do not raise a finding that this repo's Review rules or a recorded owner decision
+Include `Case: normal use - <the scenario>` or `Case: rare - <the scenario>` in each finding
+that would block. A rare case is a follow-up unless you rate it P0 or a required rule applies.
+A security hole or data loss that any user can reach is normal use.
+Do not raise a finding that this repo's Review rules or a recorded owner decision
 (a decision in `docs/decisions/`, a `Decided:` line or a `Ruling:` line) already settles.
 
-Your scores decide, whatever the priority: Harm 4 or 5, or Gain 5 blocks the merge. Otherwise,
+For normal use, P0, Harm 4 or 5, or Gain 5 blocks the merge. Otherwise,
 Gain 4, or Gain 3 with Harm 3, blocks the merge only with Work 1 or 2. Every other Gain 3 or 4
 finding is a follow-up fix, even a Gain 3 finding with Harm 1 or 2 and Work 1 or 2.
 Gain 1 or 2 is lived with. Findings below the bar let the merge go on.
@@ -275,8 +278,8 @@ rare-case label or light review. Only the owner's recorded choice can accept tha
 Missing tests this branch owns and the functional check stay P1.
 Report a test weakened to hide a real defect as a P1 finding.
 
-Report a fix that hides a symptom and leaves the root cause in place. Check the first place the
-code goes wrong, the shared function, and sibling callers with the same fault.
+Report a fix that hides a symptom and leaves the root cause in place.
+Which other paths share the same cause? Check that the repair covers them.
 A guard is a fix only when it handles a valid state.
 Report code that only makes tests pass: hard-coded expected values, a branch that detects a test,
 or a silent default that hides a broken rule.
@@ -298,6 +301,11 @@ advice: for example, a fake that matches exact request text, or selecting a GitH
 position or counting unrelated calls. Report it as P2 with Gain 2, Work 1, Harm 1; it does not
 block close. A real gap where today's code can do the wrong thing and the test still passes
 keeps its normal blocking score. Name that present failure and how the test misses it.
+
+Review new browser specs for what they prove. Reserve browser specs for user journeys and screen
+behaviour. If an API or unit test can prove the entire case, including any data rules, validation,
+permissions or edge cases it checks, report an advisory P2 `Follow-up: browser test layer for <case>` with
+Gain 2, Work 1, Harm 1. Cite the spec and name the lower-level test that can replace it.
 
 Every test the change needs must exist, run in the repository's test suite, and fail if the
 behaviour it names broke. Report a missing test, or a hollow one (it checks only a mock, asserts
@@ -344,17 +352,14 @@ or return value works. Can a new reader answer "where does X come from?" and "wh
 in about 30 seconds? Score the finding with the normal Gain/Work/Harm bar; reader load alone does
 not make it P1. Keep structure that the standards require for a real concern.
 
-impeccable and emil-design-eng are required for every UI, prototypes included. impeccable owns
-visual design (layout, type, colour, states and copy) and its checking pass: shape before building,
-then audit and polish before a demo. Run emil-design-eng's review checklist inside impeccable's
-one batched inspection, with at most one more round. Invoke emil-design-eng with a specific task,
-never bare. It owns interaction feel (press feedback, easing, durations, popovers, tooltips, drag
-and when not to animate). Report a missing impeccable pass on a UI change or a failed
-emil-design-eng checklist item on the changed screens as P1 `Gate: UI check`.
+Follow the design-skill rules in the Frontend section of `forge-standards.md`.
+Report a missing impeccable pass on a UI change or an animation ruled out by the
+"Should this animate at all?" table as P1 `Gate: UI check`. Leave the other Emil items out of findings.
 Use the app-baseline skill's fixed baseline list, five-fact look method, DESIGN.md and
 fixed guard rules on changed screens. Report a changed screen that breaks the baseline
 where code checks cannot see it as P1 `Gate: UI standards`: a select for a long list,
-a title repeated on the rendered page, or several primary buttons.
+a title repeated on the rendered page, or several primary buttons. If the app has records to
+find and its shell has no top-bar search control, report only an advisory `Shell: search` finding.
 
 In an app with Playwright browser tests, report a screen this change adds or changes that is not on the
 render list (`checkScreen` in the browser tests) as P1 `Gate: rendered check`. Report a `waive` with no
@@ -367,6 +372,13 @@ In an app with shadcn/ui set up (a `components.json`), report a new UI component
 In a client repo with a web app, report as P1, titled `Screen: <route>`, a route this change
 adds that people use, when the change adds no screen for it. Webhooks, agent-only routes,
 MCP, system endpoints and jobs are not findings, nor is a screen marked `Build: later`.
+
+Screenshots from the browser checks of this commit, in your checkout: $screenshots.
+For each screen this change adds or changes that has a screenshot, open it and compare it with the
+app baseline's Owner's design rules and its three machine looks. Report at most one decoration
+that does not serve the screen's main job, and whether the next action is obvious, as one advisory
+`Simpler: <screen> look` finding. Report P1 only when the screenshot shows a broken written rule,
+under that rule's own title. With no screenshots, write nothing about them.
 
 <!-- app-rules -->
 On client app screens, report an emoji that this change adds as an icon or decoration as a
@@ -411,19 +423,13 @@ on request input that this change adds is a finding. Input the default branch al
 not a finding, and neither is a path parameter that a Nest parse pipe checks.
 An app made before this layout keeps its own folders and schema; follow the folders it has.
 
-Apply the frontend convention's motion rules: stagger only when a list appears as a list; keep
-routine app-screen motion under 300 ms; reserve longer timing for one authored landing page moment;
-keep content visible by default and enter with `@starting-style` or transitions, never wait for a
-script to reveal it; share `cubic-bezier(0.23, 1, 0.32, 1)` as the one ease-out token; use CSS or
-the Web Animations API first and Motion only when a Done-when item needs springs or drag.
+Follow the motion rules in the Frontend section of `forge-standards.md`.
 Report as findings: a button-like part or element, in a screen or a shared part, with no pressed
 state anywhere (the `link` variant is exempt; read the style sheets too, because an `:active` style may
 sit there); a new animation, a transition that moves something, or a script animation that ignores
 reduced motion; a hand-built loading, empty or error block on a screen in an app that has the shared
 state parts; and motion that does not use the shared curve and speeds. Close already refuses
 `transition-all`, so do not report it.
-App screens and prototypes use impeccable's Operate mode and Emil's restraint. Popovers scale from their trigger with
-shadcn/Radix's transform-origin variable. Do not animate keyboard-driven or very frequent actions.
 Motion that follows these rules is not a `Simpler:` finding.
 
 In a React app with React Compiler turned on (`babel-plugin-react-compiler` in a `package.json`),
@@ -440,8 +446,6 @@ branch already has.
 
 <!-- review-footer -->
 ## How to report
-Name the scenario with `Case: normal use - <the scenario>` or `Case: rare - <the scenario>`
-in each finding that would block. A rare case is a follow-up, whatever its scores.
 Report every blocking gap you see in this round, together, even when one finding already blocks.
 When you find a kind of defect, look for every other place in the change with the same defect and
 report them all in one finding that names each place, not one place per round.
@@ -481,15 +485,6 @@ Harm floor: a finding raised under Security or Data loss scores Harm 4 or more. 
 names a migration has the same floor when the full change adds or edits a migration.
 Forge raises a lower Harm to 4 and marks the line `(floor: <why>)`.
 
-Examples: "Close's default test selection breaks Go repos" Gain 3, Work 4, Harm 2. "Close skips
-Jest `__tests__` folders" Gain 2, Work 2, Harm 1. "A blocked review is shown as waiting for checks
-when tests pass on retry" Gain 3, Work 2, Harm 1. "Promotion accepts an uncommitted roadmap entry"
-Gain 4, Work 2, Harm 2. "A stuck stop's narrow or split answer never reaches the worker" Gain 4,
-Work 1, Harm 1. "Land shows a generic waiting line instead of the stop question" Gain 3, Work 1,
-Harm 1. "Doctor credits a model to the wrong file in a rare mix of local settings" Gain 2, Work 1,
-Harm 1. "Upgrade pull requests are checked by the previous release" Gain 2, Work 4, Harm 1. "A
-proof test checks only the question's first lines" Gain 2, Work 1, Harm 1.
-
 - Raise a finding only after you check it against the code at the current commit, and name the
   file and line.
 - A `Not done` finding scores Gain by how much of the Done-when stays unmet: the main case unmet is
@@ -511,6 +506,8 @@ $previous
 
 The coordinator's rulings and dismissals on this branch so far, with their reasons:
 $rulings
+The owner decides P0 or required findings. The coordinator may dismiss other findings only
+with file:line proof that they are wrong or outside the review boundary.
 Raise a ruled or dismissed point again only with new evidence the ruling or dismissal didn't
 weigh, and name that evidence in the finding's body and a distinct title. Settled findings stay
 settled: Forge ignores a finding with the same title and file as a fixed or dismissed finding,
@@ -638,15 +635,6 @@ as the first line of each finding's body, before its evidence.
 Harm floor: a note raised under Security or Data loss, or one that names a migration, scores
 Harm 4 or more. Forge raises a lower Harm to 4 and marks the line `(floor: <why>)`.
 
-Examples: "Close's default test selection breaks Go repos" Gain 3, Work 4, Harm 2. "Close skips
-Jest `__tests__` folders" Gain 2, Work 2, Harm 1. "A blocked review is shown as waiting for checks
-when tests pass on retry" Gain 3, Work 2, Harm 1. "Promotion accepts an uncommitted roadmap entry"
-Gain 4, Work 2, Harm 2. "A stuck stop's narrow or split answer never reaches the worker" Gain 4,
-Work 1, Harm 1. "Land shows a generic waiting line instead of the stop question" Gain 3, Work 1,
-Harm 1. "Doctor credits a model to the wrong file in a rare mix of local settings" Gain 2, Work 1,
-Harm 1. "Upgrade pull requests are checked by the previous release" Gain 2, Work 4, Harm 1. "A
-proof test checks only the question's first lines" Gain 2, Work 1, Harm 1.
-
 - Raise a finding only after you check it against the code at the current commit, and name the
   file and line.
 - A `Not done` finding scores Gain by how much of the Done-when stays unmet: the main case unmet is
@@ -659,7 +647,7 @@ The exact docs/product/BRIEF.md answers page section reviewed and quoted by the 
 
 $answers
 
-The twelve topics and their suggested timing. They are prompts, not gates:
+Use the topics in the table at the suggested times. They are prompts, not gates:
 
 $topics
 

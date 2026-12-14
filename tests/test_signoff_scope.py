@@ -16,7 +16,7 @@ import pytest
 
 from guide_text import guide_with_references
 from test_open_decisions import _question
-from test_proto_signoff import _adopted_client, _client, _decision, _request_build
+from test_proto_signoff import _client, _decision, _request_build
 from test_signoff_design import _calls
 
 STORY = "FORGE-SIGNOFF-1"
@@ -28,7 +28,7 @@ def _commit(repo, fix):
     repo.git("commit", "-qm", "Set screen scope", cwd=fix)
 
 
-@pytest.mark.parametrize("setup", ["canvas-demo", "working-demo", "new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("setup", ["canvas-demo", "working-demo", "new-client"])
 def test_4_canvas_first_and_build_marks(repo, tmp_path, monkeypatch, setup):
     if setup.endswith("-demo"):
         repo.write("Dockerfile", "FROM scratch\n")
@@ -52,9 +52,7 @@ def test_4_canvas_first_and_build_marks(repo, tmp_path, monkeypatch, setup):
             assert reminder not in requested.stdout
         return
 
-    make = _adopted_client if setup == "adopted-v1.2.2" else _client
-    options = {} if setup == "adopted-v1.2.2" else {"working_build": False}
-    fix, answers, queue = make(repo, tmp_path, monkeypatch, **options)
+    fix, answers, queue = _client(repo, tmp_path, monkeypatch, working_build=False)
     screens = fix / "docs/design/prototype/SCREENS.md"
     marked = screens.read_text("utf-8").replace("Build: now\n", "")
     screens.write_text(marked, encoding="utf-8")
@@ -85,11 +83,9 @@ def test_4_canvas_first_and_build_marks(repo, tmp_path, monkeypatch, setup):
             assert text in guide
 
 
-@pytest.mark.parametrize("setup", ["new-client", "adopted-v1.2.2"])
-def test_5_an_open_question_does_not_block_signoff(repo, tmp_path, monkeypatch, setup):
-    make = _adopted_client if setup == "adopted-v1.2.2" else _client
-    options = {} if setup == "adopted-v1.2.2" else {"working_build": False}
-    fix, answers, queue = make(repo, tmp_path, monkeypatch, **options)
+@pytest.mark.parametrize("repo_age", ["new-client"])
+def test_5_an_open_question_does_not_block_signoff(repo, tmp_path, monkeypatch, repo_age):
+    fix, answers, queue = _client(repo, tmp_path, monkeypatch, working_build=False)
     screens = fix / "docs/design/prototype/SCREENS.md"
     text = screens.read_text("utf-8").replace("Build: now\n", "")
     screens.write_text(text.replace("Image:", "Build: now\nImage:") +

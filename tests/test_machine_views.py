@@ -59,6 +59,7 @@ def _board_consumes_current_round_times_from_real_runs(env, tests):
 
 
 def _board_shows_recorded_live_agent_metadata(env, kind):
+    env.repo.enable_claude_sdk()
     from test_run_records import configure
     from test_story import new_story, DOC
     repo = env.repo
@@ -112,6 +113,7 @@ def _board_shows_recorded_live_agent_metadata(env, kind):
 
 
 def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priority):
+    env.repo.enable_claude_sdk()
     from test_run_records import configure, records
     from test_close import blocked, finding, report, CLEAN
     repo = configure(env)
@@ -150,6 +152,8 @@ def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priori
     if priority == "P1":
         assert closed.returncode == 1 and "reached the round limit" in closed.stderr
         closed = env.close(item, "--resolve", "accept", "--reason", "Keep this parser for now")
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        closed = env.close(item)
         row = next(r for r in view(repo, "board")["items"] if r["id"] == item)
         # Acceptance clears the finding and exposes readiness for the same review.
         assert row["findings"]["count"] == 0
@@ -564,6 +568,16 @@ def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeyp
     for row in expected["items"]:
         row["total_seconds"] = 59
         row["unknown_seconds"] = 59
+        row["item_time"] = {
+            "total_seconds": 59,
+            "seconds": {
+                "own_tests": 0, "waiting_in_line": 0, "waiting_for_ci": 0, "reviewing": 0,
+                "cold_read": 0, "building": 0, "waiting_for_answer": 0,
+                "waiting_for_approval": 0, "waiting_for_merge": 0,
+                "waiting_for_default_branch": 0, "waiting_for_dependency": 0,
+                "between_steps": 0, "unmeasured": 59,
+            },
+        }
         row["intervals"] = [{"start": "2026-10-04T10:00:00+00:00",
                              "end": "2026-10-04T10:00:59+00:00",
                              "category": "unknown", "kind": "unknown"}]

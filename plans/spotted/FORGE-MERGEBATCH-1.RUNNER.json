@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/land.py\tforge land unconditionally intercepts reserved batch items, breaking land --all, --note/--tool, and unclosed fixes\tFORGE-MERGEBATCH-1/RUNNER",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 244,
+      "text": "forge land unconditionally intercepts reserved batch items, breaking land --all, --note/--tool, and unclosed fixes",
+      "from": "blocking",
+      "item": "FORGE-MERGEBATCH-1/RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_batch.py\tHeld batch reservations permanently strand members on conflict, drop/stop, or unclosed edits\tFORGE-MERGEBATCH-1/RUNNER",
+      "kind": "bug",
+      "path": "src/forge/runner_batch.py",
+      "line": 127,
+      "text": "Held batch reservations permanently strand members on conflict, drop/stop, or unclosed edits",
+      "from": "blocking",
+      "item": "FORGE-MERGEBATCH-1/RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_batch.py\tTransient GitHub errors in runner_batch._head silently bypass batching or drop approved batches without retrying\tFORGE-MERGEBATCH-1/RUNNER",
+      "kind": "bug",
+      "path": "src/forge/runner_batch.py",
+      "line": 121,
+      "text": "Transient GitHub errors in runner_batch._head silently bypass batching or drop approved batches without retrying",
+      "from": "blocking",
+      "item": "FORGE-MERGEBATCH-1/RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_batch.py\tInvalidated 1-member batch holds launch solo forge-batch runs and can trap a single PR",
+      "kind": "edge",
+      "path": "src/forge/runner_batch.py",
+      "line": 155,
+      "text": "Invalidated 1-member batch holds launch solo forge-batch runs and can trap a single PR",
+      "from": "review",
+      "item": "FORGE-MERGEBATCH-1/RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_batch.py\tOwner-stopped batch partner permanently strands its healthy partner",
+      "kind": "edge",
+      "path": "src/forge/runner_batch.py",
+      "line": 139,
+      "text": "Owner-stopped batch partner permanently strands its healthy partner",
+      "from": "review",
+      "item": "FORGE-MERGEBATCH-1/RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_batch.py\tUnheld batch selection reads a stale origin/<default> without fetching",
+      "kind": "edge",
+      "path": "src/forge/runner_batch.py",
+      "line": 120,
+      "text": "Unheld batch selection reads a stale origin/<default> without fetching",
+      "from": "review",
+      "item": "FORGE-MERGEBATCH-1/RUNNER",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

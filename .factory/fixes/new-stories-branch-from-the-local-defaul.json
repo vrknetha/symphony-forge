@@ -1,0 +1,166 @@
+{
+  "base": "a4ad7c0a12671c4418386c355c77af9d863e23e4",
+  "branch": "fix/new-stories-branch-from-the-local-defaul",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a250a8-e096-7c62-8a0f-18ee19bf7798",
+    "head": null,
+    "start": "ccf177ba369030b1ca33c80455a9497c2e82a5ca"
+  },
+  "done_when": "With a dirty, outdated local default checkout and a newly published Forge setting, new stories and independent fixes start from the freshly fetched default commit and run with Forge code that understands its settings, while the local edits stay intact.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "new() in src/forge/story.py",
+      "file": "src/forge/story.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 147,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: With a dirty, outdated local default checkout and a newly published Forge setting, new stories and fixes fail to start",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 869,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Older runner still parses published settings directly and spawns task start and answer children without item code",
+      "work": 2
+    },
+    {
+      "area": "test_2_background_planning_uses_code_that_reads_published_settings() in tests/test_new_work_uses_published_default.py",
+      "file": "tests/test_new_work_uses_published_default.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 81,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: Done when tests pass even when starting with old Forge, running fixes, or client release pins break",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "97c7f6b56d34609135a007357308e678edc1543ba34e63629dd0e26d40e91ce4",
+    "changed": "2ed9b5ad75bc9ecb8b600b11a13bd1227f95a0c79273f61a6783aef8caca28aa",
+    "commit": "e524f92bbb02a594ea1a4415a359b560532d8704",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "772c791a-4546-4906-a08f-281fbdf04600",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 8,
+  "scope": [
+    "src/forge/land.py",
+    "src/forge/planrun.py",
+    "src/forge/repo.py",
+    "src/forge/runner.py",
+    "src/forge/story.py",
+    "tests/test_runner_plans_a_story_to_approval.py",
+    "tests/test_start_sorts_ideas.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T13:08:37.643957+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T13:19:27.649616+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T13:44:22.868488+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-07T13:54:21.273472+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T14:30:02.432765+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-07T15:22:15.016287+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T15:52:19.068917+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-07T16:58:34.182090+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T19:02:36.497972+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T17:02:34.490817+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T17:11:57.675978+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T19:46:35.358097+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T19:54:40.160850+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T01:18:44.245782+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T04:52:50.011947+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T04:59:31.014200+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f76877b6-dca5-4ef4-b2f4-27c732926633",
+    "head": "9169158514620018c9509de86b42b7ef2303f421",
+    "keys": {},
+    "round": 6
+  },
+  "touch_ids": [
+    "d3ae9469d1a44b2a12608839"
+  ],
+  "touches": 1,
+  "why": "New stories branch from the local default, and the background runner can use older Forge code to read settings from the published default that it does not understand.",
+  "worker": "codex"
+}

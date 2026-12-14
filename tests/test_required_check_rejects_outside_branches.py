@@ -17,20 +17,16 @@ MESSAGE = ('This branch was not started by Forge, so it cannot merge. '
            'and copy the commits there.')
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
-def test_1_required_check_rejects_outside_branch_with_fix_flow(env, tmp_path, adopted):
-    # This fixture commits the old adoption and its upgrade separately, lands both on
-    # origin/main, and returns a fresh clone of the committed client.
-    setup_client(env, adopted)
+@pytest.mark.parametrize("_adopted", [False], ids=["new-client"])
+def test_1_required_check_rejects_outside_branch_with_fix_flow(env, tmp_path, _adopted):
+    setup_client(env, False)
     repo, client = env.repo, env.repo.path
     repo.git("push", "-q", "origin", "main")
     base = repo.git("rev-parse", "origin/main")
     assert repo.git("rev-parse", "HEAD") == base
-    if adopted:
-        assert 'version = "v1.2.2"' in repo.git("show", f"{base}~1:forge.toml")
-    workflow = repo.git("show", f"{base}:.github/workflows/forge.yml")
+    workflow = repo.git("show", f"{base}:.github/workflows/forge-review.yml")
     job = workflow.split("\n  forge-pr-check:\n", 1)[1]
-    assert "if: github.event_name == 'pull_request_target'" in job
+    assert "if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'" in job
     gate = job.split("      - id: review\n", 1)[1].split("      - name:", 1)[0]
     # The reporter maps the command's refusal to a failed required commit status.
     assert "test \"$state\" != failure" in job
@@ -55,7 +51,7 @@ def test_1_required_check_rejects_outside_branch_with_fix_flow(env, tmp_path, ad
     assert checked.stderr == MESSAGE + "\n"
     assert checked.stdout == ""
     for host in (".claude", ".codex"):
-        guide = repo.git("show", f"{base}:{host}/skills/forge/SKILL.md")
+        guide = repo.git("show", f"{base}:{host}/skills/forge/close-reference.md")
         assert 'forge fix start "<why>" --done "<done when>"' in guide
         assert "fails a pull request from a branch Forge did not start" in guide
 

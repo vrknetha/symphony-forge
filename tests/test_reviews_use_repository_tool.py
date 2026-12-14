@@ -38,14 +38,14 @@ def test_6_close_uses_repository_tool_with_its_model_and_effort(env, family, lig
 
 
 @pytest.mark.parametrize("family", ["claude", "codex"])
-def test_7_signoff_uses_repository_tool_and_accepts_autoreview_default_selection(
+def test_7_signoff_uses_repository_tool_and_its_review_defaults(
         repo, tmp_path, monkeypatch, family):
     fix, answers, queue = _client(repo, tmp_path, monkeypatch)
     toml = fix / "forge.toml"
     toml.write_text(toml.read_text("utf-8") + f'tools = "{family}"\n', "utf-8")
     repo.git("commit", "-qam", "Choose the repository tool", cwd=fix)
     page = _decision(fix, answers)
-    # Complete clean review, without a model header: Autoreview owns the selection.
+    # Forge supplies the Claude default and lets Autoreview select the Codex default.
     result = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "status: accepted" in page.read_text("utf-8")
@@ -54,4 +54,7 @@ def test_7_signoff_uses_repository_tool_and_accepts_autoreview_default_selection
               "\n".join(call["prompt_files"].values())]
     options = dict(zip(call["args"][::2], call["args"][1::2]))
     assert options["--engine"] == family
-    assert "--model" not in options and "--thinking" not in options
+    if family == "claude":
+        assert (options["--model"], options["--thinking"]) == ("claude=claude-sonnet-5-5", "claude=high")
+    else:
+        assert "--model" not in options and "--thinking" not in options

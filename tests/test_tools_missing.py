@@ -1,15 +1,15 @@
 """Missing selected tools refuse before work changes; doctor repairs reachable SDKs."""
 import json
 import os
-import shutil
 import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, _install, patient
+from conftest import _install
 from test_close import env  # noqa: F401
 from test_codex_setup import PIN, UV_STUB, _program
+from test_host_access import without_host_access
 from test_story import approved_constitution, new_story
 
 STORY = "FORGE-TOOLS-1"
@@ -31,17 +31,10 @@ def _hide(repo, names):
     ("review", "claude"), ("review", "codex"), ("review-override", "codex"),
     ("work", "claude"), ("work", "codex"), ("read", "claude"), ("read", "codex"),
     ("doctor", "claude"), ("doctor", "codex"), ("doctor-both", "both"),
-    ("doctor-adopted", "claude"), ("doctor-kit-codex", "both"),
+    ("doctor-kit-codex", "both"),
 ])
 def test_8_missing_tools_stop_plainly_and_doctor_repairs_them(env, tmp_path, monkeypatch, case, tool):
     repo = env.repo
-    if case == "doctor-adopted":
-        patient(lambda: shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client",
-                                         repo.path, dirs_exist_ok=True))
-        version = repo.forge("--version").stdout.split()[-1]
-        repo.write("forge.toml", f'version = "{version}"\nworkers = "claude"\n')
-        repo.git("add", "-A")
-        repo.git("commit", "--allow-empty", "-qm", "Adopt earlier release")
     config = repo.path / "forge.toml"
     env.commit(repo.path, "forge.toml", config.read_text("utf-8") + f'\ntools = "{tool}"\n')
     repo.git("push", "-q", "origin", "main")
@@ -67,9 +60,11 @@ def test_8_missing_tools_stop_plainly_and_doctor_repairs_them(env, tmp_path, mon
                     "npm install -g @anthropic-ai/claude-code") in missing.stdout
         checked = repo.forge("doctor")
         label = "Claude Agent SDK" if tool == "claude" else "Codex SDK"
-        assert label in checked.stdout, checked.stdout + checked.stderr
+        # Host access names the configured SDK even after a successful repair.
+        diagnostics = without_host_access(checked.stdout)
+        assert label in diagnostics, checked.stdout + checked.stderr
         if tool == "both":
-            assert "Claude Agent SDK" in checked.stdout
+            assert "Claude Agent SDK" in diagnostics
         # The SDK executes its bundled program directly, without PATH's .cmd wrapper.
         program = tmp_path / ("bundled-codex.cmd" if os.name == "nt" else "bundled-codex")
         _program(program, f"echo codex-cli {PIN}")
@@ -89,9 +84,10 @@ else:
         fixed = repo.forge("doctor", "--fix")
         assert f"Installed the {label}" in fixed.stdout, fixed.stdout + fixed.stderr
         again = repo.forge("doctor")
-        assert label not in again.stdout, again.stdout + again.stderr
+        diagnostics = without_host_access(again.stdout)
+        assert label not in diagnostics, again.stdout + again.stderr
         if tool == "both":
-            assert "Claude Agent SDK" not in again.stdout, again.stdout + again.stderr
+            assert "Claude Agent SDK" not in diagnostics, again.stdout + again.stderr
         requests = [json.loads(line) for line in (repo.bin / "uv-calls.jsonl").read_text("utf-8").splitlines()]
         package = f"claude-agent-sdk=={CLAUDE_PIN}" if tool == "claude" else f"openai-codex=={PIN}"
         assert any(call[-1] == package for call in requests)
@@ -117,6 +113,9 @@ else:
         _hide(repo, [program])
         name = "Claude Code" if tool == "claude" else "Codex"
     else:
+        if command == "read" and tool == "claude":
+            # The reader must see the incomplete SDK, with its ready marker removed.
+            repo.enable_claude_sdk()
         (claude / "forge-sdk-ready" if tool == "claude" else codex / "forge-sdk-ready").unlink(missing_ok=True)
         name = "Claude Agent SDK" if tool == "claude" else "Codex SDK"
     before, state = repo.git("rev-parse", "HEAD", cwd=folder), state_file.read_bytes()

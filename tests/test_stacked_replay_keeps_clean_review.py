@@ -12,16 +12,14 @@ from test_stack_close import _stacked_pair
 STORY = "keep-review-on-same-replay"
 
 
-@pytest.mark.parametrize("previous,scenario", [(False, "unchanged"), (False, "changed"),
-                                              (True, "unchanged"), (False, "merge-edits"),
-                                              (False, "same-diff-conflict")],
-                         ids=["unchanged-new", "changed-new", "unchanged-previously-adopted",
+@pytest.mark.parametrize("scenario", ["unchanged", "changed", "merge-edits", "same-diff-conflict"],
+                         ids=["unchanged-new", "changed-new",
                               "reviewed-merge-edits", "same-diff-conflict"])
-def test_1_close_keeps_clean_review_only_for_identical_stacked_content(env, previous, scenario):
+def test_1_close_keeps_clean_review_only_for_identical_stacked_content(env, scenario):
     # Audit: restoration can lose worker evidence; a conflict can retain identical
     # diff bytes. Ordinary replay and changed-diff conflict cases cannot expose either.
     # Exercise close and real Git merges, with no production-only testing seam.
-    repo, _ = _stacked_pair(env, previous)
+    repo, _ = _stacked_pair(env, False)
     where = repo.path.parent / f"{repo.path.name}-STACK-B"
     if scenario == "merge-edits":
         env.commit(where, "use.py", "B_VALUE = 2\n", "Build the child\n\n"

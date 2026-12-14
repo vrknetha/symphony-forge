@@ -2,22 +2,20 @@
 import json
 import os
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import FORGE_SHIM, ROOT, _install, patient
+from conftest import ROOT, _install, patient
 from test_codex_setup import _workers
 from test_codex_worker import PIN, sdk_data  # noqa: F401
-from test_setup import _fresh_client, _version
+from test_setup import _fresh_client
 
 STORY = "cache-sdk-check"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("setup", ["new", "earlier-adopted"])
+@pytest.mark.parametrize("setup", ["new"], ids=["new"])
 def test_1_work_reuses_sdk_check_until_ready_marker_changes(
         repo, gh, tmp_path, monkeypatch, sdk_data, claude_session, setup):
     # Real work commands and SDK; count --version at the bundled Codex program's edge.
@@ -30,23 +28,6 @@ def test_1_work_reuses_sdk_check_until_ready_marker_changes(
         assert made.returncode == 0, made.stdout + made.stderr
         item = "reuse-the-sdk-check"
         client = Path(made.stdout.splitlines()[0].rsplit(" in ", 1)[1])
-    else:
-        old = tmp_path / "previous-release"
-        patient(lambda: shutil.copytree(ROOT / "tests/fixtures/forge-v1.2.2", old))
-        (old / "src/forge/cli-py.txt").rename(old / "src/forge/cli.py")
-        _install(repo.bin, "old-forge", FORGE_SHIM.format(
-            python=sys.executable, src=str(old / "src")))
-        gh.respond("api", stdout="{}")
-        made = subprocess.run([sys.executable, str(repo.bin / "old-forge"), "init",
-                               "--test", "echo ok", "--checks", "tests",
-                               "--interfaces", "api/routes/**", "--approver", "Owner",
-                               "--merger", "Owner"], cwd=repo.path,
-                              capture_output=True, text=True, encoding="utf-8", timeout=120)
-        client = repo.path.parent / "repo-fix-adopt-forge"
-        item = "adopt-forge"
-        config = client / "forge.toml"
-        config.write_text(config.read_text("utf-8").replace(
-            'version = "v1.2.2"', f'version = "{_version(repo)}"'), "utf-8")
     assert made.returncode == 0, made.stdout + made.stderr
     _workers(client, "codex")
     synced = repo.forge("sync", cwd=client)

@@ -1,0 +1,108 @@
+{
+  "branch": "task/FORGE-NEWESTONLY-1-TESTS-3",
+  "chat": {
+    "approval": "42c00a8c8a6ad3925f271af0bae8de12f11dc4803c113982863a1c2d1137d2b9",
+    "claude": null,
+    "conversation": "01a23467-5466-7201-a04f-f848ed7945a8",
+    "head": null,
+    "start": "e7cf6c65e00ebedcd9c5dd634abfd4226ec01970"
+  },
+  "known": [
+    {
+      "area": "test_1_a_waiting_record_shows_in_the_persons_list() in tests/test_notifications.py",
+      "file": "tests/test_notifications.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 40,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Kept new-repo notifications test now fails with NameError: Path import removed but still used",
+      "work": 1
+    },
+    {
+      "area": "test_1_a_python_backend_app_starts_from_the_fastapi_starter() in tests/test_python_starter.py",
+      "file": "tests/test_python_starter.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 292,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Python starter test uses `request` after the branch removed it from the signature",
+      "work": 1
+    },
+    {
+      "area": "tests/test_render_words.py",
+      "file": "tests/test_render_words.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 105,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: No test case remains that checks an ordinary rule a second time on a repo adopted on an earlier release",
+      "work": 2
+    },
+    {
+      "area": "test_1_a_waiting_record_shows_in_the_persons_list() in tests/test_notifications.py",
+      "file": "tests/test_notifications.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 40,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Deleted imports and fixtures are still used: the notifications TypeScript case now fails with NameError",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2b439c2e34486d27db60da2d6e396b022948288fc23e8bfbd73c3d888da19e02",
+    "changed": "d3e94272c574008c9a1be2ebd799e175dfb9f4f8953f7bd6080c1210adf70e55",
+    "commit": "f62af29d7e2ebbd707022cc49ea53f3cabcdd8ff",
+    "dismissals": [],
+    "findings": [],
+    "id": "0e9ba5e2-f100-4773-b40d-f822e2c3d859",
+    "status": "clean"
+  },
+  "reviewer": "claude",
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T01:38:06.212933+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T01:38:34.126180+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T04:29:55.472234+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T04:32:00.758214+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T04:37:07.568514+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "c7a494bf-240e-47be-a510-cdb7e5c5e2b5",
+    "head": "297d678651b1fed32a33fa51e020067821c498a4",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}

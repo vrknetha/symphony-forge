@@ -39,5 +39,5 @@ export function formatMoney(amount: string, currency: string): string {
   });
   // Intl accepts exact decimal strings; the ES2022 types only declare numbers and bigints.
   const format = formatter.format as (value: string | number | bigint) => string;
-  return `${currency} ${format(amount)}`;
+  return `${currency} ${format(amount)}`;
 }

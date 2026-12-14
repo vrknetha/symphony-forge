@@ -9,9 +9,6 @@ from pathlib import Path
 import pytest
 
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
-from test_upgrade_command import (  # noqa: F401 (pytest fixtures)
-    env, unsynced_up, _repo_adopted_on_the_previous_release,
-)
 
 STORY = "FIX-PICKER-TWO-RULES"
 
@@ -112,15 +109,6 @@ def test_3_new_clients_run_only_changed_tests_and_module_references(repo, gh, tm
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     repo.path = client
     _module_selection(repo, monkeypatch)
-
-
-def test_4_earlier_adopted_clients_get_two_rule_selection_after_upgrade(unsynced_up, monkeypatch):
-    _repo_adopted_on_the_previous_release(unsynced_up)
-    repo = unsynced_up.repo
-    repo.path = unsynced_up.folder
-    launcher = unsynced_up.tmp / "uvbin/forge"
-    assert launcher.exists()
-    _module_selection(repo, monkeypatch, launcher)
 
 
 @pytest.mark.parametrize("layout", ["", "src/"])

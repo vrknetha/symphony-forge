@@ -1,13 +1,11 @@
 """The upgrade's own commit carries its proof into the pull request."""
 import json
-import shutil
 import sys
 import tomllib
 from pathlib import Path
 
 import pytest
 
-import conftest
 from test_close import GREEN, body, env  # noqa: F401
 from test_setup import _fresh_client
 from test_upgrade_command import MARK, NAME, RELEASE, Upgrade, release_run, unsynced_up  # noqa: F401
@@ -15,24 +13,14 @@ from test_upgrade_command import MARK, NAME, RELEASE, Upgrade, release_run, unsy
 STORY = "FIX-UPGRADE-PROOF"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
-def test_1_upgrade_commit_proof_reaches_first_close_review(unsynced_up, adopted):
+@pytest.mark.parametrize("client_age", [False], ids=["new-client"])
+def test_1_upgrade_commit_proof_reaches_first_close_review(unsynced_up, client_age):
     up = unsynced_up
-    if adopted:
-        shutil.copytree(conftest.ROOT / "tests/fixtures/adopted-v1.2.2/client",
-                        up.repo.path, dirs_exist_ok=True)
-        up.repo.git("switch", "-q", "-c", "adoption")
-        up.repo.git("add", "-A")
-        up.repo.git("commit", "-q", "-m", "Adopt the earlier release")
-        up.repo.git("switch", "-q", "main")
-        up.repo.git("merge", "-q", "--ff-only", "adoption")
-        up.repo.git("push", "-q", "origin", "main")
-    else:
-        client, initialized = _fresh_client(up.repo, up.env.gh, up.tmp)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        up.repo.path = client
-        up = Upgrade(up.env, up.tmp)
-        up.env.checks(GREEN)
+    client, initialized = _fresh_client(up.repo, up.env.gh, up.tmp)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    up.repo.path = client
+    up = Upgrade(up.env, up.tmp)
+    up.env.checks(GREEN)
 
     # A real client check, independent of the fake release installer and review service.
     command = f'"{Path(sys.executable).as_posix()}" -c "print(\'client checks passed\')"'

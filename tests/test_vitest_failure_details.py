@@ -1,12 +1,10 @@
 """Vitest details survive long output and reach the worker."""
 import json
-import shutil
 import sys
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
 from test_close import env  # noqa: F401
 from test_worker import install_claude, calls
 
@@ -16,13 +14,11 @@ STORY = "FIX-VITEST-FAILURE-DETAILS"
 # Audit: the command report and CI transport must retain every case and first error.
 # Existing pytest coverage cannot parse Vitest's external text protocol. Replay only
 # that third-party protocol; Forge runs normally and needs no test-only seam.
-@pytest.mark.parametrize("adopted,case", [(False, "plain"), (True, "plain"),
+@pytest.mark.parametrize("adopted,case", [(False, "plain"),
                                         (False, "workspace"), (False, "retry")],
-                         ids=["new-client", "earlier-adoption", "workspace", "retry"])
+                         ids=["new-client", "workspace", "retry"])
 def test_1_vitest_report_and_worker_keep_every_failure(env, adopted, case):
     repo = env.repo
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
     log = install_claude(repo)
     version = repo.forge("--version").stdout.split()[-1]
     config = (repo.path / "forge.toml").read_text("utf-8")

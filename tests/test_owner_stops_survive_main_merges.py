@@ -15,9 +15,9 @@ STORY = "stop-waits-for-owner"
 
 
 @pytest.mark.parametrize("previous,kind,clean", [
-    (False, "loop", False), (False, "loop", True), (True, "loop", True),
+    (False, "loop", False), (False, "loop", True),
     (False, "stuck", True), (False, "size", True),
-], ids=["new-loop", "new-clean-loop", "adopted-clean-loop", "new-stuck", "new-size"])
+], ids=["new-loop", "new-clean-loop", "new-stuck", "new-size"])
 def test_1_owner_stop_survives_main_merge_until_the_choice_is_recorded(land, previous, kind, clean):
     env = land
     client(env, previous)

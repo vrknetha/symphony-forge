@@ -1,3 +1,50 @@
+## Mainline Deploy
+
+Mainline Deploy is available to install through the organization's plugin catalog. Do not assume
+that the plugin and MCP are installed or that the user is signed in.
+Use Mainline Deploy only when the user explicitly requests deployment. First check whether it is
+installed in the current host. If it is missing, use the organization's plugin catalog and the
+host's installation flow. Do not invent an installation command or marketplace address.
+Then follow the Mainline Deploy skill. Check OAuth sign-in and have the user complete it if needed.
+Wait for successful authentication before deployment. Installation alone does not mean the user is signed in.
+Deploy only the requested app to the requested environment. A build, fix, merge, ship/land request,
+successful test or review, demo preparation, or Forge next step does not by itself authorize deployment.
+Do not install Mainline or start OAuth sign-in for those requests. An explicit request such as
+"deploy this to staging" or "publish this on Mainline" needs no separate routine deployment approval.
+
+Our deploy platform reads `services.toml` at the repo root: one `[[service]]` per service,
+with `name`, `dockerfile`, `port`, `health`, `expose` (`main`, `subdomain` or `internal`) and,
+when needed, `subdomain` and `command`, and `mcp` with the path of the service's MCP server;
+deploy.md in Forge's conventions has the details.
+Close refuses a list that names a Dockerfile the branch does not have or does not have
+exactly one `main` service. When a client repo has a Dockerfile and no `services.toml`, write
+it before the first deployment the owner asks for: one service per Dockerfile the app runs,
+the port from its `EXPOSE` line and the health path from the code. Show it to the owner and
+ask with options: confirm it, or change a service's exposure. Then merge it in a fix. The
+owner picks the main subdomain on the platform, so the list does not hold it.
+In a starter app, the API service has mcp = "/mcp".
+
+The first deployment that the owner asks for in a client repo is its deploy setup, and that
+request is the explicit request above. Follow the installed Mainline Deploy skill in this
+order, and skip a step that is already done:
+
+1. Have the owner sign in in the browser with Google or GitHub, and wait until the sign-in
+   succeeds.
+2. Connect the client GitHub repository.
+3. Read `services.toml`. When the repo has none, write it as the paragraph above says and get
+   the owner's confirmation.
+4. Set the main subdomain that the owner picks.
+5. Set each variable that `.env.example` names, with the values the owner gives, except the
+   ones that the platform provides, such as `DATABASE_URL`.
+6. Deploy dev, and wait until dev reports healthy. Always deploy dev first.
+
+After the setup, do not deploy. Mainline deploys dev at each merge to the default branch and
+a preview for each pull request. These deploys are Mainline's, not an agent's, and need no
+request. Production changes only when a person presses Promote in Mainline. Never deploy or
+promote production, also when the owner asks: tell them to press Promote in Mainline. When
+the owner asks for another deployment after the setup, tell them that Mainline deploys dev at
+the next merge.
+
 ## Prototype
 
 New clients get these steps at init; existing clients get the same guide after upgrade and sync.
@@ -218,6 +265,18 @@ impeccable's document step using the app-baseline list and fixed guard rules, an
 Operate mode for app screens and prototypes. `support.js` checks each canvas and renders it at 1440 and 375 pixels
 before it is shown; the plan's read refuses a failing design folder or one with no DESIGN.md.
 
+When a screen's direction is unsettled, start from the same screen job, app rules and content.
+Build two or three named versions, such as Quiet and Editorial, each with a distinct design axis
+such as layout, density or interaction. Use the existing canvas or an isolated working preview.
+Add a switcher that shows one full version at a time. Finish each version to the app's design
+rules, use real-looking content and make the relevant screen interactions work.
+
+Walk each version and the switcher in the browser. Check that each view renders and responds,
+and record a clean browser console before sharing the preview. Share a table with each version's
+name, axis, when it fits and what it costs. Let the owner choose without naming a favourite.
+If asked for another round, reuse the preview to build new versions around their preferred direction.
+Once the direction is settled, continue with the existing design and approval steps.
+
 **The client's design system.** This step needs the app's shared parts in `libs/shared/ui` and its
 theme file. A repo made with plain `forge init`, or an app of its own, may have neither; then say so
 in one line. With no app at all, change no app file: record the look that the starting-theme step
@@ -311,7 +370,7 @@ DESIGN.md, SCREENS.md or CHECKS.md, or a specific `Things it keeps track of` hea
 When the canvas has a SCREENS.md screen list, add `Build: now` or `Build: later` to each screen.
 Put the whole product on the canvas, every screen, state and flow, later ones too, and mark
 `Build: now` only what the first stories build.
-Before sign-off, use impeccable's critique and polish and the emil-design-eng checklist.
+Before sign-off, use impeccable's critique and polish and emil-design-eng's review table.
 The one prototype plan approval covers the design.
 
 For each story that adds a screen or changes a flow, use this design process before its cold read.

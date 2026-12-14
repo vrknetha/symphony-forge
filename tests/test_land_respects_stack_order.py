@@ -22,7 +22,7 @@ def test_1_land_lands_a_stacked_fix_after_its_base(client, monkeypatch, base_sta
         env.repo.path = base
         # A clock difference makes the child older, despite being started on the base.
         _fix(env, monkeypatch, "child", 1, {"child.py": "CHILD = True\n",
-                                           "shared.py": _edit(1, "child")})
+                                           "shared.py": _edit(1, "child")}, parent="fix/base")
     finally:
         env.repo.path = main
     # Sharing a file makes queue order matter even with two places for concurrent closes.

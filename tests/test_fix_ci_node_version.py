@@ -3,6 +3,8 @@ import json
 
 import pytest
 
+from test_testplace_workflow import _jobs
+
 STORY = "FIX-THE-CI-WORKFLOW-FORGE-GENERATES-RUNS-A-N"
 
 
@@ -23,7 +25,7 @@ def test_1_sync_sets_up_node_before_package_tests(repo, files, expected):
     result = repo.forge("sync")
     assert result.returncode == 0, result.stderr
     workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")
-    tests_job = workflow.split("\n  tests:\n")[1].split("\n  forge-pr-check:\n")[0]
+    tests_job = _jobs(workflow)["tests"]
     setup = tests_job.index("- uses: actions/setup-node@v7")
     command = tests_job.index('- run: "forge test --change"')
     assert setup < command
@@ -41,6 +43,6 @@ def test_2_sync_keeps_python_only_tests_job(repo):
     result = repo.forge("sync")
     assert result.returncode == 0, result.stderr
     workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")
-    tests_job = workflow.split("\n  tests:\n")[1].split("\n  forge-pr-check:\n")[0]
+    tests_job = _jobs(workflow)["tests"]
     assert "actions/setup-node" not in tests_job
     assert '- run: "forge test --change"' in tests_job

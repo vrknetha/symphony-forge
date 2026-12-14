@@ -1,0 +1,45 @@
+{
+  "approval": {
+    "at": "2026-12-07T16:51:45.206544+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_0137PDjrWKBii2QyRF8cQPt8",
+    "hash": "ab9abca9e72e22dc3e76710885896e6cd6db48231df252cd215f1802a628cf8a",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25118-9cd3-74b0-b6f6-0e1cd258cbee",
+    "head": null,
+    "start": "30c7acba7f3e2b4cd981ef661142c1a9f882509b"
+  },
+  "doc": "plans/FORGE-RETIREMIGRATE-1.md",
+  "human_touches": 1,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-07T13:20:44.153099+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T15:02:38.799321+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T15:46:26.879412+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T16:51:49.273591+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Retire the old Forge migration command",
+  "touch_ids": [
+    "c54b25738c58b62107050265"
+  ],
+  "touch_tracking": true,
+  "touches": 1
+}

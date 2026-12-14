@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tskill.md exceeds its 63,000-byte limit and breaks test_prompt_template_byte_limits",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 885,
+      "text": "skill.md exceeds its 63,000-byte limit and breaks test_prompt_template_byte_limits",
+      "from": "review",
+      "item": "when-a-teammate-lands-unrelated-work-the",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_starts_parts_for_the_approver.py\tTest: new-approval case never proves the approver\u2019s runner starts a waiting unassigned part",
+      "kind": "edge",
+      "path": "tests/test_runner_starts_parts_for_the_approver.py",
+      "line": 58,
+      "text": "Test: new-approval case never proves the approver\u2019s runner starts a waiting unassigned part",
+      "from": "review",
+      "item": "when-a-teammate-lands-unrelated-work-the",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

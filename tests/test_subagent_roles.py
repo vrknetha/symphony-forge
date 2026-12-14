@@ -2,13 +2,10 @@
 from __future__ import annotations
 
 import re
-import shutil
 import tomllib
 from pathlib import Path
 
 import pytest
-
-from conftest import patient
 
 STORY = "a-codex-or-claude-session-opened-directl"
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,13 +70,8 @@ def _settings(top: Path, name: str) -> tuple[tuple, tuple]:
             (claude.get("model"), claude.get("effort")))
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_sync_writes_roles_for_both_hosts_from_forge_toml(repo, adopted):
-    if adopted:
-        patient(lambda: shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client",
-                                         repo.path, dirs_exist_ok=True))
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt earlier Forge files")
     result = _synced(repo)
 
     assert result.returncode == 0, result.stderr
@@ -99,9 +91,8 @@ def test_1_sync_writes_roles_for_both_hosts_from_forge_toml(repo, adopted):
         assert set(claude) <= {"name", "description", "model", "effort"}
         for old in ("constitution", "write scope", "Luna/max"):
             assert old not in instructions
-        # Today's rules: building roles test first, commit and never push or merge; the rest
-        # change nothing.
-        rules = (("Write the end-to-end test first and watch it fail",
+        # The active brief decides test execution, even for a role loaded before the task.
+        rules = (("Follow the brief's test mode",
                   "A file outside the task's Scope that the change needs you may change; name it "
                   "and why in your handoff.",
                   "commit your own work with a short plain-English message",
@@ -120,7 +111,7 @@ def test_1_sync_writes_roles_for_both_hosts_from_forge_toml(repo, adopted):
                "grill": (("gpt-6.1-sol", "high"), ("opus", "high"))}
     # The Codex worker runs forge work's own built-in model when no entry names a Codex one.
     expected = {**{name: by_kind[kind] for name, kind in ROLES.items()},
-                "worker": (("gpt-6.2-sol", "low"), by_kind["build"][1])}
+                "worker": (("gpt-6.3-astra", "medium"), by_kind["build"][1])}
     for name in ROLES:
         assert _settings(repo.path, name) == expected[name], name
     # The reader reviews the plan without writing and reports only new blocking defects.
@@ -181,7 +172,7 @@ def test_4_missing_design_leaves_codex_unpinned_and_claude_planning_uses_grill(r
 
     for name in ("planner", "architect"):
         assert _settings(repo.path, name) == ((None, None), ("opus", "high")), name
-    assert _settings(repo.path, "worker") == (("gpt-6.2-sol", "low"), ("claude-opus-5-5", "medium"))
+    assert _settings(repo.path, "worker") == (("gpt-6.3-astra", "medium"), ("claude-opus-5-5", "medium"))
 
 
 def test_5_a_value_from_forge_toml_stays_one_setting_and_grill_keeps_its_own_model(repo):
@@ -222,5 +213,5 @@ def test_6_codex_roles_without_a_model_are_not_pinned_by_old_subagent_defaults(r
         assert config["agents"][name] == {
             "config_file": f"agents/{name}.toml",
             "description": _codex(repo.path, name)["description"]}
-    assert _settings(repo.path, "worker")[0] == ("gpt-6.2-sol", "low")  # forge work's built-in
+    assert _settings(repo.path, "worker")[0] == ("gpt-6.3-astra", "medium")  # forge work's built-in
     assert "Nothing to change" in repo.forge("sync").stdout

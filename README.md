@@ -26,6 +26,24 @@ Open your agent in a GitHub repo and say:
 
 Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md). OpenAI does not publish or endorse Forge.
 
+## Results so far
+
+Forge's own repository, 2026-12-04 to 2026-12-12 (UTC).
+The counts include fixes and story parts that merged in these nine days.
+
+| Work | Merged | Median start to merge | Merged in one round | Merged within two rounds |
+| --- | ---: | ---: | ---: | ---: |
+| Fixes | 128 | 146 min (128 of 128) | 39% (48 of 123) | 68% (84 of 123) |
+| Story parts | 96 | 223 min (96 of 96) | 33% (31 of 94) | 64% (60 of 94) |
+| Total | 224 | — | 36% (79 of 217) | 66% (144 of 217) |
+
+Median human touches per story: 1 (12 of 29 stories).
+A story counts when its last approved part merges in these nine days.
+The median uses stories with complete touch counts.
+
+Times use the recorded Forge start and the GitHub merge time. Round counts use Forge's pull request summaries.
+Each result shows how many records it uses. A dash means there is no value to report.
+
 ## Follow one change
 
 Here is a worked example of that CSV export request.
@@ -98,9 +116,11 @@ Run `forge board` to open a local status page in your browser showing every stor
 
 Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-only answer from Codex, Claude or Gemini. Use `--effort` to set the thinking level for that question only. Gemini asks default to high.
 
+Use `forge note <item> "<text>"` to reach a local Codex builder, fixer or plan reader during its turn. For a question in this checkout, use `forge note ask "<text>"`. If Forge refuses the note, it shows the next step and leaves the text with you.
+
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
-See the [v1.2.56 release notes](src/forge/release-notes/v1.2.56.md) for the latest changes.
+See the [v1.2.62 release notes](src/forge/release-notes/v1.2.62.md) for the latest changes.
 
 ## Inspect a real change
 
@@ -113,3 +133,36 @@ Forge builds itself with this same process. To see a real pull request with its 
 - [Release notes](src/forge/release-notes/): what changed in each Forge release.
 - [Standards](src/forge/standards.md): engineering rules every worker follows.
 - **Contributing:** Clone this repo, run `uv sync` and `uv run pytest`, and start fixes with `forge fix start "<why>" --done "<done when>"`.
+
+### Run the contributor tests offline
+
+With network access, run this once from the checkout. Use a directory outside
+the checkout and your pytest cache and temporary directories.
+
+```sh
+python3 scripts/prepare_test_tools.py "$HOME/.cache/forge-test-tools"
+```
+
+The setup command needs Git, uv 0.9 or later, Node.js, npm, Corepack and Go on
+your path. It reuses a complete directory when the pinned inputs match.
+Run it again after an interrupted setup or when the pins change.
+
+Select that directory and pass its cache paths to uv before pytest starts.
+
+```sh
+export FORGE_TEST_TOOLS_DIR="$HOME/.cache/forge-test-tools"
+export UV_CACHE_DIR="$FORGE_TEST_TOOLS_DIR/uv"
+export UV_PYTHON_INSTALL_DIR="$FORGE_TEST_TOOLS_DIR/python"
+export UV_OFFLINE=1
+uv run --frozen --python 3.11 pytest tests -q -n auto -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+```
+
+In PowerShell, set the same values with `$env:NAME = "value"`. The test
+installers use the prepared inputs and still install into their private
+test directories. Run without these environment variables for the normal
+online setup.
+
+If uv reports a missing package or interpreter before pytest starts, check
+that the two cache paths point into the prepared directory and that you are
+using the same uv as during setup. If the cache was cleared, prepare a new
+directory with network access and select it before running the suite again.

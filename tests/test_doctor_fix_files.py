@@ -40,6 +40,7 @@ def doctor_time(monkeypatch):
 
 def _a_later_doctor_repair_gets_its_own_close_review(env, monkeypatch):
     repo, client = env.repo, env.repo.path
+    repo.enable_claude_sdk()
     monkeypatch.setenv("FORGE_NOW", "2026-10-04T09:00:00+00:00")
     first = repo.forge("doctor", "--fix")
     assert "- Fixed: wrote" in first.stdout, first.stdout + first.stderr
@@ -140,6 +141,7 @@ def _client(repo, gh, tmp_path, monkeypatch, workers: str = "claude") -> Path:
     gh.respond("auth", "status")
     _autoreview(tmp_path, monkeypatch)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))  # never the real Codex SDK
+    repo.enable_claude_sdk()
     # Without the pinned Forge's uv, nothing installs the Codex SDK for real.
     _install(repo.bin, "uv", "#!/bin/sh\necho 'uv: offline in this test' >&2\nexit 1\n")
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))  # never the user's Codex
@@ -821,6 +823,7 @@ def _an_existing_app_adopted_on_v1_2_2_is_repaired(repo, gh, tmp_path, monkeypat
     gh.respond("api", stdout="{}")
     _autoreview(tmp_path, monkeypatch)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    repo.enable_claude_sdk()
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))
     _install(repo.bin, "uv", f"#!{sys.executable}\nimport sys\nsys.exit(1)\n")
     head = repo.git("rev-parse", "HEAD")

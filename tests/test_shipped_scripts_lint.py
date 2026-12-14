@@ -1,12 +1,13 @@
 """Shipped browser tools must coexist with a client's whole-tree JavaScript lint."""
 import json
+import os
 import shutil
 import subprocess
 import sys
 
 import pytest
 
-from conftest import ROOT, FORGE_SHIM, _install
+from conftest import ROOT, FORGE_SHIM, _install, prepared_npm_environment
 from test_setup import _fresh_client, _version
 
 STORY = "skill-scripts-pass-client-lint"
@@ -48,12 +49,17 @@ def test_1_shipped_skill_scripts_allow_whole_tree_lint(repo, gh, tmp_path, case)
     assert npm, "Node and npm are required to check the shipped JavaScript"
     lint = subprocess.run([npm, "exec", "--yes", "--package=eslint@9.39.1", "--",
                            "eslint", ".", "--format", "json"], cwd=client,
+                          env={**os.environ, **prepared_npm_environment(tmp_path)},
                           capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert lint.returncode in (0, 1), lint.stdout + lint.stderr
     reports = json.loads(lint.stdout)
     scripts = [report for report in reports if "/skills/impeccable/scripts/" in
                report["filePath"].replace("\\", "/")]
     assert len(scripts) == 10, lint.stdout
+    layout_shift = [report for report in reports if "/skills/fix-layout-shift/scripts/shifts.cjs" in
+                    report["filePath"].replace("\\", "/")]
+    assert len(layout_shift) == (0 if case == "previous release" else 2), layout_shift
+    assert not any(report["messages"] for report in layout_shift), layout_shift
     # Security validators also ship into both hosts. Whole-tree lint must cover
     # them; running their CLI on invalid input proves they still execute.
     validators = [report for report in reports if "/skills/security-audit/" in

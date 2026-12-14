@@ -1,15 +1,41 @@
 name: forge-next
 
-# Reuse passed proof on identical release tags.
-# Pull requests run related Linux tests in forge.yml; plugin changes also run here.
+# Pull requests run related Linux tests in forge.yml. This workflow also checks the plugin and Windows terminal.
 
 on:
   pull_request:
     paths:
       - 'src/forge/mod/**'
+      - 'src/forge/runner_view.py'
+      - 'src/forge/runner.py'
+      - 'src/forge/runner_batch.py'
+      - 'src/forge/stops.py'
+      - 'src/forge/land.py'
+      - 'src/forge/merge.py'
+      - 'src/forge/merge_batch.py'
+      - 'src/forge/prcheck.py'
+      - 'src/forge/fullrun.py'
+      - 'tests/test_runner_moves_approved_work_to_merge.py'
+      - 'tests/test_train_land_all.py'
+      - 'tests/test_merge_skips_ci_without_overlap.py'
+      - 'tests/test_merge_batch.py'
+      - 'src/forge/agy_approval.py'
+      - 'src/forge/approval.py'
+      - 'src/forge/state/agychat.py'
+      - 'src/forge/deny.py'
+      - 'src/forge/githooks.py'
+      - 'src/forge/sync.py'
+      - '.agents/hooks.json'
+      - 'tests/test_agy_chat_approval.py'
+      - 'tests/test_antigravity_approval.py'
+      - 'tests/test_antigravity_chat.py'
+      - 'tests/test_upgrade_to_installed_release.py'
+      - 'tests/test_upgrade_synced.py'
       - '.claude-plugin/marketplace.json'
       - '.github/workflows/forge-next.yml'
       - 'tests/test_desktop_pane_finds_installed_forge.py'
+      - 'tests/runner_windows_console.py'
+      - 'tests/test_runner_terminal_view.py'
   push:
     tags: ['v*']
   schedule:
@@ -34,28 +60,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - id: parent-tests
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_WORKFLOW: forge-next.yml
-        run: python .github/reuse-test-proof.py
       - uses: actions/setup-node@v4
-        if: steps.parent-tests.outputs.reuse != 'true'
         with:
           node-version: '24'
       - run: npm install --global @anthropic-ai/claude-code@2.1.322
-        if: steps.parent-tests.outputs.reuse != 'true'
       - uses: astral-sh/setup-uv@v6
-        if: steps.parent-tests.outputs.reuse != 'true'
       - name: Check and reload the plugin through the repository test entry
-        if: steps.parent-tests.outputs.reuse != 'true'
         run: uv run --frozen --python 3.11 pytest tests/test_mod_sync.py -q -k 'native-plugin-checks or real-local-install' -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
       - name: Check that a real Claude Code session answers /forge
-        if: steps.parent-tests.outputs.reuse != 'true'
         run: uv run --frozen --python 3.11 pytest tests/test_pane_session.py -q -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
       - name: Check that the pane draws real Forge data, including a large test log
-        if: steps.parent-tests.outputs.reuse != 'true'
         run: uv run --frozen --python 3.11 pytest tests/test_pane_decision_and_test_output.py -q -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
 
   installed-forge:
@@ -65,7 +79,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || matrix.os == 'macos-latest' && 20 || 10 }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
@@ -75,6 +89,26 @@ jobs:
         with:
           python-version: '3.11'
       - uses: astral-sh/setup-uv@v6
+      - name: Check installed Antigravity commands for both approval choices
+        run: uv run --frozen --python 3.11 pytest -q tests/test_agy_chat_approval.py::test_5_installed_hooks_verify_each_approval
+      - name: Check direct and queued merges and independent catch-ups
+        run: >-
+          uv run --frozen --python 3.11 pytest -q
+          tests/test_runner_moves_approved_work_to_merge.py::test_10_failed_shared_check_holds_the_batch_until_its_signature_changes
+          tests/test_runner_moves_approved_work_to_merge.py::test_11_retry_rejects_a_head_changed_during_the_shared_run
+          tests/test_runner_moves_approved_work_to_merge.py::test_13_transient_pull_request_read_preserves_the_shared_batch
+          tests/test_runner_moves_approved_work_to_merge.py::test_14_a_held_pair_can_finish_after_members_or_workflow_change
+          tests/test_train_land_all.py::test_2_land_finishes_work_before_waiting_for_a_shared_retry
+          tests/test_merge_skips_ci_without_overlap.py::test_1_merge_reuses_checks_only_for_clean_independent_catch_ups
+          -n 3
+      - name: Check Windows runner view and stop notices
+        if: runner.os == 'Windows'
+        run: >-
+          uv run --frozen --python 3.11 pytest -v --durations=5
+          -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+          tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity
+          tests/test_runner_stops_one_item_and_tells_the_owner.py::test_3_4_runner_stops_one_item_and_tells_the_owner
+          -m platform
       - name: Install real Claude Code
         shell: pwsh
         run: |

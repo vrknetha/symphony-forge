@@ -28,8 +28,7 @@ def test_1_new_repo_guides_and_brief_state_the_audit_items(repo, gh, tmp_path):
             "`git fetch origin` first and close both items on one laptop. The `forge land` line that "
             "close prints after Ready can also leave out such an item",
             "update the main checkout to the default branch before you run land",
-            "No command retires a started part: to replace one, close its pull request and delete its "
-            "branch locally and on origin",
+            "Add any missing After entries to the plan before you run `forge task withdraw <KEY>/<TASK>`.",
             "(it reports Merged only when the pull request merged)",
             "One round with a note clears every answered question.",
             "clears every question in a paragraph that names that command, even a second question there "

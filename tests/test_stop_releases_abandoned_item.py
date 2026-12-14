@@ -5,12 +5,10 @@ round whose coordinator stays open, which existing queued-stop tests cannot reac
 """
 import json
 import os
-import shutil
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
 from test_conflicting_pull_requests_stop_check_waits import _publish_default
 from test_close import env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _until
@@ -22,15 +20,12 @@ STORY = "FIX-STOP-CLEARS-LOCK"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("identity", ["session", "reused", "unverified"])
 def test_1_stop_releases_an_item_whose_run_ended(repo, gh, monkeypatch, tmp_path, person, history, identity):
-    if history == "new":
-        folder, made = _fresh_client(repo, gh, tmp_path)
-        assert made.returncode == 0, made.stdout + made.stderr
-        repo.path = folder
-    else:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
+    folder, made = _fresh_client(repo, gh, tmp_path)
+    assert made.returncode == 0, made.stdout + made.stderr
+    repo.path = folder
     version = repo.forge("--version").stdout.split()[-1]
     repo.git("switch", "-qc", "fix/settings")
     # This contract needs a native session lock; normal-speed workers use the SDK.

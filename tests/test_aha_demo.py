@@ -26,7 +26,7 @@ def _initialized(repo, gh, tmp_path) -> str:
     made = repo.forge("init", "--actions", "yes", cwd=client)
     assert made.returncode == 0, made.stderr
     copies = {"\n".join((client / host / "skills/forge" / name).read_text("utf-8")
-                        for name in ("SKILL.md", "prototype-reference.md"))
+                        for name in ("SKILL.md", "prototype-reference.md", "fde.md"))
               for host in HOSTS}
     assert len(copies) == 1
     return " ".join(copies.pop().split())
@@ -42,7 +42,7 @@ def signoff(repo, tmp_path, monkeypatch):
 def skill(request, repo, tmp_path):
     if request.param == "sync":
         pages = _synced(repo)
-        return pages["SKILL.md"] + " " + pages["prototype-reference.md"]
+        return " ".join(pages[name] for name in ("SKILL.md", "prototype-reference.md", "fde.md"))
     return _initialized(repo, request.getfixturevalue("gh"), tmp_path)
 
 
@@ -117,15 +117,13 @@ def test_6_signoff_is_read_back_and_reviewed_first(repo, signoff, skill):
 
     # The skill once recorded the recap reply's answers as `client recap reply`, a source
     # `forge decision accept` refuses, so a client following it never reached the review.
-    examples = {}
-    for topic, source in re.findall(r"`- (Sign-off person|Demo workflow): <[^>]+> \(([^,()]+), "
-                                    r"<YYYY-MM-DD>\)`", skill):
-        # The recap reply's example comes first; the research step adds a later `salesperson` one.
-        examples.setdefault(topic, source)
-    assert set(examples) == {"Sign-off person", "Demo workflow"}, examples
+    source = re.search(
+        r"record the Demo workflow and Sign-off person answers from it with `([^`]+)` as the source",
+        skill)
+    assert source, "The FDE recap must name its answer source"
     fix, answers, queue = signoff
-    for topic, source in examples.items():
-        answers = re.sub(rf"(- {topic}: .+) \([^,()]+, ", rf"\1 ({source}, ", answers)
+    answers = re.sub(r"(- (?:Sign-off person|Demo workflow): .+) \([^,()]+, ",
+                     lambda match: f"{match[1]} ({source[1]}, ", answers)
     brief = fix / "docs/product/BRIEF.md"
     brief.write_text(brief.read_text("utf-8").split("## Answers", 1)[0] + answers, encoding="utf-8")
     repo.git("commit", "-qam", "Record the recap reply", cwd=fix)

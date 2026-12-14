@@ -1,16 +1,12 @@
 ## Keep CI fast
 
-- Run one `forge land` command for Ready items together. This saves repeated CI runs. See the table's merge rows.
+- Run one `forge land` command for Ready items together. Direct merges take turns.
 - Do not rerun close while checks are queued. This saves duplicate check waits.
 - Do not merge main by hand just before a merge. This saves another CI run.
 
-To land a chosen set, name the items: `forge land <item> <item> ...` runs the same queue and merge
-train for exactly those items and leaves every other item alone. It refuses a name that is no task or
-fix. When two or more tasks or fixes are ready to merge and this checkout pins v1.2.43 or later,
-follow `forge next`: run one `forge land <item> <item> ...` command with those names. Where agent
-merges are allowed, they share one combined check. With human merges, land lists the ready pull
-requests for the human to merge. With one ready item or an older pin, follow the usual next step.
-New and existing repos get this advice on upgrade. Use `forge land --all` in place of a hand-made
+To land a chosen set, run `forge land <item> <item> ...`. Forge works on those items.
+With human merges, land lists the ready pull requests for the owner to merge.
+Use `forge land --all` in place of a hand-made
 merge lane. It takes every task and fix whose
 status is reviewing, fixing, waiting for checks or ready, and leaves out, by name, one still with
 its builder, one already merged and one another command works on. It starts them oldest first,
@@ -23,34 +19,33 @@ base to merge, including a base whose builder or another command still works on 
 stops, the stacked fix stops with it. A base outside the run must merge before the stacked fix
 can enter close. Among changes whose bases are ready, the oldest starts first. A change
 not yet ready that changes a file an older change in the run also changes waits until that one
-merges or stops; Forge's own `plans/spotted.json` and `.factory/` files never count. Where the agent
-merges and CI runs the tests (read from the newest default branch, with `tests` as a required check),
-two to five ready changes form a merge train: Forge tests them together once on a temporary draft
-pull request, then merges each in order with no new run of its own. Each change still needs its
-existing checks green. A change that clashes with the default branch or with a change in the train,
-builds on a change that has not merged, changes `forge.toml`, was ready before the default branch
-changed `forge.toml`, or has no ready record from its own close stays out, and Forge names it and
-why. Two changes that edit a file Forge merges with its own rule, such as the roadmap, count as a
-clash. Other changes in the run close at the same time but merge after the train ends. Forge
-closes the draft pull request and deletes its branch (`forge-merge-train/<code>`) when the train
-ends, but only a branch it made in this run: if that name already exists, even at the same commit,
-Forge runs no train and leaves the branch and its pull request alone. If the run itself stops,
-close that pull request by hand; it never merges. A moved default branch, a changed
-pull request or GitHub's rule that each pull request must be up to date sends the changes back to
-one at a time, as before, with a `Train:` line that says why. Forge checks this again at each
-merge: the default branch must hold what the train tested so far, and the pull request the tested
-commit. When the combined check is red, Forge waits until every job has finished. If the failed
-logs name the files of exactly one change, that change leaves and merges last, one at a time, with
-its own check, and the rest run once more as a new train when two or more remain. If the check of
-the change that left fails, it stops under Needs you with the failure and gets no fix round. If the
-logs name no change and show runner loss, cancellation or timeout, Forge runs the failed jobs again once,
-and waits for every job of that run too; if they stay red, or the logs name several
-changes, each change goes one at a time. New repos get this at init; existing repos get the train
-on upgrade, with no workflow change, and this guide on sync. Only one run
-works in a repo at a time. When two closes in the run collide on git's ref lock while fetching,
+merges or stops. Forge's own `plans/spotted.json` and `.factory/` files never count.
+
+Before each direct merge, Forge fetches the default branch. If it moved, a repo that tests in CI
+can reuse the pull request's passing checks. Forge checks that the trees combine cleanly and that
+the incoming changes leave the item's files and shared test inputs alone. For a single pytest
+command with Forge's picker or no fast test command, it also checks for changes to related tests
+and Python files those tests name. GitHub can still require the pull request branch to be up to date.
+
+When a catch-up needs fresh checks, Forge combines the changes. A repo that tests locally runs
+its local test command before Forge pushes. A repo that tests in CI gets checks on the updated
+pull request. After they pass, retry the merge. If the tests fail, fix the failure and close the
+item again.
+
+When GitHub requires a merge queue, Forge checks the pull request, adds it to the queue and
+returns. Run the same command again to see if GitHub merged it. If GitHub removed it after
+checks failed, open the pull request timeline to see the failure. Fix it, then close the item
+again. GitHub's queue tests each change before it merges.
+
+If an older Forge release left a draft merge-train pull request open, close it on GitHub.
+The draft's branch starts with `forge-merge-train/`.
+Use `forge land --all` or name the items to resume with individual checks.
+
+Only one run works in a repo at a time. When two closes in the run collide on git's ref lock while fetching,
 the run starts that change again once and says so. A failed CI check gets one fix round on
 that change's builder thread, then close runs again. Other worker or owner stops affect only
-that change, and the others go on. The run ends with `Merged (n): ... · Ready to merge (n): ... · Needs
+that change, and the others go on. The summary lists GitHub's queued pull requests when there are any.
+The run ends with `Merged (n): ... · Ready to merge (n): ... · Needs
 you (n): ...` (it reports Merged only when the pull request merged), then each stopped change with its reason and next step: `forge land <item>` for
 its next run, or, for a stopped change, close's own question and next step, which only the owner
 answers. Close waits for the owner's recorded choice. A failed
@@ -173,6 +168,20 @@ and adoption name such a script, and step 9 of [Adopt a live app](adopt-referenc
 Set `fast_test` in a settings fix whose `--done` names `forge.toml` for a different selection. Supported runners with no related tests run none locally. A red CI still sends
 the item back to the worker.
 
+### Parallel test groups
+
+Set `groups = 4` in `forge.toml` to run four parallel jobs with any test runner. Each job runs its
+share of the tests related to the pull request. In the same settings fix, put `{group}` and
+`{groups}` in the `test` or `fast_test` command where the runner expects its shard number and total,
+for example `vitest run --shard={group}/{groups}`. The fix's `--done` names `forge.toml`.
+Forge fills these values per job and uses `1` for both outside CI. For a direct pytest command
+with pytest-split, Forge adds the split options automatically.
+
+The pull request job uses `fast_test` when set, or `test` otherwise. The nightly job uses `test`.
+When `groups` exceeds 1 and the command has no `{group}` placeholder or automatic pytest split,
+Forge uses one group. `forge doctor` and the generated workflow each show one warning. Add the
+runner's shard options in a settings fix whose `--done` names `forge.toml` to use more groups.
+
 ### Fast checks and always-run pytest files
 
 To include fast checks or a wider selection, set `fast_test` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`), with
@@ -193,3 +202,32 @@ Close refuses a removed check together with other changes. Land the removal in i
 own fix whose `--done` names `forge.toml` and that changes only `checks`, `test_place` and the generated workflow from
 `forge sync`. The refusal names each removed check. Merge then waits for the checks
 that the branch and default branch share. Added checks keep their usual checks.
+
+## Faster checks for an existing app
+
+### TypeScript 7
+
+In the root `package.json`, set `typescript` to `npm:@typescript/typescript6@6.0.2` and add
+`@typescript/native` as `npm:typescript@7.0.2`. The alias keeps TypeScript 6 available to tools that
+need its programming interface; app type checks and builds use TypeScript 7. Remove `baseUrl` from
+the app and UI TypeScript configs. Check that the API build still emits decorator metadata, then
+run the app's type checks, build and tests.
+
+### Oxlint
+
+Replace ESLint with `.oxlintrc.json`, `oxlint` and a matching `oxlint-tsgolint` version. Turn on all
+seven rule categories as errors and set `options.typeAware` to true. Keep the native plugins and
+custom rules the app needs. In an Nx app, use Nx 23.2 or later and register `@nx/oxlint`'s boundary
+plugin so the existing module rules still run. Move the shared-format, React and import rules to
+Oxlint's rule format. Put a one-line reason beside every rule that is off. Change lint commands in
+root scripts and project targets to run `oxlint`.
+
+### Testing rules
+
+Pin `@interfere/landmines` to exactly `0.1.0` in the root `package.json`. In `.oxlintrc.json`, add
+`{"name":"landmines-testing","specifier":"@interfere/landmines/testing"}` to `jsPlugins`; register
+no other plugin from that package. Turn on
+`no-test-doubles`, `strict-msw`, `no-fixed-sleep`, `no-unsignaled-poll` and `no-flake-masking` as
+errors. Use Oxlint 1.81 or later and Node 22.18 or later. Fix tests that fail these rules. If a rule
+cannot be fixed, use its supported per-file allowance with a reason and the exact number of allowed
+cases.

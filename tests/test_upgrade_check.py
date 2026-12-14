@@ -80,7 +80,7 @@ def _pr_check_steps(env) -> list[str]:
     env.repo.git("worktree", "add", "-q", "-b", "fix/sync", str(synced))
     done = env.repo.forge("sync", cwd=synced)
     assert done.returncode == 0, done.stderr
-    return _review_job_steps((synced / ".github/workflows/forge.yml").read_text("utf-8"))
+    return _review_job_steps((synced / ".github/workflows/forge-review.yml").read_text("utf-8"))
 
 
 def _review_job_steps(workflow: str) -> list[str]:
@@ -91,13 +91,24 @@ def _review_job_steps(workflow: str) -> list[str]:
     for step in re.split(r"^      - ", job, flags=re.M)[1:]:
         # Advisory reporting now has its own real-script proof in test_client_setup_and_migration;
         # this harness preserves the required gate's output and refusal checks.
-        if "Report pull request size" in step or "Report review status" in step:
+        if "id: pull" in step or "Report pull request size" in step or "Report review status" in step:
             continue
-        found = re.search(r"^ *run: (\|\n)?(.*)", step, re.M | re.S)
-        if found:
-            body = found[2]
-            steps.append("\n".join(line.removeprefix("          ") for line in body.splitlines())
-                         if found[1] else body.strip())
+        lines = step.splitlines()
+        for index, line in enumerate(lines):
+            found = re.match(r"^( *)run: ?(.*)$", line)
+            if not found:
+                continue
+            indent = len(found[1])
+            if found[2] == "|":
+                body = []
+                for part in lines[index + 1:]:
+                    if part.strip() and len(part) - len(part.lstrip()) <= indent:
+                        break
+                    body.append(part[indent + 2:] if part.strip() else "")
+                steps.append("\n".join(body))
+            else:
+                steps.append(found[2])
+            break
     return steps
 
 

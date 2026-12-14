@@ -33,8 +33,11 @@ def configured(env, previous):
     return repo
 
 
-def started(repo, why, cwd=None):
-    done = repo.forge("fix", "start", why, "--done", "Only this fix's changes count", cwd=cwd)
+def started(repo, why, cwd=None, parent=None):
+    args = ["fix", "start", why, "--done", "Only this fix's changes count"]
+    if parent:
+        args.extend(("--parent", parent))
+    done = repo.forge(*args, cwd=cwd)
     assert done.returncode == 0, done.stdout + done.stderr
     fix, where = done.stdout.split()[2], Path(done.stdout.splitlines()[0].split(" in ", 1)[1])
     repo.git("commit", "--allow-empty", "-q", "-m", "Record fixture proof", "-m",
@@ -106,7 +109,7 @@ def check_limits(repo, fix, where):
         (where / path).unlink()
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_1_stacked_fix_counts_only_own_paths_before_and_after_parent_lands(env, previous):
     repo = configured(env, previous)
     parent, parent_folder = started(repo, "Repair the underlying item")
@@ -118,7 +121,7 @@ def test_1_stacked_fix_counts_only_own_paths_before_and_after_parent_lands(env, 
     inherited = [*(f"src/parent{n}.py" for n in range(6)), "api/routes/parent.py"]
     committed = commit(parent_folder, *inherited)
     assert committed.returncode == 0, committed.stderr
-    fix, where = started(repo, "Repair its findings", cwd=parent_folder)
+    fix, where = started(repo, "Repair its findings", cwd=parent_folder, parent="fix/" + parent)
     for path in inherited:
         assert (where / path).read_text("utf-8") == f"{path}\n"
     # Both sides of a test rename are excluded, alongside the five source changes.
@@ -157,7 +160,7 @@ def test_1_stacked_fix_counts_only_own_paths_before_and_after_parent_lands(env, 
     check_limits(repo, fix, where)
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_2_ordinary_fix_keeps_using_the_default_branch(env, previous):
     repo = configured(env, previous)
     fix, where = started(repo, "Repair an ordinary problem")

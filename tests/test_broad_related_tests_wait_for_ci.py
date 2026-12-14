@@ -11,9 +11,8 @@ the combined head fails, so an incorrect wait on the old head cannot satisfy thi
 The earlier call-count assertion could not distinguish those two GitHub requests.
 Extend this command test without a production seam or another test owner.
 
-Merge integration: disjoint changes can reuse the checked PR. The CI cases edit
-different lines of the same modules to require combined checks after a clean
-merge. The laptop case still retests disjoint incoming inputs.
+Both CI and laptop runs test the combined change. The laptop case uses disjoint
+incoming inputs and still publishes the tested head.
 """
 import json
 import re
@@ -22,7 +21,6 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _install
 from test_close import env, run  # noqa: F401
 from test_merge_refreshes_behind_base import _client, _github_moves_default
 
@@ -102,11 +100,6 @@ def test_1_broad_related_tests_wait_for_ci(env, tmp_path, monkeypatch,
     env.repo.git("push", "-q", "origin", "main", cwd=other)
     advanced = env.repo.git("rev-parse", "HEAD", cwd=other)
     _github_moves_default(env, False, "CLEAN")
-    # This client does not require an up-to-date head for disjoint changes.
-    stub = (env.repo.bin / "gh").read_text("utf-8")
-    stub = stub.replace('    subprocess.run(["git", "merge-base", "--is-ancestor", marker.read_text(), "FETCH_HEAD"],\n'
-                        '                   cwd=checkout, check=True)\n', '')
-    _install(env.repo.bin, "gh", stub)
     (env.repo.bin / "default-moved").write_text(advanced, encoding="utf-8")
     if ci_red:
         env.checks([run("tests", "failure"), run("forge-pr-check")])
@@ -148,4 +141,5 @@ def test_1_broad_related_tests_wait_for_ci(env, tmp_path, monkeypatch,
     assert merged.returncode == 0, merged.stdout + merged.stderr
     assert len(attempts) == 1
     published = attempts[0][attempts[0].index("--match-head-commit") + 1]
-    assert (published != original) == broad
+    assert published != original
+    env.repo.git("merge-base", "--is-ancestor", advanced, published, cwd=remote)

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tNot done: Worker's local change check still runs the full suite for native session workers\ta-worker-s-local-change-check-takes-the",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 352,
+      "text": "Not done: Worker's local change check still runs the full suite for native session workers",
+      "from": "blocking",
+      "item": "a-worker-s-local-change-check-takes-the",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/fasttest.py\tLocal worker forge test --change drops Vitest/Jest --changed selection and runs the full suite",
+      "kind": "edge",
+      "path": "src/forge/fasttest.py",
+      "line": 373,
+      "text": "Local worker forge test --change drops Vitest/Jest --changed selection and runs the full suite",
+      "from": "review",
+      "item": "a-worker-s-local-change-check-takes-the",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

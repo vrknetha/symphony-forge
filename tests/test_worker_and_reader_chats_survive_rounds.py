@@ -107,7 +107,8 @@ def _previous_release(repo, tmp_path):
     shutil.copytree(ROOT / "tests/fixtures/forge-v1.2.2", old)
     (old / "src/forge/cli-py.txt").rename(old / "src/forge/cli.py")
     # The text fixture omits transport and prompts; the old command owners are unchanged.
-    for rel in ("codex_turn.py", "templates/cold-read.md", "templates/brief.md"):
+    shutil.copy2(ROOT / "src/forge/adapters/codex_turn.py", old / "src/forge/codex_turn.py")
+    for rel in ("templates/cold-read.md", "templates/brief.md"):
         shutil.copy2(ROOT / "src/forge" / rel, old / "src/forge" / rel)
     # The copied transport uses the test harness's SDK; retain the historical
     # command and chat owners while updating their transport dependency together.
@@ -153,9 +154,9 @@ def _sync_elsewhere(repo, tmp_path, expect_success=True):
     for adopted, kind, change in [
         (False, kind, change) for kind in ("task", "fix")
         for change in ("model-and-effort", "record-missing", "machine-restart", "fresh-worktree")
-    ] + [(True, "fix", "record-missing")]
+    ]
     + [("previous-release-round", "fix", change) for change in ("record-missing", "machine-restart")]
-    for app in ("codex", "claude") if adopted is not True or app == "codex"
+    for app in ("codex", "claude")
 ])
 def test_1_worker_keeps_its_chat_across_rounds(repo, monkeypatch, sdk_data, tmp_path,
                                              adopted, app, kind, change):
@@ -216,9 +217,9 @@ def test_1_worker_keeps_its_chat_across_rounds(repo, monkeypatch, sdk_data, tmp_
     for adopted, change in [
         (False, change)
         for change in ("model-and-effort", "record-missing", "seen-blobs-missing", "machine-restart", "fresh-worktree")
-    ] + [(True, "record-missing")]
+    ]
     + [("previous-release-round", change) for change in ("record-missing", "machine-restart")]
-    for app in ("codex", "claude") if adopted is not True or app == "codex"
+    for app in ("codex", "claude")
 ])
 def test_2_plan_reader_keeps_its_chat_across_rounds(repo, monkeypatch, tmp_path, sdk_data,
                                                 adopted, app, change):
@@ -298,7 +299,7 @@ def test_2_plan_reader_keeps_its_chat_across_rounds(repo, monkeypatch, tmp_path,
 @pytest.mark.parametrize("adopted,app,reason,kind", [
     (False, app, reason, kind) for app in ("codex", "claude")
     for reason in ("tool-gone", "tool-switch") for kind in ("task", "fix")
-] + [(True, "codex", "tool-gone", "task")])
+])
 def test_3_only_a_missing_chat_or_changed_tool_starts_fresh(repo, monkeypatch, sdk_data,
                                                          app, reason, kind, adopted):
     folder, item, log, record = _worker(repo, monkeypatch, sdk_data, app, kind, adopted)
@@ -342,7 +343,7 @@ def test_3_only_a_missing_chat_or_changed_tool_starts_fresh(repo, monkeypatch, s
         assert f"its last round ran on {app.capitalize()}" in explanations[0]
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_4_a_transient_codex_resume_error_keeps_the_chat(repo, monkeypatch, sdk_data, adopted):
     folder, item, log, _ = _worker(repo, monkeypatch, sdk_data, "codex", "task", adopted)
     _work(repo, item)
@@ -362,22 +363,12 @@ def test_4_a_transient_codex_resume_error_keeps_the_chat(repo, monkeypatch, sdk_
     assert _chat(log, "codex") == first
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-init", "adopted-v1.2.2-sync"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-init"])
 def test_5_coordinator_guide_explains_chat_continuity(repo, gh, tmp_path, adopted):
-    if adopted:
-        _adopted(repo)
-        repo.git("switch", "-qc", "fix/upgrade-guide")
-        version = repo.forge("--version").stdout.split()[-1]
-        config = repo.path / "forge.toml"
-        config.write_text(config.read_text("utf-8").replace('version = "v1.2.2"',
-                          f'version = "{version}"'), encoding="utf-8")
-        result = repo.forge("sync")
-        folder = repo.path
-    else:
-        folder, result = _fresh_client(repo, gh, tmp_path)
+    folder, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
     for host in (".codex", ".claude"):
-        guide = (folder / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (folder / host / "skills/forge/run-reference.md").read_text("utf-8")
         for sentence in (
                 "Each task and fix keeps the same worker chat for each tool until merge.",
                 "Later rounds resume it after model or effort changes, restarts, missing local records or a fresh worktree.",
@@ -413,9 +404,8 @@ def _accepted_read(text):
 
 
 @pytest.mark.parametrize("app,adopted", [
-    pytest.param(app, adopted, id=f"{app}-{'adopted-v1.2.2' if adopted else 'new'}")
-    for app in ("codex", "claude") for adopted in (False, True)
-    if not adopted or app == "codex"
+    pytest.param(app, False, id=f"{app}-new")
+    for app in ("codex", "claude")
 ])
 def test_6_reader_starts_fresh_only_when_chat_or_tool_is_gone(repo, monkeypatch, tmp_path,
                                                           sdk_data, adopted, app):
@@ -445,9 +435,8 @@ def test_6_reader_starts_fresh_only_when_chat_or_tool_is_gone(repo, monkeypatch,
 
 
 @pytest.mark.parametrize("app,adopted", [
-    pytest.param(app, adopted, id=f"{app}-{'adopted-v1.2.2' if adopted else 'new'}")
-    for app in ("codex", "claude") for adopted in (False, True)
-    if not adopted or app == "codex"
+    pytest.param(app, False, id=f"{app}-new")
+    for app in ("codex", "claude")
 ])
 def test_7_first_failed_reader_keeps_chat_when_local_record_is_missing(repo, monkeypatch,
                                                                     tmp_path, sdk_data, adopted, app):
@@ -469,9 +458,8 @@ def test_7_first_failed_reader_keeps_chat_when_local_record_is_missing(repo, mon
 
 
 @pytest.mark.parametrize("kind,app,adopted", [
-    pytest.param(kind, app, adopted, id=f"{kind}-{app}-{'adopted-v1.2.2' if adopted else 'new'}")
-    for kind in ("task", "fix") for app in ("codex", "claude") for adopted in (False, True)
-    if not adopted or (kind == "fix" and app == "codex")
+    pytest.param(kind, app, False, id=f"{kind}-{app}-new")
+    for kind in ("task", "fix") for app in ("codex", "claude")
 ])
 def test_8_worker_keeps_chat_with_routing_record_missing(repo, monkeypatch, sdk_data,
                                                        adopted, app, kind):
@@ -493,9 +481,8 @@ def test_8_worker_keeps_chat_with_routing_record_missing(repo, monkeypatch, sdk_
 
 
 @pytest.mark.parametrize("app,adopted", [
-    pytest.param(app, adopted, id=f"{app}-{'adopted-v1.2.2' if adopted else 'new'}")
-    for app in ("codex", "claude") for adopted in (False, True)
-    if not adopted or app == "codex"
+    pytest.param(app, False, id=f"{app}-new")
+    for app in ("codex", "claude")
 ])
 def test_9_reader_keeps_chat_with_routing_record_missing(repo, monkeypatch, tmp_path,
                                                        sdk_data, adopted, app):
@@ -519,9 +506,8 @@ def test_9_reader_keeps_chat_with_routing_record_missing(repo, monkeypatch, tmp_
 
 
 @pytest.mark.parametrize("app,adopted", [
-    pytest.param(app, adopted, id=f"{app}-{'adopted-v1.2.2' if adopted else 'new'}")
-    for app in ("codex", "claude") for adopted in (False, True)
-    if not adopted or app == "codex"
+    pytest.param(app, False, id=f"{app}-new")
+    for app in ("codex", "claude")
 ])
 def test_10_failed_replacement_reader_keeps_its_chat(repo, monkeypatch, tmp_path,
                                                    sdk_data, adopted, app):
@@ -555,7 +541,7 @@ def test_10_failed_replacement_reader_keeps_its_chat(repo, monkeypatch, tmp_path
 
 @pytest.mark.parametrize("adopted,case", [
     (False, case) for case in ("new", "resumed-unpersisted", "replacement", "editing-worker")
-] + [(True, "new")])
+])
 def test_11_split_design_falls_back_after_clean_failure_without_hiding_worker_edits(
         repo, monkeypatch, sdk_data, adopted, case):
     folder, item, claude, _ = _worker(repo, monkeypatch, sdk_data, "claude", "task", adopted)
@@ -590,7 +576,7 @@ def test_11_split_design_falls_back_after_clean_failure_without_hiding_worker_ed
         assert done.returncode == 0, done.stdout + done.stderr
         assert "fell back to Codex" in done.stdout and "exit code 3" in done.stdout
         assert len(codex) == 1
-        assert "## Tests first" in codex[0]["input"][0]["text"]
+        assert "## Test instructions" in codex[0]["input"][0]["text"]
         assert (calls(claude)[-1]["options"]["model"], calls(claude)[-1]["options"]["effort"]) == ("opus", "medium")
 
 
@@ -882,9 +868,8 @@ def test_19_upgrade_preserves_previous_release_worker_on_forge_branch(
 
 
 @pytest.mark.parametrize("app,adopted", [
-    pytest.param(app, adopted, id=f"{app}-{'adopted-v1.2.2' if adopted else 'new'}")
-    for app in ("codex", "claude") for adopted in (False, True)
-    if not adopted or app == "codex"
+    pytest.param(app, False, id=f"{app}-new")
+    for app in ("codex", "claude")
 ])
 def test_20_returning_reader_tool_starts_fresh_then_resumes_its_replacement(
         repo, monkeypatch, tmp_path, sdk_data, adopted, app):

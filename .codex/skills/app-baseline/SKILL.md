@@ -15,7 +15,8 @@ impeccable and emil-design-eng skills. This page lists what must be there and po
 1. Use shadcn's Sidebar with `collapsible="icon"`, grouped sections and an active item.
    Folded icons have tooltips and an `aria-label`. Cmd or Ctrl B folds it, and the app
    remembers its state. At phone width the sidebar becomes a sheet.
-2. The top bar holds search (Cmd or Ctrl K), the user menu and breadcrumbs from depth 3.
+2. The top bar holds the user menu and breadcrumbs from depth 3. Include search (Cmd or Ctrl K)
+   by default when the app has records to find.
    It never repeats the title. Show one h1 per page, in the page header.
 3. Use the 4-pixel Tailwind spacing scale only, no arbitrary spacing values, and one
    page padding. Use a 24 pixel section gap and a 16 pixel card gap and field gap.
@@ -55,7 +56,6 @@ The system's brand guide is then the look that every screen design starts from, 
 `docs/design/tokens.json` is the approved copy. With no Claude design tools, write the choices in
 the app's theme file and use impeccable's `document` step to record them in DESIGN.md before the
 first canvas.
-Ask: "Would a different client of this type get the same pick?" If yes, change one choice.
 Avoid three common machine looks: cream with a serif font and terracotta; near-black
 with a neon accent; thin editorial lines everywhere.
 Client brand files win, but must pass contrast.
@@ -70,7 +70,6 @@ Client brand files win, but must pass contrast.
 - Buttons and links are at least 24 pixels, or 44 pixels on touch screens.
 - Keep empty, loading and error states, one spacing scale and tabular numbers.
 - Use one icon library, Lucide, and no emoji icons or decoration.
-- App screens and prototypes use impeccable's Operate mode, with restrained effects.
 
 ## Screens for the API
 
@@ -123,7 +122,8 @@ reset password, accept invite, members and settings.
 
 - shadcn's Sidebar block: collapsible, grouped sections, icon plus label, a clear active item, and
   a sheet on mobile. People always know where they are and can get anywhere.
-- Top bar with breadcrumbs from depth 3, search and the user menu, never the page title.
+- Top bar with breadcrumbs from depth 3 and the user menu, never the page title. Include search
+  by default when the app has records to find.
 - ⌘K / Ctrl+K command palette (shadcn Command) for search and navigation. Power users skip the
   menu.
 - User menu with profile and sign out, and a theme switch (light, dark, system). Every app is
@@ -139,10 +139,11 @@ reset password, accept invite, members and settings.
 
 ## 4. Lists
 
-- shadcn's data table (TanStack Table) with sorting, filters, pagination, column visibility, row
-  actions and bulk select. Records are worked in lists.
-- Page, sort, filters, search and the open tab of a detail page live in the URL. A shared link or a
-  refresh shows the same view.
+- Use `RecordList` where the app has it. Show 4 to 7 columns that serve the list's job. Opening a
+  row shows every field in a side panel and keeps the list on screen. Add sorting, filters,
+  pagination, column choice, row actions or bulk select only when the job needs them.
+- Page, sort, filters, search and the open tab of a detail page live in the URL.
+  The open record lives in the URL too. A shared link or a refresh shows the same view.
 
 ## 5. Forms
 
@@ -185,18 +186,10 @@ reset password, accept invite, members and settings.
 ## 9. Design ownership
 
 impeccable owns visual design and the checking pass: shape before building, then audit and polish
-before a demo. emil-design-eng owns interaction feel; invoke it with a specific task. Where they
-disagree, the frontend conventions settle it:
+before a demo. emil-design-eng owns interaction feel; invoke it with a specific task.
 
-- Stagger only when a list appears as a list.
-- App motion stays under 300 ms.
-- Content is visible by default; enter with `@starting-style` or transitions.
-- One ease-out token: `cubic-bezier(0.23, 1, 0.32, 1)`.
-- CSS and the Web Animations API first; Motion only for springs or drag.
-- impeccable's bounded checking: one batched inspection, at most one more round.
-- App screens and prototypes use impeccable's Operate mode: Emil's restraint wins over bold effects.
-- Popovers scale from their trigger via Radix's transform-origin variable.
-- No animation on keyboard-driven or very frequent actions.
+The standards page's Frontend section settles motion and design conflicts; builders and
+reviewers both get it.
 
 ## 10. Prototype demos
 
@@ -205,11 +198,11 @@ disagree, the frontend conventions settle it:
 
 ## 11. Dashboard and charts
 
+Add a dashboard only when the job is to watch numbers. When the app has a dashboard or a chart,
+follow the applicable rules below.
+
 - Charts use shadcn's Chart components (built on Recharts, themed from the same tokens); no other
   chart library. Charts match the app and follow light and dark.
-- Home after sign-in is a dashboard from shadcn's dashboard block: 3-4 KPI cards, each with its
-  trend against the previous period; one main chart over time; a recent-activity table. People
-  see how things stand before they go looking.
 - The KPIs are the numbers from the customer's problem card (hours spent, orders delayed), so the
   dashboard shows the saving; in a prototype they come from the demo data. The customer watches
   the problem they paid to fix shrink.
@@ -245,7 +238,7 @@ Always:
 - Shadows only on things that float.
 - Motion under 300 ms. (checked)
 - No bounce.
-- Check the screen at 390 px width.
+- Check the screen at 375 px width.
 - Check the screen in dark mode.
 - Check the screen with the keyboard.
 
@@ -262,8 +255,7 @@ Run this before calling any UI change finished:
 - [ ] Keyboard-only walk-through works with visible focus; every control has a label.
 - [ ] Dates, numbers and money use the user's locale and time zone.
 - [ ] Records show who created or changed them and when.
-- [ ] Home is the dashboard: problem-card KPIs with trends, one chart over time, recent activity,
-      all from real queries, with the date range in the URL.
-- [ ] Charts are shadcn Chart only, with axis labels, more than colour, and a table view.
+- [ ] Charts, where the change adds them, use shadcn Chart only, with axis labels, more than
+      colour, and a table view.
 - [ ] Light and dark themes and the mobile width both look right.
-- [ ] impeccable's audit and polish pass ran, with emil-design-eng's checklist inside it.
+- [ ] impeccable's audit and polish pass ran, with emil-design-eng's review table.

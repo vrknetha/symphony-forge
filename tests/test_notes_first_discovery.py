@@ -1,15 +1,8 @@
-"""New and earlier-adopted clients receive the notes-first guide through Forge."""
+"""New clients receive the notes-first guide through Forge."""
 from __future__ import annotations
-
-import json
-import re
-import shutil
-from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
-from test_app_constitution import _fixture_git
 from test_setup import _fresh_client
 
 STORY = "FORGE-MODULAR-1"
@@ -17,30 +10,12 @@ STORY = "FORGE-MODULAR-1"
 
 @pytest.fixture
 def client(repo, gh, tmp_path, adoption):
-    if adoption == "new init":
-        top, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        return top
-
-    shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                    dirs_exist_ok=True)
-    version = repo.forge("--version").stdout.split()[-1]
-    config = repo.path / "forge.toml"
-    config.write_text(config.read_text("utf-8").replace('"v1.2.2"', json.dumps(version)),
-                      encoding="utf-8")
-    repo.git("add", "-A")
-    _fixture_git(repo, tmp_path, "commit", "-q", "-m", "Adopt the earlier client")
-    _fixture_git(repo, tmp_path, "push", "-q", "origin", "main")
-    started = repo.forge("fix", "start", "Sync the discovery guide", "--done",
-                         "The guide is current", "--kind", "mechanical")
-    assert started.returncode == 0, started.stdout + started.stderr
-    top = Path(re.search(r" in (.+)\n", started.stdout)[1])
-    synced = repo.forge("sync", cwd=top)
-    assert synced.returncode == 0, synced.stdout + synced.stderr
+    top, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     return top
 
 
-@pytest.mark.parametrize("adoption", ["new init", "previous release upgrade and sync"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_4_a_new_app_starts_from_the_client_notes(client, adoption):
     # The everyday interview keeps its limit; a new app starts with notes instead.
     sentences = (
@@ -56,14 +31,14 @@ def test_4_a_new_app_starts_from_the_client_notes(client, adoption):
         "build the prototype without waiting for the answer.",
     )
     for host in (".claude", ".codex"):
-        guide = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (client / host / "skills/forge/fde.md").read_text("utf-8")
         discovery = " ".join(guide.split("\n## Discovery\n")[1].split("\n## ")[0].split())
         for sentence in sentences:
             assert sentence in discovery
         assert "with the story limit" not in discovery
 
 
-@pytest.mark.parametrize("adoption", ["new init", "previous release upgrade and sync"])
+@pytest.mark.parametrize("adoption", ["new init"])
 def test_5_the_constitution_starts_with_the_defaults_and_fixed_rules(client, adoption):
     # Defaults and the constitution are ready for the one plan approval before the prototype.
     sentences = (
@@ -91,8 +66,8 @@ def test_5_the_constitution_starts_with_the_defaults_and_fixed_rules(client, ado
     )
     for host in (".claude", ".codex"):
         skills = client / host / "skills/forge"
-        guide = (skills / "SKILL.md").read_text("utf-8")
-        constitution = guide.split("\n## App constitution\n")[1].split("\n## Upgrade Forge\n")[0]
+        guide = (skills / "plan-reference.md").read_text("utf-8")
+        constitution = guide.split("\n## App constitution\n", 1)[1]
         joined = " ".join(constitution.split())
         for sentence in sentences:
             assert sentence in joined

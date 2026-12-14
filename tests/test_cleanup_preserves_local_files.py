@@ -32,8 +32,9 @@ pytestmark = pytest.mark.platform
         "drop-ignored-lockfile", "merge-generated-hooks", "merge-hooks-with-report"])
 def test_1_cleanup_keeps_and_names_local_files(env, tmp_path, previous, command, local):
     _client(env, tmp_path, previous)
+    ignored = (env.repo.path / ".gitignore").read_text("utf-8")
     item, where = env.start_fix({"app.py": "print('hello')\n",
-                                 ".gitignore": "report.txt\nuv.lock\nnode_modules/\nforge.local.toml\n"})
+                                 ".gitignore": ignored.rstrip() + "\nreport.txt\nuv.lock\nnode_modules/\n"})
     env.open_pr("")
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr

@@ -1,4 +1,4 @@
-"""Client approval in chat is valid sign-off evidence, on new and earlier-adopted repos."""
+"""Client approval in chat is valid sign-off evidence."""
 
 import pytest
 
@@ -9,7 +9,7 @@ STORY = "a-client-sign-off-record-accepts-approve"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("history", ["new", "adopted"])
+@pytest.mark.parametrize("history", ["new"], ids=["new"])
 def test_1_client_signoff_accepts_chat(repo, gh, tmp_path, monkeypatch, history):
     repo, fix, answers, queue = _signoff(repo, gh, tmp_path, monkeypatch, history)
     created = repo.forge("decision", "new", "client-signoff", cwd=fix)
@@ -17,7 +17,7 @@ def test_1_client_signoff_accepts_chat(repo, gh, tmp_path, monkeypatch, history)
     template = (fix / "docs/decisions/0001-client-signoff.md").read_text("utf-8")
     # Audit: the generated reply instruction must permit free-form evidence. The
     # real accept below checks chat; runtime acceptance cannot check shipped wording.
-    # Keep this existing init/adoption boundary without adding a production seam.
+    # Keep this init boundary without adding a production seam.
     page = _decision(fix, answers, via="chat", on="2026-10-22")
     accepted = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
     assert accepted.returncode == 0, accepted.stderr

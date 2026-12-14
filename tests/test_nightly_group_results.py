@@ -16,21 +16,19 @@ import textwrap
 
 import pytest
 
-from test_groups_pytest import _adopted_client, _new_client, _settings, _write_related_tests
+from test_groups_pytest import _new_client, _settings, _write_related_tests
 from test_testplace_workflow import _jobs
 
 STORY = "FIX-A-REPO-WITH-TEST-GROUPS-STILL-RUNS-ITS-N"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_nightly_groups_record_one_result(
         repo, gh, tmp_path, monkeypatch, adopted):
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
-    client = (_adopted_client(repo, tmp_path, "nightly-client") if adopted else
-              _new_client(repo, gh, tmp_path, "nightly-client"))
-    if not adopted:
-        repo.git("checkout", "-qb", "fix/nightly-groups", cwd=client)
+    client = _new_client(repo, gh, tmp_path, "nightly-client")
+    repo.git("checkout", "-qb", "fix/nightly-groups", cwd=client)
     _settings(client, test="python -m pytest tests -q", groups=2)
     receipts = tmp_path / "receipts"
     receipts.mkdir()

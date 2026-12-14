@@ -31,7 +31,7 @@ def _parts() -> tuple[str, str]:
 
 def _skills(repo, gh, tmp_path) -> list[str]:
     client = _client(repo, gh, tmp_path)  # forge init syncs the skill into a new client repo
-    return [_flat((client / host / "skills/forge/SKILL.md").read_text("utf-8")) for host in HOSTS]
+    return [_flat((client / host / "skills/forge/plan-reference.md").read_text("utf-8")) for host in HOSTS]
 
 
 def _first_round_prompt(repo, monkeypatch, sdk_data, tmp_path) -> str:  # noqa: F811

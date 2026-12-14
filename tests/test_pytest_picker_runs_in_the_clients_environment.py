@@ -86,20 +86,15 @@ def test_1_pytest_picker_runs_related_tests_and_shared_inputs_in_a_plain_pytest_
         repo.git("revert", "--no-edit", "HEAD")
 
 
-@pytest.mark.parametrize("location,adopted", [
-    ("tests/local", False), ("templates/app/tests", False),
-    ("templates/app/tests", True),
-], ids=["nested-fixture", "embedded-app", "embedded-app-earlier-adoption"])
+@pytest.mark.parametrize("location", ["tests/local", "templates/app/tests"],
+                         ids=["nested-fixture", "embedded-app"])
 def test_7_a_nested_fixture_selects_its_tests_and_consumers_without_the_whole_suite(
-        repo, monkeypatch, location, adopted):
+        repo, monkeypatch, location):
     # Audit: a fixture belongs to its subtree, including an embedded app's copied tests;
     # its Forge consumer must still run. A basename-only global invalidation runs unrelated
     # tests, while ignoring nested fixtures loses their descendants. The root fixture case
     # belongs to test_1 above. This uses the real picker and pytest with no production seam.
     version = repo.forge("--version").stdout.split()[-1]
-    if adopted:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
     python, dependencies = _pytest_environment(repo)
     monkeypatch.setenv("PYTHONPATH", str(dependencies))
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
@@ -142,17 +137,29 @@ def test_4_forges_own_fast_command_works_with_an_older_release_on_path(repo, tmp
     repo.git("checkout", "-q", "--detach", "HEAD", cwd=source)
     (source / "tests").mkdir(exist_ok=True)
     (source / witness).write_text(
-        "from pathlib import Path\n\n"
+        "from pathlib import Path\nimport pytest\n\n"
         "def test_always():\n"
+        "    Path('.git/always-witness').touch()\n\n"
+        "@pytest.mark.forge_companion\n"
+        "def test_proof():\n"
         "    Path('.git/picker-witness').touch()\n\n"
         "def test_unselected():\n"
-        "    raise AssertionError('A no-change run must select only the always-run test')\n",
+        "    Path('.git/core-witness').touch()\n",
         encoding="utf-8",
     )
+    repo.git("add", witness, cwd=source)
+    repo.git("commit", "-qm", "Set up an isolated picker witness", cwd=source)
+    base = repo.git("rev-parse", "HEAD", cwd=source)
+    repo.git("switch", "-qc", "fix/picker-proof", cwd=source)
+    record = ".factory/fixes/picker-proof.json"
+    (source / record).parent.mkdir(parents=True, exist_ok=True)
+    (source / record).write_text('{"branch":"fix/picker-proof"}', "utf-8")
+    # Forge ignores proof on record-only commits. Change the basic selection in this fix.
     always = ".forge/always-tests.txt"
     (source / always).write_text(f"{witness}::test_always\n", encoding="utf-8")
-    repo.git("add", always, witness, cwd=source)
-    repo.git("commit", "-qm", "Set up an isolated picker witness", cwd=source)
+    repo.git("add", record, always, cwd=source)
+    repo.git("commit", "-qm", f"Check proof\n\nProof list:\n- Done when: {witness}::test_proof (reuse)",
+             cwd=source)
     old = tmp_path / "release"
     shutil.copytree(ROOT / "tests/fixtures/forge-v1.2.2/src/forge", old / "forge")
     (old / "forge/cli-py.txt").rename(old / "forge/cli.py")
@@ -171,12 +178,24 @@ def test_4_forges_own_fast_command_works_with_an_older_release_on_path(repo, tmp
     monkeypatch.setenv("PYTHONPATH", str(cold) + os.pathsep + os.environ.get("PYTHONPATH", ""))
     _install(cold, "forge", FORGE_SHIM.format(python=sys.executable, src=str(old)))
     monkeypatch.setenv("PATH", str(cold) + os.pathsep + os.environ["PATH"])
-    command = tomllib.loads((source / "forge.toml").read_text("utf-8"))["fast_test"]
-    command = command.replace("{base}", repo.git("rev-parse", "HEAD", cwd=source))
+    settings = tomllib.loads((source / "forge.toml").read_text("utf-8"))
+    # The nightly command excludes companions. A picked node must run even with that filter.
+    monkeypatch.setenv("PYTEST_XDIST_AUTO_NUM_WORKERS", "1")
+    full = subprocess.run(settings["test"], shell=True, cwd=source, capture_output=True,
+                          text=True, timeout=90)
+    assert full.returncode == 0, full.stdout + full.stderr
+    assert (source / ".git/always-witness").is_file()
+    assert (source / ".git/core-witness").is_file()
+    assert not (source / ".git/picker-witness").exists()
+    (source / ".git/core-witness").unlink()
+    (source / ".git/always-witness").unlink()
+    command = settings["fast_test"].replace("{base}", base)
     result = subprocess.run(command, shell=True, cwd=source, capture_output=True,
                             text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
     assert (source / ".git/picker-witness").is_file(), result.stdout
+    assert (source / ".git/always-witness").is_file(), result.stdout
+    assert not (source / ".git/core-witness").exists()
 
 
 def _client_tests(client, python):
@@ -211,8 +230,9 @@ def test_5_new_pytest_client_runs_the_proposed_picker_through_close(env, tmp_pat
     initialized = repo.forge("init", "--actions", "yes", cwd=client)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     env.checks(GREEN)
-    skill = (client / ".codex/skills/forge/SKILL.md").read_text("utf-8")
-    assert "forge test --pytest {base}" in skill and "Propose a `fast_test`" in skill
+    skill = (client / ".codex/skills/forge/close-reference.md").read_text("utf-8")
+    recipes = (client / ".codex/skills/forge/settings-reference.md").read_text("utf-8")
+    assert "forge test --pytest {base}" in skill and "Propose a `fast_test`" in recipes
     config = client / "forge.toml"
     assert "fast_test" not in tomllib.loads(config.read_text("utf-8"))
     settings = config.read_text("utf-8")

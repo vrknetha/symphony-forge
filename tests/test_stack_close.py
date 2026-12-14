@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from test_close import CLEAN, blocked, env, finding  # noqa: F401
+from test_close import CLEAN, blocked, body, env as env, finding, pr_section
 from conftest import _install
 from test_last_task_records_story_outcome import github_merge
 from test_stack_start import configured, start
@@ -67,7 +67,7 @@ def _retarget_manual_child(env):
                    stdout=json.dumps([pr]))
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 @pytest.mark.parametrize("main_advanced", [False, True], ids=["same-main", "worker-merged-main"])
 def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previous, main_advanced):
     repo = configured(env, previous)
@@ -98,6 +98,10 @@ def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previ
     ]
     create = env.gh_calls("pr", "create")[-1]
     assert create[create.index("--base") + 1] == "task/STACK-A"
+    changes = pr_section(body(create), "What changed")
+    assert "use.py" in changes and "Build the stacked part" in changes
+    for inherited in ("app.py", "README.md", "Build the base part", "Update the default branch"):
+        assert inherited not in changes
     assert len(env.review_calls()) == review_count + 1
     review_args = env.review_calls()[-1]["args"]
     review_base = review_args[review_args.index("--base") + 1]
@@ -133,7 +137,7 @@ def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previ
     assert "STACK/B is built and waits for STACK/A to merge." in next_step.stdout
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 @pytest.mark.parametrize("scenario", ["forge-merge", "manual-merge", "own-conflict"])
 def test_4_parts_follow_their_merged_base(env, previous, scenario, monkeypatch):
     if scenario == "forge-merge":
@@ -274,8 +278,9 @@ def _manual_merge_replay_stops_on_a_clash_in_the_stacked_part(env, previous):
     log = install_claude(repo)
     worked = repo.forge("work", "STACK/B")
     assert worked.returncode == 0, worked.stdout + worked.stderr
+    incoming = repo.git("rev-parse", "origin/main")
     assert calls(log)[-1]["brief"].startswith(
-        "First, finish the merge of origin/main: run git merge origin/main, resolve conflicts, "
+        f"First, finish the merge of origin/main: run git merge {incoming}, resolve conflicts, "
         "and commit it before other work.")
     where = repo.path.parent / f"{repo.path.name}-STACK-B"
     merged = subprocess.run(["git", "merge", "--no-edit", "origin/main"], cwd=where,

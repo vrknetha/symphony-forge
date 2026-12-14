@@ -22,9 +22,9 @@ def test_1_owner_choice_exits_with_findings_and_checks_then_resumes(env, tmp_pat
         _install(env.repo.bin, "gh", GH.format(python=sys.executable, remote=remote, url=URL)
                  + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
     for host in (".codex", ".claude"):
-        guide = " ".join((where / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((where / host / "skills/forge/run-reference.md").read_text("utf-8").split())
         assert "exits with status 3 (needs a choice)" in guide
-        assert "Then run `forge land <item>` again." in guide
+        assert "If you run Forge by hand, use the next command that close prints." in guide
     for number in (1, 2):
         env.commit(where, "app.py", f"print({number})\n")
         # A P0 still open after round two asks for the owner's choice.
@@ -48,6 +48,7 @@ def test_1_owner_choice_exits_with_findings_and_checks_then_resumes(env, tmp_pat
                    stdout='{"url": "https://github.com/acme/shop/pull/7"}')
     resolved = env.close(item, "--resolve", "accept", "--reason", "The owner accepts the greeting limit")
     assert resolved.returncode == 0, resolved.stdout + resolved.stderr
+    assert f"Next: forge land {item}" in resolved.stdout
     resumed = env.repo.forge("land", item)
     assert resumed.returncode == 0, resumed.stdout + resumed.stderr
     assert len(env.review_calls()) == 2

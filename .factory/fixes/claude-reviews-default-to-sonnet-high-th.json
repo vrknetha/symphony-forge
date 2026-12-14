@@ -1,0 +1,63 @@
+{
+  "base": "689b924b1fa6e4e29d03f7648130bcba5af42e3c",
+  "branch": "fix/claude-reviews-default-to-sonnet-high-th",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23cef-b1c9-7a03-95c1-7c9244b2f290",
+    "head": null,
+    "start": "061826701936f9ccc67482c4ab3f772509a957b6"
+  },
+  "done_when": "A new repo's forge init writes claude-opus-5-5 at high for Claude reviews, and a Claude review in a repo with no Claude review entry runs on claude-opus-5-5 at high.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "489542924130ee2f133daf8e1d6eea11b68ed9dcf8372dda8c2e327b49160709",
+    "changed": "080ce65b39d0827258d12d792465e181a541bd86ddec394e57dc932c35bb7075",
+    "commit": "ba854d083cc98cfcaf6c1c51d305c38e24aa3afd",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1254911e-1d88-4b87-82c1-a26585a1bd4a",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-03T17:24:01.931563+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T17:24:28.917238+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T17:29:20.618550+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-03T17:33:36.483556+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T17:34:58.146571+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "8f08af1e-8467-409f-a17d-c58dfabd3d8b",
+    "head": "c17f5abc056ea8d13ed04d7fe9490a8ed9ba4d17",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Claude reviews default to Sonnet high. The owner wants Claude reviews on claude-opus-5-5 at high effort for every repo: forge init writes Opus high for [models.review.claude], a Claude review with no review entry uses Opus high instead of the Claude CLI's own default model, this repo's forge.toml pins Opus high, and the shared guide and worker brief say so. Existing clients keep any review entry they already wrote.",
+  "worker": "codex"
+}

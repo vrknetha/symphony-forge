@@ -58,9 +58,9 @@ def pane_draws(env, tmp_path, lanes, *, titles, absent, open_run, last, path="")
     assert "1 pass" in done.stdout + done.stderr, done.stdout + done.stderr
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "earlier adopted"])
-def test_1_a_decision_read_by_its_short_name_shows_its_heading_even_beside_a_fix_of_that_name(env, tmp_path, previous):
-    client(env, previous)
+@pytest.mark.parametrize("_repo_age", [False], ids=["new"])
+def test_1_a_decision_read_by_its_short_name_shows_its_heading_even_beside_a_fix_of_that_name(env, tmp_path, _repo_age):
+    client(env)
     repo = env.repo
     hold_agents(env)
     # A fix and a decision share the short name, and the decision is read from the fix's own checkout.
@@ -80,11 +80,11 @@ def test_1_a_decision_read_by_its_short_name_shows_its_heading_even_beside_a_fix
         finish(repo, [reader])
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "earlier adopted"])
+@pytest.mark.parametrize("_repo_age", [False], ids=["new"])
 @pytest.mark.parametrize("selected", ["tests selected", "only a check"])
 @pytest.mark.parametrize("lines", [18000, 70000], ids=["1.5 MiB", "5.9 MiB"])
-def test_2_a_plain_test_run_has_an_output_file_the_pane_opens_even_when_it_is_over_1_mib(env, tmp_path, previous, selected, lines):
-    client(env, previous)
+def test_2_a_plain_test_run_has_an_output_file_the_pane_opens_even_when_it_is_over_1_mib(env, tmp_path, selected, lines, _repo_age):
+    client(env)
     repo = env.repo
     # The default branch is no item. The held command prints over 1 MiB, waits, then prints its last line.
     gate = hold_tests(env, repo.path, "go-plain-test")

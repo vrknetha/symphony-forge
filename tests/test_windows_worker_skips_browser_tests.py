@@ -16,7 +16,6 @@ import pytest
 
 from conftest import _install, patient
 from test_close import env, run  # noqa: F401
-from test_close_always_tests import adopt_earlier
 
 STORY = "FIX-ON-A-WINDOWS-LAPTOP-A-BUILDER-S-OWN-TEST"
 # Exercise the Windows selection path even on a different host.
@@ -117,7 +116,6 @@ CASES = {
         scripts={"test:e2e": "playwright test redirected 2>&1"},
         ran=["unit-tests one"], said=said("npm run test:e2e")),
     # fast_test is the command a builder's run uses; test would run full-suite.
-    "adopted-repo": dict(adopted=True, test="full-suite", fast_test=ALL, ran=KEPT, said=SKIPPED),
     "default-node-setting": dict(test=NODE_SETTING, ran=["npm ci", "playwright test default"], said=""),
     "only-browser-steps": dict(test="playwright test one && cypress run two", ran=[],
                                said=said("playwright test one", "cypress run two")),
@@ -132,9 +130,7 @@ CASES = {
 }
 
 
-def set_up(env, monkeypatch, *, test, fast_test="", adopted=False, scripts=None, **_):
-    if adopted:
-        adopt_earlier(env)
+def set_up(env, monkeypatch, *, test, fast_test="", scripts=None, **_):
     for name in PROGRAMS:
         _install(env.repo.bin, name, PROGRAM)
     monkeypatch.setenv("RAN_LOG", str(env.tmp / "ran.log"))
@@ -148,9 +144,6 @@ def set_up(env, monkeypatch, *, test, fast_test="", adopted=False, scripts=None,
                    "    with open(os.environ['RAN_LOG'], 'a') as log:\n        log.write('pytest unit\\n')\n")
     env.repo.git("add", "-A")
     env.repo.git("commit", "-qm", "Set up tests")
-    if adopted:  # stands in for the merged pull request that the synced hooks require
-        env.repo.git("switch", "-q", "main")
-        env.repo.git("merge", "-q", "--ff-only", "fix/adopt")
     env.repo.git("-c", f"core.hooksPath={env.tmp / 'no-hooks'}", "push", "-q", "origin", "main")
     return env.tmp / "ran.log"
 

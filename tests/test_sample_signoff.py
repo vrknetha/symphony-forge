@@ -16,18 +16,15 @@ import re
 import pytest
 
 from conftest import StubGh
-from test_proto_signoff import _adopted_client, _client, _decision, _request_build
+from test_proto_signoff import _client, _decision
 from test_open_decisions import _question
 
 STORY = "FORGE-SAMPLE-1"
 pytestmark = pytest.mark.platform
 
 
-def _sample_setup(repo, tmp_path, monkeypatch, *, adopted, sample_data=True, green_full=False):
-    make = _adopted_client if adopted else _client
-    fix, answers, queue = make(repo, tmp_path, monkeypatch)
-    if adopted:
-        _request_build(repo, fix)
+def _sample_setup(repo, tmp_path, monkeypatch, *, sample_data=True, green_full=False):
+    fix, answers, queue = _client(repo, tmp_path, monkeypatch)
     config = fix / "forge.toml"
     text = config.read_text("utf-8")
     text = re.sub(r"(?m)^stage = .*\n", "", text)
@@ -36,14 +33,14 @@ def _sample_setup(repo, tmp_path, monkeypatch, *, adopted, sample_data=True, gre
     tables = text[first_table.start():] if first_table else ""
     root = re.sub(r"(?m)^interfaces\s*=.*\n", "", root)
     root = root.rstrip() + '\nstage = "prototype"\n'
-    # Sample sign-off now needs the setting on both new and earlier-adopted clients.
+    # Sample sign-off needs the setting on new clients.
     if sample_data:
         root += "sample_data = true\n"
     root += 'interfaces = ["interfaces/**"]\n'
     config.write_text(root + tables, encoding="utf-8")
     repo.git("add", "forge.toml", cwd=fix)
     repo.git("commit", "-qm", "Mark the prototype as sample data", cwd=fix)
-    page = _sample_decision(fix, answers, adopted=adopted, sample_data=sample_data)
+    page = _sample_decision(fix, answers)
     head = repo.git("rev-parse", "origin/main", cwd=fix)
     statuses = ([{"context": "forge-full-suite", "state": "success"}]
                 if green_full else [])
@@ -52,12 +49,8 @@ def _sample_setup(repo, tmp_path, monkeypatch, *, adopted, sample_data=True, gre
     return fix, answers, queue, page
 
 
-def _sample_decision(fix, answers, *, adopted, sample_data=True, **fields):
-    page = _decision(fix, answers, **fields)
-    if adopted and sample_data:
-        page.write_text(page.read_text("utf-8").replace(
-            "status: proposed", "status: proposed\nsample_data: true"), encoding="utf-8")
-    return page
+def _sample_decision(fix, answers, **fields):
+    return _decision(fix, answers, **fields)
 
 
 def _sample_review_files(repo, fix):
@@ -79,17 +72,16 @@ def _sample_review_files(repo, fix):
     repo.git("commit", "-qm", "Add routes and unrelated sample files", cwd=fix)
 
 
-@pytest.mark.parametrize("adopted,case", [
-    (False, "clean"), (True, "clean"), (False, "repair"), (True, "repair"), (False, "lesser"),
-    (False, "gain-4"), (False, "gain-5"), (False, "harm-4"), (False, "p0"), (False, "empty-proof"),
-    (False, "empty-customer"), (False, "no-switch"),
-], ids=["new-clean", "adopted-clean", "new-repair", "adopted-repair", "lesser", "gain-4", "gain-5",
+@pytest.mark.parametrize("case", [
+    "clean", "repair", "lesser", "gain-4", "gain-5", "harm-4", "p0", "empty-proof",
+    "empty-customer", "no-switch",
+], ids=["new-clean", "new-repair", "lesser", "gain-4", "gain-5",
        "harm-4", "p0", "empty-proof", "empty-customer", "no-switch"])
 def test_1_a_sample_data_signoff_runs_only_the_gap_check(
-        repo, tmp_path, monkeypatch, adopted, case):
+        repo, tmp_path, monkeypatch, case):
     sample_data = case != "no-switch"
     fix, answers, queue, page = _sample_setup(
-        repo, tmp_path, monkeypatch, adopted=adopted, sample_data=sample_data)
+        repo, tmp_path, monkeypatch, sample_data=sample_data)
     if case == "no-switch":
         refused = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
         assert refused.returncode == 1
@@ -98,7 +90,7 @@ def test_1_a_sample_data_signoff_runs_only_the_gap_check(
         return
     if case in ("empty-proof", "empty-customer"):
         fields = {"proof": ""} if case == "empty-proof" else {"customer": ""}
-        _sample_decision(fix, answers, adopted=False, **fields)
+        _sample_decision(fix, answers, **fields)
         refused = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
         assert refused.returncode == 1
         assert ("Proof" if case == "empty-proof" else "customer") in refused.stderr
@@ -129,7 +121,7 @@ def test_1_a_sample_data_signoff_runs_only_the_gap_check(
         assert statuses and all(line.startswith("A\t") for line in statuses)
         return
     if case == "repair":
-        _sample_decision(fix, answers, adopted=adopted, via="", on="")
+        _sample_decision(fix, answers, via="", on="")
         first = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
         assert first.returncode == 0, first.stdout + first.stderr
         assert "status: proposed" in page.read_text("utf-8")
@@ -179,16 +171,13 @@ def test_1_a_sample_data_signoff_runs_only_the_gap_check(
         assert "The owner accepts this gap" in kept[0]["reason"]
 
 
-@pytest.mark.parametrize("adopted,sample_data,stale_quote", [
-    (False, True, False), (False, True, True), (True, True, False),
-    (False, False, False),
-], ids=["new-client-empty-quote", "new-client-stale-quote", "earlier-adopted",
-       "unmarked-with-green-run"])
+@pytest.mark.parametrize("sample_data,stale_quote", [
+    (True, False), (True, True), (False, False),
+], ids=["new-client-empty-quote", "new-client-stale-quote", "unmarked-with-green-run"])
 def test_4_the_brief_never_blocks_signoff_or_planning(
-        repo, tmp_path, monkeypatch, adopted, sample_data, stale_quote):
+        repo, tmp_path, monkeypatch, sample_data, stale_quote):
     fix, answers, queue, page = _sample_setup(
-        repo, tmp_path, monkeypatch, adopted=adopted, sample_data=sample_data,
-        green_full=not sample_data)
+        repo, tmp_path, monkeypatch, sample_data=sample_data, green_full=not sample_data)
     brief = fix / "docs/product/BRIEF.md"
     open_answers = answers.replace(
         "Sign-in: agreed (client, 2026-09-28)",
@@ -203,8 +192,8 @@ def test_4_the_brief_never_blocks_signoff_or_planning(
     repo.git("add", "docs/product/BRIEF.md", "docs/decisions/open-questions.md", cwd=fix)
     repo.git("commit", "-qm", "Record open client answers", cwd=fix)
     quote = answers if stale_quote else ""
-    _sample_decision(fix, open_answers, adopted=adopted, sample_data=sample_data,
-                     customer="Sam Lee", via="letter", on="", demo="", quote=quote)
+    _sample_decision(fix, open_answers, customer="Sam Lee", via="letter", on="", demo="",
+                     quote=quote)
     page.write_text(re.sub(r"(?m)^demo:.*\n", "", page.read_text("utf-8")), encoding="utf-8")
 
     accepted = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
@@ -222,16 +211,14 @@ def test_4_the_brief_never_blocks_signoff_or_planning(
     assert "Decide first" not in prompt
 
 
-@pytest.mark.parametrize("adopted,source", [
-    (False, "linked"), (False, "saved-pages"), (True, "saved-pages"),
-    (False, "screen-list"), (False, "none"),
-], ids=["linked-without-pages", "new-client-pages", "earlier-adopted-pages",
-       "brief-screen-list", "no-design-source"])
+@pytest.mark.parametrize("source", [
+    "linked", "saved-pages", "screen-list", "none",
+], ids=["linked-without-pages", "new-client-pages", "brief-screen-list", "no-design-source"])
 def test_8_the_gap_check_reads_the_design_or_says_plainly_that_it_did_not(
-        repo, tmp_path, monkeypatch, adopted, source):
-    fix, answers, queue, page = _sample_setup(repo, tmp_path, monkeypatch, adopted=adopted)
+        repo, tmp_path, monkeypatch, source):
+    fix, answers, queue, page = _sample_setup(repo, tmp_path, monkeypatch)
     brief = fix / "docs/product/BRIEF.md"
-    _sample_decision(fix, answers, adopted=adopted)
+    _sample_decision(fix, answers)
     text = brief.read_text("utf-8")
     if source == "linked":
         text += "\n## Design\n\n[Order screen](https://design.example.test/orders)\n"

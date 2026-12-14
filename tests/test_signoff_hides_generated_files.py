@@ -17,8 +17,8 @@ from test_setup import _autoreview, _fresh_client
 STORY = "signoff-hide-generated"
 
 # Test audit: retain all sign-off diff and prompt assertions. A separate stub process lost
-# the Windows engine adapter and failed before those checks. The existing new/adopted cases
-# own this contract; running the stand-in in the helper process adds no production seam.
+# the Windows engine adapter and failed before those checks. The existing new case owns this
+# contract; running the stand-in in the helper process adds no production seam.
 RECORDER = '''#!{python}
 import os, runpy, subprocess, sys
 args = sys.argv[1:]
@@ -32,40 +32,15 @@ runpy.run_path({stub}, run_name="__main__")
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adoption-upgrade"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_signoff_review_reads_generated_files_as_names_only(repo, gh, tmp_path, monkeypatch, adopted):
-    if adopted:
-        # Text output from a client adopted on v1.2.2; upgrade its pin and run the
-        # new release's sync, as forge upgrade does, retaining the client's settings.
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Client adopted on an earlier release")
-        # Model the upgrade's release pin before running the installed release.
-        # The fixture has no installed Git hooks until sync below.
-        config = repo.path / "forge.toml"
-        version = repo.forge("--version").stdout.split()[-1]
-        config.write_text(config.read_text("utf-8").replace('"v1.2.2"', json.dumps(version)),
-                          encoding="utf-8")
-        repo.git("add", "forge.toml")
-        repo.git("commit", "-qm", "Select the upgraded Forge release")
-        repo.git("push", "-q", "origin", "main")
-        started = repo.forge("fix", "start", "Upgrade Forge", "--done", "Sign-off works after upgrade",
-                             "--kind", "mechanical")
-        assert started.returncode == 0, started.stdout + started.stderr
-        fix = Path(started.stdout.split(" in ")[1].splitlines()[0])
-        synced = repo.forge("sync", cwd=fix)
-        assert synced.returncode == 0, synced.stdout + synced.stderr
-        repo.git("add", "-A", cwd=fix)
-        repo.git("commit", "-qm", "Upgrade Forge", cwd=fix)
-    else:
-        client, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = client
-        started = repo.forge("fix", "start", "Record client approval", "--done", "Sign-off recorded",
-                             "--kind", "backend")
-        assert started.returncode == 0, started.stdout + started.stderr
-        fix = Path(started.stdout.split(" in ")[1].splitlines()[0])
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = client
+    started = repo.forge("fix", "start", "Record client approval", "--done", "Sign-off recorded",
+                         "--kind", "backend")
+    assert started.returncode == 0, started.stdout + started.stderr
+    fix = Path(started.stdout.split(" in ")[1].splitlines()[0])
     sources = {"Demo workflow": "salesperson", "Users and roles": "developer"}
     answers = "## Answers\n" + "".join(
         f"- {topic}: {'Sam Lee, director' if topic == 'Sign-off person' else 'agreed'} "

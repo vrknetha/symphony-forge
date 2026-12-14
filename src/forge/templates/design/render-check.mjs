@@ -2,6 +2,8 @@
 // It opens the screen in its loaded state, in light and dark, at 1440 pixels (and at 375 when `phone` is
 // true), and reports sideways overflow, cut text and low contrast. Any problem fails the test.
 import { createRequire } from 'node:module';
+import { mkdir } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const RULES = ['overflow', 'cut-text', 'low-contrast'];
@@ -56,15 +58,16 @@ function contrastTool() {
   Error.prepareStackTrace = keep;
   const [here] = files; // the first frame is this file; Playwright may load it as CommonJS, so it has no import.meta
   const caller = files.find((file) => file !== here);
+  const screenshots = join(dirname(here), '..', 'screens');
   let why = '';
   for (const from of [caller, here].filter(Boolean)) {
-    try { return { AxeBuilder: createRequire(from)('@axe-core/playwright').AxeBuilder }; } catch (error) { why ||= error.message.split('\n')[0]; }
+    try { return { screenshots, AxeBuilder: createRequire(from)('@axe-core/playwright').AxeBuilder }; } catch (error) { why ||= error.message.split('\n')[0]; }
   }
-  return { why };
+  return { screenshots, why };
 }
 
 export async function checkScreen(page, { name, path, phone = false, waive = {} }) {
-  const { AxeBuilder, why } = contrastTool();
+  const { AxeBuilder, why, screenshots } = contrastTool();
   const waived = Object.entries(waive);
   if (waived.length > 1 || waived.some(([rule]) => !RULES.includes(rule))) {
     throw new Error(`${name}: waive can set aside one kind of problem, named ${RULES.join(', ')}.`);
@@ -89,6 +92,10 @@ export async function checkScreen(page, { name, path, phone = false, waive = {} 
     for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme: theme });
       await page.evaluate(settle);
+      if (theme === 'light') {
+        await mkdir(screenshots, { recursive: true });
+        await page.screenshot({ path: join(screenshots, `${name.replace(/[/\\]/g, '-')}-${width}.png`), fullPage: true });
+      }
       const seen = await page.evaluate(measure);
       if (seen.overflow) add('overflow', width, theme, seen.overflow);
       if (seen.cutText) add('cut-text', width, theme, seen.cutText);

@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from test_proto_signoff import _adopted_client, _client, _decision, _request_build
+from test_proto_signoff import _client, _decision
 
 STORY = "client-sign-off-takes-about-an-hour-for"
 pytestmark = pytest.mark.platform
@@ -62,11 +62,9 @@ print(json.dumps({'type': 'turn.completed', 'usage': {
 '''
 
 
-@pytest.mark.parametrize("setup", [_client, _adopted_client], ids=["new", "adopted"])
+@pytest.mark.parametrize("setup", [_client], ids=["new"])
 def test_1_signoff_review_parts_overlap_without_extra_model_calls(repo, tmp_path, monkeypatch, setup):
     fix, answers, _ = setup(repo, tmp_path, monkeypatch)
-    if setup is _adopted_client:
-        _request_build(repo, fix)
     page = _decision(fix, answers)
     (tmp_path / "autoreview/scripts/autoreview").write_text(HELPER, encoding="utf-8")
     (tmp_path / "codex-stub").write_text(f"#!{sys.executable}\n" + PROVIDER, encoding="utf-8")

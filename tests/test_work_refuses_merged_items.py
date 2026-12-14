@@ -15,9 +15,8 @@ STORY = "FIX-WORK-MERGED-ITEM"
 @pytest.mark.parametrize("client, kind, removed", [
     (False, "fix", False), (False, "fix", True),
     (False, "task", False), (False, "task", True),
-    (True, "fix", True),
 ], indirect=["client"], ids=["new-fix", "new-cleaned-fix", "new-task", "new-cleaned-task",
-                            "adopted-cleaned-fix"])
+                            ])
 def test_1_work_refuses_merged_items_and_points_to_a_follow_up(client, gh, kind, removed):
     log = install_claude(client)
     if kind == "task":

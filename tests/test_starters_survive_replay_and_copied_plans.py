@@ -122,7 +122,8 @@ def test_12_ownership_after_rejected_stacked_start_close_replay_and_cleanup(
     reject.chmod(0o755)
     try:
         started = client.forge("fix", "start", "Repair the follow-up", "--done",
-                               "Follow-up is repaired", "--slug", "followup", cwd=parent)
+                               "Follow-up is repaired", "--slug", "followup", "--parent",
+                               "fix/parent", cwd=parent)
         assert started.returncode == 0, started.stdout + started.stderr
         assert "Could not push fix/followup to GitHub; the work stays local." in started.stderr
     finally:

@@ -1,0 +1,95 @@
+{
+  "branch": "task/FORGE-REVIEWBACKUP-1-BACKUP",
+  "chat": {
+    "approval": "d177ed958fe99d86cd1061e7560e884f1bc80ced94c198463566ad04d9ec3667",
+    "claude": null,
+    "conversation": "01a244e8-b79e-7311-9532-2ba1ae13b207",
+    "head": null,
+    "start": "0ae9c24589b8394878fb4e3a4a5c579437e89f86"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3956f132031afa4d9922457c66771c2bb982394e97b052641d5c230748d35b61",
+    "changed": "d03f745944424142dd7bc9cd0e4ed6e64e5bfae34d79671dcb2fe41e6eca1154",
+    "commit": "2c2e3af874f5460a72ee6d708569452f2f5ebca1",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c93856ca-904d-4331-bc36-d32a58d02fee",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 8,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-05T06:31:28.642197+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T06:33:49.383686+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T09:22:26.876288+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T09:38:22.112910+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T09:47:12.181722+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T10:07:02.123215+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T10:09:19.592317+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T10:30:46.329866+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T22:57:34.768887+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:16:12.278912+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:29:42.358295+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:55:49.245945+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:59:39.756049+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "c3ebb579-8d36-4f26-a7b5-fa40639aa74e",
+    "head": "c423b173e909903180425e34fa3cb31eec07fdd5",
+    "keys": {},
+    "round": 7
+  },
+  "worker": "codex"
+}

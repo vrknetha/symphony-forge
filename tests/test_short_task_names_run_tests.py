@@ -11,18 +11,17 @@ from test_fast_test_honors_pytest_inputs import run_picker
 STORY = "FIX-SHORT-TEST-NAMES"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "earlier-adopted"])
-def test_1_short_names_run_matching_tests(env, monkeypatch, adopted):
-    # Reuse the real command fixture and its receipts, with a descriptive suffix.
-    run_task(env, monkeypatch, adopted,
-             "tests/test_case_1.py::test_2", {"test_2_descriptive_name"}, "",
+# Keep the collected [new] ID for the timing inventory.
+@pytest.mark.parametrize("repo_age", ["new"])
+def test_1_short_names_run_matching_tests(env, monkeypatch, repo_age):
+    run_task(env, monkeypatch, "tests/test_case_1.py::test_2", {"test_2_descriptive_name"}, "",
              extra="def test_2_descriptive_name():\n    assert isinstance(1, int)\n"
                    "def test_20_other_rule():\n    assert False\n"
                    "def test_2other():\n    assert False\n")
 
 
 def test_2_empty_selections_fail_plainly(env, monkeypatch):
-    run_task(env, monkeypatch, False, "tests/test_case_1.py::test_missing", set(), "", empty=True)
+    run_task(env, monkeypatch, "tests/test_case_1.py::test_missing", set(), "", empty=True)
 
 
 def test_3_no_related_tests_passes_with_a_plain_message(repo, monkeypatch):

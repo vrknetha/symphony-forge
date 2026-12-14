@@ -49,7 +49,7 @@ def test_1_amend_preserves_done_when_on_append_and_previews_both_changes(client)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     assert f"Done when: {old}\n" in calls(log)[-1]["brief"]
     for host in (".codex", ".claude"):
-        guide = (folder / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (folder / host / "skills/forge/settings-reference.md").read_text("utf-8")
         assert 'forge fix amend <fix> --append "<text>" --because "<why>"' in guide
     before = client.git("rev-parse", "HEAD", cwd=folder)
     for options in ((), ("--done", "Replace", "--append", "Add")):

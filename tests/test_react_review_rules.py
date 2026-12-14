@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from test_ci_review_screens import screen_checks
 from test_close import CLEAN, GREEN, blocked, env, finding  # noqa: F401
 from test_score_notes import _client_repo as setup_client
 from test_shadcn_only import _commit_main
@@ -66,13 +67,13 @@ def _review_new_code(env, tmp_path, adopted, name, path, code, title, rule):
     env.repo.write("package.json", json.dumps({
         "devDependencies": {"babel-plugin-react-compiler": "1.0.0"}}))
     _commit_main(env.repo, tmp_path, "Enable React Compiler")
-    env.checks(GREEN)
-    item, _ = _fix(env, name, {path: code})
+    item, where = _fix(env, name, {path: code})
     assert WORKER_RULE in " ".join(_worker_brief(env, item).split())
     review_finding = {**finding("P1", title, path),
                       "body": "Gain 4, Work 1, Harm 1\nRaise: Functional\n"
                               "Case: normal use - new React code breaks the frontend rule."}
     env.reviews(blocked(review_finding))
+    screen_checks(env, where)
     closed = env.close(item)
     output = closed.stdout + closed.stderr
     assert closed.returncode == 0, output
@@ -84,7 +85,7 @@ def _review_new_code(env, tmp_path, adopted, name, path, code, title, rule):
     assert rule in " ".join(env.prompt().split())
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_2_review_flags_new_hand_memoization(env, tmp_path, adopted):
     _review_new_code(env, tmp_path, adopted, "memo", "apps/web/src/features/home.tsx",
                      "import { useMemo } from 'react';\n"
@@ -93,7 +94,7 @@ def test_2_review_flags_new_hand_memoization(env, tmp_path, adopted):
                      "  return <main>{title}</main>;\n}\n", "Memo: Home", MEMO_RULE)
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_3_review_flags_a_component_that_breaks_the_composition_rule(env, tmp_path, adopted):
     _review_new_code(env, tmp_path, adopted, "composition",
                      "apps/web/src/features/status-card.tsx",

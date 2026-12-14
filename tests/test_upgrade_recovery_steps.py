@@ -5,33 +5,17 @@ Existing upgrade refusal tests cover ordinary branches, and release notice tests
 cover announcements, not actionable Next lines. GitHub and PyPI are faked. No new
 production seam is needed, and source refactoring preserves these contracts.
 """
-import shutil
-
 import pytest
 
-from conftest import ROOT
 from test_setup import _fresh_client, _version
 
 STORY = "upgrade-from-fix-points-to-main"
 
 
-@pytest.fixture(params=["new", "previous release"])
-def client(repo, gh, tmp_path, request):
-    if request.param == "new":
-        path, made = _fresh_client(repo, gh, tmp_path)
-    else:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.git("switch", "-q", "-c", "fix/upgrade-client")
-        config = (repo.path / "forge.toml").read_text("utf-8")
-        repo.write("forge.toml", config.replace('version = "v1.2.2"',
-                                               f'version = "{_version(repo)}"'))
-        path, made = repo.path, repo.forge("sync")
+@pytest.fixture(params=["new"])
+def client(repo, gh, tmp_path):
+    path, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stdout + made.stderr
-    if request.param == "previous release":
-        repo.git("add", "-A", cwd=path)
-        repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "commit", "-q",
-                 "-m", "Upgrade the earlier adoption", cwd=path)
     repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "push", "-q",
              "origin", "HEAD:main", cwd=path)
     return path

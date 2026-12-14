@@ -14,7 +14,8 @@ def test_1_sync_writes_no_claude_md_and_agents_md_holds_the_two_claude_lines(rep
     assert not (repo.path / "CLAUDE.md").exists()
     agents = " ".join((repo.path / "AGENTS.md").read_text(encoding="utf-8").split())
     assert "In Claude Code, exit Plan Mode with that text as the plan." in agents
-    assert "Run long `forge work` runs in the background and keep watching them." in agents
+    # The runner now owns routine work. Claude keeps one wait in its coordinator chat.
+    assert "keep one background `forge next --wait` in the coordinator chat" in agents
 
 
 def test_2_sync_deletes_a_claude_md_that_held_only_forges_block(repo):

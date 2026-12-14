@@ -13,9 +13,9 @@ from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 STORY = "review-skips-main-merges"
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "adopted-v1.2.2"])
-def test_1_review_after_default_merge_covers_only_the_changes_own_work(env, previous):
-    client(env, previous)
+@pytest.mark.parametrize("_previous", [False], ids=["new-client"])
+def test_1_review_after_default_merge_covers_only_the_changes_own_work(env, _previous):
+    client(env, False)
     helper = env.tmp / "autoreview/scripts/autoreview"
     original = helper.read_text("utf-8")
     capture = env.tmp / "review-diff.txt"

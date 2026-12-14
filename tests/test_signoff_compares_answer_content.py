@@ -4,14 +4,11 @@ Test audit:
 1. Protect the sign-off record's Answers quote against stale substantive content.
 2. A changed, removed, added, indented or blank answer could remain in the saved record.
 3. The sample-data brief test covers a generic stale quote; this strict-path command test covers
-   substantive content differences and the earlier-adopted path. Test 1 owns whitespace only.
+   substantive content differences. Test 1 owns whitespace only.
 4. The test runs Forge's decision command and uses no production seam.
 """
-import shutil
-
 import pytest
 
-from conftest import ROOT
 from test_proto_signoff import _client, _decision
 
 STORY = "FIX-SIGNOFF-WHITESPACE"
@@ -19,14 +16,6 @@ STORY = "FIX-SIGNOFF-WHITESPACE"
 
 def _signoff(repo, gh, tmp_path, monkeypatch, history):
     fix, answers, queue = _client(repo, tmp_path, monkeypatch)
-    if history == "adopted":
-        current_config = (fix / "forge.toml").read_text("utf-8")
-        current_brief = (fix / "docs/product/BRIEF.md").read_text("utf-8")
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", fix,
-                        dirs_exist_ok=True)
-        assert 'version = "v1.2.2"' in (fix / "forge.toml").read_text("utf-8")
-        (fix / "forge.toml").write_text(current_config, "utf-8")
-        (fix / "docs/product/BRIEF.md").write_text(current_brief, "utf-8")
     synced = repo.forge("sync", cwd=fix)
     assert synced.returncode == 0, synced.stderr
     repo.git("add", "-A", cwd=fix)
@@ -39,7 +28,6 @@ def _signoff(repo, gh, tmp_path, monkeypatch, history):
 @pytest.mark.parametrize("history, style", [
     ("new", "blank line"), ("new", "mixed whitespace"),
     ("new", "brief whitespace"), ("new", "no final newline"),
-    ("adopted", "mixed whitespace"),
 ])
 def test_1_signoff_ignores_trailing_whitespace_and_line_endings(
         repo, gh, tmp_path, monkeypatch, history, style):
@@ -70,7 +58,6 @@ def test_1_signoff_ignores_trailing_whitespace_and_line_endings(
 @pytest.mark.parametrize("history, change", [
     ("new", "changed"), ("new", "removed"), ("new", "added"),
     ("new", "indent"), ("new", "internal blank"),
-    ("adopted", "changed"),
 ])
 def test_2_signoff_replaces_stale_answers_with_the_brief(
         repo, gh, tmp_path, monkeypatch, history, change):

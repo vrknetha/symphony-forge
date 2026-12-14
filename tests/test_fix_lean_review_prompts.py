@@ -110,7 +110,7 @@ def test_1_review_and_cold_read_weigh_likelihood(env, adopted):
     assert "A finding inside What counts is cut or deferred." in notes
 
     # The coordinator guide synced into the repo holds the orchestrator to the same boundary.
-    for guide in (where / ".claude/skills/forge/SKILL.md", where / ".codex/skills/forge/SKILL.md"):
+    for guide in (where / ".claude/skills/forge/close-reference.md", where / ".codex/skills/forge/close-reference.md"):
         text = flat(guide.read_text("utf-8"))
         assert ("every finding at the bar (Proposed \"fix now\" or \"fix this round\") gets a fix round "
                 "with `forge work <item>`, whatever its priority") in text, guide

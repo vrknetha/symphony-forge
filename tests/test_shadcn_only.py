@@ -1,4 +1,4 @@
-"""The shadcn-only close and review rules on new and upgraded client apps."""
+"""The shadcn-only close and review rules on new client apps."""
 from __future__ import annotations
 
 import json
@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from test_ci_review_screens import screen_checks
 from test_close import CLEAN, GREEN, blocked, env, finding
 from test_close import STORY_DOC
 from test_score_notes import _client_repo as setup_client
@@ -38,19 +39,16 @@ def _commit_main(repo, tmp_path, message):
     repo.git("-c", f"core.hooksPath={hooks}", "push", "-q", "origin", "main")
 
 
-def _shadcn_client(env, tmp_path, adopted):
-    setup_client(env, tmp_path, adopted)
+def _shadcn_client(env, tmp_path):
+    setup_client(env, tmp_path, False)
     repo = env.repo
-    config = repo.path / ("components.json" if adopted else "libs/shared/ui/components.json")
+    config = repo.path / "libs/shared/ui/components.json"
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text("{}\n", encoding="utf-8")
-    ui = Path("apps/web/src/components/ui") if adopted else Path("libs/shared/ui/src/components/ui")
+    ui = Path("libs/shared/ui/src/components/ui")
     button = repo.path / ui / "button.tsx"
     button.parent.mkdir(parents=True, exist_ok=True)
     button.write_text("export function Button() { return null; }\n", encoding="utf-8")
-    if adopted:
-        (repo.path / "package.json").write_text(
-            json.dumps({"dependencies": {"antd": "^5.0.0"}}), encoding="utf-8")
     _commit_main(repo, tmp_path, "Set up shadcn/ui")
     env.checks(GREEN)
     return repo
@@ -61,16 +59,16 @@ def _fix(env, name, changes):
     return env.start(name, f"fix/{name}", f".factory/fixes/{name}.json", state, changes)
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_4_close_refuses_a_second_ui_library(env, tmp_path, adopted):
     # Audit: close owns the library refusal; review owns hand-built component findings.
     # A remaining copy must reach review after the extra library is removed.
     # Existing coverage does not check that separation. No production seam is needed.
     # The real Forge close command is the boundary, with no test-only seam.
-    repo = _shadcn_client(env, tmp_path, adopted)
-    screens = Path("apps/web/src/features/orders") if adopted else Path("libs/projects/web/src/pages/orders")
+    repo = _shadcn_client(env, tmp_path)
+    screens = Path("libs/projects/web/src/pages/orders")
     button = screens / "Button.tsx"
-    ui = Path("apps/web/src/components/ui") if adopted else Path("libs/shared/ui/src/components/ui")
+    ui = Path("libs/shared/ui/src/components/ui")
     item, where = _fix(env, "shadcn-only", {
         "apps/web/package.json": json.dumps({"devDependencies": {"@mui/material": "^7.0.0"}}),
         button.as_posix(): "export function Button() { return null; }\n",
@@ -85,9 +83,6 @@ def test_4_close_refuses_a_second_ui_library(env, tmp_path, adopted):
     assert f"then forge close {item}" in output
 
     (where / "apps/web/package.json").unlink()
-    if adopted:
-        (where / "package.json").write_text(
-            json.dumps({"dependencies": {"antd": "^5.1.0"}}), encoding="utf-8")
     dialog = where / ui / "dialog.tsx"
     dialog.parent.mkdir(parents=True, exist_ok=True)
     dialog.write_text("export function Dialog() { return null; }\n", encoding="utf-8")
@@ -98,6 +93,7 @@ def test_4_close_refuses_a_second_ui_library(env, tmp_path, adopted):
     repo.git("commit", "-q", "-m", "Use shadcn/ui components", cwd=where)
 
     env.reviews(CLEAN)
+    screen_checks(env, where)
     allowed = env.close(item)
     assert allowed.returncode == 0, allowed.stdout + allowed.stderr
     assert len(env.review_calls()) == 1
@@ -125,14 +121,14 @@ def test_4_close_refuses_a_second_ui_library(env, tmp_path, adopted):
         repo.path = original
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_5_review_holds_a_hand_built_component(env, tmp_path, monkeypatch, adopted):
-    repo = _shadcn_client(env, tmp_path, adopted)
+    repo = _shadcn_client(env, tmp_path)
     # Audit: this protects the worker brief's shadcn command and the review rule for the app's
     # current screen folder. A brief that still names the old location can put new code elsewhere.
     # Existing tests cover the old app layout; this adds the module web library path through Forge.
     # The real work and close commands are used, with only agent and review answers stubbed.
-    screens = Path("apps/web/src/features") if adopted else Path("libs/projects/web/src/pages")
+    screens = Path("libs/projects/web/src/pages")
     screen = repo.path / screens / "home.tsx"
     screen.parent.mkdir(parents=True, exist_ok=True)
     screen.write_text("export function Home() { return <main>Old</main>; }\n", encoding="utf-8")
@@ -171,6 +167,7 @@ def test_5_review_holds_a_hand_built_component(env, tmp_path, monkeypatch, adopt
     review_finding = {**finding("P1", "shadcn: DatePicker"),
                       "body": "Gain 2, Work 3, Harm 1\nA new date picker duplicates shadcn/ui."}
     env.reviews(blocked(review_finding))
+    screen_checks(env, where)
     closed = env.close(item)
     output = closed.stdout + closed.stderr
     assert closed.returncode == 1, output
