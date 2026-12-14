@@ -48,7 +48,7 @@
     "last_finding_number": 1,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/checks.py",
     "src/forge/citime.py",
@@ -80,6 +80,11 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-14T02:32:04.182773+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -92,10 +97,10 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": null,
-    "head": "d0ffd091aade903b7c7fbaf88035771591ede776",
+    "close": "e6b5beef-fef1-402f-856c-7f04d8466b22",
+    "head": "ea0c3306fce6d26ae95423cad8b3e929afaf2cc7",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_ids": [
     "2006f9ca0635703d1c95d964"
