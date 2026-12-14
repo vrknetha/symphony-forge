@@ -18,6 +18,7 @@ from test_runner_moves_approved_work_to_merge import (  # noqa: F401
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
 from test_runner_wait_for_stop import _owner_stop
+from test_worker import calls
 
 STORY = "FORGE-RUNNER-2"
 
@@ -61,21 +62,43 @@ def test_9_runner_finishes_its_wait_for_review_evidence_without_opening_a_stop(
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("case", ["recent_story", "older_active_story", "recent_fix"])
+@pytest.mark.parametrize("case", [
+    "recent_story", "older_active_story", "recent_fix", "idle_story", "idle_fix",
+    "dropped_fix_retained_checkout",
+])
 def test_1_runner_takes_recent_work(case, land, tmp_path, monkeypatch, claude_payload, fake_clock):
     _install_multi_gh(land, tmp_path)
     _agent(land)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     now = datetime.now(timezone.utc)
     # Give each case its own remote because the GitHub stub shares a PR number.
-    if case == "recent_fix":
-        monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=3)).isoformat())
-        assert land.repo.forge("fix", "start", "Recent fix", "--done", "Build recent fix",
-                               "--slug", "recent-fix").returncode == 0
-        merged = "merged-fix-recent-fix"
+    if case == "dropped_fix_retained_checkout":
+        assert land.repo.forge("fix", "start", "Dropped fix", "--done", "Stays dropped",
+                               "--slug", "dropped-fix").returncode == 0
+        checkout = tmp_path / "repo-fix-dropped-fix"
+        land.commit(checkout, ".gitignore", "local-data/\n", "Ignore local data")
+        (checkout / "local-data").mkdir()
+        (checkout / "local-data" / "notes.txt").write_text("keep locally\n", encoding="utf-8")
+        dropped = land.repo.forge("fix", "drop", "dropped-fix", "--because", "Pause this fix")
+        assert dropped.returncode == 0, dropped.stdout + dropped.stderr
+        assert checkout.exists()
+        monkeypatch.delenv("FORGE_NO_RUNNER")
+        assert land.repo.forge("lanes").returncode == 0
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+        assert checkout.exists()
+        assert not calls(land.repo.bin / "claude-sdk-calls.jsonl")
+        assert not (land.repo.bin / "merged-fix-dropped-fix").exists()
+        return
+    if case in ("recent_fix", "idle_fix"):
+        slug = "idle-fix" if case == "idle_fix" else "recent-fix"
+        age_days = 8 if case == "idle_fix" else 3
+        monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=age_days)).isoformat())
+        assert land.repo.forge("fix", "start", f"Fix {slug}", "--done", f"Build {slug}",
+                               "--slug", slug).returncode == 0
+        merged = f"merged-fix-{slug}"
     else:
         folder = _setup_two_part_story(land, key=STORY)
-        approval_days = 8 if case == "older_active_story" else 3
+        approval_days = 8 if case in ("older_active_story", "idle_story") else 3
         monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=approval_days)).isoformat())
         _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
         # Approval runs in the native Claude host. The setup build and runner use

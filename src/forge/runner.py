@@ -9,7 +9,6 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +16,6 @@ from forge import __version__, board, close, codex, doctor, event_log, land, lan
 from forge import ideas, plan_scope, runner_batch, workqueue
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "FORGE_BOX_GUEST", "CI")
-CURRENT_DAYS = 7
 _RESTART = 75
 _PREVIOUS_PIN = "FORGE_RUNNER_PREVIOUS_PIN"
 _POLL_INITIAL = 60.0
@@ -75,35 +73,6 @@ def _allowed_repo(top: Path) -> bool:
         return top.resolve().is_relative_to(Path(test_root).resolve())
     except (OSError, ValueError):
         return False
-
-
-def _parse_time(value: Any) -> datetime | None:
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-        return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
-    except ValueError:
-        return None
-
-
-def _current(cutoff: datetime, *records: dict[str, Any], approval_at: Any = None) -> bool:
-    dates = [approval_at, *(step.get("at") for record in records
-                            for step in record.get("steps", []) if isinstance(step, dict))]
-    return any(at is not None and at >= cutoff for at in map(_parse_time, dates))
-
-
-def cutoff_time() -> datetime:
-    """The start of the runner's current-work window."""
-    return (_parse_time(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=CURRENT_DAYS)
-
-
-def current_story(cutoff: datetime, record: dict[str, Any], parts: Any) -> bool:
-    """Whether approval or restored/part activity puts a story in the runner window."""
-    restored = {"steps": [step for step in record.get("steps", [])
-                          if isinstance(step, dict) and step.get("step") == "restore"]}
-    approval = record.get("approval") or {}
-    return _current(cutoff, restored, *parts, approval_at=approval.get("at"))
 
 
 def _read_json(path: Path) -> dict[str, Any]:
@@ -224,8 +193,8 @@ def _local_started(top: Path) -> list[tuple[str, str, Path, dict[str, Any]]]:
     return found
 
 
-def _current_parts(top: Path, cutoff: datetime) -> tuple[set[str], dict[str, dict[str, str]]]:
-    """Find recent approved stories and their unstarted parts."""
+def _current_parts(top: Path) -> tuple[set[str], dict[str, dict[str, str]]]:
+    """Find approved stories and their unstarted parts."""
     landed = story.landed_ref(top)
     trees = story.worktrees(top)
     keys = set(story.stories_here(top))
@@ -258,9 +227,8 @@ def _current_parts(top: Path, cutoff: datetime) -> tuple[set[str], dict[str, dic
                 parts[tid] = repo.read_state(item, trees[branch]) or {}
             else:
                 parts[tid] = nextstep.remote_state(top, item, branch)
-        if current_story(cutoff, record, parts.values()):
-            current.add(key)
-            pending.update((f"{key}/{tid}", rows[tid]) for tid, state in parts.items() if not state)
+        current.add(key)
+        pending.update((f"{key}/{tid}", rows[tid]) for tid, state in parts.items() if not state)
     return current, pending
 
 
@@ -777,7 +745,6 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         if pass_needed:
             if not running and _source_mtime() != source_mtime:
                 return _RESTART
-            cutoff = cutoff_time()
             live_entries = machine.entries()
             for top in remembered:
                 if top not in pass_needed:
@@ -813,7 +780,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
                         raise
                     _log_append(top, f"[runner] idea notice failed: {exc}\n")
-                current, unstarted = _current_parts(top, cutoff)
+                current, unstarted = _current_parts(top)
                 local_items = _local_started(top)
                 held_batches = stops.held_batches(top)
                 reserved = {item for row in held_batches for item in row["members"]}
@@ -867,7 +834,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         for key in held:
                             update_poll(key, None)
                             resumed.add(key)
-                    current, unstarted = _current_parts(top, cutoff)
+                    current, unstarted = _current_parts(top)
                     ready, elsewhere = _part_work(top, unstarted, local_names, unavailable)
                 if top in tidy_needed:
                     try:
@@ -890,12 +857,12 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 if elsewhere:
                     pending_repos.add(top)
                 live = {run.get("item") for run in live_entries if run.get("repo_root") == top.as_posix()}
-                # The recency window picks new work; a full-run wait already accepted outlives it.
+                # Take eligible local fixes and parts of approved stories at any age.
                 current_items = [(item, branch, tree, state) for item, branch, tree, state in local_items
                                  if item not in merged_by_repo.get(top, [])
                                  if item in reserved or (top, item) in resumed or "full_run" in polling.get((top, item), {})
                                  or stops.recovery(top, item).get("kind") == "routine"
-                                 or (item.split("/", 1)[0] in current if "/" in item else _current(cutoff, state))]
+                                 or "/" not in item or item.split("/", 1)[0] in current]
                 active_keys = {(top, item) for item, *_ in current_items} | {(top, key) for key in plans}
                 active_keys.update((top, item) for item in to_start)
                 for key in [k for k in set(retries) | set(attempts) | set(resource_waits)
