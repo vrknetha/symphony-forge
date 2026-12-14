@@ -7,8 +7,74 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_work.with_tests() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 429,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Final worker briefs still contain the refused branch command as an explicit requirement",
+      "work": 2
+    },
+    {
+      "area": "branch_proof_note() in src/forge/fullrun.py",
+      "file": "src/forge/fullrun.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 162,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "After-merge-only checks now trigger an unnecessary full suite on worker branches",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2a8ce53fc358a08ea2f4c8f6046135073b310073c18955d6d35ba99d3e0e5262",
+    "changed": "433e17ea22a2b7e7b0fdf70da5ab8202ea3f4cf3664e8ece1e640cc999dc81f3",
+    "commit": "9253a263412e8833413c7d0fe16bf08242311813",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A final worker receives an existing approved plan requiring `forge test --full` before close.\nThe replacement only changes `{forge-test-step}`. It leaves the original requirement intact, including instructions like the regression fixture's explicit direction to run the command on the final branch. The builder receives conflicting instructions while the command still refuses that branch. Explicitly supersede the inherited requirement with the configured test command in the actionable brief. Extend the regression assertions at tests/test_worker_branch_full_suite_proof.py:100\u2013102 to verify that the original branch instruction is no longer actionable, since they currently check only for the added guidance.",
+        "file": "src/forge/worker.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 429,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Final worker briefs still contain the refused branch command as an explicit requirement",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Functional\nCase: normal use - A plan follows the new plan-reference guidance and assigns `forge test --full` exclusively after merge.\nThe regex matches any mention of the command, including an after-merge check. The resulting note unconditionally tells the builder to run the full configured suite directly on the branch. This adds a potentially expensive pre-close step even when the plan deliberately deferred it. Make the direct-run instruction conditional on an actual requirement for pre-close full-suite proof, and cover an after-merge-only plan.",
+        "file": "src/forge/fullrun.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 162,
+        "priority": "P2",
+        "title": "After-merge-only checks now trigger an unnecessary full suite on worker branches",
+        "work": 2
+      }
+    ],
+    "id": "9b70fbab-26cc-4c18-aaa0-dca6630ba986",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:50:36.543551+00:00",
@@ -18,6 +84,10 @@
       "at": "2026-12-14T02:54:43.265756+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:25:14.766119+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
