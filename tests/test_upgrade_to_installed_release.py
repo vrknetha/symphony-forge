@@ -35,7 +35,7 @@ import yaml
 from types import SimpleNamespace
 
 from claude_plugin_stub import _claude, _state
-from conftest import ROOT, Repo, _install
+from conftest import REAL_UV, ROOT, Repo, _install
 from guide_text import release_appendix
 from installed_release import installed_target_release, uv_no_index_config  # noqa: F401 -- pytest discovers the imported fixture here
 from test_close import CLEAN, GREEN, body, env  # noqa: F401
@@ -147,6 +147,41 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     shutil.copy2(old_launcher, tool_bin / "forge")
     if os.name == "nt":
         shutil.copy2(old_launcher.with_suffix(".cmd"), tool_bin / "forge.cmd")
+    forge_slack_name = "forge-slack.exe" if os.name == "nt" else "forge-slack"
+    forge_name = "forge.exe" if os.name == "nt" else "forge"
+    assert not (tool_bin / forge_slack_name).exists()
+
+    # Let forge upgrade's real `uv tool install` step update `tmp_path / "uvbin"` from the built
+    # target wheel so the upgraded installation exposes both `forge` and `forge-slack`.
+    uv_cache = subprocess.check_output([REAL_UV, "cache", "dir"], text=True, timeout=30).strip()
+    uv_stub = upgrade.repo.bin / "uv"
+    stub_source = uv_stub.read_text(encoding="utf-8")
+    old_install_branch = (
+        'if args[:2] == ["tool", "install"]:\n'
+        '    if (here / "uv-install-fails").exists():\n'
+        '        sys.exit("error: Failed to fetch the release: network is unreachable")\n'
+        '    put(here.parent / "uvbin" / "forge", launcher(release_of(args[-1]), "installed"))\n'
+        '    sys.exit(0)'
+    )
+    assert old_install_branch in stub_source
+    [core_wheel] = installed_target_release["feed"].glob("symphony_forge-*.whl")
+    expected_req = f"symphony-forge=={installed_target_release['version'].removeprefix('v')}"
+    real_install_branch = (
+        'if args[:2] == ["tool", "install"]:\n'
+        '    if (here / "uv-install-fails").exists():\n'
+        '        sys.exit("error: Failed to fetch the release: network is unreachable")\n'
+        f'    assert args[-1] == {expected_req!r}, args\n'
+        f'    real_env = {{k: v for k, v in os.environ.items() if k not in ("UV_NO_INDEX", "UV_CONFIG_FILE")}}\n'
+        f'    real_env["UV_CACHE_DIR"] = {uv_cache!r}\n'
+        f'    real_env["UV_TOOL_DIR"] = {str(tmp_path / "uvtools")!r}\n'
+        f'    real_env["UV_TOOL_BIN_DIR"] = {str(tool_bin)!r}\n'
+        '    (here.parent / "uvbin" / "forge.cmd").unlink(missing_ok=True)\n'
+        f'    cmd = [{REAL_UV!r}, "tool", "install", "--force", "--reinstall", "--python", '
+        f'{sys.executable!r}, {str(core_wheel)!r}]\n'
+        '    sys.exit(subprocess.run(cmd, env=real_env).returncode)'
+    )
+    uv_stub.write_text(stub_source.replace(old_install_branch, real_install_branch, 1), encoding="utf-8")
+
     upgraded = subprocess.run(
         [sys.executable, str(upgrade.repo.bin / "uv"),
          *release_run("v1.2.58", "upgrade", installed_target_release["version"])],
@@ -192,8 +227,9 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     assert (cache / "symphony_forge_ui" / "design_payload.py").is_file()
 
     monkeypatch.delenv("UV_FIND_LINKS")
-    installed_forge = tmp_path / "uvbin" / "forge"
-    synced = subprocess.run([sys.executable, str(installed_forge), "sync"],
+    installed_forge = tool_bin / forge_name
+    assert installed_forge.is_file(), list(tool_bin.iterdir())
+    synced = subprocess.run([str(installed_forge), "sync"],
                             cwd=client_upgrade.folder, capture_output=True, text=True,
                             encoding="utf-8", timeout=240)
     assert synced.returncode == 0, synced.stdout + synced.stderr
@@ -204,6 +240,29 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         assert "forge test --handback" in audit
     assert len([call for call in client_upgrade.uv()
                 if call["args"][-1:] == [requirement]]) == 1
+    forge_slack = tool_bin / forge_slack_name
+    assert forge_slack.is_file(), list(tool_bin.iterdir())
+    slack_env = {
+        key: value for key, value in os.environ.items() if key != "PYTHONPATH"
+    }
+    slack_env["XDG_CONFIG_HOME"] = str(tmp_path / "no-slack-config")
+    slack_help = subprocess.run(
+        [str(forge_slack), "--help"],
+        env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
+    )
+    assert slack_help.returncode == 0, slack_help.stdout + slack_help.stderr
+    assert "forge-slack" in slack_help.stdout
+    assert "0600" in slack_help.stdout
+    assert "codex resume" in slack_help.stdout
+    slack_manifest = subprocess.run(
+        [str(forge_slack), "manifest"],
+        env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
+    )
+    assert slack_manifest.returncode == 0, slack_manifest.stdout + slack_manifest.stderr
+    manifest_data = json.loads(slack_manifest.stdout)
+    assert manifest_data["settings"]["socket_mode_enabled"] is True
+    assert "message.channels" in manifest_data["settings"]["event_subscriptions"]["bot_events"]
+    assert "channels:history" in manifest_data["oauth_config"]["scopes"]["bot"]
 
 
 pytestmark = pytest.mark.platform
@@ -363,9 +422,19 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "Use `forge next --offline` for local runner status and saved owner stops." in guide
             assert "Use plain `forge next` for current GitHub status." in guide
             assert "](prototype-reference.md#mainline-deploy)" in guide
+            assert "](run-reference.md#slack-coordinator-setup)" in guide
             deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
             assert "## Mainline Deploy\n" in deployment
             assert "Deploy dev, and wait until dev reports healthy" in deployment
+            run_ref = upgrade.repo.git("show", f"{folder}/run-reference.md")
+            assert "## Slack coordinator setup\n" in run_ref
+            for token in (
+                "forge-slack manifest", "message.channels", "channels:history",
+                "message.groups", "groups:history", "0600", "xapp-", "xoxb-",
+                "forge-slack listen", "forge-slack wait", "forge-slack bind",
+                "codex resume", "--replace",
+            ):
+                assert token in run_ref, token
         queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))
         assert queue.returncode == 0, queue.stdout + queue.stderr
         assert queue.stdout.count(published_item) == 1, queue.stdout
