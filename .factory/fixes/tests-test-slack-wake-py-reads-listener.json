@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T11:06:09.897217+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T11:06:42.467693+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "c5912f8b4383c2e9b73416c5035eaf09d926fd98",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "tests/test_slack_wake.py reads listener stderr synchronously right after barrier events before the stderr reader thread drains the warning line, flaking at line 564"
+  "why": "tests/test_slack_wake.py reads listener stderr synchronously right after barrier events before the stderr reader thread drains the warning line, flaking at line 564",
+  "worker": "antigravity"
 }
