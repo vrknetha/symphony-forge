@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 429,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -37,33 +37,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "98a16a41aa6b2b84c3b137d0d54c9d177f273ba33feccbfa52514280b186da3e",
-    "changed": "68a554455418ad83cff56cef058131676cc8ed726740841b8dbec6165bbfb8f8",
-    "commit": "b1c04b4ce17503b587057704a5dd699a0cf154bf",
+    "branch_diff": "73dc7dfc1a4f9f9630fde67f02cc3bb8568ca8845bd6043afe830d440981596a",
+    "changed": "9f4d7e2b4dd20251a83ab923c03946162dd12e006c3848a05399cf029e57f924",
+    "commit": "89c4add80ef3a312f6fec5bd3da166824bbbecd6",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A final worker's plan contains \u201cRun `forge test --full` on the final branch before close. After merge: verify the nightly result.\u201d\nThe new helper at src/forge/fullrun.py:173 excludes the entire line whenever it contains `. After merge: `. This preserves the explicit pre-close instruction too. If this is the only inherited occurrence, lines 179\u2013180 also omit the superseding guidance. The regression fixture uses different wording and misses this case. Rewrite the pre-close portion separately from the after-merge portion and cover this combination in the existing regression test.",
-        "file": "src/forge/worker.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 429,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Final worker briefs still contain the refused branch command as an explicit requirement",
-        "work": 2
-      }
-    ],
-    "id": "e1262485-0a3a-4397-9e3c-3442be88c53b",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "97022838-ba7b-410f-8cda-d5ddf64fb271",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:50:36.543551+00:00",
@@ -103,6 +89,10 @@
       "at": "2026-12-14T03:37:55.764650+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:51:38.932764+00:00",
+      "step": "review"
     }
   ],
   "stop": {
