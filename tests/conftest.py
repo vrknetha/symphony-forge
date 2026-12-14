@@ -15,6 +15,7 @@ import signal
 import stat
 import subprocess
 import sys
+import textwrap
 import threading
 import time
 import uuid
@@ -222,10 +223,13 @@ REPO_FORGE_SHIM = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")
 
 
 def idle_land_children(repo):
-    """Multi-item land starts Python directly, bypassing the Forge shim's idle load reading."""
+    """Multi-item land starts Python directly, bypassing the Forge shim's idle machine."""
     (repo.bin / "sitecustomize.py").write_text(
-        "import os\nif hasattr(os, 'getloadavg'):\n"
-        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8")
+        "import os, sys\nif hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
+        "if sys.argv[:2] == ['-c', 'land']:\n"
+        f"    sys.path.insert(0, {(ROOT / 'src').as_posix()!r})\n"
+        + textwrap.indent(IDLE_MACHINE, "    "), encoding="utf-8")
 
 
 def machine_cores(repo, count, system_count=None):
