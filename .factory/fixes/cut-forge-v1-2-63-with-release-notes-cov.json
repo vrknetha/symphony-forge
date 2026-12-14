@@ -1,14 +1,15 @@
 {
   "accounting_since": "2026-12-14T09:27:58.785430+00:00",
+  "allow_large": "Release v1.2.63 version bump updates version pins across 6 files",
   "base": "5c5308d7d20fd9202d64bec66d9c80bbd0201b88",
   "branch": "fix/cut-forge-v1-2-63-with-release-notes-cov",
   "done_when": "Version pins across pyproject.toml, src/forge/__init__.py, forge.toml, plugin manifests, install scripts, synced hooks/workflows, README.md, docs/guide.md, and uv.lock are updated to v1.2.63, src/forge/release-notes/v1.2.63.md passes .github/release-notes-check.py v1.2.63 HEAD, and tests/test_rules.py passes.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "round": 1,
-  "status": "working",
+  "status": "started",
   "steps": [
     {
       "at": "2026-12-14T09:27:58.769667+00:00",
@@ -26,7 +27,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "9398400324b7250311cafc15"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Cut Forge v1.2.63 with release notes covering all client-visible changes since v1.2.62 (including T3 Code Antigravity chat approval, Slack coordinator wake and shutdown fix, standalone forge note, item wait timelines, full-suite timeout fix, doctor sample-data fix, stacked migration warning fix, versioned Claude session fix, citime top-level import, and worker-branch full-run guidance)",
   "worker": "antigravity"
 }
