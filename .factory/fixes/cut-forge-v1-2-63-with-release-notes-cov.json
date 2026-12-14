@@ -6,7 +6,7 @@
   "done_when": "Version pins across pyproject.toml, src/forge/__init__.py, forge.toml, plugin manifests, install scripts, synced hooks/workflows, README.md, docs/guide.md, and uv.lock are updated to v1.2.63, src/forge/release-notes/v1.2.63.md passes .github/release-notes-check.py v1.2.63 HEAD, and tests/test_rules.py passes.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "known": [
     {
@@ -88,10 +88,11 @@
     "round": 2
   },
   "touch_ids": [
+    "625c5291cb5bbc8d18705640",
     "9398400324b7250311cafc15"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Cut Forge v1.2.63 with release notes covering all client-visible changes since v1.2.62 (including T3 Code Antigravity chat approval, Slack coordinator wake and shutdown fix, standalone forge note, item wait timelines, full-suite timeout fix, doctor sample-data fix, stacked migration warning fix, versioned Claude session fix, citime top-level import, and worker-branch full-run guidance)",
   "worker": "antigravity"
 }
