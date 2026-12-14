@@ -121,6 +121,7 @@ Use `--new` or switch model families to start fresh. Each turn is read-only.
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
+Eligible in-place `docs/` Markdown and release-note bullet edits pass mechanical review without a model; code, generated files, and prior blocks keep model review, and required tests and checks still run.
 
 Merge and each item in land print the start time, merge time, elapsed hours and minutes,
 and largest wait from How it went. The board shows the median start-to-merge time for
@@ -468,6 +469,7 @@ the other tool from the session that runs it.
 If neither tool is signed in, it asks you to sign in. Existing repos keep their settings.
 `forge doctor` says when the repo needs Codex but Codex is not signed in, and gives `codex login`.
 Doctor's SDK, project trust and UI skill checks follow the selected tool.
+`forge sync` and `forge doctor --fix` install a private Codex or Claude SDK only for configured routes that use it (background, cross-family, `tools = "both"`, explicit SDK `reviews`, or `codex_fast = "off"`). Native chats (with `FORGE_NO_RUNNER=1`), CLI Autoreview, and Antigravity need neither; `forge ask` prepares on demand. New repos get these changes at `forge init`; existing repos get them on `forge upgrade <release>`.
 
 If you use Claude, open Claude Code in the repo once and accept the trust question before running headless Claude commands.
 
@@ -531,17 +533,7 @@ If SSH drops during a plan turn, run `forge read <story>`.
 
 ## The Forge pane
 
-`/forge` opens a small live pane in Claude Code, in the terminal and in the desktop app, from
-Forge's Claude Code plugin `symphony-forge`; `forge sync` installs it (see "Installing the mod"
-in [the run reference](run-reference.md#installing-the-mod)). It shows
-the builds, tests and reviews that run on this laptop, with the round and the time of each, and
-one line at the top that says if anything needs the person. When the pane cannot show, `/forge`
-answers with the same lines as text. The pane starts no agent turn and shows no next command: use
-`forge next` for the next step. It reads `forge lanes --json` every 3 seconds while it is open
-and nothing while it is closed. The person chooses when it opens in Claude Code's settings (`/config`,
-"When the Forge pane opens"): "typed" (the default) opens it when they type `/forge`; "always" also
-opens it when a session starts in a Forge repo, in a wide window. This guide stays a skill, and you
-still load it yourself whenever you need it.
+`/forge` opens a live pane in Claude Code (terminal and desktop) from plugin `symphony-forge`, installed by `forge sync` ([run reference](run-reference.md#installing-the-mod)). It shows active builds, tests and reviews with round and elapsed time, plus one top line if anything needs the person, falling back to text when needed. It reads `forge lanes --json` every 3 seconds while open, starts no turn and shows no next command (`forge next` does). In `/config` ("When the Forge pane opens"), `"typed"` (default) opens on `/forge` and `"always"` opens in wide windows. This guide remains a separate skill.
 
 ## Handoff
 
@@ -667,7 +659,7 @@ shares its cache across worktrees, and stays silent when GitHub cannot be reache
 
 Upgrade and sync move client CI setup steps once to `.github/actions/forge-setup/action.yml`.
 Add setup there. Forge calls the action before tests and leaves it alone.
-The new release's sync installs missing required Codex and Claude Agent SDKs before the next turn.
+The new release's sync installs missing private SDKs only for configured routes that use them.
 Upgrade replaces `gpt-6.1-terra` with `gpt-6.3-astra` at high effort for normal and
 working-prototype Codex reviews. The upgrade notice explains how to set the model and effort
 for other Codex roles.
@@ -711,27 +703,11 @@ also stay in place; only recognized cache directories may be discarded.
    release, has that release refresh Forge's files in the fix, commits them and closes the fix.
    Its commit includes the upgrade's proof list; close reports tests and review results together.
    It changes only the version in `forge.toml`.
-   After the install, it also updates Claude Code (`claude update`) and the Codex CLI, with the
-   installer that owns the binary on PATH, found from its real path: npm (updated with
-   `--prefix` for that copy, also the Windows `codex.cmd` shim), Homebrew, or OpenAI's standalone
-   installer (`codex update`). It prints `Installed <tool> <version>.` for each. A tool that is not
-   installed is skipped. If an update fails, it prints the command for the person to run, with
-   `sudo env PATH="$PATH"` in front when the failure was a permission error (an administrator
-   terminal on Windows), and the upgrade goes on.
+   After install, it updates Claude Code (`claude update`) and Codex CLI via the installer owning its real path (npm `--prefix`, Homebrew, or standalone `codex update`), printing `Installed <tool> <version>.` and skipping missing tools. Failed updates print the manual command (`sudo env PATH="$PATH"` or admin terminal on permission errors) and continue.
 4. When it refuses, follow its `Next:` line. Running it again picks up where it stopped.
 5. Close's last line says who merges: the human, or `forge merge <fix>` when the repo allows it.
 
-Close runs the time-story backfill as part of the upgrade, with nothing extra to type. It
-rebuilds open items and at most the 20 most recently merged items that need it within
-the last six weeks from git and GitHub, marks them
-"rebuilt from history", and leaves spans without evidence unknown. If GitHub cannot be reached,
-the next close on this machine retries the backfill. The agent then opens the board and reports
-what is still missing.
-
-The same bound applies to start-time repairs and missing histories on a fresh checkout.
-Unaffected items use no places in the batch. Merged items keep shared check evidence
-without old check-run requests. Retries keep the same batch and never take another 20.
-Older items keep their text or show unmeasured time.
+Close runs the time-story backfill as part of the upgrade, with nothing extra to type: it rebuilds open items and up to 20 recently merged items from the last six weeks from git and GitHub (marked "rebuilt from history", unknown spans left unknown). If GitHub is unreachable, the next close retries the same batch; the agent then opens the board and reports what is still missing. Start-time repairs and fresh checkouts share this bound, keeping unaffected items untouched and older text intact.
 
 A repo pinned to a release unavailable from PyPI can install a newer release and then upgrade.
 Use a published release that includes the switch to PyPI. Run
