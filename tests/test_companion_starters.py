@@ -71,7 +71,8 @@ def wheel_command(installed, tmp_path, monkeypatch):
 def installed_command(scripts, tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(scripts) + os.pathsep + os.environ["PATH"])
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
-    monkeypatch.setenv("UV_NO_INDEX", "1")
+    uv_config = tmp_path / "uv-offline.toml"
+    uv_config.write_text("no-index = true\n", encoding="utf-8")
     monkeypatch.setenv("UV_NO_CACHE", "1")
     monkeypatch.delenv("UV_FIND_LINKS", raising=False)
     monkeypatch.delenv("PYTHONPATH", raising=False)
@@ -79,6 +80,7 @@ def installed_command(scripts, tmp_path, monkeypatch):
 
     def run(*args, cwd=tmp_path, input=""):
         return subprocess.run([str(executable), *args], cwd=cwd, input=input,
+                              env={**os.environ, "UV_CONFIG_FILE": str(uv_config)},
                               capture_output=True, text=True, encoding="utf-8", timeout=240)
 
     return run

@@ -571,13 +571,15 @@ def _aws_installed_companion_runs_all_runner_commands(repo, gh, tmp_path, monkey
     monkeypatch.setenv("PATH", os.pathsep.join([str(scripts), str(repo.bin), os.environ["PATH"]]))
     data = tmp_path / "xdg-data"
     monkeypatch.setenv("XDG_DATA_HOME", str(data))
-    monkeypatch.setenv("UV_NO_INDEX", "1")
+    uv_config = tmp_path / "uv-offline.toml"
+    uv_config.write_text("no-index = true\n", encoding="utf-8")
     monkeypatch.setenv("UV_NO_CACHE", "1")
     monkeypatch.delenv("UV_FIND_LINKS", raising=False)
 
     def run(*args):
-        return subprocess.run([str(executable), *args], cwd=client, capture_output=True, text=True,
-                              encoding="utf-8", timeout=240)
+        return subprocess.run([str(executable), *args], cwd=client,
+                              env={**os.environ, "UV_CONFIG_FILE": str(uv_config)},
+                              capture_output=True, text=True, encoding="utf-8", timeout=240)
 
     settings = client / "forge.toml"
     configured = settings.read_text(encoding="utf-8")
