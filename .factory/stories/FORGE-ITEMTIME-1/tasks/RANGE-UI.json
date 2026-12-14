@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-14T05:47:26.106284+00:00",
+  "branch": "task/FORGE-ITEMTIME-1-RANGE-UI",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T02:52:21.804191+00:00",
+      "dependency": "FORGE-SLACK-1/WAKE",
+      "ended_at": "2026-12-14T05:42:12Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1250ef18-50cb-4b60-9d48-3e8871490746"
+    },
+    {
+      "at": "2026-12-14T05:47:26.093870+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
