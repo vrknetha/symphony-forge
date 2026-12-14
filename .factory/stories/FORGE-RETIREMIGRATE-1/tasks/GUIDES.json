@@ -9,7 +9,7 @@
       "gain": 3,
       "harm": 3,
       "line": 422,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -19,32 +19,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "89598c0e20cd748c5bb0a98a15c154cd9400c7a19f3a972fc5cfaacf569aae85",
-    "changed": "17146e7d7adae1d8df1fbde0ce224350d4b3758cc20af6dd298017e6bcc28ebb",
-    "commit": "4e01c93e725c819b04f2b483a5fa30870292e0db",
+    "branch_diff": "e8a0fca3435d4ddc7e7ab5440ef8b45aff14aae4749392b6b621bf19f5631917",
+    "changed": "53a59a7aaf65da3ce98e3394c145c958e0dd8cff1f6d3b87625e6c2ed5c00a63",
+    "commit": "5fd0f5b4c7c03dbc415dc1827b2ea52f2533d6b0",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - upgrading an existing client and retaining shared adoption behaviour.\nThe recorded functional check claims to cover item 4 but reports only sync, command refusal and documentation searches. It gives no outcome for shared adoption coverage or the installed-release smoke test. Direct sync does not exercise the upgrade commit deletion asserted here, preservation of client files or completion without model review. Record the adoption and installed-release test outcomes in the functional check to cover the missing item.",
-        "file": "tests/test_upgrade_to_installed_release.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 422,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 1
-      }
-    ],
-    "id": "1f9044ea-4c98-4c1e-9abb-82b0136f37c2",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "62522ac0-9354-447c-b436-fffc6443581e",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:53:17.104908+00:00",
@@ -95,6 +82,10 @@
       "at": "2026-12-14T21:14:55.181236+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T21:18:11.206158+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
