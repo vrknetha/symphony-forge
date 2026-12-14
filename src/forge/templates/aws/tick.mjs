@@ -2,6 +2,7 @@ import { admit } from './admit.mjs';
 import { reap } from './reap.mjs';
 
 export async function handler() {
+  if (process.env.RUNNERS_ENABLED !== 'true' && process.env.BOXES_ENABLED !== 'true') return { started: 0 };
   const config = {
     repoId: Number(process.env.REPO_ID),
     tableName: process.env.TABLE_NAME,
