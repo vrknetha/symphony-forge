@@ -984,17 +984,17 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
         file = f"{slug}/conftest.py" if case == "agent" and slug != older else f"{slug}.md"
         _start_runner_fix(land, slug, file)
 
-    # An older ready fix still has its close receipt but is outside the runner's work window.
+    # A stopped ready fix still has its close receipt but must not block other runner work.
     ready = ("b-ready",) if case == "outside_current_items" else ("b-ready", "c-ready")
     fix(older)
-    with monkeypatch.context() as dated:
-        if case == "outside_current_items":
-            dated.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
-        for slug in ready:
-            fix(slug)
-            land.reviews(CLEAN)
-            closed = land.close(slug)
-            assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
+    for slug in ready:
+        fix(slug)
+        land.reviews(CLEAN)
+        closed = land.close(slug)
+        assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
+    if case == "outside_current_items":
+        stopped = repo.forge("stop", "b-ready")
+        assert stopped.returncode == 0, stopped.stdout + stopped.stderr
     if case == "agent":
         _pause_ready_push(land, tmp_path, ready, older)
     land.reviews(*([CLEAN] * 6))
@@ -1049,7 +1049,7 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
     "one_tool_no_session",
     "ci_skips_runner",
     "worker_env_skips_runner",
-    "older_started_fix_left_alone",
+    "older_started_fix_merges",
     "never_acts_outside_temp_folder",
     "other_pin_skipped",
     "land_lock_refuses_second_run",
@@ -1091,18 +1091,17 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         assert not (land.repo.bin / "merged-fix-outside-fix").exists()
         return
 
-    if case == "older_started_fix_left_alone":
-        # A fix with no recorded activity for more than seven days is left alone.
+    if case == "older_started_fix_merges":
+        # A started fix moves forward and merges even after eight idle days.
         _agent(land)
         monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
-        assert land.repo.forge("fix", "start", "Old fix", "--done", "Stays untouched", "--slug", "old-fix").returncode == 0
+        assert land.repo.forge("fix", "start", "Old fix", "--done", "Moves after eight idle days", "--slug", "old-fix").returncode == 0
         monkeypatch.delenv("FORGE_NOW", raising=False)
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
         assert land.repo.forge("lanes").returncode == 0
-        _wait_for(lambda: _runner_exited(tmp_path))
-        assert not calls(land.repo.bin / "claude-sdk-calls.jsonl")
-        assert (tmp_path / "repo-fix-old-fix").exists()
-        assert not (land.repo.bin / "merged-fix-old-fix").exists()
+        _wait_for(lambda: (land.repo.bin / "merged-fix-old-fix").exists() and _runner_exited(tmp_path),
+                  timeout=90, detail=lambda: _runner_log(land))
+        assert not (tmp_path / "repo-fix-old-fix").exists()
         return
 
     if case == "worker_env_skips_runner":

@@ -277,6 +277,7 @@ def test_3_session_and_next_report_stale_git_work_without_changing_it(
         ("OLD-ONE", "Four day approved story", ("ONE",), "2026-11-24T12:00:00+00:00"),
         ("OLD-TWO", "Another old approved story", ("ONE",), "2026-11-24T12:00:00+00:00"),
         ("RECENT-ONE", "Recent approved story", ("ONE",), "2026-11-29T12:00:00+00:00"),
+        ("UNDATED-ONE", "Undated approved story", ("ONE",), None),
         ("DEFAULT-ONLY", "Story with a default branch update", ("ONE",), "2026-11-24T12:00:00+00:00"),
         ("PARTIAL-ONE", "Partly merged story", ("ONE", "TWO"), "2026-11-24T12:00:00+00:00"),
         ("MERGED-OLD", "Completed story waiting for a release", ("ONE",), "2026-11-24T12:00:00+00:00"),
@@ -322,6 +323,16 @@ def test_3_session_and_next_report_stale_git_work_without_changing_it(
     repo.git("checkout", "-q", "-b", "fix/old-fix", cwd=top)
     _commit(repo, top, "Start the older fix", when=older,
             force_paths=(".factory/fixes/old-fix.json",))
+    repo.git("checkout", "-q", "main", cwd=top)
+    recent_fix = "2026-11-30T06:00:00+00:00"
+    _write(repo, top, ".factory/fixes/recent-fix.json", json.dumps({
+        "kind": "fix", "why": "Fix a recent issue", "done_when": "The recent issue is fixed",
+        "branch": "fix/recent-fix", "status": "started",
+        "steps": [{"step": "start", "at": recent_fix}],
+    }))
+    repo.git("checkout", "-q", "-b", "fix/recent-fix", cwd=top)
+    _commit(repo, top, "Start the recent fix", when=recent_fix,
+            force_paths=(".factory/fixes/recent-fix.json",))
     repo.git("checkout", "-q", "main", cwd=top)
     _publish_default(repo, top)
 
@@ -391,10 +402,20 @@ def test_3_session_and_next_report_stale_git_work_without_changing_it(
         "Story with a default branch update", "Partly merged story", "Fix an older issue",
     }
     assert "Recent approved story" not in "\n".join(stale_lines)
+    assert "Fix a recent issue" not in "\n".join(stale_lines)
     assert "Held story" not in "\n".join(stale_lines)
     assert state_snapshot() == before
 
     shown = _next(repo, top)
+    shown_lines = shown.splitlines()
+    assert "Recent approved story is approved. Idle for 1 day." in shown_lines, shown
+    assert "Fix a recent issue is in progress. Idle for 6 hours." in shown_lines, shown
+    assert "Undated approved story is approved." in shown_lines, shown
+    assert "Four day approved story is approved." in shown_lines, shown
+    assert "Four day approved story has not moved for 4 days." in shown_lines, shown
+    assert "Fix an older issue is in progress." in shown_lines, shown
+    assert "Fix an older issue has not moved for 5 days." in shown_lines, shown
+    assert "Held story is held for later." in shown_lines, shown
     assert ("Ask the owner: start, hold or drop? Start: forge task start OLD-ONE/ONE. "
             "Hold: forge story drop OLD-ONE --later. "
             'Drop: forge story drop OLD-ONE --because "<reason>".') in shown, shown
