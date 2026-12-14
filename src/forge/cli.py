@@ -28,7 +28,7 @@ REFUSALS = {
 ROUTES = {
     "init": "init", "sync": "sync", "doctor": "doctor", "test": "fasttest",
     "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
-    "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
+    "note": "live_note", "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
     "story approve": "approval", "task start": "task", "task withdraw": "withdraw", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
     "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land", "release": "release",
     "spec save": "records", "spec confirm": "records", "spec measure": "records",
@@ -178,7 +178,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             refuse(REFUSALS["usage"], prog="forge next",
                    problem="Use --move ITEM with either --before OTHER or --after OTHER and no other options")
         args.queue = True
-    if (top and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
+    if (top and args.words != "note" and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
             and not (args.words == "next" and args.move)
             and Path(top, "forge.toml").is_file()):
         from forge import event_log
@@ -233,7 +233,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         function = None
     if function is None:
         refuse(REFUSALS["not_built"], command=args.words)
-    wake_runner = args.words not in ("test", "release", "task withdraw") and (
+    wake_runner = args.words not in ("test", "release", "task withdraw", "note") and (
         not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
     try:
         with contextlib.ExitStack() as command:
@@ -249,7 +249,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             stops.lift(Path.cwd(), args.item, keep_stop=True)
         # Give the command first use of its checkout. These commands and hooks own their cleanup.
         if (result == 0 and top and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
-                and args.words not in ("doctor", "land", "next", "start", "release")):
+                and args.words not in ("doctor", "land", "next", "start", "release", "note")):
             from forge import doctor
 
             requested = (args.item,) if args.words in ("close", "merge") else ()

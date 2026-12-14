@@ -813,14 +813,20 @@ recording traps from the story's review rounds.
 
 ## Steering a Codex worker
 
-Use `forge work <item> --note "<text>"` or `forge land <item> --note "<text>"` to guide a
-starting or running builder from any checkout of the same repo on this machine. A queued
-note stays in that round. If handback prints a note, send it to the same subagent,
-then hand back its reply.
+From any checkout, use `forge note <item> "<text>"` during a local Codex build, fix or
+plan read. Use `forge note ask "<text>"` in the checkout where you asked.
+A receipt confirms delivery. Notes stay within Scope.
 
-Open [worker steering and session recovery](run-reference.md#steering-a-codex-worker) when a worker asks a question, needs a note,
-or cannot start or resume. For tool choices, model and effort settings, and
-helpers, see [worker models and routing](settings-reference.md#worker-models-and-routing).
+Claude, Gemini, code reviews, runs between attempts and runs started before the
+upgrade cannot take live notes.
+Forge never queues refused notes. Use `forge ask "<text>"` for questions or `forge next`
+for reviews and plan reads. For a starting or running builder or fixer, use
+`forge work <item> --note "<text>"` or `forge land <item> --note "<text>"`.
+Queued notes stay in that round. Send handback notes to the same subagent and
+hand back its reply.
+
+See [questions and recovery](run-reference.md#steering-a-codex-worker)
+and [tools, models and effort](settings-reference.md#worker-models-and-routing).
 
 ## Build simple
 
