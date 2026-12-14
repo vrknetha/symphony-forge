@@ -82,6 +82,7 @@ def test_5_forge_stays_small(repo):
     commands = callable_root_commands(repo)
     # Decisions 0104/0105 add test/stop; FORGE-MOD-1 adds lanes; FORGE-BOARD-3 adds assign.
     # FORGE-INTAKE-1 adds start; the forge-ask fix adds ask; FORGE-RELEASEBRANCH-1 adds release.
+    # FORGE-NOTES-1 adds note as the 27th command.
     assert len(commands) <= 27, f"{len(commands)} commands: {commands}"
 
 
