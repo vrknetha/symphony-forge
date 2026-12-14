@@ -581,7 +581,9 @@ already moved at the switch; the command tells the user to run `forge next`.
 
 ### Tests and CI in this repo
 
-- Behaviour tests drive the real `forge` command in temporary git repos. A bare remote stands in
+- Keep at least one subprocess test for each CLI command, hook and refusal message.
+  Pure logic tests can use `from forge.score import …` for deterministic inputs and return values.
+  Subprocess tests drive the real `forge` command in temporary git repos. A bare remote stands in
   for GitHub's git side, and stub `gh`, `claude` and Autoreview programs sit on `PATH`. Host-hook
   tests feed Claude-shaped and Codex-shaped payloads through the commands written in the
   generated `.claude/settings.json` and `.codex/hooks.json`.

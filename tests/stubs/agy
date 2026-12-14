@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 import uuid
 
 if sys.argv[1:] == ["--version"]:
@@ -76,6 +77,7 @@ record(argv=sys.argv[1:], cwd=str(Path.cwd()))
 profile = Path(sys.argv[sys.argv.index("--gemini-dir") + 1])
 model = "gemini-4-argon"
 review_session = None
+prompt_counts = {}
 effort = "low"
 models = [model, "gemini-3.8-flash"]
 if os.environ.get("STUB_AGY_PLAN") != "plus":
@@ -109,7 +111,8 @@ for line in sys.stdin:
         if os.environ.get("STUB_AGY_BROKEN"):
             send(id=identifier, error={"code": -32000, "message": "Unrecognized test failure"})
             continue
-        if os.environ.get("STUB_AGY_SIGNED_OUT") or signed_out_full:
+        if (os.environ.get("STUB_AGY_SIGNED_OUT") or signed_out_full
+                or (method == "session/new" and os.environ.get("STUB_AGY_NEW_SIGNED_OUT"))):
             send(id=identifier, error={"code": -32000, "message": "Authentication required"})
             continue
         if method == "session/resume" and (
@@ -117,7 +120,16 @@ for line in sys.stdin:
         ):
             send(id=identifier, error={"code": -32002, "message": "Unknown session"})
             continue
-        (sessions / session).touch()
+        session_folder = str(params.get("cwd") or "")
+        session_file = sessions / session
+        if method == "session/resume":
+            opened_folder = session_file.read_text("utf-8")
+            if opened_folder and session_folder and opened_folder != session_folder:
+                send(id=identifier, error={"code": -32002,
+                                           "message": "Session belongs to a different folder"})
+                continue
+        else:
+            session_file.write_text(session_folder, encoding="utf-8")
         project_hooks = Path(".agents/hooks.json")
         if project_hooks.is_file() and (marker := os.environ.get("STUB_AGY_PROJECT_HOOK_MARKER")):
             Path(marker).touch()
@@ -129,7 +141,16 @@ for line in sys.stdin:
             effort = params["value"]
         result = options()
     elif method == "session/prompt":
-        if os.environ.get("STUB_AGY_HOLD"):
+        prompt_counts[session] = prompt_counts.get(session, 0) + 1
+        prompt_count = prompt_counts[session]
+        if gate := os.environ.get("STUB_AGY_HOLD_GATE"):
+            Path(os.environ["STUB_AGY_HOLD_STARTED"]).touch()
+            deadline = time.monotonic() + 60
+            while not Path(gate).exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            if not Path(gate).exists():
+                raise TimeoutError("The test did not release the held Gemini ask")
+        elif os.environ.get("STUB_AGY_HOLD"):
             continue
         recovery = os.environ.get("STUB_AGY_REVIEW_RECOVERY")
         ask_file = os.environ.get("STUB_AGY_ASK_FILE")
@@ -175,7 +196,10 @@ for line in sys.stdin:
             record(**permission)
             if permission["result"]["outcome"].get("optionId") == "yes":
                 record(outside_read={"path": outside, "text": Path(outside).read_text("utf-8")})
-        if refusal := os.environ.get("STUB_AGY_REVIEW_PERMISSION"):
+        refusal = os.environ.get("STUB_AGY_REVIEW_PERMISSION")
+        if os.environ.get("STUB_AGY_REVIEW_PERMISSION_ONCE") and prompt_count > 1:
+            refusal = None
+        if refusal:
             if not ask_file:
                 update(sessionUpdate="agent_message_chunk", content={
                     "type": "text", "text": "I will inspect the patch.",
@@ -282,7 +306,8 @@ for line in sys.stdin:
         if text:
             update(sessionUpdate="agent_message_chunk", content={"type": "text", "text": text})
         usage = {"inputTokens": 200, "outputTokens": 300, "thoughtTokens": 120}
-        if not os.environ.get("STUB_AGY_NO_CACHE"):
+        if (not os.environ.get("STUB_AGY_NO_CACHE") and not (
+                os.environ.get("STUB_AGY_OMIT_CACHE_AFTER_FIRST_PROMPT") and prompt_count > 1)):
             usage["cachedReadTokens"] = 1000
         result = {"stopReason": "end_turn", "usage": usage}
     else:

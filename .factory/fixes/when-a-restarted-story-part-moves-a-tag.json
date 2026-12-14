@@ -1,0 +1,96 @@
+{
+  "base": "61198827ef93ea822c6f76940e2be6a696416ab3",
+  "branch": "fix/when-a-restarted-story-part-moves-a-tag",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a261b7-5bb3-78e1-bae2-a116e53f73d6",
+    "head": null,
+    "start": "f3e31298af44a526206dc038547ad6c6425948f2"
+  },
+  "done_when": "A laptop with stale forge-start and forge-plan tags updates both on the next Forge fetch without manual cleanup, while unrelated tags retain Git\u2019s usual protection.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "fetch_tags() in src/forge/repo.py",
+      "file": "src/forge/repo.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 376,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "fetch_tags turns non-tag branch fetch failures (exit 1) into success",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "13fcc738be018162f1b781317b124bc763031324612d100b6a8b68fd16194d37",
+    "changed": "e81352a968580f1376709496b5cdae83996bbed3fa28926e4e8698aa41556794",
+    "commit": "df1d4d881d1b83156701faab1ed5b57c69028c3a",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "fac8b53d-4df7-411a-a1df-b37fa2294f25",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 3,
+  "scope": [
+    "src/forge/backfill.py",
+    "src/forge/board.py",
+    "src/forge/board_server.py",
+    "src/forge/repo.py",
+    "src/forge/task.py",
+    "tests/test_task.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T20:47:54.343182+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T20:48:47.323753+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T21:01:46.584906+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T21:56:44.365194+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T22:02:56.435383+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T00:06:43.881374+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T00:10:30.997418+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "142edf86-81e2-4f78-87d5-34cd13005d9d",
+    "head": "2811759ce66bbcefa9c10cfd62e837963e575d28",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "why": "When a restarted story part moves a tag on GitHub, Git refuses to replace the stale tag on another laptop, so Forge fails to fetch until someone deletes the local tag by hand.",
+  "worker": "codex"
+}

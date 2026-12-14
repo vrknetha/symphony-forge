@@ -1,0 +1,46 @@
+{
+  "approval": {
+    "at": "2026-12-07T16:50:31.289936+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01WmP1hAkcMvAEviD6gwJZ4A",
+    "hash": "0c365b24d5bd895a39633b0d961749e866fa8703739725683efca4dfe1912f5d",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25102-db3f-7100-b460-79273416a6a2",
+    "head": null,
+    "start": "475f0b8ac056d731ab6a2de40775fada79cb6476"
+  },
+  "doc": "plans/FORGE-LAYERS-1.md",
+  "human_touches": 2,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-07T01:10:49.228377+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T14:37:21.519448+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T15:23:06.281509+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T16:50:41.736432+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Give Forge four layers with one-way imports",
+  "touch_ids": [
+    "d924911da266be874bdd80fb",
+    "e1f720ca7c211b2138d10742"
+  ],
+  "touch_tracking": true,
+  "touches": 2
+}

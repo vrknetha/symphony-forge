@@ -1,0 +1,169 @@
+{
+  "accounting_since": "2026-12-14T11:04:29.875531+00:00",
+  "branch": "task/FORGE-NOMISS-1-QUEUE",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "unfinished() in src/forge/work_queue.py",
+      "file": "src/forge/work_queue.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 237,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Every open Forge pull request, started branch or worktree, active plan, and unmerged approved part has an action or stop",
+      "work": 3
+    },
+    {
+      "area": "wait_state() in src/forge/work_queue.py",
+      "file": "src/forge/work_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 303,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Wait mode skips published stops on active plans and checked-out branches",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 697,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Closing a human-merge pull request leaves its unfinished branch without a next action",
+      "work": 2
+    },
+    {
+      "area": "_resolve_branch_item() in src/forge/work_queue.py",
+      "file": "src/forge/work_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 131,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A stale local branch hides a teammate's newer branch stop during offline wait",
+      "work": 2
+    },
+    {
+      "area": "needs_you() in src/forge/board_facts.py",
+      "file": "src/forge/board_facts.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 945,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "The board discards stops on approved work that could not start",
+      "work": 2
+    },
+    {
+      "area": "test_1_wait_reports_a_teammates_stop_without_a_local_checkout() in tests/test_wait_for_teammate_stop.py",
+      "file": "tests/test_wait_for_teammate_stop.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 59,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Item 3's shared inventory and next actions are not verified across the CLI and board",
+      "work": 3
+    },
+    {
+      "area": "test_1_runner_moves_approved_work_to_merge() in tests/test_runner_moves_approved_work_to_merge.py",
+      "file": "tests/test_runner_moves_approved_work_to_merge.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1295,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: The required old-work CLI and eight-day offline wait cases are missing",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "46d71c2c052561a5913e77d4577599fb694761e963b1b1e782fdb690f07188c0",
+    "changed": "bda305a75029b7124d72c3ee554cc74804c395b2e98a7f6b6cf8ab0624c02a8e",
+    "commit": "09050f122774242c37382b5b49c5922ad40dd5aa",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an unfinished item already has a needs-you entry when a current runner or published stop supplies a different reason and next step.\nThe repair admits approved and building rows, but board_facts.py:964\u2013970 updates an existing entry only for manual stops or reasons containing 'closed without merging'. Other non-question stops, including a published conflict, are silently discarded. For questions, lines 975\u2013979 can still attach the new next step while retaining an unrelated reason and detail. Preserve the current stop's matching reason and next step when combining it with an existing entry. The added approved-part test exercises only a manual stop without an existing entry.",
+        "file": "src/forge/board_facts.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 964,
+        "priority": "P1",
+        "title": "The board discards stops on approved work that could not start",
+        "work": 2
+      }
+    ],
+    "id": "5cc3bfea-e7ec-486e-9838-d7cc3b4cca44",
+    "last_finding_number": 7,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T02:43:46.603408+00:00",
+      "dependency": "FORGE-RUNAGE-1/PICKUP",
+      "ended_at": "2026-12-14T11:03:58Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b3920572-6bcb-4dfa-b7fd-2e40d2e5a3a9"
+    },
+    {
+      "at": "2026-12-14T11:04:29.858712+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T11:06:59.089214+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T12:25:09.091236+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T12:26:07.633104+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T13:59:52.629566+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "31fa85a5-f823-4617-a4bf-6b7d776379de",
+    "head": "381f3010f3075d9128708a7f16ffbce732d250ea",
+    "keys": {
+      "the open P0 not done: every open forge pull request, started branch or worktree, active plan, and unmerged approved part has an action or stop in src/forge/work_queue.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

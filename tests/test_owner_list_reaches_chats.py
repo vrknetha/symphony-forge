@@ -8,7 +8,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from conftest import Repo
 from test_close import CLEAN, env  # noqa: F401
 from test_land import land  # noqa: F401
 from test_runner_moves_approved_work_to_merge import (
@@ -69,7 +68,11 @@ def test_9_owner_list_counts_other_stops_and_drops_a_merged_item(land, tmp_path,
     shown = _context(repo)
     assert "saved-fix: You stopped this item. (Next: forge land saved-fix)" in shown
     assert "runner-fix:" in shown and "(Next: merge https://" in shown
-    repo.git("update-ref", "refs/remotes/origin/main", "refs/heads/fix/saved-fix")
+    merged_head = repo.git("rev-parse", "refs/heads/fix/saved-fix")
+    # Publish to the test remote so a runner fetch cannot undo the simulated merge.
+    repo.git("push", "-q", (tmp_path / "remote.git").as_posix(),
+             "refs/heads/fix/saved-fix:refs/heads/main", _fixture_remote=True)
+    _wait_for(lambda: repo.git("rev-parse", "refs/remotes/origin/main") == merged_head)
     remaining = _context(repo)
     assert "Forge needs you: 1 open stop." in remaining
     assert "Merged saved-fix." in remaining
@@ -155,7 +158,7 @@ def owner_client(repo, gh, tmp_path):
     client, remote = tmp_path / "client", tmp_path / "client.git"
     repo.git("init", "-q", "--bare", "-b", "main", remote.as_posix())
     repo.git("init", "-q", "-b", "main", client.as_posix())
-    client = Repo(client, repo.bin)
+    client = repo.at(client)
     client.git("remote", "add", "origin", remote.as_posix())
     gh.respond("api", stdout="{}")
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,

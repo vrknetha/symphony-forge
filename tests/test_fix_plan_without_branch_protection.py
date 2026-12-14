@@ -3,7 +3,7 @@
 import json
 import subprocess
 
-import test_migrate
+from test_live_adopt import ANSWERS, BRANCH, ITEM, _live_app
 
 STORY = "FIX-FORGE-INIT-AND-A-MIGRATION-S-CLOSE-STOP"
 ENDPOINT = "repos/{owner}/{repo}/branches/main/protection"
@@ -47,20 +47,19 @@ def test_2_init_still_refuses_another_protection_error(repo, gh, tmp_path):
     assert "skipped" not in initialized.stdout
 
 
-def test_3_migration_close_skips_protection_the_plan_does_not_offer(
-        repo, gh, tmp_path, monkeypatch):
-    test_migrate._copied_client(repo, tmp_path, monkeypatch)
-    moved = repo.forge("migrate")
-    assert moved.returncode == 0, moved.stderr
-    repo.git("merge", "-q", "--no-ff", "-m", "Move to Forge v1", "forge/migrate-v1")
+def test_3_adoption_close_skips_protection_the_plan_does_not_offer(repo, gh):
+    _live_app(repo)
+    adopted = repo.forge("init", *ANSWERS)
+    assert adopted.returncode == 0, adopted.stderr
+    repo.git("merge", "-q", "--no-ff", "-m", "Adopt Forge", BRANCH)
     repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
     gh.respond("pr", "list", stdout=json.dumps([{"number": 7, "state": "MERGED", "body": ""}]))
     gh.respond("api", "--method", "PUT", stdout="{}")
     _plan_answer(gh)
 
-    closed = repo.forge("close", "migrate-v1")
+    closed = repo.forge("close", ITEM)
     assert closed.returncode == 0, closed.stderr
-    assert SKIPPED in closed.stdout
+    assert SKIPPED.replace("the tests", "the build and lint and tests") in closed.stdout
     assert not [call for call in gh.calls() if call[:3] == ["api", "--method", "PUT"]]
 
 

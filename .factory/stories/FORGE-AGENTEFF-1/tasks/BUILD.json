@@ -1,0 +1,50 @@
+{
+  "branch": "task/FORGE-AGENTEFF-1-BUILD",
+  "chat": {
+    "approval": "1d9398b52af2be2799cc1786fd849244461a03bb916857874859b51870121271",
+    "claude": null,
+    "conversation": "01a25133-5ed0-78f1-a955-eeaf2a0ac991",
+    "head": null,
+    "start": "44ba8b7b194f82069d002facf1268e90702863cf"
+  },
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d41d647152f88dab1cb90371294311f1f32d16122dc29e81997b319f6a840640",
+    "changed": "725e73a217fc1d346e26320bbfd9f662fdd375e79875e54624e801be872b476f",
+    "commit": "7a8d9e921d6e9f8f86671ac5d7df292ed870821a",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "7a5788f6-b1f0-4581-a48e-8847a69d57eb",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T15:49:46.673046+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T15:50:48.028883+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T16:13:59.636183+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "a11e9dc0a0adc4a6b634341bd943530659e46e51",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

@@ -1,0 +1,86 @@
+{
+  "branch": "task/FORGE-CATCHUP-1-CATCH-UP",
+  "chat": {
+    "approval": "965b137e8c7c4b85d9a033420521d3d04b2ba039f9825e94e702d3baf71ceab7",
+    "claude": null,
+    "conversation": "01a25b8f-b7ae-7f43-9de4-a3ebe9512231",
+    "head": null,
+    "start": "9e4fa911110f9f0e9a8d6a6f6498ac6e2bf60266"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "tests/test_merge_skips_ci_without_overlap.py",
+      "file": "tests/test_merge_skips_ci_without_overlap.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 22,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2: tests/test_merge_skips_ci_without_overlap.py::test_1_merge_reuses_checks_only_for_clean_independent_catch_ups",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b26f255cc36d6fc4dcbeb1ba526aacb4c0328ff38430a4edfef2fde723a3f3e4",
+    "changed": "0ccd58980efe6b0b638e1a7c1e0771c62fdfd1d2f903f016b59e3e68f61d429b",
+    "commit": "e9dd52ee74db54354d27b94da9446fff9c65279e",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "bcb9b181-cf9e-439b-b118-00c3fe60d07a",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T16:07:22.960986+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T16:07:53.185963+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:24:44.749738+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T16:25:17.244933+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:28:33.378195+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T19:15:03.635342+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T21:21:28.035908+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T21:28:34.266914+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "a0710b06-aae0-4a7e-87f0-ebae31e610fd",
+    "head": "7048799b5c2cd2437b6c7f9576c4616fa163c34d",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

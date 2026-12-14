@@ -4,10 +4,12 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import tomllib
-from contextlib import nullcontext
+from contextlib import chdir, nullcontext
 from pathlib import Path
-from forge import board_facts, checks, close, codex, github, githooks, prcheck, repo, review, story, task, time_records
+from urllib.parse import quote
+from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, githooks, prcheck, quicktest, repo, review, review_skip, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -29,16 +31,17 @@ REFUSALS = {
     "taken": ("The fix let-the-agent-merge holds other work, so Forge left it alone.", "finish or remove that fix, then forge merge enable"),
     "owner_merges": ("{item} changes the merge setting in forge.toml, so only the repo owner merges its pull request.", "the repo owner merges its pull request, then forge next"),
     "not_ready": ("Forge has no clean ready record for {item}.", "forge close {item}"),
+    "docs_stale": ("The mechanical review for {item} is no longer valid: {problem}", "forge close {item}"),
     "changed": ("The pull request's head changed since Forge recorded {item} ready.", "forge close {item}"),
     "retest_failed": ("The combined change failed its tests.\n{tests}", "forge work {item}"),
     "dirty_retest": ("The worktree has uncommitted changes:\n{files}",
                      "commit or set aside these changes, then forge merge {item}"),
-    "base_moved": ("The default branch moved five times after the retest. Run forge merge again.",
-                   "forge merge {item}"),
     "pr": ("Forge needs an open pull request for {item} targeting {default} from {branch}.",
            "open or correct its pull request, then forge close {item}"),
     "draft": ("The pull request for {item} is a draft, so GitHub cannot merge it.",
               "mark the pull request ready for review, then forge merge {item}"),
+    "queue_removed": ("GitHub removed the pull request after its queue checks failed: {url}.",
+                      "open the pull request timeline, fix the failure, then run forge close {item}"),
     "merge_failed": ("GitHub did not merge the pull request for {item}: {reason}.", "check the pull request, then forge merge {item}"),
     "pending": ("GitHub has not finished merging the pull request for {item}.", "check the pull request, then forge merge {item}"),
     "stacked": ("{item} builds on {base}, which hasn't merged yet.", "forge merge {base}"),
@@ -88,9 +91,7 @@ def _queue_pr(top: Path, item: str, pr: dict) -> dict | None:
         return current
     if (submitted and submitted[1] == head and submitted[2] != removal.get("id")
             and removal.get("reason") in ("failed_checks", "checks_timed_out")):
-        repo.refuse(("GitHub removed the pull request after its queue checks failed: {url}.",
-                     "open the pull request timeline, fix the failure, then run forge close {item}"),
-                    url=current["url"], item=item)
+        repo.refuse(REFUSALS["queue_removed"], url=current["url"], item=item)
     current["last_removal"] = removal.get("id", "-")
     return current
 
@@ -116,6 +117,80 @@ def queue_status(top: Path, worktree: Path, item: str) -> bool:
             _say_queued(item, current)
             return True
     return False
+
+
+def _shared_test_input(name: str) -> bool:
+    path = Path(name)
+    return (
+        name.startswith((".github/workflows/", ".forge/"))
+        or "templates" in path.parts[:-1]
+        or path.name in {"forge.toml", "conftest.py", "package.json", "pyproject.toml", "Pipfile",
+                         "pytest.ini", "tox.ini", "setup.cfg", "pnpm-workspace.yaml", "nx.json",
+                         "turbo.json", ".npmrc", ".nvmrc", ".node-version", ".python-version"}
+        or bool(re.fullmatch(r"requirements.*\.txt|tsconfig.*\.json", path.name))
+        or bool(re.search(r"(^|[.-])(lock|config)([.-]|$)", path.name))
+        or name.startswith("scripts/") and path.name.startswith(("test.", "affected."))
+        or bool({"tests", "test", "__tests__", "spec"}.intersection(path.parts[:-1]))
+        and (".setup." in path.name or bool(re.fullmatch(r"setup.*\..*", path.name)))
+    )
+
+
+def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dict, pr: dict) -> bool:
+    if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
+        return False
+    try:
+        with chdir(worktree):
+            if repo.git("rev-parse", "HEAD") != head or repo.run(
+                    "git", "merge-tree", "--write-tree", "--no-messages", head, target).returncode:
+                return False
+            diff = ("diff", "--name-only", "--no-renames", base)
+            own, incoming = (set(fasttest.git_files(*diff, tip)) for tip in (head, target))
+            if any(name in own or _shared_test_input(name) for name in incoming
+                   if not name.startswith(review.BOOKKEEPING)):
+                return False
+            # Rulesets can require a refresh before GitHub reports BEHIND.
+            # The pull request status also covers classic branch protection.
+            branch = quote(pr["baseRefName"], safe="")
+            response = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/rules/branches/{branch}")
+            rules = json.loads(response.stdout) if not response.returncode else None
+            if not isinstance(rules, list) or any(
+                rule["type"] == "required_status_checks"
+                and rule["parameters"]["strict_required_status_checks_policy"] is not False
+                for rule in rules
+            ):
+                return False
+            shown = repo.run("gh", "pr", "view", str(pr["number"]), "--json", "mergeStateStatus")
+            if shown.returncode or json.loads(shown.stdout)["mergeStateStatus"] != "CLEAN":
+                return False
+            fast = config.get("fast_test")
+            if fast and not re.search(r"\bforge test --pytest(?:\s|$)", fast):
+                return True
+            runners = [kind for kind, _, _ in quicktest.test_parts(worktree, config["test"])]
+            if runners != ["python"]:
+                return bool(runners)
+            selected, _, _, _ = fasttest.related(base)
+            if incoming.intersection(selected):
+                return False
+            # shortcut: direct pytest references only, the nightly suite checks indirect changes.
+            for name in incoming:
+                source = Path(name)
+                if source.suffix != ".py":
+                    continue
+                root = fasttest.source_root(source)
+                for test in map(Path, selected):
+                    folders = (Path("."), root, test.parent, *(folder for folder in source.parents
+                                if folder.name in {"test", "tests"}))
+                    for folder in set(folders):
+                        if not source.is_relative_to(folder):
+                            continue
+                        parts = fasttest.module_parts(source.relative_to(folder))
+                        if parts[-1] == "__init__":
+                            parts.pop()
+                        if parts and fasttest.mentions(test, ".".join(parts), source):
+                            return False
+            return True
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError):
+        return False
 
 
 def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
@@ -209,15 +284,14 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
         if repo.git("rev-parse", branch, cwd=top) != head:
             repo.refuse(REFUSALS["changed"], item=item)
         config = repo._sample_settings(worktree, repo._config_text(after or ""), head)
-        moves = 0
         while True:
             checked_default = repo.git("rev-parse", f"origin/{default}", cwd=top)
+            base = repo.git("merge-base", head, checked_default, cwd=top)
             if not queued_pr and base != checked_default:
-                if not worktree.exists():
+                restore_worktree = not worktree.exists()
+                if restore_worktree:
                     repo.run("git", "worktree", "remove", str(worktree), cwd=top)
                     repo.git("worktree", "add", "-q", str(worktree), branch, cwd=top)
-                print(f"{default} moved; Forge will merge it into this branch and run the related tests.",
-                      flush=True)
                 status = repo.run("git", "status", "--porcelain", "-z", "--no-renames",
                                   "--untracked-files=all", cwd=worktree)
                 status.check_returncode()
@@ -225,31 +299,42 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                 if any(changes):
                     repo.refuse(REFUSALS["dirty_retest"], item=item,
                                 files="\n".join(f"- {entry[3:]}" for entry in changes if entry))
-                close._merge_default(worktree, item, branch, default,
-                                     {**pr, "mergeStateStatus": "BEHIND"}, repo.config(worktree),
-                                     publish=False)
-                checked_default = repo.git("merge-base", "HEAD", f"origin/{default}", cwd=worktree)
-                config = repo.config(worktree)
-                if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
-                    command = (config["fast_test"] or config["test"]).replace("{base}", head)
-                    failed, tested = review.test_run(worktree, command, head, always=True)
-                    print(tested, flush=True)
-                    if failed:
-                        repo.refuse(REFUSALS["retest_failed"], item=item,
-                                    tests=tested.rsplit("Failed tests:\n", 1)[-1])
-                else:
-                    print(f"Pull request CI runs the combined change's tests. "
-                          f"If the wait ends, run forge merge {item} after the checks pass.", flush=True)
-                combined = repo.git("rev-parse", "HEAD", cwd=worktree)
-                state = story.json_of(story.show(worktree, combined, repo.state_path(item)))
-                state["review"].update(
-                    changed=review.fingerprint(combined, item, worktree, state, checked_default),
-                    branch_diff=review.fingerprint(combined, item, worktree, state, checked_default, branch_diff=True))
-                close._save(worktree, item, state, "Keep the review on the combined change")
-                head = repo.git("rev-parse", "HEAD", cwd=worktree)
-                checks.push_after_checks(worktree, branch, slot=getattr(args, "check_slot", None))
-                receipt["commit"] = head
-                _save_ready(path, receipt)
+                if (restore_worktree or stacked_on or refreshed
+                        or not _reuse_checks(worktree, base, head, checked_default, config, pr)):
+                    print(f"{default} moved; Forge will merge it into this branch and run the related tests.",
+                          flush=True)
+                    close._merge_default(worktree, item, branch, default,
+                                         {**pr, "mergeStateStatus": "BEHIND"}, repo.config(worktree),
+                                         publish=False)
+                    checked_default = repo.git("merge-base", "HEAD", f"origin/{default}", cwd=worktree)
+                    config = repo.config(worktree)
+                    combined = repo.git("rev-parse", "HEAD", cwd=worktree)
+                    state = story.json_of(story.show(worktree, combined, repo.state_path(item)))
+                    if (review_record := state.get("review")) and (problem := review_skip.mechanical_problem(
+                            worktree, item, state, config, checked_default, combined, review_record)):
+                        repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
+                    if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
+                        command = (config["fast_test"] or config["test"]).replace("{base}", head)
+                        failed, tested = review.test_run(worktree, command, head, always=True)
+                        print(tested, flush=True)
+                        if failed:
+                            repo.refuse(REFUSALS["retest_failed"], item=item,
+                                        tests=tested.rsplit("Failed tests:\n", 1)[-1])
+                    else:
+                        print(f"Pull request CI runs the combined change's tests. "
+                              f"If the wait ends, run forge merge {item} after the checks pass.", flush=True)
+                    state["review"].update(
+                        changed=review.fingerprint(combined, item, worktree, state, checked_default),
+                        branch_diff=review.fingerprint(combined, item, worktree, state, checked_default, branch_diff=True))
+                    close._save(worktree, item, state, "Keep the review on the combined change")
+                    head = repo.git("rev-parse", "HEAD", cwd=worktree)
+                    checks.push_after_checks(worktree, branch, slot=getattr(args, "check_slot", None))
+                    receipt["commit"] = head
+                    _save_ready(path, receipt)
+            checked_state = story.json_of(story.show(top, head, repo.state_path(item)))
+            if (review_record := checked_state.get("review")) and (problem := review_skip.mechanical_problem(
+                    top, item, checked_state, config, checked_default, head, review_record)):
+                repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
             try:
                 if (checks.required(worktree if worktree.exists() else top, default, head) is not None
                         or queued_pr or repo.test_place(config) == "ci"):
@@ -300,25 +385,24 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     repo.refuse(REFUSALS["owner_merges" if item == ENABLE else "disabled"], item=item)
                 if nightly := red(top, item=item):
                     repo.refuse(REFUSALS["red_default"], run=nightly)
+                from forge import stops
+                if stops.stopped(top, item):
+                    raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
                 if queued_pr or repo.git("rev-parse", f"origin/{default}", cwd=top) == checked_default:
-                    from forge import stops
+                    from forge import runner_batch
                     if "/" in item:
                         task.require_active(item, top)
-                    elif stops.stopped(top, item):
-                        raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
                     if not queued_pr:
+                        runner_batch.require_current(top, item, head, default)
                         done = repo.run("gh", "pr", "merge", str(pr["number"]), "--squash",
                                         "--subject", pr["title"], "--body-file", "-", "--match-head-commit", head,
                                         cwd=top, input=body, timeout=60)
                     break
-            moves += 1
-            if moves >= 5:
-                repo.refuse(REFUSALS["base_moved"], item=item)
-            base = checked_default
         if queued_pr:
             body_path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
             body_path.write_bytes(body.encode("utf-8"))
             close._gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_path))
+            runner_batch.require_current(top, item, head, default)
             done = repo.run("gh", "api", "graphql", "-f", f"id={queued_pr['id']}", "-f", f"head={head}",
                             "-f", "query=mutation($id:ID!, $head:GitObjectID!) { "
                                   "enqueuePullRequest(input:{pullRequestId:$id, expectedHeadOid:$head}) "
@@ -427,9 +511,10 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
         repo.refuse(REFUSALS["remote_branch"], item=item)
     repo.git("fetch", "-q", "origin", default, cwd=top)
     ended_at = story.merged_at(top, f"origin/{default}", repo.state_path(item))
+    dependency_time.released(top, item, f"origin/{default}", merged_at=(finished or {}).get("mergedAt") or ended_at)
     print(time_records.merge_line(top, item, local,
                                   body if pr["state"] == "OPEN" else pr.get("body") or "", ended_at))
-    from forge import land
+    from forge import event_log, land
 
     with land.worktree_cleanup(top, item, own_merge=True) as allowed:
         if allowed:
@@ -438,6 +523,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             receipt["tidied"] = True  # The normal finished-folder cleanup can try again.
             _save_ready(path, receipt)
             print(f"Merged {item}. Forge kept its worktree while another command uses it.")
+    event_log.clean_finished_item(top, item)
     if failed_archives:
         print(f"Forge could not archive these Codex conversations for {item}: "
               f"{', '.join(failed_archives)}. Codex can archive them later.")
@@ -448,7 +534,8 @@ def _tidy_worktree(top: Path, item: str, branch: str, worktree: Path, head: str,
                    path: Path, receipt: dict) -> None:
     if not worktree.exists():
         print(f"Merged {item}. Its worktree was already removed.")
-        path.unlink(missing_ok=True)
+        if not receipt.get("pending_archives"):
+            path.unlink(missing_ok=True)
         return
     status = repo.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all",
                       cwd=worktree).split("\0")
@@ -476,7 +563,7 @@ def _tidy_worktree(top: Path, item: str, branch: str, worktree: Path, head: str,
             if repo.run("git", "show-ref", "--verify", f"refs/heads/{branch}", cwd=top).returncode == 0:
                 repo.git("branch", "-D", branch, cwd=top)
             print(f"Merged {item} and removed its worktree and local branch.")
-    if dirty or advanced:
+    if dirty or advanced or receipt.get("pending_archives"):
         receipt["tidied"] = True
         _save_ready(path, receipt)
     else:
@@ -588,6 +675,8 @@ def red(top: Path, *, item: str = "") -> str:
                         reason=f"GitHub did not answer: {str(error).rstrip('.')}")
         if run.get("conclusion") != "failure":
             return ""
+        if board_facts.run_failure(top, run, default, full=True)["outdated"]:
+            continue
         name = run.get("display_title") or run.get("name") or "Full test suite"
         return name + (f" ({run['html_url']})" if run.get("html_url") else "")
     return ""
@@ -597,10 +686,11 @@ def _conversations(top: Path, item: str) -> set[str]:
     base = repo.forge_dir(top) / "threads" / ("task" if "/" in item else "fix") / item
     found = {saved} if isinstance(saved := codex.record(top, item).get("conversation"), str) else set()
     try:
-        for line in base.with_suffix(".log").read_text(encoding="utf-8").splitlines():
-            thread = json.loads(line).get("conversation")
-            if isinstance(thread, str):
-                found.add(thread)
+        with base.with_suffix(".log").open(encoding="utf-8") as log:
+            for line in log:
+                thread = json.loads(line).get("conversation")
+                if isinstance(thread, str):
+                    found.add(thread)
     except (OSError, ValueError):
         pass
     return found

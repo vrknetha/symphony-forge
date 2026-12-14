@@ -31,6 +31,7 @@ HALF_PLAN = PLAN.replace(
     "## Tasks\n", f"- Builders run `{CODE}`\n\n{WORD}\n\n## Tasks\n", 1)
 
 SCRIPT = r"""
+import os
 import json, re, sys
 from playwright.sync_api import expect, sync_playwright
 url = sys.argv[1]
@@ -134,7 +135,8 @@ def releases_and_insights(page, where):
     check(page, (where, 'insights'))
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         for width, scheme in ((768, 'light'), (768, 'dark'), (600, 'light'), (1000, 'light'), (1099, 'light'), (1100, 'light')):
             where = (width, scheme)

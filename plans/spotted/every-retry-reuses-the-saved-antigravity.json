@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/antigravity.py\tFollow-up: Clear discarded Antigravity worker session before starting a fresh build turn",
+      "kind": "edge",
+      "path": "src/forge/antigravity.py",
+      "line": 496,
+      "text": "Follow-up: Clear discarded Antigravity worker session before starting a fresh build turn",
+      "from": "review",
+      "item": "every-retry-reuses-the-saved-antigravity",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

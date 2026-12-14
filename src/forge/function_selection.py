@@ -3,11 +3,11 @@ import ast
 import os
 import re
 import subprocess
+import zlib
 from pathlib import Path
 
 from forge import fasttest, function_map, review
 
-WIDEN = "Running the full test suite: "
 # Forge's own tests. A starter's test template under src/forge/ is Forge source with no map entry.
 TEST_FILE = re.compile(r"tests/(.*/)?(test_[^/]*|[^/]*_test)\.py")
 
@@ -16,22 +16,22 @@ TEST_FILE = re.compile(r"tests/(.*/)?(test_[^/]*|[^/]*_test)\.py")
 PLUGIN = """
 @pytest.hookimpl(hookwrapper=True)
 def pytest_collection_modifyitems(config, items):
-    collected = {name(item.nodeid) for item in items}
-    odd = sorted(node for node in collected ^ MAP_TESTS if node.split("::")[0] not in MAP_CHANGED)
+    # Only core tests enter the release map. Keep companions available for file and proof picks.
+    files, ids = PICKED, ()
+    if MAP_TESTS is not None and hasattr(config, "_forge_prior_passed") and not config.option.splits:
+        # A file retry cannot validate the full inventory. Keep either first-run selection
+        # in the retried files, including path picks if the original collection disagreed.
+        files, ids = MAP_FILES.union(PICKED), MAP_IDS
+    elif MAP_TESTS is not None:
+        collected = {name(item.nodeid) for item in items if item.get_closest_marker("forge_companion") is None}
+        odd = sorted(node for node in collected ^ MAP_TESTS if node.split("::")[0] not in MAP_CHANGED)
+        if odd:
+            pathlib.Path(MAP_REASON).write_text(
+                "the release map's test list differs at " + odd[0] + ".", "utf-8")
+        else:
+            files, ids = MAP_FILES, MAP_IDS
     yield
-    if odd:
-        pathlib.Path(MAP_REASON).write_text(
-            "the release map's test list differs at " + odd[0] + ".", "utf-8")
-        return
-    def kept(item):
-        nodeid = name(item.nodeid)
-        return (nodeid in MAP_IDS or nodeid.split("::")[0] in MAP_FILES
-                or any(runs(nodeid, entry) for entry in ALWAYS)
-                or any(task_runs(nodeid, entry) for entry in TASKS))
-    dropped = [item for item in items if not kept(item)]
-    if dropped:
-        config.hook.pytest_deselected(items=dropped)
-        items[:] = [item for item in items if kept(item)]
+    filter_items(config, items, files, ids)
 """
 
 
@@ -96,7 +96,7 @@ def _changed(cut: str, data: dict) -> tuple[set[str], str]:
 
 
 def select(base: str) -> str:
-    """Plugin text that filters the grouped run, or "" after printing why all tests run."""
+    """Filter each shard by the map when valid, or by the pull request's path picks."""
     path, tag = os.environ.get(function_map.MAP_PATH_ENV), os.environ.get(function_map.MAP_TAG_ENV)
     reason = ""
     if not path or not tag:
@@ -104,7 +104,7 @@ def select(base: str) -> str:
     else:
         try:
             data = function_map.read(Path(path))
-        except (OSError, ValueError, EOFError):
+        except (OSError, ValueError, EOFError, zlib.error):
             data, reason = None, "the release test map cannot be read."
     if not reason:
         cut = data["commit"]
@@ -118,8 +118,8 @@ def select(base: str) -> str:
         picked, _, shared, _ = fasttest.related(cut)
         reason = "shared test settings changed." if shared else ""
     if reason:
-        print(WIDEN + reason, flush=True)
-        return ""
+        print("Skipping function selection: " + reason, flush=True)
+        return PLUGIN + "MAP_TESTS = None\n"
     changed = [name for name in _git("diff", "--no-renames", "--name-only", cut).splitlines()
                + _git("ls-files", "--others", "--exclude-standard").splitlines()
                if TEST_FILE.fullmatch(name)]

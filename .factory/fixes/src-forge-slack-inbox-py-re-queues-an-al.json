@@ -1,0 +1,50 @@
+{
+  "accounting_since": "2026-12-14T07:24:30.257349+00:00",
+  "base": "8036a142322987c90c5146ffb462fb3b0452e5e6",
+  "branch": "fix/src-forge-slack-inbox-py-re-queues-an-al",
+  "done_when": "LocalInbox.deliver and immediate_message delivery in src/forge/slack_inbox.py never re-queue a message after _send_bounded succeeds if conn.shutdown(socket.SHUT_WR) raises OSError (such as ENOTCONN or EBADF after the waiter reads and closes), with a regression test covering post-send shutdown OSError.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6f46492c8095e8a61962aa0859bfb339fc34c2262502692c37b456d206967768",
+    "changed": "696b23b377e3596eeced15732d6c16ef4e26e0f70b105805b69cf1bf7ea0ef9b",
+    "commit": "3b5908083c758684bf9382cb6f363e23283af696",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "77ea993a-9924-4c72-93cd-9fcec14fcda2",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T07:24:30.244860+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T07:31:32.876608+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T09:17:07.908082+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "9d4ba9bee2aed759f804eeb1b05431dc9e4d26e7",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "src/forge/slack_inbox.py re-queues an already-delivered message when conn.shutdown(SHUT_WR) raises OSError after the client reads and closes, causing duplicate delivery and test_slack_wake.py:375 failures on main",
+  "worker": "antigravity"
+}

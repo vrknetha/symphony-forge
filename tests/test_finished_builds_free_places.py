@@ -100,7 +100,7 @@ def test_1_finished_builder_frees_its_place_for_waiting_work(env, tmp_path, monk
         assert not waiting.done()
         if finish == "handback":
             handing_back = host.start("handback", item, "--round", number, "--subagent", "builder",
-                                      "--text", "Done.\n\nQuestion: Which wording?", cwd=where)
+                                      "--text", "Report: Done.\n\nQuestion: Which wording?", cwd=where)
             _until(lambda: marker.exists() or handing_back.done(), "the round result to reach GitHub publication")
             assert marker.exists(), handing_back.result().stdout + handing_back.result().stderr
             assert not handing_back.done()
@@ -127,11 +127,11 @@ def test_1_finished_builder_frees_its_place_for_waiting_work(env, tmp_path, monk
             # its normal commit nudge, then the result can finish and clear its lock.
             (where / "local-notes.txt").write_text("Keep these notes\n", encoding="utf-8")
             nudged = host.forge("handback", item, "--round", number, "--subagent", "builder",
-                                "--text", "Done.", cwd=where)
+                                "--text", "Report: Done.", cwd=where)
             assert nudged.returncode == 0, nudged.stdout + nudged.stderr
             assert "Send this to subagent builder, then hand back again:" in nudged.stdout
             ended = host.forge("handback", item, "--round", number, "--subagent", "builder",
-                               "--text", "Keep the notes.", cwd=where)
+                               "--text", "Report: Keep the notes.", cwd=where)
             assert ended.returncode == 0, ended.stdout + ended.stderr
         assert host.forge("--version").returncode == 0
         shown = repo.forge("lanes", "--json")

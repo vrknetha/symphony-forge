@@ -13,7 +13,7 @@ STORY = "when-neon-tries-to-run-a-shell-command-a"
 @pytest.fixture
 def neon_review(env, repo, monkeypatch):
     log = install_agy(repo, monkeypatch)
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
+    fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
     monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
     settings = (repo.path / "forge.toml").read_text(encoding="utf-8")
     env.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n'

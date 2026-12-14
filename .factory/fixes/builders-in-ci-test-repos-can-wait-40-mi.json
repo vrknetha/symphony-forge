@@ -1,0 +1,89 @@
+{
+  "base": "a63e2dbffc5cbe299969cc8c674c2d7aa4faf2a5",
+  "branch": "fix/builders-in-ci-test-repos-can-wait-40-mi",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25202-cceb-70d2-b632-ad2e5255df2d",
+    "head": null,
+    "start": "4190eb924dd9e4fdd0561ad2ec78622bc0c453da"
+  },
+  "done_when": "The builder brief directs tests to pull request CI, and the builder\u2019s change check skips tests without waiting for a laptop test slot, while lint and type checks still run as configured and CI failures reach the next build round.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_builders_check_exact_repair_tests_before_committing() in tests/test_builders_check_exact_repair_tests.py",
+      "file": "tests/test_builders_check_exact_repair_tests.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 50,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: update stale CI-mode wording in test-audit skill and handover template",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "eda89c8ef75859bb8a5372291900227ed2e7db19bcc462906e2d63fc3788b342",
+    "changed": "d43114300893eea97af65e8b8a73904c6cf25553e9189526ff75db0b6712df82",
+    "commit": "d7b2cc8861bba89e657402699d0fc77354961149",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe builder brief now directs CI-mode workers to leave all automated tests to pull request CI and run separate lint and type checks locally through `forge test --change` (`src/forge/worker.py:60-62`, `src/forge/templates/brief.md:230-233,240-242`), but two unchanged builder-facing files still carry the old rule. `.codex/skills/test-audit/SKILL.md:147,158` (and `.claude/skills/test-audit/SKILL.md:147,158`, which `brief.md:233` tells workers to use whenever writing or changing a test, and which `tests/test_builders_check_exact_repair_tests.py:53` and `tests/test_worker_nudge_names_related_tests.py:28` still assert) still state \"In CI mode, wider related tests, lint and type checks stay in pull request CI.\" Likewise, `src/forge/templates/handover.md:11` (inlined into every brief via `$handover`) still says \"not the related suite, lint or type checks that CI owns.\" Updating these texts (and the pinned SHA in `tests/test_trim_skills.py:38`) in a follow-up keeps all CI-mode builder instructions consistent.",
+        "file": "tests/test_builders_check_exact_repair_tests.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 50,
+        "priority": "P2",
+        "title": "Follow-up: update stale CI-mode wording in test-audit skill and handover template",
+        "work": 1
+      }
+    ],
+    "id": "a5ca08f1-1d68-4b47-8dca-f3d371dc60f5",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/fasttest.py",
+    "src/forge/worker.py",
+    "tests/test_ci_worker_change_stays_narrow.py",
+    "tests/test_workers_run_related_tests_once.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T19:06:34.640726+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T19:36:55.637479+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-07T20:42:32.766361+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "ab6439df5c4c22bf4bdde575a2f6635601a69c8e",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Builders in CI-test repos can wait 40 minutes to 4 hours for a shared laptop test slot even though the pull request runs the tests.",
+  "worker": "codex"
+}

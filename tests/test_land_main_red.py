@@ -2,10 +2,11 @@ STORY = "FORGE-CIBASE-1"
 
 import json
 import sys
+from datetime import datetime, timedelta
 
 import pytest
 
-from conftest import _install
+from conftest import _install, idle_land_children
 from test_land_checks import (FIX_ROUND, GREEN, ITEM, LINK, PASSING, RED, RUNS, _agent, _failing, _fix,
                               _queue, _red_then_green, _runs, _workers, env, land)  # noqa: F401
 
@@ -63,6 +64,7 @@ def _shared(env, *, human_merges=False):
     _queue(env, ["run", "view", "5", "--json", "attempt"], '{"attempt": 1}', '{"attempt": 2}')
     env.gh.respond("api", "repos/{owner}/{repo}/actions/jobs/11/logs", stdout="\n".join(
         timestamp + line for line in _report(SECOND).splitlines()))
+    idle_land_children(env.repo)
     done = env.repo.forge("land", "--all")
     assert done.returncode == 0, done.stdout + done.stderr
     return first, second, done.stdout
@@ -71,8 +73,17 @@ def _shared(env, *, human_merges=False):
 def test_1_two_branches_wait_for_one_default_branch_fix(land):
     first, second, output = _shared(land)
     assert "waits for" in output, output
-    fix = _state(first, ITEM)["main_red_fix"]
+    first_state = _state(first, ITEM)
+    fix = first_state["main_red_fix"]
     assert _state(second, OTHER)["main_red_fix"] == fix
+    holds = [step for step in first_state.get("steps", []) if step.get("step") == "default branch hold"]
+    assert any(step.get("repair") == fix and step.get("at") for step in holds), first_state.get("steps")
+    log = land.repo.path / ".git/forge/events.jsonl"
+    events = [json.loads(line) for line in log.read_text("utf-8").splitlines()]
+    attempts = {(e["run_id"], e["lane_id"]) for e in events
+                if e["event"] == "lane started" and e["item"] == ITEM}
+    assert any(e["event"] == "test attempt end" and e["item"] == ITEM
+               and (e["run_id"], e["lane_id"]) in attempts for e in events)
     fixes = [line for line in land.repo.git("branch", "--list", "fix/*", "--format=%(refname:short)").splitlines()
              if line not in (f"fix/{ITEM}", f"fix/{OTHER}")]
     assert fixes == [f"fix/{fix}"]
@@ -127,9 +138,14 @@ def test_3_waiting_branches_merge_the_repaired_default(land):
     assert not _workers(land)
 
 
-def test_4_dropped_repair_releases_the_branch_once(land):
+def test_4_dropped_repair_releases_the_branch_once(land, monkeypatch):
     first, _, _ = _shared(land, human_merges=True)
     fix = _state(first, ITEM)["main_red_fix"]
+    hold = next(step for step in _state(first, ITEM).get("steps", [])
+                if step.get("step") == "default branch hold" and step.get("repair") == fix)
+    released_at = (datetime.fromisoformat(hold["at"].replace("Z", "+00:00"))
+                   + timedelta(seconds=120)).isoformat()
+    monkeypatch.setenv("FORGE_NOW", released_at)
     branch = f"fix/{ITEM}"
     red_head = land.repo.git("rev-parse", f"origin/{branch}")
     # GitHub reuses the failure for a records-only push, but the new job has no pytest log.
@@ -152,6 +168,14 @@ queues = here / "gh-queues.json"
     done = land.repo.forge("land", ITEM)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "was dropped or stopped; the branch goes back to its builder." in done.stdout
+    state = _state(first, ITEM)
+    releases = [step for step in state.get("steps", []) if step.get("step") == "default branch release"]
+    assert any(step.get("repair") == fix and step.get("at") for step in releases), state.get("steps")
+    monkeypatch.setenv("FORGE_NOW", (datetime.fromisoformat(released_at) + timedelta(minutes=1)).isoformat())
+    board = land.repo.forge("board", "--json")
+    assert board.returncode == 0, board.stderr
+    row = next(row for row in json.loads(board.stdout)["items"] if row["id"] == ITEM)
+    assert row["item_time"]["seconds"]["waiting_for_default_branch"] == 120, row["item_time"]
     assert FIX_ROUND in done.stdout
     worker, = _workers(land)
     checks = worker["prompt"].partition("### Failing checks\n")[2].split("\n## ", 1)[0]

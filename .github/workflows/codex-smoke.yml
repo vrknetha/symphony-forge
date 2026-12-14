@@ -18,5 +18,5 @@ jobs:
       # The Codex request test installs its SDK fixture. The Claude smoke uses Forge's pinned SDK.
       - run: uv run --python 3.11 python -c "import sys; sys.path.insert(0, 'src'); from forge import claude_sdk; claude_sdk.install()"
       - run: uv run --python 3.11 pytest tests/test_codex_threads_are_quiet.py -v -s
-      # This test uses the flag to opt into the pinned SDK, with a fake Claude executable.
-      - run: FORGE_LIVE_CODEX=1 uv run --python 3.11 pytest tests/test_claude_agent_sdk_smoke.py -v -s
+      # The opt-in tests keep their existing SDK and model prerequisites.
+      - run: FORGE_LIVE_CODEX=1 uv run --python 3.11 pytest tests/test_claude_agent_sdk_smoke.py tests/test_fix_codex_test_home.py::test_1_forge_command_leaves_real_codex_threads_unchanged -v -rs

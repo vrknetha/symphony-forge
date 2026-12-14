@@ -17,26 +17,88 @@ from test_runner_moves_approved_work_to_merge import (  # noqa: F401
     _runner_exited, _runner_lock, _runner_log, _setup_two_part_story, _wait_for, runner_cleanup,
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
+from test_runner_wait_for_stop import _owner_stop
+from test_worker import calls
 
 STORY = "FORGE-RUNNER-2"
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("case", ["recent_story", "older_active_story", "recent_fix"])
+def test_9_runner_finishes_its_wait_for_review_evidence_without_opening_a_stop(
+        land, tmp_path, monkeypatch, fake_clock):
+    # The queue test cannot catch the background runner recording an owner stop.
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    _install_multi_gh(land, tmp_path)
+    item = "greet-readers"
+    started = land.repo.forge("fix", "start", "Greet readers", "--done", "Greet readers",
+                              "--slug", item)
+    assert started.returncode == 0, started.stdout + started.stderr
+    unavailable = {"exit": 3, "report": None, "say": "connection reset by peer"}
+    land.reviews(*([unavailable] * 16))
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+
+    assert land.repo.forge("lanes").returncode == 0
+    def log():
+        return _runner_log(land)
+
+    def exhausted():
+        return log().count("Evidence is pending:") >= 3 and len(land.review_calls()) >= 12
+
+    _wait_for(exhausted, timeout=90, detail=log)
+
+    calls = land.review_calls()
+    assert "Evidence is pending: the review from Codex is missing." in log(), log()
+    assert len(calls) >= 12, calls
+    assert len({call["head"] for call in calls}) == 1, calls
+    assert f"[stop {item} " not in log()
+    assert "Fix round " not in log()
+
+    notice = land.repo.forge("next", "--wait", timeout=30)
+    assert notice.returncode == 0, notice.stdout + notice.stderr
+    assert "Evidence is pending: the review from Codex is missing." in notice.stdout, notice.stdout
+    assert f"Next: forge land {item}" in notice.stdout, notice.stdout
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("case", [
+    "recent_story", "older_active_story", "recent_fix", "idle_story", "idle_fix",
+    "dropped_fix_retained_checkout",
+])
 def test_1_runner_takes_recent_work(case, land, tmp_path, monkeypatch, claude_payload, fake_clock):
     _install_multi_gh(land, tmp_path)
     _agent(land)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     now = datetime.now(timezone.utc)
     # Give each case its own remote because the GitHub stub shares a PR number.
-    if case == "recent_fix":
-        monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=3)).isoformat())
-        assert land.repo.forge("fix", "start", "Recent fix", "--done", "Build recent fix",
-                               "--slug", "recent-fix").returncode == 0
-        merged = "merged-fix-recent-fix"
+    if case == "dropped_fix_retained_checkout":
+        assert land.repo.forge("fix", "start", "Dropped fix", "--done", "Stays dropped",
+                               "--slug", "dropped-fix").returncode == 0
+        checkout = tmp_path / "repo-fix-dropped-fix"
+        land.commit(checkout, ".gitignore", "local-data/\n", "Ignore local data")
+        (checkout / "local-data").mkdir()
+        (checkout / "local-data" / "notes.txt").write_text("keep locally\n", encoding="utf-8")
+        dropped = land.repo.forge("fix", "drop", "dropped-fix", "--because", "Pause this fix")
+        assert dropped.returncode == 0, dropped.stdout + dropped.stderr
+        assert checkout.exists()
+        monkeypatch.delenv("FORGE_NO_RUNNER")
+        assert land.repo.forge("lanes").returncode == 0
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+        assert checkout.exists()
+        assert not calls(land.repo.bin / "claude-sdk-calls.jsonl")
+        assert not (land.repo.bin / "merged-fix-dropped-fix").exists()
+        return
+    if case in ("recent_fix", "idle_fix"):
+        slug = "idle-fix" if case == "idle_fix" else "recent-fix"
+        age_days = 8 if case == "idle_fix" else 3
+        monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=age_days)).isoformat())
+        assert land.repo.forge("fix", "start", f"Fix {slug}", "--done", f"Build {slug}",
+                               "--slug", slug).returncode == 0
+        merged = f"merged-fix-{slug}"
     else:
         folder = _setup_two_part_story(land, key=STORY)
-        approval_days = 8 if case == "older_active_story" else 3
+        approval_days = 8 if case in ("older_active_story", "idle_story") else 3
         monkeypatch.setenv("FORGE_NOW", (now - timedelta(days=approval_days)).isoformat())
         _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
         # Approval runs in the native Claude host. The setup build and runner use
@@ -69,7 +131,7 @@ def _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload):
     _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
     assert land.repo.forge("fix", "start", "Owner stop", "--done", "Owner resumes",
                            "--slug", "owner-stop").returncode == 0
-    assert land.repo.forge("stop", "owner-stop").returncode == 0
+    _owner_stop(land.repo, "owner-stop")
     # Simulate an existing install so the old runner reaches the polling gap.
     legacy = tmp_path / "config" / "forge" / "runner-installed-at"
     legacy.parent.mkdir(parents=True, exist_ok=True)
@@ -170,7 +232,7 @@ def _repo_retry_failure_is_reported_once(land, tmp_path, monkeypatch, claude_pay
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("wait", ["reload", "owner", "merge_deadline", "owner_stops_merge", "start_refused",
+@pytest.mark.parametrize("wait", ["reload", "owner", "merge_after_24h", "owner_stops_merge", "start_refused",
                                   "full_run_agent", "full_run_human", "full_run_merge", "full_run_behind",
                                   "full_run_parked", "full_run_parked_all", "repo_retry"])
 def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path, monkeypatch, claude_payload, request):
@@ -192,7 +254,7 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
         _held_work_carries_on_when_the_full_run_passes(wait.removeprefix("full_run_"), land, tmp_path,
                                                        monkeypatch, claude_payload)
         return
-    if wait == "merge_deadline":
+    if wait == "merge_after_24h":
         request.getfixturevalue("fake_clock")
         monkeypatch.setenv("FORGE_CHECKS_WAIT", "999999999")
         monkeypatch.setenv("FORGE_RUNNER_TICK", "7200")
@@ -216,7 +278,7 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
     monkeypatch.delenv("FORGE_NO_RUNNER")
     assert land.repo.forge("lanes").returncode == 0
 
-    if wait == "merge_deadline":
+    if wait == "merge_after_24h":
         poll = land.repo.bin / "poll-reads.jsonl"
         _wait_for(lambda: poll.exists(), timeout=60, detail=lambda: _runner_log(land))
         calls = land.repo.bin / "gh-calls.jsonl"
@@ -227,18 +289,32 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
                        for args in map(json.loads, calls.read_text("utf-8").splitlines()))
 
         reads_before = inventory_reads()
-        _wait_for(lambda: len(poll.read_text("utf-8").splitlines()) >= 4)
+        def past_24h():
+            polls = [json.loads(line)["elapsed"] for line in poll.read_text("utf-8").splitlines()]
+            return len(polls) >= 4 and polls[-1] - polls[0] >= 25 * 3600
+
+        _wait_for(past_24h, timeout=60, detail=lambda: _runner_log(land))
         assert inventory_reads() == reads_before
+        assert not _runner_exited(tmp_path), _runner_log(land)
+        # Closing the PR ends the poll, records a concrete stop for the open branch, and exits cleanly.
+        pr_path = land.repo.bin / f"pr-task-{STORY}-ONE.json"
+        pr_data = json.loads(pr_path.read_text("utf-8"))
+        pr_data["state"] = "CLOSED"
+        pr_path.write_text(json.dumps(pr_data), "utf-8")
         _wait_for(lambda: _runner_exited(tmp_path), timeout=60, detail=lambda: _runner_log(land))
-        polls = [json.loads(line)["elapsed"] for line in poll.read_text("utf-8").splitlines()]
-        assert polls[-1] - polls[0] >= 12 * 3600, polls
         assert inventory_reads() == reads_before
+        saved = json.loads((land.repo.path / ".git/forge/runner.json").read_text("utf-8"))
+        stop = saved.get("runner_stops", {}).get(f"{STORY}/ONE", {})
+        assert "closed without merging" in stop.get("reason", ""), saved
+        assert f"forge land {STORY}/ONE" in stop.get("next_step", ""), saved
     else:
         if wait == "owner_stops_merge":
-            _wait_for(lambda: f"{STORY}/ONE is ready; a human merges" in _runner_log(land),
+            # The merge notice follows entry into the poll. The child's ready line comes first.
+            _wait_for(lambda: f"[stop {STORY}/ONE " in _runner_log(land),
                       timeout=45, detail=lambda: _runner_log(land))
             stopped = land.repo.forge("stop", f"{STORY}/ONE")
             assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+            assert "Stopped the run." in stopped.stdout
         _wait_for(lambda: _runner_exited(tmp_path), timeout=45 if wait == "owner" else 15,
                   detail=lambda: _runner_log(land))
     assert not (tmp_path / f"repo-{STORY}-TWO").exists()

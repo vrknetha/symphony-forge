@@ -24,6 +24,7 @@ class ClaudeAgentOptions:
     resume: str | None = None
     cwd: str | None = None
     cli_path: str | None = None
+    max_buffer_size: int | None = None
     permission_mode: str | None = None
     add_dirs: list = dataclasses.field(default_factory=list)
     env: dict = dataclasses.field(default_factory=dict)

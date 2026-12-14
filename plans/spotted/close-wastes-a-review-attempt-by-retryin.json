@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tFollow-up: update review_backup trigger wording in close and settings references",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 133,
+      "text": "Follow-up: update review_backup trigger wording in close and settings references",
+      "from": "review",
+      "item": "close-wastes-a-review-attempt-by-retryin",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tskill.md exceeds its 63,000-byte template limit and fails CI",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 133,
+      "text": "skill.md exceeds its 63,000-byte template limit and fails CI",
+      "from": "review",
+      "item": "close-wastes-a-review-attempt-by-retryin",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

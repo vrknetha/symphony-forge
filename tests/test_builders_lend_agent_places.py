@@ -22,6 +22,7 @@ STORY = "FIX-BUILD-TEST-BALANCE"
 # only the external model provider is replaced; both Forge commands are real.
 @pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_builder_lends_its_place_and_reclaims_it_before_continuing(env, tmp_path, adopted):
+    env.repo.enable_claude_sdk()
     repo = client(env, tmp_path, adopted)
     machine_cores(repo, 2)
     cfg = (repo.path / "forge.toml").read_text("utf-8")

@@ -51,13 +51,15 @@ def merged_board(client, monkeypatch, tmp_path):
 
 
 BROWSER = r"""
+import os
 import re, sys
 from datetime import datetime
 from playwright.sync_api import expect, sync_playwright
 
 url, now, check = sys.argv[1:]
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900})
         page.clock.set_fixed_time(datetime.fromisoformat(now))
