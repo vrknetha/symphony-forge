@@ -7,6 +7,20 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "813151314405faa3662223c0b5cbb49ccc5e68d6d35840db0501ffd0cb479a1c",
+    "changed": "1130853eaf1844760ce79a94e043620fbb1203fa04b158a41cd9a8f8f29318f8",
+    "commit": "0be0b09ef8724eb13129cd099cabb5d72abca66c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "610e26b4-4730-4000-a6da-cd7764f746ee",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/prcheck.py",
@@ -14,7 +28,7 @@
     "tests/test_full_run_time_limits.py",
     "tests/test_live_starter_nightly.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:16:50.655416+00:00",
@@ -24,6 +38,10 @@
       "at": "2026-12-14T02:17:34.895064+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T02:31:52.351891+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
