@@ -74,7 +74,7 @@
       "gain": 4,
       "harm": 4,
       "line": 143,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -152,7 +152,7 @@
       "gain": 3,
       "harm": 3,
       "line": 232,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -188,43 +188,19 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "d5caa2b774ca1d1c90bf35850b9bdb85a9f762ed3e543d0db2e0b1ce8f188db2",
-    "changed": "3d97c9486a43c9a33d48bacfe3962e38167c8c4889cd3e763d50765051ad1fd2",
-    "commit": "c5625c622b6f4b23763882dc47d860c9777cbc32",
+    "branch_diff": "93e15096236f080a062d3c0105d4145d571a9c14e0df63d785e8717378382e97",
+    "changed": "679646e7fd7f70318a5b4a5cf129f68247d6f73ff1b3e9f4048e9664eb45ff90",
+    "commit": "f8d53e89c95dc356dbe9a052e3bfa30e25f50ecb",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 6,
-      "2": 12
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - a coordinator hands buffered Claude messages to Codex while the bindings file cannot be written.\nLines 302\u2013306 still remove pending receipts and overflow counts, discard the re-arm state and change the in-memory binding before saving it. A failed save leaves the acknowledged receipts unrecoverable on retry. The reverse handoff at lines 375\u2013376 also removes the existing binding before saving. Persist the proposed binding changes before modifying live state, or restore that state on failure.\nAdds work: preserve pending receipts on binding persistence failure; F 1 x H 3 = 3; 2 x C = 2",
-        "file": "src/forge/slack_inbox.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 302,
-        "priority": "P1",
-        "title": "Preserve pending messages when a coordinator changes its binding",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - an earlier client upgrades and tries to launch forge-slack.\nThe executable still comes from an independent clean installation. The fixture at tests/installed_release.py:47\u201353 installs the target wheel into a separate tool directory before the upgrade runs. Consequently, the help and manifest assertions pass even if the upgrade leaves the earlier installation without forge-slack. Exercise the executable from the installation actually updated by the upgrade.",
-        "file": "tests/test_upgrade_to_installed_release.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 200,
-        "priority": "P1",
-        "title": "Test: 6. Existing clients receive the integration on upgrade",
-        "work": 2
-      }
-    ],
-    "id": "f5b2c709-2a61-42b8-a093-4885de4cb306",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9feafc89-db4b-4a7e-93ae-fbfc284ef6cb",
     "last_finding_number": 13,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:15:32.549907+00:00",
@@ -285,6 +261,10 @@
       "at": "2026-12-14T03:49:24.832060+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:58:43.230029+00:00",
+      "step": "review"
     }
   ],
   "stop": {
