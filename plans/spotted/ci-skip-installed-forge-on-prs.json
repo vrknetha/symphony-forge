@@ -1,0 +1,246 @@
+{
+  "items": [
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tCI: Update tests that still expect ubuntu-latest\tpin-ubuntu-24-04",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 79,
+      "text": "CI: Update tests that still expect ubuntu-latest",
+      "from": "blocking",
+      "item": "pin-ubuntu-24-04",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: A merge to main runs only the Linux groups and cancels the main run it supersedes; macOS and Windows run nightly, on release tags\tmain-run-faster",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 11,
+      "text": "Not done: A merge to main runs only the Linux groups and cancels the main run it supersedes; macOS and Windows run nightly, on release tags",
+      "from": "blocking",
+      "item": "main-run-faster",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: Test stubs read stdin as UTF-8 and write files with Unix line endings, the tests allow long Windows paths and quote commands for\twindows-test-stubs",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 96,
+      "text": "Not done: Test stubs read stdin as UTF-8 and write files with Unix line endings, the tests allow long Windows paths and quote commands for",
+      "from": "blocking",
+      "item": "windows-test-stubs",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: The session-rounds test reads Forge's output the same on Windows as on Linux, and every Windows full-suite group finishes within5d\twindows-green-4",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 80,
+      "text": "Not done: The session-rounds test reads Forge's output the same on Windows as on Linux, and every Windows full-suite group finishes within5d",
+      "from": "blocking",
+      "item": "windows-green-4",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: proof list\twindows-test-stubs",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 84,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "windows-test-stubs",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: prove both dismissal tests and all platform groups at the current head\twindows-accept-body",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 57,
+      "text": "Not done: prove both dismissal tests and all platform groups at the current head",
+      "from": "blocking",
+      "item": "windows-accept-body",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: tests/test_accept_dismisses_the_latest_review_findings.py passes on Windows, macOS and Linux in the every-platform suite, and each\twindows-accept-body",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 70,
+      "text": "Not done: tests/test_accept_dismisses_the_latest_review_findings.py passes on Windows, macOS and Linux in the every-platform suite, and each",
+      "from": "blocking",
+      "item": "windows-accept-body",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: the owner-accept test passes in the 12-group every-platform suite\twindows-accept-body",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 70,
+      "text": "Not done: the owner-accept test passes in the 12-group every-platform suite",
+      "from": "blocking",
+      "item": "windows-accept-body",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tPlugin marketplace changes bypass the install check\ttrim-forge-ci-jobs",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 10,
+      "text": "Plugin marketplace changes bypass the install check",
+      "from": "blocking",
+      "item": "trim-forge-ci-jobs",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tRelease instructions require a full main run that no longer exists\tmain-run-faster",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 56,
+      "text": "Release instructions require a full main run that no longer exists",
+      "from": "blocking",
+      "item": "main-run-faster",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tRemove the deleted installer job from required checks\tpull-requests-print-the-net-line-count-i",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 42,
+      "text": "Remove the deleted installer job from required checks",
+      "from": "blocking",
+      "item": "pull-requests-print-the-net-line-count-i",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tStandard: forge.toml's test command runs everything CI needs\tFORGE-MOD-1/SHIP",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 30,
+      "text": "Standard: forge.toml's test command runs everything CI needs",
+      "from": "blocking",
+      "item": "FORGE-MOD-1/SHIP",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tThe Windows group exits while pytest waits for test workers and reports no failed test name.",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 151,
+      "text": "The Windows group exits while pytest waits for test workers and reports no failed test name.",
+      "from": "worker",
+      "item": "no-placeholder-fixes-2",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tThe experimental Windows suite still asks pytest to rerun failed assertions.",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 146,
+      "text": "The experimental Windows suite still asks pytest to rerun failed assertions.",
+      "from": "worker",
+      "item": "rerun-only-infra-errors",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tWindows group 4 exceeded its 45-minute job limit and produced no available log or duration artifact.",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 1,
+      "text": "Windows group 4 exceeded its 45-minute job limit and produced no available log or duration artifact.",
+      "from": "worker",
+      "item": "no-placeholder-fixes-2",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "bug\ttests/test_ci_skips_unneeded_pull_request_jobs.py\tTest: pull_request.paths only triggers on plugin and workflow paths (not runner.py, stops.py, sync.py, merge.py, land.py, approval.py, etc.)\tci-skip-installed-forge-on-prs",
+      "kind": "bug",
+      "path": "tests/test_ci_skips_unneeded_pull_request_jobs.py",
+      "line": 42,
+      "text": "Test: pull_request.paths only triggers on plugin and workflow paths (not runner.py, stops.py, sync.py, merge.py, land.py, approval.py, etc.)",
+      "from": "blocking",
+      "item": "ci-skip-installed-forge-on-prs",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\t.github/workflows/forge-next.yml\tFollow-up: Align documented release checks with the reduced matrix",
+      "kind": "edge",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 68,
+      "text": "Follow-up: Align documented release checks with the reduced matrix",
+      "from": "review",
+      "item": "drop-macos-ci",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "edge\t.github/workflows/forge-next.yml\tFollow-up: repeated pushes of one release tag can cancel a queued tag run",
+      "kind": "edge",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 17,
+      "text": "Follow-up: repeated pushes of one release tag can cancel a queued tag run",
+      "from": "review",
+      "item": "main-run-faster",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "edge\t.github/workflows/forge-next.yml\tFollow-up: trigger Windows stop-notice check on PRs changing stops.py or windows_notice.py",
+      "kind": "edge",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 65,
+      "text": "Follow-up: trigger Windows stop-notice check on PRs changing stops.py or windows_notice.py",
+      "from": "review",
+      "item": "FORGE-RUNVIEW-1/ALERTS",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "edge\t.github/workflows/forge-next.yml\tGate: proof list",
+      "kind": "edge",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 68,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "the-default-branch-fails-these-tests-tes-2",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "edge\t.github/workflows/forge-next.yml\tforge-next.yml installed-forge timeout-minutes: 15 breaks tests/test_rules.py::test_31_speed",
+      "kind": "edge",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 68,
+      "text": "forge-next.yml installed-forge timeout-minutes: 15 breaks tests/test_rules.py::test_31_speed",
+      "from": "review",
+      "item": "claude-code-desktop-can-start-without-fo",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    },
+    {
+      "key": "simplify\t.github/workflows/forge-next.yml\tSimpler (existing): unused proof-reuse permissions and full checkout depth in forge-next.yml",
+      "kind": "simplify",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 35,
+      "text": "Simpler (existing): unused proof-reuse permissions and full checkout depth in forge-next.yml",
+      "from": "review",
+      "item": "release-tags-still-look-for-test-results",
+      "status": "done",
+      "closed_by": "ci-skip-installed-forge-on-prs"
+    }
+  ]
+}
