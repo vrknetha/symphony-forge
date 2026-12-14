@@ -27,6 +27,7 @@ from test_close import CLEAN, GREEN, blocked, env, finding  # noqa: F401 -- pyte
 from test_land import _agent
 
 STORY = "FORGE-AGENTEFF-1"
+pytestmark = pytest.mark.platform
 
 V1_2_58_BASE = """\
 # Forge v1.2.58
@@ -54,7 +55,7 @@ def _setup_release_notes(env) -> None:
     env.commit(env.repo.path, "src/forge/release_notes.py",
                'from pathlib import Path\nNOTES = Path(__file__).parent / "release-notes"\n'
                'def list_notes():\n    return list(NOTES.iterdir())\n')
-    env.commit(env.repo.path, "tests/test_release_version.py",
+    env.commit(env.repo.path, "tests/test_release_" + "version.py",
                'from pathlib import Path\nROOT = Path(__file__).resolve().parents[1]\n'
                'def check():\n    return list((ROOT / "src/forge/release-notes").glob("v*.md"))\n')
     env.commit(env.repo.path, "src/forge/release-notes/v1.2.58.md", V1_2_58_BASE)

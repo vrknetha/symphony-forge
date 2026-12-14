@@ -353,7 +353,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         "git", "merge-base", "--is-ancestor", previous["commit"], "HEAD", cwd=top).returncode)
     fresh = (not replayed and (choice == "accept" or merge_review.covers(top, item, state, review_ref, result)) or
              (not replayed or not review.blocking(result)) and result.get("branch_diff", legacy_diff) == branch_diff)
-    docs_check = (review_skip.docs_only(top, item, state, cfg, base, head, previous, live_plan=True)
+    docs_check = (review_skip.docs_only(top, item, state, cfg, base, head, previous, live_plan=True,
+                                        baseline=ancestor, changed_files=files)
                   if not (switch or records_only or skip) else review_skip.DocsCheck(False))
     if docs_check.refusal:
         repo.refuse((docs_check.refusal, f"update the release notes, then forge close {item}"))

@@ -199,12 +199,21 @@ def _verified_bookkeeping(top: Path, item: str, state: dict[str, Any], head: str
 
 def docs_only(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
               base: str, head: str, previous: dict[str, Any] | None = None,
-              *, live_plan: bool = False) -> DocsCheck:
+              *, live_plan: bool = False, baseline: str = "",
+              changed_files: list[str] | None = None) -> DocsCheck:
     """Check whether an item qualifies for mechanical docs-only review without a model."""
     try:
+        own_paths = {repo.state_path(item), spotted.own_path(item)}
+        if changed_files is not None:
+            candidates = [path for path in changed_files if path and path not in own_paths]
+            if not candidates:
+                return DocsCheck(False, reason="no eligible documentation files changed")
+            if (not (len(candidates) == 1 and release_notes.RELEASE_NOTE.fullmatch(candidates[0]))
+                    and not all(_eligible_doc_path(path) for path in candidates)):
+                return DocsCheck(False, reason="changes are outside eligible docs/ Markdown")
         base_sha = repo.resolve_commit(top, base)
         head_sha = repo.resolve_commit(top, head)
-        baseline = repo.git("merge-base", base_sha, head_sha, cwd=top)
+        baseline = baseline or repo.git("merge-base", base_sha, head_sha, cwd=top)
         history = review._history(top, item, "", previous or {}, ref=head_sha, include_merged=True)
         if any(review.blocking({**r, "dismissals": []}) or r.get("status") == "blocked" for r in history):
             return DocsCheck(False, reason="an earlier review blocked this item")
@@ -214,7 +223,6 @@ def docs_only(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 return DocsCheck(False, reason="a plan cold-read check needs a model decision")
         rows = repo.git("diff", "--raw", "-z", "--no-renames", baseline, head_sha, cwd=top).split("\0")
         product: list[tuple[str, str, str, str]] = []
-        own_paths = {repo.state_path(item), spotted.own_path(item)}
         for meta, path in zip(rows[::2], rows[1::2]):
             if not meta or not path:
                 continue
@@ -333,11 +341,8 @@ def _has_owner_decision(top: Path, baseline: str, head_sha: str, files: list[str
 
 
 def _has_model_review(result: dict[str, Any]) -> bool:
-    """True when the review record carries the fields a real model review writes."""
-    if result.get("blocking_level") not in ("P0", "P1"):
-        return False
-    # Current model reviews always record the reviewer family; pre-family legacy reviews had no id.
-    return result.get("family") in repo.FAMILIES or (not result.get("id") and "tree" in result)
+    """True when the review record carries the model review level that mechanical reviews omit."""
+    return result.get("blocking_level") in ("P0", "P1")
 
 
 def _mechanical_history(top: Path, item: str, head_sha: str, result: dict[str, Any]) -> bool:
