@@ -56,6 +56,17 @@
       "closed_by": "two-tests-in-forge-always-tests-txt-are"
     },
     {
+      "key": "bug\t.forge/always-tests.txt\tTwo required tests (tests/test_prompt_template_byte_limits.py and tests/test_since_7_nov_review_noise.py) are missing from .test_durations, so short_pytest_selection always returns False and forces 6 CI groups.",
+      "kind": "bug",
+      "path": ".forge/always-tests.txt",
+      "line": 5,
+      "text": "Two required tests (tests/test_prompt_template_byte_limits.py and tests/test_since_7_nov_review_noise.py) are missing from .test_durations, so short_pytest_selection always returns False and forces 6 CI groups.",
+      "from": "worker",
+      "item": "FORGE-CI-BUILD-1/CI",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
       "key": "bug\t.test_durations\tNine test names from the previous review-limit behavior no longer match collected tests.",
       "kind": "bug",
       "path": ".test_durations",
