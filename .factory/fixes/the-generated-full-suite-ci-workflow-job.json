@@ -5,7 +5,7 @@
   "done_when": "Generated workflows from init and sync no longer cap the full-suite job at sixty minutes while keeping pull request test timeouts unchanged.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [],
   "review": {
@@ -64,7 +64,11 @@
     "keys": {},
     "round": 2
   },
+  "touch_ids": [
+    "af55c13f8fd2dad426918641"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "The generated full-suite CI workflow job hardcodes a sixty-minute timeout, which can cut off long client or Forge full test suites.",
   "worker": "antigravity"
 }
