@@ -131,7 +131,7 @@ def route(cfg: dict[str, Any], tool: str, *, command: str, item: str) -> str:
     if os.environ.get("FORGE_RUNNER") == "1":
         return "kit"
     here = coordinator()
-    if cfg["tools"] != "both" and here is None:
+    if cfg["tools"] not in ("both", "antigravity") and here is None:
         refuse(REFUSALS["no_session"], command=command, item=item)
     return "native" if tool == here and here != "antigravity" else "kit"
 

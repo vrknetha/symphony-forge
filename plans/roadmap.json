@@ -1113,6 +1113,46 @@
       "key": "FORGE-HEAVYMERGES-1",
       "title": "See which recent merges used the most tokens",
       "order": 140
+    },
+    {
+      "key": "FORGE-AGY-APPROVAL",
+      "title": "Approve story plans in Antigravity chat",
+      "order": 141
+    },
+    {
+      "key": "FORGE-LEANINSTR-1",
+      "title": "Give Forge agents leaner instructions",
+      "order": 141
+    },
+    {
+      "key": "FORGE-MERGEBATCH-1",
+      "title": "Check ready pull requests together before merging",
+      "order": 141
+    },
+    {
+      "key": "FORGE-LANDOUTCOME-1",
+      "title": "Send routine stops back to the builder",
+      "order": 137
+    },
+    {
+      "key": "FORGE-LOCAL-RETENTION-1",
+      "title": "Keep local Forge state small and fast",
+      "order": 141
+    },
+    {
+      "key": "FORGE-ORPHAN-1",
+      "title": "Forge finds and finishes missing work automatically",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PRTESTS-1",
+      "title": "Run only related tests on pull requests",
+      "order": 138
+    },
+    {
+      "key": "FORGE-PR-READABILITY",
+      "title": "Make Forge pull requests easier to read",
+      "order": 142
     }
   ],
   "epics": [

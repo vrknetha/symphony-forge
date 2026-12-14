@@ -67,6 +67,7 @@ forge_compatible() {
   command -v forge >/dev/null 2>&1 || return 1
   [ -z "$forge_pin" ] && return 0
   installed=$(forge --version </dev/null 2>/dev/null) || return 1
+  installed=${installed%"$(printf '\\r')"}
   [ "$installed" = "forge v$forge_pin" ] && return 0
   case "$installed" in
     'forge v'*) ;;
@@ -90,12 +91,17 @@ CODEX_SESSION_END_TIMEOUT = 3
 EXECUTABLE = {f"{host}/skills/impeccable/scripts/impeccable" for host in (".claude", ".codex")}
 
 
-def command(hook: str) -> str:
+def command(hook: str, *, antigravity: bool = False) -> str:
     """A host hook command that fails closed (decision 0038, ported), with forge from the launcher.
 
     If forge can't launch, the inner guard turns that into exit 2; if sh itself can't, the outer
     one does. Exit 2 is the code both hosts treat as blocking.
     """
+    if antigravity:
+        # Git runs shell aliases at the worktree root. Both cmd.exe and sh keep the
+        # double-quoted argument intact, even when the worktree path has spaces.
+        return (f'git -c "alias.forge-hook=!. ./{LAUNCHER} && forge hook {hook} || exit 2" '
+                'forge-hook || exit 2')
     return (f"sh -c '. \"$(git -C \"${{CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel)/{LAUNCHER}\" && forge hook {hook} || exit 2'"
             " || exit 2")
 
@@ -461,9 +467,9 @@ def _access_comment(top: str) -> str:
 
 
 def merge_attributes(text: str) -> str:
-    # The pinned Windows launcher has CRLF bytes; Git must keep the upstream copy unchanged.
-    rules = (ROADMAP_RULE, SPOTTED_RULE, *(f"{host}/skills/impeccable/scripts/impeccable.cmd -text"
-                                         for host in (".claude", ".codex")))
+    # Git's shell needs LF even on Windows. Keep the upstream .cmd files byte-for-byte.
+    rules = (ROADMAP_RULE, SPOTTED_RULE, f"{LAUNCHER} text eol=lf",
+             *(f"{host}/skills/impeccable/scripts/impeccable.cmd -text" for host in (".claude", ".codex")))
     missing = [rule for rule in rules if rule not in text.splitlines()]
     if missing:
         text = (f"{text.rstrip()}\n" if text.strip() else "") + "".join(f"{rule}\n" for rule in missing)

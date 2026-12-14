@@ -45,6 +45,7 @@ def test_1_clean_close_explains_why_findings_do_not_block(env, adopted):
                                          (False, "rare"), (False, "light")])
 def test_2_not_done_on_the_fix_acceptance_blocks_close(env, adopted, case):
     setup_client(env, adopted)
+    env.use_local_tests()
     owner = "The readme opens with a greeting"
     item, where = env.start_fix(changes={"README.md": "No greeting\n"} if case == "light" else None)
     title = f'Not done: "{owner}"' if case == "quoted" else f"Not done: {owner}"
@@ -77,6 +78,7 @@ def required_note():
 def test_3_required_acceptance_stays_open_in_the_next_review(env, adopted):
     setup_client(env, adopted)
     set_one_review_round(env)
+    env.use_local_tests()
     item, where = env.start_fix()
     note = required_note()
     env.reviews(blocked(note))

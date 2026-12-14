@@ -19,6 +19,8 @@ from typing import Any
 
 from forge import (agychat, approval, board, board_facts, close, codex, contextsize, gaps, ideas, machine, migration_warnings,
                    intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
+from forge import recovery
+from forge.board_facts import queue_listing as _prs
 from forge.read_notes import read_loop as _read_loop
 from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
 from forge.task import rows as task_rows
@@ -28,8 +30,12 @@ COMMANDS = [
         "words": "next", "run": "next_step", "changes_state": False,
         "help": "Say where things stand and give the exact next command",
         "args": [(("--wait",), {"action": "store_true", "help": "Wait for new stops, merges, and failures"}), (("--offline",), {"action": "store_true", "help": "Show local runner status and saved owner stops"}),
+                 (("--move",), {"action": "append", "metavar": "ITEM", "help": "Move an item in the work queue"}),
+                 (("--before",), {"action": "append", "metavar": "OTHER", "help": "Put the item before this key"}),
+                 (("--after",), {"action": "append", "metavar": "OTHER", "help": "Put the item after this key"}),
                  (("--queue",), {"action": "store_true", "help": "Show all items in the work queue"}), (("--watch",), {"action": "store_true", "help": "Show live runner progress in a terminal"})], "position": 50,
-        "listing": "| `forge next [--queue \\| --wait \\| --offline \\| --watch]` | Shows current GitHub status and a queue preview, the full work queue, new stops, merges and failures as they happen, saved local status, or live runner progress in a terminal |",
+        "listing": "| `forge next [--queue \\| --wait \\| --offline \\| --watch]` | Shows current GitHub status and a queue preview, the full work queue, new stops, merges and failures as they happen, saved local status, or live runner progress in a terminal |\n"
+                   "| `forge next --move ITEM --before OTHER` or `forge next --move ITEM --after OTHER` | Changes the order in this clone. Holds, dependencies and checks still apply. |",
     },
     {
         "words": "hook context", "run": "context_hook", "changes_state": False,
@@ -157,7 +163,7 @@ def next_step(args: Any) -> int:
             if refusal.entry == repo.REFUSALS["added_work_min_gain"]:
                 raise
     if not args.queue:
-        removed = doctor.tidy_finished(top)
+        removed = doctor.tidy_finished(top, requested=recovery.cleanup_record_items(top))
         shown, version = release_notes.once(top)
         notice = native.coordinator_warnings(top) + upgrade.release_notice(top) + fullrun.notices(top) + shown
     # Populate shared facts before concurrent readers can race on their first lookup.
@@ -170,19 +176,27 @@ def next_step(args: Any) -> int:
         pending = {"failed": pool.submit(board_facts.failed_schedules, top, refresh_outdated=not args.queue),
                    "checks": checks_read, "github": github_read}
         activity = pool.submit(board._event_history, top)
-        warning_read = pool.submit(migration_warnings.warnings, top)
-        warnings = warning_read.result()
+        warnings = [] if args.move else migration_warnings.warnings(top)
         history = board._machine_history(top, queue=True)
         activity.result()
         facts = {name: future.result() for name, future in pending.items()}
+    github = facts["github"] or {}
+    opened = github.get("open", [])
+    facts["recovery"] = recovery.inventory(
+        top, opened, board_facts.same_repo_branches(board_facts.merged_prs(github)), history=history,
+        checked_worktrees=not args.queue)
+    if github:
+        github["open"] = [pr for pr in opened if pr.get("isCrossRepository") is not True]
     facts["queue"] = workqueue.rows(top, history, facts["github"], facts["checks"],
-                                   any(run["full_run"] and not run.get("outdated") for run in facts["failed"]))
+                                   any(run["full_run"] and not run.get("outdated") for run in facts["failed"]), facts["recovery"])
+    if args.move:
+        return workqueue.move(top, facts["queue"], args.move[0], (args.before or args.after)[0], bool(args.after))
     if args.queue:
         print("\n".join(workqueue.lines(facts["queue"])))
         return 0
     offered: dict[str, str] = {}
     lines = warnings + stops.full_report(top, _report(top, history, schedules=True, numbers=True, facts=facts,
-                                                     offered=offered))
+                                                     offered=offered), github.get("open", []))
     lines += intake.missing_plan_lines(top, history) + machine.removed_part_lines(top, history)
     step = ([journey.step_line(top, _report_config(top, {}), history, idle=_idle(top)[0] in lines)]
             if (top / "forge.toml").is_file() else [])
@@ -288,17 +302,25 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     if github is None and history is not None:  # the board's one try failed: unknown, no live call per item
         merged_prs, opened = set(), []
     elif github is None:
-        merged_prs = {pr["headRefName"] for pr in _prs(top, "merged", "headRefName")} if trees else set()
-        opened = _prs(top, "open", "headRefName,headRefOid,body,url,isDraft")
+        merged_prs = board_facts.same_repo_branches(_prs(
+            top, "merged", "headRefName,isCrossRepository")) if trees else set()
+        opened = _prs(top, "open", board_facts.QUEUE_OPEN)
     else:
-        merged_prs = {pr["headRefName"] for pr in board_facts.merged_prs(github)} if trees else set()
+        merged_prs = board_facts.same_repo_branches(board_facts.merged_prs(github)) if trees else set()
         opened = [pr for pr in github["open"] if isinstance(pr.get("headRefName"), str)]
-    prs = {pr["headRefName"]: pr for pr in opened if isinstance(pr.get("url"), str)}
+    prs = {pr["headRefName"]: pr for pr in opened
+           if isinstance(pr.get("url"), str) and pr.get("isCrossRepository") is not True}
     if trees:
         prs.update({pr["headRefName"]: {**pr, **prs.get(pr["headRefName"], {})}
                     for pr in (facts["checks"] if facts is not None else board._machine_prs(top))
                     if isinstance(pr.get("headRefName"), str)})
+    inventory = facts["recovery"] if facts is not None and "recovery" in facts else recovery.inventory(
+        top, opened, merged_prs, history=history, remote=False)
     stories = _stories(top, history)
+    for key, entry in inventory.items():
+        if entry.branch.startswith("story/") and entry.action in ("local", "pickup"):
+            stories.setdefault(key, (entry.path, entry.state, entry.plan))
+    shown: set[str] = set()
     if history is not None and any(
             rel in history["expired"] and (match := board.STATE.fullmatch(rel))["task"]
             and match["key"] in stories and stories[match["key"]][1].get("status") != "done"
@@ -309,6 +331,12 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     story_lines, unassigned_starts = [], []
     promoted = {state["from_fix"] for _, state, _ in history["copies"] if state.get("from_fix")} if history else set()
     for key, (path, state, text) in sorted(stories.items()):
+        entry = inventory.get(key)
+        # Stopping a local read releases its session. A person can request the next read.
+        manual_read = (entry and entry.reason == recovery.PAUSED and path and not automatic
+                       and approval.waiting_digest(key, path))
+        if entry and not manual_read and (entry.action in ("cleanup", "wait") or entry.waiting_plan):
+            continue
         if state.get("status") == "done":
             promoted.update(part["from_fix"] for name in task.rows(task.sections(text))
                             if re.fullmatch(r"[A-Z0-9][A-Z0-9-]*", name)
@@ -317,7 +345,8 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         title = state.get("title") or key
         readiness: dict[str, Any] = {}
         found, tasks = _story(top, key, path, text, title, trees, merged_prs, prs, refusals,
-                              history, readiness, offered, automatic=automatic)
+                              history, readiness, offered, automatic=automatic, inventory=inventory, shown=shown)
+        shown.add(key)
         if story_lines_by_key is not None:
             story_lines_by_key[key] = found
         parts.extend((f"{key}/{state['branch'].removeprefix(f'task/{key}-')}", state)
@@ -339,43 +368,16 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     for _, found in sorted(story_lines, key=lambda entry: entry[0]):
         lines += found
     lines += unassigned_starts
-    for branch, path in sorted(trees.items()):
-        kind, _, name = branch.partition("/")  # Older fix records can use forge/<name>.
-        state = (repo.read_state(name, path) if kind in ("fix", "forge")
-                 and re.fullmatch(r"[a-z0-9][a-z0-9-]*", name)
-                 and (history is None or repo.state_path(name) not in history["expired"]) else None)
-        if state is not None:
-            state = at_ref(top, name, state, prs.get(branch))
-            if state.get("status") == "dropped" or name in promoted:
-                continue
-            if branch in merged_prs:
-                state = {**state, "status": "merged"}
-            found = _item(name, f"The fix {name}", state, top, path, prs, refusals)
-            fixes.append((state, found))
-            if alert := branch not in merged_prs and claim(state):
-                pinned += alert[:-1] + found
-            else:
-                lines += found
-    pushed = [ref.removeprefix("refs/remotes/origin/") for ref in branch_tips(top)
-              if ref.startswith(("refs/remotes/origin/fix/", "refs/remotes/origin/forge/"))]
-    landed = story.landed_ref(top)
-    for branch in sorted(set(prs) | set(pushed)):  # a fix started elsewhere, with no worktree here
-        kind, _, name = branch.partition("/")
-        if (branch in trees or branch in merged_prs or kind not in ("fix", "forge")
-                or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name)
-                or history is not None and repo.state_path(name) in history["expired"]
-                or (repo.state_path(name) in history.get("landed_fixes", history["states"]) if history is not None
-                    else story.show(top, landed, repo.state_path(name)) is not None)):
+    for item, entry in sorted(inventory.items()):
+        if item in shown or item in promoted:
             continue
-        if state := remote_state(top, name, branch, prs.get(branch), history):
-            if state.get("status") == "dropped" or name in promoted:
-                continue
-            found = _item(name, f"The fix {name}", state, top, None, prs, refusals)
-            fixes.append((state, found))
-            if alert := claim(state):
+        found = recovery.lines(top, entry, prs, refusals)
+        if repo.ITEM.fullmatch(item)["fix"]:
+            fixes.append((entry.state, found))
+            if entry.action not in ("cleanup", "wait") and (alert := claim(entry.state)):
                 pinned += alert[:-1] + found
-            else:
-                lines += found
+                continue
+        lines += found
     lines += owner_choices.documents(top, trees)
     quiet = not lines and not pinned
     lines = _refresh(top, trees) + (lines or ([] if pinned else _idle(top))) + intake.offer_lines(top)
@@ -628,16 +630,23 @@ def _story(top: Path, key: str, path: Path | None, text: str,
            title: str, trees: dict[str, Path], merged_prs: set[str], prs: dict[str, dict[str, Any]],
            refusals: dict[Path, str], history: dict[str, Any] | None = None,
            readiness: dict[str, Any] | None = None, offered: dict[str, str] | None = None,
-           *, automatic: bool = False,
+           *, automatic: bool = False, inventory: dict[str, recovery.Entry] | None = None,
+           shown: set[str] | None = None,
            ) -> tuple[list[str], list[dict[str, Any]]]:
     """A story's lines, and its tasks' states."""
     from forge import workqueue
 
+    inventory = inventory or {}
+    shown = shown if shown is not None else set()
     ref = story.plan_ref(top, key, history)
     if ref != story.landed_ref(top):
         text = story._plan(top, key, history=history)
     states = {name: _task(top, key, name, trees, merged_prs, history, prs)
               for name in task_rows(sections(text)) if re.fullmatch(r"[A-Z0-9][A-Z0-9-]*", name)}
+    for name in states:
+        if entry := inventory.get(f"{key}/{name}"):
+            states[name] = ({**entry.state, "status": "merged"} if entry.action == "cleanup"
+                            else entry.state or {"status": "waiting"})
     if readiness is not None:
         readiness.update(stage="planning", parts={}, waits={}, stacked={})
     if history is None:
@@ -672,11 +681,15 @@ def _story(top: Path, key: str, path: Path | None, text: str,
     if readiness is not None:
         readiness["stage"] = "building"
     merged = {task for task, state in states.items() if state.get("status") == "merged"}
-    cleanup = [line for task in doc["tasks"]
-               if (tree := trees.get(f"task/{key}-{task['id']}")) and task["id"] in merged
-               and (history is None or repo.state_path(f"{key}/{task['id']}") not in history["expired"])
-               for line in _item(f"{key}/{task['id']}", f"{key}/{task['id']}",
-                                 states[task["id"]], top, tree, prs, refusals)]
+    cleanup = []
+    for name in sorted(merged):
+        item = f"{key}/{name}"
+        if (entry := inventory.get(item)) and entry.action == "cleanup":
+            cleanup += recovery.lines(top, entry, prs, refusals)
+            shown.add(item)
+        elif not entry and (tree := trees.get(f"task/{key}-{name}")) and (
+                history is None or repo.state_path(item) not in history["expired"]):
+            cleanup += _item(item, item, states[name], top, tree, prs, refusals)
     behind = story.plan_behind(top, key, story.landed_ref(top), history) if ref != story.landed_ref(top) else ""
     if states and len(merged) == len(states) and not behind:
         if f"fix/{key.lower()}-done" in trees:  # its outcome fix is open; the fix's lines say so
@@ -689,8 +702,12 @@ def _story(top: Path, key: str, path: Path | None, text: str,
         if states[task["id"]] and task["id"] not in merged:
             item = f"{key}/{task['id']}"
             state = states[task["id"]]
-            found = _item(item, item, state, top,
-                          trees.get(f"task/{key}-{task['id']}"), prs, refusals, part_statuses)
+            shown.add(item)
+            if (entry := inventory.get(item)) and (entry.action == "wait" or entry.reason):
+                lines += recovery.lines(top, entry, prs, refusals)
+                continue
+            found = _item(item, item, state, top, trees.get(f"task/{key}-{task['id']}"), prs, refusals,
+                          part_statuses, resolved=entry is not None)
             if (base := state.get("stacked_on")) and "/" in base:
                 base_key, base_name = base.split("/")
                 base_state = _task(top, base_key, base_name, trees, merged_prs, history, prs)
@@ -1045,7 +1062,7 @@ def _native_round(top: Path, item: str, label: str, kind: str) -> list[str]:
 
 def _item(item: str, label: str, state: dict[str, Any], top: Path,
           path: Path | None, prs: dict[str, dict[str, Any]] | None,
-          refusals: dict[Path, str], statuses: dict[str, str] | None = None) -> list[str]:
+          refusals: dict[Path, str], statuses: dict[str, str] | None = None, *, resolved: bool = False) -> list[str]:
     from forge import workqueue
 
     if held := _native_round(top, item, label, "Build"):
@@ -1053,7 +1070,8 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
                                  {}, "unknown", "build")
         return held[:1] + ([wait] if wait else []) + held[1:]
     pr = (prs or {}).get(state.get("branch", "")) or {}
-    state = at_ref(top, item, state, pr)
+    if not resolved:
+        state = at_ref(top, item, state, pr)
     if state.get("status") == "dropped":
         return []
     checks = board._checks(pr, _report_config(path or top, refusals)["checks"])[0] if pr else "unknown"
@@ -1091,7 +1109,7 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
             return [f"{label} was closed clean on another machine; close it here to check it again.",
                     f"Next: forge close {item}"]
     if status == "merged" and path:
-        if repo.merge_setting(top) == "agent" and receipt.get("review") == "clean":
+        if receipt.get("review") == "clean" and repo.merge_setting(top) == "agent":
             return [f"{label} is merged; Forge needs to finish tidying up.",
                     f"Next: forge merge {item}"]
         return [f"{label} is merged; clean up its worktree.",
@@ -1179,16 +1197,3 @@ def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path
         kind = "build" if state["fix_kind"] == "backend" else "lite"
     sources = repo.setting_sources(cfg, kind, design)
     return f"  # {repo.worker(cfg, kind, design, tool)[0].title()} builds it ({sources})"
-
-
-def _prs(top: Path, state: str, fields: str) -> list[dict[str, Any]]:
-    """GitHub's pull requests in a state, when gh is available; git's landed state still works offline."""
-    if not shutil.which("gh"):
-        return []
-    done = repo.run("gh", "pr", "list", "--state", state, "--limit", "1000", "--json", fields, cwd=top)
-    try:
-        prs = json.loads(done.stdout) if done.returncode == 0 else []
-    except ValueError:
-        return []
-    return [pr for pr in prs if isinstance(pr, dict) and isinstance(pr.get("headRefName"), str)
-            ] if isinstance(prs, list) else []

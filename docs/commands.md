@@ -3,14 +3,15 @@
 | Command | What it does |
 |---|---|
 | `forge start "<idea>"` | Choose a fix, a plan, discovery or the idea list |
-| `forge init` | Sets up a new repo: `forge.toml`, the docs skeleton, the first commit, then `forge sync` |
+| `forge init` | Sets up a new repo. In an existing repo, run it without flags in a terminal to review defaults before adoption. Use `--tools antigravity` to select Antigravity. |
 | `forge sync` | Writes the generated files for both hosts, the CI workflow and the git hooks |
 | `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` | Continues the last conversation in the same checkout and model family. Use `--new` or switch families to start fresh. Every turn is read-only, waits for an agent place and prints the answer. `--model` overrides `[models.ask]`. Without a model, Forge asks a family other than the session’s. `--effort` sets the thinking level for that question only. Gemini asks default to high. |
 | `forge doctor` | Checks tools, versions, hooks, generated-file drift and CI; one row per problem, each with a fix; `--fix` repairs what it safely can |
-| `forge test` | Run fast_test (else test) in the machine test lane; `--round <base>` checks the committed round for up to 120 seconds; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |
+| `forge test` | Run fast_test (else test) in the machine test lane; `--round <base>` checks the committed round for up to 120 seconds; `--handback` checks committed proof, UI rules and standalone lint; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |
 | `forge handback <target>` | Records a session subagent result and frees its held place |
 | `forge upgrade [release]` | Upgrades Forge to the release, or the newest: installs it, has it refresh Forge's files in a fix, and closes that fix |
 | `forge next [--queue \| --wait \| --offline \| --watch]` | Shows current GitHub status and a queue preview, the full work queue, new stops, merges and failures as they happen, saved local status, or live runner progress in a terminal |
+| `forge next --move ITEM --before OTHER` or `forge next --move ITEM --after OTHER` | Changes the order in this clone. Holds, dependencies and checks still apply. |
 | `forge board` | Opens the live board page on this computer; stops after 30 minutes with no page open or Ctrl-C (`--out <path>` writes every item's facts as JSON instead) |
 | `forge lanes --json` | Runs from every repo, with the host name for SSH runs, and items that wait for the person; `--box setup --host <name>` sets up your own Linux machine for supported rounds (see SSH setup), `--box off` turns it off; `--runners setup`, `--runners status` or `--runners off` manages the CI runners of the provider that forge.toml's `runners` names |
 | `forge stop <item>` | Person only: stops the item's runs in this repo (`--repo <root>` or `--id <id>`) |

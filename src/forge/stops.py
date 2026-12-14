@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import codex, repo, story, task
+from forge import codex, repo, runner_log, story, task
 
 
 def _path(top: Path) -> Path:
@@ -161,11 +161,44 @@ def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = 
             changed = True
         if item in data["told"]:
             data["told"].pop(item, None)
+            data.get("stop_messages", {}).pop(item, None)
             changed = True
         if item not in data["stopped"] and data.get("reported", {}).pop(item, None):
             changed = True
         if changed:
             _write(path, data)
+
+
+def held_batches(top: Path) -> list[dict]:
+    return _read(_path(top)).get("batches", [])
+
+
+def in_batch(top: Path, item: str) -> bool:
+    return any(item in row["members"] for row in held_batches(top))
+
+
+def save_batch(top: Path, members: dict[str, str], target: str | None) -> None:
+    """Replace the whole reservation. An empty target requests a fresh check."""
+    path = _path(top)
+    with codex._one_at_a_time(path):
+        data = _read(path)
+        batches = [row for row in data.get("batches", []) if not members.keys() & row["members"].keys()]
+        if target is not None:
+            batches.append({"target": target, "members": members})
+        data["batches"] = batches
+        _write(path, data)
+
+
+def retry_batch(top: Path, item: str, ready: set[str]) -> bool:
+    path = _path(top)
+    with codex._one_at_a_time(path):
+        data = _read(path)
+        for row in data.get("batches", []):
+            if row["target"] and item in row["members"] and row["members"].keys() <= ready - set(data["stopped"]):
+                row["target"] = ""
+                _write(path, data)
+                return True
+    return False
 
 
 def recovery(top: Path, item: str) -> dict[str, Any]:
@@ -177,8 +210,8 @@ def _record(top: Path, item: str, branch: str, tree: Path, kind: str, now: float
     from forge import board_facts, time_records
 
     key, _, part = item.partition("/")
-    plan = story._plan(top, key) if part else None
-    assigned = task.developer(task.rows(task.sections(plan)).get(part, {})) if plan else None
+    plan = story._plan(top, key) if part or story.KEY.fullmatch(item) else ""
+    assigned = task.developer(task.rows(task.sections(plan)).get(part, {})) if part and plan else task.owner(plan or "")
     events = [event for event in time_records.read(top, "events") if event.get("item") == item]
     default_reason, step = {
         "manual": ("You stopped this item.", f"Run forge land {item} when ready."),
@@ -202,9 +235,9 @@ def retry(top: Path, item: str, branch: str, tree: Path, due: float, count: int)
             _write(path, data)
 
 
-def maintain(top: Path, now: float) -> float | None:
+def maintain(top: Path, now: float, *, wake: bool) -> float | None:
     """Classify old parks in place and publish changed records through the repo retry."""
-    from forge import runner_recovery
+    from forge import runner_questions, runner_recovery
 
     path = _path(top)
     if not path.is_file():
@@ -213,7 +246,7 @@ def maintain(top: Path, now: float) -> float | None:
         data = _read(path)
         records = data.setdefault("runner_stops", {})
         original = records.copy()
-        log = _stop_log(path) if data["told"] else []
+        log = _stop_log(path, data)
         landed = story.landed_ref(top)
         for item in dict.fromkeys([*records, *data["stopped"], *data["told"]]):
             if not repo.ITEM.fullmatch(item) or not _still_waiting(top, item, landed):
@@ -222,9 +255,11 @@ def maintain(top: Path, now: float) -> float | None:
             tree = _worktree(top, item)
             branch = repo.current_branch(tree)
             if branch == repo.default_branch(top):
+                records.pop(item, None)
                 continue
             current = records.get(item)
             signature = data["told"].get(item)
+            source = None
             if item in data["stopped"]:
                 kind = "manual"
             elif signature and signature == _sig(top, item, tree):
@@ -232,7 +267,8 @@ def maintain(top: Path, now: float) -> float | None:
                 if message.startswith(f"{item} is ready; a human merges"):
                     records.pop(item, None)
                     continue
-                kind = runner_recovery.classify(message, tree)
+                source = runner_questions.source(top, item, tree, message, signature)
+                kind = "owner" if source else runner_recovery.classify(message, tree)
                 if current and kind == "routine" and current["kind"] == "owner":
                     kind = "owner"  # The runner has already used its retry budget.
             elif current and current["kind"] == "routine" and current["head"] == repo.git(
@@ -242,14 +278,39 @@ def maintain(top: Path, now: float) -> float | None:
                 records.pop(item, None)
                 continue
             if current and current["kind"] == kind and current["head"] == repo.git("rev-parse", "HEAD", cwd=tree):
+                record = current.copy()
+            else:
+                record = _record(top, item, branch, tree, kind, now if kind == "routine" else None)
+            if source:
+                runner_questions.attach(record, current or {}, *source, now)
+            elif record.get("question"):
+                records.pop(item, None)
                 continue
-            records[item] = _record(top, item, branch, tree, kind, now if kind == "routine" else None)
+            records[item] = record
         if records != original:
             _write(path, data)
+    for item, record in list(records.items()):
+        if not record.get("question"):
+            continue
+        updated = runner_questions.deliver(top, item, record, now, wake=wake)
+        if updated != record:
+            with codex._one_at_a_time(path):
+                latest = _read(path)
+                if latest.get("runner_stops", {}).get(item) != record:
+                    records.pop(item, None)
+                    continue
+                if updated:
+                    latest["runner_stops"][item] = records[item] = updated
+                else:
+                    latest["runner_stops"].pop(item)
+                    records.pop(item)
+                    latest["told"].pop(item, None)
+                _write(path, latest)
     shared = data.get("shared_stops", {})
     for item in shared.keys() | records.keys():
         previous, current = shared.get(item), records.get(item)
-        if previous == current:
+        if (previous and current and previous["branch"] == current["branch"]
+                and runner_recovery.payload(previous) == runner_recovery.payload(current)):
             continue
         if current and runner_recovery.share(top, item, current):
             published = current
@@ -266,7 +327,7 @@ def maintain(top: Path, now: float) -> float | None:
                     latest.get("shared_stops", {}).pop(item, None)
                 _write(path, latest)
     return min((record["retry_at"] for record in records.values()
-                if record["kind"] == "routine" and record["retry_at"] > now), default=None)
+                if record.get("retry_at") and record["retry_at"] > now), default=None)
 
 
 @contextlib.contextmanager
@@ -325,7 +386,7 @@ def open_list(top: Path, data: dict[str, Any] | None = None) -> list[tuple[str, 
     if not (stopped or told):
         return []
     landed = story.landed_ref(top)
-    log = _stop_log(path) if told else []
+    log = _stop_log(path, data)
     rows = []
     for item in dict.fromkeys([*told, *stopped]):
         if (repo.ITEM.fullmatch(item)
@@ -379,8 +440,10 @@ def clear_failure(top: Path, source: str) -> None:
             _write(path, data)
 
 
-def full_report(top: Path, lines: list[str]) -> list[str]:
+def full_report(top: Path, lines: list[str], prs: list[dict] | None = None) -> list[str]:
     """Include runner stops that the regular item report does not already show."""
+    from forge import runner_questions
+
     report = "\n".join(lines)
     data = _read(_path(top))
     rows = open_list(top, data)
@@ -392,6 +455,17 @@ def full_report(top: Path, lines: list[str]) -> list[str]:
     for item, reason, step in rows:
         if reason not in report or step not in lines:
             lines.extend([f"{item} needs you:", reason, step])
+        question = data.get("runner_stops", {}).get(item, {}).get("question")
+        if question and question["first_accepted_at"] is None:
+            lines.append(f"{item}: {runner_questions.PENDING}")
+    local = {record["branch"] for record in data.get("runner_stops", {}).values()}
+    for pr in prs or []:
+        if pr.get("headRefName") in local or not (shared := runner_questions.published(pr)):
+            continue
+        if shared["text"] not in report:
+            lines.extend([pr.get("url", ""), shared["text"]])
+        if not shared["accepted"]:
+            lines.append(f"{pr.get('url', '')} {runner_questions.PENDING}")
     return lines
 
 
@@ -610,29 +684,21 @@ def wait_for_stop(top: Path) -> int:
         time.sleep(tick)
 
 
-def _stop_log(path: Path) -> list[str]:
+def _stop_log(path: Path, data: dict[str, Any]) -> dict[str, str]:
     with contextlib.suppress(OSError):
-        return (path.parent / "runner.log").read_text(encoding="utf-8", errors="replace").splitlines()
-    return []
+        return runner_log.messages(path.parent, data)
+    return {}
 
 
-def _stop_message(top: Path, item: str, signature: str | None, log: list[str]) -> str:
+def _stop_message(top: Path, item: str, signature: str | None, log: dict[str, str]) -> str:
     if signature is None:
         return f"You stopped this item.\nNext: forge land {item}"
-    prefix = f"[stop {item} {signature}] "
-    for line in reversed(log):
-        if line.startswith(prefix):
-            with contextlib.suppress(ValueError):
-                message = json.loads(line.removeprefix(prefix))
-                if isinstance(message, str):
-                    return message
-    return f"{_notice_body(top, item, 1, [])}\n{_notice_step(top, item, 1, [])}"
+    if item in log:
+        return log[item]
+    return f"{_notice_body(top, item, 1, [])}\n{_notice_step(top, item, [])}"
 
 
-def _notice_step(top: Path, item: str, code: int, lines: list[str]) -> str:
-    last = next((line for line in reversed(lines) if line.strip()), "")
-    if code == 0 and last.startswith(f"{item} is ready; a human merges"):
-        return f"Next: merge {last.rsplit(': ', 1)[-1]}"
+def _notice_step(top: Path, item: str, lines: list[str]) -> str:
     for line in reversed(lines):
         if line.startswith("Next: "):
             return line
@@ -662,10 +728,6 @@ def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
 
         if reason := review.stop_question(tree, item, state).strip():
             return reason
-    if code == 0:
-        for line in lines:
-            if line.startswith(f"{item} is ready; a human merges"):
-                return line.strip()
     tail = lines
     for i in range(len(lines) - 1, -1, -1):
         if lines[i].strip().startswith(("Stopped:", "Stopped after ")):
@@ -689,9 +751,9 @@ def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
     return refusal
 
 
-def _notify(title: str, body: str) -> None:
+def _notify(title: str, body: str) -> bool | None:
     if os.name == "nt":
-        return
+        return None
     if sys.platform == "darwin":
         cmd = [
             "osascript",
@@ -703,17 +765,22 @@ def _notify(title: str, body: str) -> None:
         ]
     else:
         cmd = ["notify-send", title, body]
-    with contextlib.suppress(OSError):
-        subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, check=False)
+    try:
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=15).returncode == 0
+    except FileNotFoundError:
+        return None
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
-def try_answer(top: Path, item: str) -> tuple[subprocess.Popen[bytes], Path] | None:
+def try_answer(top: Path, item: str, question_id: str) -> tuple[subprocess.Popen[bytes], Path] | None:
     """Start checking a builder question without holding up the runner."""
     from forge import runner
 
     with contextlib.suppress(Exception):
-        if codex.record(top, item).get("question") and not stopped(top, item):
+        saved = codex.record(top, item)
+        if question_id and saved.get("question_id") == question_id and saved.get("question") and not stopped(top, item):
             return runner._spawn(top, item, mode="answer")
     return None
 
@@ -795,10 +862,9 @@ def _answer(top: Path, item: str) -> bool:
         return False
 
 
-def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool = False) -> None:
+def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool = False,
+          message: str = "", next_step: str = "") -> None:
     """Record that an item stopped and needs the owner, sending one desktop notice per state."""
-    from forge import runner
-
     tree = _worktree(top, item)
     sig = _sig(top, item, tree)
     path = _path(top)
@@ -807,16 +873,27 @@ def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool 
         if (data["told"].get(item) == sig and not exhausted
                 and data.get("runner_stops", {}).get(item, {}).get("kind") != "routine"):
             return
-        body = _notice_body(top, item, code, lines)
+        body = message or _notice_body(top, item, code, lines)
         chat = body if any(line.startswith("Next: ") for line in body.splitlines()) else (
-            f"{body}\n{_notice_step(top, item, code, lines)}")
+            f"{body}\n{next_step or _notice_step(top, item, lines)}")
         # Publish the notice from this stop before the signature becomes visible to the chat.
-        runner._log_append(top, f"[stop {item} {sig}] {json.dumps(chat)}\n")
+        with contextlib.suppress(OSError):
+            runner_log.append(path.parent, f"[stop {item} {sig}] {json.dumps(chat)}\n")
         data["told"][item] = sig
+        data.setdefault("stop_messages", {})[item] = [sig, chat]
         if exhausted and (saved := data.get("runner_stops", {}).get(item)):
             saved.update(kind="owner", reason="Forge could not connect after retrying.",
                          next_step=f"Check the connection, then run forge land {item}.", retry_at=None)
         _write(path, data)
+    with contextlib.suppress(OSError):
+        runner_log.retain(path.parent)
+    from forge import runner_questions
+
+    if not runner_questions.source(top, item, tree, chat, sig):
+        notify_stop(top, item, tree, body, chat)
+
+
+def notify_stop(top: Path, item: str, tree: Path, body: str, chat: str, *, first: bool = True) -> bool | None:
     title = item
     if story.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":
         title = (repo.read_state(item, tree) or {}).get("title") or item
@@ -826,6 +903,8 @@ def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool 
             body += f"\n+ {others} more {'needs' if others == 1 else 'need'} you"
     title = f"{top.name}: {title}"
     if os.name == "nt":
+        if not first:
+            return None
         # The balloon can truncate its body, so lead with the step recorded for the chat.
         step = next(line for line in reversed(chat.splitlines()) if line.startswith("Next: "))
         body = "\n".join([step, *(line for line in body.splitlines() if line != step)])
@@ -835,8 +914,8 @@ def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool 
                              creationflags=subprocess.CREATE_NO_WINDOW,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL)
-    else:
-        _notify(title, body)
+        return None
+    return _notify(title, body)
 
 
 def summary(top: Path, merged: list[str]) -> None:
@@ -853,6 +932,8 @@ def summary(top: Path, merged: list[str]) -> None:
         if kept_stopped != data["stopped"] or kept_told != data["told"]:
             data["stopped"] = kept_stopped
             data["told"] = kept_told
+            if "stop_messages" in data:
+                data["stop_messages"] = {k: v for k, v in data["stop_messages"].items() if k in kept_told}
             if "reported" in data:
                 data["reported"] = {item: keys for item, keys in data["reported"].items()
                                     if item in kept_told or item in kept_stopped}

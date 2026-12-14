@@ -1,10 +1,4 @@
-"""Codex workers, Forge's side: the pinned Codex SDK in its own environment, checked and installed,
-a kind's models as Codex settings, one turn run through codex_turn.py, and each item's record and
-lock, so one forge work or read runs per item and no Codex process outlives it.
-
-Forge never imports the SDK. It runs the environment's own Python to probe it and to drive a turn,
-so the SDK and the Codex program it bundles (about 300 MB) stay out of Forge's own install.
-"""
+"""Choose Codex settings and manage worker and reader conversations."""
 from __future__ import annotations
 
 import contextlib
@@ -13,67 +7,39 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
-import threading
 import time
 from collections.abc import Callable
-from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import live_note, machine, repo, routing, sync
-from forge import sdk_env as sdk
-from forge.process_control import GROUP as GROUP
-from forge.process_control import _alive as _alive
-from forge.process_control import _group_alive as _group_alive
-from forge.process_control import _legacy_identity as _legacy_identity
-from forge.process_control import _stop as _stop
-from forge.process_control import _stop_tree as _stop_tree
-from forge.process_control import identity as identity
-from forge.process_control import kill_driver_group
-from forge.repo import _item_file as _item_file
-from forge.sdk_env import READY as READY
+from forge import live_note, machine, read_notes, repo, routing, sync
+from forge.adapters import codex as transport
+from forge.adapters.codex import (
+    GOOD as GOOD, OVERRIDES, PROBE as PROBE, QUIET as QUIET, REFUSALS, SDK_PIN as SDK_PIN,
+    TOKENS, TURN as TURN, USAGE_FIELDS as USAGE_FIELDS, WANTED as WANTED, _event as _event,
+    _stop_leftover as _stop_leftover, fast_said as fast_said, install as install,
+    installed as installed, sdk as sdk, sdk_env as sdk_env,
+)
+from forge.adapters.process_control import GROUP as GROUP
+from forge.adapters.process_control import _alive as _alive
+from forge.adapters.process_control import _group_alive as _group_alive
+from forge.adapters.process_control import _legacy_identity as _legacy_identity
+from forge.adapters.process_control import _stop as _stop
+from forge.adapters.process_control import _stop_tree as _stop_tree
+from forge.adapters.process_control import identity as identity
+from forge.adapters.process_control import kill_driver_group as kill_driver_group
+from forge.adapters.sdk_env import READY as READY
+from forge.git.item_records import _item_file as _item_file
 from forge.state.locks import _dropped_if_dead as _dropped_if_dead
 from forge.state.locks import _one_at_a_time as _one_at_a_time
 from forge.state.locks import _try_lock as _try_lock
 from forge.state.locks import _unlock as _unlock
-from forge.state.run_files import RECORD_REFUSAL
+from forge.state.run_files import RECORD_REFUSAL as RECORD_REFUSAL
 from forge.state.run_files import append_turn as _append
 from forge.state.run_files import read_record as _json
 from forge.state.run_files import write_record as _record
 
-# The one SDK version Forge drives. Moving it is a deliberate change that reruns the contract and
-# smoke tests.
-SDK_PIN = "0.177.1"
-# Written last by the install, so a half-finished install never looks ready.
-# Loads the SDK and makes its client, which starts no server, to see it has the approval handler
-# Forge replaces. Then runs its bundled Codex program with --version (a missing program, a failing
-# one or a hang raises), and prints both package versions and what the program said.
-PROBE = ("import importlib.metadata as m, subprocess, sys, openai_codex, openai_codex.client, "
-         "codex_cli_bin; "
-         "hasattr(openai_codex.client.CodexClient(), '_approval_handler') or "
-         "sys.exit('the SDK client has no _approval_handler for Forge to replace'); "
-         "said = subprocess.run([codex_cli_bin.bundled_codex_path(), '--version'], "
-         "capture_output=True, text=True, timeout=30, check=True).stdout.split(); "
-         "print(*(f'{name} {m.version(name)}' "
-         "for name in ('openai-codex', 'openai-codex-cli-bin')), ' '.join(said), sep=', ')")
-WANTED = f"openai-codex {SDK_PIN}, openai-codex-cli-bin {SDK_PIN}, codex-cli {SDK_PIN}"
-# Both packages at the pin, and the program's output ending in it.
-GOOD = re.compile(re.escape(f"openai-codex {SDK_PIN}, openai-codex-cli-bin {SDK_PIN}, ")
-                  + rf"(.* )?{re.escape(SDK_PIN)}")
-
-# The driver the SDK's Python runs for one turn, in a process group of its own, so the driver, the
-# app-server it starts and whatever that starts can be stopped together.
-TURN = Path(__file__).with_name("codex_turn.py")
-# The Codex setting each key of a kind's [models] entry overrides. The app-server reads a dotted
-# key as a path, as `codex -c` does, so it sets one setting inside [agents] and keeps the rest.
-OVERRIDES = {"model": "model", "effort": "model_reasoning_effort",
-             "subagents": "agents.default_subagent_model",
-             "subagent_effort": "agents.default_subagent_reasoning_effort"}
-QUIET = {"model_verbosity": "low", "model_reasoning_summary": "none",
-         "memories.use_memories": False, "skills.bundled.enabled": False,
-         "developer_instructions": "Write no progress commentary. Write only the final handoff and any question."}
 # Forge's own Codex hooks as Codex's hooks/list defines them, Codex's defaults for what forge sync
 # leaves out included: the driver trusts a hook only when its whole definition is one of these.
 # Earlier releases' commands count too: an upgrade's worker runs while the default branch, whose
@@ -87,92 +53,11 @@ FORGE_HOOKS = [{"eventName": event[0].lower() + event[1:], "matcher": matcher, "
                for event, (matcher, hook) in sync.HOSTS[".codex/hooks.json"].items()
                for command in (sync.command(hook), *(old.format(hook=hook) for old in EARLIER_COMMANDS))]
 
-REFUSALS = {
-    "chat_owner": ("More than one worktree holds docs/specs/{item}.md, so sync can't tell which "
-                   "branch owns its earlier reader chat.", ""),
-    "chat_origin": ("Codex has no starting commit for the earlier reader chat of "
-                    "docs/specs/{item}.md, so sync can't tell which branch owns it.", ""),
-    "chat_dirty": ("The chat record at {path} has uncommitted changes, so sync left it alone.",
-                   "commit or undo those changes, then forge sync"),
-    "install": ("uv {step} failed while installing the Codex SDK: {said}", "forge doctor --fix"),
-    "untrusted": ("Codex doesn't trust this project, so it would skip Forge's hooks; Forge starts "
-                  "no Codex turn here.", "{fix}"),
-    # One line: the review in Codex's /hooks is the next step, so the refusal has no Next line.
-    "hook": ("Codex doesn't trust the project's {hook} in {path} and it isn't Forge's, so Forge "
-             "started no Codex turn; review it in Codex's /hooks, then run forge {command} {item} "
-             "again.", ""),
-    "handler": ("Forge couldn't put in its handler that declines every Codex request, so it "
-                "started no conversation.", "forge doctor --fix"),
-    "start": ("Codex didn't start within two minutes, so Forge stopped it; its log is {log}.",
-              "forge {command} {item}"),
-    "driver": ("Forge can't read the start time and command of its Codex driver, process {pid}, "
-               "so it stopped the driver before any conversation.", "forge {command} {item}"),
-    "server": ("Forge can't read the start time and command of the Codex app-server, process "
-               "{pid}, so it stopped Codex before any conversation.", "forge {command} {item}"),
-    "old_run": ("forge {command} {item} is running on an earlier Forge release, which doesn't save "
-                "its own chat, so sync can't move that chat yet.",
-                "let forge {command} {item} finish, then forge sync"),
-    "busy": ("forge {command} {item} is already running as process {pid}, and only one runs per "
-             "item; wait for it to finish.", "forge {command} {item}"),
-    "unknown": ("Forge can't read the start time and command of process {pid}, so it can't tell "
-                "who holds {lock}; it counts it as held.",
-                "delete {lock} once no forge {command} runs on {item}"),
-    "leftover": ("Process {pid}, which an earlier forge {command} {item} left, may still be "
-                 "running Codex, and Forge can't read its start time and command to be sure, so "
-                 "it counts it as running.", "stop process {pid} if it runs, then forge {command} "
-                 "{item}"),
-    "running": ("Codex says the last turn of {item} is still running, so Forge starts no second "
-                "one.", "wait for it to end in the Codex app, then forge {command} {item}"),
-    "unread": ("Codex didn't say how the last turn of {item} ended, so Forge starts no second one; "
-               "its log is {log}.", "forge {command} {item}"),
-    "record": RECORD_REFUSAL,
-}
-# The token counts an end line carries, blank when Codex reports none.
-TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
-USAGE_FIELDS = {"inputTokens": "input_tokens", "cachedInputTokens": "cached_input_tokens",
-                "outputTokens": "output_tokens", "reasoningOutputTokens": "reasoning_output_tokens"}
-
-
-def sdk_env() -> Path:
-    """The SDK's environment, with the user's other app data. XDG_DATA_HOME moves it."""
-    return sdk.data_root() / "codex-sdk" / f"openai-codex-{SDK_PIN}"
-
 
 def sdk_problem(*, reuse: bool = False) -> str:
     """Why the pinned SDK can't be used, in one sentence, or "" when it can."""
-    env = sdk_env()
-    if not installed():
-        return f"The Codex SDK {SDK_PIN} isn't installed in {env}."
-    if reuse:
-        cache = machine._repos_file().parent / "codex-sdk-check.json"
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        with _one_at_a_time(cache):
-            marker = env / READY
-            try:
-                stamp = marker.stat().st_mtime_ns
-            except FileNotFoundError:
-                return sdk_problem()
-            key = [str(marker.resolve()), stamp]
-            saved = _json(cache)
-            if saved.get("marker") == key and isinstance(saved.get("problem"), str):
-                return saved["problem"]
-            problem = sdk_problem()
-            _record(cache, marker=key, problem=problem)
-            return problem
-    done = repo.run(str(sdk.python(env)), "-c", PROBE)
-    said = (done.stdout.strip() or done.stderr.strip()
-            or f"it exited with status {done.returncode} without output").splitlines()[-1]
-    if done.returncode or not GOOD.fullmatch(said):
-        return f"The Codex SDK in {env} should be {WANTED}, but its Python says: {said}"
-    return ""
-
-
-def install() -> None:
-    """Install the pinned SDK with uv into a fresh environment; the ready marker goes in last."""
-    env = sdk_env()
-    print(f"Installing the Codex SDK {SDK_PIN} into {env} with uv (about 300 MB).", flush=True)
-    sdk.install(env, "openai-codex", SDK_PIN, REFUSALS["install"])
-    print(f"Installed the Codex SDK {SDK_PIN} in {env}.")
+    cache = machine._repos_file().parent / "codex-sdk-check.json" if reuse else None
+    return transport.sdk_problem(cache)
 
 
 def settings(cfg: dict[str, Any], kind: str) -> dict[str, str]:
@@ -184,11 +69,6 @@ def settings(cfg: dict[str, Any], kind: str) -> dict[str, str]:
     chosen = (repo.worker_models(cfg, kind.lower(), "codex") if kind in ("Build", "Fix", "Lite")
               else repo.models(cfg, kind.lower(), "codex"))
     return {OVERRIDES[key]: value for key, value in chosen.items()}
-
-
-def installed() -> bool:
-    """Whether the pinned SDK, which is how Forge runs Codex, is installed."""
-    return sdk.python(sdk_env()).is_file() and sync.read(sdk_env() / READY).strip() == SDK_PIN
 
 
 def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
@@ -253,8 +133,38 @@ def remember(checkout: Path, item: str, saved: dict[str, Any] | None = None) -> 
 _CHAT_TEMP_PREFIX = "forge-chats-"
 
 
+def chat_checkout(path: Path) -> bool:
+    return path.name == "item" and path.parent.name.startswith(_CHAT_TEMP_PREFIX)
+
+
+def _clear_complete_chat(top: Path, owner: Path, admin: Path, head: str) -> None:
+    from forge import doctor, land
+
+    if (owner.parent.parent.resolve() != Path(tempfile.gettempdir()).resolve()
+            or owner.resolve() == top.resolve() or (admin / "locked").exists()
+            or time.time() - (owner / ".git").stat().st_mtime < 60):
+        return
+    lease = owner.parent / ".sync"
+    if lease.exists() and (lease.is_symlink() or lease.stat().st_size or not _dropped_if_dead(lease)):
+        return
+    if any(Path(folder).resolve() == owner.resolve() for run in machine.entries(read_only=True)
+           if (folder := run.get("checkout_root") or run.get("repo"))):
+        return
+    ref = repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=owner)
+    if not doctor.saved_commit(top, head) or not doctor._removable(owner, ref, head):
+        return
+    # Moving a busy checkout back can rewrite .git and restart the 60-second grace period.
+    if doctor._checkout_in_use(owner):
+        return
+    with land.worktree_cleanup(top, ref.removeprefix("refs/heads/").partition("/")[2]) as allowed:
+        if not allowed: return
+        removed = doctor._remove_finished(top, owner, ref, head, None, restore_lock=False)
+    if removed is not None and not removed.returncode:
+        owner.parent.rmdir()
+
+
 def clear_incomplete_chat_checkouts(top: Path) -> None:
-    """Remove only interrupted chat worktree registrations that contain no checkout files."""
+    """Recover interrupted chat worktrees, including completed checkouts left by sync."""
     for admin in (repo._common_path(top) / "worktrees").glob("item*"):
         try:
             if admin.is_symlink():
@@ -262,8 +172,7 @@ def clear_incomplete_chat_checkouts(top: Path) -> None:
             backlink = (admin / "gitdir").read_text(encoding="utf-8").strip()
             gitfile = admin / backlink  # Git can store relative links.
             owner = gitfile.parent
-            if (gitfile.name != ".git" or owner.name != "item"
-                    or not owner.parent.name.startswith(_CHAT_TEMP_PREFIX)
+            if (gitfile.name != ".git" or not chat_checkout(owner)
                     or owner.is_symlink() or owner.parent.is_symlink()):
                 continue
             with _one_at_a_time(admin.parent / ".forge-chats"):
@@ -273,21 +182,25 @@ def clear_incomplete_chat_checkouts(top: Path) -> None:
                 if lock.is_file() and (lock.read_text(encoding="utf-8").strip() != "initializing"
                                        or time.time() - lock.stat().st_mtime < 60):
                     continue  # Git writes the link before HEAD while adding the worktree.
-                if repo.run("git", "rev-parse", "--verify", f"worktrees/{admin.name}/HEAD^{{commit}}",
-                            cwd=top).returncode == 0:
+                head = repo.run("git", "rev-parse", "--verify", f"worktrees/{admin.name}/HEAD^{{commit}}",
+                                cwd=top)
+                if gitfile.is_symlink():
+                    continue
+                if gitfile.exists():
+                    kind, _, target = gitfile.read_text(encoding="utf-8").strip().partition(": ")
+                    if kind != "gitdir" or (owner / target).resolve() != admin.resolve():
+                        continue
+                if head.returncode == 0:
+                    _clear_complete_chat(top, owner, admin, head.stdout.strip())
                     continue
                 if owner.is_dir():
-                    if any(path != gitfile for path in owner.iterdir()) or gitfile.is_symlink():
+                    if any(path != gitfile for path in owner.iterdir()):
                         continue
-                    if gitfile.exists():
-                        kind, _, target = gitfile.read_text(encoding="utf-8").strip().partition(": ")
-                        if kind != "gitdir" or (owner / target).resolve() != admin.resolve():
-                            continue
-                        gitfile.unlink()
+                    gitfile.unlink(missing_ok=True)
                     owner.rmdir()
                 shutil.rmtree(admin)
                 owner.parent.rmdir()
-        except (OSError, UnicodeError):
+        except (OSError, ValueError, subprocess.SubprocessError, repo.Refused):
             continue  # Another process may have finished removing the worktree.
 
 
@@ -302,7 +215,11 @@ def preserve_chats(top: Path) -> None:
     trees = {branch: tree for branch, tree in story.worktrees(top).items()
              if branch != repo.default_branch(top)}
     refs = set(repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=top).splitlines())
-    with tempfile.TemporaryDirectory(prefix=_CHAT_TEMP_PREFIX) as temporary:
+    with (tempfile.TemporaryDirectory(prefix=_CHAT_TEMP_PREFIX) as temporary,
+          (Path(temporary) / ".sync").open("xb") as lease):
+        if not _try_lock(lease):
+            raise OSError("Could not protect the temporary chat checkout")
+
         def keep(path: Path, folder: str, item: str) -> None:
             if folder not in ("fix", "task", "read"):
                 return
@@ -566,14 +483,14 @@ def fast_needed(top: Path, item: str, kind: str, cfg: dict[str, Any]) -> bool:
     return False
 
 
-def fast_said(selection: dict[str, Any]) -> str:
-    """Say which speed Forge requested, without claiming Codex confirmed it."""
-    if not selection.get("fast_wanted"):
-        return "Codex speed: normal requested for this turn."
-    if selection.get("tier", "default") != "default":
-        return "Codex Fast: requested for this turn."
-    return (f"Codex Fast: wanted, but {selection['model']} doesn't offer it, so this turn requests "
-            "normal speed.")
+def read_name(target: str) -> str:
+    name = f"Read · {target}"
+    if len(name) <= 60:
+        return name
+    prefix = name[:59]
+    return (prefix.rstrip(" -") if name[59] in " -" else
+            prefix.rsplit("-", 1)[0] if "-" in prefix else
+            prefix.rsplit(" ", 1)[0]) + "…"
 
 
 def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: str,
@@ -582,7 +499,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         archive_thread: bool = False, model: str | None = None,
         effort: str | None = None, fresh_prompt: str | None = None,
         design: bool = False, attach_request: dict[str, Any] | None = None,
-        round_number: int | None = None,
+        round_number: int | None = None, read_result: dict[str, Any] | None = None,
         on_thread: Callable[[str], None] | None = None,
         coordinator_notes: Callable[[], list[str]] | None = None,
         same_thread: bool = False, ephemeral: bool = False) -> dict[str, Any]:
@@ -608,324 +525,55 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
     """
     if not (read or archive_thread or attach_request):  # every turn: work and read
         require_trust(checkout)
-    root = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir",
-                         cwd=checkout)).resolve().parent
     config = routing.routed(checkout, repo.config(checkout, ref="HEAD" if repo.merge_open(checkout) else None))
     chosen = (repo.design_models(config, "codex") if design else None)
-    request = {"cwd": str(checkout), "root": str(root), "name": name, "prompt": prompt, "sandbox": sandbox,
-               "config": ({} if archive_thread or attach_request else
-                          {**settings(config, kind),
-                           **{OVERRIDES[key]: value for key, value in chosen.items()}} if chosen else
-                          settings(config, kind)),
-               "thread": thread, "read": read, "archive": archive_thread, "kind": kind,
-               "ephemeral": ephemeral,
-               "hooks": FORGE_HOOKS}
-    if not (read or archive_thread or attach_request):
-        request["fast"] = fast_needed(checkout, item, kind, config)
-    if kind in ("Build", "Fix", "Lite") and not (archive_thread or attach_request):
-        request["config"]["features.multi_agent"] = True
-    if attach_request is not None:
-        request.update(attach=True, **attach_request)
-    if same_thread:
-        request["same_thread"] = True
-    if fresh_prompt is not None:
-        request["fresh_prompt"] = fresh_prompt
+    options: dict[str, Any] = {}
+    if not (archive_thread or attach_request):
+        options.update(settings(config, kind))
+        if chosen:
+            options.update({OVERRIDES[key]: value for key, value in chosen.items()})
+        if kind in ("Build", "Fix", "Lite"):
+            options["features.multi_agent"] = True
     if model is not None:
-        request["config"]["model"] = model
+        options["model"] = model
     if effort is not None:
-        request["config"]["model_reasoning_effort"] = effort
-    request["config"].update(QUIET)
+        options["model_reasoning_effort"] = effort
+    fast = None if read or archive_thread or attach_request else fast_needed(checkout, item, kind, config)
+    request = transport.request(
+        checkout, kind, name, prompt, sandbox, config=options, hooks=FORGE_HOOKS, thread=thread,
+        read=read, archive=archive_thread, ephemeral=ephemeral, fast=fast, attach=attach_request,
+        same_thread=same_thread, fresh_prompt=fresh_prompt,
+    )
     log = repo.work_log(checkout, item)
-    record, turns = (_item_file(checkout, item, suffix, kind) for suffix in (".json", ".log"))
     command = {"Grill": "read", "Ask": "ask"}.get(kind, "work")
-    started: dict[str, Any] = {}
-    continued: dict[str, Any] = {}
-    result: dict[str, Any] = {"conversation": None, "turn": None, "status": None, "text": None,
-                              "usage": None}
-    turn_usage: dict[str, int] = {}
-    refused, server, untrusted = "", None, {}
-    before_selection = []
-    selected = read or archive_thread or attach_request is not None
-    # Codex writes any Unicode, and whoever reads this (a console, an agent, a test) reads UTF-8.
-    # A Windows pipe's legacy code page would print the names' "·" as a byte UTF-8 can't read.
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     activity = (contextlib.nullcontext({}) if read or archive_thread or attach_request is not None
-                else repo.record_run(checkout, item, command, family="codex",
+                else read_notes.record_run(checkout, item, command, read_result, family="codex",
                                      model=request["config"].get("model"),
                                      effort=request["config"].get("model_reasoning_effort"),
                                      **({"round": round_number} if round_number is not None else {})))
-    with activity as ran, \
-            log.open("a", encoding="utf-8", buffering=1) as out, subprocess.Popen(
-            [str(sdk.python(sdk_env())), str(TURN)], cwd=checkout, stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-            errors="replace", env=(machine.worker_env() if command == "work" else
-                                   {**os.environ, "FORGE_WORKER": "1"}), **GROUP) as driver, \
-            contextlib.ExitStack() as channels:
-        machine.agent_started(driver.pid, log)
-        out.write(f"--- forge {command} {item} at {repo.now()}\n")
-        started_by: dict[str, Any] | None = None
 
-        writing = threading.Lock()
-        answered = threading.Event()
-        reply: dict[str, Any] = {}
-        pending_note = ""
+    def prepare(request: dict[str, Any]) -> None:
+        if coordinator_notes:
+            from forge import round_notes
 
-        def write(line: str) -> None:
-            with writing:
-                driver.stdin.write(line + "\n")
-                driver.stdin.flush()
+            notes = coordinator_notes()
+            for key in ("prompt", "fresh_prompt"):
+                if key in request:
+                    request[key] = round_notes.append(request[key], notes)
 
-        def steer(message: str) -> dict[str, Any]:
-            # The listener handles one sender at a time. Only the output loop can
-            # confirm delivery, and it must stay free to acknowledge other records.
-            nonlocal pending_note
-            pending_note = message
-            reply.clear()
-            answered.clear()
-            try:
-                write(json.dumps({"note": message}))
-            except (OSError, ValueError):  # stdin closed
-                return {}
-            answered.wait()
-            return reply
+    def save_thread(conversation: str, record: Path) -> None:
+        if kind in ("Build", "Fix", "Lite") and os.environ.get("FORGE_BOX_GUEST") != "1":
+            remember(checkout, item, _json(record))
+        if on_thread is not None:
+            on_thread(conversation)
 
-        def recorded() -> None:
-            """Tell the driver the id it sent is on record, so it goes on."""
-            with contextlib.suppress(OSError):  # a driver that has gone waits for nothing
-                write("recorded")
-        try:
-            for line in driver.stdout:
-                try:
-                    said = json.loads(line)
-                except ValueError:
-                    said = None
-                if not isinstance(said, dict):  # the driver's own output, such as a traceback
-                    text = line.rstrip("\n")
-                elif "driver" in said:
-                    # The driver on record before it hears the request, so its group can always be
-                    # stopped. Read once it says it runs: a macOS framework Python starts itself
-                    # again under another command first, and the first one would match nothing.
-                    started_by = identity(driver.pid)
-                    if "command" not in (started_by or {}):
-                        driver.kill()  # it hasn't read the request, so it has started nothing yet
-                        refused = "driver"
-                        break
-                    _record(record, driver=started_by, app_server=None)
-                    # One line, and stdin stays open: the driver ends its group once Forge's closes.
-                    if coordinator_notes:
-                        from forge import round_notes
-
-                        notes = coordinator_notes()
-                        for key in ("prompt", "fresh_prompt"):
-                            if key in request:
-                                request[key] = round_notes.append(request[key], notes)
-                    write(json.dumps(request))
-                    if ran.get("run_id") and os.environ.get("FORGE_BOX_GUEST") != "1":
-                        with contextlib.suppress(OSError, subprocess.CalledProcessError):
-                            channels.enter_context(live_note.listen(checkout, ran["run_id"], steer))
-                    text = ""
-                elif "steered" in said or "unconfirmed" in said:
-                    if said.get("steered"):
-                        out.write(json.dumps({"note": pending_note, "at": repo.now(),
-                                              "turn": said["steered"]}) + "\n")
-                    reply.update(said)
-                    answered.set()
-                    text = ""
-                elif "pid" in said:
-                    server = said["pid"]
-                    found = identity(server)
-                    if "command" not in (found or {}):  # nothing to stop it by after a crash
-                        _stop(started_by, group=True)  # the group has the app-server too
-                        refused = "server"
-                        break
-                    _record(record, app_server=found)
-                    recorded()
-                    text = f"Codex app-server: process {server}"
-                elif "refused" in said:
-                    refused, text, untrusted = said["refused"], "", said
-                elif control := next((key for key in ("read", "archived", "attached") if key in said), None):
-                    result[control], text = said[control], ""
-                    if control == "read":
-                        result["start"] = said.get("start")
-                elif "attachment_failed" in said:
-                    text = f"Could not attach the pull request to the Codex chat: {said['attachment_failed']}"
-                elif "project" in said:
-                    text = f"project={said['project']}"
-                elif "project_skipped" in said:
-                    text = f"project_skipped={said['project_skipped']}"
-                elif "fresh" in said:  # Codex couldn't resume the conversation
-                    fresh, text = said["fresh"], ""
-                elif "selection" in said:
-                    if ran.get("run_id"):
-                        repo.record_progress(checkout, item, ran["run_id"],
-                                             model=said["selection"]["model"],
-                                             effort=said["selection"]["effort"])
-                        ran.update(model=said["selection"]["model"], effort=said["selection"]["effort"])
-                    text = "\n".join(filter(None, [fast_said(said["selection"]),
-                                                  *before_selection]))
-                    before_selection.clear()
-                    selected = True
-                elif "speed" in said:
-                    started.update(said["speed"])
-                    repo.record_event(checkout, item, "codex speed", run_id=ran.get("run_id"),
-                                      **said["speed"])
-                    text = ""
-                elif "thread" in said:
-                    if same_thread and (not said["continued"] or said["thread"] != thread):
-                        break
-                    result["conversation"] = said["thread"]
-                    continued = {"continued": said["continued"],
-                                 "fresh_start": None if said["continued"] else fresh}
-                    # Codex may start the turn before Forge logs it, so a crash between the two
-                    # leaves this for recover() to find the turn by. The turn starts from HEAD now,
-                    # before Codex can commit anything. A new conversation drops the old one's
-                    # ending HEAD, which a rewritten history may no longer hold.
-                    begun = repo.git("rev-parse", "HEAD", cwd=checkout)
-                    ended = {} if said["continued"] else {"head": None}
-                    pending = {"kind": kind, "start": begun, **continued,
-                               **({"note": note} if note is not None else {})}
-                    _record(record, conversation=said["thread"], checkout=str(checkout),
-                            approval=approval, pending=pending, **ended,
-                            **({"start": begun} if not said["continued"] else {}))
-                    if kind in ("Build", "Fix", "Lite") and os.environ.get("FORGE_BOX_GUEST") != "1":
-                        remember(checkout, item, _json(record))
-                    if on_thread is not None:
-                        on_thread(said["thread"])
-                    recorded()
-                    text = f'Codex conversation "{name}": {said["thread"]}'
-                    if not said["continued"] and fresh != "first turn":
-                        text = f"Starting a new Codex conversation, because {fresh}.\n{text}"
-                elif "turn" in said:
-                    turn_usage.clear()
-                    result["turn"] = said["turn"]
-                    started = {"conversation": result["conversation"], "turn": said["turn"],
-                               "kind": kind, "started": repo.now(),
-                               **{key: said[key] for key in ("model", "fast_wanted", "requested_tier", "tier")},
-                               **({"note": note} if note is not None else {})}
-                    _append(turns, started)
-                    _record(record, start=begun, pending=None, **continued)
-                    text = ""
-                elif "retry" in said:  # Codex was at capacity: the driver sends the turn again
-                    result.update(status=None, text=None, usage=None)
-                    _record(record, pending=pending)
-                    recorded()
-                    if ran.get("run_id"):
-                        repo.record_progress(checkout, item, ran["run_id"], retry_at=(
-                            datetime.fromisoformat(repo.now()) + timedelta(seconds=said["retry"])).isoformat())
-                    text = (f"Codex is at capacity, so Forge tries the turn again in "
-                            f"{said['retry']:g} seconds (attempt {said['attempt']} of {said['of']}).")
-                elif "declined" in said:
-                    text = f"Declined Codex's request {said['declined']}"
-                elif "accepted" in said:
-                    text = f"Accepted Codex's request {said['accepted']}"
-                elif "usage" in said:
-                    # The driver reports cumulative counts for this turn. Keep the difference
-                    # so repeated updates and retries contribute only the usage they incurred.
-                    changed = {}
-                    for source, key in USAGE_FIELDS.items():
-                        count = said["usage"].get(source)
-                        previous = turn_usage.get(key)
-                        if count is not None and count != previous:
-                            turn_usage[key] = count
-                            ran[key] = (ran.get(key) or 0) + count - (previous or 0)
-                            changed[key] = ran[key]
-                    if changed:
-                        ran["chat"] = result["conversation"]
-                        repo.record_progress(checkout, item, ran["run_id"], **changed)
-                    text = ""
-                elif "status" in said:
-                    result.update(status=said["status"], text=said.get("text"), usage={
-                        key: turn_usage.get(key) for key in TOKENS})
-                    ran.update(chat=result["conversation"])
-                    _append(turns, {**started, **continued, "status": said["status"],
-                                    "ended": repo.now(), **result["usage"]})
-                    _record(record, head=repo.git("rev-parse", "HEAD", cwd=checkout))
-                    text = f"Codex ended the turn: {said['status']}"
-                    text += f" ({said['error']})" if said.get("error") else ""
-                else:
-                    if said.get("event") in ("item/started", "item/completed") and ran.get("run_id"):
-                        tool = (said.get("params") or {}).get("item") or {}
-                        if tool.get("type") in ("commandExecution", "fileChange", "webSearch", "mcpToolCall",
-                                                "dynamicToolCall", "collabAgentToolCall", "imageView",
-                                                "imageGeneration", "sleep", "subAgentActivity",
-                                                "enteredReviewMode", "exitedReviewMode", "contextCompaction"):
-                            inputs = tool if tool["type"] != "fileChange" else {
-                                "path": ", ".join(c.get("path", "") for c in tool.get("changes", []))}
-                            tool_name = ".".join(str(v) for v in (tool.get("server") or tool.get("namespace"), tool.get("tool")) if v)
-                            repo.record_progress(checkout, item, ran["run_id"],
-                                                 step=repo.worker_step(tool_name or tool["type"], inputs))
-                    text = _event(said)
-                if text:
-                    if not selected:
-                        before_selection.append(text)
-                        continue
-                    if echo:
-                        print(text, flush=True)
-                    out.write(text + "\n")
-        finally:  # on an error or Ctrl-C too: the driver ends its group once stdin closes
-            with writing, contextlib.suppress(OSError):
-                driver.stdin.close()
-            answered.set()  # Release a sender before the listener joins on exit.
-            for text in before_selection:
-                if echo:
-                    print(text, flush=True)
-                out.write(text + "\n")
-            driver.stdout.close()
-            try:
-                driver.wait(timeout=5)
-            except subprocess.TimeoutExpired:  # it can't act (stopped, say): end its group here
-                _stop_leftover(record)
-                driver.kill()  # not on record yet, it has started nothing
-                driver.wait()
-            if os.name != "nt" and not kill_driver_group(driver.pid):
-                repo.refuse(REFUSALS["leftover"], pid=driver.pid, item=item, command=command)
-            ran["outcome"] = result.get("status") or "failed"
-    if refused:
-        repo.refuse(REFUSALS[refused], log=log, item=item, command=command,
-                    pid=driver.pid if refused == "driver" else server,
-                    hook=untrusted.get("hook"), path=untrusted.get("path"))
-    return result
-
-
-def _event(said: dict[str, Any]) -> str:
-    """The readable line of a finished item: a message, a command or changed files; else ""."""
-    if said.get("event") != "item/completed":
-        return ""
-    item = (said.get("params") or {}).get("item") or {}
-    if item.get("type") == "agentMessage":
-        return item.get("text", "")
-    if item.get("type") == "commandExecution":
-        # The output as a whole once the command ends (its deltas are dropped): the last 40 lines,
-        # enough to show why a test failed.
-        output = (item.get("aggregatedOutput") or "").rstrip("\n").splitlines()
-        cut = [f"(… {len(output) - 40} earlier lines in Codex's own log)"] if len(output) > 40 else []
-        return "\n".join([f"$ {item.get('command')} ({item.get('status')})", *cut, *output[-40:]])
-    if item.get("type") == "fileChange":
-        paths = ", ".join(change.get("path", "") for change in item.get("changes") or [])
-        return f"Changed {paths} ({item.get('status')})"
-    return ""
-
-
-def _stop_leftover(record: Path) -> tuple[bool, int | None]:
-    """Stop what the item's last call left running: its driver's whole process group when the
-    driver still runs as recorded, and its app-server when that does. Returns whether it stopped
-    any, and the id of one Forge can't confirm has gone, which counts as running and stays on
-    record."""
-    saved = _json(record)
-    stopped, unknown = False, None
-    # By id and start time only: under load ps can read a just-started app-server's program name
-    # alone, so the command on record needn't name Codex.
-    for key, group in (("driver", True), ("app_server", False)):
-        recorded = saved.get(key) or {}
-        if not recorded:
-            continue
-        alive = _alive(recorded)
-        if alive:
-            _stop(recorded, group)
-            stopped, alive = True, _alive(recorded)
-        if alive is not False:
-            unknown = recorded["pid"]
-    return stopped, unknown
+    return transport.turn(
+        checkout, item, kind, command, log, request=request, fresh=fresh, approval=approval,
+        note=note, echo=echo, activity=activity, prepare=prepare, on_thread=save_thread,
+        env=machine.worker_env() if command == "work" else {**os.environ, "FORGE_WORKER": "1"},
+        agent_started=machine.agent_started, listen=live_note.listen,
+        record_event=repo.record_event, worker_step=repo.worker_step,
+    )
 
 
 def hold(checkout: Path, item: str, kind: str, *, notes: bool = False) -> contextlib.AbstractContextManager[None]:

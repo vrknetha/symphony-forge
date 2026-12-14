@@ -19,10 +19,11 @@ from forge import docskip, init, machine, proof, quicktest, repo
 COMMANDS = [{"words": "test", "run": "test", "changes_state": False,
              "args": [(("--pytest",), {"dest": "base", "metavar": "BASE"}),
                       (("--round",), {"metavar": "BASE"}),
+                      (("--handback",), {"action": "store_true"}),
                       (("--full",), {"action": "store_true"}),
                       (("--change",), {"action": "store_true"})], "position": 35,
              "help": "Run tests in the machine test lane; --change selects related tests and checks",
-             "listing": "| `forge test` | Run fast_test (else test) in the machine test lane; `--round <base>` checks the committed round for up to 120 seconds; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |"}]
+             "listing": "| `forge test` | Run fast_test (else test) in the machine test lane; `--round <base>` checks the committed round for up to 120 seconds; `--handback` checks committed proof, UI rules and standalone lint; `--change` runs the change's related tests and checks; `--pytest <base>` picks related pytest tests. |"}]
 
 
 def git_files(command: str, *args: str) -> list[str]:
@@ -351,6 +352,12 @@ def close_tests(base: str) -> int:
 
 
 def test(args) -> int:
+    if args.handback:
+        from forge import roundtest
+
+        if args.full or args.change or args.base is not None or args.round is not None:
+            raise repo.Refused("Run forge test --handback on its own.", "")
+        return roundtest.handback()
     if args.round is not None:
         from forge import roundtest
 
@@ -389,6 +396,10 @@ def test(args) -> int:
                       or repo.run("git", "merge-base", "--is-ancestor", base, "HEAD", cwd=top).returncode):
             raise repo.Refused("GitHub's merge queue base is missing or is not part of this checkout. "
                                "Rerun the checks on a fresh queue entry.", "")
+        if closing and place == "ci" and os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+            from forge import prcheck
+
+            base = prcheck.pull_request_test_base(top, base)
         if not queue and repo.run("git", "rev-parse", "--verify", base, cwd=top).returncode:
             raise repo.Refused(f"Fetch {base} first: run git fetch origin, then forge test.", "")
         if worker:
@@ -420,6 +431,9 @@ def test(args) -> int:
                 "{base}", repo.git("merge-base", base, "HEAD", cwd=top))
         else:
             command = review.close_test(top, base, closing=args.change)
+        if cfg.get("repo") == "forge-source":
+            # Shared inputs can run the full command directly on a pull request.
+            command = command.replace(' -m "not forge_companion"', "")
         if not closing:
             command = skip_browser(top, command)
         # Shared inputs bypass docs skipping and use the workflow's own reuse decision.
@@ -637,9 +651,11 @@ def task_runs(nodeid, entry):
 def pytest_collection_modifyitems(config, items):
     if PICKED is None or not (ALWAYS or TASKS):
         return
+    filter_items(config, items, PICKED, ())
+def filter_items(config, items, files, ids):
     def kept(item):
         nodeid = name(item.nodeid)
-        return (nodeid.split("::")[0] in PICKED
+        return (nodeid in ids or nodeid.split("::")[0] in files
                 or any(runs(nodeid, entry) for entry in ALWAYS)
                 or any(task_runs(nodeid, entry) for entry in TASKS))
     dropped = [item for item in items if not kept(item)]
@@ -1086,6 +1102,9 @@ def pytest_tests(base: str, command: str, entry: dict | None = None, *, round_ru
     excluded = []
     # Read as forge test --pytest reads test: close has already checked forge.toml.
     cfg = tomllib.loads(Path("forge.toml").read_text("utf-8"))
+    if cfg.get("repo") == "forge-source":
+        # Only the nightly core run excludes companions. Picks include Proof list nodes.
+        command = command.replace(' -m "not forge_companion"', "")
     small = cfg.get("test_select") == "small"
     always = always_tests(Path.cwd(), cfg)
     required = always[:]
@@ -1139,10 +1158,8 @@ def pytest_tests(base: str, command: str, entry: dict | None = None, *, round_ru
             and int(os.environ.get("FORGE_GROUPS", "1")) > 1):
         from forge import function_selection
 
-        # Text of the ID filter, or "" when the full suite runs. One group keeps file selection.
         mapped = function_selection.select(base)
-        shared_changed = True
-    if not shared_changed:
+    if mapped is None and not shared_changed:
         if not picked and not always and not named:
             print("No tests ran: no changed or module-related test files were selected.")
             checks = " && ".join(part for kind, part, _ in parts if kind != "python")
@@ -1161,7 +1178,7 @@ def pytest_tests(base: str, command: str, entry: dict | None = None, *, round_ru
         selection = Path(folder) / "_forge_pytest_selection.py"
         files = list(dict.fromkeys((Path.cwd() / name.split("::", 1)[0]).as_posix() for name in named))
         ignored = [(Path.cwd() / path).as_posix() for path in excluded] if round_run else excluded
-        selection.write_text(SELECTION.format(repr(ignored), repr(None if shared_changed else picked),
+        selection.write_text(SELECTION.format(repr(ignored), repr(picked if mapped or not shared_changed else None),
                                               repr(always), repr(required), repr(named), repr(files))
                              + (mapped + f"MAP_REASON = {(Path(folder) / 'map.txt').as_posix()!r}\n"
                                 if mapped else "")
@@ -1175,5 +1192,5 @@ def pytest_tests(base: str, command: str, entry: dict | None = None, *, round_ru
             return round_run.execute(command, environment)[0]
         status = run_logged(command, environment, entry)
         if (Path(folder) / "map.txt").is_file():
-            print("Running the full test suite: " + (Path(folder) / "map.txt").read_text("utf-8"))
+            print("Skipping function selection: " + (Path(folder) / "map.txt").read_text("utf-8"))
         return status

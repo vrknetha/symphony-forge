@@ -2,7 +2,7 @@
 import json
 import re
 import pytest
-from test_close import CLEAN, STORY_DOC, blocked, body, env, finding  # noqa: F401 - command-level fixture
+from test_close import CLEAN, STORY_DOC, blocked, body, env as env, finding, pr_section
 from test_story import setup
 
 STORY = "forge-s-pull-requests-and-status-output"
@@ -17,13 +17,20 @@ def _facts(tmp_path, repo):
 
 
 def test_1_pr_title_and_labeled_body(env):
-    item, _ = env.start_task()
+    item, where = env.start_task()
+    env.commit(where, "prices.py", "currency = '€'\n",
+               "SHOP-T1: Show prices in euros abcdef123\n\nProof list:\n- 1: check: Read the price.")
     env.reviews(CLEAN)
     assert env.close(item).returncode == 0
     create = env.gh_calls("pr", "create")[-1]
     assert create[create.index("--title") + 1] == "Shoppers can save a basket: Save a basket"
-    assert body(create).startswith("Why: Shoppers lose their basket when they leave.\n"
-                                   "Done when: Shoppers can save their basket with one click\n")
+    published = body(create)
+    assert pr_section(published, "Summary").strip() == "Show prices in euros."
+    changes = pr_section(published, "What changed")
+    assert "Show prices in euros" in changes and "prices.py" in changes
+    assert ".factory" not in changes and "plans/" not in changes
+    assert ("Why: Shoppers lose their basket when they leave.\n"
+            "Done when: Shoppers can save their basket with one click\n") in published
 
 
 @pytest.mark.parametrize("why, expected", [
@@ -46,6 +53,8 @@ def test_2_fix_title_is_at_most_seventy_characters(env, why, expected):
 
 @pytest.mark.parametrize("blocked_review", [False, True])
 def test_3_review_block_opens_with_plain_verdict_and_no_hash(env, blocked_review):
+    if blocked_review:
+        env.use_local_tests()
     item, where = env.start_task()
     reviewed = env.repo.git("rev-parse", "HEAD", cwd=where)
     env.reviews(blocked(finding("P1", "A greeting is missing")) if blocked_review else CLEAN)
@@ -55,7 +64,7 @@ def test_3_review_block_opens_with_plain_verdict_and_no_hash(env, blocked_review
     # A clean review now opens with one count line instead of "The review found no serious problems."
     verdict = ("The review found serious problems." if blocked_review
                else "Review: clean, 0 dismissed, 0 advice.")
-    assert review.startswith(f"{verdict}\n")
+    assert pr_section(review, "Verification").startswith(f"{verdict}\n")
     assert reviewed[:12] not in review
 
 

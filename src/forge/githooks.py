@@ -162,12 +162,14 @@ def _antigravity_hooks(top: Path) -> str:
         def kept(handlers: Any, action: str) -> list[dict]:
             if not isinstance(handlers, list) or any(not isinstance(h, dict) for h in handlers):
                 raise ValueError("expected a list of hook handlers")
-            return [h for h in handlers if h.get("command") != sync.command(action)]
+            owned = (sync.command(action), sync.command(action, antigravity=True))
+            return [h for h in handlers if h.get("command") not in owned]
 
         def handler(action: str) -> dict[str, str]:
-            return {"type": "command", "command": sync.command(action)}
+            return {"type": "command", "command": sync.command(action, antigravity=True)}
 
         group["SessionStart"] = kept(group.get("SessionStart", []), "context") + [handler("context")]
+        group["PreInvocation"] = kept(group.get("PreInvocation", []), "approval") + [handler("approval")]
         tools = group.get("PreToolUse", [])
         if not isinstance(tools, list):
             raise ValueError("expected a list of tool matchers")
@@ -402,9 +404,7 @@ def pre_push(args: argparse.Namespace) -> None:
                 if tagged not in release_history:
                     refuse(REFUSALS["release_tag"], tag=tag, default=default)
                 if reason := fullrun.green(top, exact=tagged):
-                    next_step = (fullrun.next_run(top) if tagged == release_main else
-                                 "use a release commit with its own passing full run")
-                    refuse((reason, next_step))
+                    refuse((reason, fullrun.next_step(top, reason, latest_cut=tagged == release_main)))
                 if config(top)["repo"] == "forge-source":  # never a client's files
                     from forge import release_notes
 

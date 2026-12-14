@@ -15,6 +15,7 @@ import signal
 import stat
 import subprocess
 import sys
+import textwrap
 import threading
 import time
 import uuid
@@ -62,6 +63,15 @@ def _track_process_launch(event: str, args: tuple[Any, ...]) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     if os.name == "posix":
         sys.addaudithook(_track_process_launch)
+    for marker, description in (
+        ("forge_companion", "a test of an optional Forge companion"),
+        ("forge_starters", "starter and feature companion checks"),
+        ("forge_setup", "optional setup delivery checks"),
+        ("forge_ui", "UI companion checks"),
+        ("forge_aws", "AWS companion checks"),
+        ("forge_wheels", "installed-wheel integration checks"),
+    ):
+        config.addinivalue_line("markers", f"{marker}: {description}")
     directory = os.environ.get("FORGE_TEST_TOOLS_DIR")
     if directory is None:
         return
@@ -77,6 +87,93 @@ def pytest_configure(config: pytest.Config) -> None:
     for name, value in prepared.items():
         environment.setenv(name, value)
         environment.setitem(_prepared_tools, name, value)
+
+
+# Use suite names without the test module prefix. The picker treats module names in
+# conftest as shared fixture dependencies, even when they appear in string literals.
+_STARTER_FILES = {
+    "starter_app", "python_starter", "polish_parts",
+    "libs_layout", "starter_lint_settings", "one_company",
+    "feature_projects", "feature_command", "feature_access",
+    "starter_tree", "module_schemas", "mcp", "agent_ready",
+    "request_log", "mcp_resources", "proxy_error_pages",
+    "noscreens_rules", "notifications", "member_removal",
+    "mcp_guide", "mcp_resources_guide", "member_removal_guide",
+    "request_log_guide", "noscreens_guide", "react_starter",
+    "python_feature_service_source", "feature_remove",
+    "feature_nx_project_files", "feature_member_default",
+    "affected_ts_starter", "affected_py_starter",
+    "database_starters", "database_money", "database_kinds",
+    "defaults_soft_delete", "one_company_guide", "noscreens_starters",
+    "starter_timed_groups", "gencommit_starter", "calm_parts",
+    "javascript_test_changes_choose_one_group", "chromium_package_refresh",
+    "shipped_scripts_lint", "release_bench_steps",
+    "pnpm_bootstrap_order", "zod_starter", "render_check",
+    "close_refuses_owner_design_rules",
+}
+_SETUP_FILES = {
+    "live_adopt", "client_setup_and_migration", "client_setup_matches_stack",
+    "init_ships_playwright_rules", "init_uses_signed_in_tools",
+    "init_requires_git_identity", "host_setup", "setup_proposes_a_fast_test",
+}
+_UI_FILES = {"polish_checks", "theme_check", "theme_guide"}
+_AWS_FILES = {"aws_setup", "aws_switch", "aws_webhook"}
+_COMPANION_TESTS = {
+    ("companion_starters", "test_2_starters_install_on_use_and_generate_features_offline"): "forge_starters",
+    ("design_skills", "test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them"): "forge_setup",
+    ("design_skills", "test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor"): "forge_ui",
+    ("design_skill_selection", "test_2_setup_installs_only_the_companion_skills_for_the_app"): "forge_setup",
+    ("upgrade_to_installed_release", "test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel"): "forge_ui",
+    ("fix_app_baseline", "test_1_installed_sync_ships_app_baseline_to_both_agents"): "forge_ui",
+    ("trim_skills", "test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable"): "forge_ui",
+    ("setup", "test_28_sync"): "forge_setup",
+    ("client_package_cache", "test_1_new_client_reuses_packages_and_dependency_layers"): "forge_starters",
+    ("companion_release", "test_4_built_wheels_support_core_and_all_companion_entry_points"): "forge_wheels",
+}
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_collection_modifyitems(items: list[pytest.Item]):
+    """Assign each companion test before pytest applies its marker selection."""
+    for item in items:
+        module = item.path.stem.removeprefix("test_")
+        test_name = item.originalname or item.name
+        group = _COMPANION_TESTS.get((module, test_name))
+        if module == "companion_starters" and test_name == "test_3_core_closes_work_offline":
+            if getattr(item, "callspec", None) and item.callspec.params.get("flow") == "canvas-signoff":
+                group = "forge_starters"
+        if module == "setup" and test_name == "test_29_doctor":
+            if getattr(item, "callspec", None) and item.callspec.params.get("case") in {
+                    "no impeccable", "impeccable only for codex",
+                    "impeccable only in the repo's .agents", "impeccable in CLAUDE_CONFIG_DIR"}:
+                group = "forge_ui"
+        if module == "upgrade_skips_model_review" and test_name == "test_2_pure_upgrade_in_a_repo_with_a_lockfile_skips_review":
+            if getattr(item, "callspec", None) and item.callspec.params.get("case") == "starter-pnpm":
+                group = "forge_setup"
+        if module == "services_list" and test_name == "test_1_new_apps_list_one_main_service":
+            if getattr(item, "callspec", None) and item.callspec.params.get("kind") in {"react", "python"}:
+                group = "forge_starters"
+        if module == "faster_checks_suggestions" and test_name == "test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks":
+            if getattr(item, "callspec", None) and item.callspec.params.get("init_args"):
+                group = "forge_starters"
+        if module == "calm_guidance" and test_name == "test_1_starter_guidance_adds_controls_only_when_needed":
+            group = "forge_starters"
+        if module == "calm_guidance" and test_name in {
+                "test_2_close_accepts_a_folding_shell_without_search_and_delivers_skill_rules",
+                "test_3_guide_explains_three_rules_and_review_gets_the_one_motion_standard"}:
+            group = "forge_ui"
+        if module.startswith(("defaults_", "assistant_")) or module in _STARTER_FILES:
+            group = "forge_starters"
+        if module in _SETUP_FILES:
+            group = "forge_setup"
+        if module in _UI_FILES:
+            group = "forge_ui"
+        if module in _AWS_FILES:
+            group = "forge_aws"
+        if group:
+            item.add_marker("forge_companion")
+            item.add_marker(group)
+    yield
 
 
 def prepared_npm_environment(tmp_path: Path) -> dict[str, str]:
@@ -126,10 +223,13 @@ REPO_FORGE_SHIM = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")
 
 
 def idle_land_children(repo):
-    """Multi-item land starts Python directly, bypassing the Forge shim's idle load reading."""
+    """Multi-item land starts Python directly, bypassing the Forge shim's idle machine."""
     (repo.bin / "sitecustomize.py").write_text(
-        "import os\nif hasattr(os, 'getloadavg'):\n"
-        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8")
+        "import os, sys\nif hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
+        "if sys.argv[:2] == ['-c', 'land']:\n"
+        f"    sys.path.insert(0, {(ROOT / 'src').as_posix()!r})\n"
+        + textwrap.indent(IDLE_MACHINE, "    "), encoding="utf-8")
 
 
 def machine_cores(repo, count, system_count=None):

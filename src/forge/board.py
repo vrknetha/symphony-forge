@@ -186,6 +186,8 @@ def active_runs(top: Path, item: str, activity: list[Item] | None = None,
                 and event["round"] != round_number):
             continue
         kind = event.get("kind")
+        if kind == "forge":  # Close and recovery measure time without reserving the item.
+            continue
         if kind in ("work", "worker") and not native.worker_alive(top, item, kind, event.get("round")):
             continue
         if kind in ("test", "read") and not item_time.live_step(item, event, activity, item_time.live_lanes(top)):
@@ -196,7 +198,8 @@ def active_runs(top: Path, item: str, activity: list[Item] | None = None,
 
 @repo.command_cache(snapshot=True)
 def machine_board(top: Path, history: Item | None = None, trim: bool = True, cache: Item | None = None,
-                  reads: tuple[Any, Any] | None = None, *, summary: bool = False) -> Item:
+                  reads: tuple[Any, Any] | None = None, *, summary: bool = False,
+                  time_sources: dict[str, tuple[Item, str, str]] | None = None) -> Item:
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
@@ -404,6 +407,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         finished_at = (merged_details.get(branch, {}).get("mergedAt") or state.get("finished")
                        or (history["dates"].get(repo.state_path(item)) if finished and kind != "story" else None)
                        or item_time.finished_event(by_item.get(item, [])))
+        if time_sources is not None:
+            time_sources[item] = state, branch, (pr or {}).get("body") or ""
         read_key = item.split("/")[0] if kind != "fix" else None
         plan_read, assignments = story_read(read_key) if read_key else ("none", {})
         owner = (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None) or owners.get(read_key)
@@ -568,7 +573,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         for event in activity:
             event_kind = event.get("event")
             if event_kind == "run end":
-                if event.get("kind") == "ci":
+                if event.get("kind") in ("ci", "forge"):
                     continue
                 occurrence_kind, message = "run_finished", f"{event.get('kind', 'Run').capitalize()} finished"
             elif event_kind == "worker question" and event.get("id") == pending:
@@ -734,19 +739,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     for key, notes in notes_by_story.items():
         current = items[key]
         current["read_rounds"] = _read_rounds(notes)
-        read_rounds, seen = [], set()
-        while notes:
-            record, _ = story._record(notes)
-            try:
-                seconds = float(record["seconds"])
-            except (KeyError, ValueError):
-                seconds = None
-            read_rounds.append({**record, "seconds": seconds})
-            previous = record.get("notes_seen")
-            if not previous or previous in seen:
-                break
-            seen.add(previous)
-            notes = past_notes.get(previous, "")
+        read_rounds = board_facts.read_history(notes, past_notes)
         started = _step(best.get(repo.state_path(key), ({}, landed))[0], "start")
         # Union the story's own history with its parts so overlapping time is counted once.
         own = [current] if current.get("intervals") else []
@@ -834,7 +827,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                "Review " + review_skip.label(e) if e.get("event") == "review result" else
                {"work": "Worker", "worker": "Worker", "ci": "Checks", "read": "Plan read",
                 "test": "Tests", "review": "Review"}.get(e.get("kind"), "Run") + " " + event_lines[e["event"]]}
-              for e in recorded if e.get("event") in (*event_lines, "worker question")][-20:]
+              for e in recorded if e.get("kind") != "forge" and e.get("event") in (*event_lines, "worker question")][-20:]
     time_records.save_body_validation(top)
     return {"version": __version__, "repo_root": repo_root(top),
             **({} if summary else {"daily_start_to_merge": time_records.daily_median(list(items.values()), viewer=viewer)}),
@@ -930,10 +923,14 @@ def _machine_history(top: Path, *, queue: bool = False) -> Item:
     best: dict[str, Item] = {}
     step_counts = {}
     for rel, state, _ in copies:
-        identity = id(state)
-        if identity not in step_counts:
-            step_counts[identity] = len(_steps(state))
-        if rel not in best or step_counts[identity] > step_counts[id(best[rel])]:
+        current = best.setdefault(rel, state)
+        # The queue only needs counts to compare distinct versions. The board also ranks worktree ties.
+        if queue and current is state:
+            continue
+        for version in (current, state):
+            if id(version) not in step_counts:
+                step_counts[id(version)] = len(_steps(version))
+        if step_counts[id(state)] > step_counts[id(current)]:
             best[rel] = state
     for rel, state in best.items():
         match = STATE.fullmatch(rel)

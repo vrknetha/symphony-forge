@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.62.md\tFollow-up: v1.2.62 notes say interface rules instead of UI rules for forge test --handback",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.62.md",
+      "line": 18,
+      "text": "Follow-up: v1.2.62 notes say interface rules instead of UI rules for forge test --handback",
+      "from": "review",
+      "item": "forge-reports-v1-2-61-and-has-no-v1-2-62",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
