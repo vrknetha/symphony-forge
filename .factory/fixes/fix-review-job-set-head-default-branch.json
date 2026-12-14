@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T19:33:18.124165+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T19:34:36.279852+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "156a0c4cf787facaed644e901e6cd722c9cfdcf1",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Review pull request job in generated workflows omits git remote set-head origin so repos whose default branch is not main diff against main (GitHub #261)"
+  "why": "Review pull request job in generated workflows omits git remote set-head origin so repos whose default branch is not main diff against main (GitHub #261)",
+  "worker": "antigravity"
 }
