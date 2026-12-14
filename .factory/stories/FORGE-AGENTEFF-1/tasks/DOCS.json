@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-14T03:20:21.535401+00:00",
   "branch": "task/FORGE-AGENTEFF-1-DOCS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T02:51:52.364467+00:00",
@@ -15,7 +16,19 @@
     {
       "at": "2026-12-14T03:20:21.510671+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T03:24:20.711837+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "84d98310aa129a8e1093567951dcfcc8ad84b8f2",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
