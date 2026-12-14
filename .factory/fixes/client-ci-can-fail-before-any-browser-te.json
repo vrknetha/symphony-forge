@@ -1,0 +1,132 @@
+{
+  "base": "6049aecb74fe55bac2903f290749d2275267c933",
+  "branch": "fix/client-ci-can-fail-before-any-browser-te",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25c39-2e3a-7901-9ef5-0819f9dac2d9",
+    "head": null,
+    "start": "f42993c9aaeb4d073d0aa7935fa7f3d65d807cd8"
+  },
+  "done_when": "The testing convention and both starters refresh Ubuntu\u2019s package list immediately before installing Chromium, and Forge-generated browser CI gets the refresh at setup and on upgrade.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_ubuntu_refreshes_packages_before_chromium_setup() in tests/test_chromium_package_refresh.py",
+      "file": "tests/test_chromium_package_refresh.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 43,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: test_1_ubuntu_refreshes_packages_before_chromium_setup runs forge sync on main and always fails",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/conventions/testing.md",
+      "file": "src/forge/templates/conventions/testing.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 26,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Functional: testing.md edit removes \"the one `tests` check\" and breaks an existing convention test",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/starter/scripts/test.mjs",
+      "file": "src/forge/templates/starter/scripts/test.mjs",
+      "gain": 4,
+      "harm": 3,
+      "line": 106,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Functional: starter test.mjs runs real host sudo apt-get update during test_starter_timed_groups.py on Ubuntu",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f6265d87000f2a419e5f2c17970668c2b8b85ce716106d3328e7e1745f7f34ba",
+    "changed": "0f4108c1b2d9897b7c47040bbe02935cb881f718ffd1ed3634bb04d9c35c909e",
+    "commit": "fd3c82e80a25540d71fae8c690b33707da21784f",
+    "dismissals": [
+      {
+        "because": "known: Named follow-up at the round limit",
+        "carried": true,
+        "finding": 1
+      }
+    ],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running tests/test_starter_timed_groups.py on Ubuntu CI or an Ubuntu workstation.\nNot fixed from the previous round: adding `run('sudo', ['apt-get', 'update'])` to `src/forge/templates/starter/scripts/test.mjs` still causes `tests/test_starter_timed_groups.py::test_1_vitest_files_split_by_recorded_time` to execute the real host `sudo apt-get update` on Ubuntu instead of staying isolated behind its tool stubs.\nEvidence: `src/forge/templates/starter/scripts/test.mjs` lines 103-109 run `run('sudo', ['apt-get', 'update'])` at line 106 whenever `!base && first` on Ubuntu. `tests/test_starter_timed_groups.py` was unchanged in this round: lines 69-94 and 135-136 stub `corepack` (including `playwright install --with-deps chromium` at line 90) and `docker`, with no `sudo` stub on `PATH`, and lines 140-145 run `scripts/test.mjs --timings` (no `--list` and no `base`, so `!base && first` is true) with a 30-second timeout. On Ubuntu machines without passwordless sudo this fails immediately, and on Ubuntu CI under parallel pytest workers it runs real `sudo apt-get update` over the network and mutates host apt state inside an offline stubbed test. Stub `sudo` in `tests/test_starter_timed_groups.py` alongside `corepack` and `docker`.",
+        "file": "src/forge/templates/starter/scripts/test.mjs",
+        "gain": 4,
+        "harm": 3,
+        "line": 106,
+        "priority": "P1",
+        "title": "Functional: starter test.mjs runs real host sudo apt-get update during test_starter_timed_groups.py on Ubuntu",
+        "work": 1
+      }
+    ],
+    "id": "9251a136-b987-4420-a94f-32f4f45481ce",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/prcheck.py",
+    "src/forge/templates/starter-python/scripts/test.mjs",
+    "src/forge/templates/starter/scripts/test.mjs",
+    "tests/test_affected_py_starter.py",
+    "tests/test_affected_ts_starter.py",
+    "tests/test_testplace_workflow.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T18:46:32.151070+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T19:12:55.958223+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T19:25:05.674352+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T20:36:27.837150+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T20:42:39.620935+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4c59f22b-1475-4ad1-be5a-dd4c7a1fff5f",
+    "head": "cf07ec7fb55710731c66de3569d091a79f7c0248",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Client CI can fail before any browser test runs when Playwright tries to install Ubuntu packages from a stale list.",
+  "worker": "codex"
+}

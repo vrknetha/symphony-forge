@@ -19,12 +19,14 @@ pytestmark = pytest.mark.platform
 STORY = "FORGE-BOARD-4"
 
 SCRIPT = r"""
+import os
 import json, sys
 from playwright.sync_api import expect, sync_playwright
 url, expected = sys.argv[1], json.loads(sys.argv[2])
 BOARD = "(await import(new URL('app.js' + location.search, location.href))).Board"
 with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
     try:
         page = browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme='light')
         broken = []

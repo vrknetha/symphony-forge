@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from forge import board, machine, repo, story
+from forge import board, board_item_time, machine, repo, story
 
 PLAN = re.compile(r"/plan/([A-Z][A-Z0-9-]*)")
 APP = Path(__file__).with_name("board_app")
@@ -113,7 +113,7 @@ class Snapshots:
     def watched(self) -> tuple[str, str]:
         """Two digests: git's refs and worktree HEADs, then everything else the board reads."""
         refs, rest = hashlib.sha1(), hashlib.sha1()
-        files = [(refs, self.common / "packed-refs"), (refs, self.common / "HEAD")]
+        files = [(refs, self.common / "packed-refs"), (refs, self.common / "HEAD"), (refs, self.common / "config")]
         files += [(refs, head) for head in (self.common / "worktrees").glob("*/HEAD")]
         for digest, base in ((refs, self.common / "refs"), (rest, self.common / "forge")):
             for folder, _, names in os.walk(base):
@@ -252,8 +252,8 @@ class Snapshots:
                 if not self.viewers:
                     continue
             # Not repo.run: its command cache belongs to the rebuild running now.
-            subprocess.run(["git", "fetch", "-q", "--prune", "--tags", "origin"], cwd=self.top,
-                           stdin=subprocess.DEVNULL, capture_output=True)
+            repo.fetch_tags(cwd=self.top, prune=True, execute=lambda *args, **kw: subprocess.run(
+                args, stdin=subprocess.DEVNULL, capture_output=True, text=True, **kw))
             with self.done:
                 if self.viewers:  # a fetch already in progress can finish after the last page closes
                     self.forced = True
@@ -324,7 +324,7 @@ def handler(snapshots: Snapshots, token: str) -> type[BaseHTTPRequestHandler]:
             elif (asset := ASSET.fullmatch(path)) and (APP / path[1:]).is_file():
                 self.send(200, KINDS[asset[2]], (APP / path[1:]).read_bytes())
             elif path == "/board.json":
-                self.board(query.get("page", ["now"])[0], query.get("id", [""])[0])
+                self.board(query)
             elif plan := PLAN.fullmatch(path):
                 text = snapshots.plan(plan[1])
                 if not text:
@@ -336,9 +336,14 @@ def handler(snapshots: Snapshots, token: str) -> type[BaseHTTPRequestHandler]:
             else:
                 self.say(404, "The board has no page here.")
 
-        def board(self, page: str, item: str) -> None:
+        def board(self, query: dict[str, list[str]]) -> None:
+            page = query.get("page", ["now"])[0]
             if page == "now":
                 self.send(200, "application/json", snapshots.now()[1])
+            elif page == "item-time":
+                with snapshots.lock, repo.command_cache():
+                    report = board_item_time.report(snapshots.top, query)
+                self.send(400 if "error" in report else 200, "application/json", json.dumps(report).encode("utf-8"))
             elif page in ("releases", "insights"):
                 self.send(200, "application/json", json.dumps(snapshots.untrimmed(summary=True)).encode("utf-8"))
             elif page == "status":  # small: what a page whose events stream is down asks, not the whole board
@@ -346,6 +351,7 @@ def handler(snapshots: Snapshots, token: str) -> type[BaseHTTPRequestHandler]:
                 body = {"version": snapshots.changed(), "reason": None if error is None else why(error)}
                 self.send(200, "application/json", json.dumps(body).encode("utf-8"))
             elif page == "item":
+                item = query.get("id", [""])[0]
                 rows = [row for parent in snapshots.untrimmed()["items"] for row in (parent, *parent["children"])]
                 found = next((row for row in rows if row["id"] == item), None)
                 if found is None:

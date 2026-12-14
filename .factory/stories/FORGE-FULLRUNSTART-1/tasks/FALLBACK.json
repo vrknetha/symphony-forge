@@ -1,0 +1,96 @@
+{
+  "branch": "task/FORGE-FULLRUNSTART-1-FALLBACK",
+  "chat": {
+    "approval": "6d09073fd3850145322cb585461c039230e9c2a49f478849927ffb1603924acd",
+    "claude": null,
+    "conversation": "01a263e5-4603-7551-becb-6e822e4f6992",
+    "head": null,
+    "start": "b4cbe6316ca062dde3f7a6a273f4fef0fd12500e"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "ships() in src/forge/fullrun.py",
+      "file": "src/forge/fullrun.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 25,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "sync.synced() misses deleted fallback workflow on settings switches",
+      "work": 1
+    }
+  ],
+  "land": {
+    "conflict": "f4ba68e73f64e4594b919fb6347cd111daa61341",
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "16fb530b02155090d35ef109dfccd139a2374eb8b68d4403487d0ccd2c481f46",
+    "changed": "17da83947dc775ec073a3577392ee462f2fc808b8d9357572aa919de633b192d",
+    "commit": "0488e0702e664dbb406d15d272aff6cf6d041930",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b92b73e4-27cf-492e-b765-c17db3db2760",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T10:52:27.534432+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T06:58:12.715795+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:31:59.900697+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T07:32:58.630966+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:42:08.823511+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T09:23:45.588204+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T09:39:48.495332+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T11:30:10.862056+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T11:35:58.039534+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4fd86060-e793-40f5-8e8d-608890008e0e",
+    "head": "a84b369e00e7dd2f28dafa4cb147384b5effac02",
+    "keys": {},
+    "round": 3
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

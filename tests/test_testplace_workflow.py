@@ -1,20 +1,32 @@
 """Generated CI runs the related-test command from a detached pull-request checkout.
 
 Test-audit gate:
-1. Protects selection against the event's queue base and refusal when that base is invalid.
-   Also checks exact member reviews and release selection before reporting the queue result.
-2. A stale checkout can reject a valid queue entry, while a missing review or wrong status
-   context or commit can leave the queue unprotected. The old release rejects valid upgrades.
-3. Extend `test_1_ci_workflow_installs_the_pin_and_runs_change_tests`; it already proves detached
-   CI selection but does not cover invalid bases or execute the generated review.
-4. The test runs generated Forge commands and the review script in client checkouts; no production
-   seam is needed.
+1. Protects generated client checks that pass the pull request base, run a changed related test,
+   run an always-test, skip an unrelated test and keep lint. It also protects queue-base validation,
+   review status and release selection.
+2. A missing event base can select tests against a stale default branch. A broken client fallback
+   can skip a changed test, a required test or lint, or include an unrelated test.
+3. Extend `test_1_ci_workflow_installs_the_pin_and_runs_change_tests`; it already runs the generated
+   check and proves queue selection, but it does not cover client pull request selection.
+4. The test runs the generated Forge command in a client checkout; no production seam is needed.
 
 Done-when 2 audit: A button rename and a new locator test each pass alone, but the
 queue test fails on their combined tree until the locator is fixed. Running tests
 on a member head would miss the failure. The closest test is
 `test_1_ci_workflow_installs_the_pin_and_runs_change_tests`, which proves event base
 selection, not a failing combination. Both execute the generated test command.
+
+Screenshot upload audit: The generated client workflow must pass the PR number,
+head, base, attempt and group to GitHub's artifact action and include the hidden PNG
+directory. A missing or misnamed input leaves review without evidence after green
+tests. Extend the fresh-client workflow test to inspect that GitHub input contract.
+Hosted upload is a separate check of GitHub execution. No production seam is needed.
+
+Batch trigger audit: A CI client must run the generated full tests job for a push to
+`forge-batch/**`, and a local-test client must not trigger that job. A missing trigger leaves
+combined pull requests without a shared check. Extend the fresh-client and local-workflow tests,
+then check that sync, adoption, and installed upgrade deliver the trigger. These tests own the
+generated workflow delivery contract. No production seam is needed.
 """
 from __future__ import annotations
 
@@ -30,6 +42,7 @@ from textwrap import dedent
 from threading import Thread
 
 import pytest
+import yaml
 
 import conftest
 from test_setup import _fresh_client
@@ -47,6 +60,10 @@ def _test_command(tests_job: str) -> str:
     return json.loads(step)
 
 
+def _triggers(workflow: str) -> dict:
+    return yaml.load(workflow, Loader=yaml.BaseLoader)["on"]
+
+
 @pytest.mark.platform
 def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path, monkeypatch):
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
@@ -54,11 +71,14 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     repo.git("checkout", "-b", "fix/ci-workflow-test", cwd=client)
+    initial_workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    assert _triggers(initial_workflow)["push"]["branches"] == ["forge-batch/**"]
 
     version = tomllib.loads((client / "forge.toml").read_text(encoding="utf-8"))["version"]
     config = (client / "forge.toml").read_text(encoding="utf-8")
     config = "\n".join(line for line in config.splitlines()
-                       if line.partition("=")[0].strip() not in {"test", "fast_test"})
+                       if line.partition("=")[0].strip() not in {"test", "fast_test", "always_test"})
+    config = 'always_test = ["tests/test_required.py"]\n' + config
     python = json.dumps(Path(sys.executable).as_posix())
     command = f'{python} lint.py && {python} -m pytest tests -q'
     (client / "forge.toml").write_text("test = " + json.dumps(command) + "\n" + config + "\n",
@@ -89,14 +109,25 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
         f"    with open({json.dumps(str(receipts / 'shipping'))}, 'a', encoding='utf-8') as runs:\n"
         "        runs.write('ran\\n')\n",
         encoding="utf-8")
+    (client / "tests/test_required.py").write_text(
+        "from pathlib import Path\n"
+        f"RECEIPT = {json.dumps(str(receipts / 'required'))}\n"
+        "def test_required():\n"
+        "    with Path(RECEIPT).open('a', encoding='utf-8') as runs:\n"
+        "        runs.write('ran\\n')\n",
+        encoding="utf-8")
 
     synced = repo.forge("sync", cwd=client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
 
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    assert _triggers(workflow)["push"]["branches"] == ["forge-batch/**"]
     tests_job = _jobs(workflow)["tests"]
     run = _test_command(tests_job)
     assert run == "forge test --change"
+    [change_step] = re.findall(
+        r'(?ms)^      - run: "forge test --change"\n(.*?)(?=^      - |\Z)', tests_job)
+    assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in change_step
     assert f"uv tool install symphony-forge=={version.removeprefix('v')}" in tests_job
     assert "--splits" not in tests_job
     assert "merge_group:" in workflow.split("concurrency:", 1)[0]
@@ -104,6 +135,12 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
     assert "ref: ${{ github.event.merge_group.head_sha || github.sha }}" in tests_job
     assert "if: github.event_name == 'pull_request'" in tests_job
     assert "&& 'tests' || 'Pull request tests inactive'" in tests_job
+    assert (
+        "name: forge-screens-${{ github.event.pull_request.number }}-"
+        "${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-"
+        "${{ github.run_attempt }}-${{ env.FORGE_GROUP }}"
+    ) in tests_job
+    assert "path: .forge/screens/*.png\n          include-hidden-files: true" in tests_job
 
     doctor = repo.forge("doctor", cwd=client)
     assert MISSING_TEST_STEP not in doctor.stdout
@@ -161,6 +198,23 @@ def test_1_ci_workflow_installs_the_pin_and_runs_change_tests(repo, gh, tmp_path
         assert refused.returncode != 0
         assert ("GitHub's merge queue base is missing or is not part of this checkout. "
                 "Rerun the checks on a fresh queue entry.") in (refused.stdout + refused.stderr)
+
+    repo.git("checkout", "--detach", head, cwd=client)
+    for receipt in (client / "lint-receipt", receipts / "cart", receipts / "required",
+                    receipts / "shipping"):
+        receipt.unlink(missing_ok=True)
+    pull_request_env = env | {
+        "GITHUB_EVENT_NAME": "pull_request",
+        "BASE_SHA": event_base,
+        "FORGE_MERGE_GROUP_BASE": "",
+    }
+    pull_request = subprocess.run(run, shell=True, cwd=client, env=pull_request_env,
+                                  capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert pull_request.returncode == 0, pull_request.stdout + pull_request.stderr
+    assert (client / "lint-receipt").read_text(encoding="utf-8") == "ran"
+    assert (receipts / "cart").read_text(encoding="utf-8").splitlines() == ["ran"]
+    assert (receipts / "required").read_text(encoding="utf-8").splitlines() == ["ran"]
+    assert not (receipts / "shipping").exists()
 
     review = (client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
     review_job = _jobs(review)["review-merge-group"]
@@ -304,6 +358,7 @@ def test_4_local_workflow_has_no_test_jobs_even_with_a_tests_check(repo, gh, tmp
 
     assert synced.returncode == 0, synced.stdout + synced.stderr
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
+    assert "push" not in _triggers(workflow)
     names = _jobs(workflow)
     assert "tests" not in names and "tests-passed" not in names and "docs-check" not in names
     review = (client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
@@ -323,7 +378,10 @@ def test_5_queue_tests_block_a_broken_combination(repo, gh, tmp_path, monkeypatc
     monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
     workflow = (client / ".github/workflows/forge.yml").read_text(encoding="utf-8")
     assert re.search(r"(?m)^  merge_group:", workflow)
-    run = _test_command(_jobs(workflow)["tests"])
+    job = _jobs(workflow)["tests"]
+    run = _test_command(job)
+    [checkout] = re.findall(r"(?m)^ +ref: \$\{\{ (.+?) \}\}$", job)
+    [group_base] = re.findall(r"(?m)^ +FORGE_MERGE_GROUP_BASE: \$\{\{ (.+?) \}\}$", job)
 
     def commit(message):
         repo.git("add", "-A", cwd=client)
@@ -331,13 +389,26 @@ def test_5_queue_tests_block_a_broken_combination(repo, gh, tmp_path, monkeypatc
                  "commit", "-qm", message, cwd=client)
         return repo.git("rev-parse", "HEAD", cwd=client)
 
-    def check(head, queue_base=""):
-        repo.git("checkout", "--detach", head, cwd=client)
+    def check(head, event_sha, queue_head="", queue_base=""):
+        # Simulate GitHub's event fields. Keep the fallback distinct even for the
+        # queue so checking out the last PR's test merge cannot pass unnoticed.
+        fields = {"github.sha": event_sha, "github.event.pull_request.head.sha": head,
+                  "github.event.merge_group.head_sha": queue_head,
+                  "github.event.merge_group.base_sha": queue_base}
+        ref = next(fields[key] for key in checkout.split(" || ") if fields[key])
+        repo.git("checkout", "--detach", ref, cwd=client)
+        assert repo.git("rev-parse", "HEAD", cwd=client) == (queue_head or event_sha)
         env = os.environ.copy()
+        env.update(GITHUB_SHA=event_sha, FORGE_MERGE_GROUP_BASE=fields[group_base])
         if queue_base:
-            env.update(GITHUB_EVENT_NAME="merge_group", FORGE_MERGE_GROUP_BASE=queue_base)
+            env.update(GITHUB_EVENT_NAME="merge_group")
+            assert env["FORGE_MERGE_GROUP_BASE"] == queue_base
         return subprocess.run(run, shell=True, cwd=client, env=env, capture_output=True,
                               text=True, encoding="utf-8", timeout=60)
+
+    def pr_checkout(head):
+        return repo.git("commit-tree", f"{head}^{{tree}}", "-p", base, "-p", head,
+                        "-m", "Simulated pull request test merge", cwd=client)
 
     toml = client / "forge.toml"
     config = toml.read_text(encoding="utf-8")
@@ -367,19 +438,26 @@ def test_5_queue_tests_block_a_broken_combination(repo, gh, tmp_path, monkeypatc
     old_locator = commit("Test the Save button by name")
     for head, path in ((rename, "src/button.html"), (old_locator, "tests/test_button_name.py")):
         assert repo.git("diff", "--name-only", base, head, cwd=client) == path
-        passed = check(head)
+        event_sha = pr_checkout(head)
+        assert event_sha != head
+        passed = check(head, event_sha)
         assert passed.returncode == 0 and "1 passed" in passed.stdout, passed.stdout + passed.stderr
 
+    # GitHub chooses the group after separate admissions. Simulate the first
+    # change in the queue base, distinct from main and the submitted PR head.
+    queue_base = repo.git("commit-tree", f"{rename}^{{tree}}", "-p", base,
+                          "-m", "Simulated first queue squash", cwd=client)
+    assert queue_base not in (base, rename)
     for name in ("Save", "Publish"):
         if name == "Publish":
             repo.git("checkout", "--detach", old_locator, cwd=client)
             locator.write_text(locator.read_text(encoding="utf-8").replace("'Save'", "'Publish'"),
                                encoding="utf-8")
         test_head = old_locator if name == "Save" else commit("Test the Publish button by name")
-        tree = repo.git("merge-tree", "--write-tree", rename, test_head, cwd=client)
-        queue_head = repo.git("commit-tree", tree, "-p", rename, "-p", test_head,
+        tree = repo.git("merge-tree", "--write-tree", queue_base, test_head, cwd=client)
+        queue_head = repo.git("commit-tree", tree, "-p", queue_base, "-p", test_head,
                               "-m", "Combine queued pull requests", cwd=client)
-        result = check(queue_head, rename)
+        result = check(test_head, pr_checkout(test_head), queue_head, queue_base)
         output = result.stdout + result.stderr
         if name == "Save":
             assert result.returncode != 0, output

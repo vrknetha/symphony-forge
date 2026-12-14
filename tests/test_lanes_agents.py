@@ -14,7 +14,7 @@ import pytest
 
 from conftest import ROOT, _install, machine_cores
 from test_codex_worker import sdk_data, _running  # noqa: F401
-from test_close import env  # noqa: F401
+from test_close import env, with_legacy_autoreview  # noqa: F401
 from test_story import worktree
 from test_fix_agent_runs_wait_in_line import (
     HOLDING_CLAUDE, HOLDING_AUTOREVIEW, _other_repo, _until,
@@ -59,6 +59,7 @@ def person(monkeypatch):
 
 def hold_agents(env):
     # Tool maintenance must finish while the session is held.
+    env.repo.enable_claude_sdk()
     _install(env.repo.bin, "claude", HOLDING_CLAUDE.format(python=sys.executable).replace(
         "sys.stdin.read()\n", 'if sys.argv[1:] in (["update"], ["--version"]):\n'
         '    print("2.1.291 (Claude Code)")\n    sys.exit(0)\n'
@@ -123,6 +124,7 @@ def finish(repo, processes):
 def test_1_half_the_cores_admit_work_rounds_while_reads_and_reviews_skip_the_line(env, tmp_path, person, lane_adapter, cancel_between):
     # Reads and reviews wait on the model's API, not this machine's cores. They used to take
     # agent places; now they start while one work round holds the only place.
+    env.repo.enable_claude_sdk()
     repo = env.repo
     machine_cores(repo, 2)
     first, first_name = make_work(repo, "First typo")
@@ -154,8 +156,8 @@ def test_1_half_the_cores_admit_work_rounds_while_reads_and_reviews_skip_the_lin
         source = legacy_forge_source(tmp_path)
         legacy = tmp_path / "base-forge"
         # Keep the same simulated six-core OS boundary for the older checker.
-        legacy.write_text((repo.bin / "forge").read_text("utf-8").replace(
-            str(ROOT / "src"), str(source)), "utf-8")
+        launcher = (repo.bin / "forge").read_text("utf-8").replace(str(ROOT / "src"), str(source))
+        legacy.write_text(with_legacy_autoreview(launcher, source), "utf-8")
     # A dirty first turn forces a second model launch in the same work round.
     # Hold Git between launches: a per-launch reservation must not admit a waiter.
     for provider, indent, naming, marker, path_type in (

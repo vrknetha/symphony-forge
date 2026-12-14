@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board_app/now.js\tFunctional: Open queue records in the existing side panel\tFORGE-WORKQUEUE-1/VIEW",
+      "kind": "bug",
+      "path": "src/forge/board_app/now.js",
+      "line": 193,
+      "text": "Functional: Open queue records in the existing side panel",
+      "from": "blocking",
+      "item": "FORGE-WORKQUEUE-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_app/now.js\tFunctional: Remove queue-move and priority claims until they work\tFORGE-WORKQUEUE-1/VIEW",
+      "kind": "bug",
+      "path": "src/forge/board_app/now.js",
+      "line": 209,
+      "text": "Functional: Remove queue-move and priority claims until they work",
+      "from": "blocking",
+      "item": "FORGE-WORKQUEUE-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_app/now.js\tFunctional: Respect the Me selection in the queue\tFORGE-WORKQUEUE-1/VIEW",
+      "kind": "bug",
+      "path": "src/forge/board_app/now.js",
+      "line": 88,
+      "text": "Functional: Respect the Me selection in the queue",
+      "from": "blocking",
+      "item": "FORGE-WORKQUEUE-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_app/now.js\tGate: rendered check\tFORGE-WORKQUEUE-1/VIEW",
+      "kind": "bug",
+      "path": "src/forge/board_app/now.js",
+      "line": 300,
+      "text": "Gate: rendered check",
+      "from": "blocking",
+      "item": "FORGE-WORKQUEUE-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workqueue.py\tFunctional: Derive the queue order from a common roadmap\tFORGE-WORKQUEUE-1/VIEW",
+      "kind": "bug",
+      "path": "src/forge/workqueue.py",
+      "line": 43,
+      "text": "Functional: Derive the queue order from a common roadmap",
+      "from": "blocking",
+      "item": "FORGE-WORKQUEUE-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workqueue.py\tFunctional: Preserve the recorded reason for parked work\tFORGE-WORKQUEUE-1/VIEW",
+      "kind": "bug",
+      "path": "src/forge/workqueue.py",
+      "line": 77,
+      "text": "Functional: Preserve the recorded reason for parked work",
+      "from": "blocking",
+      "item": "FORGE-WORKQUEUE-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workqueue.py\tFunctional: Show the runner's dependency wait for unstarted stacked work\tFORGE-WORKQUEUE-1/VIEW",
+      "kind": "bug",
+      "path": "src/forge/workqueue.py",
+      "line": 185,
+      "text": "Functional: Show the runner's dependency wait for unstarted stacked work",
+      "from": "blocking",
+      "item": "FORGE-WORKQUEUE-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_work_queue.py\tTest: Items share a testing mark when the existing check data identifies the group\tFORGE-WORKQUEUE-1/VIEW",
+      "kind": "bug",
+      "path": "tests/test_work_queue.py",
+      "line": 162,
+      "text": "Test: Items share a testing mark when the existing check data identifies the group",
+      "from": "blocking",
+      "item": "FORGE-WORKQUEUE-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workqueue.py\tNot done: Items share a testing mark when the existing check data identifies the group",
+      "kind": "edge",
+      "path": "src/forge/workqueue.py",
+      "line": 287,
+      "text": "Not done: Items share a testing mark when the existing check data identifies the group",
+      "from": "review",
+      "item": "FORGE-WORKQUEUE-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

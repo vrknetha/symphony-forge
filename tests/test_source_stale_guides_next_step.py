@@ -44,9 +44,10 @@ def test_1_source_stale_guides_suggests_uv_run_sync(env, version_change):
 
     rel = "src/forge/templates/skill.md"
     template = (repo.path / rel).read_text("utf-8")
-    edited = template + "\nBranch template change.\n"
-    guide = (repo.path / ".codex/skills/forge/SKILL.md").read_text("utf-8")
-    expected = edited.rstrip("\n") + guide[len(template.rstrip("\n")):]
+    edited = template.replace("description: Run Forge", "description: Use Forge", 1)
+    entry = ".codex/skills/forge/SKILL.md"
+    expected = (repo.path / entry).read_text("utf-8").replace(
+        "description: Run Forge", "description: Use Forge", 1)
     changes = {rel: edited}
     if version_change:
         # Branch pins the installed Forge while its committed guides still match the installed
@@ -66,9 +67,11 @@ def test_1_source_stale_guides_suggests_uv_run_sync(env, version_change):
     assert closed.stderr.endswith(expected_next), closed.stderr
     assert not env.review_calls()
 
+    repo.enable_sdks()
     run_env = os.environ.copy()
     run_env.pop("VIRTUAL_ENV", None)
-    run_env.pop("PYTHONPATH", None)
+    # Keep the private Claude SDK stub visible without importing Forge from another checkout.
+    run_env["PYTHONPATH"] = str(repo.bin)
     run_env["UV_PROJECT_ENVIRONMENT"] = str(env.tmp / "uv-venv")
     rebuilt = subprocess.run(["uv", "run", "--frozen", "forge", "sync"],
                              cwd=where, env=run_env, capture_output=True, text=True)

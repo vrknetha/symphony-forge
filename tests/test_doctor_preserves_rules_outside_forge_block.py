@@ -160,6 +160,7 @@ def test_4_doctor_fix_preserves_outside_bytes_while_migrating_claude_instruction
         folder / "AGENTS.md").write_bytes(before))
     assert (client / "AGENTS.md").read_bytes() == before
 
+    repo.enable_codex_sdk()
     repaired = repo.forge("doctor", "--fix", cwd=client)
 
     assert "- Fixed: wrote" in repaired.stdout, repaired.stdout + repaired.stderr

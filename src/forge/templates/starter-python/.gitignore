@@ -12,3 +12,4 @@ __pycache__/
 libs/shared/api-types/openapi.json
 libs/shared/api-types/src/api-types.ts
 .forge/screens/
+.forge/wait/

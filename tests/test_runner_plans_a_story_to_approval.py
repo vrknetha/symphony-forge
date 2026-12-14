@@ -161,6 +161,27 @@ def _runner_pids(tmp_path: Path) -> list[int]:
 
 
 def _process_running(pid: int) -> bool:
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = kernel.OpenProcess(0x100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            error = ctypes.get_last_error()
+            if error == 87:  # ERROR_INVALID_PARAMETER: no process with that PID
+                return False
+            raise ctypes.WinError(error)
+        try:
+            result = kernel.WaitForSingleObject(handle, 0)
+            if result == 0xFFFFFFFF:  # WAIT_FAILED
+                raise ctypes.WinError(ctypes.get_last_error())
+            return result == 0x102  # WAIT_TIMEOUT: still running
+        finally:
+            kernel.CloseHandle(handle)
     try:
         os.kill(pid, 0)
     except OSError:
@@ -228,6 +249,7 @@ def test_6_antigravity_plans_and_answers_with_the_other_tool(land, tmp_path, mon
     assert "Disposition: keep Clarified the outcome." in notes and "No findings." in notes
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("source", ["dirty", "promoted", "renewed", "owner_answer"])
 def test_5_runner_resumes_planning_after_a_committed_change(
     source, land, tmp_path, monkeypatch, claude_payload,
@@ -285,13 +307,22 @@ def test_5_runner_resumes_planning_after_a_committed_change(
         assert "Person added: Keep this edit." in doc.read_text("utf-8")
     if source == "owner_answer":
         question = "Which parser should the plan use?"
+        monkeypatch.setenv("FORGE_NO_RUNNER", "1")
+
+        def board_questions():
+            board = land.repo.forge("board", "--json")
+            assert board.returncode == 0, board.stderr
+            return [entry.get("question") for entry in json.loads(board.stdout)["team"]["needs_you"]]
+
         content = doc.read_text("utf-8")
         assert f"### Question for the owner\n\n{question}" in content
+        assert question in board_questions()
         answer = content.replace(f"### Question for the owner\n\n{question}",
                                  f"### Question for the owner\n\n{question}\n\nUse the existing parser.")
         doc.write_text(answer, encoding="utf-8")
         land.repo.git("add", "plans/PLAN.md", ".factory/stories/PLAN/story.json", cwd=folder)
         land.repo.git("commit", "-q", "-m", "Answer the plan question", cwd=folder)
+        assert question not in board_questions()  # Refresh before the runner sees the commit.
         state_path = folder / ".factory/stories/PLAN/story.json"
         wake(lambda: json.loads(state_path.read_text("utf-8"))["human_touches"] == 1)
         assert json.loads(state_path.read_text("utf-8"))["human_touches"] == 1
@@ -323,7 +354,7 @@ def test_5_runner_resumes_planning_after_a_committed_change(
 
 
 @pytest.mark.platform
-def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch, claude_payload):
+def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch, claude_payload, fake_clock):
     approved_constitution(land.repo)
     _install_multi_gh(land, tmp_path)
     _install_process_tracker(land, tmp_path)
@@ -358,6 +389,30 @@ def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch,
     assert "Choices made while answering notes:" in plan
     assert "Disposition: keep The plan now states the observable outcome." in notes
     assert "No findings." in notes and not state.get("approval")
+    # Check what each provider turn received. A revised plan uses a separate prompt.
+    turns = [json.loads(line) for line in (bin_dir / "plan-turns.jsonl").read_text("utf-8").splitlines()]
+    assert [turn["step"] for turn in turns] == [
+        "Write the plan for PLAN.", "Answer the cold read for PLAN.",
+    ]
+    sizing = (
+        "one demonstrable outcome", "1–3 short Done-when lines",
+        "4–8 hand-edited production files", "generated migrations, snapshots and Forge records",
+    )
+    for turn in turns:
+        prompt = " ".join(turn["prompt"].split())
+        for instruction in (*sizing, "250 new hand-written test lines", "can share setup",
+                            "already prove the same behaviour"):
+            assert instruction in prompt, (turn["step"], instruction)
+    reads = [json.loads(line)["prompt"] for line in
+             (bin_dir / "claude-calls.jsonl").read_text("utf-8").splitlines()]
+    assert len(reads) == 2
+    for read in reads:
+        prompt = " ".join(read.split())
+        assert "even when they fit in one Done-when line" in prompt
+        assert "name the separate outcomes and suggest a split" in prompt
+        assert "give advice when size alone is the concern" in prompt
+    for instruction in sizing:
+        assert instruction in " ".join(reads[0].split()), instruction
     first_read = land.repo.git(
         "log", "-1", "--format=%H", "--grep=^Save the cold read of PLAN$", cwd=folder
     )
@@ -369,13 +424,10 @@ def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch,
     assert not task_folder.exists()
 
     notices = _notices(notice_log)
-    if os.name == "nt":
-        assert notices == []
-    else:
-        assert len(notices) == 1, notices
-        title = " ".join(notices[0])
-        assert f"{land.repo.path.name}: Change small basket screen spacing" in title, title
-        assert "ready" in title.lower(), title
+    assert len(notices) == 1, notices
+    title = " ".join(notices[0])
+    assert f"{land.repo.path.name}: Change small basket screen spacing" in title, title
+    assert "ready" in title.lower(), title
 
     # A fresh wake and a repeated idle pass do not rerun finished turns or notify again.
     turns_before = len((bin_dir / "plan-turns.jsonl").read_text("utf-8").splitlines())
@@ -390,12 +442,24 @@ def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch,
     assert len((bin_dir / "plan-turns.jsonl").read_text("utf-8").splitlines()) == turns_before
     assert len((bin_dir / "claude-sdk-calls.jsonl").read_text("utf-8").splitlines()) == calls_before
 
+    # Carry a day of fake time into a fresh runner's wall clock as well as its monotonic clock.
+    if os.name != "nt":
+        with (tmp_path / "clock/sitecustomize.py").open("a", encoding="utf-8") as startup:
+            startup.write("\nwall = time.time\ntime.time = lambda: wall() + 86400 + float(offset.read_text())\n")
+        prior_runners = _runner_pids(tmp_path)
+        assert land.repo.forge("next").returncode == 0
+        _wait_for(lambda: len(_runner_pids(tmp_path)) > len(prior_runners)
+                  and not _process_running(_runner_pids(tmp_path)[-1]) and _runner_exited(tmp_path))
+        assert len(_notices(notice_log)) == 2
+        assert "ready for your approval" in " ".join(_notices(notice_log)[-1])
+
     assert not task_folder.exists()
     _approve(land, folder, plan, claude_payload, monkeypatch)
     assert json.loads((folder / ".factory/stories/PLAN/story.json").read_text("utf-8")).get("approval")
     _wait_for(task_folder.is_dir, timeout=45)
     # The worker asks its owner a question so this crossing proof does not run an unrelated build.
     _wait_for(lambda: _runner_exited(tmp_path), timeout=45)
+    assert not any("ready for your approval" in " ".join(args) for args in _notices(notice_log)[2:])
 
 
 @pytest.mark.platform
@@ -470,7 +534,4 @@ def test_4_runner_restarts_a_killed_plan_write_and_keeps_a_person_edit(land, tmp
     assert land.repo.git("status", "--porcelain", cwd=folder) == ""
     assert json.loads((folder / ".factory/stories/RESTART/story.json").read_text("utf-8")).get("approval") is None
     notices = _notices(notice_log)
-    if os.name == "nt":
-        assert notices == []
-    else:
-        assert len(notices) == 1 and "ready" in " ".join(notices[0]).lower()
+    assert len(notices) == 1 and "ready" in " ".join(notices[0]).lower()

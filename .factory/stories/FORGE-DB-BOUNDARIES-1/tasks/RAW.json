@@ -1,0 +1,99 @@
+{
+  "branch": "task/FORGE-DB-BOUNDARIES-1-RAW",
+  "chat": {
+    "approval": "14cb76d0fca12a6e8b6b1892dcf32eae0e02b90f2e7cd821c1f5ceece9f7917e",
+    "claude": null,
+    "conversation": "01a269d8-a2f9-7e91-8bf4-4d3aacf39687",
+    "head": null,
+    "start": "fb5bd542da964dbb9a24b02d6cd0ecf24cdcebe1"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_prisma_tables() in src/forge/db_boundaries.py",
+      "file": "src/forge/db_boundaries.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 49,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Prisma model parser drops models with partial indexes, skipping starter notifications and generated feature tables",
+      "work": 1
+    },
+    {
+      "area": "src/forge/db_sql.py",
+      "file": "src/forge/db_sql.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 12,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "TypeScript raw SQL scanner skips $queryRaw calls with multi-field object types or nested generics",
+      "work": 1
+    },
+    {
+      "area": "references() in src/forge/db_sql.py",
+      "file": "src/forge/db_sql.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 75,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Python implicit string concatenation inside text() skips all SQL fragments after the first string literal",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2db30a52749c02a20f4ba60e9243eaf0c9b3c8b6607b47cdd3c194d1912b675c",
+    "changed": "680f5ba7b3f6a3465ba18c2b77f0d0eaace90dd17a3cbc7f38ad441e1a1f9649",
+    "commit": "fd9cf16ba9d81a175121c5c15e587ab2a1a34c75",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "40ae1baf-b1ad-48d5-b26b-befcafb883ec",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T10:41:22.557697+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T10:42:12.461934+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T10:55:09.261628+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T10:55:38.938885+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T11:02:03.531782+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "03e4e724-2dd5-457b-a08b-e9eca26f904d",
+    "head": "2e9ce6bba65ec0314008cb7e7aa66c4ae786b2bb",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

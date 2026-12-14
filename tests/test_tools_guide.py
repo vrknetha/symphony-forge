@@ -1,23 +1,23 @@
 """The shipped coordinator and worker prompts explain the tools setting."""
+
+from guide_text import client_guide
 from conftest import ROOT
 
 STORY = "FORGE-TOOLS-1"
 
 
-def test_9_synced_guides_explain_tools_and_the_session_handoff(repo):
-    # Prompt text is the public contract here; exercise its delivery through sync too.
+def sync_guides(repo):
     repo.git("checkout", "-q", "-b", "fix/tools-guide")
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\ntest = "true"\n')
-    template = (ROOT / "src/forge/templates/skill.md").read_text(encoding="utf-8").rstrip("\n")
-    # The guide is the template plus the open known issues of the release.
-    template += (ROOT / ".claude/skills/forge/SKILL.md").read_text(encoding="utf-8")[len(template):]
-    # Fixture sync cannot detect stale guides delivered in this checkout, including
-    # the SDK recovery steps changed to forge doctor --fix.
-    for host in (".claude", ".codex"):
-        assert (ROOT / host / "skills/forge/SKILL.md").read_text(encoding="utf-8") == template
     result = repo.forge("sync")
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_9_synced_guides_explain_tools_and_the_session_handoff(repo):
+    # Prompt text is the public contract here; exercise its delivery through sync too.
+    sync_guides(repo)
+    template = client_guide()
     for host in (".claude", ".codex"):
         skill = (repo.path / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
         assert skill == template
@@ -46,7 +46,7 @@ def test_9_synced_guides_explain_tools_and_the_session_handoff(repo):
         assert "Claude work in a Claude Code chat runs as a background subagent." in tools
         assert ("Work outside its own chat, including background runs, uses a separate process "
                 "(the kit): the Claude Agent SDK or Codex app server.") in tools
-        assert ("Antigravity work uses `agy acp` until a live check on 1.5.17 verifies "
-                "that the chat receives a helper's final message.") in tools
+        # The transport stays, without a pending version check.
+        assert "Antigravity work uses `agy acp`" in tools
     brief = (ROOT / "src/forge/templates/brief.md").read_text(encoding="utf-8")
     assert "A subagent never runs `forge handback`, `forge work` or `forge stop` itself." in brief

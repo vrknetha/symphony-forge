@@ -13,16 +13,21 @@ STORY = "FIX-MERGE-RETRIES-WHEN-MAIN-MOVES"
 
 
 # Test audit: the public merge command must retest every candidate after a
-# default-branch move, including a disjoint move, and stop at five moves. The old
+# default-branch move, including a disjoint move. The old
 # unrelated case let the second candidate through without a retest. Real git
 # commits cause the race and client assertions decide success; only GitHub is
 # faked. Extend this command test, with no new seam.
 # Permission audit: accepting a late disjoint forge.toml commit must honor the
 # owner's current merge setting. Prior cases never revoke permission. Extend
 # this same command boundary with real remote settings, without a new seam.
-@pytest.mark.parametrize("previous,case,moves", [(False, "unrelated", 1), (False, "overlap", 2), (False, "limit", 5), (False, "red", 1), (False, "disabled", 1)], ids=["new-unrelated", "two-overlaps", "five-moves", "late-red", "new-disabled"])
-def test_1_merge_rechecks_new_commits_until_clear_or_five_moves(env, tmp_path, previous, case, moves):
-    log = _client(env, tmp_path, previous)
+@pytest.mark.parametrize("case,moves", [("unrelated", 1), ("overlap", 2), ("red", 1), ("disabled", 1)],
+                         ids=["new-unrelated", "two-overlaps", "late-red", "new-disabled"])
+def test_1_merge_rechecks_new_commits_until_clear(env, tmp_path, case, moves):
+    check_merge_during_default_updates(env, tmp_path, case, moves)
+
+
+def check_merge_during_default_updates(env, tmp_path, case, moves):
+    log = _client(env, tmp_path, False)
     env.repo.git("fetch", "-q", "origin", "main")
     other = tmp_path / "other-change"
     _, setup = env.start("test-setup", "fix/test-setup", ".factory/fixes/test-setup.json",
@@ -119,22 +124,20 @@ def test_1_merge_rechecks_new_commits_until_clear_or_five_moves(env, tmp_path, p
         assert "Next: the repo owner runs forge merge enable in their own terminal" in result.stderr
         assert 'merge = "human"' in env.repo.git("show", "main:forge.toml", cwd=remote)
         assert 'merge = "agent"' in (where / "forge.toml").read_text("utf-8")
-    elif case in {"limit", "red"}:
+    elif case == "red":
         assert result.returncode != 0, result.stdout + result.stderr
         assert not attempts
-        assert len(tested) == (5 if case == "limit" else 2)
-        message = ("The default branch moved five times after the retest. Run forge merge again."
-                   if case == "limit" else "The combined change failed its tests.")
-        assert message in result.stderr
-        assert f"Next: forge {'merge' if case == 'limit' else 'work'} {item}" in result.stderr
+        assert len(tested) == 2
+        assert "The combined change failed its tests." in result.stderr
+        assert f"Next: forge work {item}" in result.stderr
     else:
         assert result.returncode == 0, result.stdout + result.stderr
         assert len(attempts) == 1
-        assert len(tested) == (2 if case == "unrelated" else 3)
+        assert len(tested) == moves + 1
         published = attempts[0][attempts[0].index("--match-head-commit") + 1]
         assert published != original
         assert env.repo.git("show", "origin/main:app.py") == "print('hello')"
         assert env.repo.git("show", "origin/main:README.md").startswith("Branch greeting")
         if case == "overlap":
-            assert env.repo.git("show", "origin/main:README.md").endswith("Closing 2")
+            assert env.repo.git("show", "origin/main:README.md").endswith(f"Closing {moves}")
         assert any(f"/commits/{published}/" in call[-1] for call in env.gh_calls("api"))

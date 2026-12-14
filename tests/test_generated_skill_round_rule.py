@@ -5,7 +5,8 @@ or contradictory mixed-priority guidance breaks this contract. The existing guid
 test covers the other round rules. No production seam or model fake determines the
 generated content. The owner excluded .agents, whose local files must stay untouched.
 """
-from conftest import ROOT
+
+from guide_text import client_guide
 from test_setup import _fresh_client
 
 STORY = "skill-copies-agree"
@@ -15,9 +16,7 @@ HOSTS = (".claude", ".codex")
 def test_1_generated_skill_copies_share_the_review_round_rule(repo, gh, tmp_path):
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stderr
-    # The guide is the template plus the open known issues of the release.
-    template = (ROOT / "src/forge/templates/skill.md").read_bytes().rstrip(b"\n")
-    template += (ROOT / ".claude/skills/forge/SKILL.md").read_bytes()[len(template):]
+    template = client_guide().encode("utf-8")
     for host in HOSTS:
         assert (client / host / "skills/forge/SKILL.md").read_bytes() == template
 

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tShipped skill template exceeds the 63,000-byte CI limit",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 96,
+      "text": "Shipped skill template exceeds the 63,000-byte CI limit",
+      "from": "review",
+      "item": "the-client-could-not-tell-that-forge-sto",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

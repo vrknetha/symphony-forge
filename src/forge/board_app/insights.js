@@ -2,7 +2,7 @@
 // order with the team's merges around Forge on top, and a row per person with open items, stories
 // owned and their share of the team's merged work. People are never ranked: rows stay alphabetical.
 
-const { h, day, load, rows } = await import(`./releases.js${location.search}`);
+const { h, day, load, plain, rows } = await import(`./releases.js${location.search}`);
 const FINISHED = ['merged', 'done'];
 const COLOURS = 6; // --person-1 to --person-6 in pages.css, reused in turn
 
@@ -36,7 +36,7 @@ function weekly(trends) {
       })),
       h('div', { class: 'weeks', 'aria-hidden': 'true', '--count': trends.weeks.length }, trends.weeks.map((start) => h('span', {}, day(start))))));
   }
-  return h('section', { class: 'panel fill', 'aria-labelledby': 'merged-per-week' }, h('h2', { id: 'merged-per-week' }, 'Merged per week'), ...body);
+  return h('section', { class: 'panel', 'aria-labelledby': 'merged-per-week' }, h('h2', { id: 'merged-per-week' }, 'Merged per week'), ...body);
 }
 
 function people(view) {
@@ -74,7 +74,34 @@ function people(view) {
       }))));
 }
 
+function heaviestMerges(usage) {
+  return h('section', { class: 'panel merge-usage', 'aria-labelledby': 'heaviest-merges' },
+    h('h2', { id: 'heaviest-merges' }, 'Heaviest merges'),
+    h('p', {}, 'Reported tokens from merges in the last six weeks.'),
+    !usage && h('p', {}, 'The board could not read merged pull requests. Check the GitHub connection.'),
+    usage?.partial && h('p', {}, 'Some merges may be missing. A weekly search reached its limit.'),
+    usage && !usage.groups.length && h('p', {}, usage.partial
+      ? 'None of the merges the board read reported tokens.'
+      : 'No recent merges reported tokens.'),
+    usage?.groups.map((group, index) => {
+      const id = `merge-model-${index}`;
+      const columns = ['Pull request', 'Stage', 'Tokens', 'Run coverage'];
+      const listed = group.rows.map((row) => h('tr', {},
+        h('th', { scope: 'row' }, h('a', { href: row.url }, plain(row.title) || 'Open pull request')),
+        h('td', {}, row.stage),
+        h('td', { class: 'num' }, row.tokens.toLocaleString('en-US')),
+        h('td', {}, row.runs == null ? 'Run coverage unavailable' : `${row.reported} of ${row.runs} runs reported`)));
+      return h('div', {},
+        h('h3', { id }, group.model ?? 'Model unavailable'),
+        h('table', { 'aria-labelledby': id },
+          h('thead', {}, h('tr', {}, columns.map((label) =>
+            h('th', { scope: 'col', class: label === 'Tokens' ? 'num' : '' }, label)))),
+          h('tbody', {}, listed)));
+    }));
+}
+
 export function install(Board) {
   Board.screens.insights = (main) => load(Board, 'insights', main, (view) =>
-    h('div', { class: 'insights' }, h('h1', { class: 'hidden' }, 'Insights'), weekly(view.team.trends), people(view)));
+    h('div', { class: 'insights' }, h('h1', { class: 'hidden' }, 'Insights'),
+      weekly(view.team.trends), people(view), heaviestMerges(view.team.heaviest_merges)));
 }

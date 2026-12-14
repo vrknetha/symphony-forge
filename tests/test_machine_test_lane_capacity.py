@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from conftest import ROOT, Repo, machine_cores
+from conftest import ROOT, machine_cores
 from test_close import Forge, GREEN, env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_lanes_agents import start
@@ -44,7 +44,7 @@ def _test_runs_share_processes_across_repos(
         synced = repo.forge("sync")
     else:
         client, synced = _fresh_client(repo, env.gh, tmp_path)
-        env.repo = repo = Repo(client, repo.bin)
+        env.repo = repo = repo.at(client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     # Fixture commits configure the client, rather than testing its commit gates.
     repo.git("config", "core.hooksPath", str(tmp_path / "fixture-hooks"))

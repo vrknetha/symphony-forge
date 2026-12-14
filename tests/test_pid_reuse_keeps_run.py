@@ -47,6 +47,7 @@ def client(env, lane_adapter, request):
 
 @pytest.mark.platform
 def test_1_a_reused_agent_pid_keeps_the_run_while_forge_runs(env, tmp_path, person, client):
+    env.repo.enable_claude_sdk()
     repo = env.repo
     machine_cores(repo, 2)
     item, name = make_work(repo, "First typo")

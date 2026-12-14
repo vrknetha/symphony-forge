@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/antigravity.py\tGemini missing-session recovery drops kind=\"ask\" and bypasses ask-mode guards\tFORGE-ASKCONTEXT-1/CONTEXT",
+      "kind": "bug",
+      "path": "src/forge/antigravity.py",
+      "line": 503,
+      "text": "Gemini missing-session recovery drops kind=\"ask\" and bypasses ask-mode guards",
+      "from": "blocking",
+      "item": "FORGE-ASKCONTEXT-1/CONTEXT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_half_screen_width.py\tThe half-screen check crashed in CI when the drawer Close button had no bounding box.",
+      "kind": "bug",
+      "path": "tests/test_board_half_screen_width.py",
+      "line": 58,
+      "text": "The half-screen check crashed in CI when the drawer Close button had no bounding box.",
+      "from": "worker",
+      "item": "FORGE-ASKCONTEXT-1/CONTEXT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_answers_builder_questions.py\tGate: tests/test_runner_answers_builder_questions.py::test_3_runner_answers_a_source_backed_builder_question_and_merges\tFORGE-ASKCONTEXT-1/CONTEXT",
+      "kind": "bug",
+      "path": "tests/test_runner_answers_builder_questions.py",
+      "line": 139,
+      "text": "Gate: tests/test_runner_answers_builder_questions.py::test_3_runner_answers_a_source_backed_builder_question_and_merges",
+      "from": "blocking",
+      "item": "FORGE-ASKCONTEXT-1/CONTEXT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

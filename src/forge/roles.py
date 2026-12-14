@@ -21,11 +21,12 @@ REFUSALS = {
 }
 
 MARK = "Forge writes this role with forge sync from forge.toml's [models]; change forge.toml, not this file."
-BUILD = ("Build the bounded task you were handed, in this checkout and nothing more. Follow the repo's "
-         "AGENTS.md rules and the standards page. Write the end-to-end test first and watch it fail, "
-         "then take the smallest change that makes it pass. A file outside the task's Scope that the "
-         "change needs you may change; name it and why in your handoff. Stop only for a one-way step, "
-         "a security question or a new moving part. Run tests in the foreground, commit your own work "
+INVESTIGATE = "Within scope, test your assumptions, find the cause of failures and try another approach if the first fails. "
+BUILD = ("Build only the assigned task in this checkout. Follow AGENTS.md and the standards page. "
+         + INVESTIGATE +
+         "Follow the brief's test mode for what to write and run, and its rule for when to ask. "
+         "A file outside the task's Scope that the change needs you may change; name it and why in your handoff. "
+         "Run permitted tests in the foreground, commit your own work "
          "with a short plain-English message, and never commit to the default branch, skip the git "
          "hooks, push or merge.")
 READ_ONLY = ("Change no files: report what you found with exact paths, symbols and evidence, and "
@@ -40,11 +41,10 @@ ROLES = {
                  BUILD + " Keep keyboard access, labels and contrast, and handle loading, error and "
                          "empty states."),
     "tester": ("build", "Writes and fixes automated tests for a bounded task.",
-               BUILD + " Test behaviour at the boundary the user touches, never internals, and never "
+               BUILD + " When automated tests apply, test behaviour at the boundary the user touches, never internals, and never "
                        "weaken a test to hide a defect."),
     "refactorer": ("build", "Makes behaviour-preserving refactors for a bounded task.",
-                   BUILD + " Keep behaviour and validation exactly as they are; the existing tests "
-                           "must pass unchanged."),
+                   BUILD + " Preserve behaviour and validation. Existing tests must pass unchanged."),
     "explorer": ("explore", "Explores the codebase and traces dependencies without changing files.",
                  "Answer the question you were handed by reading the repo. " + READ_ONLY),
     "reader": ("grill", "Cold reads a plan for blocking defects without changing files.",
@@ -58,8 +58,8 @@ ROLES = {
                   "Give one recommendation, its reason and how sure you are, choosing the fewest "
                   "moving parts that meet Done-when, and name any new moving part. " + READ_ONLY),
     "debugger": ("review", "Finds the root cause of a hard failure.",
-                 "Reproduce the failure, then trace it to a confirmed root cause and the smallest "
-                 "fix, with the test that would fail without it. " + READ_ONLY),
+                 INVESTIGATE + "Use the brief's test mode. Report evidence and the smallest fix "
+                 "with the check that would fail without it. " + READ_ONLY),
     "security": ("review", "Checks trust boundaries, validation, permissions and secrets.",
                  "Check where input enters, that every data access checks permission, and that "
                  "secrets and personal data stay out of code and logs; state the evidence and the "
@@ -68,6 +68,41 @@ ROLES = {
                     "Measure before you claim, find the cause, and propose the smallest correct "
                     "change with the measurement that proves it. " + READ_ONLY),
 }
+
+
+def worker_test_step(place: str, base: str, incoming: str) -> str:
+    """Give full briefs, continued briefs and commit reminders the same instructions."""
+    handback = (" Then run `forge test --handback` in the foreground against the committed change. "
+                "It checks the committed proof list, applicable UI rules and standalone lint. "
+                "Fix and commit its failures, then rerun `forge test --handback` before handback. "
+                "If no standalone lint can be identified, leave lint on its existing check path.")
+    if place == "sample":
+        return ("commit your work on this branch first, then walk each demo step in a browser and "
+                "record its result in the `Proof list:`; do not add or run automated tests or CI "
+                "while `sample_data = true`." + handback)
+    if place == "local":
+        return ("commit your work on this branch first, then run the change's related tests through "
+                "`forge test` in the foreground once, at the end of your turn. Wait for it to finish; "
+                "rerun only what failed. Run tests only through `forge test`: it runs forge.toml's "
+                "`fast_test`, or `test` when none is set, in the machine's one test lane with `{base}` as the "
+                "merge base with `origin/<default branch>`, on at most two test processes; a picker "
+                "run of five or fewer related test files skips the lane's wait unless the test "
+                "command or pytest config has a doctest option. It always runs, including uncommitted "
+                "changes. Then commit any fixes. The nightly full run covers the rest." + handback)
+    resolution = ""
+    if incoming:
+        resolution = (f"Replace `<resolution-commit>` with the first merge on the first-parent history after {base} "
+                      f"with {incoming} as its other parent. Find it with "
+                      f'`git log --first-parent --merges --reverse --format="%H %P" {base}..HEAD`. '
+                      "Use that merge commit as the base for every run. ")
+        base = "<resolution-commit>"
+    return (f"commit your work first, then run `forge test --round {base}` in the foreground "
+            f"from a clean checkout. {resolution}Wait for it to finish. Fix and commit any failures, "
+            "then rerun against the same base before handing back this round. Each run has 120 seconds "
+            "after admission. If no tests are selected, no test command starts. Leave tests that time "
+            "out or cannot be selected safely to pull request CI. "
+            "`forge test --change` runs separate lint and type checks on this machine. "
+            "Checks that share a script with tests run in CI." + handback)
 
 
 def model_family(model: str) -> str:
@@ -150,6 +185,43 @@ def _require_reviewer(family: str, tools: str, codex_bin: str, selected: bool) -
             repo.refuse(repo.REFUSALS["tool_missing"], tool=tools, name=name)
         repo.refuse(repo.REFUSALS["missing_tool"], tool=name)
     return family
+
+
+def plan_reader(top: Path, target: str, cfg: dict[str, Any], here: str, recorded: str,
+                paths: tuple[str, ...], retry: str, conflict: bool) -> tuple[str, bool, dict[str, Any] | None]:
+    from forge import agent_tools, antigravity, box_rounds, init
+
+    if not conflict:
+        remote = box_rounds.read_candidate(top, target, cfg, here, recorded, paths, retry)
+        reader, gone = (remote["tool"], False) if remote else read_family(cfg, here, recorded)
+        return reader, gone, remote
+
+    problems = []
+    for family in dict.fromkeys((cfg.get("review_backup"), *repo.FAMILIES)):
+        if not family or family == here or cfg["tools"] not in ("both", family):
+            continue
+        remote = box_rounds.read_candidate(top, target, {**cfg, "reviews": family}, here, recorded, paths, retry)
+        if remote:
+            return family, False, remote
+        name = FAMILY_NAMES[family]
+        if problem := agent_tools.tool(family).health():
+            problems.append(problem)
+            continue
+        if family == "antigravity":
+            signed_in, _ = antigravity.signed_in(top)
+        else:
+            executable = os.environ.get(f"{family.upper()}_BIN") or family
+            if not shutil.which(executable):
+                problems.append(f"{name} is not installed.")
+                continue
+            signed_in = init.signed_in(family, top, executable=executable)
+        if signed_in:
+            return family, False, None
+        problems.append(f"{name} is signed out." if signed_in is False else
+                        f"Forge could not check the sign-in for {name}.")
+    detail = " ".join(problems) or f'tools = "{cfg["tools"]}" excludes every other reader.'
+    repo.refuse((f"{FAMILY_NAMES[here]} wrote this plan. No independent reader is available. {detail}",
+                 "Check the allowed tools and run forge doctor. " + retry))
 
 
 def read_family(cfg: dict[str, Any], here: str, recorded: str,
