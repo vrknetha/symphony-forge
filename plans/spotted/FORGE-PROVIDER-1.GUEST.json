@@ -45,6 +45,28 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_aws_lifetime.py\tTest: Item 5 does not establish when the guest reaches its absolute shutdown limit\tFORGE-PROVIDER-1/GUEST",
+      "kind": "bug",
+      "path": "tests/test_aws_lifetime.py",
+      "line": 175,
+      "text": "Test: Item 5 does not establish when the guest reaches its absolute shutdown limit",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/GUEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_lifetime.py\tTest: Item 5 does not verify that guest heartbeats advance their timestamps\tFORGE-PROVIDER-1/GUEST",
+      "kind": "bug",
+      "path": "tests/test_aws_lifetime.py",
+      "line": 119,
+      "text": "Test: Item 5 does not verify that guest heartbeats advance their timestamps",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/GUEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_aws_lifetime.py\tTest: The machine also switches itself off.\tFORGE-PROVIDER-1/GUEST",
       "kind": "bug",
       "path": "tests/test_aws_lifetime.py",

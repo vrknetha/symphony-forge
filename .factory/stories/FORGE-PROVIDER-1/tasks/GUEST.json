@@ -80,23 +80,73 @@
       "security": false,
       "title": "Test: A place is freed only after AWS confirms that the machine is gone.",
       "work": 2
+    },
+    {
+      "area": "test_5_a_machine_without_marks_or_past_three_hours_is_stopped() in tests/test_aws_lifetime.py",
+      "file": "tests/test_aws_lifetime.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 119,
+      "outcome": "open",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Test: Item 5 does not verify that guest heartbeats advance their timestamps",
+      "work": 2
+    },
+    {
+      "area": "test_5_a_machine_without_marks_or_past_three_hours_is_stopped() in tests/test_aws_lifetime.py",
+      "file": "tests/test_aws_lifetime.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 175,
+      "outcome": "open",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Test: Item 5 does not establish when the guest reaches its absolute shutdown limit",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "347288f1f6600d0cdbb6c233f25e677da23d26ac57ef8fb054e35e3b6679923c",
-    "changed": "f1aa17afa55309b800f74aea0f8cde04603cf64edfc483108fda61a4fc719fe0",
-    "commit": "2438f63011791e2a8b9cf6801cd5987334dcb53c",
+    "branch_diff": "2374471123523cc39ef280173855199f255b5e3548922ae48ad4979d690e93b5",
+    "changed": "0572642909329fe34bdd4b10b9893a17a726b3dacc80f1930717a0c98453cd50",
+    "commit": "659f137af6b3540d5073884ff9aa36a4a07e28c3",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "cd4c72a7-72fa-4d35-a1ba-134fdebdb4d1",
-    "last_finding_number": 6,
-    "status": "clean"
+    "finding_numbers": {
+      "1": 7,
+      "2": 8
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A healthy job runs for longer than 15 minutes.\nThe test takes only the first heartbeat payload and treats its numeric value as the timestamp to replace. The replay in tests/aws_endpoints.py then substitutes the current simulated time on every update. A guest that repeatedly sends its boot timestamp would pass, although AWS would terminate the healthy job after 15 minutes. Assert that successive emitted markedAt values advance with the guest clock before replaying them. This gap remains despite the earlier repair that exercises the actual update expression.",
+        "file": "tests/test_aws_lifetime.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 119,
+        "priority": "P1",
+        "title": "Test: Item 5 does not verify that guest heartbeats advance their timestamps",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A long-running job continues to report successful heartbeats.\nThe hard-cap scenario checks for the final ten-minute and five-minute shutdown commands, SIGTERM and an eventual power-off. Those assertions also pass with a 185-minute deadline, which would leave the guest running beyond three hours if AWS termination failed. The helper already returns the virtual clock. Assert its elapsed time at shutdown against the intended 175-minute cap. The earlier shutdown proof repair established that the guest eventually stops, but this scenario still does not establish the absolute deadline.",
+        "file": "tests/test_aws_lifetime.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 175,
+        "priority": "P1",
+        "title": "Test: Item 5 does not establish when the guest reaches its absolute shutdown limit",
+        "work": 2
+      }
+    ],
+    "id": "00064350-8199-4a04-a672-5977e065c181",
+    "last_finding_number": 8,
+    "status": "blocked"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-01T12:24:56.949330+00:00",
@@ -140,8 +190,22 @@
       "at": "2026-12-14T23:30:42.765136+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T23:37:37.889783+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T23:37:37.892251+00:00",
+      "round": 3,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-14T23:37:37.892251+00:00",
+    "file": "tests/test_aws_lifetime.py",
+    "wait_id": "5a305c35-59ca-46e0-bfc2-be41c78d9d85"
+  },
   "stuck": {
     "close": "d8d5d7eb-59eb-45ec-947f-18d52f00ace4",
     "head": "ec4fc1b113be448c2c5ac4635278192c27a8eb37",
