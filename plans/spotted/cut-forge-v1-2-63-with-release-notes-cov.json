@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "key": "bug\tpyproject.toml\tNot done: The Windows full-suite job reruns a failed test once before failing it, the known slow tests get a longer Windows timeout, and a B\twindows-rerun-flakes",
+      "kind": "bug",
+      "path": "pyproject.toml",
+      "line": 13,
+      "text": "Not done: The Windows full-suite job reruns a failed test once before failing it, the known slow tests get a longer Windows timeout, and a B",
+      "from": "blocking",
+      "item": "windows-rerun-flakes",
+      "status": "done",
+      "closed_by": "cut-forge-v1-2-63-with-release-notes-cov"
+    },
+    {
+      "key": "bug\tpyproject.toml\tNot done: Windows full-suite retries leave transient teardown errors red\twindows-rerun-flakes",
+      "kind": "bug",
+      "path": "pyproject.toml",
+      "line": 13,
+      "text": "Not done: Windows full-suite retries leave transient teardown errors red",
+      "from": "blocking",
+      "item": "windows-rerun-flakes",
+      "status": "done",
+      "closed_by": "cut-forge-v1-2-63-with-release-notes-cov"
+    },
+    {
+      "key": "bug\tpyproject.toml\t[P1] Restrict collection in the active pytest configuration\tFORGE-FASTAPI-1/STARTER",
+      "kind": "bug",
+      "path": "pyproject.toml",
+      "line": 20,
+      "text": "[P1] Restrict collection in the active pytest configuration",
+      "from": "blocking",
+      "item": "FORGE-FASTAPI-1/STARTER",
+      "status": "done",
+      "closed_by": "cut-forge-v1-2-63-with-release-notes-cov"
+    },
+    {
+      "key": "bug\tsrc/forge/__init__.py\tNot done: All current release references, including the forge.toml pin and uv.lock, point to v1.2.58 (4 test files still use v1.2.57)\tforge-s-current-version-references-still-4",
+      "kind": "bug",
+      "path": "src/forge/__init__.py",
+      "line": 6,
+      "text": "Not done: All current release references, including the forge.toml pin and uv.lock, point to v1.2.58 (4 test files still use v1.2.57)",
+      "from": "blocking",
+      "item": "forge-s-current-version-references-still-4",
+      "status": "done",
+      "closed_by": "cut-forge-v1-2-63-with-release-notes-cov"
+    },
+    {
+      "key": "bug\tuv.lock\tNot done: The v1.2.63 version bump omits the pyproject.toml pin\tcut-forge-v1-2-63-with-release-notes-cov",
+      "kind": "bug",
+      "path": "uv.lock",
+      "line": 280,
+      "text": "Not done: The v1.2.63 version bump omits the pyproject.toml pin",
+      "from": "blocking",
+      "item": "cut-forge-v1-2-63-with-release-notes-cov",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tpyproject.toml\tA local plugin test creates ignored declaration files that the package build includes.",
+      "kind": "edge",
+      "path": "pyproject.toml",
+      "line": 22,
+      "text": "A local plugin test creates ignored declaration files that the package build includes.",
+      "from": "worker",
+      "item": "pane-readable",
+      "status": "done",
+      "closed_by": "cut-forge-v1-2-63-with-release-notes-cov"
+    },
+    {
+      "key": "edge\tpyproject.toml\tMake README documentation links work on the PyPI page",
+      "kind": "edge",
+      "path": "pyproject.toml",
+      "line": 9,
+      "text": "Make README documentation links work on the PyPI page",
+      "from": "review",
+      "item": "forge-installs-from-pypi",
+      "status": "done",
+      "closed_by": "cut-forge-v1-2-63-with-release-notes-cov"
+    },
+    {
+      "key": "edge\tpyproject.toml\tStandard: Fewest moving parts",
+      "kind": "edge",
+      "path": "pyproject.toml",
+      "line": 11,
+      "text": "Standard: Fewest moving parts",
+      "from": "review",
+      "item": "a-forge-upgrade-silently-removed-the-cli",
+      "status": "done",
+      "closed_by": "cut-forge-v1-2-63-with-release-notes-cov"
+    }
+  ]
+}
