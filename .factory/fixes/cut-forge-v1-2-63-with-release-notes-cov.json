@@ -3,7 +3,7 @@
   "allow_large": "Release v1.2.63 version bump updates version pins across 6 files",
   "base": "5c5308d7d20fd9202d64bec66d9c80bbd0201b88",
   "branch": "fix/cut-forge-v1-2-63-with-release-notes-cov",
-  "done_when": "Version pins across pyproject.toml, src/forge/__init__.py, forge.toml, plugin manifests, install scripts, synced hooks/workflows, README.md, docs/guide.md, and uv.lock are updated to v1.2.63, src/forge/release-notes/v1.2.63.md passes .github/release-notes-check.py v1.2.63 HEAD, and tests/test_rules.py passes.",
+  "done_when": "Version pins across src/forge/__init__.py (which pyproject.toml reads dynamically), forge.toml, plugin manifests, install scripts, synced hooks/workflows, README.md, docs/guide.md, and uv.lock are updated to v1.2.63, src/forge/release-notes/v1.2.63.md passes .github/release-notes-check.py v1.2.63 HEAD, and tests/test_rules.py passes.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
   "human_touches": 2,
