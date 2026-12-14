@@ -15,6 +15,32 @@ from test_lanes_agents import finish, start
 STORY = "FIX-SRC-FORGE-CHECKS-PY-PERFORMS-A-LAZY-IMPO"
 ROOT = Path(__file__).resolve().parents[1]
 
+# Remove citime.py from the isolated package immediately after forge.checks loads,
+# before close() or checks.wait() starts, modeling a reinstall before the first CI poll.
+DROP_CITIME_AFTER_CHECKS = """\
+import importlib, importlib.machinery, pathlib, shutil
+_pkg = pathlib.Path({pkg})
+class _DropCitimeAfterChecks:
+    def find_spec(self, fullname, path, target=None):
+        if fullname != "forge.checks":
+            return None
+        sys.meta_path.remove(self)
+        spec = importlib.machinery.PathFinder.find_spec(fullname, path, target)
+        if spec is None or spec.loader is None:
+            return spec
+        orig = spec.loader.exec_module
+        def exec_module(module):
+            orig(module)
+            (_pkg / "forge" / "citime.py").unlink()
+            for pyc in (_pkg / "forge").glob("**/citime*.pyc"):
+                pyc.unlink()
+            shutil.rmtree(_pkg / "forge" / "__pycache__", ignore_errors=True)
+            importlib.invalidate_caches()
+        spec.loader.exec_module = exec_module
+        return spec
+sys.meta_path.insert(0, _DropCitimeAfterChecks())
+"""
+
 
 @pytest.mark.platform
 def test_1_ci_wait_completes_without_lazy_citime_import(env, tmp_path, monkeypatch):
@@ -33,9 +59,14 @@ def test_1_ci_wait_completes_without_lazy_citime_import(env, tmp_path, monkeypat
     shim = (env.repo.bin / "forge").read_text(encoding="utf-8")
     target = f"sys.path.insert(0, {str(ROOT / 'src')!r})"
     assert target in shim
+    pkg_literal = json.dumps(pkg.as_posix())
     launcher = tmp_path / "forge-installed"
     launcher.write_text(
-        shim.replace(target, f"sys.path.insert(0, {json.dumps(pkg.as_posix())})", 1),
+        shim.replace(
+            target,
+            f"sys.path.insert(0, {pkg_literal})\n" + DROP_CITIME_AFTER_CHECKS.format(pkg=pkg_literal),
+            1,
+        ),
         encoding="utf-8",
     )
 
@@ -44,10 +75,8 @@ def test_1_ci_wait_completes_without_lazy_citime_import(env, tmp_path, monkeypat
         _until(lambda: closing.poll() is not None or "Waiting:" in output.read_text("utf-8"),
                "the active CI check wait")
         assert closing.poll() is None, output.read_text("utf-8")
-
-        # Simulate Forge being upgraded or reinstalled on disk while close waits on CI.
-        (pkg / "forge" / "citime.py").unlink()
-        shutil.rmtree(pkg / "forge" / "__pycache__", ignore_errors=True)
+        assert not (pkg / "forge" / "citime.py").exists()
+        assert not list((pkg / "forge").glob("**/citime*.pyc"))
 
         env.checks([run("tests"), run("forge-pr-check")])
         code = closing.wait(timeout=60)
