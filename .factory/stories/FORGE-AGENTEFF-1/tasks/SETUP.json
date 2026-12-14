@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-14T14:45:52.326101+00:00",
+  "branch": "task/FORGE-AGENTEFF-1-SETUP",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T13:09:31.023084+00:00",
+      "dependency": "FORGE-AGENTEFF-1/READ",
+      "ended_at": "2026-12-14T14:34:05.029002+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "4f6c3d7f-548a-4fbc-8444-9abd4917946e"
+    },
+    {
+      "at": "2026-12-14T14:45:52.313151+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
