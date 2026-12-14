@@ -270,11 +270,13 @@ def test_2_mechanical_docs_and_release_notes_review(env, monkeypatch, case):
         closed = env.close(item)
         assert closed.returncode == 0, closed.stdout + closed.stderr
         assert env.review_calls() == []
-        # Strip mechanical_reason while keeping mechanical=True and the same fingerprint.
+        # Strip BOTH mechanical and mechanical_reason while keeping the same fingerprint.
         state_file = where / ".factory" / "fixes" / f"{item}.json"
         saved = json.loads(state_file.read_text("utf-8"))
+        saved["review"].pop("mechanical")
         saved["review"].pop("mechanical_reason")
-        head = env.commit(where, f".factory/fixes/{item}.json", json.dumps(saved), "Strip mechanical_reason")
+        head = env.commit(where, f".factory/fixes/{item}.json", json.dumps(saved),
+                          "Strip both mechanical markers")
         ready_path = env.repo.path / ".git" / "forge" / "ready" / f"{item}.json"
         receipt = json.loads(ready_path.read_text("utf-8"))
         receipt["commit"] = head
@@ -285,7 +287,7 @@ def test_2_mechanical_docs_and_release_notes_review(env, monkeypatch, case):
         new_base = env.repo.git("rev-parse", "origin/main")
         pr_refused = _pr_check(env, new_base, head, f"fix/{item}")
         assert pr_refused.returncode != 0
-        assert "without an eligible exception" in pr_refused.stderr
+        assert "no model review record or eligible mechanical exception" in pr_refused.stderr
         env.gh.respond("pr", "view", f"fix/{item}", stdout=json.dumps({
             "number": 7, "state": "OPEN", "baseRefName": "main",
             "headRefName": f"fix/{item}", "headRefOid": head,
@@ -297,10 +299,22 @@ def test_2_mechanical_docs_and_release_notes_review(env, monkeypatch, case):
         assert "forge close" in merged.stderr
         assert ready_path.read_text("utf-8") == receipt_before
         assert env.gh_calls("pr", "merge") == []
-        # close also refuses to reuse the unlabelled mechanical receipt and runs model review.
+        # Even spoofing family and blocking_level on the same mechanical receipt is rejected by history.
+        spoofed = json.loads(state_file.read_text("utf-8"))
+        spoofed["review"]["family"] = "codex"
+        spoofed["review"]["blocking_level"] = "P1"
+        spoof_head = env.commit(where, f".factory/fixes/{item}.json", json.dumps(spoofed),
+                                "Spoof model fields on mechanical receipt")
+        spoof_refused = _pr_check(env, new_base, spoof_head, f"fix/{item}")
+        assert spoof_refused.returncode != 0
+        assert "no model review record or eligible mechanical exception" in spoof_refused.stderr
+        # close also refuses to reuse the unlabelled receipt and runs a real model review.
         reclosed = env.close(item)
         assert reclosed.returncode == 0, reclosed.stdout + reclosed.stderr
         assert len(env.review_calls()) == 1
+        final_head = env.repo.git("rev-parse", "HEAD", cwd=where)
+        final_check = _pr_check(env, new_base, final_head, f"fix/{item}")
+        assert final_check.returncode == 0, final_check.stdout + final_check.stderr
         return
 
     if case == "stale_base_pr_check_and_merge":

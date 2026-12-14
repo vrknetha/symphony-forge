@@ -332,13 +332,40 @@ def _has_owner_decision(top: Path, baseline: str, head_sha: str, files: list[str
     return False
 
 
+def _has_model_review(result: dict[str, Any]) -> bool:
+    """True when the review record carries the fields a real model review writes."""
+    if result.get("blocking_level") not in ("P0", "P1"):
+        return False
+    # Current model reviews always record the reviewer family; pre-family legacy reviews had no id.
+    return result.get("family") in repo.FAMILIES or (not result.get("id") and "tree" in result)
+
+
+def _mechanical_history(top: Path, item: str, head_sha: str, result: dict[str, Any]) -> bool:
+    """True when this receipt's id or reviewed commit/fingerprint originated as mechanical in Git."""
+    path = repo.state_path(item)
+    rid, commit, changed = result.get("id"), result.get("commit"), result.get("changed")
+    for sha in repo.git("rev-list", "--full-history", head_sha, "--", path, cwd=top).split():
+        raw = repo.read_blob(top, f"{sha}:{path}")
+        if not raw:
+            continue
+        try:
+            saved = json.loads(raw).get("review") or {}
+        except ValueError:
+            continue
+        if not isinstance(saved, dict) or not (saved.get("mechanical") or saved.get("mechanical_reason")):
+            continue
+        if rid and saved.get("id") == rid:
+            return True
+        if commit and saved.get("commit") == commit and changed and saved.get("changed") == changed:
+            return True
+    return False
+
+
 def mechanical_problem(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                        base: str, head: str, result: dict[str, Any],
                        *, live_plan: bool = False) -> str:
-    """Independently verify any mechanical review result; return "" only when a real exception holds."""
+    """Require model-review evidence or an independently verified mechanical exception."""
     reason = result.get("mechanical_reason")
-    if not result.get("mechanical") and not reason:
-        return ""
     if reason == "docs-only":
         return docs_only_problem(top, item, state, cfg, base, head, result, live_plan=live_plan)
     if reason:
@@ -346,6 +373,9 @@ def mechanical_problem(top: Path, item: str, state: dict[str, Any], cfg: dict[st
     try:
         base_sha = repo.resolve_commit(top, base)
         head_sha = repo.resolve_commit(top, head)
+        if not result.get("mechanical") and _has_model_review(result) and not _mechanical_history(
+                top, item, head_sha, result):
+            return ""
         baseline = repo.git("merge-base", base_sha, head_sha, cwd=top)
         skipped = result.get("skipped")
         if isinstance(skipped, dict) and str(skipped.get("by") or "").strip() and str(skipped.get("reason") or "").strip():
@@ -364,6 +394,6 @@ def mechanical_problem(top: Path, item: str, state: dict[str, Any], cfg: dict[st
         head_cfg = repo._config_text(head_toml) if head_toml is not None else cfg  # pyright: ignore[reportPrivateUsage] -- read pinned head config
         if upgrade_only(top, item, head_cfg, baseline, head_sha, files, result):
             return ""
-        return "marked mechanical without an eligible exception"
+        return "has no model review record or eligible mechanical exception"
     except Exception:  # noqa: BLE001 -- failed mechanical verification rejects the receipt
         return "marked mechanical, but Forge could not verify its exception"

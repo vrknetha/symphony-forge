@@ -310,10 +310,9 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     config = repo.config(worktree)
                     combined = repo.git("rev-parse", "HEAD", cwd=worktree)
                     state = story.json_of(story.show(worktree, combined, repo.state_path(item)))
-                    if (state.get("review") or {}).get("mechanical") or (state.get("review") or {}).get("mechanical_reason"):
-                        if problem := review_skip.mechanical_problem(
-                                worktree, item, state, config, checked_default, combined, state["review"]):
-                            repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
+                    if (review_record := state.get("review")) and (problem := review_skip.mechanical_problem(
+                            worktree, item, state, config, checked_default, combined, review_record)):
+                        repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
                     if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
                         command = (config["fast_test"] or config["test"]).replace("{base}", head)
                         failed, tested = review.test_run(worktree, command, head, always=True)
@@ -333,10 +332,9 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     receipt["commit"] = head
                     _save_ready(path, receipt)
             checked_state = story.json_of(story.show(top, head, repo.state_path(item)))
-            if (checked_state.get("review") or {}).get("mechanical") or (checked_state.get("review") or {}).get("mechanical_reason"):
-                if problem := review_skip.mechanical_problem(
-                        top, item, checked_state, config, checked_default, head, checked_state["review"]):
-                    repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
+            if (review_record := checked_state.get("review")) and (problem := review_skip.mechanical_problem(
+                    top, item, checked_state, config, checked_default, head, review_record)):
+                repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
             try:
                 if (checks.required(worktree if worktree.exists() else top, default, head) is not None
                         or queued_pr or repo.test_place(config) == "ci"):
