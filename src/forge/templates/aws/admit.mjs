@@ -2,8 +2,8 @@ import {
   deleteRunner, deleteRunnerByName, generateJitConfig, installationToken, readJob, readRepo,
 } from './github_app.mjs';
 
-const RUNNER_VERSION = '2.323.0';
-const RUNNER_SHA256 = '0dbc9bf5a58620fc52cb6cc0448abcca964a8d74b5f39773b7afcad9ab691e19';
+const RUNNER_VERSION = '2.339.0';
+const RUNNER_SHA256 = 'f0838d46be1acab720e7d01fdb60ff7b3b5b6c763c3de9d045aadfcbbb4a1599';
 const DEFINITE_EC2_ERRORS = new Set([
   'UnauthorizedOperation', 'AccessDenied', 'AccessDeniedException', 'AuthFailure',
   'InvalidParameterValue', 'InvalidParameterCombination', 'InvalidAMIID.NotFound',

@@ -348,18 +348,23 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
         if NODE:
             # GitHub's token, repository, job and JIT replies carry extra fields; unsigned, wrong-repo,
             # public-repo, wrong-label and repeated events start no extra machine.
-            valid = {"action": "queued", "installation": {"id": 70},
-                     "repository": {"id": 42, "private": True, "full_name": "acme/demo"},
-                     "workflow_job": {"id": 91, "labels": ["forge-aws"], "head_branch": "main"}}
+            def job_payload(job_id, *, repo_id=42, private=True, label="forge-aws"):
+                return {"action": "queued", "installation": {"id": 70},
+                        "repository": {"id": repo_id, "private": private,
+                                       "full_name": "acme/demo" if repo_id == 42 else "other/repo"},
+                        "workflow_job": {"id": job_id, "labels": [label], "head_branch": "main"}}
+
+            valid = job_payload(91)
             launched = run_scenario(
                 env.tmp / "aws-jit-contract",
                 repo.bin / "forge-runners-42-webhook.zip",
                 repo.bin / "forge-runners-42-timer.zip",
                 [
-                    {"op": "webhook", "payload": valid, "signature": False},
-                    {"op": "webhook", "payload": {**valid, "repository": {"id": 43, "private": True, "full_name": "other/repo"}}},
-                    {"op": "webhook", "payload": {**valid, "repository": {"id": 42, "private": False, "full_name": "acme/demo"}}},
-                    {"op": "webhook", "payload": {**valid, "workflow_job": {"id": 92, "labels": ["ubuntu-latest"], "head_branch": "main"}}},
+                    {"op": "webhook", "payload": job_payload(88), "signature": False},
+                    {"op": "webhook", "payload": job_payload(89, repo_id=43)},
+                    {"op": "webhook", "payload": job_payload(90, private=False)},
+                    {"op": "webhook", "payload": job_payload(92, label="ubuntu-latest")},
+                    {"op": "tick"},
                     {"op": "webhook", "payload": valid},
                     {"op": "webhook", "payload": valid},
                     {"op": "tick"},
@@ -370,8 +375,8 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
                 {"statusCode": 401}, {"statusCode": 204}, {"statusCode": 204},
                 {"statusCode": 204}, {"statusCode": 204}, {"statusCode": 204},
             ]
-            assert launched["tickReplies"] == [{"started": 1}]
-            assert len(launched["launches"]) == 1
+            assert launched["tickReplies"] == [{"started": 0}, {"started": 1}]
+            assert [launch["ClientToken"] for launch in launched["launches"]] == ["91-1"]
             assert any(c["pathname"].endswith("/actions/runners/generate-jitconfig") and
                        c["auth"] == "Bearer repo-42-token" for c in launched["githubCalls"])
             assert launched["secrets"]["forge-jit/42/91-1"]["SecretString"] == "jit-secret-forge-91-1"

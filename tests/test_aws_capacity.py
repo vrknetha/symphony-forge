@@ -9,6 +9,9 @@ from aws_endpoints import APP_REPO, NODE, run_guest_userdata, run_scenario
 from aws_fakes import aws_client, install_fake_aws
 
 STORY = "FORGE-PROVIDER-1"
+# Latest official actions/runner Linux x64 release (v2.339.0, published 2026-12-10) and its published SHA-256.
+RUNNER_URL = "https://github.com/actions/runner/releases/download/v2.339.0/actions-runner-linux-x64-2.339.0.tar.gz"
+RUNNER_SHA256 = "f0838d46be1acab720e7d01fdb60ff7b3b5b6c763c3de9d045aadfcbbb4a1599"
 pytestmark = [pytest.mark.platform, pytest.mark.skipif(
     sys.platform == "win32" or not NODE, reason="AWS runners need Node on Linux or macOS")]
 
@@ -149,6 +152,8 @@ def test_4_the_machine_limit_holds(repo, gh, tmp_path, monkeypatch):
         user_data,
         secret_name="forge-jit/42/91-1",
         secret_value="jit-secret-forge-91-1",
+        runner_url=RUNNER_URL,
+        runner_sha256=RUNNER_SHA256,
         retry_once=True,
     )
     commands = guest["commands"]
@@ -157,7 +162,8 @@ def test_4_the_machine_limit_holds(repo, gh, tmp_path, monkeypatch):
     apt_install = next(c for c in commands if c[:2] == ["apt-get", "install"])
     for pkg in ("docker.io", "docker-compose-v2", "git", "curl", "jq"):
         assert pkg in apt_install
-    assert any(c[0] == "sha256sum" for c in commands)
+    assert any(c["url"] == RUNNER_URL for c in guest["curl"])
+    assert any(c[0] == "sha256sum" and c[1].startswith(f"{RUNNER_SHA256}  ") for c in commands)
     assert guest["runner"] == [["--jitconfig", "jit-secret-forge-91-1"]]
     targets = [c["headers"].get("x-amz-target") for c in guest["curl"] if c["headers"].get("x-amz-target")]
     assert targets == ["secretsmanager.GetSecretValue", "secretsmanager.GetSecretValue", "secretsmanager.DeleteSecret"]

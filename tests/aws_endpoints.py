@@ -457,7 +457,7 @@ def run_launch(folder, webhook_package, timer_package, events, *, app=None, extr
                         app=app, extra=extra, machine_limit=machine_limit)
 
 
-def run_guest_userdata(folder, user_data, *, secret_name, secret_value, retry_once=True):
+def run_guest_userdata(folder, user_data, *, secret_name, secret_value, runner_url, runner_sha256, retry_once=True):
     """Execute the emitted UserData shell script with stubbed host commands and fake IMDS/Secrets Manager."""
     import sys
     import tarfile
@@ -505,7 +505,9 @@ line = sys.stdin.read().strip()
 with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:
     out.write(json.dumps(["sha256sum", line]) + "\\n")
 digest, path = line.split(None, 1)
-assert len(digest) == 64 and pathlib.Path(path).is_file(), line
+if digest != {json.dumps(runner_sha256)} or not pathlib.Path(path).is_file():
+    sys.stderr.write(f"checksum mismatch: {{digest}}\\n")
+    sys.exit(1)
 ''')
     install("jq", f'''#!{sys.executable}
 import json, sys
@@ -574,7 +576,7 @@ elif url == "http://169.254.169.254/latest/meta-data/iam/security-credentials/":
 elif url == "http://169.254.169.254/latest/meta-data/iam/security-credentials/forge-runners-42-machine":
     assert headers.get("x-aws-ec2-metadata-token") == "imds-token-1"
     print(json.dumps({{"AccessKeyId": "ASIAFAKE", "SecretAccessKey": "secretkey", "Token": "sess-tok"}}))
-elif url.startswith("https://github.com/actions/runner/releases/download/"):
+elif url == {json.dumps(runner_url)}:
     shutil.copyfile({json.dumps(str(tarball))}, output)
 elif url == "https://secretsmanager.ap-south-1.amazonaws.com/":
     assert sigv4 == "aws:amz:ap-south-1:secretsmanager", sigv4
