@@ -156,6 +156,8 @@ def needs_companion_proof(top: Path, commit: str) -> bool:
 
 
 FULL_TEST_COMMAND = re.compile(r"`forge\s+test\s+--full`|\bforge\s+test\s+--full(?![\w-])")
+AFTER_MERGE_SPLIT = re.compile(r"(?i)(\.\s+After merge:\s*)")
+AFTER_MERGE_LINE = re.compile(r"(?i)^\s*(?:[-*]\s+)?After merge:")
 STATIC_FULL_RULE = "Run `forge test --full` only on the default branch"
 
 
@@ -170,10 +172,12 @@ def prepare_worker_brief(top: Path, prompt: str, test_step: str, *, is_fix: bool
     rewritten = False
     lines = []
     for line in prompt.splitlines(keepends=True):
-        if (not line.startswith(STATIC_FULL_RULE) and ". After merge: " not in line
-                and FULL_TEST_COMMAND.search(line)):
-            line = FULL_TEST_COMMAND.sub(lambda _: replacement, line)
-            rewritten = True
+        if not line.startswith(STATIC_FULL_RULE) and not AFTER_MERGE_LINE.match(line):
+            parts = AFTER_MERGE_SPLIT.split(line, maxsplit=1)
+            if FULL_TEST_COMMAND.search(parts[0]):
+                parts[0] = FULL_TEST_COMMAND.sub(lambda _: replacement, parts[0])
+                line = "".join(parts)
+                rewritten = True
         lines.append(line)
     updated = "".join(lines)
     if not rewritten:

@@ -36,7 +36,7 @@ The nightly full suite fails until both repair parts merge.
 
 ## Done when
 1. **First repair passes.**
-2. **Combined repair proves the full suite with `forge test --full` on the final branch before close.**
+2. **Combined repair proves the full suite on the final branch before close.**
 
 ## Risks
 Risks: none
@@ -46,13 +46,13 @@ Risks: none
 ### Done-when details
 
 1. Fix the first module.
-2. After part 1 merges, run `forge test --full` on the final part's branch and leave the scheduled main run as an after-merge check.
+2. Run `forge test --full` on the final branch before close. After merge: verify the nightly `forge test --full` result on main.
 
 ## Tasks
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing |
 |---|---|---|---|---|---|---|---|
 | T1 | First repair | Fixes first module | 1 | `first.py` | `tests/test_first.py` | — | no |
-| T2 | Final repair | Combines repairs and proves full suite | 2 | `second.py` | `tests/test_second.py`, `forge test --full` | T1 | no |
+| T2 | Final repair | Combines repairs and proves full suite | 2 | `second.py` | `tests/test_second.py` | T1 | no |
 
 New moving parts: none
 """
@@ -99,10 +99,10 @@ def test_1_final_worker_brief_and_branch_full_run_behavior(env, monkeypatch):
 
     story_and_task = brief.split("## The story:", 1)[1].split("## Test instructions", 1)[0]
     replaced = f"`{full_command}` (branch full-suite command)"
-    assert "forge test --full" not in story_and_task
-    assert f"proves the full suite with {replaced} on the final branch before close." in story_and_task
-    assert f"After part 1 merges, run {replaced} on the final part's branch" in story_and_task
-    assert f"`tests/test_second.py`, {replaced}" in story_and_task
+    pre_close = "\n".join(line.split(". After merge:", 1)[0] for line in story_and_task.splitlines())
+    assert "forge test --full" not in pre_close
+    assert (f"Run {replaced} on the final branch before close. "
+            "After merge: verify the nightly `forge test --full` result on main.") in story_and_task
     assert (f"Inherited `forge test --full` branch requirements in this brief are superseded by "
             f"`{full_command}`") in brief
     assert "leave `forge test --full` for `main` after merge" in brief
