@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T17:55:02.888886+00:00",
+  "base": "84ac3c0735a382276b61a158316db2d1cd04fe03",
+  "branch": "fix/fix-design-none-trailing-period",
+  "done_when": "design.check in src/forge/design.py accepts a harmless trailing full stop after Design: none (<why>). while still refusing missing reasons, empty parentheses, trailing text beyond a full stop, or duplicate Design: lines. Covered by behavior tests.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T17:55:02.875326+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "forge read refuses a Design: none (<why>). line when it ends with a trailing full stop (GitHub #264)"
+}
