@@ -20,6 +20,7 @@ import pytest
 from conftest import GH_STUB, ROOT, _end_left, _install, _left
 from test_close import CLEAN, env  # noqa: F401
 from test_land import COMMITS, URL, _agent, land  # noqa: F401
+from test_lanes_agents import alive
 from test_queue_land_all import GH, _confirm_github_merge, _number, _queue_admissions
 from test_story import approved_constitution
 from test_worker import calls
@@ -788,7 +789,9 @@ def test_10_failed_shared_check_holds_the_batch_until_its_signature_changes(
     started = len(calls(spawns))
     _wake_batch(land, monkeypatch)
     _wait_for(lambda: len(calls(spawns)) > started, detail=lambda: _runner_log(land))
-    _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    # The first runner left a free lock. The next process may still be starting.
+    pid = calls(spawns)[started]["pid"]
+    _wait_for(lambda: not alive(pid) and _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
     assert len(calls(runs)) == 1 and not land.gh_calls("pr", "merge") and not _queue_admissions(land)
 
     if change == "target":
