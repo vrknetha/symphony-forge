@@ -427,7 +427,7 @@ def start(args: argparse.Namespace) -> None:
     if not match or not match["task"]:
         refuse(REFUSALS["bad_task"], item=item)
     key, task = match["key"], match["task"]
-    from forge import design, merge_records, owner_touches, story  # story imports this module's helpers
+    from forge import board, dependency_time, design, merge_records, owner_touches, story
     main = main_ref()
     top, doc_rel, story_branch = repo.root(), f"plans/{key}.md", f"story/{key}"
     published = story.plan_ref(top, key)
@@ -489,9 +489,12 @@ def start(args: argparse.Namespace) -> None:
     waiting = [dep for dep in waits_for(item, spec["after"]) if not _merged(main, dep)]
     scope = spec["scope"]
     stacked, refusal = can_start(item, waiting, scope, started, main, top)
+    blockers = waits_for(item, waiting, scope, started)
+    events = board._event_history(top)[1]
+    changes = dependency_time.before_start(top, item, spec["after"], blockers, (stacked, refusal),
+                                           approval, main, events, record=True)
     if refusal:
         raise refusal
-    blockers = waits_for(item, waiting, scope, started)
     tool = getattr(args, "tool", None)
     if tool:
         check_tool(top, item, tool, ref=stacked or start_base(main, key, spec), allow_native=False)
@@ -539,9 +542,11 @@ def start(args: argparse.Namespace) -> None:
     carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
              ) if source != base else None
     state = owner_touches.begin({"tool": tool} if tool else {})
+    state["steps"] = list(dependency_time.steps([*events.get(item, []), *changes], "pre_start"))
     if stacked:
         state.update(stacked_on=blockers[0], base=git("rev-parse", stacked))
     path = _new_checkout(item, branch, f"{key}-{task}", base, state, f"Start {item}", carry)
+    dependency_time.dependents(top, item, parsed["tasks"], approval, main, started, events)
     on = f" on top of {blockers[0]}" if stacked else ""
     print(f"Started {item}{on} on {branch} in {path}")
     print("Keep this part to about 400 changed lines outside tests and docs; close only warns when it is larger.")
@@ -549,7 +554,7 @@ def start(args: argparse.Namespace) -> None:
 
 
 def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str, list[str]],
-              main: str, top: Path) -> tuple[str | None, repo.Refused | None]:
+              main: str, top: Path, *, for_timing: bool = False) -> tuple[str | None, repo.Refused | None]:
     """The shared waiting-part admission rule, returning its base or refusal."""
     try:
         key = item.split("/", 1)[0]
@@ -558,7 +563,7 @@ def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str
         if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
             raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
                                "Parts of another story must merge first.", "forge next")
-        stacked = stack_base(item, blockers, main, top)
+        stacked = stack_base(item, blockers, main, top) if for_timing or not os.environ.get("FORGE_RUNNER") else None
         if waiting and not stacked:
             refuse(REFUSALS["waiting"], item=item, deps=", ".join(waiting))
         for other, theirs in started.items():
@@ -601,10 +606,10 @@ def forge_merged(main: str, item: str, top: Path | None = None) -> str:
 
 def stack_base(item: str, blockers: list[str], main: str, top: Path | None = None) -> str | None:
     """The single reviewed remote base for a new part; refuse before any start mutation."""
+    from forge import dependency_time
+
     top = top or repo.root()
-    if not blockers or repo.config(top)["stack"] == "off" or os.environ.get("FORGE_RUNNER"):
-        return None
-    if any(base.split("/", 1)[0] != item.split("/", 1)[0] for base in blockers):
+    if not blockers or not all(dependency_time.allows_stack(top, item, base) for base in blockers):
         return None
     if len(blockers) != 1:
         refuse(REFUSALS["two_bases"], item=item, deps=", ".join(blockers))
