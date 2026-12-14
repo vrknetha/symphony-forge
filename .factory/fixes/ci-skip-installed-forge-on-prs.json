@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T16:03:01.053360+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T16:04:11.551499+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "82da596b4492163000517a660c9064c9de54b379",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Limit forge-next.yml installed-forge matrix to nightly and manual runs so ordinary pull requests do not wait 20-45 minutes on Windows and macOS runners"
+  "why": "Limit forge-next.yml installed-forge matrix to nightly and manual runs so ordinary pull requests do not wait 20-45 minutes on Windows and macOS runners",
+  "worker": "antigravity"
 }
