@@ -12,6 +12,39 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_aws_setup.py\tSetting UV_NO_INDEX=1 does not stop uv pip install from downloading published symphony-forge-aws wheels from PyPI, breaking the offline refusal check on main.",
+      "kind": "bug",
+      "path": "tests/test_aws_setup.py",
+      "line": 575,
+      "text": "Setting UV_NO_INDEX=1 does not stop uv pip install from downloading published symphony-forge-aws wheels from PyPI, breaking the offline refusal check on main.",
+      "from": "worker",
+      "item": "FORGE-CI-BUILD-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_companion_starters.py\tSetting UV_NO_INDEX=1 does not stop uv pip install from downloading published symphony-forge-starters wheels from PyPI, breaking the offline refusal check on main.",
+      "kind": "bug",
+      "path": "tests/test_companion_starters.py",
+      "line": 176,
+      "text": "Setting UV_NO_INDEX=1 does not stop uv pip install from downloading published symphony-forge-starters wheels from PyPI, breaking the offline refusal check on main.",
+      "from": "worker",
+      "item": "FORGE-CI-BUILD-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_design_skills.py\tSetting UV_NO_INDEX=1 does not stop uv pip install from downloading published symphony-forge-ui wheels from PyPI, breaking the offline refusal check on main.",
+      "kind": "bug",
+      "path": "tests/test_design_skills.py",
+      "line": 138,
+      "text": "Setting UV_NO_INDEX=1 does not stop uv pip install from downloading published symphony-forge-ui wheels from PyPI, breaking the offline refusal check on main.",
+      "from": "worker",
+      "item": "FORGE-CI-BUILD-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tdocs/ci-setup-timings.md\tFollow-up: Correct the reported timing ranges against the sampled jobs",
       "kind": "edge",
       "path": "docs/ci-setup-timings.md",
