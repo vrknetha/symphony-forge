@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\t.forge/always-tests.txt\tTwo required tests (tests/test_prompt_template_byte_limits.py and tests/test_since_7_nov_review_noise.py) are missing from .test_durations, so short_pytest_selection always returns False and forces 6 CI groups.",
+      "kind": "bug",
+      "path": ".forge/always-tests.txt",
+      "line": 5,
+      "text": "Two required tests (tests/test_prompt_template_byte_limits.py and tests/test_since_7_nov_review_noise.py) are missing from .test_durations, so short_pytest_selection always returns False and forces 6 CI groups.",
+      "from": "worker",
+      "item": "FORGE-CI-BUILD-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tdocs/ci-setup-timings.md\tFollow-up: Correct the reported timing ranges against the sampled jobs",
+      "kind": "edge",
+      "path": "docs/ci-setup-timings.md",
+      "line": 93,
+      "text": "Follow-up: Correct the reported timing ranges against the sampled jobs",
+      "from": "review",
+      "item": "FORGE-CI-BUILD-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tdocs/ci-setup-timings.md\tFollow-up: Distinguish estimated artifact transfer costs from measured timings",
+      "kind": "edge",
+      "path": "docs/ci-setup-timings.md",
+      "line": 99,
+      "text": "Follow-up: Distinguish estimated artifact transfer costs from measured timings",
+      "from": "review",
+      "item": "FORGE-CI-BUILD-1/CI",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
