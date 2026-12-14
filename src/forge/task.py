@@ -114,38 +114,50 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple
         raise repo.Refused("The local and published story plans diverged; reconcile them first.", retry)
     path = folder / rel
     text = path.read_text(encoding="utf-8")
-    row = rows(sections(text))[name]
+    existing = rows(sections(text))
+    row = existing[name]
     clean_reason = " ".join(reason.split())
     note = f"Owner's {choice} choice for {name}: {clean_reason}"
     followup = ""
-    # A failed push or task merge can be retried without creating another follow-up.
+    open_findings: list[dict[str, Any]] = []
+    delivers_cell = ""
+    if choice == "split":
+        review = (repo.read_state(item, top) or {}).get("review") or {}
+        open_findings = score.open_findings(review)
+        split_findings = [finding for finding in open_findings
+                          if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
+        delivers = clean_reason
+        if split_findings:
+            details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in split_findings)
+            delivers = f"{clean_reason} — Split findings: {details}"
+        delivers_cell = " ".join(delivers.split()).replace("|", "/")
+        # A failed push or task merge can be retried without creating another follow-up.
+        followup = next(
+            (row_id for row_id, entry in existing.items()
+             if (row_id == f"{name}-FOLLOWUP" or row_id.startswith(f"{name}-FOLLOWUP-"))
+             and entry.get("What it delivers", "") == delivers_cell),
+            "",
+        )
+    changed = False
+    moved_notes = ""
+    notes = folder / f"plans/{key}.read.md"
+    if choice == "split" and not followup:
+        followup, number = f"{name}-FOLLOWUP", 2
+        while followup in existing:
+            followup, number = f"{name}-FOLLOWUP-{number}", number + 1
+        following = {**row, "ID": followup, "Name": f"Follow-up for {row['Name']}",
+                     "What it delivers": delivers_cell, "After": name}
+        lines = text.splitlines(keepends=True)
+        index = next(i for i, line in enumerate(lines)
+                     if line.lstrip().startswith("|") and
+                     line.strip().strip("|").split("|")[0].strip("` ") == name)
+        lines.insert(index + 1, "| " + " | ".join(following.values()) + " |\n")
+        text = "".join(lines)
+        numbers = read_notes.split_numbers(top, item, open_findings)
+        if numbers and notes.is_file():
+            moved_notes = read_notes.split(notes.read_text(encoding="utf-8"), numbers, followup)
+        changed = True
     if note not in text:
-        moved_notes = ""
-        notes = folder / f"plans/{key}.read.md"
-        if choice == "split":
-            existing = rows(sections(text))
-            followup, number = f"{name}-FOLLOWUP", 2
-            while followup in existing:
-                followup, number = f"{name}-FOLLOWUP-{number}", number + 1
-            review = (repo.read_state(item, top) or {}).get("review") or {}
-            open_findings = score.open_findings(review)
-            split_findings = [finding for finding in open_findings
-                              if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
-            delivers = clean_reason
-            if split_findings:
-                details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in split_findings)
-                delivers = f"{clean_reason} — Split findings: {details}"
-            following = {**row, "ID": followup, "Name": f"Follow-up for {row['Name']}",
-                         "What it delivers": " ".join(delivers.split()).replace("|", "/"), "After": name}
-            lines = text.splitlines(keepends=True)
-            index = next(i for i, line in enumerate(lines)
-                         if line.lstrip().startswith("|") and
-                         line.strip().strip("|").split("|")[0].strip("` ") == name)
-            lines.insert(index + 1, "| " + " | ".join(following.values()) + " |\n")
-            text = "".join(lines)
-            numbers = read_notes.split_numbers(top, item, open_findings)
-            if numbers and notes.is_file():
-                moved_notes = read_notes.split(notes.read_text(encoding="utf-8"), numbers, followup)
         more = story.details(text)
         for covered in (int(n) for n in re.findall(r"\d+", row["Covers"])):
             more[covered] = (more.get(covered, "") + "\n   " + note).strip()
@@ -157,6 +169,8 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple
             if not story.BUILDERS.search(text):
                 text = text.rstrip() + "\n\n## For the builders\n"
             text = text.rstrip() + "\n\n### Done-when details\n\n" + body
+        changed = True
+    if changed:
         story.parse(text, folder, key=key)
         path.write_text(text, encoding="utf-8", newline="\n")
         paths = [rel]
@@ -164,15 +178,6 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple
             notes.write_text(moved_notes, encoding="utf-8", newline="\n")
             paths.append(notes.relative_to(folder).as_posix())
         repo.commit_state(f"Record the owner's {choice} choice in the plan", *paths, top=folder)
-    elif choice == "split":
-        existing = rows(sections(text))
-        clean_cell = clean_reason.replace("|", "/")
-        followup = next(
-            (row_id for row_id, entry in existing.items()
-             if (row_id == f"{name}-FOLLOWUP" or row_id.startswith(f"{name}-FOLLOWUP-"))
-             and clean_cell in entry.get("What it delivers", "")),
-            "",
-        )
     git("push", "-q", "-u", "origin", branch, cwd=folder)
     merged = run("git", "merge", "-q", "--no-edit", branch, cwd=top)
     if merged.returncode:
