@@ -13,7 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from forge import live_note, machine, repo, routing, sync
+from forge import live_note, machine, read_notes, repo, routing, sync
 from forge.adapters import codex as transport
 from forge.adapters.codex import (
     GOOD as GOOD, OVERRIDES, PROBE as PROBE, QUIET as QUIET, REFUSALS, SDK_PIN as SDK_PIN,
@@ -483,13 +483,23 @@ def fast_needed(top: Path, item: str, kind: str, cfg: dict[str, Any]) -> bool:
     return False
 
 
+def read_name(target: str) -> str:
+    name = f"Read · {target}"
+    if len(name) <= 60:
+        return name
+    prefix = name[:59]
+    return (prefix.rstrip(" -") if name[59] in " -" else
+            prefix.rsplit("-", 1)[0] if "-" in prefix else
+            prefix.rsplit(" ", 1)[0]) + "…"
+
+
 def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: str,
         thread: str | None = None, fresh: str = "first turn", approval: str | None = None,
         read: bool = False, note: str | None = None, echo: bool = True,
         archive_thread: bool = False, model: str | None = None,
         effort: str | None = None, fresh_prompt: str | None = None,
         design: bool = False, attach_request: dict[str, Any] | None = None,
-        round_number: int | None = None,
+        round_number: int | None = None, read_result: dict[str, Any] | None = None,
         on_thread: Callable[[str], None] | None = None,
         coordinator_notes: Callable[[], list[str]] | None = None,
         same_thread: bool = False, ephemeral: bool = False) -> dict[str, Any]:
@@ -537,7 +547,7 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
     log = repo.work_log(checkout, item)
     command = {"Grill": "read", "Ask": "ask"}.get(kind, "work")
     activity = (contextlib.nullcontext({}) if read or archive_thread or attach_request is not None
-                else repo.record_run(checkout, item, command, family="codex",
+                else read_notes.record_run(checkout, item, command, read_result, family="codex",
                                      model=request["config"].get("model"),
                                      effort=request["config"].get("model_reasoning_effort"),
                                      **({"round": round_number} if round_number is not None else {})))

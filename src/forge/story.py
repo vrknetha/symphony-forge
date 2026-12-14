@@ -366,8 +366,10 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     if remote:
         with codex.hold(top, target, "Grill"):
             clock = time.monotonic()
-            said = box_rounds.prepared_round(top, target, remote, chosen, fresh_prompt, paths, retry,
-                                             read_inputs=(round_number, text, old))
+            with read_notes.record_run(top, target, "read", result, family=reader, **chosen) as activity:
+                said = box_rounds.prepared_round(top, target, remote, chosen, fresh_prompt, paths, retry,
+                                                 read_inputs=(round_number, text, old))
+                activity["outcome"] = "completed"
             if (is_story and _find_spec(top, target) != spec
                     or records.constitution(top) != (constitution or "")
                     or repo.git("rev-parse", landed_ref(top), cwd=top) != remote["base"]):
@@ -382,11 +384,11 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
                 top, "read", target, read_round=round_number, **repo.models(config, "grill", reader)):
             clock = time.monotonic()
             if reader == "antigravity":
-                done = antigravity.read(top, target, models, prompt, fresh_prompt)
+                done = antigravity.read(top, target, models, prompt, fresh_prompt, read_result=result)
                 result["model"] = models["model"]
             else:
                 done = _sdk_read(top, target, models, prompt, fresh_prompt, session and session["id"],
-                                 why, round_number, remember_reader)
+                                 why, round_number, remember_reader, read_result=result)
             read_seconds = time.monotonic() - clock
         said, failed = done.stdout.strip(), done.returncode
         problem = (done.stderr.strip().splitlines() or [f"it wrote nothing (exit code {done.returncode})"])[-1]
@@ -397,15 +399,9 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         # One read per item, nothing left running, and one of the machine's agent slots.
         with codex.hold(top, target, "Grill"), machine.agent_slot(top, "read", target,
                 read_round=round_number, **repo.models(config, "grill", reader)):
-            name = f"Read · {target}"
-            if len(name) > 60:
-                prefix = name[:59]
-                name = (prefix.rstrip(" -") if name[59] in " -" else
-                        prefix.rsplit("-", 1)[0] if "-" in prefix else
-                        prefix.rsplit(" ", 1)[0]) + "…"
             clock = time.monotonic()
-            ran = codex.run(top, target, "Grill", name, prompt, "read-only", thread,
-                            fresh=why or "first turn", fresh_prompt=fresh_prompt, round_number=round_number,
+            ran = codex.run(top, target, "Grill", codex.read_name(target), prompt, "read-only", thread,
+                            fresh=why or "first turn", fresh_prompt=fresh_prompt, read_result=result,
                             on_thread=remember_reader)
             read_seconds = time.monotonic() - clock
         said, failed = (ran["text"] or "").strip(), ran["status"] != "completed"
@@ -498,7 +494,7 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
     record = {"reader": f"{reader} ({model})" + (
                   f", a subagent of this {NAMES[reader]} session because {result['reason']}"
                   if result["native"] else ""),
-              # A session subagent's read has no measured time, so it records none.
+              "run_started_at": result.get("run_started_at", ""), "run_ended_at": result.get("run_ended_at", ""),
               "read_at": repo.now(), "seconds": str(result.get("seconds", "")), "read_hash": read_hash,
               "round": str(round_number), "passed": "yes" if clean else "no", "read_bar": "narrow",
               "doc_seen": read_hash, "spec_seen": _store(top, spec_text.encode("utf-8")),
@@ -1030,6 +1026,7 @@ def _find_spec(top: Path, key: str) -> tuple[str, str, str] | None:
 def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prompt: str,
               resume: str | None, why: str, round_number: int,
               on_thread: Callable[[str], None], *,
+              read_result: dict[str, Any] | None = None,
               on_answer: Callable[[str], None] | None = None, kind: str = "read") -> subprocess.CompletedProcess[str]:
     """Continue session `resume`; else, or when Claude no longer has it, start one with a known id."""
     command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
@@ -1039,7 +1036,8 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
         selection = {"model": None, "effort": None} | {flag[2:]: value for flag, value in zip(models[::2], models[1::2])}
         request = {"prompt": text, "cwd": str(top), **selection,
                    "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
-        with repo.record_run(top, target, kind, family="claude", round=round_number, **selection) as ran:
+        with read_notes.record_run(top, target, kind, read_result, family="claude",
+                                   round=round_number, **selection) as ran:
             with log.open("a", encoding="utf-8", buffering=1) as output, \
                     tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(
                                   command,

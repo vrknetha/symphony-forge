@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import tomllib
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from conftest import _install
@@ -98,10 +99,33 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
         # workers are Claude's: a record exists only where Codex ran.
         record = repo.path / ".git" / "forge" / "threads" / "read" / "SHOP.json"
         crashed, saved, server = _held(repo, stub, record, "stall", "read", "SHOP", cwd=shop)
-        _crash(crashed, saved)
+
+        def board_time():
+            shown = repo.forge("board", "--json", cwd=shop)
+            assert shown.returncode == 0, shown.stdout + shown.stderr
+            items = json.loads(shown.stdout)["items"]
+            rows = [*items, *(child for item in items for child in item.get("children", []))]
+            return next(row["item_time"] for row in rows if row["id"] == "SHOP")
+
+        later = datetime.fromisoformat(NOW) + timedelta(minutes=5)
+        try:
+            monkeypatch.setenv("FORGE_NOW", later.isoformat())
+            while_reading = board_time()
+            assert while_reading["seconds"]["cold_read"] == 300
+        finally:
+            if crashed.poll() is None:
+                _crash(crashed, saved)
+            monkeypatch.setenv("FORGE_NOW", NOW)
+            doctor = repo.forge("doctor", cwd=shop)
         assert ("- Stopped the Codex processes that a crashed forge read SHOP left.\n"
-                in repo.forge("doctor", cwd=shop).stdout)
+                in doctor.stdout)
         assert _down(server) and _down(saved["driver"]["pid"]) and unaccepted()
+        monkeypatch.setenv("FORGE_NOW", (later + timedelta(minutes=5)).isoformat())
+        stopped_read = board_time()
+        monkeypatch.setenv("FORGE_NOW", (later + timedelta(minutes=10)).isoformat())
+        reread = board_time()
+        assert stopped_read["seconds"]["cold_read"] == reread["seconds"]["cold_read"] == 0
+        monkeypatch.setenv("FORGE_NOW", NOW)
         claude.unlink(missing_ok=True)  # doctor's sign-in check calls Claude; the read itself must not
 
     # The read: a "Grill" conversation in the story's checkout, read-only with approvals "never"
@@ -127,8 +151,22 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
     data = doc.read_bytes()
     blob = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
     assert data.decode("utf-8") in turns[-1]["input"][0]["text"]
-    for fact in (f"read_hash: {blob}", "reader: codex (gpt-6.1-terra)", f"read_at: {NOW}"):
-        assert fact in written, written
+    assert "reader: codex (gpt-6.1-terra)" in written
+
+    def check_read(item, plan_hash, result):
+        events = _lines(repo.path / ".git" / "forge" / "events.jsonl")
+        end = next(e for e in reversed(events) if e.get("item") == item and e["event"] == "run end"
+                   and e.get("kind") == "read" and e.get("outcome") == "completed")
+        start = next(e for e in events if e.get("id") == end["run_id"])
+        assert start["item"] == item and start["event"] == "run start" and start["kind"] == "read"
+        assert start["round"] == end["round"] == 1
+        assert start["plan_hash"] == plan_hash
+        assert start["at"] == end["at"] == NOW
+        for fact in (f"read_hash: {plan_hash}", f"read_at: {NOW}",
+                     f"run_started_at: {NOW}", f"run_ended_at: {NOW}"):
+            assert fact in result, result
+
+    check_read("SHOP", blob, written)
     assert json.loads(state.read_text("utf-8"))["status"] == "read"
     turn_log = repo.path / ".git" / "forge" / "threads" / "read" / "SHOP.log"
     assert [(line["kind"], line.get("status")) for line in _lines(turn_log)][-2:] == [
@@ -154,7 +192,8 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
     # Under Codex the reader is Claude, read-only, on the grill kind's model and effort.
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-coordinator")
     wish = new_story(repo, "WISH")
-    (wish / "plans" / "WISH.md").write_text(DOC, encoding="utf-8")
+    (wish / "plans" / "WISH.md").write_text(DOC.replace("a basket", "a wish list"), encoding="utf-8")
+    wish_hash = repo.git("hash-object", "--", "plans/WISH.md", cwd=wish)
     (repo.bin / "claude-says.md").write_text(f"1. see {wish.resolve()}/docs/b.md\n", encoding="utf-8")
     assert repo.forge("read", "WISH").returncode == 0
     [call] = claude_calls(claude)
@@ -166,6 +205,7 @@ def test_10_the_cold_read_runs_on_the_other_family(repo, gh, monkeypatch, sdk_da
     assert Path(call["cwd"]).resolve() == wish.resolve()
     wished = (wish / "plans" / "WISH.read.md").read_text("utf-8")
     assert "reader: claude (opus)" in wished and "see /docs/b.md" in wished
+    check_read("WISH", wish_hash, wished)
     (repo.bin / "claude-says.md").unlink()
     monkeypatch.delenv("STUB_CODEX_TEXT")
     assert len(_stub(stub)) == before
