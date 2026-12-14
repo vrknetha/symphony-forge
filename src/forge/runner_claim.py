@@ -160,7 +160,11 @@ def is_expired(data: dict[str, Any] | None, now: datetime | None = None) -> bool
 
 
 def acquire(top: Path, branch: str, expected_head: str, *, ttl: float = CLAIM_TTL) -> Claim | None:
-    """Acquire a new claim or replace an expired one against its last observed value."""
+    """Acquire a new claim or replace an expired one against its last observed value.
+
+    Returns None on legitimate contention or a moved branch tip; raises
+    CalledProcessError on operational push failures (credentials, permissions, transport).
+    """
     now = _utc_now()
     old_oid, existing = read_remote(top, branch)
     if old_oid and not is_expired(existing, now):
@@ -169,11 +173,14 @@ def acquire(top: Path, branch: str, expected_head: str, *, ttl: float = CLAIM_TT
     expires_at = now + timedelta(seconds=ttl)
     new_oid = _write_blob(top, expected_head, token, expires_at)
     ref = claim_ref(branch)
-    pushed = repo.run("git", "push", "-q", "--atomic",
-                      f"--force-with-lease={ref}:{old_oid}",
-                      "origin", f"{new_oid}:{ref}", cwd=top)
+    cmd = ["git", "push", "-q", "--atomic",
+           f"--force-with-lease={ref}:{old_oid}",
+           "origin", f"{new_oid}:{ref}"]
+    pushed = repo.run(*cmd, cwd=top)
     if pushed.returncode:
-        return None
+        if _REJECTED.search(pushed.stderr or ""):
+            return None
+        raise subprocess.CalledProcessError(pushed.returncode, cmd, pushed.stdout, pushed.stderr)
     claim = Claim(branch=branch, head=expected_head, token=token,
                   blob_oid=new_oid, expires_at=expires_at)
     if _remote_head(top, branch) != expected_head:
@@ -235,15 +242,26 @@ def activate(top: Path, claim: Claim) -> Iterator[Claim]:
         release(top, claim)
 
 
-def require_valid(branch: str) -> None:
-    """Abort if an active claim for `branch` has expired or been lost."""
+def require_valid(branch: str, top: Path | None = None) -> None:
+    """Abort if an active claim expired, was lost, or no longer owns the remote ref."""
     claim = _active.get(branch)
     if claim is None:
         return
     with claim.lock:
         if claim.lost or claim.aborted or _utc_now() >= claim.expires_at:
             claim.lost = True
-            raise ClaimLost("The recovery claim expired or was lost.")
+            raise ClaimLost(
+                "The recovery claim expired or was lost before the update finished. "
+                "Local changes were kept in this checkout. Run forge next to check the current state.")
+        if top is not None:
+            listed = repo.run("git", "ls-remote", "origin", claim.ref, cwd=top)
+            listed.check_returncode()
+            remote_oid = listed.stdout.split()[0] if listed.stdout.strip() else ""
+            if remote_oid != claim.blob_oid or _remote_head(top, branch) != claim.head:
+                claim.lost = True
+                raise ClaimLost(
+                    "The recovery claim was lost or replaced before merge. "
+                    "Local changes were kept in this checkout. Check the remote branch and run forge next.")
 
 
 def verify_checkout(tree: Path, claim: Claim) -> None:
@@ -251,13 +269,19 @@ def verify_checkout(tree: Path, claim: Claim) -> None:
     require_valid(claim.branch)
     if repo.current_branch(tree) != claim.branch:
         claim.aborted = True
-        raise ClaimLost("The checkout is not on the claimed branch.")
+        raise ClaimLost(
+            "The checkout is not on the claimed branch. "
+            "Local changes were kept in this checkout. Run forge next to check the branch.")
     if repo.git("rev-parse", "HEAD", cwd=tree) != claim.head:
         claim.aborted = True
-        raise ClaimLost("The branch tip moved before claimed recovery started.")
+        raise ClaimLost(
+            "The branch tip moved before claimed recovery started. "
+            "Local changes were kept in this checkout. Check the remote branch and run forge next.")
     if repo.git("status", "--porcelain", cwd=tree):
         claim.aborted = True
-        raise ClaimLost("Local uncommitted changes prevent claimed recovery.")
+        raise ClaimLost(
+            "Local uncommitted changes prevent claimed recovery. "
+            "Local changes were kept in this checkout. Commit or set them aside, then run forge next.")
 
 
 def verify_remote_head(top: Path, claim: Claim) -> None:
@@ -265,10 +289,14 @@ def verify_remote_head(top: Path, claim: Claim) -> None:
     with claim.lock:
         if claim.lost or claim.aborted or _utc_now() >= claim.expires_at:
             claim.lost = True
-            raise ClaimLost("The recovery claim expired or was lost.")
+            raise ClaimLost(
+                "The recovery claim expired or was lost before the update finished. "
+                "Local changes were kept in this checkout. Run forge next to check the current state.")
         if _remote_head(top, claim.branch) != claim.head:
             claim.aborted = True
-            raise ClaimLost("The remote branch moved during claimed recovery.")
+            raise ClaimLost(
+                "The remote branch moved during claimed recovery. "
+                "Local changes were kept in this checkout. Check the remote branch and run forge next.")
 
 
 def push_branch(top: Path, claim: Claim, tags: list[str], *,
@@ -279,10 +307,14 @@ def push_branch(top: Path, claim: Claim, tags: list[str], *,
             now = _utc_now()
             if claim.lost or claim.aborted or now >= claim.expires_at:
                 claim.lost = True
-                raise ClaimLost("The recovery claim expired or was lost.")
+                raise ClaimLost(
+                    "The recovery claim expired or was lost before the update finished. "
+                    "Local changes were kept in this checkout. Run forge next to check the current state.")
             if replay_lease and replay_lease != claim.head:
                 claim.aborted = True
-                raise ClaimLost("The remote branch moved before replay could be published.")
+                raise ClaimLost(
+                    "The remote branch moved before replay could be published. "
+                    "Local changes were kept in this checkout. Check the remote branch and run forge next.")
             new_head = repo.git("rev-parse", claim.branch, cwd=top)
             new_expires = now + timedelta(seconds=CLAIM_TTL)
             new_oid = _write_blob(top, new_head, claim.token, new_expires)
@@ -300,32 +332,48 @@ def push_branch(top: Path, claim: Claim, tags: list[str], *,
                 return True
             if _REJECTED.search(done.stderr or ""):
                 claim.aborted = True
-                raise ClaimLost("The guarded recovery push was rejected because the branch or claim changed.")
+                raise ClaimLost(
+                    "The guarded recovery push was rejected because the branch or claim changed. "
+                    "Local changes were kept in this checkout. Check the remote branch and run forge next.")
             if delay is None:
                 raise subprocess.CalledProcessError(done.returncode, cmd, done.stdout, done.stderr)
         time.sleep(delay)
     raise AssertionError("unreachable claimed push retry")
 
 
-def remote_candidates(top: Path, local_names: set[str]) -> list[tuple[str, str]]:
-    """Remote-only started tasks and fixes that may carry a published routine stop."""
-    from forge import work_queue
+def routine_candidates(top: Path, eligible_by_branch: dict[str, str],
+                       shared_stops: dict[str, Any] | None = None) -> dict[str, str]:
+    """Select items with a published routine stop from one open-PR inventory read.
 
-    items, _ = work_queue.unfinished(top)
-    return [
-        (entry.item, entry.branch)
-        for entry in items.values()
-        if entry.kind in ("task", "fix")
-        and entry.unstarted_row is None
-        and entry.tree is None
-        and not entry.local_ref
-        and (entry.remote_ref or entry.pr is not None)
-        and entry.item not in local_names
-    ]
+    Returns {item: branch} for actual routine recovery candidates only, covering both
+    local and remote-only branches without per-branch pull request lookups.
+    """
+    from forge import board_facts, work_queue
+
+    if not eligible_by_branch:
+        return {}
+    opened = board_facts._listing(top, "open", fields=board_facts.QUEUE_OPEN)
+    if opened is not None:
+        board_facts.save_open_snapshot(top, opened)
+    else:
+        opened = board_facts.cached_open_prs(top)
+    found: dict[str, str] = {}
+    for pr in opened:
+        branch = pr.get("headRefName")
+        if branch not in eligible_by_branch:
+            continue
+        shared = work_queue.published_stop(pr)
+        if shared and shared.get("kind") == "routine" and not shared.get("question"):
+            found[eligible_by_branch[branch]] = branch
+    for item, record in (shared_stops or {}).items():
+        branch = record.get("branch") if isinstance(record, dict) else ""
+        if branch in eligible_by_branch and record.get("kind") == "routine" and not record.get("question"):
+            found.setdefault(eligible_by_branch[branch], branch)
+    return found
 
 
 def inspect_candidate(top: Path, item: str, branch: str) -> Candidate | None:
-    """Verify a shared routine stop on an open Forge pull request against current Git state."""
+    """Refresh one candidate pull request and verify its routine recovery condition from Git."""
     from forge import close, nextstep, time_records, work_queue
 
     pr = close._pull_request(top, branch)
@@ -370,3 +418,50 @@ def inspect_candidate(top: Path, item: str, branch: str) -> Candidate | None:
         if ready.get("commit") == remote_head and close.merger(top, state) != "agent":
             return None
     return Candidate(item=item, branch=branch, head=remote_head, pr=pr, shared=shared)
+
+
+def is_recipient(top: Path, recipient_login: str | None, *, originating: bool) -> bool:
+    """Case-insensitive recipient match; unknown recipients stay on the originating checkout."""
+    if recipient_login:
+        return (task.github_login(top, warn=False) or "").casefold() == recipient_login.lstrip("@").casefold()
+    return originating
+
+
+def publish_owner_stop(top: Path, item: str, branch: str, message: str,
+                       recipient_login: str | None, *, originating: bool) -> bool:
+    """Publish a newly raised owner decision to the pull request for its recorded owner."""
+    from forge import close, codex, runner_questions, runner_recovery, stops
+
+    pr = close._pull_request(top, branch)
+    if not pr or pr.get("state") != "OPEN":
+        return False
+    tree = stops._worktree(top, item)
+    head = pr.get("headRefOid") or (repo.git("rev-parse", "HEAD", cwd=tree) if tree != top else "")
+    if not head:
+        return False
+    body, _, step = message.partition("\nNext: ")
+    record: dict[str, Any] = {
+        "branch": branch,
+        "head": head,
+        "kind": "owner",
+        "reason": body.strip() or f"{item} needs the owner.",
+        "next_step": step.strip() or "forge next",
+        "recipient_login": recipient_login,
+        "retry_at": None,
+    }
+    if tree != top:
+        sig = stops._sig(top, item, tree)
+        if source := runner_questions.source(top, item, tree, message, sig):
+            record["question"] = {
+                "id": source[0],
+                "text": source[1],
+                "first_accepted_at": None,
+            }
+    shared = runner_recovery.share(top, item, record)
+    if (not originating and tree != top and tree.is_dir()
+            and not codex.record(top, item).get("question")
+            and repo.run("git", "rev-parse", "HEAD", cwd=tree).stdout.strip() == head
+            and not repo.git("status", "--porcelain", cwd=tree)):
+        if repo.run("git", "worktree", "remove", str(tree), cwd=top).returncode == 0:
+            repo.run("git", "branch", "-D", branch, cwd=top)
+    return shared

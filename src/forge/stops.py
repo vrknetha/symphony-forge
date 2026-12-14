@@ -162,6 +162,7 @@ def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = 
         if item in data["told"]:
             data["told"].pop(item, None)
             data.get("stop_messages", {}).pop(item, None)
+            data.get("stop_recipients", {}).pop(item, None)
             changed = True
         if item not in data["stopped"] and data.get("reported", {}).pop(item, None):
             changed = True
@@ -206,7 +207,7 @@ def recovery(top: Path, item: str) -> dict[str, Any]:
 
 
 def _record(top: Path, item: str, branch: str, tree: Path, kind: str, now: float | None,
-            *, reason: str = "", next_step: str = "") -> dict[str, Any]:
+            *, reason: str = "", next_step: str = "", recipient_login: str | None = None) -> dict[str, Any]:
     from forge import board_facts, time_records
 
     key, _, part = item.partition("/")
@@ -222,7 +223,7 @@ def _record(top: Path, item: str, branch: str, tree: Path, kind: str, now: float
     }[kind]
     return {"branch": branch, "head": repo.git("rev-parse", "HEAD", cwd=tree), "kind": kind,
             "reason": reason or default_reason, "next_step": next_step or step, "retry_at": now,
-            "recipient_login": assigned or board_facts.person({"events": events}, field="started_by")["login"]}
+            "recipient_login": recipient_login or assigned or board_facts.person({"events": events}, field="started_by")["login"]}
 
 
 def retry(top: Path, item: str, branch: str, tree: Path, due: float, count: int) -> None:
@@ -286,7 +287,8 @@ def maintain(top: Path, now: float, *, wake: bool) -> float | None:
                 record = current.copy()
             else:
                 record = _record(top, item, branch, tree, kind, now if kind == "routine" else None,
-                                 reason=custom_reason, next_step=custom_step)
+                                 reason=custom_reason, next_step=custom_step,
+                                 recipient_login=data.get("stop_recipients", {}).get(item))
             if source:
                 runner_questions.attach(record, current or {}, *source, now)
             elif record.get("question"):
@@ -834,7 +836,7 @@ def _answer(top: Path, item: str) -> bool:
 
 
 def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool = False,
-          message: str = "", next_step: str = "") -> None:
+          message: str = "", next_step: str = "", recipient_login: str | None = None) -> None:
     """Record that an item stopped and needs the owner, sending one desktop notice per state."""
     tree = _worktree(top, item)
     sig = _sig(top, item, tree)
@@ -852,6 +854,8 @@ def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool 
             runner_log.append(path.parent, f"[stop {item} {sig}] {json.dumps(chat)}\n")
         data["told"][item] = sig
         data.setdefault("stop_messages", {})[item] = [sig, chat]
+        if recipient_login is not None:
+            data.setdefault("stop_recipients", {})[item] = recipient_login
         if exhausted and (saved := data.get("runner_stops", {}).get(item)):
             saved.update(kind="owner", reason="Forge could not connect after retrying.",
                          next_step=f"Check the connection, then run forge land {item}.", retry_at=None)
@@ -861,7 +865,8 @@ def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool 
     from forge import runner_questions
 
     if not runner_questions.source(top, item, tree, chat, sig):
-        notify_stop(top, item, tree, body, chat)
+        if not recipient_login or (task.github_login(top, warn=False) or "").casefold() == recipient_login.lstrip("@").casefold():
+            notify_stop(top, item, tree, body, chat)
 
 
 def notify_stop(top: Path, item: str, tree: Path, body: str, chat: str, *, first: bool = True) -> bool | None:

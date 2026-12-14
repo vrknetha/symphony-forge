@@ -106,6 +106,13 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                  and reason and (state.get("stop") or {}).get("choice") == choice
                  and state["stop"].get("reason") == reason.strip())
     if choice or reason is not None and not skip:
+        if choice and not state.get("stop") and (branch := state.get("branch")):
+            if (not repo.git("status", "--porcelain", cwd=top)
+                    and repo.run("git", "fetch", "-q", "origin",
+                                 f"+refs/heads/{branch}:refs/remotes/origin/{branch}", cwd=top).returncode == 0
+                    and repo.run("git", "merge-base", "--is-ancestor", "HEAD", f"origin/{branch}", cwd=top).returncode == 0
+                    and repo.run("git", "merge", "--ff-only", "-q", f"origin/{branch}", cwd=top).returncode == 0):
+                state = repo.read_state(item, top) or state
         stuck = "question" in (state.get("stop") or {})
         if (not choice or not reason or not reason.strip() or
                 not state.get("stop") or (state["stop"].get("choice") and not continued

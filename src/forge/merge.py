@@ -395,7 +395,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     if not queued_pr:
                         from forge import runner_claim
                         runner_batch.require_current(top, item, head, default)
-                        runner_claim.require_valid(branch)
+                        runner_claim.require_valid(branch, top)
                         done = repo.run("gh", "pr", "merge", str(pr["number"]), "--squash",
                                         "--subject", pr["title"], "--body-file", "-", "--match-head-commit", head,
                                         cwd=top, input=body, timeout=60)
@@ -406,7 +406,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             close._gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_path))
             from forge import runner_claim
             runner_batch.require_current(top, item, head, default)
-            runner_claim.require_valid(branch)
+            runner_claim.require_valid(branch, top)
             done = repo.run("gh", "api", "graphql", "-f", f"id={queued_pr['id']}", "-f", f"head={head}",
                             "-f", "query=mutation($id:ID!, $head:GitObjectID!) { "
                                   "enqueuePullRequest(input:{pullRequestId:$id, expectedHeadOid:$head}) "
