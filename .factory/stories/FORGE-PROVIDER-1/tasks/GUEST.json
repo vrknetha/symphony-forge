@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-14T22:27:16.378429+00:00",
+  "branch": "task/FORGE-PROVIDER-1-GUEST",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T12:24:56.949330+00:00",
+      "dependency": "FORGE-PROVIDER-1/ADMIT",
+      "ended_at": "2026-12-14T21:57:52.397494+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "eff7ac4c-d8fa-4a1c-88ee-ee33e00236d7"
+    },
+    {
+      "at": "2026-12-14T12:13:24.210556+00:00",
+      "dependency": "FORGE-PROVIDER-1/LAUNCH",
+      "ended_at": "2026-12-14T21:38:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "dbd6c6c9-93a5-43e0-ab8e-21a508e2f74a"
+    },
+    {
+      "at": "2026-12-14T22:27:16.365433+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
