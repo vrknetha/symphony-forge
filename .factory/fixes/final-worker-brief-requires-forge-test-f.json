@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T02:50:36.558270+00:00",
+  "base": "0252aecbfc1708bd5b6128549b7d88f4a98fce48",
+  "branch": "fix/final-worker-brief-requires-forge-test-f",
+  "done_when": "Worker briefs no longer ask builders to run forge test --full on a branch where the command refuses it, or forge test --full supports the documented branch proof cleanly, with a regression test covering a multi-part story final worker brief and command behavior.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T02:50:36.543551+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Final worker brief requires forge test --full on the worker branch, which fullrun refuses because HEAD differs from main (GitHub #538)"
+}
