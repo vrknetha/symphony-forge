@@ -45,6 +45,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/docskip.py\tDirectory glob consumers can lose model review for their Markdown inputs",
+      "kind": "edge",
+      "path": "src/forge/docskip.py",
+      "line": 219,
+      "text": "Directory glob consumers can lose model review for their Markdown inputs",
+      "from": "review",
+      "item": "FORGE-AGENTEFF-1/DOCS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/release_notes.py\tFollow-up: Removing non-bullet release-note content qualifies as a bullet edit",
       "kind": "edge",
       "path": "src/forge/release_notes.py",
