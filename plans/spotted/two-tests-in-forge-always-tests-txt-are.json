@@ -122,6 +122,17 @@
       "closed_by": "two-tests-in-forge-always-tests-txt-are"
     },
     {
+      "key": "edge\ttests/test_pytest_picker_replays_release_changes.py\tThe release v1.2.6 picker replay already selects 70 files on main, leaving zero headroom below its 71-file ceiling for future tests that read a release file.",
+      "kind": "edge",
+      "path": "tests/test_pytest_picker_replays_release_changes.py",
+      "line": 45,
+      "text": "The release v1.2.6 picker replay already selects 70 files on main, leaving zero headroom below its 71-file ceiling for future tests that read a release file.",
+      "from": "worker",
+      "item": "two-tests-in-forge-always-tests-txt-are",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "simplify\t.forge/always-tests.txt\tSimpler: infer the approach from the patch \u2192 record the choices",
       "kind": "simplify",
       "path": ".forge/always-tests.txt",
