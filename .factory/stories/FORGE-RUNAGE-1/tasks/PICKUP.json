@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-14T02:14:56.136805+00:00",
   "branch": "task/FORGE-RUNAGE-1-PICKUP",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T02:14:56.121665+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T02:15:50.298340+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "88d6df307e666985394edb6295b93e33076bbeed",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
