@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-ROUNDTEST-1",
-      "title": "Catch related test failures before builders hand back work",
+      "key": "FORGE-CI-BUILD-1",
+      "title": "Build Forge once per CI run",
       "order": 137
     },
     {
@@ -982,6 +982,11 @@
     {
       "key": "FORGE-MODULES-1",
       "title": "Make Forge\u2019s shared code easier to maintain",
+      "order": 137
+    },
+    {
+      "key": "FORGE-ROUNDTEST-1",
+      "title": "Catch related test failures before builders hand back work",
       "order": 137
     },
     {
