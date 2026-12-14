@@ -179,9 +179,9 @@ def test_4_setup_prepares_only_selected_routes(repo, gh, tmp_path, monkeypatch):
     assert not sdk_envs["claude"].exists()
     for host in (".claude", ".codex"):
         guide = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
-        assert "install a private Codex or Claude Agent SDK only for configured routes that use it" in guide
-        assert "existing repos get them when upgraded with `forge upgrade <release>`" in guide
-        assert "pass a mechanical review check without calling a model" in guide
+        assert "install a private Codex or Claude SDK only for configured routes that use it" in guide
+        assert "existing repos get them on `forge upgrade <release>`" in guide
+        assert "pass mechanical review without a model" in guide
 
     codex_home = tmp_path / "codex-home"
     codex_home.mkdir()

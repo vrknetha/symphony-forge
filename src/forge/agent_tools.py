@@ -131,7 +131,7 @@ def setup_routes(
     antigravity_selected = workers == "antigravity" or reviews == "antigravity"
 
     def can_be_native(family: str) -> bool:
-        if background or coordinator != family:
+        if background or (coordinator is not None and coordinator != family):
             return False
         return cfg.get("codex_fast", "off") != "off" if family == "codex" else family == "claude"
 

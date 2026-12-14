@@ -435,9 +435,9 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "forge next --move ITEM --after OTHER" in guide
             assert "Use `forge next --offline` for local runner status and saved owner stops." in guide
             assert "Use plain `forge next` for current GitHub status." in guide
-            assert "install a private Codex or Claude Agent SDK only for configured routes that use it" in guide
-            assert "existing repos get them when upgraded with `forge upgrade <release>`" in guide
-            assert "pass a mechanical review check without calling a model" in guide
+            assert "install a private Codex or Claude SDK only for configured routes that use it" in guide
+            assert "existing repos get them on `forge upgrade <release>`" in guide
+            assert "pass mechanical review without a model" in guide
             assert "](prototype-reference.md#mainline-deploy)" in guide
             assert "](run-reference.md#slack-coordinator-setup)" in guide
             deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
