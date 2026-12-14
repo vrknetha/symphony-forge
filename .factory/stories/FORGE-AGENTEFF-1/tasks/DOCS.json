@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-14T03:20:21.535401+00:00",
   "branch": "task/FORGE-AGENTEFF-1-DOCS",
-  "human_touches": 1,
+  "human_touches": 2,
   "known": [
     {
       "area": "pr_check() in src/forge/prcheck.py",
@@ -9,8 +9,8 @@
       "gain": 5,
       "harm": 4,
       "line": 1067,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted git-amend receipt spoofing as Known issues follow-up because Forge stores normal model-review receipts as unsigned JSON in git today; signed receipts are out of scope for this part",
       "round": 1,
       "security": true,
       "title": "Not done: Mixed code changes, generated files, and previously blocked reviews retain their required review and checks.",
@@ -87,7 +87,13 @@
     "branch_diff": "e665a0d7409aee15b3717611cc328e8b443f2906f3ef94704ef561d4fc380c5c",
     "changed": "e68bfe664b7ab5b15960e8069ee4f4d8897a9130679ae19b147a84fa0cd6cabf",
     "commit": "1fa3466f675091860048c072ed1c91edaa4e0763",
-    "dismissals": [],
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted git-amend receipt spoofing as Known issues follow-up because Forge stores normal model-review receipts as unsigned JSON in git today; signed receipts are out of scope for this part",
+        "finding": 1
+      }
+    ],
     "family": "codex",
     "finding_numbers": {
       "1": 1
@@ -106,10 +112,10 @@
     ],
     "id": "123454db-080b-4158-a332-3ac58c83c45e",
     "last_finding_number": 6,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "hotspot",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:51:52.364467+00:00",
@@ -166,12 +172,23 @@
       "at": "2026-12-14T04:49:17.481267+00:00",
       "round": 3,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-14T06:07:24.604449+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 3,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-14T04:49:17.481267+00:00",
+    "by": "owner",
+    "choice": "accept",
     "file": "src/forge/prcheck.py",
-    "wait_id": "4ef4a0fe-a074-44c7-a43c-d23027409485"
+    "reason": "Owner accepted git-amend receipt spoofing as Known issues follow-up because Forge stores normal model-review receipts as unsigned JSON in git today; signed receipts are out of scope for this part",
+    "wait_id": "4ef4a0fe-a074-44c7-a43c-d23027409485",
+    "worker_round": 3
   },
   "stuck": {
     "close": "c5a5b354-26da-4312-b8d9-504892309e58",
@@ -182,9 +199,10 @@
     "round": 2
   },
   "touch_ids": [
-    "c8d02a76aeb1b7fc6c66658b"
+    "c8d02a76aeb1b7fc6c66658b",
+    "d2eadb6d5719f04839ed7c80"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "worker": "antigravity"
 }
