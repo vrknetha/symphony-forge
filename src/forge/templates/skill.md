@@ -707,7 +707,7 @@ also stay in place; only recognized cache directories may be discarded.
 4. When it refuses, follow its `Next:` line. Running it again picks up where it stopped.
 5. Close's last line says who merges: the human, or `forge merge <fix>` when the repo allows it.
 
-Close runs the time-story backfill during upgrade, rebuilding open items and up to 20 recently merged items from the last six weeks from git and GitHub (marked "rebuilt from history", unknown spans left unknown). If GitHub is unreachable, the next close retries the same batch; open the board to report remaining gaps. Start-time repairs and fresh checkouts share this bound, keeping unaffected items untouched and older text intact.
+Close runs the time-story backfill as part of the upgrade, with nothing extra to type: it rebuilds open items and up to 20 recently merged items from the last six weeks from git and GitHub (marked "rebuilt from history", unknown spans left unknown). If GitHub is unreachable, the next close retries the same batch; the agent then opens the board and reports what is still missing. Start-time repairs and fresh checkouts share this bound, keeping unaffected items untouched and older text intact.
 
 A repo pinned to a release unavailable from PyPI can install a newer release and then upgrade.
 Use a published release that includes the switch to PyPI. Run
