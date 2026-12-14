@@ -251,6 +251,7 @@ For Vitest filters, the `--test-name-pattern` spelling is not seen, so use `--te
 In CI-test repos, local `forge test --change` runs separate lint and type checks.
 Pull request CI runs tests and sends failures to the next build round.
 Keep the full nightly suite in `test` and change selection in `fast_test`.
+Run `forge test --full` only on the default branch after merge, never on a worker branch (it refuses worker branches and commits that differ from the default branch). To prove the full suite on a worker branch, run `forge.toml`'s configured `test` command directly alongside your normal test step.
 
 During adoption review, name cheap whole-repo checks that read shared files without imports,
 such as rule checks, file inventories and configuration checks. Changed-only selection can miss
