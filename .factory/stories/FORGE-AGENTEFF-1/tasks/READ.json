@@ -2,8 +2,22 @@
   "accounting_since": "2026-12-14T12:57:50.048599+00:00",
   "branch": "task/FORGE-AGENTEFF-1-READ",
   "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "dcc8c17c929c4435bc20030aa9741c1b1d3cd755f0f053f0107e037a9e3a2732",
+    "changed": "3cda965669d51836f73286ac7f176c7be64ce32ed331a4fcd8024a1c7a00a83c",
+    "commit": "5b8f3105edd13ec6a9f0efd74584b6732f15c323",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "02437313-43de-426d-aa4b-d05936690754",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
   "round": 2,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T13:09:31.023084+00:00",
@@ -34,6 +48,10 @@
       "at": "2026-12-14T14:17:39.397052+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T14:34:01.904618+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
