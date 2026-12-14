@@ -5,11 +5,11 @@ import { pathToFileURL } from 'node:url';
 const api = 'https://api.github.com';
 const permissions = { administration: 'write', actions: 'read' };
 
-async function github(path, token, data) {
+async function github(path, token, data, method = data === undefined ? 'GET' : 'POST') {
   const url = new URL(path, api);
   if (url.origin !== api) throw Error('GitHub sent an invalid pagination link.');
   const response = await fetch(url, {
-    method: data === undefined ? 'GET' : 'POST',
+    method,
     headers: {
       Accept: 'application/vnd.github+json',
       ...(data === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -21,7 +21,8 @@ async function github(path, token, data) {
     signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw Object.assign(Error(`GitHub returned HTTP ${response.status}.`), { status: response.status });
-  return [await response.json(), response.headers.get('link')];
+  const body = response.status === 204 ? null : await response.json();
+  return [body, response.headers.get('link')];
 }
 
 async function pages(path, token, key) {
@@ -70,6 +71,23 @@ export async function generateJitConfig(fullName, token, { name, label = 'forge-
     throw Error('GitHub did not return a one-job runner configuration.');
   }
   return { runnerId: body.runner.id, encodedJitConfig: body.encoded_jit_config };
+}
+
+export async function deleteRunner(fullName, runnerId, token) {
+  try {
+    await github(`/repos/${fullName}/actions/runners/${Number(runnerId)}`, token, undefined, 'DELETE');
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+}
+
+export async function deleteRunnerByName(fullName, name, token) {
+  const runners = await pages(`/repos/${fullName}/actions/runners?per_page=100`, token, 'runners');
+  for (const runner of runners) {
+    if (runner?.name === name && Number.isSafeInteger(runner.id) && runner.id > 0) {
+      await deleteRunner(fullName, runner.id, token);
+    }
+  }
 }
 
 export async function verifyInstallation(app, repoId) {
