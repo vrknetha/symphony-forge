@@ -432,6 +432,19 @@ raise SystemExit(1)
             assert conflict_bind.returncode == 1
             assert "--replace" in conflict_bind.stderr
 
+            # If saving the bindings file fails, pending receipts and re-arm state must survive retry.
+            bindings_path = inboxes[0].with_name(f"bindings-{inboxes[0].stem}.json")
+            bindings_path.mkdir()
+            try:
+                failed_save = subprocess.run(
+                    [sys.executable, "-m", "forge.slack", "bind", "ui", "--thread", UUID_UI, "--replace"],
+                    cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
+                )
+                assert failed_save.returncode == 1
+                assert "Pending messages were kept" in failed_save.stderr
+            finally:
+                bindings_path.rmdir()
+
             replaced_bind = subprocess.run(
                 [sys.executable, "-m", "forge.slack", "bind", "ui", "--thread", UUID_UI, "--replace"],
                 cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
@@ -466,6 +479,27 @@ raise SystemExit(1)
             )
             assert conflict_chan.returncode == 1
             assert "--replace" in conflict_chan.stderr
+            # Reverse handoff also keeps the existing Codex binding if updating the bindings file fails.
+            saved_bindings = bindings_path.read_bytes()
+            bindings_path.unlink()
+            bindings_path.mkdir()
+            try:
+                failed_reverse = subprocess.run(
+                    [sys.executable, "-m", "forge.slack", "channel", "ui", "--replace"],
+                    cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
+                )
+                assert failed_reverse.returncode == 1
+                assert "existing binding and pending messages were kept" in failed_reverse.stderr
+            finally:
+                bindings_path.rmdir()
+                bindings_path.write_bytes(saved_bindings)
+                bindings_path.chmod(0o600)
+            still_bound = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "ui"],
+                cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert still_bound.returncode == 1
+            assert "bound to a Codex thread" in still_bound.stderr
             _, ui_q, ui_err_q = _open_channel(
                 checkout, client_env, "ui", channel_procs, channel_readers, replace=True,
             )

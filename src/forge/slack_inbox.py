@@ -190,9 +190,9 @@ class LocalInbox:
                     continue
                 self._codex[(channel, session)] = (canonical, checkout)
 
-    def _save_bindings_locked(self) -> None:
+    def _save_bindings_locked(self, bindings: dict[tuple[str, str], tuple[str, str]]) -> None:
         data: dict[str, dict[str, dict[str, str]]] = {}
-        for (channel, session), (thread, checkout) in self._codex.items():
+        for (channel, session), (thread, checkout) in bindings.items():
             data.setdefault(channel, {})[session] = {"thread": thread, "checkout": checkout}
         parent = self._bindings_path.parent
         temp_path = parent / f".bindings-{uuid.uuid4().hex}.tmp"
@@ -299,11 +299,20 @@ class LocalInbox:
                 if existing is not None and existing[0] != canonical and not replace:
                     error = "That Slack session is already bound to another Codex thread. Pass --replace to switch threads."
                 else:
-                    pending = list(self._queues.pop(key, ()))
-                    dropped = self._dropped.pop(key, 0)
-                    self._rearming.discard(key)
-                    self._codex[key] = (canonical, checkout)
-                    self._save_bindings_locked()
+                    proposed = dict(self._codex)
+                    proposed[key] = (canonical, checkout)
+                    try:
+                        self._save_bindings_locked(proposed)
+                    except (OSError, ValueError):
+                        error = (
+                            "Could not save the Codex binding file. "
+                            "Pending messages were kept; check permissions and retry."
+                        )
+                    else:
+                        pending = list(self._queues.pop(key, ()))
+                        dropped = self._dropped.pop(key, 0)
+                        self._rearming.discard(key)
+                        self._codex = proposed
         if error is not None:
             _send_bounded(connection, {"ok": False, "error": error})
             return
@@ -372,36 +381,45 @@ class LocalInbox:
                     error = "That Slack session is bound to a Codex thread. Pass --replace to take it over."
                 else:
                     if key in self._codex:
-                        del self._codex[key]
-                        self._save_bindings_locked()
-                    dropped = self._dropped.pop(key, 0)
-                    queued = self._queues.get(key)
-                    if action == "wait" and queued:
-                        immediate_message = queued.popleft()
-                        if not queued:
-                            self._queues.pop(key, None)
-                        self._rearming.add(key)
-                    elif action == "wait":
-                        self._rearming.discard(key)
-                        waiter = {
-                            "conn": connection, "mode": "wait", "delivered": False,
-                            "ready": Event(), "closed": Event(),
-                        }
-                        self._waiters[key] = waiter
-                    else:
-                        self._rearming.discard(key)
-                        pending = list(self._queues.pop(key, ()))
-                        outbox: queue.Queue[bytes | None] = queue.Queue(
-                            maxsize=max(CHANNEL_OUTBOX_LIMIT, len(pending) + 2),
-                        )
-                        outbox.put_nowait(_encode({"ok": True, "dropped_before": dropped}))
-                        for item in pending:
-                            outbox.put_nowait(_encode({"message": item}))
-                        waiter = {
-                            "conn": connection, "mode": "channel", "delivered": False,
-                            "outbox": outbox, "closed": Event(),
-                        }
-                        self._waiters[key] = waiter
+                        proposed = {k: v for k, v in self._codex.items() if k != key}
+                        try:
+                            self._save_bindings_locked(proposed)
+                        except (OSError, ValueError):
+                            error = (
+                                "Could not update the Codex binding file. "
+                                "The existing binding and pending messages were kept."
+                            )
+                        else:
+                            self._codex = proposed
+                    if error is None:
+                        dropped = self._dropped.pop(key, 0)
+                        queued = self._queues.get(key)
+                        if action == "wait" and queued:
+                            immediate_message = queued.popleft()
+                            if not queued:
+                                self._queues.pop(key, None)
+                            self._rearming.add(key)
+                        elif action == "wait":
+                            self._rearming.discard(key)
+                            waiter = {
+                                "conn": connection, "mode": "wait", "delivered": False,
+                                "ready": Event(), "closed": Event(),
+                            }
+                            self._waiters[key] = waiter
+                        else:
+                            self._rearming.discard(key)
+                            pending = list(self._queues.pop(key, ()))
+                            outbox: queue.Queue[bytes | None] = queue.Queue(
+                                maxsize=max(CHANNEL_OUTBOX_LIMIT, len(pending) + 2),
+                            )
+                            outbox.put_nowait(_encode({"ok": True, "dropped_before": dropped}))
+                            for item in pending:
+                                outbox.put_nowait(_encode({"message": item}))
+                            waiter = {
+                                "conn": connection, "mode": "channel", "delivered": False,
+                                "outbox": outbox, "closed": Event(),
+                            }
+                            self._waiters[key] = waiter
             if error is not None:
                 _send_bounded(connection, {"ok": False, "error": error})
                 return
