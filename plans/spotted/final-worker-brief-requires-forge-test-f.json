@@ -8,8 +8,8 @@
       "text": "Not done: Worker briefs no longer ask builders to run forge test --full on a branch where the command refuses it",
       "from": "blocking",
       "item": "final-worker-brief-requires-forge-test-f",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\tsrc/forge/worker.py\tNot done: Final worker briefs still contain the refused branch command as an explicit requirement\tfinal-worker-brief-requires-forge-test-f",
