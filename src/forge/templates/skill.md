@@ -220,15 +220,12 @@ publish only after review clears, then wait for CI. Merge waits too. Workers get
 Unchanged code keeps its review. CI excludes queue time, streams output, reports progress at
 most every five minutes and retries uv setup once.
 
-Before handback, commit and run in the foreground from a clean checkout. Local builders run
-`forge test` across the change. CI builders run `forge test --round <base>` from the round's
-starting commit. CI selection gets 120 seconds after admission. Empty selections start nothing.
-CI covers timeouts and unsafe selections. Both then run `forge test --handback` for proof list
-entries, applicable UI rules and standalone lint. Bundled lint stays on its usual path.
-Fix failures, commit and rerun the failed command with the same base this round.
-`forge test --full` runs only on the latest commit of the default branch and refuses worker
-branches; never assign it for pre-close branch proof (use `forge.toml`'s `test` command directly
-on the branch, or assign `forge test --full` after merge).
+Before handback, commit and run in the foreground on a clean checkout: `forge test` locally, or
+`forge test --round <base>` from the round start in CI (120s after admission; empty selections skip;
+CI covers timeouts and unsafe picks). Both then run `forge test --handback` for proof list, UI rules
+and standalone lint (bundled lint keeps its path). Fix, commit and rerun with the same base.
+Use `forge test --full` only on the default branch after merge; use `forge.toml`'s `test` command
+for branch proof.
 
 ## GitHub merge protection
 

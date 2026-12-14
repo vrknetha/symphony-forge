@@ -208,15 +208,14 @@ def run(top: Path) -> int:
     event_checkout = generated and (batch or event == "schedule" or (
         event == "workflow_dispatch" and os.environ.get("GITHUB_REF") == f"refs/heads/{default}"
         and os.environ.get("GITHUB_SHA") == head))
-    branch = repo.git("branch", "--show-current", cwd=top)
-    if not event_checkout and (
-            branch.startswith(("task/", "fix/", "forge/")) or os.environ.get("FORGE_WORKER") == "1"):
-        raise repo.Refused(
-            f"The full run must use the latest commit on {default}, not a worker branch. Next: "
-            f"run {command} directly on this branch, and run forge test --full on {default} after merge.",
-            "")
     sha = head if event_checkout else latest(top)
     if head != sha:
+        branch = repo.git("branch", "--show-current", cwd=top)
+        if branch.startswith(("task/", "fix/", "forge/")) or os.environ.get("FORGE_WORKER") == "1":
+            raise repo.Refused(
+                f"The full run must use the latest commit on {default}, not a worker branch. Next: "
+                f"run {command} directly on this branch, and run forge test --full on {default} after merge.",
+                "")
         raise repo.Refused(
             f"The full run must use the latest commit on {default}. Next: "
             f"git switch {default} && git pull, then forge test --full.", "")
