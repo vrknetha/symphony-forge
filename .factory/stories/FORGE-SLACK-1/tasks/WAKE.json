@@ -332,7 +332,7 @@
     "last_finding_number": 13,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -347,13 +347,24 @@
     {
       "at": "2026-12-14T02:45:57.566151+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T02:46:11.844817+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "2df841c1a1f4e2565fc31b577c98ad84665a9516",
-    "keys": {},
-    "round": null
+    "close": "ba2c1cd7-2368-4699-823a-298358a26135",
+    "head": "291876487ce887d55adaee73aa6da41a2dbc6538",
+    "keys": {
+      "the open P0 keep open coordinators reachable when the listener restarts in src/forge/slack.py": 1,
+      "the open P0 keep slack message contents out of the codex process arguments in src/forge/slack_inbox.py": 1,
+      "the open P0 not done: a background listener per person wakes the addressed open session and resumes its exact codex thread in src/forge/slack.py": 1,
+      "the open P0 preserve pending messages when a coordinator changes its binding in src/forge/slack_inbox.py": 1,
+      "the open P0 report re-arm queue overflow instead of silently discarding acknowledged messages in src/forge/slack_inbox.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
