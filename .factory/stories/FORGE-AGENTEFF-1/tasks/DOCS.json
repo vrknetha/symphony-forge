@@ -80,23 +80,75 @@
       "security": false,
       "title": "Follow-up: Removing non-bullet release-note content qualifies as a bullet edit",
       "work": 1
+    },
+    {
+      "area": "read_by_code() in src/forge/docskip.py",
+      "file": "src/forge/docskip.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 257,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Constructed Markdown input paths can bypass model review",
+      "work": 2
+    },
+    {
+      "area": "_close() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 288,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Validate reviewer availability before persisting an unusable reviewer choice",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1b26ee0897c77fe6884d1407db97b43d4e1307ad58a086b4c56aa834187eb04a",
-    "changed": "2ac760a52d649143e8d2e38670b31d3428a3ad17651026e3d946fbfebd89b361",
-    "commit": "6055d2c6f5cb0e5ce769b4910fd23cb798f5e7b1",
+    "branch_diff": "bda23f8e6663ed00c314b43bb7bcfdab053d4a7de9d169159469c3c3505cfa17",
+    "changed": "6186c009fcce4ddfab0132b2294c22194c688653e5c9fc7d36ca6871b217e2cc",
+    "commit": "a11c8538e8a9f87dac8b61b2c34ef46162f87af7",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "4d402912-6e80-4841-b2b8-18d2c8ad9e18",
-    "last_finding_number": 6,
+    "finding_numbers": {
+      "1": 7,
+      "2": 8
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a documentation build script reads a fixed list of pages using `Path(f\"docs/{name}.md\").read_text()` for names such as `start` and `install`.\nThe consumer search requires the complete basename, such as `start.md`, to occur literally in the source. The separate scanner search only selects directory enumeration operations. Neither search finds this consumer, so an edit to `docs/start.md` can receive mechanical approval despite being a build input. Recognize constructed Markdown paths with a literal directory and extension, and cover this case through close and the embedded test selector.",
+        "file": "src/forge/docskip.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 257,
+        "priority": "P1",
+        "title": "Constructed Markdown input paths can bypass model review",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a coordinator explicitly selects an eligible but uninstalled reviewer for a code change.\nClose now disables installation checks before saving `state[\"reviewer\"]` at lines 289\u2013291. The executable check happens only at line 411, after the choice has been saved and potentially after publishing the reviewing status. When that check refuses, a subsequent close without an explicit reviewer selects the same unavailable family from the saved state. Determine mechanical eligibility before persisting the choice, and validate availability first whenever model review is required.",
+        "file": "src/forge/close.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 288,
+        "priority": "P1",
+        "title": "Validate reviewer availability before persisting an unusable reviewer choice",
+        "work": 2
+      }
+    ],
+    "id": "3c84345b-88b6-4dee-935b-cc2e40aacf82",
+    "last_finding_number": 8,
     "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:51:52.364467+00:00",
@@ -174,6 +226,10 @@
       "at": "2026-12-14T10:31:43.835835+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T11:20:20.798215+00:00",
+      "step": "review"
     }
   ],
   "stop": {

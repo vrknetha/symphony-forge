@@ -45,6 +45,28 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/close.py\tValidate reviewer availability before persisting an unusable reviewer choice",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 288,
+      "text": "Validate reviewer availability before persisting an unusable reviewer choice",
+      "from": "review",
+      "item": "FORGE-AGENTEFF-1/DOCS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/docskip.py\tConstructed Markdown input paths can bypass model review",
+      "kind": "edge",
+      "path": "src/forge/docskip.py",
+      "line": 257,
+      "text": "Constructed Markdown input paths can bypass model review",
+      "from": "review",
+      "item": "FORGE-AGENTEFF-1/DOCS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/docskip.py\tDirectory glob consumers can lose model review for their Markdown inputs",
       "kind": "edge",
       "path": "src/forge/docskip.py",
