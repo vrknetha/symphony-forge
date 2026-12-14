@@ -223,7 +223,7 @@
     "last_finding_number": 13,
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "status": "fixing",
   "steps": [
     {
@@ -280,6 +280,11 @@
       "choice": "more",
       "round": 3,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-14T03:49:24.832060+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -292,12 +297,12 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "fa9216d2-bea7-415e-a050-168ba5beedad",
-    "head": "f040e8df1306fc6a11e2908b805da7046f2f1fe5",
+    "close": "51573b83-84a8-4f5f-ba2e-43c06d1e75eb",
+    "head": "9330fc33d1770233696f93b5943acb70edbdc7ff",
     "keys": {
-      "the open P0 preserve pending messages when a coordinator changes its binding in src/forge/slack_inbox.py": 2
+      "the open P0 preserve pending messages when a coordinator changes its binding in src/forge/slack_inbox.py": 3
     },
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "61ad695a35576e8e199685ef",
