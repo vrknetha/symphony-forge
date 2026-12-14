@@ -5,7 +5,7 @@
   "done_when": "Worker briefs no longer ask builders to run forge test --full on a branch where the command refuses it, or forge test --full supports the documented branch proof cleanly, with a regression test covering a multi-part story final worker brief and command behavior.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -63,7 +63,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:50:36.543551+00:00",
@@ -91,12 +91,23 @@
       "at": "2026-12-14T03:33:00.929255+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-14T03:36:11.216956+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-14T03:33:00.929255+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/worker.py",
-    "wait_id": "4a25937e-e759-4b5e-bf52-14a80d661262"
+    "reason": "Owner chose one more round to rewrite the pre-close portion separately when . After merge: appears on the same line",
+    "wait_id": "4a25937e-e759-4b5e-bf52-14a80d661262",
+    "worker_round": 2
   },
   "stuck": {
     "close": "ff0951df-7e94-48f4-9285-7052e72369ff",
@@ -104,7 +115,11 @@
     "keys": {},
     "round": 1
   },
+  "touch_ids": [
+    "cc0b09c5ec9e72fcc1a281df"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Final worker brief requires forge test --full on the worker branch, which fullrun refuses because HEAD differs from main (GitHub #538)",
   "worker": "antigravity"
 }
