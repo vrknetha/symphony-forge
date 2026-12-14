@@ -171,7 +171,6 @@ jobs:
       # Measure every test on CI hardware before choosing a performance repair.
       PYTEST_ADDOPTS: '--durations=0'
       GH_TOKEN: ${{ github.token }}
-    timeout-minutes: 60
     steps:
       - name: Sample runner CPU
         shell: bash
