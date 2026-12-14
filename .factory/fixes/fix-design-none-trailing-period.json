@@ -49,7 +49,7 @@
     "last_finding_number": 1,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -64,13 +64,18 @@
     {
       "at": "2026-12-14T19:00:42.400020+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T19:04:37.353747+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "a741af13c46dd062a08a6e3d5b693fe0c150415b",
+    "close": "a2ba0468-6cd1-44dd-ba07-393586d9d07b",
+    "head": "4efb6aebfbdf175a9f9931feb8ed582c95199ba0",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "forge read refuses a Design: none (<why>). line when it ends with a trailing full stop (GitHub #264)",
