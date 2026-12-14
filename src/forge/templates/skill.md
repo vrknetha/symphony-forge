@@ -148,8 +148,8 @@ shown. Forge keeps evidence for the same revision.
 When Forge prints `<item> waits for <fix>`, let the runner resume after the default branch
 repair merges. Answer any owner stop. For an unpublished release, full disk, heavy load or
 low memory, wait for the runner to retry. If it stops, follow the notice.
-The runner takes work with recorded activity in the last seven days. Approving or restoring
-a story or acting on a part counts. A Forge command wakes the runner.
+The runner takes eligible approved parts and started fixes at any age, while respecting
+explicit holds and drops. A Forge command wakes the runner.
 The runner can answer up to two builder questions per item. It uses the repository, the approved
 plan, or recorded decisions. It checks the cited file and sends the answer with
 `forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
@@ -319,9 +319,8 @@ Ask one question at a time, recommendation first. Save each answer before the ne
   When you, a planner or a worker think of something useful that nothing needs, add one line
   `- <YYYY-MM-DD>: <the idea>` to `plans/ideas.md` in the branch in hand and build nothing for it.
   Remove a saved-for-later entry when the owner says to do it now, as the command table explains.
-- `forge hook context` and `forge next` show the open idea list. A stale item shows a question
-  with start, hold or drop choices. Ask the owner. Do not hold or drop the item yourself. A daily
-  notice gives the same choices.
+- `forge hook context` and `forge next` show open ideas; `forge next` shows how long pending work
+  has been idle. Stale items and the daily notice offer start, hold or drop: ask the owner first.
 
 ## Switch to a production branch
 

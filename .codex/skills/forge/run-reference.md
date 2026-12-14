@@ -699,9 +699,9 @@ choice. If you run Forge by hand, use the next command that close prints.
 Land also prints open findings and failing checks when it stops for another reason or hands a
 round to a session subagent.
 More gives the worker one more round. After that review, close asks again if a P0 or required finding remains open.
-Split creates one follow-up fix with
-every open finding's title and file:line in its why and Done-when. Close records the fix on the
-item, prints its name, and lets this item continue without those findings.
+Split creates one follow-up item with every open finding's title and file:line: a follow-up task row
+in the story plan for a story part, or a follow-up fix for a standalone fix. Close records the
+follow-up on the item, prints its name, and lets this item continue without those findings.
 Accept puts every remaining finding of the latest review in Known issues as a follow-up with
 the owner's reason. The next close still requires green checks and reviews any later work.
 A stop that asks the owner needs a recorded choice with `forge close --resolve`.
