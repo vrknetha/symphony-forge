@@ -114,8 +114,8 @@
     "last_finding_number": 6,
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:51:52.364467+00:00",
@@ -179,6 +179,11 @@
       "choice": "accept",
       "round": 3,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-14T07:58:27.919402+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -191,12 +196,10 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "c5a5b354-26da-4312-b8d9-504892309e58",
-    "head": "7a33cdde0930f2142dfa5d0c07e4b1703da6274a",
-    "keys": {
-      "the open P0 not done: mixed code changes, generated files, and previously blocked reviews retain their required review and checks. in src/forge/prcheck.py": 2
-    },
-    "round": 2
+    "close": "b23fe6db-9156-45a0-ba76-d5b60b8e6ca6",
+    "head": "d8c81157e34fe74560e526e29797b7c1676476e0",
+    "keys": {},
+    "round": 3
   },
   "touch_ids": [
     "c8d02a76aeb1b7fc6c66658b",
