@@ -7,6 +7,7 @@ import sys
 import pytest
 
 from conftest import ROOT, FORGE_SHIM, _install
+from installed_release import uv_no_index_config
 from test_setup import _fresh_client, _version
 
 STORY = "FORGE-NOSCREENS-1"
@@ -133,19 +134,17 @@ def test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor(
     for variable in ("HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "CODEX_HOME"):
         monkeypatch.setenv(variable, str(home))
     monkeypatch.setenv("PATH", str(scripts) + os.pathsep + os.environ["PATH"])
-    data = tmp_path / "data"
-    monkeypatch.setenv("XDG_DATA_HOME", str(data))
     repo.enable_sdks()
-    uv_config = tmp_path / "uv-offline.toml"
-    uv_config.write_text("no-index = true\n", encoding="utf-8")
+    data = repo.bin.parent / "data"
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
+    monkeypatch.setenv("UV_CONFIG_FILE", uv_no_index_config(tmp_path))
     monkeypatch.setenv("UV_NO_CACHE", "1")
     monkeypatch.delenv("UV_FIND_LINKS", raising=False)
     executable = scripts / ("forge.exe" if os.name == "nt" else "forge")
 
     def run(*args, cwd):
-        return subprocess.run([str(executable), *args], cwd=cwd,
-                              env={**os.environ, "UV_CONFIG_FILE": str(uv_config)},
-                              capture_output=True, text=True, encoding="utf-8", timeout=240)
+        return subprocess.run([str(executable), *args], cwd=cwd, capture_output=True, text=True,
+                              encoding="utf-8", timeout=240)
 
     client, remote = tmp_path / "client", tmp_path / "client.git"
     repo.git("init", "-q", "-b", "main", str(client))
