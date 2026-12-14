@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-14T03:20:21.535401+00:00",
+  "branch": "task/FORGE-AGENTEFF-1-DOCS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T02:51:52.364467+00:00",
+      "dependency": "FORGE-NOTES-1/CMD",
+      "ended_at": "2026-12-14T03:19:44+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2e3d613b-cc7a-4390-9c9c-5a9ad082eac8"
+    },
+    {
+      "at": "2026-12-14T03:20:21.510671+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
