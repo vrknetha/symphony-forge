@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 3,
       "line": 115,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 88,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 176,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 4,
       "harm": 3,
       "line": 95,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 3,
       "harm": 3,
       "line": 89,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -84,88 +84,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "e16bf3b2558408121c682f407a8d5705828ad4032aa497af03ebf60f728e50a8",
-    "changed": "c66cc6c5de5f7ffe584cf1ec13ca8a1295dfff70e289b25e92e74cddbd2d981b",
-    "commit": "12f10eb1c7b9b85bc322696e705c52f68b927241",
+    "branch_diff": "347288f1f6600d0cdbb6c233f25e677da23d26ac57ef8fb054e35e3b6679923c",
+    "changed": "f1aa17afa55309b800f74aea0f8cde04603cf64edfc483108fda61a4fc719fe0",
+    "commit": "2438f63011791e2a8b9cf6801cd5987334dcb53c",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A running job loses access to DynamoDB for 15 minutes.\nThe guest replaces its 15-minute shutdown with the remaining 175-minute lifetime at line 99. Both heartbeat calls at lines 109 and 115 discard failures. Consequently, a machine that stops reporting can continue running until the absolute cutoff if AWS termination fails. Maintain a local deadline based on the last successful heartbeat, bounded by the absolute lifetime, so the guest independently powers off when either limit expires.",
-        "file": "src/forge/templates/aws/guest.sh",
-        "gain": 5,
-        "harm": 3,
-        "line": 115,
-        "priority": "P1",
-        "title": "Not done: The machine also switches itself off.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - Heartbeats resume after the first termination request fails.\nThe watchdog records overdueAt before requesting termination, but line 82 ignores that record on subsequent ticks. If EC2 rejects the first request and a fresh heartbeat arrives, the machine becomes eligible to continue running again despite having crossed the 15-minute limit. Keep an already overdue machine eligible for termination on every tick until EC2 confirms it is gone.",
-        "file": "src/forge/templates/aws/reap.mjs",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 82,
-        "priority": "P1",
-        "title": "Not done: A machine without a mark for 15 minutes, or older than 3 hours even with marks, is marked for termination by AWS.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - DynamoDB is unavailable or throttles the watchdog while an instance is overdue.\nThe table scan at line 51 must succeed before the watchdog evaluates EC2 LaunchTime. The metadata writes at line 88 must also succeed before it requests termination. A failed write aborts processing for every remaining machine. This defeats the independent three-hour cutoff during a table outage, even though EC2 has already supplied enough information to enforce it. Enforce the absolute limit independently of the table and keep status-write failures from suppressing termination requests.",
-        "file": "src/forge/templates/aws/reap.mjs",
-        "gain": 4,
-        "harm": 3,
-        "line": 88,
-        "priority": "P1",
-        "title": "DynamoDB failures prevent termination even at the absolute lifetime limit",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A runner stays alive while its heartbeat writes fail.\nThe test checks that shutdown commands precede installation and that the guest powers off when the stub runner exits. It never checks the effective shutdown deadline after startup or advances a running guest through 15 minutes of failed marks. The current missing local cutoff passes these assertions. Exercise failed heartbeat writes with a continuing runner and verify that the guest powers off at the deadline independently of EC2.",
-        "file": "tests/test_aws_lifetime.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 176,
-        "priority": "P1",
-        "title": "Test: The machine also switches itself off.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A machine initially reports successfully and then stops reporting.\nThe watchdog scenarios cover machines that never report and one that keeps reporting until the absolute limit. They never let an existing heartbeat become stale or deliver a fresh mark after a failed termination request. The guest proof also substitutes the expected UpdateExpression in the jq fake at tests/aws_endpoints.py:594, while mark_machine independently creates or updates the row. A broken guest expression or a watchdog that stops retrying after a late heartbeat can therefore pass. Exercise the actual emitted update through the fake service and check termination before and after the last successful mark expires, including a late mark during retry.",
-        "file": "tests/test_aws_lifetime.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 95,
-        "priority": "P1",
-        "title": "Test: A machine without a mark for 15 minutes, or older than 3 hours even with marks, is marked for termination by AWS.",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - GitHub reports a completed job while EC2 still reports its machine as shutting down.\nBoth release scenarios change the GitHub job to completed and EC2 to terminated before the next tick, at lines 89\u201391 and 105\u2013107. A release triggered by job completion alone would pass this proof. Insert a tick between those events with another job waiting and assert that no replacement starts until EC2 confirms termination.",
-        "file": "tests/test_aws_lifetime.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 89,
-        "priority": "P1",
-        "title": "Test: A place is freed only after AWS confirms that the machine is gone.",
-        "work": 2
-      }
-    ],
-    "id": "2d641408-1d81-4e10-9982-2b12852ba50e",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "cd4c72a7-72fa-4d35-a1ba-134fdebdb4d1",
     "last_finding_number": 6,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T12:24:56.949330+00:00",
@@ -200,6 +131,10 @@
       "at": "2026-12-14T22:42:28.545962+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T22:54:12.615241+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
