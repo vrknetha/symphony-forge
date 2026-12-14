@@ -488,12 +488,6 @@ Follow Doctor's repair steps before starting work.
 Doctor warns about committed edits to the Playwright skill. `forge doctor --fix` can
 install Git hooks and keep those edits. `forge sync` can overwrite them.
 
-## Migrate copied-in Forge
-
-Read the [migration playbook](migrate-skill.md) before running `forge migrate --dry-run`
-or `forge migrate`. It ships beside this skill and covers the human's agreement,
-preservation review, merge, cleanup and rollback. Follow it in order.
-
 ## Waiting or stopped runs
 
 Keep one coordinator chat active for the same work. When the hook reports more than half of the

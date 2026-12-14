@@ -343,6 +343,15 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                   "apps/api/tests/test_module_schemas.py": 'SCHEMAS = ["catalog", "orders"]'}
     for path, content in app_inputs.items():
         upgrade.on_main(path, content)
+    retired_guides = (".claude/skills/forge/migrate-skill.md", ".codex/skills/forge/migrate-skill.md")
+    for path in retired_guides:
+        upgrade.on_main(path, "# Retired migration guide\nRun `forge migrate`.\n")
+    preserved_old_files = {
+        "factory/forge.sh": "#!/bin/sh\necho old forge\n",
+        ".gstack/config.json": '{"mode": "legacy"}\n',
+    }
+    for path, content in preserved_old_files.items():
+        upgrade.on_main(path, content)
     other = _other_repo(tmp_path, upgrade.repo.bin)
     hold_agents(upgrade.env)
     # Hold only the other repo's reader, not this upgrade's review service.
@@ -403,8 +412,16 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert upgrade.env.review_calls() == reviews_before
         for path, content in app_inputs.items():
             assert upgrade.show(path, f"fix/{name}") == content
+        for path, content in preserved_old_files.items():
+            assert upgrade.show(path, f"fix/{name}") == content.rstrip("\n")
         commit = upgrade.repo.git("log", "-1", "--format=%H", "--grep", f"^Upgrade Forge to {release}$",
                                   f"fix/{name}")
+        status_lines = upgrade.repo.git("diff-tree", "--no-commit-id", "--name-status", "-r", commit).splitlines()
+        deleted = {line.split("\t", 1)[1] for line in status_lines if line.startswith("D\t")}
+        for path in retired_guides:
+            assert path in deleted, status_lines
+            assert subprocess.run(["git", "cat-file", "-e", f"fix/{name}:{path}"],
+                                  cwd=upgrade.repo.path).returncode != 0
         for host in (".claude", ".codex"):
             for skill in ("animate", "animate-expo", "write-swift"):
                 assert f"name: {skill}" in upgrade.show(f"{host}/skills/{skill}/SKILL.md", commit)
@@ -440,6 +457,11 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "pass mechanical review without a model" in guide
             assert "](prototype-reference.md#mainline-deploy)" in guide
             assert "](run-reference.md#slack-coordinator-setup)" in guide
+            assert "forge migrate" not in guide
+            assert "migrate-skill.md" not in guide
+            settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
+            assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref
+            assert "Initial migration" not in settings_ref
             deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
             assert "## Mainline Deploy\n" in deployment
             assert "Deploy dev, and wait until dev reports healthy" in deployment
