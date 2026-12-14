@@ -7,8 +7,50 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "check() in src/forge/design.py",
+      "file": "src/forge/design.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 137,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: design.check still accepts trailing text ending in another parenthesized phrase",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3c6efdcad702d8f691a3baf03a6e0f256e7b2c86fe33c31d740db8845054c3f7",
+    "changed": "a1c1c9693e9c3b08e7dd52ddc3f252db5fa14d725dfc45b1801c0b2f41afa950",
+    "commit": "99f9772a40a705300d4cbd39984180dd8f4fd31f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A story author appends an issue reference after the design reason.\nThe unrestricted `[^\\n]*` can consume the closing parenthesis and full stop of the original reason. Consequently, `Design: none (copy only). See issue (#264).` passes the new pattern, as does `Design: none (). See issue (#264).` Both violate the required refusals. The behavior test covers trailing prose but misses prose ending in parentheses. Validate the reason's closing delimiter before accepting the optional full stop, and add these cases to the existing command-level test.",
+        "file": "src/forge/design.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 137,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: design.check still accepts trailing text ending in another parenthesized phrase",
+        "work": 2
+      }
+    ],
+    "id": "add9e3c3-bc29-4c46-825b-b770b13b7585",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T17:55:02.875326+00:00",
@@ -18,6 +60,10 @@
       "at": "2026-12-14T17:57:13.672051+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T19:00:42.400020+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
