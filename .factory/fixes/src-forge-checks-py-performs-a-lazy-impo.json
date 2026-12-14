@@ -7,13 +7,54 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_ci_wait_completes_without_lazy_citime_import() in tests/test_ci_wait_survives_reinstall.py",
+      "file": "tests/test_ci_wait_survives_reinstall.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 49,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: src/forge/checks.py imports citime at module top level and active CI waits complete without performing a lazy citime import mid-flight",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a714a87a9d511c22dcf080f2930a3aac210248ecdc9381a5e8b9183b8de17575",
+    "changed": "debd82f3728144483d819bfdf1f39a96474e5dd0659acb4dd3b40be5eab41fd6",
+    "commit": "017d2f37f82d800b09b2e23dfdcfefa19baa61b8",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Forge is reinstalled after checks loads but before the first CI poll.\nThe test removes citime.py only after observing `Waiting:`. Moving the import into the beginning of `wait()` would still pass every assertion because Python would already have cached citime, despite violating the explicit module-level import requirement. Extend the isolated launcher scenario to make citime.py unavailable after loading forge.checks and before entering the wait, retaining the real close command and timing assertions.",
+        "file": "tests/test_ci_wait_survives_reinstall.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 49,
+        "priority": "P1",
+        "title": "Test: src/forge/checks.py imports citime at module top level and active CI waits complete without performing a lazy citime import mid-flight",
+        "work": 2
+      }
+    ],
+    "id": "3b5f3b64-b06e-41b9-9f8a-338c0018790c",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
   "scope": [
     "src/forge/checks.py",
     "src/forge/citime.py",
     "tests/test_ci_time_report.py"
   ],
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T02:16:22.433036+00:00",
@@ -23,8 +64,22 @@
       "at": "2026-12-14T02:17:35.146660+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T02:26:29.601993+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T02:26:29.616674+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-14T02:26:29.616674+00:00",
+    "file": "tests/test_ci_wait_survives_reinstall.py",
+    "wait_id": "86596ccd-87a8-4185-ab96-37d386b49788"
+  },
   "stuck": {
     "close": null,
     "head": "d0ffd091aade903b7c7fbaf88035771591ede776",
