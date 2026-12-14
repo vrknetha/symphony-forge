@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/design.py\tAn initial approval can be recorded for a different design than the owner saw\tdesign-redraw-keeps-approval",
+      "kind": "bug",
+      "path": "src/forge/design.py",
+      "line": 109,
+      "text": "An initial approval can be recorded for a different design than the owner saw",
+      "from": "blocking",
+      "item": "design-redraw-keeps-approval",
+      "status": "done",
+      "closed_by": "fix-design-none-trailing-period"
+    },
+    {
+      "key": "bug\tsrc/forge/design.py\tNot done: A Design-shaped line in Done when is excluded from approval\tdesign-redraw-keeps-approval",
+      "kind": "bug",
+      "path": "src/forge/design.py",
+      "line": 109,
+      "text": "Not done: A Design-shaped line in Done when is excluded from approval",
+      "from": "blocking",
+      "item": "design-redraw-keeps-approval",
+      "status": "done",
+      "closed_by": "fix-design-none-trailing-period"
+    },
+    {
+      "key": "bug\tsrc/forge/design.py\tNot done: The first redraw invalidates approvals recorded before the upgrade\tdesign-redraw-keeps-approval",
+      "kind": "bug",
+      "path": "src/forge/design.py",
+      "line": 115,
+      "text": "Not done: The first redraw invalidates approvals recorded before the upgrade",
+      "from": "blocking",
+      "item": "design-redraw-keeps-approval",
+      "status": "done",
+      "closed_by": "fix-design-none-trailing-period"
+    },
+    {
+      "key": "bug\tsrc/forge/design.py\tNot done: design.check still accepts trailing text ending in another parenthesized phrase\tfix-design-none-trailing-period",
+      "kind": "bug",
+      "path": "src/forge/design.py",
+      "line": 137,
+      "text": "Not done: design.check still accepts trailing text ending in another parenthesized phrase",
+      "from": "blocking",
+      "item": "fix-design-none-trailing-period",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/design.py\tPreserve scaffold exclusions when the app adds a stack marker\tFORGE-PACE-1/BUILD",
+      "kind": "bug",
+      "path": "src/forge/design.py",
+      "line": 22,
+      "text": "Preserve scaffold exclusions when the app adds a stack marker",
+      "from": "blocking",
+      "item": "FORGE-PACE-1/BUILD",
+      "status": "done",
+      "closed_by": "fix-design-none-trailing-period"
+    },
+    {
+      "key": "bug\tsrc/forge/design.py\tRefreshing renderers invalidates approved design trees\treview-findings-split-from-release-1-2-3",
+      "kind": "bug",
+      "path": "src/forge/design.py",
+      "line": 121,
+      "text": "Refreshing renderers invalidates approved design trees",
+      "from": "blocking",
+      "item": "review-findings-split-from-release-1-2-3",
+      "status": "done",
+      "closed_by": "fix-design-none-trailing-period"
+    },
+    {
+      "key": "bug\tsrc/forge/design.py\tRequire a design for User-facing=true plans\tFORGE-PACE-1/DESIGN",
+      "kind": "bug",
+      "path": "src/forge/design.py",
+      "line": 17,
+      "text": "Require a design for User-facing=true plans",
+      "from": "blocking",
+      "item": "FORGE-PACE-1/DESIGN",
+      "status": "done",
+      "closed_by": "fix-design-none-trailing-period"
+    },
+    {
+      "key": "edge\tsrc/forge/design.py\tNot done: Every prototype and every story with user-facing parts starts with the design skill's init",
+      "kind": "edge",
+      "path": "src/forge/design.py",
+      "line": 73,
+      "text": "Not done: Every prototype and every story with user-facing parts starts with the design skill's init",
+      "from": "review",
+      "item": "FORGE-PACE-1/DESIGN",
+      "status": "done",
+      "closed_by": "fix-design-none-trailing-period"
+    }
+  ]
+}

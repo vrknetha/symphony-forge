@@ -255,7 +255,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         actors = time_records.view_body(pr.get("body") or "")
         for field in ("started_by", "approved_by"):
             board_facts.person(actors, field=field, names=names)
-    for pr in (github or {}).get("open", []):
+    for pr in github.get("open", []) if github is not None else board_facts.cached_open_prs(top):
         if isinstance(pr.get("headRefName"), str):
             by_branch[pr["headRefName"]] = {**by_branch.get(pr["headRefName"], {}), **pr}
     finished_prs = board_facts.merged_prs(github)

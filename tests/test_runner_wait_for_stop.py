@@ -69,6 +69,7 @@ def _waiting(repo, tmp_path):
                 wait.kill()
             wait.wait(timeout=10)
     assert not gh_called.exists()
+    assert "git fetch" not in trace.read_text(encoding="utf-8")
 
 
 # Done-when 5: a chat sees a new runner stop while an owner stop remains, without GitHub.
@@ -216,14 +217,105 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
         pass
     _start_fix(repo, "next-fix")
     _owner_stop(repo, "saved-fix", "next-fix")
-    # Wait now refreshes origin, so publish the simulated merge to the remote.
+    # Publish the simulated merge to origin and update local origin/main (wait mode stays offline).
     repo.git("fetch", "-q", str(client), "refs/heads/fix/saved-fix:refs/heads/main", cwd=remote)
+    repo.git("fetch", "-q", "origin", "main")
     repo.git("worktree", "remove", str(repo.path.with_name(f"{repo.path.name}-fix-saved-fix")))
     batch = repo.forge("next", "--wait", timeout=15)
     assert batch.returncode == 0, batch.stderr
     assert "next-fix needs you:" in batch.stdout and "Merged saved-fix." in batch.stdout
     with _waiting(repo, tmp_path):
         pass
+    # An 8-day-old local-only branch without a worktree keeps wait mode open offline.
+    monkeypatch.setenv("FORGE_NOW", "2026-11-01T00:00:00+00:00")
+    _start_fix(repo, "old-local-branch")
+    repo.git("worktree", "remove", str(repo.path.with_name(f"{repo.path.name}-fix-old-local-branch")))
+    repo.git("push", "-q", "origin", "--delete", "fix/old-local-branch")
+    monkeypatch.setenv("FORGE_NOW", "2026-11-09T00:00:00+00:00")
+    repo.git("worktree", "remove", str(repo.path.with_name(f"{repo.path.name}-fix-next-fix")))
+    repo.git("branch", "-D", "fix/next-fix")
+    repo.git("push", "-q", "origin", "--delete", "fix/next-fix")
+    repo.git("branch", "-D", "fix/saved-fix")
+    repo.git("push", "-q", "origin", "--delete", "fix/saved-fix")
+    repo.git("worktree", "remove", str(repo.path.with_name(f"{repo.path.name}-fix-drop-fix")))
+    repo.git("branch", "-D", "fix/drop-fix")
+    repo.git("push", "-q", "origin", "--delete", "fix/drop-fix")
+    repo.write(".git/forge/runner.json", '{"stopped": [], "told": {}}')
+    with _waiting(repo, tmp_path):
+        pass
+    repo.git("branch", "-D", "fix/old-local-branch")
+    # An 8-day-old cached open PR snapshot keeps wait mode open offline without gh or git fetch.
+    repo.write(".git/forge/prs-cache.json", json.dumps({
+        "open_snapshot": [{"headRefName": "fix/cached-pr", "state": "OPEN", "isCrossRepository": False,
+                           "createdAt": "2026-11-01T00:00:00Z", "updatedAt": "2026-11-01T00:00:00Z",
+                           "headRefOid": "0" * 40, "url": URL, "body": ""}],
+    }))
+    with _waiting(repo, tmp_path):
+        pass
+    # Published stops on an active plan PR and a checked-out branch PR are reported offline by wait mode.
+    assert repo.forge("story", "new", "PLAN-1", "Shared plan").returncode == 0
+    plan_tree = repo.path.with_name(f"{repo.path.name}-story-PLAN-1")
+    plan_head = repo.git("rev-parse", "HEAD", cwd=plan_tree)
+    plan_stop = json.dumps({"head": plan_head, "kind": "owner", "reason": "Clarify the plan scope.",
+                            "next_step": "Answer the plan question.", "recipient_login": "owner",
+                            "question": {"text": "Should PLAN-1 include exports?", "accepted": False}})
+    repo.write(".git/forge/prs-cache.json", json.dumps({
+        "open_snapshot": [{"headRefName": "story/PLAN-1", "state": "OPEN", "isCrossRepository": False,
+                           "headRefOid": plan_head, "url": URL,
+                           "body": f"<!-- forge:begin -->\n<!-- forge:runner-stop {plan_stop} -->\n<!-- forge:end -->"}],
+    }))
+    plan_wait = repo.forge("next", "--wait", timeout=15)
+    assert plan_wait.returncode == 0, plan_wait.stderr
+    assert "PLAN-1 needs you:\nShould PLAN-1 include exports?\nNext: Answer the plan question." in plan_wait.stdout
+    _start_fix(repo, "checked-out-stop")
+    co_tree = repo.path.with_name(f"{repo.path.name}-fix-checked-out-stop")
+    co_head = repo.git("rev-parse", "HEAD", cwd=co_tree)
+    co_stop = json.dumps({"head": co_head, "kind": "conflict", "reason": "Rebase conflict on checked-out branch.",
+                          "next_step": "forge work checked-out-stop", "recipient_login": "owner"})
+    repo.write(".git/forge/prs-cache.json", json.dumps({
+        "open_snapshot": [{"headRefName": "fix/checked-out-stop", "state": "OPEN", "isCrossRepository": False,
+                           "headRefOid": co_head, "url": URL,
+                           "body": f"<!-- forge:begin -->\n<!-- forge:runner-stop {co_stop} -->\n<!-- forge:end -->"}],
+    }))
+    co_wait = repo.forge("next", "--wait", timeout=15)
+    assert co_wait.returncode == 0, co_wait.stderr
+    assert "checked-out-stop needs you:\nRebase conflict on checked-out branch.\nNext: forge work checked-out-stop" in co_wait.stdout
+    # A remote-only started branch without a local checkout or open PR surfaces a checkout stop in wait, next, and board.
+    repo.write(".git/forge/prs-cache.json", json.dumps({"open_snapshot": []}))
+    teammate = tmp_path / "peer-clone"
+    repo.git("clone", "-q", str(remote), str(teammate))
+    peer = repo.at(teammate)
+    peer.git("switch", "-qc", "fix/remote-only")
+    peer.write(".factory/fixes/remote-only.json", json.dumps({
+        "branch": "fix/remote-only", "status": "started", "why": "Remote only fix",
+        "done_when": "Checked out or opened", "kind": "mechanical",
+        "steps": [{"step": "start", "at": "2026-11-01T00:00:00+00:00"}],
+    }))
+    peer.git("add", ".factory/fixes/remote-only.json")
+    peer.git("commit", "-qm", "Start remote-only")
+    peer.git("push", "-q", "origin", "fix/remote-only")
+    repo.git("fetch", "-q", "origin")
+    remote_wait = repo.forge("next", "--wait", timeout=15)
+    assert remote_wait.returncode == 0, remote_wait.stderr
+    assert "remote-only needs you:" in remote_wait.stdout and "Next: forge work remote-only" in remote_wait.stdout
+    remote_board = repo.forge("board", "--json")
+    assert remote_board.returncode == 0, remote_board.stderr
+    board_needs = {entry["id"]: entry for entry in json.loads(remote_board.stdout)["team"]["needs_you"]}
+    assert "remote-only" in board_needs and board_needs["remote-only"]["next_step"] == "forge work remote-only", board_needs
+    # A stop on an approved story or unstarted approved part stays visible on the board with its reason and next step.
+    plan_state = json.loads((plan_tree / ".factory/stories/PLAN-1/story.json").read_text("utf-8"))
+    plan_state["status"] = "approved"
+    plan_state["approval"] = {"at": "2026-11-01T00:00:00+00:00"}
+    (plan_tree / ".factory/stories/PLAN-1/story.json").write_text(json.dumps(plan_state), encoding="utf-8")
+    (plan_tree / "plans/PLAN-1.md").write_text(TWO_PART_PLAN.replace("SHOP-1", "PLAN-1"), encoding="utf-8")
+    repo.git("add", "-A", cwd=plan_tree)
+    repo.git("commit", "-qm", "Approve PLAN-1", cwd=plan_tree)
+    repo.write(".git/forge/runner.json", json.dumps({"stopped": ["PLAN-1/ONE"], "told": {}}))
+    approved_board = repo.forge("board", "--json")
+    assert approved_board.returncode == 0, approved_board.stderr
+    approved_needs = {entry["id"]: entry for entry in json.loads(approved_board.stdout)["team"]["needs_you"]}
+    assert "PLAN-1/ONE" in approved_needs, approved_needs
+    assert approved_needs["PLAN-1/ONE"]["next_step"] == "forge land PLAN-1/ONE", approved_needs["PLAN-1/ONE"]
 
 
 # Done-when 7: approval notices distinguish stories and the content the owner approves.

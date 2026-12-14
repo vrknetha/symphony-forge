@@ -128,3 +128,489 @@ const {rows} = require('@aws-sdk/client-dynamodb');
                               "RUNNERS_ENABLED": "true"})
     assert run.returncode == 0, run.stderr
     return json.loads(run.stdout)
+
+
+def run_scenario(folder, webhook_package, timer_package, steps, *, app=None, extra=None, machine_limit=2):
+    """Run packaged webhook and timer zips across a multi-step timeline of events, ticks, and faults."""
+    for name, package in (("webhook", webhook_package), ("timer", timer_package)):
+        target = folder / name
+        target.mkdir(parents=True)
+        with zipfile.ZipFile(package) as packed:
+            packed.extractall(target)
+
+    for service, source in {
+        "secrets-manager": """
+exports.GetSecretValueCommand = class { constructor(input) { this.input = input; } };
+exports.CreateSecretCommand = class { constructor(input) { this.input = input; } };
+exports.DeleteSecretCommand = class { constructor(input) { this.input = input; } };
+exports.secrets = {};
+exports.deletedSecrets = [];
+exports.SecretsManagerClient = class {
+  async send(cmd) {
+    const extra = JSON.parse(process.env.EXTRA_FIELDS || '{}');
+    if (cmd instanceof exports.GetSecretValueCommand) {
+      if (cmd.input.SecretId !== 'forge-runners-42-app') throw Error('Wrong App secret: ' + cmd.input.SecretId);
+      return { SecretString: process.env.STORED_APP, ...extra };
+    }
+    if (cmd instanceof exports.CreateSecretCommand) {
+      if (exports.secrets[cmd.input.Name]) throw Object.assign(Error(), { name: 'ResourceExistsException' });
+      exports.secrets[cmd.input.Name] = { SecretString: cmd.input.SecretString, Tags: cmd.input.Tags ?? [] };
+      return { ARN: 'arn:aws:secretsmanager:ap-south-1:123456789012:secret:' + cmd.input.Name,
+               Name: cmd.input.Name, ...extra };
+    }
+    if (cmd instanceof exports.DeleteSecretCommand) {
+      exports.deletedSecrets.push(cmd.input.SecretId);
+      if (!exports.secrets[cmd.input.SecretId]) throw Object.assign(Error(), { name: 'ResourceNotFoundException' });
+      delete exports.secrets[cmd.input.SecretId];
+      return { Name: cmd.input.SecretId, ...extra };
+    }
+    throw Error('Unexpected SecretsManager command');
+  }
+};
+""",
+        "dynamodb": r"""
+exports.PutItemCommand = class { constructor(input) { this.input = input; } };
+exports.UpdateItemCommand = class { constructor(input) { this.input = input; } };
+exports.DeleteItemCommand = class { constructor(input) { this.input = input; } };
+exports.ScanCommand = class { constructor(input) { this.input = input; } };
+exports.TransactWriteItemsCommand = class { constructor(input) { this.input = input; } };
+exports.rows = {};
+function checkCondition(row, cond, names, values) {
+  if (!cond) return true;
+  return cond.split(' OR ').some(part => {
+    if (part === 'attribute_not_exists(pk)') return !row;
+    const match = /^(#\w+) IN \((.*)\)$/.exec(part);
+    if (!match) throw Error('Unexpected condition: ' + part);
+    return match[2].split(', ').some(value => row?.[names[match[1]]]?.S === values[value].S);
+  });
+}
+function applyUpdate(row, expr, names = {}, values = {}) {
+  if (!expr.startsWith('SET ')) throw Error('Unexpected update: ' + expr);
+  for (const part of expr.slice(4).split(',')) {
+    const [lhs, rhs] = part.trim().split('=').map(s => s.trim());
+    row[names[lhs] ?? lhs] = structuredClone(values[rhs]);
+  }
+}
+exports.DynamoDBClient = class {
+  async send(cmd) {
+    const extra = JSON.parse(process.env.EXTRA_FIELDS || '{}');
+    if (cmd instanceof exports.ScanCommand) {
+      if (cmd.input.TableName !== 'forge-runners-42') throw Error('Wrong table');
+      return { Items: Object.values(exports.rows).map(r => structuredClone(r)), ...extra };
+    }
+    if (cmd instanceof exports.PutItemCommand) {
+      if (cmd.input.TableName !== 'forge-runners-42') throw Error('Wrong table');
+      const { Item, ConditionExpression, ExpressionAttributeNames, ExpressionAttributeValues } = cmd.input;
+      const key = Item.pk.S;
+      if (!checkCondition(exports.rows[key], ConditionExpression, ExpressionAttributeNames, ExpressionAttributeValues)) {
+        throw Object.assign(Error(), { name: 'ConditionalCheckFailedException' });
+      }
+      exports.rows[key] = structuredClone(Item);
+      return { ...extra };
+    }
+    if (cmd instanceof exports.UpdateItemCommand) {
+      if (cmd.input.TableName !== 'forge-runners-42') throw Error('Wrong table');
+      const key = cmd.input.Key.pk.S;
+      const row = exports.rows[key] ?? (exports.rows[key] = { pk: { S: key } });
+      applyUpdate(row, cmd.input.UpdateExpression, cmd.input.ExpressionAttributeNames, cmd.input.ExpressionAttributeValues);
+      return { ...extra };
+    }
+    if (cmd instanceof exports.DeleteItemCommand) {
+      if (cmd.input.TableName !== 'forge-runners-42') throw Error('Wrong table');
+      delete exports.rows[cmd.input.Key.pk.S];
+      return { ...extra };
+    }
+    if (cmd instanceof exports.TransactWriteItemsCommand) {
+      for (const entry of cmd.input.TransactItems) {
+        if (entry.Put) {
+          if (entry.Put.TableName !== 'forge-runners-42') throw Error('Wrong table');
+          const key = entry.Put.Item.pk.S;
+          if (!checkCondition(exports.rows[key], entry.Put.ConditionExpression,
+                              entry.Put.ExpressionAttributeNames, entry.Put.ExpressionAttributeValues)) {
+            throw Object.assign(Error(), { name: 'TransactionCanceledException' });
+          }
+        }
+      }
+      for (const entry of cmd.input.TransactItems) {
+        if (entry.Put) exports.rows[entry.Put.Item.pk.S] = structuredClone(entry.Put.Item);
+        if (entry.Update) {
+          if (entry.Update.TableName !== 'forge-runners-42') throw Error('Wrong table');
+          const key = entry.Update.Key.pk.S;
+          const row = exports.rows[key];
+          if (!row) throw Error('Missing row for update: ' + key);
+          applyUpdate(row, entry.Update.UpdateExpression,
+                      entry.Update.ExpressionAttributeNames, entry.Update.ExpressionAttributeValues);
+        }
+        if (entry.Delete) {
+          if (entry.Delete.TableName !== 'forge-runners-42') throw Error('Wrong table');
+          delete exports.rows[entry.Delete.Key.pk.S];
+        }
+      }
+      return { ...extra };
+    }
+    throw Error('Unexpected DynamoDB command');
+  }
+};
+""",
+        "ec2": """
+exports.RunInstancesCommand = class { constructor(input) { this.input = input; } };
+exports.DescribeInstancesCommand = class { constructor(input) { this.input = input; } };
+exports.TerminateInstancesCommand = class { constructor(input) { this.input = input; } };
+exports.launches = [];
+exports.terminatedRequests = [];
+exports.instances = {};
+exports.byToken = {};
+exports.nextError = null;
+exports.EC2Client = class {
+  async send(cmd) {
+    const extra = JSON.parse(process.env.EXTRA_FIELDS || '{}');
+    if (cmd instanceof exports.RunInstancesCommand) {
+      exports.launches.push(structuredClone(cmd.input));
+      if (exports.nextError) {
+        const spec = exports.nextError;
+        if (spec.once) exports.nextError = null;
+        if (spec.createHidden && !exports.byToken[cmd.input.ClientToken]) {
+          const id = 'i-' + String(Object.keys(exports.instances).length + 1).padStart(4, '0');
+          const tags = (cmd.input.TagSpecifications ?? []).flatMap(s => s.Tags ?? []);
+          exports.instances[id] = { InstanceId: id, State: { Name: 'running' },
+                                    LaunchTime: new Date(Date.now()), Tags: tags, ...extra };
+          exports.byToken[cmd.input.ClientToken] = id;
+        }
+        throw Object.assign(Error(spec.message || spec.name), { name: spec.name, Code: spec.name });
+      }
+      if (!exports.byToken[cmd.input.ClientToken]) {
+        const id = 'i-' + String(Object.keys(exports.instances).length + 1).padStart(4, '0');
+        const tags = (cmd.input.TagSpecifications ?? []).flatMap(s => s.Tags ?? []);
+        exports.instances[id] = { InstanceId: id, State: { Name: 'running' },
+                                  LaunchTime: new Date(Date.now()), Tags: tags, ...extra };
+        exports.byToken[cmd.input.ClientToken] = id;
+      }
+      const inst = exports.instances[exports.byToken[cmd.input.ClientToken]];
+      return { Instances: [structuredClone(inst)], ...extra };
+    }
+    if (cmd instanceof exports.DescribeInstancesCommand) {
+      let list = Object.values(exports.instances);
+      if (cmd.input.InstanceIds) {
+        const wanted = new Set(cmd.input.InstanceIds);
+        list = list.filter(i => wanted.has(i.InstanceId));
+      }
+      for (const f of cmd.input.Filters ?? []) {
+        if (f.Name.startsWith('tag:')) {
+          const key = f.Name.slice(4);
+          const vals = new Set(f.Values ?? []);
+          list = list.filter(i => (i.Tags ?? []).some(t => t.Key === key && vals.has(t.Value)));
+        }
+      }
+      return { Reservations: list.length ? [{ Instances: list.map(i => structuredClone(i)) }] : [], ...extra };
+    }
+    if (cmd instanceof exports.TerminateInstancesCommand) {
+      for (const id of cmd.input.InstanceIds ?? []) {
+        exports.terminatedRequests.push(id);
+        if (exports.instances[id] && exports.instances[id].State.Name !== 'terminated') {
+          exports.instances[id].State = { Name: 'shutting-down' };
+        }
+      }
+      return { TerminatingInstances: (cmd.input.InstanceIds ?? []).map(id => ({ InstanceId: id })), ...extra };
+    }
+    throw Error('Unexpected EC2 command');
+  }
+};
+""",
+    }.items():
+        sdk = folder / "node_modules" / f"@aws-sdk/client-{service}"
+        sdk.mkdir(parents=True)
+        (sdk / "index.js").write_text(source, encoding="utf-8")
+
+    driver = """
+const { createHmac, generateKeyPairSync } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+const webhook = require('./webhook/index.js');
+const timer = require('./timer/index.js');
+const { rows } = require('@aws-sdk/client-dynamodb');
+const { secrets, deletedSecrets } = require('@aws-sdk/client-secrets-manager');
+const ec2 = require('@aws-sdk/client-ec2');
+
+let nowMs = Date.parse('2026-12-01T10:00:00Z');
+Date.now = () => nowMs;
+
+const extra = JSON.parse(process.env.EXTRA_FIELDS || '{}');
+const githubCalls = [];
+const deletedRunners = [];
+const ghState = { repoPrivate: true, jobs: {}, runners: {}, nextRunnerId: 501, jitError: null };
+
+globalThis.fetch = async (url, options = {}) => {
+  const { pathname, origin } = new URL(url);
+  if (origin !== 'https://api.github.com') throw Error('Unexpected GitHub origin: ' + origin);
+  const method = options.method || 'GET';
+  const auth = options.headers?.Authorization;
+  const body = options.body ? JSON.parse(options.body) : undefined;
+  githubCalls.push({ method, pathname, auth, body });
+  if (pathname === '/app/installations/70/access_tokens' && method === 'POST' && auth?.startsWith('Bearer ey')) {
+    return Response.json({ token: 'repo-42-token', ...extra }, { status: 201 });
+  }
+  if (pathname === '/repositories/42' && auth === 'Bearer repo-42-token') {
+    return Response.json({ id: 42, private: ghState.repoPrivate, full_name: process.env.APP_REPO, ...extra });
+  }
+  const jobMatch = /^\\/repos\\/([^/]+\\/[^/]+)\\/actions\\/jobs\\/(\\d+)$/.exec(pathname);
+  if (jobMatch && jobMatch[1] === process.env.APP_REPO && auth === 'Bearer repo-42-token') {
+    const id = Number(jobMatch[2]);
+    const spec = ghState.jobs[id] ?? 'queued';
+    if (typeof spec === 'number') return Response.json({ message: 'Not Found' }, { status: spec });
+    return Response.json({ id, status: spec, head_branch: 'main', ...extra });
+  }
+  if (pathname === '/repos/' + process.env.APP_REPO + '/actions/runners/generate-jitconfig' &&
+      method === 'POST' && auth === 'Bearer repo-42-token') {
+    if (ghState.jitError) {
+      const code = ghState.jitError.status;
+      if (ghState.jitError.once) ghState.jitError = null;
+      return Response.json({ message: 'Runner registration failed' }, { status: code });
+    }
+    const id = ghState.nextRunnerId++;
+    ghState.runners[id] = { id, name: body.name, ...extra };
+    return Response.json({
+      runner: ghState.runners[id],
+      encoded_jit_config: 'jit-secret-' + body.name,
+      ...extra,
+    }, { status: 201 });
+  }
+  if (pathname === '/repos/' + process.env.APP_REPO + '/actions/runners' &&
+      method === 'GET' && auth === 'Bearer repo-42-token') {
+    return Response.json({ runners: Object.values(ghState.runners), ...extra });
+  }
+  const delMatch = /^\\/repos\\/([^/]+\\/[^/]+)\\/actions\\/runners\\/(\\d+)$/.exec(pathname);
+  if (delMatch && delMatch[1] === process.env.APP_REPO && method === 'DELETE' && auth === 'Bearer repo-42-token') {
+    const id = Number(delMatch[2]);
+    deletedRunners.push(id);
+    if (!ghState.runners[id]) return new Response(null, { status: 404 });
+    delete ghState.runners[id];
+    return new Response(null, { status: 204 });
+  }
+  throw Error('Unexpected GitHub call: ' + method + ' ' + pathname);
+};
+
+(async () => {
+  const input = JSON.parse(readFileSync(0, 'utf8'));
+  let app = input.app;
+  if (!app) {
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+    });
+    app = { id: 1, slug: 'forge-test', pem: privateKey, webhook_secret: 'runner-app-test-secret' };
+  }
+  process.env.STORED_APP = JSON.stringify(app);
+  const webhookReplies = [];
+  const tickReplies = [];
+  for (const step of input.steps) {
+    if (step.op === 'webhook') {
+      const raw = JSON.stringify(step.payload);
+      const encoded = Boolean(step.encoded);
+      const body = encoded ? Buffer.from(raw, 'utf8').toString('base64') : raw;
+      const digest = createHmac('sha256', app.webhook_secret).update(Buffer.from(raw, 'utf8')).digest('hex');
+      const sig = step.signature === false ? 'sha256=' + '0'.repeat(64) : 'sha256=' + digest;
+      webhookReplies.push(await webhook.handler({
+        requestContext: {}, isBase64Encoded: encoded, body,
+        headers: { 'X-GitHub-Event': step.event_type || 'workflow_job', 'X-Hub-Signature-256': sig },
+      }));
+      nowMs += 1000;
+    } else if (step.op === 'tick') {
+      tickReplies.push(await timer.handler({}));
+      nowMs += 1000;
+    } else if (step.op === 'ec2_state') {
+      ec2.instances[step.instance_id].State = { Name: step.state };
+    } else if (step.op === 'ec2_error') {
+      ec2.nextError = step.error || null;
+    } else if (step.op === 'github_job') {
+      ghState.jobs[step.job_id] = step.status;
+    } else if (step.op === 'github_repo') {
+      ghState.repoPrivate = Boolean(step.private);
+    } else if (step.op === 'github_jit_error') {
+      ghState.jitError = step.status ? { status: step.status, once: Boolean(step.once) } : null;
+    } else if (step.op === 'advance_time') {
+      nowMs += step.seconds * 1000;
+    } else {
+      throw Error('Unknown step: ' + step.op);
+    }
+  }
+  console.log(JSON.stringify({
+    webhookReplies, tickReplies, rows, secrets, deletedSecrets,
+    launches: ec2.launches, instances: ec2.instances, terminatedRequests: ec2.terminatedRequests,
+    githubCalls, runners: ghState.runners, deletedRunners,
+  }));
+})();
+"""
+    run = subprocess.run([NODE, "-e", driver], cwd=folder, text=True, capture_output=True, timeout=40,
+                         input=json.dumps({"app": app, "steps": steps}),
+                         env={**os.environ, "REPO_ID": "42", "TABLE_NAME": "forge-runners-42",
+                              "MACHINE_LIMIT": str(machine_limit), "LAUNCH_TEMPLATE": "lt-42",
+                              "MACHINE_ROLE_ID": "AROAEXAMPLE", "AWS_REGION": "ap-south-1",
+                              "RUNNERS_ENABLED": "true", "APP_REPO": APP_REPO,
+                              "EXTRA_FIELDS": json.dumps(extra or {})})
+    assert run.returncode == 0, run.stderr
+    return json.loads(run.stdout)
+
+
+def run_launch(folder, webhook_package, timer_package, events, *, app=None, extra=None, ticks=1, machine_limit=2):
+    """Run webhook events followed by timer ticks through the packaged handlers."""
+    steps = [{"op": "webhook", "payload": event} for event in events] + [{"op": "tick"} for _ in range(ticks)]
+    return run_scenario(folder, webhook_package, timer_package, steps,
+                        app=app, extra=extra, machine_limit=machine_limit)
+
+
+def run_guest_userdata(folder, user_data, *, secret_name, secret_value, runner_url, runner_sha256, retry_once=True):
+    """Execute the emitted UserData shell script with stubbed host commands and fake IMDS/Secrets Manager."""
+    import sys
+    import tarfile
+
+    folder.mkdir(parents=True, exist_ok=True)
+    fake_bin = folder / "bin"
+    fake_bin.mkdir()
+    runner_home = folder / "runner"
+    runner_home.mkdir()
+    log_path = folder / "commands.jsonl"
+    curl_log = folder / "curl.jsonl"
+    runner_log = folder / "runner.jsonl"
+    state_path = folder / "curl-state.json"
+    state_path.write_text(json.dumps({"reads": 0}), encoding="utf-8")
+
+    # Build a real runner tarball whose ./run.sh logs its arguments and exits cleanly.
+    tarball = folder / "fake-runner.tar.gz"
+    run_sh = folder / "run.sh"
+    run_sh.write_text(
+        f'#!{sys.executable}\n'
+        f'import json, sys\n'
+        f'with open({json.dumps(str(runner_log))}, "a", encoding="utf-8") as out:\n'
+        f'    out.write(json.dumps(sys.argv[1:]) + "\\n")\n',
+        encoding="utf-8",
+    )
+    run_sh.chmod(0o755)
+    with tarfile.open(tarball, "w:gz") as archive:
+        archive.add(run_sh, arcname="run.sh")
+
+    def install(name, script):
+        path = fake_bin / name
+        path.write_text(script, encoding="utf-8")
+        path.chmod(0o755)
+
+    for cmd in ("apt-get", "useradd", "usermod", "chown", "sleep", "shutdown"):
+        install(cmd, f'#!{sys.executable}\nimport json, sys\n'
+                     f'with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:\n'
+                     f'    out.write(json.dumps([{json.dumps(cmd)}, *sys.argv[1:]]) + "\\n")\n')
+
+    install("id", f'#!{sys.executable}\nimport sys\nsys.exit(1)\n')
+    install("getent", f'#!/bin/sh\necho "runner:x:1000:1000::{runner_home}:/bin/bash"\n')
+    install("sha256sum", f'''#!{sys.executable}
+import json, pathlib, sys
+line = sys.stdin.read().strip()
+with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:
+    out.write(json.dumps(["sha256sum", line]) + "\\n")
+digest, path = line.split(None, 1)
+if digest != {json.dumps(runner_sha256)} or not pathlib.Path(path).is_file():
+    sys.stderr.write(f"checksum mismatch: {{digest}}\\n")
+    sys.exit(1)
+''')
+    install("jq", f'''#!{sys.executable}
+import json, sys
+args = sys.argv[1:]
+if "-cn" in args:
+    idx = args.index("--arg")
+    key, value = args[idx + 1], args[idx + 2]
+    expr = args[-1]
+    obj = {{"SecretId": value}}
+    if "ForceDeleteWithoutRecovery:true" in expr:
+        obj["ForceDeleteWithoutRecovery"] = True
+    print(json.dumps(obj))
+else:
+    data = json.loads(sys.stdin.read() or "{{}}")
+    field = args[-1].lstrip(".").split()[0]
+    val = data.get(field, "")
+    print("" if val is None else val)
+''')
+    install("su", f'''#!{sys.executable}
+import json, subprocess, sys
+args = sys.argv[1:]
+with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:
+    out.write(json.dumps(["su", *args]) + "\\n")
+cmd = args[args.index("-c") + 1]
+sys.exit(subprocess.run(["bash", "-c", cmd]).returncode)
+''')
+    install("curl", f'''#!{sys.executable}
+import json, pathlib, shutil, sys
+args = sys.argv[1:]
+stdin_text = sys.stdin.read() if "-K" in args else ""
+headers = {{}}
+i = 0
+output = None
+data = None
+sigv4 = None
+url = None
+while i < len(args):
+    a = args[i]
+    if a == "-H":
+        k, v = args[i + 1].split(":", 1)
+        headers[k.strip().lower()] = v.strip()
+        i += 2
+    elif a == "-o":
+        output = args[i + 1]
+        i += 2
+    elif a == "-d":
+        data = args[i + 1]
+        i += 2
+    elif a == "--aws-sigv4":
+        sigv4 = args[i + 1]
+        i += 2
+    elif a in ("-X", "-K"):
+        i += 2
+    elif a.startswith("-"):
+        i += 1
+    else:
+        url = a
+        i += 1
+with open({json.dumps(str(curl_log))}, "a", encoding="utf-8") as out:
+    out.write(json.dumps({{"url": url, "headers": headers, "sigv4": sigv4, "data": data, "stdin": stdin_text}}) + "\\n")
+if url == "http://169.254.169.254/latest/api/token":
+    print("imds-token-1")
+elif url == "http://169.254.169.254/latest/meta-data/iam/security-credentials/":
+    assert headers.get("x-aws-ec2-metadata-token") == "imds-token-1"
+    print("forge-runners-42-machine")
+elif url == "http://169.254.169.254/latest/meta-data/iam/security-credentials/forge-runners-42-machine":
+    assert headers.get("x-aws-ec2-metadata-token") == "imds-token-1"
+    print(json.dumps({{"AccessKeyId": "ASIAFAKE", "SecretAccessKey": "secretkey", "Token": "sess-tok"}}))
+elif url == {json.dumps(runner_url)}:
+    shutil.copyfile({json.dumps(str(tarball))}, output)
+elif url == "https://secretsmanager.ap-south-1.amazonaws.com/":
+    assert sigv4 == "aws:amz:ap-south-1:secretsmanager", sigv4
+    assert headers.get("x-amz-security-token") == "sess-tok"
+    assert 'user = "ASIAFAKE:secretkey"' in stdin_text
+    payload = json.loads(data)
+    target = headers.get("x-amz-target")
+    if target == "secretsmanager.GetSecretValue":
+        state_file = pathlib.Path({json.dumps(str(state_path))})
+        state = json.loads(state_file.read_text(encoding="utf-8"))
+        state["reads"] += 1
+        state_file.write_text(json.dumps(state), encoding="utf-8")
+        if {repr(bool(retry_once))} and state["reads"] == 1:
+            sys.exit(22)
+        if payload.get("SecretId") != {json.dumps(secret_name)}:
+            sys.exit(22)
+        print(json.dumps({{"SecretString": {json.dumps(secret_value)}}}))
+    elif target == "secretsmanager.DeleteSecret":
+        assert payload == {{"SecretId": {json.dumps(secret_name)}, "ForceDeleteWithoutRecovery": True}}, payload
+        print("{{}}")
+    else:
+        sys.exit(1)
+else:
+    sys.exit(1)
+''')
+
+    script_path = folder / "userdata.sh"
+    script_path.write_text(user_data, encoding="utf-8")
+    run = subprocess.run(["bash", str(script_path)], cwd=folder, text=True, capture_output=True, timeout=40,
+                         env={"PATH": f"{fake_bin}{os.pathsep}/usr/bin{os.pathsep}/bin", "HOME": str(folder)})
+    assert run.returncode == 0, run.stdout + run.stderr
+    read_lines = lambda p: [json.loads(line) for line in p.read_text("utf-8").splitlines() if line.strip()] if p.exists() else []
+    return {
+        "commands": read_lines(log_path),
+        "curl": read_lines(curl_log),
+        "runner": read_lines(runner_log),
+    }

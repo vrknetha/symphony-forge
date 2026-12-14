@@ -196,7 +196,7 @@ def next_step(args: Any) -> int:
         return 0
     offered: dict[str, str] = {}
     lines = warnings + stops.full_report(top, _report(top, history, schedules=True, numbers=True, facts=facts,
-                                                     offered=offered), github.get("open", []))
+                                                     offered=offered), github.get("open", []), history=history)
     lines += intake.missing_plan_lines(top, history) + machine.removed_part_lines(top, history)
     step = ([journey.step_line(top, _report_config(top, {}), history, idle=_idle(top)[0] in lines)]
             if (top / "forge.toml").is_file() else [])
@@ -300,7 +300,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     # Bulk Git history is independent of the machine view's minute-long GitHub cache.
     github = (facts["github"] if facts is not None else board_facts.prs(top)) if history is not None else None
     if github is None and history is not None:  # the board's one try failed: unknown, no live call per item
-        merged_prs, opened = set(), []
+        merged_prs, opened = set(), board_facts.cached_open_prs(top)
     elif github is None:
         merged_prs = board_facts.same_repo_branches(_prs(
             top, "merged", "headRefName,isCrossRepository")) if trees else set()
