@@ -69,6 +69,7 @@ def _waiting(repo, tmp_path):
                 wait.kill()
             wait.wait(timeout=10)
     assert not gh_called.exists()
+    assert "git fetch" not in trace.read_text(encoding="utf-8")
 
 
 # Done-when 5: a chat sees a new runner stop while an owner stop remains, without GitHub.
@@ -216,12 +217,26 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
         pass
     _start_fix(repo, "next-fix")
     _owner_stop(repo, "saved-fix", "next-fix")
-    # Wait now refreshes origin, so publish the simulated merge to the remote.
+    # Publish the simulated merge to origin and update local origin/main (wait mode stays offline).
     repo.git("fetch", "-q", str(client), "refs/heads/fix/saved-fix:refs/heads/main", cwd=remote)
+    repo.git("fetch", "-q", "origin", "main")
     repo.git("worktree", "remove", str(repo.path.with_name(f"{repo.path.name}-fix-saved-fix")))
     batch = repo.forge("next", "--wait", timeout=15)
     assert batch.returncode == 0, batch.stderr
     assert "next-fix needs you:" in batch.stdout and "Merged saved-fix." in batch.stdout
+    with _waiting(repo, tmp_path):
+        pass
+    # A cached open PR snapshot keeps wait mode open offline without gh or git fetch.
+    repo.git("worktree", "remove", str(repo.path.with_name(f"{repo.path.name}-fix-next-fix")))
+    repo.git("branch", "-D", "fix/next-fix")
+    repo.git("branch", "-D", "fix/saved-fix")
+    repo.git("worktree", "remove", str(repo.path.with_name(f"{repo.path.name}-fix-drop-fix")))
+    repo.git("branch", "-D", "fix/drop-fix")
+    repo.write(".git/forge/runner.json", '{"stopped": [], "told": {}}')
+    repo.write(".git/forge/prs-cache.json", json.dumps({
+        "open_snapshot": [{"headRefName": "fix/cached-pr", "state": "OPEN", "isCrossRepository": False,
+                           "headRefOid": "0" * 40, "url": URL, "body": ""}],
+    }))
     with _waiting(repo, tmp_path):
         pass
 

@@ -292,6 +292,22 @@ def pick_up(item: str, branches: list[str], *, allow_size: bool = False,
         if not allow_size:
             owner_choices.require_size(path, state)
         return path
+    for branch in branches:
+        if (not git("branch", "--list", branch, cwd=top)
+                or run("git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{branch}", cwd=top).returncode == 0):
+            continue
+        state = story.json_of(show(branch, repo.state_path(item), top))
+        if state.get("branch") != branch:
+            continue
+        if "/" not in item and state.get("status") == "dropped":
+            raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
+        if tool:
+            check_tool(top, item, tool, ref=branch)
+        path = _folder(item.replace("/", "-") if "/" in item else f"fix-{item}")
+        git("worktree", "add", "-q", str(path), branch, cwd=top)
+        if not allow_size:
+            owner_choices.require_size(path, state)
+        return path
     return None
 
 

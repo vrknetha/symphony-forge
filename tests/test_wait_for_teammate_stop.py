@@ -32,6 +32,7 @@ def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_
         peer.git("push", "origin", branch)
 
     publish()
+    repo.git("fetch", "-q", "origin")
     trace, output = tmp_path / "git-trace", tmp_path / "wait-output"
     with output.open("wb") as stream, subprocess.Popen(
         [sys.executable, str(repo.bin / "forge"), "next", "--wait"],
@@ -48,13 +49,17 @@ def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_
             if source == "branch":
                 state["stop"] = {"question": reason, "at": at}
                 publish()
+                # Wait mode stays offline and reads local refs updated by a fetch.
+                repo.git("fetch", "-q", "origin")
             else:
                 record = {"events": [{"event": "worker question", "item": item, "id": "question",
                                       "question": reason, "at": at}]}
                 body = f"<!-- forge:begin -->\n<!-- forge:time-record {json.dumps(record)} -->\n<!-- forge:end -->"
-                gh.respond("pr", "list", "--state", "open", stdout=json.dumps([
-                    {"headRefName": branch, "headRefOid": peer.git("rev-parse", "HEAD"), "body": body},
-                ]))
+                # Wait mode stays offline and reads the cached open PR snapshot in prs-cache.json.
+                repo.write(".git/forge/prs-cache.json", json.dumps({
+                    "open_snapshot": [{"headRefName": branch, "headRefOid": peer.git("rev-parse", "HEAD"),
+                                       "state": "OPEN", "isCrossRepository": False, "body": body}],
+                }))
             assert wait.wait(timeout=30) == 0, output.read_text(encoding="utf-8")
         finally:
             if wait.poll() is None:
@@ -62,4 +67,5 @@ def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_
             wait.wait(timeout=10)
 
     assert f"{item} needs you:\n{reason}" in output.read_text(encoding="utf-8")
+    assert "git fetch" not in trace.read_text(encoding="utf-8")
     assert repo.git("worktree", "list", "--porcelain").count("worktree ") == 1

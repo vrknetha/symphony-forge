@@ -459,12 +459,17 @@ def full_report(top: Path, lines: list[str], prs: list[dict] | None = None) -> l
         if question and question["first_accepted_at"] is None:
             lines.append(f"{item}: {runner_questions.PENDING}")
     local = {record["branch"] for record in data.get("runner_stops", {}).values()}
+    from forge import work_queue
+
     for pr in prs or []:
-        if pr.get("headRefName") in local or not (shared := runner_questions.published(pr)):
+        if pr.get("headRefName") in local or not (shared := work_queue.published_stop(pr)):
             continue
-        if shared["text"] not in report:
-            lines.extend([pr.get("url", ""), shared["text"]])
-        if not shared["accepted"]:
+        question = shared.get("question")
+        text = question["text"] if question else shared["reason"]
+        step = work_queue._next_line(shared["next_step"])
+        if text not in report or step not in lines:
+            lines.extend([pr.get("url", ""), text, step])
+        if question and not question["accepted"]:
             lines.append(f"{pr.get('url', '')} {runner_questions.PENDING}")
     return lines
 
@@ -602,54 +607,17 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
     return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
-def _published_parts(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
-    from forge import close, nextstep, review
-
-    repo.run("git", "fetch", "-q", "--prune", "--no-write-fetch-head", "origin", cwd=top, timeout=15)
-    trees, tips = story.worktrees(top), nextstep.branch_tips(top)
-    parts = {item: branch for item in task._started(story.landed_ref(top), top)
-             if (branch := f"task/{item.replace('/', '-')}") not in trees
-             and f"refs/remotes/origin/{branch}" in tips}
-    if not parts:
-        return False, []
-    prs = {pr["headRefName"]: pr for pr in nextstep._prs(top, "open", "headRefName,headRefOid,body")}
-    active, rows = False, []
-    for item, branch in parts.items():
-        pr = prs.get(branch)
-        state = nextstep.remote_state(top, item, branch, pr)
-        if not state or state.get("status") == "dropped":
-            continue
-        active = True
-        for wait in nextstep.person_waits(top, item, state, "started", pr):
-            reason = wait["detail"]
-            if wait["reason"] == "review loop":
-                reason = reason or review.stop_question(top, item, state)
-                step = close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1]
-            elif wait["reason"] == "worker question":
-                step = close.REFUSALS["question"][1]
-            else:
-                reason, step = "Resolve the merge conflict.", "forge close {item}"
-            rows.append((item, reason, "Next: " + step.format(item=item)))
-            break
-    return active or bool(rows), rows
-
-
 def wait_for_stop(top: Path) -> int:
-    """Wait for a change in local runner records or published parts."""
-    from forge import planrun, runner
+    """Wait for a change in local runner records, refs and the cached open PR snapshot."""
+    from forge import work_queue
 
     path = repo._common_path(top) / "forge" / "runner.json"
     receipt = None
     tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
-    refresh_interval = float(os.environ.get("FORGE_RUNNER_PASS", "30"))
-    refresh_at, published_work = 0.0, False
     while True:
-        # Other processes can change the worktrees and Git refs between polls.
+        # Other processes can change the worktrees, Git refs and cached PR snapshot between polls.
         with repo.command_cache():
-            remote = None
-            if time.monotonic() >= refresh_at:
-                published_work, remote = _published_parts(top)
-                refresh_at = time.monotonic() + refresh_interval
+            has_work, remote = work_queue.wait_state(top)
             try:
                 if receipt is None:
                     path.parent.mkdir(exist_ok=True)
@@ -667,16 +635,7 @@ def wait_for_stop(top: Path) -> int:
                 for notice in notices:
                     print(notice)
                 return 0
-            landed = story.landed_ref(top)
-            current, pending = runner._current_parts(top)
-            if not (count or published_work or pending or any(
-                not task._merged(landed, item, top)
-                and ("/" not in item or item.split("/", 1)[0] in current)
-                for item, _, _, state in runner._local_started(top)
-            ) or any(
-                planrun.eligible(key, tree, path.parent / f"plan-{key}.lock")
-                for key, tree in story.stories_here(top).items()
-            )):
+            if not (count or has_work):
                 print("No work is left.")
                 return 0
         time.sleep(tick)
