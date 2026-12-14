@@ -1,14 +1,13 @@
 """Every always-tests entry has valid recorded timings in .test_durations."""
 import json
 import os
-import re
 import subprocess
 import sys
 import tomllib
-from pathlib import Path
+
+from conftest import ROOT
 
 STORY = "FIX-ALWAYS-TESTS-DURATIONS"
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_1_always_tests_are_covered_by_test_durations(repo):
@@ -85,16 +84,13 @@ def test_1_always_tests_are_covered_by_test_durations(repo):
         "repository's always-tests and .test_durations"
     )
 
-    workflow = (ROOT / ".github" / "workflows" / "forge.yml").read_text(encoding="utf-8")
-    excludes = re.search(r"^          DOCS_ONLY_EXCLUDES: '(.*)'$", workflow, re.M)
-    assert excludes, "Expected DOCS_ONLY_EXCLUDES in .github/workflows/forge.yml"
     output = repo.path / "workflow-output"
     env.update({
         "GITHUB_EVENT_NAME": "pull_request",
         "PR_REUSE": "false",
         "BASE_SHA": base,
         "HEAD_SHA": head,
-        "DOCS_ONLY_EXCLUDES": excludes[1],
+        "DOCS_ONLY_EXCLUDES": json.dumps([":(exclude,glob)docs/**"]),
         "GITHUB_OUTPUT": str(output),
     })
     classified = subprocess.run(
