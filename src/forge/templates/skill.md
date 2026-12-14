@@ -226,6 +226,9 @@ starting commit. CI selection gets 120 seconds after admission. Empty selections
 CI covers timeouts and unsafe selections. Both then run `forge test --handback` for proof list
 entries, applicable UI rules and standalone lint. Bundled lint stays on its usual path.
 Fix failures, commit and rerun the failed command with the same base this round.
+`forge test --full` runs only on the latest commit of the default branch and refuses worker
+branches; never assign it for pre-close branch proof (use `forge.toml`'s `test` command directly
+on the branch, or assign `forge test --full` after merge).
 
 ## GitHub merge protection
 

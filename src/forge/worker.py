@@ -16,7 +16,7 @@ from string import Template
 from typing import Any
 
 from forge import agent_tools, antigravity, box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
-from forge import fasttest, round_notes
+from forge import fasttest, fullrun, round_notes
 from forge.repo import git, refuse
 
 HERE = Path(__file__).parent
@@ -426,7 +426,7 @@ def _work(args: argparse.Namespace) -> bool:
         base: str
 
         def with_tests(prompt: str) -> str:
-            return prefix + prompt.replace("{forge-test-step}", roles.worker_test_step(place, base, incoming))
+            return prefix + prompt.replace("{forge-test-step}", roles.worker_test_step(place, base, incoming) + fullrun.branch_proof_note(top, prompt))
 
         repo.record_event(top, item, "work phase", lane_id=admission["id"],
                           phase="fixing_findings" if findings or failing else "building")

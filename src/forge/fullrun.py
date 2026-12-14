@@ -155,6 +155,22 @@ def needs_companion_proof(top: Path, commit: str) -> bool:
     return config is not None and repo._config_text(config)["repo"] == "forge-source"
 
 
+def branch_proof_note(top: Path, prompt: str) -> str:
+    """Guide workers away from `forge test --full` when a brief mentions it on a branch."""
+    body = "\n".join(line for line in prompt.splitlines()
+                     if not line.startswith("Run `forge test --full` only on the default branch"))
+    if not re.search(r"\bforge\s+test\s+--full\b", body):
+        return ""
+    default = repo.default_branch(top)
+    cfg = repo.config(top, ref="HEAD" if repo.merge_open(top) else None)
+    command = cfg.get("test", "")
+    run_direct = f"`{command}`" if command else "`forge.toml`'s configured `test` command"
+    return (f" Do not run `forge test --full` on this worker branch: it runs only on the latest "
+            f"commit of `{default}` and refuses worker branches. Run {run_direct} directly on "
+            f"this branch for full-suite proof, and leave `forge test --full` for `{default}` "
+            "after merge.")
+
+
 def run(top: Path) -> int:
     command = repo.config(top)["test"]
     if not command:
@@ -172,6 +188,13 @@ def run(top: Path) -> int:
     event_checkout = generated and (batch or event == "schedule" or (
         event == "workflow_dispatch" and os.environ.get("GITHUB_REF") == f"refs/heads/{default}"
         and os.environ.get("GITHUB_SHA") == head))
+    branch = repo.git("branch", "--show-current", cwd=top)
+    if not event_checkout and (
+            branch.startswith(("task/", "fix/", "forge/")) or os.environ.get("FORGE_WORKER") == "1"):
+        raise repo.Refused(
+            f"The full run must use the latest commit on {default}, not a worker branch. Next: "
+            f"run {command} directly on this branch, and run forge test --full on {default} after merge.",
+            "")
     sha = head if event_checkout else latest(top)
     if head != sha:
         raise repo.Refused(
