@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\ttests/installed_release.py\tSix other companion/upgrade tests still set UV_NO_INDEX=1, which uv ignores and can reach PyPI when the current version is published.",
+      "kind": "bug",
+      "path": "tests/installed_release.py",
+      "line": 31,
+      "text": "Six other companion/upgrade tests still set UV_NO_INDEX=1, which uv ignores and can reach PyPI when the current version is published.",
+      "from": "worker",
+      "item": "FORGE-RUNAGE-1/PICKUP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tStandard: Keep internal record formats out of tests\tFORGE-RUNAGE-1/PICKUP",
       "kind": "bug",
       "path": "tests/test_runner_moves_approved_work_to_merge.py",
