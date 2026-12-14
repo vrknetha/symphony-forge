@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 import conftest
+from aws_endpoints import NODE, run_launch
 from aws_fakes import aws_calls, aws_client, clear_aws_calls, cross_budget, install_fake_aws
 from test_approval import _digest
 from test_close import PIN, body, env, finding, pr_section, report, run  # noqa: F401  # env is a pytest fixture
@@ -344,6 +345,22 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
         assert ["lambda", "invoke"] in [call[:2] for call in aws_calls(repo.bin)]
         assert "Verified the GitHub App can reach only acme/demo." in done.stdout
         assert ["lambda", "update-function-code"] not in [call[:2] for call in aws_calls(repo.bin)]
+        if NODE:
+            # GitHub's token, repository, job and JIT replies carry extra fields; the packaged
+            # webhook and timer still register a one-job runner using the installation token.
+            launched = run_launch(
+                env.tmp / "aws-jit-contract",
+                repo.bin / "forge-runners-42-webhook.zip",
+                repo.bin / "forge-runners-42-timer.zip",
+                [{"action": "queued", "installation": {"id": 70},
+                  "repository": {"id": 42, "private": True, "full_name": "acme/demo"},
+                  "workflow_job": {"id": 91, "labels": ["forge-aws"], "head_branch": "main"}}],
+                extra=EXTRA,
+            )
+            assert launched["tickReplies"] == [{"started": 1}]
+            assert any(c["pathname"].endswith("/actions/runners/generate-jitconfig") and
+                       c["auth"] == "Bearer repo-42-token" for c in launched["githubCalls"])
+            assert launched["secrets"]["forge-jit/42/91-1"]["SecretString"] == "jit-config-secret-payload"
     elif tool == "autoreview":
         # Forge reads only the findings and review_status of Autoreview's report.
         env.reviews({"exit": 1, "report": {**report({**finding("P2", "Simpler: drop the cache"),
