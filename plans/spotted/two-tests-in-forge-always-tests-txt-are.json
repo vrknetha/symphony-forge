@@ -133,6 +133,17 @@
       "closed_by": "two-tests-in-forge-always-tests-txt-are"
     },
     {
+      "key": "bug\ttests/test_slack_wake.py\ttest_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume reads stderr_text() synchronously after barrier-3 without waiting for the stderr reader thread, causing flaky AssertionError on busy CI.",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 584,
+      "text": "test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume reads stderr_text() synchronously after barrier-3 without waiting for the stderr reader thread, causing flaky AssertionError on busy CI.",
+      "from": "worker",
+      "item": "two-tests-in-forge-always-tests-txt-are",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_pytest_picker_replays_release_changes.py\tThe release v1.2.6 picker replay already selects 70 files on main, leaving zero headroom below its 71-file ceiling for future tests that read a release file.",
       "kind": "edge",
       "path": "tests/test_pytest_picker_replays_release_changes.py",
