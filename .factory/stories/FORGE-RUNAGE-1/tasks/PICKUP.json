@@ -9,7 +9,7 @@
       "gain": 3,
       "harm": 3,
       "line": 995,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 3,
       "harm": 3,
       "line": 996,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -45,54 +45,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0cae7f59ed6dc1079c2a402eba0e7a47565da96049247b1fa4e34acd05aecfeb",
-    "changed": "52a4944cc120eedaf2a27dc4a52db5035582b1875bcbf065decb3cfb4efb03a9",
-    "commit": "bd5f0f570815355239900be3b89dcaa179aa3e55",
+    "branch_diff": "c9a7c73f32d59deb6965ab86e92a38702d75fa33cfb73fcd63064fca7ca03c94",
+    "changed": "aa0ba9518c3f0a9dd6d399dd5e1300ca482a1e6d9563f8efac069fc41c824c36",
+    "commit": "cceeff9ee50806390645c0bf9f7c79ed22e29d47",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nThe proof list credits `test_8_ready_changes_keep_their_place_in_the_runner` with item 1, but the revised case removes its only eight-day timestamp and substitutes a stopped, recently created fix. This test would still pass with the seven-day cutoff restored. Keep the stopped-fix regression coverage and either remove this test from item 1's proof or make the eligible fix eight days old and verify it advances.\nCase: normal use - reviewing the named proof for age-independent pickup.",
-        "file": "tests/test_runner_moves_approved_work_to_merge.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 995,
-        "priority": "P1",
-        "title": "Test: An eligible approved part and an eligible started fix both move forward after eight idle days without an owner reminder.",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nThe repository requires tests to \u201cKeep internal record formats out of tests.\u201d The new stopped-fix case writes `.git/forge/runner.json` directly at line 996, and `tests/test_idea_list.py:328` constructs a new `.factory/fixes/recent-fix.json` record by hand. Both fixtures depend on private storage layouts and bypass the commands that create those states. Use the real stop flow and `forge fix start` with the controlled clock for these new cases. The existing saved-stop compatibility fixture has a separate reason to retain its historical format.\nCase: normal use - changing record serialization while preserving command behavior breaks these tests.",
-        "file": "tests/test_runner_moves_approved_work_to_merge.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 996,
-        "priority": "P1",
-        "title": "Standard: Keep internal record formats out of tests",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe branch updates the shipped template but contains no corresponding changes to `.claude/skills/forge/SKILL.md` or `.codex/skills/forge/SKILL.md`, both explicitly named for refresh in the builder guidance. The fresh-init test checks generated guides and therefore cannot establish that the checked-in copies carry the new pickup and idle-time guidance. Refresh both copies alongside the template.",
-        "file": "src/forge/templates/skill.md",
-        "gain": 2,
-        "harm": 2,
-        "line": 149,
-        "priority": "P2",
-        "title": "Follow-up: Refresh both checked-in Forge guides",
-        "work": 1
-      }
-    ],
-    "id": "0dadba9f-e0a8-4d35-899c-f0bb18c2fd3a",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f08b5b9b-b8c6-436c-92a1-4634cb90966f",
     "last_finding_number": 3,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:14:56.121665+00:00",
@@ -111,6 +76,10 @@
       "at": "2026-12-14T02:45:45.445268+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T02:54:37.542253+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
