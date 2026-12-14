@@ -144,7 +144,9 @@ exports.GetSecretValueCommand = class { constructor(input) { this.input = input;
 exports.CreateSecretCommand = class { constructor(input) { this.input = input; } };
 exports.DeleteSecretCommand = class { constructor(input) { this.input = input; } };
 exports.secrets = {};
+exports.createdSecrets = {};
 exports.deletedSecrets = [];
+exports.deleteErrors = {};
 exports.SecretsManagerClient = class {
   async send(cmd) {
     const extra = JSON.parse(process.env.EXTRA_FIELDS || '{}');
@@ -154,11 +156,18 @@ exports.SecretsManagerClient = class {
     }
     if (cmd instanceof exports.CreateSecretCommand) {
       if (exports.secrets[cmd.input.Name]) throw Object.assign(Error(), { name: 'ResourceExistsException' });
-      exports.secrets[cmd.input.Name] = { SecretString: cmd.input.SecretString, Tags: cmd.input.Tags ?? [] };
+      const entry = { SecretString: cmd.input.SecretString, Tags: cmd.input.Tags ?? [] };
+      exports.secrets[cmd.input.Name] = entry;
+      exports.createdSecrets[cmd.input.Name] = structuredClone(entry);
       return { ARN: 'arn:aws:secretsmanager:ap-south-1:123456789012:secret:' + cmd.input.Name,
                Name: cmd.input.Name, ...extra };
     }
     if (cmd instanceof exports.DeleteSecretCommand) {
+      const fail = exports.deleteErrors[cmd.input.SecretId];
+      if (fail) {
+        if (fail.once) delete exports.deleteErrors[cmd.input.SecretId];
+        throw Object.assign(Error(fail.name), { name: fail.name });
+      }
       exports.deletedSecrets.push(cmd.input.SecretId);
       if (!exports.secrets[cmd.input.SecretId]) throw Object.assign(Error(), { name: 'ResourceNotFoundException' });
       delete exports.secrets[cmd.input.SecretId];
@@ -327,7 +336,7 @@ const { readFileSync } = require('node:fs');
 const webhook = require('./webhook/index.js');
 const timer = require('./timer/index.js');
 const { rows } = require('@aws-sdk/client-dynamodb');
-const { secrets, deletedSecrets } = require('@aws-sdk/client-secrets-manager');
+const { secrets, createdSecrets, deletedSecrets, deleteErrors } = require('@aws-sdk/client-secrets-manager');
 const ec2 = require('@aws-sdk/client-ec2');
 
 let nowMs = Date.parse('2026-12-01T10:00:00Z');
@@ -361,8 +370,12 @@ globalThis.fetch = async (url, options = {}) => {
   if (pathname === '/repos/' + process.env.APP_REPO + '/actions/runners/generate-jitconfig' &&
       method === 'POST' && auth === 'Bearer repo-42-token') {
     if (ghState.jitError) {
-      const code = ghState.jitError.status;
-      if (ghState.jitError.once) ghState.jitError = null;
+      const { status: code, createRunner, once } = ghState.jitError;
+      if (once) ghState.jitError = null;
+      if (createRunner) {
+        const id = ghState.nextRunnerId++;
+        ghState.runners[id] = { id, name: body.name, ...extra };
+      }
       return Response.json({ message: 'Runner registration failed' }, { status: code });
     }
     const id = ghState.nextRunnerId++;
@@ -414,18 +427,30 @@ globalThis.fetch = async (url, options = {}) => {
       }));
       nowMs += 1000;
     } else if (step.op === 'tick') {
-      tickReplies.push(await timer.handler({}));
+      try {
+        tickReplies.push(await timer.handler({}));
+      } catch (error) {
+        if (!step.expect_error) throw error;
+        tickReplies.push({ error: error.message });
+      }
       nowMs += 1000;
     } else if (step.op === 'ec2_state') {
       ec2.instances[step.instance_id].State = { Name: step.state };
     } else if (step.op === 'ec2_error') {
       ec2.nextError = step.error || null;
+    } else if (step.op === 'secrets_delete_error') {
+      if (step.name) deleteErrors[step.secret_id] = { name: step.name, once: Boolean(step.once) };
+      else delete deleteErrors[step.secret_id];
     } else if (step.op === 'github_job') {
       ghState.jobs[step.job_id] = step.status;
     } else if (step.op === 'github_repo') {
       ghState.repoPrivate = Boolean(step.private);
     } else if (step.op === 'github_jit_error') {
-      ghState.jitError = step.status ? { status: step.status, once: Boolean(step.once) } : null;
+      ghState.jitError = step.status
+        ? { status: step.status, once: Boolean(step.once), createRunner: Boolean(step.createRunner) }
+        : null;
+    } else if (step.op === 'set_limit') {
+      process.env.MACHINE_LIMIT = String(step.limit);
     } else if (step.op === 'advance_time') {
       nowMs += step.seconds * 1000;
     } else {
@@ -433,7 +458,7 @@ globalThis.fetch = async (url, options = {}) => {
     }
   }
   console.log(JSON.stringify({
-    webhookReplies, tickReplies, rows, secrets, deletedSecrets,
+    webhookReplies, tickReplies, rows, secrets, createdSecrets, deletedSecrets,
     launches: ec2.launches, instances: ec2.instances, terminatedRequests: ec2.terminatedRequests,
     githubCalls, runners: ghState.runners, deletedRunners,
   }));
