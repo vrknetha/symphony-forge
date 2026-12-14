@@ -427,12 +427,16 @@ class LocalInbox:
                 try:
                     _send_bounded(connection, {"ok": True, "dropped_before": dropped})
                     _send_bounded(connection, {"message": immediate_message})
-                    connection.shutdown(socket.SHUT_WR)
                 except (OSError, TimeoutError):
                     with self._lock:
                         self._queues.setdefault(key, deque()).appendleft(immediate_message)
                         if dropped:
                             self._dropped[key] = self._dropped.get(key, 0) + dropped
+                    return
+                try:
+                    connection.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
                 return
             if action == "wait":
                 try:
@@ -514,8 +518,6 @@ class LocalInbox:
             conn = wait_target["conn"]
             try:
                 _send_bounded(conn, {"message": message})
-                conn.shutdown(socket.SHUT_WR)
-                return "delivered", None
             except (OSError, TimeoutError):
                 with self._lock:
                     self._queues.setdefault(key, deque()).appendleft(message)
@@ -524,6 +526,11 @@ class LocalInbox:
                 except OSError:
                     pass
                 return "failed", None
+            try:
+                conn.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass
+            return "delivered", None
         thread, checkout = codex_target
         return deliver_codex(self._directory, session, thread, message, checkout), thread
 
