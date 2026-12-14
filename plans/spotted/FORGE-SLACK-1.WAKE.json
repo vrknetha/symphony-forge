@@ -122,11 +122,44 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/slack_transport.py\tExplain how to recover when Codex queues a message without resuming its thread",
+      "kind": "edge",
+      "path": "src/forge/slack_transport.py",
+      "line": 110,
+      "text": "Explain how to recover when Codex queues a message without resuming its thread",
+      "from": "review",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/slack_transport.py\tNot done: In a project channel, a person tag wakes that person's main coordinator",
       "kind": "edge",
       "path": "src/forge/slack_transport.py",
       "line": 14,
       "text": "Not done: In a project channel, a person tag wakes that person's main coordinator",
+      "from": "review",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_wake.py\tGate: functional check",
+      "kind": "edge",
+      "path": "tests/test_slack_wake.py",
+      "line": 767,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_wake.py\tStandard: Tests own and clean up every process they start",
+      "kind": "edge",
+      "path": "tests/test_slack_wake.py",
+      "line": 606,
+      "text": "Standard: Tests own and clean up every process they start",
       "from": "review",
       "item": "FORGE-SLACK-1/WAKE",
       "status": "open",
