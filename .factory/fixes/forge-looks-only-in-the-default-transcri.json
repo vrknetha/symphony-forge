@@ -14,12 +14,54 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_approval_with_duration_requires_the_session_transcript() in tests/test_agy_session_transcript.py",
+      "file": "tests/test_agy_session_transcript.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 14,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Isolate host-side configuration for ANTIGRAVITY_APP_DATA_DIR",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f3145125f861e826309718aa3587cddb06edaefd9d885456bd6e4da5485a2503",
+    "changed": "25aa0584a03c9803b4f4b17c6df414411180cc0f30d551a1cbebb55f1de34896",
+    "commit": "8912e3878803c8d9937b9362ff7a587ddec31bac",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 1\nRaise: Gate\nCase: normal use - running pytest from a T3 Code or Antigravity worker session where ANTIGRAVITY_APP_DATA_DIR is set breaks all four existing Antigravity approval tests in tests/test_agy_chat_approval.py.\n\nBroken rule: \"Isolate host-side configuration: point every machine-wide path (HOME, XDG_CONFIG_HOME, the repos list) at the test's temp folder, never real settings.\"\n\nsrc/forge/agy_approval.py:34-39 now prefers os.environ.get(\"ANTIGRAVITY_APP_DATA_DIR\") over Path.home() / \".gemini\" / \"antigravity-cli\". tests/test_agy_session_transcript.py:14 clears ANTIGRAVITY_APP_DATA_DIR only in the new test, while tests/conftest.py:760-763 (isolated_environment) strips ANTIGRAVITY_CONVERSATION_ID but not ANTIGRAVITY_APP_DATA_DIR, and tests/test_agy_chat_approval.py:18-30 (_chat) writes transcripts under temp HOME without clearing ANTIGRAVITY_APP_DATA_DIR. When the test suite runs inside T3 Code or an Antigravity worker session with ANTIGRAVITY_APP_DATA_DIR set, agy_approval.read rejects the temp HOME transcriptPath and returns None, causing test_1_pre_invocation_requires_the_current_recorded_action (line 110), test_2_tap_matches_the_shown_plan_and_counts_each_answer_once (line 118), test_3_typed_approval_reports_only_the_recorded_outcome (line 170), and test_5_installed_hooks_verify_each_approval (line 271) to fail. Add \"ANTIGRAVITY_APP_DATA_DIR\" to tests/conftest.py:762.",
+        "file": "tests/test_agy_session_transcript.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 1,
+        "line": 14,
+        "priority": "P1",
+        "title": "Standard: Isolate host-side configuration for ANTIGRAVITY_APP_DATA_DIR",
+        "work": 1
+      }
+    ],
+    "id": "fd5b1c59-65e9-4c16-be25-26e6eae28efd",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
   "scope": [
     "src/forge/agy_approval.py",
     "tests/test_agy_chat_approval.py"
   ],
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T01:37:49.494945+00:00",
@@ -29,6 +71,10 @@
       "at": "2026-12-14T01:39:08.882412+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T01:50:00.126889+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
