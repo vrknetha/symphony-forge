@@ -115,3 +115,32 @@ def test_1_final_worker_brief_and_branch_full_run_behavior(env, monkeypatch):
     assert f"run {full_command} directly on this branch" in refused.stderr
     assert "git switch main" not in refused.stderr
     assert [c for c in env.gh.calls() if c[:3] == ["api", "--method", "POST"]] == before_posts
+
+    # A forge-source fix brief keeps descriptive references while superseding actionable branch requirements.
+    env.commit(env.repo.path, "forge.toml", 'repo = "forge-source"\n' + toml.read_text("utf-8"))
+    env.repo.git("push", "-q", "origin", "main")
+    fix_started = env.repo.forge(
+        "fix", "start", "Fix forge test --full timeout reporting",
+        "--done", "Fix timeout output so forge test --full reports errors cleanly, "
+                  "and run forge test --full before close.")
+    assert fix_started.returncode == 0, fix_started.stderr
+    fix_line = fix_started.stdout.splitlines()[0]
+    fix_item = fix_line.split(" in ", 1)[0].split()[-1].removeprefix("fix/")
+    fix_dir = Path(fix_line.rsplit(" in ", 1)[1])
+    env.commit(fix_dir, "timeout_fix.py", "TIMEOUT = 30\n",
+               "Commit fix\n\nProof list:\n- Done when: check: timeout")
+    fix_worked = env.repo.forge("work", fix_item)
+    assert fix_worked.returncode == 0, fix_worked.stderr
+    fix_brief = calls(log)[-1]["brief"]
+    fix_section = fix_brief.split("## The fix", 1)[1].split("## Test instructions", 1)[0]
+    assert "Why: Fix forge test --full timeout reporting" in fix_section
+    assert "so forge test --full reports errors cleanly," in fix_section
+    assert f"and run {replaced} before close." in fix_section
+    assert "run forge test --full before close" not in fix_section
+    assert (f"Inherited `forge test --full` branch requirements in this brief are superseded by "
+            f"`{full_command}`") in fix_brief
+    fix_refused = env.repo.forge("test", "--full", cwd=fix_dir)
+    assert fix_refused.returncode == 1
+    assert "not a worker branch" in fix_refused.stderr
+    assert f"run {full_command} directly on this branch" in fix_refused.stderr
+    assert "git switch main" not in fix_refused.stderr
