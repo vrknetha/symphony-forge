@@ -32,9 +32,7 @@ from test_runner_moves_approved_work_to_merge import (
     _approve,
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
-from test_start_sorts_ideas import _plan
 from test_story import DOC, approved_constitution, worktree
-from test_tools_session_hold import Session
 
 STORY = "FORGE-PLANQUEUE-1"
 READ_NOTE = (
@@ -332,18 +330,15 @@ def test_5_runner_resumes_planning_after_a_committed_change(
     if source == "renewed":
         monkeypatch.setenv("FORGE_NO_RUNNER", "1")
         _approve(land, folder, doc.read_text("utf-8"), claude_payload, monkeypatch)
-        monkeypatch.setenv("CLAUDE_SESSION_ID", "intake-session")
-        owner = Session(land.repo, tmp_path / "intake-host", "claude-intake-session")
-        try:
-            offered = owner.forge("start", "Share saved baskets")
-            assert offered.returncode == 0, offered.stdout + offered.stderr
-            turn = json.loads(offered.stdout)
-            joined = owner.forge("handback", turn["target"], "--round", str(turn["round"]),
-                                 "--subagent", "idea-explorer", "--text", _plan("PLAN"))
-        finally:
-            owner.close()
-        assert joined.returncode == 0, joined.stdout + joined.stderr
-        assert "Added the idea to the story PLAN" in joined.stdout
+        # forge start no longer appends into an already-approved story plan;
+        # a direct committed edit on the approved plan's branch still renews planning.
+        edited = doc.read_text("utf-8").replace(
+            "## Risks\n",
+            "2. **A shopper can share a saved basket.**\n\n"
+            "<!-- Update the tasks and evidence for the added idea. -->\n\n"
+            "## Risks\n",
+        )
+        land.commit(folder, "plans/PLAN.md", edited)
         notes = folder / "plans/PLAN.read.md"
         wake(lambda: "## Round 2" in notes.read_text("utf-8"))
         steps = [json.loads(line)["step"] for line in turns.read_text("utf-8").splitlines()]
