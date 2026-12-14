@@ -108,6 +108,19 @@
       "work": 2
     }
   ],
+  "land": {
+    "conflict": "23a6a187d3f639a1e768b98982c761ddd8e4cfd9",
+    "rounds": 1,
+    "stop": {
+      "at": "2026-12-14T04:49:17.481267+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "file": "src/forge/prcheck.py",
+      "reason": "Owner accepted git-amend receipt spoofing as Known issues follow-up because Forge stores normal model-review receipts as unsigned JSON in git today; signed receipts are out of scope for this part",
+      "wait_id": "4ef4a0fe-a074-44c7-a43c-d23027409485",
+      "worker_round": 3
+    }
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "bda23f8e6663ed00c314b43bb7bcfdab053d4a7de9d169159469c3c3505cfa17",
@@ -147,8 +160,8 @@
     "last_finding_number": 8,
     "status": "clean"
   },
-  "round": 5,
-  "status": "waiting for checks",
+  "round": 6,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T02:51:52.364467+00:00",
@@ -230,6 +243,11 @@
     {
       "at": "2026-12-14T11:20:20.798215+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T12:16:18.826496+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -242,10 +260,10 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "a5f9dd75-65bf-4c49-a982-7e4facd7ee16",
-    "head": "7e6b5fef03b72def545bad8d1eb8c9144b735c2a",
+    "close": "76337bfb-59c4-4604-b67c-ff822ef51e34",
+    "head": "f8eea5d27acb77a7bee899fa5ce739f9bfe225d5",
     "keys": {},
-    "round": 4
+    "round": 5
   },
   "touch_ids": [
     "c8d02a76aeb1b7fc6c66658b",
