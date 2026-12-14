@@ -9,7 +9,7 @@ from contextlib import chdir, redirect_stdout
 from pathlib import Path
 from typing import Any
 
-from forge import codex, machine, native, repo
+from forge import agent_tools, codex, machine, native, repo
 
 COMMANDS = [{"words": "start", "run": "start", "changes_state": True, "position": 9,
              "help": "Choose how an idea starts",
@@ -53,11 +53,12 @@ def start(args: Any) -> int:
         repo.refuse(("Another chat is sorting this idea.", "return to the chat that started it"))
     if here != "antigravity" and (family == here or native.pending_offer(top, args.idea)):
         models = repo.worker_models(cfg, "explore", family)
-        return native.offer(top, target, {"intake": args.idea, "prototype": prototype,
-                                         "reader": family, "round": 1}, prompt, prompt,
-                            "sort this idea", models)
+        return agent_tools.tool(family, native=True).read_only(
+            top, target, prompt,
+            result={"intake": args.idea, "prototype": prototype, "reader": family, "round": 1},
+            fresh_prompt=prompt, why="sort this idea", models=models)
 
-    from forge import antigravity, init, story, worker
+    from forge import init, worker
 
     again = f"forge start {repo.quote(args.idea)}"
     candidates = (family, "codex", "claude") if family == "antigravity" else (family,)
@@ -68,11 +69,7 @@ def start(args: Any) -> int:
                               or not init.signed_in(candidate, top)):
                 continue
             try:
-                flags = []
-                if candidate == "antigravity":
-                    antigravity.ready(cfg, "explore", False)
-                else:
-                    flags = worker.ready(top, cfg, "Explore", candidate == "codex")
+                flags = worker._ready(top, cfg, "Explore", candidate, False, False)
             except repo.Refused:
                 if alternate:
                     continue
@@ -92,12 +89,13 @@ def start(args: Any) -> int:
 
 def _explore(top: Path, target: str, family: str, models: dict[str, str], flags: list[str],
              prompt: str, again: str, prototype: bool, attempts: int) -> dict[str, list[str]] | None:
-    from forge import antigravity, doctor, story
+    from forge import doctor
 
+    driver = agent_tools.tool(family)
     for attempt in range(1, attempts + 1):
-        if family == "codex":
-            turn = codex.run(top, target, "Grill", "Sort this idea", prompt, "read-only",
-                             model=models["model"], effort=models["effort"], echo=False)
+        if driver.family == "codex":
+            turn = driver.read_only(top, target, prompt, kind="Grill", name="Sort this idea",
+                                    model=models["model"], effort=models["effort"], echo=False)
             if turn["status"] != "completed":
                 log = repo.work_log(top, target)
                 ended = ([line for line in log.read_text("utf-8", errors="replace").splitlines()
@@ -106,15 +104,16 @@ def _explore(top: Path, target: str, family: str, models: dict[str, str], flags:
                 repo.refuse(("{detail} See {log} for details.", "{again}"),
                             detail=detail, log=log, again=again)
             said = turn["text"]
-        elif family == "claude":
-            done = story._sdk_read(top, target, flags, prompt, prompt, None, "", attempt,
-                                   lambda _: None)
+        elif driver.family == "claude":
+            done = driver.read_only(top, target, prompt, models=flags, fresh_prompt=prompt,
+                                    resume=None, why="", round_number=attempt,
+                                    on_thread=lambda _: None)
             if done.returncode:
                 repo.refuse(("Claude could not sort the idea. {detail}", "{again}"),
                             detail=doctor._last(done), again=again)
             said = done.stdout
         else:
-            said = antigravity.read(top, target, models, prompt, prompt,
+            said = driver.read_only(top, target, prompt, models=models, fresh=prompt,
                                     kind="explore", again=again).stdout
         if fields := _reply(said or "", prototype):
             return fields

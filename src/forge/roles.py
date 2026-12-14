@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 from pathlib import Path
 from typing import Any, Callable
 
@@ -134,17 +133,27 @@ CODEX_BUILD_REVIEW_EXCEPTION = "codex"
 FAMILY_NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
 
 
+def signed_in(top: Path, family: str) -> bool | None:
+    from forge import antigravity, init
+
+    if family == "antigravity":
+        return antigravity.signed_in(top)[0]
+    executable = os.environ.get(f"{family.upper()}_BIN") or family
+    return init.signed_in(family, top, executable=executable)
+
+
 def review_family(cfg: dict[str, Any], built_by: str | None, item: str,
                   available: Callable[[str], bool] | None = None,
                   *, check_installed: bool = True) -> str:
     """Select the reviewer for this build and honor explicit family exclusions."""
+    from forge import agent_tools
+
     selected = cfg.get("reviews")
-    codex_bin = os.environ.get("CODEX_BIN") or "codex"
     tools = cfg["tools"]
     def require(family: str, explicit: bool) -> str:
         if not check_installed or (available and available(family)):
             return family
-        return _require_reviewer(family, tools, codex_bin, explicit)
+        return _require_reviewer(family, tools, explicit)
 
     if not selected and tools == "both" and not built_by:
         # Old work without a builder record has no family to exclude.
@@ -154,7 +163,7 @@ def review_family(cfg: dict[str, Any], built_by: str | None, item: str,
             for family in ("codex", "claude"):
                 if available(family):
                     return family
-        return "codex" if shutil.which(codex_bin) else "claude"
+        return "codex" if not agent_tools.tool("codex", cli=True).health() else "claude"
     family = selected or tools
     if family == "both":
         family = CODEX_BUILD_REVIEW_EXCEPTION if built_by == "codex" else "codex"
@@ -177,13 +186,15 @@ def review_family(cfg: dict[str, Any], built_by: str | None, item: str,
     return require(family, bool(selected))
 
 
-def _require_reviewer(family: str, tools: str, codex_bin: str, selected: bool) -> str:
-    name = FAMILY_NAMES[family]
-    if family == "antigravity":
-        from forge import antigravity
-        if message := antigravity.problem():
+def _require_reviewer(family: str, tools: str, selected: bool) -> str:
+    from forge import agent_tools
+
+    driver = agent_tools.tool(family, cli=True)
+    if message := driver.health():
+        if family == "antigravity":
+            from forge import antigravity
             repo.refuse((message, antigravity.INSTALL))
-    elif not shutil.which(codex_bin if family == "codex" else "claude"):
+        name = FAMILY_NAMES[family]
         if not selected:
             repo.refuse(repo.REFUSALS["tool_missing"], tool=tools, name=name)
         repo.refuse(repo.REFUSALS["missing_tool"], tool=name)
@@ -192,7 +203,7 @@ def _require_reviewer(family: str, tools: str, codex_bin: str, selected: bool) -
 
 def plan_reader(top: Path, target: str, cfg: dict[str, Any], here: str, recorded: str,
                 paths: tuple[str, ...], retry: str, conflict: bool) -> tuple[str, bool, dict[str, Any] | None]:
-    from forge import agent_tools, antigravity, box_rounds, init
+    from forge import agent_tools, box_rounds
 
     if not conflict:
         remote = box_rounds.read_candidate(top, target, cfg, here, recorded, paths, retry)
@@ -206,21 +217,18 @@ def plan_reader(top: Path, target: str, cfg: dict[str, Any], here: str, recorded
         remote = box_rounds.read_candidate(top, target, {**cfg, "reviews": family}, here, recorded, paths, retry)
         if remote:
             return family, False, remote
-        name = FAMILY_NAMES[family]
-        if problem := agent_tools.tool(family).health():
+        driver = agent_tools.tool(family)
+        if problem := driver.health():
             problems.append(problem)
             continue
-        if family == "antigravity":
-            signed_in, _ = antigravity.signed_in(top)
-        else:
-            executable = os.environ.get(f"{family.upper()}_BIN") or family
-            if not shutil.which(executable):
-                problems.append(f"{name} is not installed.")
-                continue
-            signed_in = init.signed_in(family, top, executable=executable)
-        if signed_in:
+        if driver.route != "cli" and (problem := agent_tools.tool(family, cli=True).health()):
+            problems.append(problem)
+            continue
+        status = signed_in(top, family)
+        if status:
             return family, False, None
-        problems.append(f"{name} is signed out." if signed_in is False else
+        name = FAMILY_NAMES[family]
+        problems.append(f"{name} is signed out." if status is False else
                         f"Forge could not check the sign-in for {name}.")
     detail = " ".join(problems) or f'tools = "{cfg["tools"]}" excludes every other reader.'
     repo.refuse((f"{FAMILY_NAMES[here]} wrote this plan. No independent reader is available. {detail}",
@@ -229,7 +237,7 @@ def plan_reader(top: Path, target: str, cfg: dict[str, Any], here: str, recorded
 
 def read_family(cfg: dict[str, Any], here: str, recorded: str,
                 available: Callable[[str], bool] | None = None) -> tuple[str, bool]:
-    from forge import claude_sdk, codex
+    from forge import agent_tools
 
     configured = cfg.get("reviews")
     if configured == here:
@@ -246,8 +254,8 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str,
             return host_reader, False
     if configured == "antigravity":
         return configured, False
-    installed = {"claude": here == "claude" or not claude_sdk.sdk_problem(),
-                 "codex": here == "codex" or codex.installed()}
+    installed = {family: not agent_tools.tool(family, native=here == family).health()
+                 for family in ("claude", "codex")}
     gone = recorded in installed and not installed[recorded]
     other = "claude" if here == "codex" else "codex"
     if here == "antigravity" and not installed["codex"]:
@@ -261,8 +269,8 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str,
     if recorded in installed and not gone:
         return recorded, gone
     if not installed[other]:
-        name = "Claude Agent SDK" if other == "claude" else "Codex SDK"
-        repo.refuse(repo.REFUSALS["tool_missing"], tool="both", name=name)
+        repo.refuse(repo.REFUSALS["tool_missing"], tool="both",
+                    name=agent_tools.tool(other).private_sdk)
     return other, gone
 
 
