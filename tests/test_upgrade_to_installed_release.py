@@ -87,7 +87,21 @@ def installed_target_release(tmp_path_factory):
     )
     assert installed.returncode == 0, installed.stdout + installed.stderr
     assert (site / "forge" / "cli.py").is_file()
-    return {"feed": feed, "site": site, "version": f"v{version}"}
+    uv_cache = subprocess.check_output([REAL_UV, "cache", "dir"], text=True, timeout=30).strip()
+    tool_dir, tool_bin = root / "uv-tools", root / "uv-bin"
+    tool_env = {
+        **os.environ,
+        "UV_CACHE_DIR": uv_cache,
+        "UV_TOOL_DIR": str(tool_dir),
+        "UV_TOOL_BIN_DIR": str(tool_bin),
+    }
+    tool_installed = subprocess.run(
+        [REAL_UV, "tool", "install", "--python", sys.executable, "--find-links", str(feed),
+         str(core_wheel)],
+        env=tool_env, capture_output=True, text=True, encoding="utf-8", timeout=180,
+    )
+    assert tool_installed.returncode == 0, tool_installed.stdout + tool_installed.stderr
+    return {"feed": feed, "site": site, "bin": tool_bin, "version": f"v{version}"}
 
 
 @pytest.mark.platform
@@ -226,17 +240,24 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         assert "forge test --handback" in audit
     assert len([call for call in client_upgrade.uv()
                 if call["args"][-1:] == [requirement]]) == 1
-    slack_env = {**os.environ, "PYTHONPATH": str(installed_target_release["site"]),
-                 "XDG_CONFIG_HOME": str(tmp_path / "no-slack-config")}
+    forge_slack = installed_target_release["bin"] / (
+        "forge-slack.exe" if os.name == "nt" else "forge-slack"
+    )
+    assert forge_slack.is_file(), list(installed_target_release["bin"].iterdir())
+    slack_env = {
+        key: value for key, value in os.environ.items() if key != "PYTHONPATH"
+    }
+    slack_env["XDG_CONFIG_HOME"] = str(tmp_path / "no-slack-config")
     slack_help = subprocess.run(
-        [sys.executable, "-m", "forge.slack", "--help"],
+        [str(forge_slack), "--help"],
         env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
     )
     assert slack_help.returncode == 0, slack_help.stdout + slack_help.stderr
     assert "forge-slack" in slack_help.stdout
     assert "0600" in slack_help.stdout
+    assert "codex resume" in slack_help.stdout
     slack_manifest = subprocess.run(
-        [sys.executable, "-m", "forge.slack", "manifest"],
+        [str(forge_slack), "manifest"],
         env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
     )
     assert slack_manifest.returncode == 0, slack_manifest.stdout + slack_manifest.stderr
@@ -413,6 +434,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 "forge-slack manifest", "message.channels", "channels:history",
                 "message.groups", "groups:history", "0600", "xapp-", "xoxb-",
                 "forge-slack listen", "forge-slack wait", "forge-slack bind",
+                "codex resume", "--replace",
             ):
                 assert token in run_ref, token
         queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))

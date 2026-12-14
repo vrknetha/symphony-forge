@@ -27,7 +27,7 @@ def listen(directory: Path, config: dict) -> None:
     sdk_log = logging.Logger("forge.slack.sdk")
     sdk_log.disabled = True
     stop = Event()
-    local = slack_inbox.LocalInbox()
+    local = slack_inbox.LocalInbox(directory, user, projects)
 
     def event(client, request):
         if request.envelope_id:
@@ -94,8 +94,32 @@ def listen(directory: Path, config: dict) -> None:
         if sender_session is not None:
             receipt["sender_session"] = sender_session
         for name in sessions:
-            if not local.deliver(channel, name, receipt):
-                logger.warning("Slack message could not reach a local session.")
+            status, codex_thread = local.deliver(channel, name, receipt)
+            if status == "overflow":
+                logger.warning(
+                    "Slack re-arm queue overflowed for session %s; oldest undelivered message "
+                    "was dropped. Check the Slack channel for missed messages.",
+                    name,
+                )
+            elif status == "unregistered":
+                logger.warning(
+                    "Slack message for session %s was not delivered because no coordinator is "
+                    "armed or bound; run forge-slack wait %s or forge-slack bind %s.",
+                    name, name, name,
+                )
+            elif status == "queued_unresumed":
+                logger.warning(
+                    "Slack message was queued for Codex session %s (thread %s), but the thread "
+                    "did not resume. Start the local Codex daemon or run `codex resume %s` "
+                    "instead of resending.",
+                    name, codex_thread, codex_thread,
+                )
+            elif status == "failed":
+                logger.warning(
+                    "Slack message could not be delivered to session %s. Check that the "
+                    "coordinator is running and retry.",
+                    name,
+                )
 
     inbox_path = slack_inbox.inbox(directory, user)
     with slack_inbox.open_inbox(inbox_path) as server:

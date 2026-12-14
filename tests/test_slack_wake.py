@@ -3,7 +3,9 @@ import json
 import os
 from pathlib import Path
 import queue
+import select
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -17,6 +19,10 @@ from conftest import REAL_UV, ROOT
 
 STORY = "FORGE-SLACK-1"
 SOURCE = ROOT / "src"
+
+UUID_API = "0195a3c0-1234-7000-8000-000000000042"
+UUID_UI = "0195a3c0-1234-7000-8000-000000000099"
+UUID_OTHER = "0195a3c0-1234-7000-8000-000000000077"
 
 FAKE_SOCKET_MODE = '''import json
 import os
@@ -102,6 +108,25 @@ sessions = ["main", "ui", "api"]
     return home, checkout, config_root, fake_modules
 
 
+def _stop_listener(process, threads):
+    if process.poll() is None:
+        process.send_signal(signal.SIGINT)
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+    for stream in (process.stdin, process.stdout, process.stderr):
+        if stream:
+            try:
+                stream.close()
+            except OSError:
+                pass
+    for thread in threads:
+        thread.join(timeout=5)
+        assert not thread.is_alive()
+
+
 def _start_listener(root: Path, home: Path, checkout: Path, config_root: Path,
                     fake_modules: Path, extra_path: Path | None = None):
     env = {
@@ -123,6 +148,7 @@ def _start_listener(root: Path, home: Path, checkout: Path, config_root: Path,
     )
     stdout_lines: queue.Queue[str] = queue.Queue()
     stderr_lines: list[str] = []
+    stderr_lock = threading.Lock()
 
     def read_stdout():
         for line in process.stdout:
@@ -130,33 +156,26 @@ def _start_listener(root: Path, home: Path, checkout: Path, config_root: Path,
 
     def read_stderr():
         for line in process.stderr:
-            stderr_lines.append(line)
+            with stderr_lock:
+                stderr_lines.append(line)
 
     out_thread = threading.Thread(target=read_stdout)
     err_thread = threading.Thread(target=read_stderr)
     out_thread.start()
     err_thread.start()
-    assert stdout_lines.get(timeout=5) == "READY"
-    return process, stdout_lines, stderr_lines, [out_thread, err_thread]
+    threads = [out_thread, err_thread]
+    try:
+        assert stdout_lines.get(timeout=5) == "READY"
+    except BaseException:
+        _stop_listener(process, threads)
+        raise
+    return process, stdout_lines, stderr_lines, stderr_lock, threads
 
 
-def _stop_listener(process, threads):
-    if process.poll() is None:
-        process.send_signal(signal.SIGINT)
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=5)
-    for stream in (process.stdin, process.stdout, process.stderr):
-        if stream:
-            try:
-                stream.close()
-            except OSError:
-                pass
-    for thread in threads:
-        thread.join(timeout=5)
-        assert not thread.is_alive()
+def _read_line(stream, timeout: float = 5.0) -> str:
+    ready, _, _ = select.select([stream], [], [], timeout)
+    assert ready, "timed out waiting for process output line"
+    return stream.readline().strip()
 
 
 def _send_event(process, event_id: str, *, text: str, team: str = "T1",
@@ -187,6 +206,52 @@ def _wait_until(predicate, timeout: float = 5.0, message: str = "condition timed
     raise AssertionError(message)
 
 
+def _open_channel(checkout: Path, env: dict, session: str, procs: list, readers: list,
+                  *, replace: bool = False):
+    cmd = [sys.executable, "-m", "forge.slack", "channel", session]
+    if replace:
+        cmd.append("--replace")
+    proc = subprocess.Popen(
+        cmd, cwd=checkout, env=env, stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    procs.append(proc)
+    inbox_q: queue.Queue[dict] = queue.Queue()
+    err_q: queue.Queue[str] = queue.Queue()
+
+    def read_out():
+        for line in proc.stdout:
+            inbox_q.put(json.loads(line))
+
+    def read_err():
+        for line in proc.stderr:
+            err_q.put(line.rstrip("\n"))
+
+    for target in (read_out, read_err):
+        reader = threading.Thread(target=target)
+        reader.start()
+        readers.append(reader)
+
+    proc.stdin.write(json.dumps({
+        "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "protocolVersion": "2024-11-05", "capabilities": {},
+            "clientInfo": {"name": "wake-test", "version": "1"},
+        },
+    }) + "\n")
+    proc.stdin.flush()
+    assert inbox_q.get(timeout=5)["id"] == 1
+    proc.stdin.write(json.dumps({
+        "jsonrpc": "2.0", "method": "notifications/initialized", "params": {},
+    }) + "\n")
+    proc.stdin.flush()
+    proc.stdin.write(json.dumps({
+        "jsonrpc": "2.0", "id": 2, "method": "ping", "params": {},
+    }) + "\n")
+    proc.stdin.flush()
+    assert inbox_q.get(timeout=5)["id"] == 2
+    return proc, inbox_q, err_q
+
+
 @pytest.mark.platform
 @pytest.mark.skipif(os.name != "posix", reason="The local inbox uses owner-only Unix sockets")
 def test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume():
@@ -202,18 +267,36 @@ def test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks
         codex_script = fake_bin / "codex"
         codex_script.write_text(
             f'''#!{sys.executable}
-import json, sys
+import json, re, stat, sys
 from pathlib import Path
 
 log_path = Path({json.dumps(str(codex_log))})
 mode = Path({json.dumps(str(codex_mode))}).read_text(encoding="utf-8").strip()
+args = sys.argv[1:]
+thread = args[args.index("--thread") + 1]
+prompt = args[args.index("--message") + 1]
+match = re.search(r"in (\\S+\\.json)", prompt)
+receipt_path = Path(match.group(1)) if match else None
+receipt_mode = stat.S_IMODE(receipt_path.stat().st_mode) if receipt_path and receipt_path.is_file() else None
+receipt_data = json.loads(receipt_path.read_text(encoding="utf-8")) if receipt_path and receipt_path.is_file() else None
+entry = {{
+    "args": args,
+    "mode": mode,
+    "receipt_path": str(receipt_path) if receipt_path else None,
+    "receipt_mode": receipt_mode,
+    "receipt": receipt_data,
+}}
 with log_path.open("a", encoding="utf-8") as handle:
-    handle.write(json.dumps(sys.argv[1:]) + "\\n")
+    handle.write(json.dumps(entry) + "\\n")
 if mode == "resume":
-    print("Resumed thread")
+    print(f"Queued message for session {{thread}}")
     raise SystemExit(0)
-print("Warning: failed to resume thread", file=sys.stderr)
-raise SystemExit(0)
+if mode == "queued-only":
+    print(f"Queued message for session {{thread}}")
+    print(f"Warning: failed to resume session {{thread}}: local daemon unavailable", file=sys.stderr)
+    raise SystemExit(0)
+print("Error: failed to queue session message", file=sys.stderr)
+raise SystemExit(1)
 ''',
             encoding="utf-8",
         )
@@ -226,17 +309,30 @@ raise SystemExit(0)
             "PYTHONPATH": os.pathsep.join((str(SOURCE), os.environ.get("PYTHONPATH", ""))),
         }
 
-        listener, stdout_lines, stderr_lines, threads = _start_listener(
+        listener, stdout_lines, stderr_lines, stderr_lock, threads = _start_listener(
             root, home, checkout, config_root, fake_modules, extra_path=fake_bin,
         )
         wait_procs = []
+        channel_procs = []
+        channel_readers = []
+        raw_sockets = []
+
+        def stderr_text() -> str:
+            with stderr_lock:
+                return "".join(stderr_lines)
+
+        def codex_entries() -> list[dict]:
+            if not codex_log.is_file():
+                return []
+            return [json.loads(line) for line in codex_log.read_text(encoding="utf-8").splitlines() if line]
+
         try:
             inboxes = list((config_root / "forge").rglob("*.sock"))
             assert len(inboxes) == 1
             assert stat.S_IMODE(inboxes[0].stat().st_mode) == 0o600
             assert stat.S_IMODE(inboxes[0].parent.stat().st_mode) == 0o700
 
-            # Start two open Claude sessions: ui and api.
+            # 1. Start two open Claude sessions (ui and api); verify single inbox and sibling isolation.
             ui_wait = subprocess.Popen(
                 [sys.executable, "-m", "forge.slack", "wait", "ui"],
                 cwd=checkout, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -247,27 +343,21 @@ raise SystemExit(0)
             )
             wait_procs.extend((ui_wait, api_wait))
 
-            assert ui_wait.stderr.readline().strip() == "Waiting for Slack messages on session ui."
-            assert api_wait.stderr.readline().strip() == "Waiting for Slack messages on session api."
+            assert _read_line(ui_wait.stderr) == "Waiting for Slack messages on session ui."
+            assert _read_line(api_wait.stderr) == "Waiting for Slack messages on session api."
 
-            # Duplicate wait on the same session is refused once the first wait is registered.
             duplicate = subprocess.run(
                 [sys.executable, "-m", "forge.slack", "wait", "ui"],
                 cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
             )
             assert duplicate.returncode == 1
             assert "already waiting" in duplicate.stderr
-
-            # Still only one local inbox socket for all of this person's sessions.
             assert len(list((config_root / "forge").rglob("*.sock"))) == 1
 
-            # 1. Idle named session ui wakes while sibling api stays idle.
             _send_event(listener, "wake-ui", text="<@U1> ui: check the button")
             ui_out, ui_err = ui_wait.communicate(timeout=5)
             assert ui_wait.returncode == 0, ui_err
-            first = json.loads(ui_out)
-            assert first["text"] == "<@U1> ui: check the button"
-            assert first["event_id"] == "wake-ui"
+            assert json.loads(ui_out)["event_id"] == "wake-ui"
             assert api_wait.poll() is None, "sibling session api must stay idle"
 
             # 2. Arrival during re-arm is held in memory for ui and delivered on re-arm.
@@ -282,9 +372,7 @@ raise SystemExit(0)
                 cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
             )
             assert ui_rearm.returncode == 0, ui_rearm.stderr
-            second = json.loads(ui_rearm.stdout)
-            assert second["text"] == "<@U1> ui: while re-arming"
-            assert second["event_id"] == "during-rearm"
+            assert json.loads(ui_rearm.stdout)["event_id"] == "during-rearm"
             assert api_wait.poll() is None, "sibling session api must still stay idle"
 
             # 3. Fresh message arrives after a Slack Socket Mode reconnect.
@@ -293,7 +381,7 @@ raise SystemExit(0)
                 cwd=checkout, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             )
             wait_procs.append(ui_after)
-            assert ui_after.stderr.readline().strip() == "Waiting for Slack messages on session ui."
+            assert _read_line(ui_after.stderr) == "Waiting for Slack messages on session ui."
             listener.stdin.write(json.dumps({"type": "disconnect"}) + "\n")
             listener.stdin.flush()
             assert stdout_lines.get(timeout=5) == "RECONNECTED"
@@ -303,13 +391,89 @@ raise SystemExit(0)
             assert json.loads(after_out)["event_id"] == "after-reconnect"
             assert api_wait.poll() is None
 
-            # Stop api's Claude wait so we can test Codex binding on api.
+            # 4. Re-arm queue overflow reports the affected session on listener and re-arm stderr.
+            main_wait = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=checkout, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            wait_procs.append(main_wait)
+            assert _read_line(main_wait.stderr) == "Waiting for Slack messages on session main."
+            _send_event(listener, "main-prime", text="<@U1> prime main")
+            prime_out, prime_err = main_wait.communicate(timeout=5)
+            assert main_wait.returncode == 0, prime_err
+            assert json.loads(prime_out)["event_id"] == "main-prime"
+
+            for idx in range(65):
+                _send_event(listener, f"ovf-{idx}", text=f"<@U1> overflow-secret-{idx}")
+            _wait_until(
+                lambda: "overflowed for session main" in stderr_text(),
+                message="re-arm queue overflow was not reported on listener stderr",
+            )
+            assert "overflow-secret-" not in stderr_text()
+            main_rearm = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert main_rearm.returncode == 0, main_rearm.stderr
+            assert json.loads(main_rearm.stdout)["event_id"] == "ovf-1"
+            assert "1 earlier Slack message(s) were dropped while session main was re-arming" in main_rearm.stderr
+
+            # 5. Preserve pending receipts across a deliberate Claude -> Codex handoff and refuse conflicts.
+            # ui is currently in _rearming after after-reconnect.
+            _send_event(listener, "handoff-pending", text="<@U1> ui: keep-this-receipt")
+            _wait_until(
+                lambda: "env-handoff-pending" in acks.read_text(encoding="utf-8"),
+                message="handoff-pending was not acknowledged",
+            )
+            conflict_bind = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "bind", "ui", "--thread", UUID_UI],
+                cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert conflict_bind.returncode == 1
+            assert "--replace" in conflict_bind.stderr
+
+            replaced_bind = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "bind", "ui", "--thread", UUID_UI, "--replace"],
+                cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert replaced_bind.returncode == 0, replaced_bind.stderr
+            entries = codex_entries()
+            assert len(entries) == 1
+            assert entries[0]["receipt"]["event_id"] == "handoff-pending"
+            assert "keep-this-receipt" not in " ".join(entries[0]["args"])
+
+            # Conflicting second Codex thread and conflicting Claude wait are refused without --replace.
+            conflict_codex = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "bind", "ui", "--thread", UUID_OTHER],
+                cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert conflict_codex.returncode == 1
+            assert "--replace" in conflict_codex.stderr
+
+            conflict_wait = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "ui"],
+                cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert conflict_wait.returncode == 1
+            assert "--replace" in conflict_wait.stderr
+
+            # Stop api's Claude wait cleanly (no delivery, so api becomes free) and take ui back via --replace.
             api_wait.terminate()
             api_wait.wait(timeout=5)
+            conflict_chan = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "channel", "ui"],
+                cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert conflict_chan.returncode == 1
+            assert "--replace" in conflict_chan.stderr
+            _, ui_q, ui_err_q = _open_channel(
+                checkout, client_env, "ui", channel_procs, channel_readers, replace=True,
+            )
 
-            # 4. Codex bind requires a thread ID, queues to exact thread, and treats
-            # queued-but-not-resumed as not delivered.
-            no_thread_env = {key: value for key, value in client_env.items() if key != "CODEX_THREAD_ID"}
+            # 6. Codex bind requires a real UUID (refuses missing ID and session names),
+            # keeps message contents out of argv via 0600 handoff file, and distinguishes
+            # resumed vs queued-but-not-resumed vs failed with happens-before barriers.
+            no_thread_env = {k: v for k, v in client_env.items() if k != "CODEX_THREAD_ID"}
             missing_thread = subprocess.run(
                 [sys.executable, "-m", "forge.slack", "bind", "api"],
                 cwd=checkout, env=no_thread_env, capture_output=True, text=True, timeout=5,
@@ -317,37 +481,155 @@ raise SystemExit(0)
             assert missing_thread.returncode == 1
             assert "CODEX_THREAD_ID" in missing_thread.stderr
 
+            for bad_thread in ("api", "thread-api-42"):
+                bad_bind = subprocess.run(
+                    [sys.executable, "-m", "forge.slack", "bind", "api", "--thread", bad_thread],
+                    cwd=checkout, env=no_thread_env, capture_output=True, text=True, timeout=5,
+                )
+                assert bad_bind.returncode == 1
+                assert "UUID" in bad_bind.stderr
+
             bound = subprocess.run(
                 [sys.executable, "-m", "forge.slack", "bind", "api"],
-                cwd=checkout, env={**no_thread_env, "CODEX_THREAD_ID": "thread-api-42"},
+                cwd=checkout, env={**no_thread_env, "CODEX_THREAD_ID": UUID_API},
                 capture_output=True, text=True, timeout=5,
             )
             assert bound.returncode == 0, bound.stderr
 
-            _send_event(listener, "codex-ok", text="<@U1> api: resume please")
-            _wait_until(
-                lambda: codex_log.is_file() and len(codex_log.read_text(encoding="utf-8").splitlines()) >= 1,
-                message="codex queue was not called",
-            )
-            first_call = json.loads(codex_log.read_text(encoding="utf-8").splitlines()[0])
-            assert first_call[:4] == ["queue", "--thread", "thread-api-42", "--message"]
-            assert "--resume" in first_call
-            assert json.loads(first_call[4])["event_id"] == "codex-ok"
-            assert not stderr_lines, f"resumed Codex delivery must not log failure: {stderr_lines}"
+            warnings_before_codex = stderr_text()
+            _send_event(listener, "codex-ok", text="<@U1> api: private-resume-body")
+            _send_event(listener, "barrier-1", text="<@U1> ui: barrier-1")
+            assert ui_q.get(timeout=5)["params"]["meta"]["event_id"] == "barrier-1"
 
-            # Now simulate queued-but-not-resumed (exit 0 with warning on stderr).
+            entries = codex_entries()
+            assert len(entries) == 2  # handoff-pending + codex-ok
+            ok_entry = entries[1]
+            assert ok_entry["args"][:4] == ["queue", "--thread", UUID_API, "--message"]
+            assert "--resume" in ok_entry["args"]
+            assert "private-resume-body" not in " ".join(ok_entry["args"])
+            assert "U2" not in " ".join(ok_entry["args"])
+            assert ok_entry["receipt_mode"] == 0o600
+            assert ok_entry["receipt"]["event_id"] == "codex-ok"
+            assert ok_entry["receipt"]["text"] == "<@U1> api: private-resume-body"
+            assert stderr_text() == warnings_before_codex, "resumed Codex delivery must not warn"
+
+            # Queued-but-not-resumed (exit 0 + warning on stderr) counts as not delivered
+            # and explains how to recover without resending or leaking message text.
             codex_mode.write_text("queued-only", encoding="utf-8")
-            _send_event(listener, "codex-unresumed", text="<@U1> api: secret-body-text")
-            _wait_until(
-                lambda: len(stderr_lines) >= 1,
-                message="queued-but-not-resumed Codex message must be treated as not delivered",
+            _send_event(listener, "codex-unresumed", text="<@U1> api: secret-unresumed-body")
+            _send_event(listener, "barrier-2", text="<@U1> ui: barrier-2")
+            assert ui_q.get(timeout=5)["params"]["meta"]["event_id"] == "barrier-2"
+
+            entries = codex_entries()
+            assert len(entries) == 3
+            unresumed_entry = entries[2]
+            assert unresumed_entry["receipt"]["event_id"] == "codex-unresumed"
+            assert "secret-unresumed-body" not in " ".join(unresumed_entry["args"])
+            assert Path(unresumed_entry["receipt_path"]).is_file(), "queued receipt file stays for resume"
+            delta_err = stderr_text()[len(warnings_before_codex):]
+            assert "did not resume" in delta_err
+            assert f"codex resume {UUID_API}" in delta_err
+            assert "instead of resending" in delta_err
+            assert "secret-unresumed-body" not in delta_err
+            assert "xapp-test-secret" not in delta_err
+            assert "xoxb-test-secret" not in delta_err
+
+            # Hard queue failure (exit 1) removes the temp receipt file and logs a distinct failure.
+            warnings_before_fail = stderr_text()
+            codex_mode.write_text("fail", encoding="utf-8")
+            _send_event(listener, "codex-fail", text="<@U1> api: secret-fail-body")
+            _send_event(listener, "barrier-3", text="<@U1> ui: barrier-3")
+            assert ui_q.get(timeout=5)["params"]["meta"]["event_id"] == "barrier-3"
+
+            entries = codex_entries()
+            assert len(entries) == 4
+            fail_entry = entries[3]
+            assert fail_entry["receipt"]["event_id"] == "codex-fail"
+            assert not Path(fail_entry["receipt_path"]).exists(), "failed queue must remove temp receipt"
+            fail_delta = stderr_text()[len(warnings_before_fail):]
+            assert "could not be delivered to session api" in fail_delta
+            assert "secret-fail-body" not in fail_delta
+
+            # 7. Listener restart: Claude channel reconnects automatically, persisted Codex
+            # binding stays reachable, unregistered sessions log a warning, and blocked wait exits clearly.
+            codex_mode.write_text("resume", encoding="utf-8")
+            _stop_listener(listener, threads)
+            listener = None
+            threads = []
+            # ui_takeover (channel) notices disconnect immediately.
+            disconnected_line = ui_err_q.get(timeout=5)
+            assert "disconnected" in disconnected_line.lower()
+
+            # Start replacement listener #2 on the same config_root.
+            listener, stdout_lines, stderr_lines, stderr_lock, threads = _start_listener(
+                root, home, checkout, config_root, fake_modules, extra_path=fake_bin,
             )
-            logged = "".join(stderr_lines)
-            assert "could not reach" in logged
-            assert "secret-body-text" not in logged
-            assert "xapp-test-secret" not in logged
-            assert "xoxb-test-secret" not in logged
+            reconnected_line = ui_err_q.get(timeout=5)
+            assert "Reconnected Slack session ui." in reconnected_line
+
+            # Persisted Codex binding for api still works without re-running bind!
+            _send_event(listener, "after-restart-codex", text="<@U1> api: survived-restart")
+            _send_event(listener, "after-restart-ui", text="<@U1> ui: survived-restart-ui")
+            assert ui_q.get(timeout=5)["params"]["meta"]["event_id"] == "after-restart-ui"
+            entries = codex_entries()
+            assert len(entries) == 5
+            assert entries[4]["receipt"]["event_id"] == "after-restart-codex"
+
+            # Unarmed session main logs a clear warning instead of disappearing silently.
+            _send_event(listener, "unarmed-main", text="<@U1> nobody-listening")
+            _send_event(listener, "barrier-unarmed", text="<@U1> ui: barrier-unarmed")
+            assert ui_q.get(timeout=5)["params"]["meta"]["event_id"] == "barrier-unarmed"
+            assert "no coordinator is armed or bound" in stderr_text()
+            assert "nobody-listening" not in stderr_text()
+
+            # 8. Stalled Claude channel on main cannot block delivery to healthy session ui.
+            [inbox_sock] = list((config_root / "forge").rglob("*.sock"))
+            stalled = socket.socket(socket.AF_UNIX)
+            raw_sockets.append(stalled)
+            stalled.connect(str(inbox_sock))
+            stalled.sendall(json.dumps({"action": "channel", "channel": "C1", "session": "main"}).encode() + b"\n")
+            # Intentionally NEVER read from `stalled` while flooding main with >64 messages.
+            for idx in range(90):
+                _send_event(listener, f"flood-{idx}", text=f"<@U1> flood-payload-{idx}")
+            _send_event(listener, "healthy-after-flood", text="<@U1> ui: still responsive")
+            assert ui_q.get(timeout=5)["params"]["meta"]["event_id"] == "healthy-after-flood"
+
+            # Verify a blocked Claude wait exits with explicit restart/re-arm guidance when listener stops.
+            stalled.close()
+            raw_sockets.remove(stalled)
+            # Wait until listener drops stalled main channel so main is free for wait.
+            def open_main_wait():
+                proc = subprocess.Popen(
+                    [sys.executable, "-m", "forge.slack", "wait", "main"],
+                    cwd=checkout, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                )
+                line = _read_line(proc.stderr)
+                if line == "Waiting for Slack messages on session main.":
+                    return proc
+                proc.wait(timeout=5)
+                return None
+
+            blocked_wait = None
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline and blocked_wait is None:
+                blocked_wait = open_main_wait()
+                if blocked_wait is None:
+                    time.sleep(0.05)
+            assert blocked_wait is not None, "could not arm main wait after stalled channel closed"
+            wait_procs.append(blocked_wait)
+
+            _stop_listener(listener, threads)
+            listener = None
+            threads = []
+            _, stop_err = blocked_wait.communicate(timeout=5)
+            assert blocked_wait.returncode == 1
+            assert "Restart forge-slack listen and re-arm forge-slack wait main." in stop_err
         finally:
+            for sock in raw_sockets:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
             for proc in wait_procs:
                 if proc.poll() is None:
                     proc.terminate()
@@ -356,7 +638,22 @@ raise SystemExit(0)
                     except subprocess.TimeoutExpired:
                         proc.kill()
                         proc.wait(timeout=5)
-            _stop_listener(listener, threads)
+            for proc in channel_procs:
+                if proc.stdin:
+                    try:
+                        proc.stdin.close()
+                    except OSError:
+                        pass
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=5)
+            for reader in channel_readers:
+                reader.join(timeout=5)
+                assert not reader.is_alive()
+            if listener is not None:
+                _stop_listener(listener, threads)
 
 
 @pytest.mark.platform
@@ -372,46 +669,14 @@ def test_3_project_addressing_bot_identity_and_from_line_routing():
             "PYTHONPATH": os.pathsep.join((str(SOURCE), os.environ.get("PYTHONPATH", ""))),
         }
 
-        listener, _, _, threads = _start_listener(root, home, checkout, config_root, fake_modules)
+        listener, _, _, _, threads = _start_listener(root, home, checkout, config_root, fake_modules)
         channel_procs = []
         readers = []
         try:
-            def open_session(name: str):
-                proc = subprocess.Popen(
-                    [sys.executable, "-m", "forge.slack", "channel", name],
-                    cwd=checkout, env=client_env, stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                )
-                channel_procs.append(proc)
-                inbox_q: queue.Queue[dict] = queue.Queue()
-
-                def read_out():
-                    for line in proc.stdout:
-                        inbox_q.put(json.loads(line))
-
-                reader = threading.Thread(target=read_out)
-                reader.start()
-                readers.append(reader)
-                proc.stdin.write(json.dumps({
-                    "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-                        "protocolVersion": "2024-11-05", "capabilities": {},
-                        "clientInfo": {"name": "wake-test", "version": "1"},
-                    },
-                }) + "\n")
-                proc.stdin.flush()
-                assert inbox_q.get(timeout=5)["id"] == 1
-                proc.stdin.write(json.dumps({
-                    "jsonrpc": "2.0", "method": "notifications/initialized", "params": {},
-                }) + "\n")
-                proc.stdin.flush()
-                proc.stdin.write(json.dumps({
-                    "jsonrpc": "2.0", "id": 2, "method": "ping", "params": {},
-                }) + "\n")
-                proc.stdin.flush()
-                assert inbox_q.get(timeout=5)["id"] == 2
-                return inbox_q
-
-            queues = {name: open_session(name) for name in ("main", "ui", "api")}
+            queues = {}
+            for name in ("main", "ui", "api"):
+                _, inbox_q, _ = _open_channel(checkout, client_env, name, channel_procs, readers)
+                queues[name] = inbox_q
 
             # Send all ignored/rejected cases first, followed by accepted cases.
             _send_event(listener, "plain", text="just chatting in the channel")
@@ -457,7 +722,10 @@ def test_3_project_addressing_bot_identity_and_from_line_routing():
         finally:
             for proc in channel_procs:
                 if proc.stdin:
-                    proc.stdin.close()
+                    try:
+                        proc.stdin.close()
+                    except OSError:
+                        pass
                 try:
                     proc.wait(timeout=5)
                 except subprocess.TimeoutExpired:
@@ -509,9 +777,9 @@ def test_6_clean_uv_tool_install_exposes_forge_slack_help_and_manifest(tmp_path)
     )
     assert help_run.returncode == 0, help_run.stdout + help_run.stderr
     for expected in (
-        "forge-slack", "manifest", "listen", "wait", "bind",
+        "forge-slack", "manifest", "listen", "wait", "bind", "--replace",
         "message.channels", "channels:history", "message.groups", "groups:history",
-        "0600", "xapp-", "xoxb-",
+        "0600", "xapp-", "xoxb-", "codex resume",
     ):
         assert expected in help_run.stdout, expected
 

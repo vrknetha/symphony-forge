@@ -39,6 +39,8 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
                     "forge-slack listen",
                     "forge-slack wait",
                     "forge-slack bind",
+                    "codex resume",
+                    "--replace",
                 ):
                     assert expected in text, expected
 
