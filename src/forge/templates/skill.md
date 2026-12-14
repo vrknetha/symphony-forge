@@ -121,6 +121,7 @@ Use `--new` or switch model families to start fresh. Each turn is read-only.
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
+Eligible in-place edits to ordinary `docs/` Markdown or client-facing release-note bullets pass a mechanical review check without calling a model; mixed code changes, generated files, and previously blocked reviews keep model review, and required tests and pull-request checks still run.
 
 Merge and each item in land print the start time, merge time, elapsed hours and minutes,
 and largest wait from How it went. The board shows the median start-to-merge time for
@@ -468,6 +469,7 @@ the other tool from the session that runs it.
 If neither tool is signed in, it asks you to sign in. Existing repos keep their settings.
 `forge doctor` says when the repo needs Codex but Codex is not signed in, and gives `codex login`.
 Doctor's SDK, project trust and UI skill checks follow the selected tool.
+`forge sync` and `forge doctor --fix` install a private Codex or Claude Agent SDK only for configured routes that use it: background or cross-family turns, `tools = "both"`, an explicit SDK-backed `reviews` choice, or Codex builds when `codex_fast = "off"`. Native turns in a coordinating chat (including Codex when `codex_fast` is `needed` or `always` with `FORGE_NO_RUNNER=1`), pinned Autoreview (which uses the selected CLI), and Antigravity (`agy`) need no private Codex or Claude SDK. `forge ask` keeps its on-demand SDK preparation. New repos get these route checks, guide updates, and docs-only mechanical review at `forge init`; existing repos get them when upgraded with `forge upgrade <release>`.
 
 If you use Claude, open Claude Code in the repo once and accept the trust question before running headless Claude commands.
 
@@ -667,7 +669,7 @@ shares its cache across worktrees, and stays silent when GitHub cannot be reache
 
 Upgrade and sync move client CI setup steps once to `.github/actions/forge-setup/action.yml`.
 Add setup there. Forge calls the action before tests and leaves it alone.
-The new release's sync installs missing required Codex and Claude Agent SDKs before the next turn.
+The new release's sync installs missing private Codex or Claude Agent SDKs only for configured routes that require them before the next turn.
 Upgrade replaces `gpt-6.1-terra` with `gpt-6.3-astra` at high effort for normal and
 working-prototype Codex reviews. The upgrade notice explains how to set the model and effort
 for other Codex roles.
