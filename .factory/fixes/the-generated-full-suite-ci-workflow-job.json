@@ -10,14 +10,14 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "813151314405faa3662223c0b5cbb49ccc5e68d6d35840db0501ffd0cb479a1c",
-    "changed": "1130853eaf1844760ce79a94e043620fbb1203fa04b158a41cd9a8f8f29318f8",
-    "commit": "0be0b09ef8724eb13129cd099cabb5d72abca66c",
+    "branch_diff": "f2283cca0a54b05d6c7520caa7344087599047aea6d32cf212f694c177cc1d7e",
+    "changed": "63a20dca22fcbc35ebc371a79a77ad655daa3569175bb297017daa97da673333",
+    "commit": "ef364b558550dcdbaae90260645a7533ca5a3917",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {},
     "findings": [],
-    "id": "610e26b4-4730-4000-a6da-cd7764f746ee",
+    "id": "c85e8411-23b8-4ed0-af77-3bd0e26f9c0a",
     "last_finding_number": 0,
     "status": "clean"
   },
@@ -28,7 +28,7 @@
     "tests/test_full_run_time_limits.py",
     "tests/test_live_starter_nightly.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:16:50.655416+00:00",
@@ -47,6 +47,10 @@
       "at": "2026-12-14T03:20:37.335991+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:25:28.631762+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
