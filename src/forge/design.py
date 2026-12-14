@@ -134,7 +134,7 @@ def check(top: Path, text: str, ref: str | None = None, *, required: bool = True
         return None
     line = body.splitlines()[-1] if body else ""
     if line.startswith("Design: none"):
-        if (re.fullmatch(r"Design: none \(\S(?:[^\n]*\S)?\)", line)
+        if (re.fullmatch(r"Design: none \(\S(?:[^\n]*\S)?\)\.?", line)
                 and len(re.findall(r"^Design:", body, re.M)) == 1):
             return None
         repo.refuse(("A story with no canvas needs a reason for its small screen changes.",
