@@ -1,0 +1,301 @@
+{
+  "accounting_since": "2026-12-14T02:15:32.578459+00:00",
+  "branch": "task/FORGE-SLACK-1-WAKE",
+  "human_touches": 2,
+  "known": [
+    {
+      "area": "deliver_codex() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 67,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Keep Slack message contents out of the Codex process arguments",
+      "work": 3
+    },
+    {
+      "area": "main() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 170,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A background listener per person wakes the addressed open session and resumes its exact Codex thread",
+      "work": 2
+    },
+    {
+      "area": "src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 14,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: In a project channel, a person tag wakes that person's main coordinator",
+      "work": 2
+    },
+    {
+      "area": "channel_session.forward() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 60,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep open coordinators reachable when the listener restarts",
+      "work": 3
+    },
+    {
+      "area": "LocalInbox.deliver() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 198,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Prevent a stalled Claude channel from blocking every local session",
+      "work": 2
+    },
+    {
+      "area": "LocalInbox._handle() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 143,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve pending messages when a coordinator changes its binding",
+      "work": 2
+    },
+    {
+      "area": "LocalInbox.deliver() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 212,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Report re-arm queue overflow instead of silently discarding acknowledged messages",
+      "work": 2
+    },
+    {
+      "area": "listen.event() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 98,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Explain how to recover when Codex queues a message without resuming its thread",
+      "work": 2
+    },
+    {
+      "area": "test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume() in tests/test_slack_wake.py",
+      "file": "tests/test_slack_wake.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 265,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    },
+    {
+      "area": "tests/test_slack_wake.py",
+      "file": "tests/test_slack_wake.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 46,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2. An idle named Claude session replies while its sibling stays idle, including after reconnect",
+      "work": 3
+    },
+    {
+      "area": "test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume() in tests/test_slack_wake.py",
+      "file": "tests/test_slack_wake.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 336,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2. A Codex message counts as delivered only when its thread resumes",
+      "work": 2
+    },
+    {
+      "area": "test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 232,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 6. Existing clients receive the integration on upgrade",
+      "work": 2
+    },
+    {
+      "area": "_start_listener() in tests/test_slack_wake.py",
+      "file": "tests/test_slack_wake.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 139,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests own and clean up every process they start",
+      "work": 2
+    }
+  ],
+  "land": {
+    "conflict": "e4c2b3203633c4738e15fd8c539613d74589f901",
+    "rounds": 1,
+    "stop": {
+      "at": "2026-12-14T03:43:17.007717+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "src/forge/slack_inbox.py",
+      "reason": "Owner chose one more round after the merge-conflict round to fix the binding-save data-loss bug and upgrade test",
+      "wait_id": "88556f8d-db92-47e6-8466-6adff9fcc18f",
+      "worker_round": 3
+    }
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d93aa3c98ad3d829d4f50b6a9524da9082728f05f633dfaeada21c1b28b24df7",
+    "changed": "82a18a28802638eefdcff23c2f4778e7544d976e9808f34f6887fb7752b7a1d5",
+    "commit": "3eed867440a283d2c10d3d4c43338d0ecc00acb3",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "cc0aff14-2a63-4c18-a280-8e31114e88e1",
+    "last_finding_number": 13,
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T02:15:32.549907+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T02:16:31.036722+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T02:45:57.566151+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T02:46:11.844817+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:21:40.631667+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T03:21:40.634083+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-14T03:35:07.957472+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-14T03:37:56.056220+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:43:17.006455+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T03:43:17.007717+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-14T03:47:17.746217+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-14T03:49:24.832060+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:58:43.230029+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T04:36:31.621593+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T04:47:37.229909+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-14T03:43:17.007717+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/slack_inbox.py",
+    "reason": "Owner chose one more round after the merge-conflict round to fix the binding-save data-loss bug and upgrade test",
+    "wait_id": "88556f8d-db92-47e6-8466-6adff9fcc18f",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "8e4175f8-6b67-470f-9747-6f1d6f38db95",
+    "head": "2e6a92653e84d626c0f3c9f6b3e0bcc41ead7e0e",
+    "keys": {},
+    "round": 4
+  },
+  "touch_ids": [
+    "61ad695a35576e8e199685ef",
+    "fd9620d2a4db3ef138376ebe"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "worker": "antigravity"
+}

@@ -98,7 +98,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Show me the heaviest merges" | Open `forge board`. Direct the owner to Insights → Heaviest merges. |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
-| Hold or resume a story | `forge story drop <KEY> --later` to hold or `forge story drop <KEY> --undo` to resume |
+| Hold or resume a story | `forge story drop <KEY> --later` / `--undo` |
 | "Assign work" | `forge assign <KEY/TASK> <login>` or use a story key |
 | "Build it" | Let the runner build and check the started item |
 | "Merge this ready item" | `forge merge <item>` when the default branch allows agent merges |
@@ -108,8 +108,9 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "CI is over 10 minutes" | [Slow CI](slow-ci-reference.md) |
 | "Name this fix" or "Make it a fix" | [Fix recipes](settings-reference.md#choose-a-command-for-the-work), with `--kind <kind>` in a prototype repo |
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
-| "Set up or fix my setup" | [Setup and repair recipes](settings-reference.md#set-up-or-repair-forge) |
-| "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
+| "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
+| "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
+| "Connect on Slack" | [Slack setup](run-reference.md#slack-coordinator-setup) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
