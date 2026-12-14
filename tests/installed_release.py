@@ -1,12 +1,21 @@
 """Shared wheel installation for tests that run the packaged Forge release."""
 
 import os
+from pathlib import Path
 import subprocess
 import sys
 
 import pytest
 
 from conftest import REAL_UV, ROOT
+
+
+def uv_no_index_config(directory: Path) -> str:
+    """Write a uv config file that disables package index lookups and return its path."""
+    directory.mkdir(parents=True, exist_ok=True)
+    config = directory / "uv-no-index.toml"
+    config.write_text("no-index = true\n", encoding="utf-8")
+    return str(config)
 
 
 @pytest.fixture(scope="module")
@@ -28,7 +37,7 @@ def installed_target_release(tmp_path_factory):
     version = core_wheel.name.split("-", 2)[1]
     ui_wheels = list(feed.glob(f"symphony_forge_ui-{version}-*.whl"))
     assert ui_wheels, f"the local feed has no UI companion for {version}"
-    environment = {**os.environ, "UV_NO_INDEX": "1", "UV_FIND_LINKS": str(feed)}
+    environment = {**os.environ, "UV_CONFIG_FILE": uv_no_index_config(root), "UV_FIND_LINKS": str(feed)}
     installed = subprocess.run(
         [REAL_UV, "pip", "install", "--python", sys.executable, "--target", str(site),
          "--no-deps", "--only-binary", ":all:", f"symphony-forge=={version}"],
