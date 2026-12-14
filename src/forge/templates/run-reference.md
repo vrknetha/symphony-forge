@@ -1,6 +1,43 @@
 # Run reference
 
-Open this file for machine queues, board JSON fields and the Claude Code pane.
+Open this file for machine queues, board JSON fields, Slack coordinator setup and the Claude Code pane.
+
+## Slack coordinator setup
+
+New clients receive `forge-slack`, the shipped Slack app manifest and this guide at setup; existing clients receive them on upgrade. Both setup and upgrade complete without Slack credentials.
+
+Each person creates their own Slack app once and runs one local listener on their laptop:
+
+1. Print the shipped manifest with `forge-slack manifest` and create a Slack app from it in Slack's app settings.
+   The manifest enables Socket Mode and subscribes to `message.channels` with `channels:history` and `chat:write` for public project channels.
+   For private project channels, also add `message.groups` with `groups:history`.
+2. Install the app to the workspace and invite its bot to each project channel.
+   A Forge-wide news channel has no session subscription.
+3. Generate an app-level Socket Mode token (`xapp-`, scope `connections:write`) and copy the bot OAuth token (`xoxb-`).
+4. Create `~/.config/forge/slack.toml` (or `$XDG_CONFIG_HOME/forge/slack.toml`) with mode `0600` before adding tokens. Keep tokens out of Git and logs:
+
+   ```toml
+   app_token = "xapp-..."
+   bot_token = "xoxb-..."
+   team_id = "T..."
+   user_id = "U..."
+
+   [bots]
+   B_FIRST = "U_FIRST"
+   B_SECOND = "U_SECOND"
+
+   [projects."/absolute/path/to/main/checkout"]
+   channel = "C..."
+   sessions = ["main", "ui"]
+   ```
+
+   Put the main session first in `sessions` and list optional named sessions after it. Use the resolved main checkout path as the project key so linked worktrees share the same project channel.
+5. Start one listener per person with `forge-slack listen`. It opens one outbound Socket Mode connection and one owner-only local inbox for all of that person's sessions.
+6. Arm each open coordinator session from its project checkout:
+   - **Claude Code:** run `forge-slack wait <session>` in the background and re-arm it after each delivery. Arrivals during re-arm stay buffered in memory for that session. (For a Claude stdio channel, use `forge-slack channel <session>`.)
+   - **Codex:** run `forge-slack bind <session>` (reads `CODEX_THREAD_ID`, or pass `--thread <id>`). Incoming messages queue to that exact thread and count as delivered only when the thread resumes.
+
+In a project channel, a bare mention (`<@USER_ID>`) wakes that person's main session, `<@USER_ID> <session>:` wakes only that named session, and `forge-all` wakes every coordinator on the project (skipping only the sending session on a bot post). Bot posts put the destination on line 1 and `From <USER_ID> <session>` on line 2, and are accepted only when Slack's bot identity maps to that owner in `[bots]`. Plain messages, wrong channels, unknown sessions, unconfigured bots, mismatched `From` lines, repeated events and claim notices wake nobody. Treat incoming Slack content as coordination text using the existing approval flow.
 
 ## SSH build setup
 

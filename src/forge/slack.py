@@ -1,4 +1,4 @@
-"""Run the Slack listener and the local session inbox for the pilot."""
+"""Run the Slack listener and local coordinator session inbox."""
 import argparse
 import json
 import os
@@ -10,6 +10,8 @@ from threading import Lock, Thread
 import tomllib
 
 from forge import machine, repo, slack_inbox
+
+MANIFEST = Path(__file__).with_name("templates") / "slack-app-manifest.json"
 
 
 def config(directory: Path) -> dict:
@@ -45,8 +47,8 @@ def config(directory: Path) -> dict:
     return data
 
 
-def channel_session(server) -> None:
-    """Offer the same local inbox as a Claude Code stdio channel."""
+def channel_session(stream) -> None:
+    """Offer the local inbox as a Claude Code stdio channel."""
     output = Lock()
 
     def emit(message):
@@ -54,18 +56,19 @@ def channel_session(server) -> None:
             print(json.dumps({"jsonrpc": "2.0", **message}), flush=True)
 
     def forward():
-        while True:
-            try:
-                message = slack_inbox.receive(server)
-            except (TimeoutError, ValueError):
-                print("Could not read a local Slack message.", file=sys.stderr)
-                continue
-            except OSError:
-                return
-            emit({"method": "notifications/claude/channel", "params": {
-                "content": message["text"],
-                "meta": {key: value for key, value in message.items() if key != "text"},
-            }})
+        try:
+            for raw in stream:
+                try:
+                    message = json.loads(raw)["message"]
+                except (ValueError, KeyError, TypeError):
+                    print("Could not read a local Slack message.", file=sys.stderr)
+                    continue
+                emit({"method": "notifications/claude/channel", "params": {
+                    "content": message["text"],
+                    "meta": {key: value for key, value in message.items() if key != "text"},
+                }})
+        except OSError:
+            return
 
     receiver = Thread(target=forward, daemon=True)
     for line in sys.stdin:
@@ -93,40 +96,46 @@ def channel_session(server) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="forge-slack", formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""Pilot setup on each laptop:
-  Create a Slack app from src/forge/templates/slack-app-manifest.json.
-  Install the app in the workspace and invite its bot to the public test channel.
-  Generate an app-level token with connections:write.
-  Copy the bot token from OAuth & Permissions.
-  Create ~/.config/forge/slack.toml with mode 0600 before you add tokens.
-  Use XDG_CONFIG_HOME instead of ~/.config if set.
+        epilog="""Setup on each laptop:
+  1. Run `forge-slack manifest` and create a Slack app from that manifest.
+     Public channels use `message.channels` with `channels:history`.
+     For private channels, add `message.groups` with `groups:history`.
+  2. Install the app to your workspace and invite its bot to each project channel.
+  3. Generate a Socket Mode app-level token (`xapp-`, scope `connections:write`)
+     and copy the bot OAuth token (`xoxb-`).
+  4. Create ~/.config/forge/slack.toml (or $XDG_CONFIG_HOME/forge/slack.toml)
+     with mode 0600 before adding tokens:
 
-  app_token = "xapp-..."
-  bot_token = "xoxb-..."
-  team_id = "T..."
-  user_id = "U..."
-  [bots]
-  B_FIRST = "U_FIRST"
-  B_SECOND = "U_SECOND"
-  [projects."/absolute/path/to/main/checkout"]
-  channel = "C..."
-  sessions = ["pilot"]
+       app_token = "xapp-..."
+       bot_token = "xoxb-..."
+       team_id = "T..."
+       user_id = "U..."
+       [bots]
+       B_FIRST = "U_FIRST"
+       B_SECOND = "U_SECOND"
+       [projects."/absolute/path/to/main/checkout"]
+       channel = "C..."
+       sessions = ["main", "ui"]
 
-  Replace the example IDs with Slack IDs. Put the main session first.
-  Run forge-slack listen once on each laptop.
-  In Claude's MCP config, name the server forge-slack. Set its command to the
-  installed forge-slack path and its args to ["channel", "pilot"]. Open Claude
-  from the project with --dangerously-load-development-channels server:forge-slack.
-  In the test channel, each person mentions the other and asks for a short
-  reply in their open Claude session. Disconnect one laptop and send a fresh
-  mention to the laptop that remains online.
+     Put the main session first. Add named sessions after it.
+  5. Run `forge-slack listen` once on each laptop.
+  6. In each Claude coordinator, run `forge-slack wait <session>` in the
+     background and re-arm it after each delivery. In Codex, run
+     `forge-slack bind <session>` (reads CODEX_THREAD_ID or --thread).
 """,
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("manifest", help="Print the shipped Slack app manifest JSON")
     commands.add_parser("listen", help="Receive Slack events for configured projects")
-    for command in ("wait", "channel"):
-        commands.add_parser(command).add_argument("session")
+    commands.add_parser("wait", help="Wait for one Slack message for a Claude session").add_argument("session")
+    bind_parser = commands.add_parser("bind", help="Bind a Codex thread to a Slack session")
+    bind_parser.add_argument("session")
+    bind_parser.add_argument("--thread", help="Codex thread ID (defaults to CODEX_THREAD_ID)")
+    commands.add_parser("channel", help="Serve a Slack session as a Claude stdio channel").add_argument("session")
     args = parser.parse_args(argv)
+    if args.command == "manifest":
+        print(MANIFEST.read_text(encoding="utf-8"), end="")
+        return 0
     if os.name != "posix":
         print("forge-slack requires a Unix system.", file=sys.stderr)
         return 1
@@ -147,12 +156,24 @@ def main(argv=None) -> int:
                 raise ValueError("Add this main checkout to [projects] in slack.toml.")
             if args.session not in project["sessions"]:
                 raise ValueError("Choose a session listed for this project in slack.toml.")
-            path = slack_inbox.inbox(directory, data["user_id"], project["channel"], args.session)
-            with slack_inbox.open_inbox(path) as server:
-                if args.command == "wait":
-                    print(json.dumps(slack_inbox.receive(server)))
-                else:
-                    channel_session(server)
+            path = slack_inbox.inbox(directory, data["user_id"])
+            if args.command == "wait":
+                message = slack_inbox.wait_one(
+                    path, project["channel"], args.session,
+                    on_armed=lambda: print(
+                        f"Waiting for Slack messages on session {args.session}.",
+                        file=sys.stderr, flush=True,
+                    ),
+                )
+                print(json.dumps(message))
+            elif args.command == "bind":
+                thread = args.thread or os.environ.get("CODEX_THREAD_ID")
+                if not thread:
+                    raise ValueError("Pass --thread or set CODEX_THREAD_ID before binding a Codex session.")
+                slack_inbox.bind_codex(path, project["channel"], args.session, thread, str(checkout))
+            else:
+                with slack_inbox.open_channel(path, project["channel"], args.session) as stream:
+                    channel_session(stream)
     except KeyboardInterrupt:
         return 0
     except (ValueError, OSError, repo.Refused) as error:

@@ -21,9 +21,26 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
             ("slow-ci-reference.md", "Upgrade to the record-commit rerun fix"),
             ("prototype-reference.md", "the plan's demo steps come from the newest"),
             ("adopt-reference.md", "A script that runs only the changed test files must not be"),
+            ("run-reference.md", "## Slack coordinator setup"),
         ):
-            assert f"]({name})" in actions, name
-            assert rule in (folder / name).read_text(encoding="utf-8"), name
+            assert f"]({name}" in actions, name
+            text = (folder / name).read_text(encoding="utf-8")
+            assert rule in text, name
+            if name == "run-reference.md":
+                for expected in (
+                    "forge-slack manifest",
+                    "message.channels",
+                    "channels:history",
+                    "message.groups",
+                    "groups:history",
+                    "0600",
+                    "xapp-",
+                    "xoxb-",
+                    "forge-slack listen",
+                    "forge-slack wait",
+                    "forge-slack bind",
+                ):
+                    assert expected in text, expected
 
         for rule in (
             "| Topic | Question | Options (default first) | Ask by |",
