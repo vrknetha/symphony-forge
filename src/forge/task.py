@@ -85,13 +85,13 @@ def approval_hash(text: str) -> str | None:
     return story.approval_hash(text)
 
 
-def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
+def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple[bool, str]:
     """Publish a task's owner choice in its builder plan and bring it to the worker."""
     from forge import read_notes, score, story
 
     match = repo.ITEM.fullmatch(item)
     if not match or not match["task"]:
-        return False  # fixes already carry their Done-when and choice in their own record
+        return False, ""  # fixes already carry their Done-when and choice in their own record
     key, name = match["key"], match["task"]
     branch, rel = f"story/{key}", f"plans/{key}.md"
     retry = f'forge close {item} --resolve {choice} --reason {repo.quote(reason)}'
@@ -115,7 +115,9 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
     path = folder / rel
     text = path.read_text(encoding="utf-8")
     row = rows(sections(text))[name]
-    note = f"Owner's {choice} choice for {name}: {' '.join(reason.split())}"
+    clean_reason = " ".join(reason.split())
+    note = f"Owner's {choice} choice for {name}: {clean_reason}"
+    followup = ""
     # A failed push or task merge can be retried without creating another follow-up.
     if note not in text:
         moved_notes = ""
@@ -125,16 +127,23 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
             followup, number = f"{name}-FOLLOWUP", 2
             while followup in existing:
                 followup, number = f"{name}-FOLLOWUP-{number}", number + 1
+            review = (repo.read_state(item, top) or {}).get("review") or {}
+            open_findings = score.open_findings(review)
+            split_findings = [finding for finding in open_findings
+                              if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
+            delivers = clean_reason
+            if split_findings:
+                details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in split_findings)
+                delivers = f"{clean_reason} — Split findings: {details}"
             following = {**row, "ID": followup, "Name": f"Follow-up for {row['Name']}",
-                         "What it delivers": " ".join(reason.split()).replace("|", "/"), "After": name}
+                         "What it delivers": " ".join(delivers.split()).replace("|", "/"), "After": name}
             lines = text.splitlines(keepends=True)
             index = next(i for i, line in enumerate(lines)
                          if line.lstrip().startswith("|") and
                          line.strip().strip("|").split("|")[0].strip("` ") == name)
             lines.insert(index + 1, "| " + " | ".join(following.values()) + " |\n")
             text = "".join(lines)
-            review = (repo.read_state(item, top) or {}).get("review") or {}
-            numbers = read_notes.split_numbers(top, item, score.open_findings(review))
+            numbers = read_notes.split_numbers(top, item, open_findings)
             if numbers and notes.is_file():
                 moved_notes = read_notes.split(notes.read_text(encoding="utf-8"), numbers, followup)
         more = story.details(text)
@@ -155,6 +164,15 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
             notes.write_text(moved_notes, encoding="utf-8", newline="\n")
             paths.append(notes.relative_to(folder).as_posix())
         repo.commit_state(f"Record the owner's {choice} choice in the plan", *paths, top=folder)
+    elif choice == "split":
+        existing = rows(sections(text))
+        clean_cell = clean_reason.replace("|", "/")
+        followup = next(
+            (row_id for row_id, entry in existing.items()
+             if (row_id == f"{name}-FOLLOWUP" or row_id.startswith(f"{name}-FOLLOWUP-"))
+             and clean_cell in entry.get("What it delivers", "")),
+            "",
+        )
     git("push", "-q", "-u", "origin", branch, cwd=folder)
     merged = run("git", "merge", "-q", "--no-edit", branch, cwd=top)
     if merged.returncode:
@@ -162,7 +180,7 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
             git("merge", "--abort", cwd=top)
         raise repo.Refused("The updated story plan conflicts with this task; merge the story branch first.",
                            f"git merge {branch}, resolve and commit, then {retry}")
-    return True
+    return True, f"{key}/{followup}" if choice == "split" and followup else ""
 
 
 # --- branches, checkouts and the default branch ----------------------------------------
