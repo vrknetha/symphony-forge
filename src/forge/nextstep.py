@@ -300,7 +300,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     # Bulk Git history is independent of the machine view's minute-long GitHub cache.
     github = (facts["github"] if facts is not None else board_facts.prs(top)) if history is not None else None
     if github is None and history is not None:  # the board's one try failed: unknown, no live call per item
-        merged_prs, opened = set(), []
+        merged_prs, opened = set(), board_facts.cached_open_prs(top)
     elif github is None:
         merged_prs = board_facts.same_repo_branches(_prs(
             top, "merged", "headRefName,isCrossRepository")) if trees else set()

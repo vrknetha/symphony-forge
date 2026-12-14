@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, board, close, codex, doctor, event_log, land, land_outcome, machine, merge, nextstep, repo, runner_log, stops, story, task
-from forge import ideas, plan_scope, runner_batch, workqueue
+from forge import ideas, plan_scope, runner_batch, work_queue, workqueue
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "FORGE_BOX_GUEST", "CI")
 _RESTART = 75
@@ -168,68 +168,14 @@ def resume_after_install(top: Path) -> None:
         wake(top)
 
 
-def _local_started(top: Path) -> list[tuple[str, str, Path, dict[str, Any]]]:
-    """Started, non-dropped task/fix worktrees in this repo: (item, branch, tree, state)."""
-    from forge import upgrade
-
-    found = []
-    for branch, tree in story.worktrees(top).items():
-        if branch.startswith("story/"):
-            continue
-        entry = task.branch_item(branch, tree)
-        if not entry:
-            continue
-        item, state = entry
-        # The upgrade command syncs and closes its own fix after it resumes the runner.
-        if item.startswith(upgrade.PREFIX):
-            release = item.removeprefix(upgrade.PREFIX).replace("-", ".")
-            if upgrade.made(item, state, release):
-                continue
-        if branch.startswith("task/") and (task._dropped(item.split("/", 1)[0], top, None)
-                                           or task.part_removed(top, item)):
-            continue
-        if state.get("status") != "dropped":
-            found.append((item, branch, tree, state))
-    return found
+def _local_started(top: Path) -> list[tuple[str, str, Path | None, dict[str, Any]]]:
+    """Started, non-dropped local task/fix items (with or without a worktree)."""
+    return work_queue.runner_local_started(top)
 
 
 def _current_parts(top: Path) -> tuple[set[str], dict[str, dict[str, str]]]:
     """Find approved stories and their unstarted parts."""
-    landed = story.landed_ref(top)
-    trees = story.worktrees(top)
-    keys = set(story.stories_here(top))
-    refs = repo.run("git", "for-each-ref", "--format=%(refname)",
-                    "refs/heads/story/", "refs/remotes/origin/story/", cwd=top).stdout.splitlines()
-    keys.update(ref.split("/story/", 1)[1] for ref in refs)
-    ls = repo.run("git", "ls-tree", "-r", "--name-only", landed, "--", ".factory/stories", cwd=top)
-    paths = set(ls.stdout.splitlines()) if ls.returncode == 0 else set()
-    keys.update(p.split("/")[2] for p in paths if p.endswith("/story.json"))
-    current: set[str] = set()
-    pending: dict[str, dict[str, str]] = {}
-    for key in keys:
-        ref = story.plan_ref(top, key)
-        record = story.state_of(top, key, ref)
-        approval = record.get("approval") or {}
-        if record.get("status") in ("done", "dropped") or not approval.get("hash"):
-            continue
-        doc = story._plan(top, key)
-        if not doc:
-            continue
-        rows = task.rows(task.sections(doc))
-        parts = {}
-        for tid in rows:
-            item = f"{key}/{tid}"
-            path = repo.state_path(item)
-            branch = f"task/{key}-{tid}"
-            if path in paths:
-                parts[tid] = story.json_of(story.show(top, landed, path))
-            elif branch in trees:
-                parts[tid] = repo.read_state(item, trees[branch]) or {}
-            else:
-                parts[tid] = nextstep.remote_state(top, item, branch)
-        current.add(key)
-        pending.update((f"{key}/{tid}", rows[tid]) for tid, state in parts.items() if not state)
-    return current, pending
+    return work_queue.runner_current_parts(top)
 
 
 def _part_work(top: Path, unstarted: dict[str, dict[str, str]], local: set[str],
@@ -262,15 +208,28 @@ def _part_work(top: Path, unstarted: dict[str, dict[str, str]], local: set[str],
         blockers & elsewhere for blockers in waits.values())
 
 
-def _safe_merged(top: Path, branch: str) -> bool | None:
-    """Check whether GitHub reports `branch` merged; None on transient read failure."""
+def _safe_pr_state(top: Path, branch: str) -> str | None:
+    """Check pull request state for `branch`; None on transient read failure."""
+    from forge import release
+
     try:
-        return land._merged(top, branch)
+        production = release.setting(top)
+        prs = json.loads(close._gh(top, "pr", "list", "--head", branch, "--state", "all",
+                                   "--json", "state,baseRefName"))
+        states = {pr.get("state") for pr in prs if isinstance(pr, dict)
+                  and (production is None or pr.get("baseRefName") != production)}
+        return next((state for state in ("OPEN", "MERGED", "CLOSED") if state in states), "")
     except Exception as exc:
         if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
             raise
         _log_append(top, f"[runner] GitHub read failed for {branch}: {exc}\n")
         return None
+
+
+def _safe_merged(top: Path, branch: str) -> bool | None:
+    """Check whether GitHub reports `branch` merged; None on transient read failure."""
+    state = _safe_pr_state(top, branch)
+    return True if state == "MERGED" else None if state is None else False
 
 
 def _transient(text: str) -> bool:
@@ -393,14 +352,21 @@ def _still_red(top: Path, item: str) -> bool:
         return True
 
 
-def _ready_for_human(top: Path, item: str, tree: Path, state: dict[str, Any]) -> bool:
-    return nextstep._item_readiness(item, state, tree)[0] == "ready" and close.merger(top, state) != "agent"
+def _ready_for_human(top: Path, item: str, tree: Path | None, state: dict[str, Any]) -> bool:
+    return nextstep._item_readiness(item, state, tree or top)[0] == "ready" and close.merger(top, state) != "agent"
 
 
 def _dependency_dropped(top: Path, item: str) -> bool:
     if "/" in item:
         return task._dropped(item.split("/", 1)[0], top, None) or task.part_removed(top, item)
     return nextstep.remote_state(top, item, f"fix/{item}").get("status") == "dropped"
+
+
+def _item_dropped(top: Path, item: str) -> bool:
+    tree = stops._worktree(top, item)
+    if tree != top and (repo.read_state(item, tree) or {}).get("status") == "dropped":
+        return True
+    return _dependency_dropped(top, item)
 
 
 def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
@@ -555,6 +521,27 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             tidy_needed.add(top)
             pass_needed.add(top)
 
+    def record_closed_pr(top: Path, item: str) -> None:
+        key = (top, item)
+        update_poll(key, None)
+        clear_item_retry(key)
+        default = repo.default_branch(top)
+        if task._merged(f"origin/{default}", item, top):
+            record_merge(top, item)
+            return
+        if _item_dropped(top, item):
+            stops.lift(top, item)
+            quiet.add(key)
+            pass_needed.add(top)
+            return
+        reason = f"The pull request for {item} was closed without merging, and its branch is still open."
+        step = f"Next: forge land {item} to reopen it, or drop the item if it is no longer needed"
+        if stops.recovery(top, item).get("reason") != reason:
+            stops.lift(top, item, keep_stop=True)
+            stops.ended(top, item, 0, [], message=reason, next_step=step)
+        quiet.add(key)
+        pass_needed.add(top)
+
     def run_pass() -> int | bool | None:
         nonlocal disk_top, disk_key, info_written, last_wake, next_pass
         now = time.monotonic()
@@ -664,7 +651,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 if stops.recovery(top, item).get("kind") == "routine":
                     stops.lift(top, item, keep_stop=True)
                 update_poll(key, {"branch": branch, "delay": _POLL_INITIAL,
-                                  "next": now + _POLL_INITIAL, "deadline": now + _POLL_MAX_AGE})
+                                  "next": now + _POLL_INITIAL, "deadline": float("inf")})
                 if reason == "human":
                     url = outcome.detail
                     stops.ended(top, item, 0, [],
@@ -714,16 +701,19 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             top, item = key
             disk_top, disk_key = top, key
             info = polling[key]
-            if stops.stopped(top, item) or now >= info["deadline"]:
+            if stops.stopped(top, item) or _item_dropped(top, item) or now >= info["deadline"]:
                 update_poll(key, None)
                 clear_item_retry(key)
                 quiet.add(key)
                 pass_needed.add(top)
                 continue
             if "branch" in info and now >= info["next"]:
-                if _safe_merged(top, info["branch"]) is True:
+                pr_state = _safe_pr_state(top, info["branch"])
+                if pr_state == "MERGED":
                     record_merge(top, item)
                     merge_happened = True
+                elif pr_state == "CLOSED":
+                    record_closed_pr(top, item)
                 else:
                     info["delay"] = min(info["delay"] * 2, _POLL_CAP)
                     info["next"] = now + info["delay"]
@@ -892,6 +882,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 local = {item: (branch, tree, state) for item, branch, tree, state in current_items}
                 ordered = workqueue.ordered_ids(top, [*local, *to_start])
                 candidates = [item for item in ordered if item in merge_ready and item in local
+                              and local[item][1] is not None
                               and (top, item) not in running and item not in live
                               and not land._pending(top, item) and _lock_free(top, item)
                               and (stops.recovery(top, item).get("retry_at") or 0) <= utc_now
@@ -961,21 +952,23 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         continue
                     if not was_merged and stops.parked(top, item, tree):
                         if _ready_for_human(top, item, tree, state):
-                            merged = _safe_merged(top, branch)
-                            if merged is True:
+                            pr_state = _safe_pr_state(top, branch)
+                            if pr_state == "MERGED":
                                 record_merge(top, item)
                                 merge_happened = True
-                            elif merged is False:
-                                update_poll(key, {"branch": branch, "delay": _POLL_INITIAL,
-                                                  "next": now + _POLL_INITIAL, "deadline": now + _POLL_MAX_AGE})
-                            else:
+                            elif pr_state == "CLOSED":
+                                record_closed_pr(top, item)
+                            elif pr_state is None:
                                 schedule_item_retry(key, 0, [], now)
+                            else:
+                                update_poll(key, {"branch": branch, "delay": _POLL_INITIAL,
+                                                  "next": now + _POLL_INITIAL, "deadline": float("inf")})
                         continue
                     if land._pending(top, item):
                         pending_repos.add(top)
                         continue
                     if item in live or any(run.get("process") and codex._alive(run["process"]) is not False
-                                           for run in board.active_runs(tree, item)):
+                                           for run in board.active_runs(tree or top, item)):
                         pending_repos.add(top)
                         continue
                     # ponytail: a running land --all owns every part in close, named or not;
@@ -987,7 +980,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         continue
                     # Build in spare slots, but leave close and merge to the ready items.
                     build_only = bool(merge_ready) and item not in merge_ready
-                    if build_only and (was_merged or not land.needs_build(tree, item, state)):
+                    if build_only and (was_merged or (tree is not None and not land.needs_build(tree, item, state))):
                         pending_repos.add(top)
                         continue
                     retries.pop(key, None)
