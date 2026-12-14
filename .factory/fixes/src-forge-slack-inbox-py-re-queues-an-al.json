@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T07:24:30.244860+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T07:31:32.876608+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "9d4ba9bee2aed759f804eeb1b05431dc9e4d26e7",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "src/forge/slack_inbox.py re-queues an already-delivered message when conn.shutdown(SHUT_WR) raises OSError after the client reads and closes, causing duplicate delivery and test_slack_wake.py:375 failures on main"
+  "why": "src/forge/slack_inbox.py re-queues an already-delivered message when conn.shutdown(SHUT_WR) raises OSError after the client reads and closes, causing duplicate delivery and test_slack_wake.py:375 failures on main",
+  "worker": "antigravity"
 }
