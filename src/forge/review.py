@@ -161,8 +161,9 @@ def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: 
                if path and (path in named or path not in omit and not path.startswith(BOOKKEEPING))}
     if findings is None:
         findings = (state.get("review") or {}).get("findings", [])
-    changed |= {str(f["file"]) for f in findings if isinstance(f, dict) and f.get("file")
-                and not f.get("plan_pending")}
+    changed |= {path for f in findings if isinstance(f, dict) and (path := str(f.get("file") or ""))
+                and not f.get("plan_pending")
+                and not path.replace("\\", "/").removeprefix("./").startswith(".factory/")}
     # Close writes the spotted list after the review, so it never makes that review stale.
     changed = {path for path in changed if path != spotted.PATH
                and not path.startswith("plans/spotted/")}
