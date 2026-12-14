@@ -116,6 +116,8 @@ Run `forge board` to open a local status page in your browser showing every stor
 
 Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-only answer from Codex, Claude or Gemini. Use `--effort` to set the thinking level for that question only. Gemini asks default to high.
 
+Use `forge note <item> "<text>"` to reach a local Codex builder, fixer or plan reader during its turn. For a question in this checkout, use `forge note ask "<text>"`. If Forge refuses the note, it shows the next step and leaves the text with you.
+
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
 See the [v1.2.62 release notes](src/forge/release-notes/v1.2.62.md) for the latest changes.
