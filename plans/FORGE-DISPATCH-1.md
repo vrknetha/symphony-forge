@@ -6,7 +6,7 @@
 
 - Forge starts eligible work wherever it has capacity and shows which destination is holding up work that has to wait. (Source: owner request, 13 Dec 2026)
 
-Design: none (the existing queue explains waits and the runner retries automatically).
+Design: none (the existing queue explains waits and the runner retries automatically)
 
 ## Why
 
