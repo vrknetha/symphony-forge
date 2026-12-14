@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-14T02:24:11.896461+00:00",
   "branch": "task/FORGE-CI-BUILD-1-CI",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "docs/ci-setup-timings.md",
@@ -95,6 +95,10 @@
     "keys": {},
     "round": 1
   },
+  "touch_ids": [
+    "3def1c56179c4f3fcb97c539"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
