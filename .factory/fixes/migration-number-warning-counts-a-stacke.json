@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T06:29:19.445188+00:00",
+  "base": "fe556aa9b97d74df77883f6ce99a4f3aeb465acd",
+  "branch": "fix/migration-number-warning-counts-a-stacke",
+  "done_when": "Stacked story parts compare migrations against their parent task branch rather than the default branch, so forge next does not warn about duplicate migration numbers for inherited migrations, while still warning when two parts independently add the same migration number, with a regression test.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T06:29:19.430700+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Migration number warning counts a stacked part's inherited migration from its parent branch as its own (GitHub #358)"
+}
