@@ -147,22 +147,22 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
     repo.roadmap(top)  # Validate local input before starting from the default branch.
     base = (repo.start_base(top) if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0
             else repo.default_branch(top))
-    path = add_worktree(top, f"story/{key}", base)
+    from forge import owner_touches
+    from forge.intake import new_story_worktree, save_first_plan
+
     doc = f"plans/{key}.md"
     text = Template((TEMPLATES / "story.md").read_text(encoding="utf-8"))
-    from forge.intake import save_first_plan
-
-    save_first_plan(top, key, path, render(text.safe_substitute(
-        title=title, why=why if fix else title, done=done, tasks=row, **design.handoff(path))))
-    changed = [doc]
-    if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
-        changed += add_to_roadmap(path, [{"key": key, "title": title}])
-    from forge import owner_touches
-    state = owner_touches.begin(
-        repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start"))
-    changed.append(repo.write_state(key, state, path))
-    repo.commit_state(f"Start the story: {title}", *changed, top=path)
-    task.publish_start(path, f"story/{key}")
+    with new_story_worktree(top, key, base) as path:
+        save_first_plan(top, key, path, render(text.safe_substitute(
+            title=title, why=why if fix else title, done=done, tasks=row, **design.handoff(path))))
+        changed = [doc]
+        if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
+            changed += add_to_roadmap(path, [{"key": key, "title": title}])
+        state = owner_touches.begin(
+            repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start"))
+        changed.append(repo.write_state(key, state, path))
+        repo.commit_state(f"Start the story: {title}", *changed, top=path)
+        task.publish_start(path, f"story/{key}")
     print(f"Started the story {key} in {path}.")
     if fix_top:
         print(_promote(fix_top, fix, key, fix_state))

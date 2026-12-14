@@ -1,0 +1,191 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_board_item_tab_in_address.py\tGate: test_1_a_reload_a_link_back_and_forward_show_the_tab_the_address_names\ton-an-item-page-a-reload-back-or-forward",
+      "kind": "bug",
+      "path": "tests/test_board_item_tab_in_address.py",
+      "line": 53,
+      "text": "Gate: test_1_a_reload_a_link_back_and_forward_show_the_tab_the_address_names",
+      "from": "blocking",
+      "item": "on-an-item-page-a-reload-back-or-forward",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_board_item_tab_in_address.py\tGate: test_3_after_a_refresh_escape_on_the_drawer_returns_focus_to_its_card\ton-an-item-page-a-reload-back-or-forward",
+      "kind": "bug",
+      "path": "tests/test_board_item_tab_in_address.py",
+      "line": 136,
+      "text": "Gate: test_3_after_a_refresh_escape_on_the_drawer_returns_focus_to_its_card",
+      "from": "blocking",
+      "item": "on-an-item-page-a-reload-back-or-forward",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_board_item_tab_in_address.py\tStandard: Fake only third-party services at their edge\ton-an-item-page-a-reload-back-or-forward",
+      "kind": "bug",
+      "path": "tests/test_board_item_tab_in_address.py",
+      "line": 122,
+      "text": "Standard: Fake only third-party services at their edge",
+      "from": "blocking",
+      "item": "on-an-item-page-a-reload-back-or-forward",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: below-the-fold row test\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 87,
+      "text": "Not done: below-the-fold row test",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: browser proof for team trends and around-list details\tFORGE-BOARD-2/RUNWAY",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 378,
+      "text": "Not done: browser proof for team trends and around-list details",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/RUNWAY",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: test needs-you and blocked row ordering\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 78,
+      "text": "Not done: test needs-you and blocked row ordering",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: tests/test_board_runway.py::test_8_below_the_fold\tteam-sentence-short",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 96,
+      "text": "Not done: tests/test_board_runway.py::test_8_below_the_fold",
+      "from": "blocking",
+      "item": "team-sentence-short",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: trends browser test\tFORGE-BOARD-2/RUNWAY",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 374,
+      "text": "Not done: trends browser test",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/RUNWAY",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tStandard: Add a Playwright browser test for the board page\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 109,
+      "text": "Standard: Add a Playwright browser test for the board page",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_machine_views_recent_finished_items.py\tNot done: proof list\tFORGE-LANES-1/AGENTS",
+      "kind": "bug",
+      "path": "tests/test_machine_views_recent_finished_items.py",
+      "line": 195,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "FORGE-LANES-1/AGENTS",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_machine_views_recent_finished_items.py\tNot done: tests/test_machine_views.py stays within its time limit on Windows CI\tfast-views",
+      "kind": "bug",
+      "path": "tests/test_machine_views_recent_finished_items.py",
+      "line": 107,
+      "text": "Not done: tests/test_machine_views.py stays within its time limit on Windows CI",
+      "from": "blocking",
+      "item": "fast-views",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_machine_views_recent_finished_items.py\tWindows shard worker gw1 crashed in the next-new recent-finished-items case while git waited in its landed fixture; the failure remains unresolved.",
+      "kind": "bug",
+      "path": "tests/test_machine_views_recent_finished_items.py",
+      "line": 184,
+      "text": "Windows shard worker gw1 crashed in the next-new recent-finished-items case while git waited in its landed fixture; the failure remains unresolved.",
+      "from": "worker",
+      "item": "machine-test-speed",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: proof that machine-view calls stay bounded as stories grow\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 31,
+      "text": "Not done: proof that machine-view calls stay bounded as stories grow",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: test bounded calls for active fixes and diverged story branches\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 46,
+      "text": "Not done: test bounded calls for active fixes and diverged story branches",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: test bounded calls for read stories and local branches\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 36,
+      "text": "Not done: test bounded calls for read stories and local branches",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: test shared GitHub caching and calls per active item\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 76,
+      "text": "Not done: test shared GitHub caching and calls per active item",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    },
+    {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: test zero git calls for finished stories with retained branches\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 27,
+      "text": "Not done: test zero git calls for finished stories with retained branches",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "done",
+      "closed_by": "fix-nomiss-queue-main-regressions"
+    }
+  ]
+}
