@@ -7,8 +7,49 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_pull_requests_filter_plugin_changes() in tests/test_ci_skips_unneeded_pull_request_jobs.py",
+      "file": "tests/test_ci_skips_unneeded_pull_request_jobs.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 42,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: pull_request.paths only triggers on plugin and workflow paths (not runner.py, stops.py, sync.py, merge.py, land.py, approval.py, etc.)",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "87ed7c57299dca8f678c1ccff421435c55963059cfd1c0db2faf255b784642ac",
+    "changed": "8a80a35aab5f2e408a68f385e128bf03ef5fa38beff59a6ac0e3acb1358f83cf",
+    "commit": "4ab5a99c0918bfe741d7edcad58f2c7623971aff",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - A pull request changes only stops.py, merge.py or land.py.\nThe test checks runner.py, sync.py and approval.py but omits three other explicitly named former triggers. Restoring any of the removed stops.py, merge.py or land.py entries would violate the plugin-only filter while every assertion still passes. Assert the complete allowed path set in the existing test so it catches any restored non-plugin trigger.",
+        "file": "tests/test_ci_skips_unneeded_pull_request_jobs.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 42,
+        "priority": "P1",
+        "title": "Test: pull_request.paths only triggers on plugin and workflow paths (not runner.py, stops.py, sync.py, merge.py, land.py, approval.py, etc.)",
+        "work": 1
+      }
+    ],
+    "id": "a0f95ac1-d4bf-46e6-9ed0-495b07881e11",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T16:03:01.053360+00:00",
@@ -18,8 +59,22 @@
       "at": "2026-12-14T16:04:11.551499+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T16:10:06.361743+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T16:10:06.372866+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-14T16:10:06.372866+00:00",
+    "file": "tests/test_ci_skips_unneeded_pull_request_jobs.py",
+    "wait_id": "fe2c5a02-613e-45f9-b7c9-cc3f57cb92fc"
+  },
   "stuck": {
     "close": null,
     "head": "82da596b4492163000517a660c9064c9de54b379",
