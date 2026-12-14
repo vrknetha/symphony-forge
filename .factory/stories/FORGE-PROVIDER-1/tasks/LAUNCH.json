@@ -22,7 +22,7 @@
       "gain": 5,
       "harm": 4,
       "line": 55,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,8 +35,8 @@
       "gain": 5,
       "harm": 4,
       "line": 128,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "Failed launches permanently consume capacity and can leave paid instances running",
@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 74,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -87,7 +87,7 @@
       "gain": 3,
       "harm": 3,
       "line": 75,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -97,98 +97,66 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2583fc77f69c27eafff506ffb98568e738d7ac468363fbe693d4cef51879e299",
-    "changed": "b23453203e9a87a4b9dbdb3c5a6e5b1156ca5b8e8d9a6d4e65e4860dc98e4b0a",
-    "commit": "36dca4aff5f97d2fb827c56f3a547f46899dadc7",
+    "branch_diff": "fa3ae0f1a9160ce680f551b02d1c94dd6f05f601b9567b6cbde3eae6080d2567",
+    "changed": "3b69ebfdbe3755f17d9c25dd1136516359048755453f4cb3dd44c5adee1d43d4",
+    "commit": "9d6a4e07ee5546b166967bb16253ec7ffbb6e3d3",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7
+      "2": 3,
+      "3": 5,
+      "4": 6
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - A signed queued job starts an EC2 instance.\nThe entire startup script exports three variables and exits. It never retrieves the instance's JIT configuration, installs or starts the GitHub runner, or shuts down after the job. With the specified Ubuntu image, the machine incurs charges without taking any work. Supply the guest startup commands that consume the configuration and run the one-job runner.",
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Not done\nCase: normal use - Every newly launched machine downloads runner 2.323.0.\nThis version is already beyond GitHub's supported runtime window. [GitHub's runner policy](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners) refuses jobs to outdated runners, and even [version 2.330.0 was refused in March 2026](https://github.com/actions/runner/issues/4305). [Generated JIT configurations disable updates](https://zenn.dev/kesin11/articles/20230607_runner_jitconfig?locale=en). The guest therefore exits without accepting a job, and the timer can repeatedly launch paid replacements for the same queued work. Update the version and corresponding checksum to a supported release.",
         "file": "src/forge/templates/aws/admit.mjs",
         "gain": 5,
         "harm": 4,
-        "line": 121,
-        "priority": "P1",
+        "line": 5,
+        "priority": "P0",
         "title": "Not done: each machine takes one job",
-        "work": 3
+        "work": 2
       },
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - Six jobs queue at limit two and the first two instances terminate.\nEvery slot record counts against capacity forever. Neither the timer nor admission checks EC2 for terminated instances or removes their slot records. The early return therefore prevents the third and every subsequent job from starting, even after AWS confirms termination. Reconcile occupied slots before admission and release their claims only after confirmed termination. A still-queued displaced job also needs a fresh attempt instead of the constant attempt at line 79.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - GitHub creates a JIT registration but its response is lost during a GitHub outage.\nThe repair attempts registration cleanup, but cleanupRunner suppresses every failure. releaseTerminatedSlot then deletes the slot and work records even when the final GitHub lookup or deletion failed. The comment promising another retry is misleading because the next launch uses a fresh attempt and runner name. This leaves the abandoned registration without a cleanup record. Preserve the cleanup obligation until deletion succeeds or GitHub confirms the runner is absent.\nAdds work: retain failed registration cleanup for retry; F 2 x H 2 = 4; 2 x C = 4",
         "file": "src/forge/templates/aws/admit.mjs",
-        "gain": 5,
-        "harm": 4,
-        "line": 55,
-        "priority": "P1",
-        "title": "Not done: a third starts only after AWS confirms that a machine is gone",
-        "work": 3
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Functional\nCase: normal use - The configured spend stop denies RunInstances, or GitHub rejects registration after EC2 starts.\nThe transaction commits the slot and work claims before RunInstances. Every subsequent error escapes without reconciliation. A definite denial consumes a slot despite creating no machine, and two denials exhaust the default limit even after the spend stop is lifted. Failures writing the machine record, registering the runner, creating its secret or saving the final state can also strand a paid instance. Release definite failures, reconcile uncertain launches by their persisted token, and clean up incomplete registrations and instances before reusing capacity.\nAdds work: recover failed launch attempts and clean up partial launches; F 2 x H 3 = 6; 2 x C = 6",
-        "file": "src/forge/templates/aws/admit.mjs",
-        "gain": 5,
-        "harm": 4,
-        "line": 128,
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 173,
         "priority": "P1",
         "title": "Failed launches permanently consume capacity and can leave paid instances running",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - An older queued workflow run is deleted while other jobs are waiting for capacity.\nThe installation-token, repository and job reads at lines 69\u201374 propagate errors out of the entire admission loop. A persistent 404 for the oldest job consequently prevents every later valid candidate from being considered on subsequent ticks. Handle candidate-specific read failures within the loop, preserving unreadable work for reconciliation while allowing other eligible jobs to proceed. Keep the explicit stop for a public repository.\nAdds work: isolate candidate-specific GitHub read errors; F 2 x H 2 = 4; 2 x C = 2",
-        "file": "src/forge/templates/aws/admit.mjs",
-        "gain": 4,
-        "harm": 3,
-        "line": 74,
-        "priority": "P1",
-        "title": "An unreadable queued job blocks every later job on each timer invocation",
         "work": 2
       },
       {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Test\nCase: normal use - The capacity proof runs with one waiting job and two timer invocations.\nThe only event supplied is one queued delivery. The fake EC2 service cannot report termination, and the fake GitHub job always returns queued. This test passes with the current permanently occupied slots and would pass without enforcing the two-machine cap. Exercise six jobs, a repeated delivery, cancellation while waiting, continued occupancy before confirmed termination, a third launch afterwards, and one job per machine through the packaged handlers and guest boundary.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - The guest downloads the currently pinned, obsolete runner.\nThe expanded scenario now exercises the capacity and termination cases, but its one-job proof still passes with the broken runner pin. The guest fake supplies a successful executable for every release URL and accepts any 64-character checksum. The assertion at line 161 consequently proves only that the script invoked that executable. Add an independent check of the supported runner release and its published checksum so this present failure is caught.",
         "file": "tests/test_aws_capacity.py",
-        "gain": 5,
+        "gain": 4,
         "harm": 3,
-        "line": 35,
+        "line": 161,
         "priority": "P1",
         "title": "Test: With the limit at 2, six queued jobs and a repeated delivery start at most two machines",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - The named item 3 proof receives a correctly signed event for the expected private repository and label.\nThe added contract case only demonstrates successful JIT registration. Its driver signs every event and supplies a private repository, so accepting invalid signatures, another repository, public jobs or missing labels would leave this proof green. It also supplies no repeated delivery. The proof list names only this contract test for item 3. Include the existing webhook and setup refusal proofs where they cover these requirements, or extend the named proof to exercise the missing refusal, replay and verification conditions.",
-        "file": "tests/test_contracts.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 354,
-        "priority": "P1",
-        "title": "Test: a job event from GitHub starts nothing unless its signature is right, its repo is this private repo and it asks for the AWS label",
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Admission changes its internal claim representation while preserving the same launch and capacity behaviour.\nThe assertion at line 75 requires an exact set of DynamoDB keys, and lines 76\u201388 assert the internal slot, work-list and machine record representation. A behaviour-preserving change such as recording launch attempts separately would fail this test. The standard says \u201cTests check behaviour at the boundary the user touches, never internal record formats or private calls.\u201d Verify capacity and recovery through subsequent timer invocations and observable EC2, GitHub and secret access outcomes. Retain the independent check that configuration secrets never enter DynamoDB.",
-        "file": "tests/test_aws_capacity.py",
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - The contract test submits wrong-repository and public-repository events before the valid delivery.\nBoth rejected cases reuse valid job ID 91. If either were accepted, it could create the same waiting record as the later valid event, and the single timer invocation would still produce exactly one launch for job 91. The fake also reports the live repository as private. Give these rejected events distinct job IDs or invoke the timer before submitting the valid event, so the contract independently detects either admission error.",
+        "file": "tests/test_contracts.py",
         "gain": 3,
         "harm": 3,
-        "line": 75,
+        "line": 359,
         "priority": "P1",
-        "title": "Standard: Tests check behaviour at the boundary the user touches, never internal record formats or private calls",
-        "work": 2
+        "title": "Test: a job event from GitHub starts nothing unless its signature is right, its repo is this private repo and it asks for the AWS label",
+        "work": 1
       }
     ],
-    "id": "a2c9f8c8-05f3-46a4-a265-df875aa36b03",
+    "id": "60cec20c-5bbe-48d5-9710-2786e86542ce",
     "last_finding_number": 7,
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T11:24:34.906172+00:00",
@@ -207,8 +175,22 @@
       "at": "2026-12-14T12:23:40.276258+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T13:53:46.613189+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T13:53:46.616273+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-14T13:53:46.616273+00:00",
+    "file": "src/forge/templates/aws/admit.mjs",
+    "wait_id": "d17ab0ec-94ba-4696-a446-83889890d130"
+  },
   "stuck": {
     "close": "36a7a6f4-85cb-4864-a0d3-9adaba6d0a0c",
     "head": "b8c963bd7b3a34ddcbd142c4a12f062f3b81fd1b",

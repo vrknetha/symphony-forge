@@ -76,6 +76,17 @@
       "item": "FORGE-PROVIDER-1/LAUNCH",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/aws/admit.mjs\tFailed launches permanently consume capacity and can leave paid instances running",
+      "kind": "edge",
+      "path": "src/forge/templates/aws/admit.mjs",
+      "line": 173,
+      "text": "Failed launches permanently consume capacity and can leave paid instances running",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
