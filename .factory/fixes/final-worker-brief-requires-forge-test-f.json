@@ -63,45 +63,33 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "3a1916de7656094ee9bc76e58a62c4f1b0d0353c30f21c0cc6c925dbc1aacbe5",
-    "changed": "a2229a21c09b7a58c5a43b2ecb2073c2a1f01fde47edf20cebe6b4be06ed9547",
-    "commit": "b09ef2efe73f4c8d4328b467560a7b2c9cf7e84d",
+    "branch_diff": "9222db2d1964a64876b64624f7334889c1116254b313a4f6de5878a58ae58e9d",
+    "changed": "a20c4ca10be94b0d10eafc6d32b16b1efeb924875a5a813d38547a7e9d5ff893",
+    "commit": "c95ed4d9c2fbfa2374653460dbe9791a52f0586e",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 3,
-      "2": 4
+      "1": 3
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A Forge source fix requires full-suite proof before handback.\nThe early return exempts every `forge-source` fix from rewriting. A fix whose instructions say `Run forge test --full before close` therefore retains that requirement even though the new refusal explicitly covers `fix/` branches. The regression test exercises only a story task. Preserve descriptive references to the command without exempting actionable requirements in all Forge fixes, and cover this path through `forge work`.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A Forge-source fix requires the full suite to pass before close.\nThe previous exemption is narrower, but the new matcher still leaves explicit requirements such as `Before close, forge test --full must pass.` untouched. The prefix does not match ACTIONABLE_BEFORE and the suffix does not match ACTIONABLE_AFTER. Line 206 also skips an entire `Why:` line even when it includes a separate `Run forge test --full before close.` sentence. When either is the only requirement, no superseding note is added. The regression test covers only the recognized `and run ... before close` wording. Handle these actionable requirements and extend the existing `forge work` regression to cover them.",
         "file": "src/forge/fullrun.py",
         "gain": 4,
         "harm": 3,
-        "line": 167,
+        "line": 187,
         "priority": "P1",
         "required_done_when": true,
         "title": "Not done: Worker briefs no longer ask builders to run forge test --full on a branch where the command refuses it",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A story asks a builder to verify the worker-branch refusal of `forge test --full`.\nThe substitution rewrites every occurrence outside the recognized exceptions, including acceptance criteria such as `Verify that forge test --full refuses a worker branch`. The resulting brief asks the builder to verify that the configured test command refuses the branch, which reverses the intended behavior. Negative instructions such as `Do not run forge test --full on this branch` are similarly redirected to the configured command. Limit rewriting to actionable branch-proof requirements and preserve references describing the command's behavior.",
-        "file": "src/forge/fullrun.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 178,
-        "priority": "P1",
-        "title": "Preserve references to the command when rewriting branch test instructions",
-        "work": 2
       }
     ],
-    "id": "7ce61119-57a0-4171-8390-4da44f346f98",
+    "id": "395b402d-3343-4d1b-80fa-275dae103811",
     "last_finding_number": 4,
     "status": "blocked"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T02:50:36.543551+00:00",
@@ -171,16 +159,21 @@
       "at": "2026-12-14T06:10:54.747295+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T06:21:41.613824+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T06:21:41.647243+00:00",
+      "round": 5,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-14T05:41:37.312426+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-14T06:21:41.647243+00:00",
     "file": "src/forge/fullrun.py",
-    "reason": "Owner chose one more round to rewrite pre-close forge test --full in Forge-source fix briefs too and trim skill.md room for test_leaninstr_room",
-    "wait_id": "bd5bb049-dea4-4555-88e0-25ad66488e30",
-    "worker_round": 4
+    "wait_id": "cd1a10a5-4649-4883-a3dc-b36d15cda1e1"
   },
   "stuck": {
     "close": "44e6724c-258c-4f16-8ea7-b824264d213c",
