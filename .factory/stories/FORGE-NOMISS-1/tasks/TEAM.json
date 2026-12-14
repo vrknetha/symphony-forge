@@ -1,0 +1,45 @@
+{
+  "accounting_since": "2026-12-14T16:47:49.885540+00:00",
+  "branch": "task/FORGE-NOMISS-1-TEAM",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T00:20:24.289221+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T13:59:56.346964+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "53556fe3-c573-497a-9bd0-05402c7840f9"
+    },
+    {
+      "at": "2026-12-14T02:52:42.744218+00:00",
+      "dependency": "FORGE-RUNAGE-1/PICKUP",
+      "ended_at": "2026-12-14T11:03:58Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "36fba7f3-7136-4b1a-939f-b89794ee2808"
+    },
+    {
+      "at": "2026-12-14T03:24:22.150210+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T12:53:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a0deb2d5-43bf-435d-8e65-d50e0d653f93"
+    },
+    {
+      "at": "2026-12-14T15:03:47.052501+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:34:28.635898+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "97c7fed5-9311-4a0f-b343-d6aa61a54542"
+    },
+    {
+      "at": "2026-12-14T16:47:49.871178+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
