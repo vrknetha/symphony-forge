@@ -123,45 +123,19 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "bda23f8e6663ed00c314b43bb7bcfdab053d4a7de9d169159469c3c3505cfa17",
-    "changed": "6186c009fcce4ddfab0132b2294c22194c688653e5c9fc7d36ca6871b217e2cc",
-    "commit": "a11c8538e8a9f87dac8b61b2c34ef46162f87af7",
+    "branch_diff": "6193be35d45d46edd6df6ca934136b7e8a56271f55a3722d45801c7cd3f682d7",
+    "changed": "201dd21b5a4965f06fdd7713b6333316c61ad6b04c87ec9933e0ad2e9cca91e8",
+    "commit": "c59aaca91ec8cdab97ed26487ef50c1516d66add",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 7,
-      "2": 8
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a documentation build script reads a fixed list of pages using `Path(f\"docs/{name}.md\").read_text()` for names such as `start` and `install`.\nThe consumer search requires the complete basename, such as `start.md`, to occur literally in the source. The separate scanner search only selects directory enumeration operations. Neither search finds this consumer, so an edit to `docs/start.md` can receive mechanical approval despite being a build input. Recognize constructed Markdown paths with a literal directory and extension, and cover this case through close and the embedded test selector.",
-        "file": "src/forge/docskip.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 257,
-        "priority": "P1",
-        "title": "Constructed Markdown input paths can bypass model review",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a coordinator explicitly selects an eligible but uninstalled reviewer for a code change.\nClose now disables installation checks before saving `state[\"reviewer\"]` at lines 289\u2013291. The executable check happens only at line 411, after the choice has been saved and potentially after publishing the reviewing status. When that check refuses, a subsequent close without an explicit reviewer selects the same unavailable family from the saved state. Determine mechanical eligibility before persisting the choice, and validate availability first whenever model review is required.",
-        "file": "src/forge/close.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 288,
-        "priority": "P1",
-        "title": "Validate reviewer availability before persisting an unusable reviewer choice",
-        "work": 2
-      }
-    ],
-    "id": "3c84345b-88b6-4dee-935b-cc2e40aacf82",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "725b31af-1731-46e1-b7cb-9dd6784031f8",
     "last_finding_number": 8,
     "status": "clean"
   },
   "round": 6,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:51:52.364467+00:00",
@@ -248,6 +222,10 @@
       "at": "2026-12-14T12:16:18.826496+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T12:18:43.297167+00:00",
+      "step": "review"
     }
   ],
   "stop": {
