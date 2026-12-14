@@ -19,7 +19,7 @@ command = partial(transport.command, antigravity_script=Path(review_process.__fi
 
 def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
                   primary: str, family: str) -> str:
-    from forge import antigravity, box_rounds, init
+    from forge import box_rounds
 
     name = roles.FAMILY_NAMES[family]
     retry = f"then forge close {item}"
@@ -38,15 +38,11 @@ def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
             return family
         try:
             roles.review_family({**cfg, "reviews": family}, built_by, item)
-            executable = os.environ.get(f"{family.upper()}_BIN") or family
-            if family != "antigravity" and not shutil.which(executable):
-                repo.refuse(repo.REFUSALS["missing_tool"], tool=name)
         except repo.Refused as error:
             reason = str(error).partition("\n")[0].rstrip(".")
             action = f"install {name} or check its installation with forge doctor, {retry}"
         else:
-            signed_in = (antigravity.signed_in(top)[0] if family == "antigravity"
-                         else init.signed_in(family, top, executable=executable))
+            signed_in = roles.signed_in(top, family)
             if signed_in is True:
                 return family
             if signed_in is False:
@@ -57,7 +53,8 @@ def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
 
 
 def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | None,
-                 skip: dict | None, merge_reviewer: str | None) -> dict:
+                 skip: dict | None, merge_reviewer: str | None,
+                 *, check_installed: bool = True) -> dict:
     family = merge_reviewer or requested or state.get("reviewer")
     if family:
         cfg = {**cfg, "reviews": family}
@@ -69,6 +66,8 @@ def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | 
     built_by = state.get("worker")
     selected = cfg.get("reviews")
     if selected and not (requested or merge_reviewer) and os.environ.get("FORGE_RUNNER") == "1":
+        if not check_installed:
+            return cfg
         builders = roles.earlier_builders(item) | {built_by}
         if selected in builders:
             alternative = _signed_in_family(top, cfg, built_by, item, builders)
@@ -77,13 +76,14 @@ def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | 
                 repo.refuse((f"{name} built {item}. No independent reviewer is signed in and available.",
                              f"ask the owner to choose an eligible reviewer with forge close {item} --reviewer <family>"))
             return {**cfg, "reviews": alternative}
-    roles.review_family(cfg, built_by, item, (lambda _: True) if cfg["boxes"] == "ssh" else None)
+    roles.review_family(cfg, built_by, item, (lambda _: True) if cfg["boxes"] == "ssh" else None,
+                        check_installed=check_installed)
     return cfg
 
 
 def _signed_in_family(top: Path, cfg: dict, built_by: str | None, item: str,
                       excluded: set[str | None]) -> str:
-    from forge import antigravity, box_rounds, init
+    from forge import box_rounds
 
     for family in repo.FAMILIES:
         if family in excluded or cfg["tools"] not in ("both", family):
@@ -95,9 +95,7 @@ def _signed_in_family(top: Path, cfg: dict, built_by: str | None, item: str,
             continue
         if box_rounds.candidate(top, cfg, family, "", operation="review", problems=[]):
             return family
-        signed_in = (antigravity.signed_in(top)[0] if family == "antigravity"
-                     else init.signed_in(family, top, executable=os.environ.get(f"{family.upper()}_BIN")))
-        if signed_in:
+        if roles.signed_in(top, family):
             return family
     return ""
 
@@ -136,7 +134,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
         selected: dict[str, str], light: bool, prototype: bool, signoff: bool, *,
         remote: dict | None, source: str, base: str,
         paths: tuple[str, ...]) -> tuple[list[dict], str, str]:
-    from forge import antigravity, box_rounds, checks, review
+    from forge import agent_tools, antigravity, box_rounds, checks, review
 
     backup = None if signoff else cfg.get("review_backup")
     switched, workspace = False, tmp
@@ -197,9 +195,9 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                         local_lane.enter_context(machine.agent_slot(top, "review", item))
                         argv, env = command(review.helper(), workspace, tree, out, review_base,
                                             top, item, engine, model, signoff)
-                    return autoreview.findings(*autoreview.capture(
-                        argv, tree, out, selected, top, item, ran["run_id"],
-                        env={**os.environ, **env} if env else None), signoff)
+                    return agent_tools.tool(engine, cli=True).read_only(
+                        top, item, "", review=True, argv=argv, tree=tree, out=out,
+                        selected=selected, run_id=ran["run_id"], env=env, signoff=signoff)
 
                 git_config = (antigravity.clean_git(workspace, checkout=tree)
                               if switched and engine == "antigravity" else contextlib.nullcontext())
