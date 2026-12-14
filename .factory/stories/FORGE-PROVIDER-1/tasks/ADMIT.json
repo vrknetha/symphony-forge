@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-14T21:38:53.493855+00:00",
+  "branch": "task/FORGE-PROVIDER-1-ADMIT",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-01T12:24:56.949330+00:00",
+      "dependency": "FORGE-PROVIDER-1/LAUNCH",
+      "ended_at": "2026-12-14T18:49:34.858277+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "e95d3d12-4678-4556-b6e0-ea795998bc08"
+    },
+    {
+      "at": "2026-12-14T21:38:53.480212+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
