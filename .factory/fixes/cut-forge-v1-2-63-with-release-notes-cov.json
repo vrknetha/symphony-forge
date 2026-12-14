@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T09:27:58.769667+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T09:36:31.213437+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "d418a0e7e66b2ad4cfe9ad305960bd7312779af5",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Cut Forge v1.2.63 with release notes covering all client-visible changes since v1.2.62 (including T3 Code Antigravity chat approval, Slack coordinator wake and shutdown fix, standalone forge note, item wait timelines, full-suite timeout fix, doctor sample-data fix, stacked migration warning fix, versioned Claude session fix, citime top-level import, and worker-branch full-run guidance)"
+  "why": "Cut Forge v1.2.63 with release notes covering all client-visible changes since v1.2.62 (including T3 Code Antigravity chat approval, Slack coordinator wake and shutdown fix, standalone forge note, item wait timelines, full-suite timeout fix, doctor sample-data fix, stacked migration warning fix, versioned Claude session fix, citime top-level import, and worker-branch full-run guidance)",
+  "worker": "antigravity"
 }
