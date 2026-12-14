@@ -45,6 +45,17 @@
       "closed_by": "cut-forge-v1-2-63-with-release-notes-cov"
     },
     {
+      "key": "bug\tuv.lock\tNot done: The v1.2.63 version bump omits the pyproject.toml pin\tcut-forge-v1-2-63-with-release-notes-cov",
+      "kind": "bug",
+      "path": "uv.lock",
+      "line": 280,
+      "text": "Not done: The v1.2.63 version bump omits the pyproject.toml pin",
+      "from": "blocking",
+      "item": "cut-forge-v1-2-63-with-release-notes-cov",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tpyproject.toml\tA local plugin test creates ignored declaration files that the package build includes.",
       "kind": "edge",
       "path": "pyproject.toml",

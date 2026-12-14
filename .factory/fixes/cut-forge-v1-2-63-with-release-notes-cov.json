@@ -8,22 +8,50 @@
   "fix_kind_explicit": true,
   "human_touches": 1,
   "kind": "fix",
-  "known": [],
+  "known": [
+    {
+      "area": "uv.lock",
+      "file": "uv.lock",
+      "gain": 4,
+      "harm": 3,
+      "line": 280,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: The v1.2.63 version bump omits the pyproject.toml pin",
+      "work": 1
+    }
+  ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0e46f82c8ef8ea22fc117a0bffc48fc88d8da06ed72b6074ace7e7657bdcc188",
-    "changed": "eec3c1315fd23b8291d17796ddc430cccaf734cbbed7d7513d450ab57ce5f154",
-    "commit": "ca335c1a1e742f0ee57419dd6908cd242e6bd77e",
+    "branch_diff": "bc4e7e35d5b5849efe42cbbb65430463e9ca9b8123845e6c5347c9a49ebc69d3",
+    "changed": "347c38e5db5be4f164632f5260f9e0235f3df28b6e3fd3f76825b07692eaa607",
+    "commit": "0b7189b8a18d0d9d2ca33b49e8049bf51c8618f7",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "d6f22f64-bdb6-4e11-9593-23cc95e6b11d",
-    "last_finding_number": 0,
-    "status": "clean"
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Not done\nCase: normal use - building and publishing Forge v1.2.63.\nThe Done-when explicitly requires updating the version pin in `pyproject.toml`. The branch updates the package version in `uv.lock` here and `src/forge/__init__.py:6`, but contains no change to `pyproject.toml`. Leaving the declared package version unchanged would make the distribution metadata disagree with the CLI and lockfile. Update the project version pin to 1.2.63 before cutting the release.",
+        "file": "uv.lock",
+        "gain": 4,
+        "harm": 3,
+        "line": 280,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: The v1.2.63 version bump omits the pyproject.toml pin",
+        "work": 1
+      }
+    ],
+    "id": "54c6f138-1f5f-40fa-970d-f58517e6b351",
+    "last_finding_number": 1,
+    "status": "blocked"
   },
   "round": 2,
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T09:27:58.769667+00:00",
@@ -41,6 +69,10 @@
     },
     {
       "at": "2026-12-14T10:29:38.329081+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T11:59:04.658895+00:00",
       "step": "review"
     }
   ],
