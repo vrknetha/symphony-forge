@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T18:17:19.878067+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T18:25:36.692254+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "93138a1fa7bf08e9681a53e171f54e7b00195ada",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Fix 5 main-branch regressions introduced by FORGE-NOMISS-1/QUEUE (extra git call per finished item in work_queue/board_facts, extra Needs-you row in board runway, and dropped_dependency test stub)"
+  "why": "Fix 5 main-branch regressions introduced by FORGE-NOMISS-1/QUEUE (extra git call per finished item in work_queue/board_facts, extra Needs-you row in board runway, and dropped_dependency test stub)",
+  "worker": "antigravity"
 }
