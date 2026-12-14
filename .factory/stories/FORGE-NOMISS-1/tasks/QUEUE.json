@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-14T11:04:29.875531+00:00",
+  "branch": "task/FORGE-NOMISS-1-QUEUE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T02:43:46.603408+00:00",
+      "dependency": "FORGE-RUNAGE-1/PICKUP",
+      "ended_at": "2026-12-14T11:03:58Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b3920572-6bcb-4dfa-b7fd-2e40d2e5a3a9"
+    },
+    {
+      "at": "2026-12-14T11:04:29.858712+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
