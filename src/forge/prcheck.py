@@ -757,7 +757,6 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "      FORGE_GROUP: ${{ matrix.group }}\n"
                   "      FORGE_GROUPS: '<groups>'\n"
                   "<containers>      GH_TOKEN: ${{ github.token }}\n"
-                  "    timeout-minutes: 60\n"
                   "    steps:\n"
                   "<cpu-sample>"
                   "      - uses: actions/checkout@v7\n"

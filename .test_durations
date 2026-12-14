@@ -1325,7 +1325,7 @@
     "tests/test_full_run_requires_tests.py::test_1_full_run_fails_when_it_ran_no_tests[new]": 7.098720750072971,
     "tests/test_full_run_starts_before_notes.py::test_1_full_run_starts_after_last_product_merge_before_notes[new-ci]": 5.246234916965477,
     "tests/test_full_run_starts_before_notes.py::test_1_full_run_starts_after_last_product_merge_before_notes[new-local]": 4.724657625076361,
-    "tests/test_full_run_time_limits.py::test_1_full_runs_get_sixty_minutes_and_pr_tests_keep_sixty[new]": 2.3999200828839093,
+    "tests/test_full_run_time_limits.py::test_1_full_runs_have_no_sixty_minute_cap_and_pr_tests_keep_sixty[new]": 2.3999200828839093,
     "tests/test_generated_docs_run_tests.py::test_1_generated_documentation_runs_close_and_synced_ci_tests[new-docs/deleted.md-linguist-generated-True-True]": 8.38535237382166,
     "tests/test_generated_docs_run_tests.py::test_1_generated_documentation_runs_close_and_synced_ci_tests[new-docs/generated page.html-linguist-generated-True-False]": 7.429099040804431,
     "tests/test_generated_docs_run_tests.py::test_1_generated_documentation_runs_close_and_synced_ci_tests[new-docs/generated.html-!linguist-generated-False-False]": 8.479790665907785,
