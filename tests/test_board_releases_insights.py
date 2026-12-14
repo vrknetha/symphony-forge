@@ -413,6 +413,7 @@ def test_98_insights_range_panel_shows_totals_controls_expandable_rows_and_state
     ])
     with live(team) as url:
         report = json.loads(get(url, "/board.json?page=item-time&preset=last-7-days")[2])
+        assert len(report["items"]) == 3
         browse(RANGE_INSIGHTS, url, {"last_7_titles": [row["title"] for row in report["items"]]})
 
 
