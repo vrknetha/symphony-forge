@@ -89,6 +89,28 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/board_app/insights.js\tFollow-up: Clear the previous date range while loading a new selection",
+      "kind": "edge",
+      "path": "src/forge/board_app/insights.js",
+      "line": 220,
+      "text": "Follow-up: Clear the previous date range while loading a new selection",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_app/insights.js\tShow the unreadable state when an empty range refresh loses coverage",
+      "kind": "edge",
+      "path": "src/forge/board_app/insights.js",
+      "line": 132,
+      "text": "Show the unreadable state when an empty range refresh loses coverage",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/board_app/pages.css\tFollow-up: Keep item durations in the phone grid's duration column",
       "kind": "edge",
       "path": "src/forge/board_app/pages.css",
