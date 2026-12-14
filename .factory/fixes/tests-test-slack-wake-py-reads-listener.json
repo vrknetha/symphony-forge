@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T11:06:09.909719+00:00",
+  "base": "9e8871f4df2773bf924addbcdc37636d4a7de45f",
+  "branch": "fix/tests-test-slack-wake-py-reads-listener",
+  "done_when": "tests/test_slack_wake.py waits for the expected warning text to appear in the listener stderr buffer (using _wait_until) after barrier-2 and barrier-3 instead of asserting synchronously on an async stderr pipe.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T11:06:09.897217+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "tests/test_slack_wake.py reads listener stderr synchronously right after barrier events before the stderr reader thread drains the warning line, flaking at line 564"
+}
