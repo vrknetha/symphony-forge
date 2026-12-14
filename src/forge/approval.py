@@ -131,7 +131,8 @@ def terminal(args: Any) -> int:
              "Run the approval command again to read the current plan.")
     if digest is None or digest != waiting_digest(key, path):
         raise repo.Refused(stale, "")
-    _, rounds = _eligible(key, path, doc)
+    _, read = _eligible(key, path, doc)
+    rounds = read["round"]
     changed = _changed_at(plan)
     offered = story._text(handoff_path(top, key)).strip()  # pyright: ignore[reportPrivateUsage]
     parts = len(story.parse(doc)["tasks"])
@@ -152,12 +153,13 @@ def terminal(args: Any) -> int:
         current = story._text(plan)  # pyright: ignore[reportPrivateUsage]
         if story.approval_hash(current) != digest or waiting_digest(key, path) != digest:
             raise repo.Refused(stale, "")
-        folder, rounds = _eligible(key, path, current)
+        folder, read = _eligible(key, path, current)
         state = repo.read_state(key, path) or {}
         if waiting_digest(key, path) != digest:
             raise repo.Refused(stale, "")
         event = uuid.uuid4().hex
-        _save_approval(key, path, current, digest, state, folder, rounds, "terminal", event, event, event)
+        _save_approval(key, path, current, digest, state, folder, read,
+                       "terminal", event, event, event)
     last_refusal(top).unlink(missing_ok=True)
     print("Approved. Forge builds in the background and tells you when something needs you.")
     return 0
@@ -366,12 +368,12 @@ def _antigravity(payload: dict[str, Any]) -> int:
                         repo.write_state(key, state, path)
                     return 0
             try:
-                folder, rounds = _eligible(key, path, doc)
+                folder, read = _eligible(key, path, doc)
             except repo.Refused:
                 if action.plan and owner_touches.capture(path, key, state, f"approval:{marker}"):
                     repo.write_state(key, state, path)
                 raise
-            _save_approval(key, path, doc, digest, state, folder, rounds, runtime,
+            _save_approval(key, path, doc, digest, state, folder, read, runtime,
                            action.session, action.event, marker, used, story_used)
     except repo.Refused as refusal:
         if action.plan and action.choice != CHOICES[0]:
@@ -405,8 +407,8 @@ def _record_approval(top: Path, payload: dict[str, Any], runtime: str, code: str
     if story_used.exists():
         repo.refuse(REFUSALS["replay"])
     doc = (path / "plans" / f"{key}.md").read_text(encoding="utf-8")
-    folder, rounds = _eligible(key, path, doc)
-    _save_approval(key, path, doc, digest, state, folder, rounds, runtime, session, event,
+    folder, read = _eligible(key, path, doc)
+    _save_approval(key, path, doc, digest, state, folder, read, runtime, session, event,
                    marker, chat_used, story_used)
 
 
@@ -435,23 +437,26 @@ def _match(top: Path, code: str, named_key: str | None) -> tuple[str, Path, str,
     return matches[0]
 
 
-def _eligible(key: str, path: Path, doc: str) -> tuple[str | None, int]:
+def _eligible(key: str, path: Path, doc: str) -> tuple[str | None, dict[str, Any]]:
     folder = design.check(path, doc)
     story.check_read(key, path)
     if repo.is_prototype(path):
         repo.refuse(REFUSALS["no_signoff"])
     notes = story._record(story._text(path / "plans" / f"{key}.read.md"))[0]  # pyright: ignore[reportPrivateUsage]
     # The round it passed, so the story keeps needing a passing round even if its notes go.
-    return folder, int(notes.get("round") or 1)
+    read = {"round": int(notes.get("round") or 1), "plan_hash": notes["read_hash"]}
+    if notes.get("read_at") and notes.get("doc_seen", notes["read_hash"]) == notes["read_hash"]:
+        read["read_at"] = notes["read_at"]
+    return folder, read
 
 
 def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str, Any],
-                   folder: str | None, rounds: int, runtime: str, session: str, event: str,
+                   folder: str | None, read: dict[str, Any], runtime: str, session: str, event: str,
                    marker: str, *markers: Path) -> None:
     pinned = repo.config(path)["version"]
     approval = {"by": f"human-via-{runtime.capitalize()}", "at": repo.now(), "hash": digest,
                 "runtime": runtime, "session": session, "event": event,
-                "round": rounds}
+                **read}
     if login := task.github_login(path, warn=False):
         approval["login"] = login
     state.update(status="approved", approval=approval)
