@@ -23,7 +23,10 @@ const range = {
   status: 'idle', // 'idle' | 'loading' | 'ready' | 'invalid' | 'error'
   data: null,
   error: '',
+  refreshError: '',
   asked: 0,
+  inFlight: null, // null | 'foreground' | 'background'
+  pendingRefresh: false,
   snapshotVersion: null,
 };
 
@@ -85,10 +88,17 @@ function updateRangePanel(Board) {
 }
 
 async function fetchRange(Board, { background = false } = {}) {
+  if (background && range.inFlight) {
+    range.pendingRefresh = true;
+    return;
+  }
   const mine = ++range.asked;
+  range.inFlight = background ? 'background' : 'foreground';
+  range.pendingRefresh = false;
   if (!background) {
     range.status = 'loading';
     range.error = '';
+    range.refreshError = '';
     updateRangePanel(Board);
   }
   try {
@@ -103,29 +113,56 @@ async function fetchRange(Board, { background = false } = {}) {
       if (answer.status === 400) {
         range.status = 'invalid';
         range.error = reason || 'Enter both dates in YYYY-MM-DD format.';
+        range.refreshError = '';
         range.data = null;
+      } else if (background && range.data) {
+        range.status = 'ready';
+        range.refreshError = 'Could not refresh this range. Showing the last read totals.';
       } else {
         range.status = 'error';
         range.error = reason || 'The board could not read the records.';
-        if (!background) range.data = null;
+        range.refreshError = '';
+        range.data = null;
       }
       updateRangePanel(Board);
       return;
     }
     const data = JSON.parse(text);
     if (mine !== range.asked) return;
-    range.data = data;
-    range.status = 'ready';
-    range.error = '';
+    if (background && range.data && data.incomplete && !data.items.length) {
+      range.status = 'ready';
+      range.refreshError = 'Could not refresh this range. Showing the last read totals.';
+    } else {
+      range.data = data;
+      range.status = 'ready';
+      range.error = '';
+      range.refreshError = '';
+    }
     updateRangePanel(Board);
   } catch (error) {
     if (mine !== range.asked) return;
-    range.status = 'error';
-    range.error = error instanceof TypeError
-      ? 'The board cannot reach its server. Start the board again from the terminal.'
-      : 'The board could not read the records.';
-    if (!background) range.data = null;
+    if (background && range.data) {
+      range.status = 'ready';
+      range.refreshError = error instanceof TypeError
+        ? 'The board cannot reach its server. Showing the last read totals.'
+        : 'Could not refresh this range. Showing the last read totals.';
+    } else {
+      range.status = 'error';
+      range.error = error instanceof TypeError
+        ? 'The board cannot reach its server. Start the board again from the terminal.'
+        : 'The board could not read the records.';
+      range.refreshError = '';
+      range.data = null;
+    }
     updateRangePanel(Board);
+  } finally {
+    if (mine === range.asked) {
+      range.inFlight = null;
+      if (range.pendingRefresh && Board.page === 'insights' && range.status !== 'invalid') {
+        range.pendingRefresh = false;
+        fetchRange(Board, { background: true });
+      }
+    }
   }
 }
 
@@ -207,7 +244,7 @@ function whereTimeWent(Board) {
     body.push(h('p', { class: 'range-note', 'aria-live': 'polite' }, 'Reading finished work for this range…'));
   } else if (range.status === 'invalid') {
     body.push(h('p', { class: 'range-alert', role: 'alert' }, range.error));
-  } else if (range.status === 'error' || (range.data?.incomplete && !range.data.items.length)) {
+  } else if ((range.status === 'error' && !range.data) || (range.data?.incomplete && !range.data.items.length)) {
     const retry = h('button', { type: 'button', class: 'range-action' }, 'Try again');
     retry.addEventListener('click', () => fetchRange(Board));
     body.push(h('div', { class: 'range-state', role: 'alert' },
@@ -215,54 +252,62 @@ function whereTimeWent(Board) {
       h('p', {}, range.error && range.error !== 'The board could not read the records.'
         ? range.error : 'Check the GitHub connection or try another range.'),
       retry));
-  } else if (range.data && !range.data.items.length) {
-    const span = range.data.from === range.data.to
-      ? `on ${day(range.data.from)}` : `between ${day(range.data.from)} and ${day(range.data.to)}`;
-    const fallbackPreset = range.preset === 'last-30-days' ? 'this-release' : 'last-30-days';
-    const fallbackLabel = fallbackPreset === 'last-30-days' ? 'Show the last 30 days' : 'Show this release';
-    const action = h('button', { type: 'button', class: 'range-action' }, fallbackLabel);
-    action.addEventListener('click', () => selectPreset(Board, fallbackPreset));
-    body.push(
-      h('p', { class: 'range-summary' }, h('strong', { class: 'range-total' }, '0 min'), ' across 0 items'),
-      h('p', {}, `No work finished ${span}. Choose a longer range.`),
-      action);
   } else if (range.data) {
-    const { items, counts, total_seconds: totalSeconds, seconds, incomplete, missing_elapsed_count: missing } = range.data;
-    const allMissing = missing === items.length && totalSeconds === 0;
-    const breakdown = timeBreakdown(allMissing
-      ? { total_seconds: null, seconds: null }
-      : { total_seconds: totalSeconds, seconds });
-    const totalLabel = breakdown.querySelector('h3 strong')?.textContent
-      || (allMissing ? 'Time unknown' : '0 min');
-    if (breakdown.firstChild?.firstChild) breakdown.firstChild.firstChild.textContent = 'All items ';
-
-    body.push(h('p', { class: 'range-summary' },
-      h('strong', { class: 'range-total' }, totalLabel),
-      ` across ${plural(items.length, 'item', 'items')}${kindCounts(counts)}`));
-    if (incomplete) {
-      body.push(h('p', { class: 'range-alert', 'aria-live': 'polite' },
-        'Some finished work in this range could not be read. Totals show only the records the board could read.'));
+    if (range.refreshError) {
+      const retry = h('button', { type: 'button', class: 'range-action' }, 'Try again');
+      retry.addEventListener('click', () => fetchRange(Board, { background: true }));
+      body.push(h('div', { class: 'range-refresh-alert', role: 'alert' },
+        h('p', {}, range.refreshError), retry));
     }
-    if (missing > 0) {
-      body.push(h('p', { class: 'range-note' },
-        `${plural(missing, 'item', 'items')} in this range ${missing === 1 ? 'has' : 'have'} no recorded start or end time and ${missing === 1 ? 'is' : 'are'} not in the total above.`));
-    }
-    body.push(h('p', { class: 'range-explain' },
-      svgIcon(['M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z', 'M8 7v4', 'M8 5h.01']),
-      h('span', {}, 'Each item counts once. A story includes its parts so they are not added again. A part is counted on its own when its story is not finished in this range.')));
-    body.push(breakdown);
+    if (!range.data.items.length) {
+      const span = range.data.from === range.data.to
+        ? `on ${day(range.data.from)}` : `between ${day(range.data.from)} and ${day(range.data.to)}`;
+      const fallbackPreset = range.preset === 'last-30-days' ? 'this-release' : 'last-30-days';
+      const fallbackLabel = fallbackPreset === 'last-30-days' ? 'Show the last 30 days' : 'Show this release';
+      const action = h('button', { type: 'button', class: 'range-action' }, fallbackLabel);
+      action.addEventListener('click', () => selectPreset(Board, fallbackPreset));
+      body.push(
+        h('p', { class: 'range-summary' }, h('strong', { class: 'range-total' }, '0 min'), ' across 0 items'),
+        h('p', {}, `No work finished ${span}. Choose a longer range.`),
+        action);
+    } else {
+      const { items, counts, total_seconds: totalSeconds, seconds, incomplete, missing_elapsed_count: missing } = range.data;
+      const allMissing = missing === items.length && totalSeconds === 0;
+      const breakdown = timeBreakdown(allMissing
+        ? { total_seconds: null, seconds: null }
+        : { total_seconds: totalSeconds, seconds });
+      const totalLabel = breakdown.querySelector('h3 strong')?.textContent
+        || (allMissing ? 'Time unknown' : '0 min');
+      if (breakdown.firstChild?.firstChild) breakdown.firstChild.firstChild.textContent = 'All items ';
 
-    const list = h('ul', { class: 'range-list' }, items.map(rangeItemRow));
-    list.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape') return;
-      const open = event.target.closest('details[open]');
-      if (!open) return;
-      open.open = false;
-      open.querySelector('summary')?.focus();
-    });
-    body.push(h('div', { class: 'range-items' },
-      h('h3', { class: 'range-items-head' }, 'Items in this range, newest first'),
-      list));
+      body.push(h('p', { class: 'range-summary' },
+        h('strong', { class: 'range-total' }, totalLabel),
+        ` across ${plural(items.length, 'item', 'items')}${kindCounts(counts)}`));
+      if (incomplete) {
+        body.push(h('p', { class: 'range-alert', 'aria-live': 'polite' },
+          'Some finished work in this range could not be read. Totals show only the records the board could read.'));
+      }
+      if (missing > 0) {
+        body.push(h('p', { class: 'range-note' },
+          `${plural(missing, 'item', 'items')} in this range ${missing === 1 ? 'has' : 'have'} no recorded start or end time and ${missing === 1 ? 'is' : 'are'} not in the total above.`));
+      }
+      body.push(h('p', { class: 'range-explain' },
+        svgIcon(['M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z', 'M8 7v4', 'M8 5h.01']),
+        h('span', {}, 'Each item counts once. A story includes its parts so they are not added again. A part is counted on its own when its story is not finished in this range.')));
+      body.push(breakdown);
+
+      const list = h('ul', { class: 'range-list' }, items.map(rangeItemRow));
+      list.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        const open = event.target.closest('details[open]');
+        if (!open) return;
+        open.open = false;
+        open.querySelector('summary')?.focus();
+      });
+      body.push(h('div', { class: 'range-items' },
+        h('h3', { class: 'range-items-head' }, 'Items in this range, newest first'),
+        list));
+    }
   }
 
   return h('section', {
@@ -365,11 +410,11 @@ function heaviestMerges(usage) {
 
 export function install(Board) {
   Board.screens.insights = (main) => load(Board, 'insights', main, (view) => {
-    const version = view.snapshot?.version ?? null;
-    if (range.status === 'idle' || range.status === 'error') {
+    const version = Board.snapshot?.snapshot?.version ?? null;
+    if (range.status === 'idle' || (range.status === 'error' && !range.inFlight)) {
       range.snapshotVersion = version;
       fetchRange(Board, { background: Boolean(range.data) });
-    } else if (range.status === 'ready' && version !== range.snapshotVersion) {
+    } else if (range.status !== 'invalid' && (version !== range.snapshotVersion || range.refreshError)) {
       range.snapshotVersion = version;
       fetchRange(Board, { background: true });
     }

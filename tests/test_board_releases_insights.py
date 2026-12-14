@@ -251,6 +251,11 @@ def test_17_releases_and_insights_words_keyboard_and_contrast(team, tmp_path, mo
 RANGE_INSIGHTS = PRELUDE + r"""
 import os
 from axe_playwright_python.sync_playwright import Axe
+
+def cause_cells(breakdown, label):
+    row = breakdown.locator('tbody tr', has=breakdown.page.locator('th[scope="row"]', has_text=label))
+    return [cell.inner_text().strip() for cell in row.locator('td').all()]
+
 with sync_playwright() as p:
     browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
                                 headless=True, args=['--no-sandbox'])
@@ -259,42 +264,96 @@ with sync_playwright() as p:
         panel = page.get_by_role('region', name='Where time went')
         weekly = page.get_by_role('region', name='Merged per week')
         people = page.get_by_role('region', name='People')
-        expect(panel.locator('.range-summary')).to_contain_text('across 3 items (1 story, 1 part, 1 fix)', timeout=30000)
+        expect(panel.locator('.range-summary')).to_contain_text('10 h across 3 items (1 story, 1 part, 1 fix)', timeout=30000)
         assert panel.bounding_box()['y'] < weekly.bounding_box()['y'] < people.bounding_box()['y']
         expect(panel.get_by_role('button', name='Last 7 days')).to_have_attribute('aria-pressed', 'true')
         expect(panel).to_contain_text('4 Dec 2026 to 10 Dec 2026')
         expect(panel).to_contain_text('Dates are UTC and both end days count.')
         expect(panel).to_contain_text('Each item counts once.')
-        expect(panel.locator('> .time-breakdown .time-bar')).to_be_visible()
-        expect(panel.locator('> .time-breakdown tfoot')).to_contain_text('100%')
+        total_box = panel.locator('> .time-breakdown')
+        expect(total_box.locator('.time-bar')).to_be_visible()
+        assert cause_cells(total_box, 'Building') == ['6 h', '60%']
+        assert cause_cells(total_box, 'Reviews and plan reads') == ['2 h', '20%']
+        assert cause_cells(total_box, 'Not measured') == ['2 h', '20%']
+        expect(total_box.locator('tfoot')).to_contain_text('10 h')
+        expect(total_box.locator('tfoot')).to_contain_text('100%')
 
-        # Newest-first expandable rows open with Enter and close with Escape returning focus.
+        # Newest-first expandable rows: verify independent durations, story counted once, Enter/Escape focus.
         rows = panel.locator('.range-item')
         expect(rows).to_have_count(3)
         titles = [rows.nth(n).locator('.range-item-title').inner_text().strip() for n in range(3)]
-        assert titles == expected['last_7_titles'], titles
+        assert titles == ['Recent fix', 'Save a basket', 'Basket total'], titles
+        row_totals = [rows.nth(n).locator('.range-item-total').inner_text().strip() for n in range(3)]
+        assert row_totals == ['2 h', '2 h', '6 h'], row_totals
         first_summary = rows.first.locator('summary')
         first_summary.focus()
         page.keyboard.press('Enter')
         expect(rows.first).to_have_attribute('open', '')
-        expect(rows.first.locator('.time-breakdown tfoot')).to_contain_text('100%')
+        assert cause_cells(rows.first.locator('.time-breakdown'), 'Building') == ['2 h', '100%']
+        expect(rows.first.locator('.time-breakdown tfoot')).to_contain_text('2 h')
         page.keyboard.press('Escape')
         expect(rows.first).not_to_have_attribute('open', '')
         assert page.evaluate("document.activeElement.tagName") == 'SUMMARY'
 
-        # Last 30 days adds the older unmeasured fix; expanding it shows Not measured at 100%.
+        # Expand the finished story (SHOP): overlapping parts counted once (4 h building, 2 h unmeasured = 6 h).
+        story_row = rows.nth(2)
+        story_row.locator('summary').click()
+        assert cause_cells(story_row.locator('.time-breakdown'), 'Building') == ['4 h', '67%']
+        assert cause_cells(story_row.locator('.time-breakdown'), 'Not measured') == ['2 h', '33%']
+        expect(story_row.locator('.time-breakdown tfoot')).to_contain_text('6 h')
+
+        # Coalesce live background refreshes without cancelling the in-flight read, and retain results if a refresh fails.
+        from pathlib import Path
+        probe = Path(expected['probe'])
+        bg_routes = []
+        hold_bg = lambda route: bg_routes.append(route)
+        page.route('**/board.json?*page=item-time*', hold_bg)
+        with page.expect_request(lambda r: 'page=item-time' in r.url, timeout=15000):
+            probe.write_text('refresh-1', encoding='utf-8')
+        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        assert len(bg_routes) == 1, len(bg_routes)
+        # Second live snapshot while the first background read is still in flight must NOT start a second concurrent read.
+        with page.expect_response(lambda r: 'page=insights' in r.url, timeout=15000):
+            probe.write_text('refresh-2', encoding='utf-8')
+        page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+        assert len(bg_routes) == 1, f"expected coalesced background read, got {len(bg_routes)}"
+        # Release the first background read: UI updates to 11 h and one coalesced follow-up read starts.
+        first_bg = bg_routes.pop(0)
+        resp = first_bg.fetch()
+        updated = resp.json()
+        updated['total_seconds'] = 11 * 3600
+        updated['seconds']['building'] = 7 * 3600
+        with page.expect_request(lambda r: 'page=item-time' in r.url, timeout=15000):
+            first_bg.fulfill(response=resp, body=json.dumps(updated))
+        expect(panel.locator('.range-summary')).to_contain_text('11 h across 3 items', timeout=15000)
+        assert len(bg_routes) == 1, len(bg_routes)
+        # If the coalesced background refresh fails, keep the 11 h totals, breakdown and rows visible with a warning.
+        bg_routes.pop(0).fulfill(status=500, content_type='application/json',
+                                 body=json.dumps({'error': 'Temporary GitHub failure'}))
+        expect(panel.locator('.range-refresh-alert')).to_contain_text('Could not refresh this range.', timeout=15000)
+        expect(panel.locator('.range-summary')).to_contain_text('11 h across 3 items')
+        expect(panel.locator('.range-item')).to_have_count(3)
+        assert cause_cells(total_box, 'Building') == ['7 h', '64%']
+        page.unroute('**/board.json?*page=item-time*', hold_bg)
+        panel.locator('.range-refresh-alert').get_by_role('button', name='Try again').click()
+        expect(panel.locator('.range-summary')).to_contain_text('10 h across 3 items', timeout=15000)
+        expect(panel.locator('.range-refresh-alert')).to_have_count(0)
+
+        # Last 30 days adds the older unmeasured fix (12 h total: 6 h/50% building, 2 h/17% review, 4 h/33% not measured).
         panel.get_by_role('button', name='Last 30 days').click()
-        expect(panel.locator('.range-summary')).to_contain_text('across 4 items (1 story, 1 part, 2 fixes)', timeout=30000)
+        expect(panel.locator('.range-summary')).to_contain_text('12 h across 4 items (1 story, 1 part, 2 fixes)', timeout=30000)
         expect(panel).to_contain_text('11 Nov 2026 to 10 Dec 2026')
+        assert cause_cells(total_box, 'Building') == ['6 h', '50%']
+        assert cause_cells(total_box, 'Reviews and plan reads') == ['2 h', '17%']
+        assert cause_cells(total_box, 'Not measured') == ['4 h', '33%']
         older = rows.last
         older.locator('summary').click()
-        expect(older.locator('.time-breakdown')).to_contain_text('Not measured')
-        expect(older.locator('.time-breakdown tbody').last).to_contain_text('100%')
+        assert cause_cells(older.locator('.time-breakdown'), 'Not measured') == ['2 h', '100%']
 
         # This release starts on the latest release tag date.
         panel.get_by_role('button', name='This release').click()
         expect(panel).to_contain_text('1 Dec 2026 to 10 Dec 2026', timeout=30000)
-        expect(panel.locator('.range-summary')).to_contain_text('across 3 items (1 story, 1 part, 1 fix)')
+        expect(panel.locator('.range-summary')).to_contain_text('10 h across 3 items (1 story, 1 part, 1 fix)')
 
         # Custom dates: reversed dates show an alert; empty range offers a longer range.
         panel.get_by_role('button', name='Custom').click()
@@ -309,7 +368,7 @@ with sync_playwright() as p:
         expect(panel.locator('.range-summary')).to_contain_text('0 min across 0 items', timeout=15000)
         expect(panel).to_contain_text('No work finished between 1 Oct and 3 Oct')
         panel.get_by_role('button', name='Show the last 30 days').click()
-        expect(panel.locator('.range-summary')).to_contain_text('across 4 items', timeout=15000)
+        expect(panel.locator('.range-summary')).to_contain_text('12 h across 4 items', timeout=15000)
 
         # Loading state shows while waiting for the range request, and incomplete empty data shows unreadable.
         pending = []
@@ -339,7 +398,7 @@ with sync_playwright() as p:
         expect(panel).to_contain_text('1 item in this range has no recorded start or end time')
         page.unroute('**/board.json?*page=item-time*', partial)
         panel.get_by_role('button', name='Last 7 days').click()
-        expect(panel.locator('.range-summary')).to_contain_text('across 3 items', timeout=15000)
+        expect(panel.locator('.range-summary')).to_contain_text('10 h across 3 items', timeout=15000)
 
         assert not COMMANDS.search(page.locator('main').inner_text())
         page.close()
@@ -348,7 +407,7 @@ with sync_playwright() as p:
         for scheme in ('light', 'dark'):
             page = opened(browser, scheme, 'insights')
             panel = page.get_by_role('region', name='Where time went')
-            expect(panel.locator('.range-summary')).to_contain_text('across 3 items', timeout=30000)
+            expect(panel.locator('.range-summary')).to_contain_text('10 h across 3 items', timeout=30000)
             found = Axe().run(page).response['violations']
             assert not found, (scheme, 'desktop', [(v['id'], v['nodes'][0]['target']) for v in found])
             page.set_viewport_size({'width': 375, 'height': 812})
@@ -362,6 +421,12 @@ with sync_playwright() as p:
     finally:
         browser.close()
 """
+
+
+def _time_body(kind, start, end):
+    events = [{"id": "run", "event": "run start", "kind": kind, "at": start},
+              {"id": "end", "event": "run end", "kind": kind, "run_id": "run", "at": end}]
+    return "<!-- forge:begin -->\n<!-- forge:time-record " + json.dumps({"events": events}) + " -->\n<!-- forge:end -->"
 
 
 def test_98_insights_range_panel_shows_totals_controls_expandable_rows_and_states(team, tmp_path, monkeypatch):
@@ -382,13 +447,13 @@ def test_98_insights_range_panel_shows_totals_controls_expandable_rows_and_state
         "plans/OPEN.md": DOC.replace("Basket total", "Open story"),
         ".factory/stories/SHOP/story.json": json.dumps({
             "status": "done", "title": "Basket total", "finished": "2026-12-08T18:00:00Z"}),
-        ".factory/stories/SHOP/tasks/SAVE.json": json.dumps({
-            "status": "merged", "finished": "2026-12-07T16:00:00Z"}),
+        ".factory/stories/SHOP/tasks/SAVE.json": json.dumps(
+            finished("2026-12-08T12:00:00Z", "2026-12-08T15:00:00Z", "Save a basket")),
         ".factory/stories/SHOP/tasks/SHOW.json": json.dumps(
-            finished("2026-12-08T15:00:00Z", "2026-12-08T18:00:00Z", "Show totals")),
+            finished("2026-12-08T14:00:00Z", "2026-12-08T18:00:00Z", "Show totals")),
         ".factory/stories/OPEN/story.json": json.dumps({"status": "approved", "title": "Open story"}),
         ".factory/stories/OPEN/tasks/SAVE.json": json.dumps(
-            finished("2026-12-09T09:00:00Z", "2026-12-09T10:00:00Z", "Save open part")),
+            finished("2026-12-09T09:00:00Z", "2026-12-09T11:00:00Z", "Save open part")),
         ".factory/fixes/recent.json": json.dumps(
             finished("2026-12-09T12:00:00Z", "2026-12-09T14:00:00Z", "Recent fix")),
         ".factory/fixes/earlier.json": json.dumps(
@@ -396,31 +461,64 @@ def test_98_insights_range_panel_shows_totals_controls_expandable_rows_and_state
     })
     team.git("fetch", "-q", "--tags", "origin")
     team.git("merge", "-q", "--ff-only", "origin/main")
-    events = [{"id": "run", "event": "run start", "kind": "worker", "at": "2026-12-07T15:00:00Z"},
-              {"id": "end", "event": "run end", "kind": "worker", "run_id": "run", "at": "2026-12-07T16:00:00Z"}]
-    published = "<!-- forge:begin -->\n<!-- forge:time-record " + json.dumps({"events": events}) + " -->\n<!-- forge:end -->"
     github(SimpleNamespace(repo=team, gh=team.gh), [
         {"number": 1, "state": "MERGED", "headRefName": "task/SHOP-SAVE",
-         "mergedAt": "2026-12-07T16:00:00Z", "body": published},
+         "mergedAt": "2026-12-08T15:00:00Z",
+         "body": _time_body("worker", "2026-12-08T12:00:00Z", "2026-12-08T15:00:00Z")},
         {"number": 2, "state": "MERGED", "headRefName": "task/SHOP-SHOW",
-         "mergedAt": "2026-12-08T18:00:00Z", "body": "Merged"},
+         "mergedAt": "2026-12-08T18:00:00Z",
+         "body": _time_body("worker", "2026-12-08T14:00:00Z", "2026-12-08T16:00:00Z")},
         {"number": 3, "state": "MERGED", "headRefName": "task/OPEN-SAVE",
-         "mergedAt": "2026-12-09T10:00:00Z", "body": "Merged"},
+         "mergedAt": "2026-12-09T11:00:00Z",
+         "body": _time_body("review", "2026-12-09T09:00:00Z", "2026-12-09T11:00:00Z")},
         {"number": 4, "state": "MERGED", "headRefName": "fix/recent",
-         "mergedAt": "2026-12-09T14:00:00Z", "body": "Merged"},
+         "mergedAt": "2026-12-09T14:00:00Z",
+         "body": _time_body("worker", "2026-12-09T12:00:00Z", "2026-12-09T14:00:00Z")},
         {"number": 5, "state": "MERGED", "headRefName": "fix/earlier",
          "mergedAt": "2026-11-25T10:00:00Z", "body": "Merged"},
     ])
     with live(team) as url:
         report = json.loads(get(url, "/board.json?page=item-time&preset=last-7-days")[2])
-        assert len(report["items"]) == 3
-        browse(RANGE_INSIGHTS, url, {"last_7_titles": [row["title"] for row in report["items"]]})
+        assert report["total_seconds"] == 10 * 3600
+        assert report["seconds"]["building"] == 6 * 3600
+        assert report["seconds"]["reviewing"] == 2 * 3600
+        assert report["seconds"]["unmeasured"] == 2 * 3600
+        probe = team.path / ".git/forge/live-refresh-probe"
+        browse(RANGE_INSIGHTS, url, {"probe": probe.as_posix()})
 
 
-@pytest.mark.parametrize("kind", ["forge", "new-client", "adopted-live"])
+CLIENT_MODES_BROWSER = PRELUDE + r"""
+import os
+def cause_cells(breakdown, label):
+    row = breakdown.locator('tbody tr', has=breakdown.page.locator('th[scope="row"]', has_text=label))
+    return [cell.inner_text().strip() for cell in row.locator('td').all()]
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
+                                headless=True, args=['--no-sandbox'])
+    try:
+        page = opened(browser, 'light', 'insights')
+        panel = page.get_by_role('region', name='Where time went')
+        expect(panel.locator('.range-summary')).to_contain_text(expected['summary'], timeout=30000)
+        total_box = panel.locator('> .time-breakdown')
+        for cause, cells in expected['causes'].items():
+            assert cause_cells(total_box, cause) == cells, (cause, cause_cells(total_box, cause))
+        rows = panel.locator('.range-item')
+        expect(rows).to_have_count(len(expected['rows']))
+        for index, (title, cause, cells) in enumerate(expected['rows']):
+            row = rows.nth(index)
+            expect(row.locator('.range-item-title')).to_have_text(title)
+            row.locator('summary').click()
+            assert cause_cells(row.locator('.time-breakdown'), cause) == cells
+        page.close()
+    finally:
+        browser.close()
+"""
+
+
+@pytest.mark.parametrize("kind", ["forge", "new-client", "adopted-live", "upgraded-client"])
 def test_99_insights_range_works_in_forge_new_and_adopted_clients(repo, gh, tmp_path, kind, monkeypatch):
     monkeypatch.setenv("FORGE_NOW", "2026-12-10T12:00:00Z")
-    gh.respond("pr", "list", stdout="[]")
     if kind in ("forge", "new-client"):
         _client(repo, gh, tmp_path, "new")
         if kind == "forge":
@@ -429,7 +527,7 @@ def test_99_insights_range_works_in_forge_new_and_adopted_clients(repo, gh, tmp_
             pushed(teammate, "Use forge repo mode", {"forge.toml": cfg})
             repo.git("fetch", "-q", "origin")
             repo.git("merge", "-q", "--ff-only", "origin/main")
-    else:
+    elif kind == "adopted-live":
         _live_app(repo)
         adopted = repo.forge("init", *ADOPT_ANSWERS)
         assert adopted.returncode == 0, adopted.stdout + adopted.stderr
@@ -439,23 +537,69 @@ def test_99_insights_range_works_in_forge_new_and_adopted_clients(repo, gh, tmp_
         teammate.git("push", "-q", "origin", "main")
         repo.git("fetch", "-q", "origin")
         repo.git("merge", "-q", "--ff-only", "origin/main")
+    else:
+        _client(repo, gh, tmp_path, "adopted-v1.2.2")
+
+    if kind != "forge":
+        for host in (".claude", ".codex"):
+            assert "Where time went" in (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+            assert "page=item-time" in (repo.path / host / "skills/forge/run-reference.md").read_text("utf-8")
+
+    files = {
+        ".factory/fixes/tracked.json": json.dumps({
+            "kind": "fix", "branch": "fix/tracked", "status": "merged",
+            "why": "Tracked fix", "done_when": "Tracked fix",
+            "accounting_since": "2026-12-09T10:00:00Z",
+            "finished": "2026-12-09T12:00:00Z",
+            "steps": [{"step": "start", "at": "2026-12-09T10:00:00Z"}],
+        }),
+    }
+    prs = [{
+        "number": 10, "state": "MERGED", "headRefName": "fix/tracked",
+        "mergedAt": "2026-12-09T12:00:00Z",
+        "body": _time_body("worker", "2026-12-09T10:00:00Z", "2026-12-09T12:00:00Z"),
+    }]
+    if kind == "upgraded-client":
+        files[".factory/fixes/legacy.json"] = json.dumps({
+            "kind": "fix", "branch": "fix/legacy", "status": "merged",
+            "why": "Legacy fix", "done_when": "Legacy fix",
+            "finished": "2026-12-08T10:00:00Z",
+            "steps": [{"step": "start", "at": "2026-12-08T08:00:00Z"}],
+        })
+        prs.append({
+            "number": 9, "state": "MERGED", "headRefName": "fix/legacy",
+            "mergedAt": "2026-12-08T10:00:00Z", "body": "Merged before upgrade",
+        })
+
+    pushed(clone(repo, tmp_path / "work"), "Finish tracked work", files)
+    repo.git("fetch", "-q", "origin")
+    repo.git("merge", "-q", "--ff-only", "origin/main")
+    github(SimpleNamespace(repo=repo, gh=gh), prs)
+
     with live(repo) as url:
         status, _, body = get(url, "/board.json?page=item-time&preset=last-7-days")
         assert status == 200, body
         report = json.loads(body)
         assert report["from"] == "2026-12-04" and report["to"] == "2026-12-10"
-        assert report["incomplete"] is False and report["items"] == []
-        browse(PRELUDE + """
-import os
-with sync_playwright() as p:
-    browser = p.chromium.launch(channel='chrome', executable_path=os.environ.get("PLAYWRIGHT_CHROME_EXECUTABLE_PATH"),
-                                headless=True, args=['--no-sandbox'])
-    try:
-        page = opened(browser, 'light', 'insights')
-        panel = page.get_by_role('region', name='Where time went')
-        expect(panel.locator('.range-summary')).to_contain_text('0 min across 0 items', timeout=30000)
-        expect(panel).to_contain_text('No work finished between 4 Dec and 10 Dec')
-        page.close()
-    finally:
-        browser.close()
-""", url, {})
+        assert report["incomplete"] is False
+        if kind == "upgraded-client":
+            assert report["total_seconds"] == 4 * 3600
+            assert report["seconds"]["building"] == 2 * 3600
+            assert report["seconds"]["unmeasured"] == 2 * 3600
+            assert report["counts"] == {"story": 0, "task": 0, "fix": 2}
+            expected = {
+                "summary": "4 h across 2 items (2 fixes)",
+                "causes": {"Building": ["2 h", "50%"], "Not measured": ["2 h", "50%"]},
+                "rows": [["Tracked fix", "Building", ["2 h", "100%"]],
+                         ["Legacy fix", "Not measured", ["2 h", "100%"]]],
+            }
+        else:
+            assert report["total_seconds"] == 2 * 3600
+            assert report["seconds"]["building"] == 2 * 3600
+            assert report["counts"] == {"story": 0, "task": 0, "fix": 1}
+            expected = {
+                "summary": "2 h across 1 item (1 fix)",
+                "causes": {"Building": ["2 h", "100%"]},
+                "rows": [["Tracked fix", "Building", ["2 h", "100%"]]],
+            }
+        browse(CLIENT_MODES_BROWSER, url, expected)
