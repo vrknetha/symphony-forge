@@ -84,9 +84,16 @@ def _next_line(step: str) -> str:
     return step if step.startswith("Next: ") else f"Next: {step}"
 
 
-def _refs(top: Path) -> tuple[set[str], set[str]]:
+def _refs(top: Path, history: Item | None = None) -> tuple[set[str], set[str]]:
     local: set[str] = set()
     remote: set[str] = set()
+    if history is not None and "ref_states" in history:
+        for ref in history["ref_states"]:
+            if ref.startswith("refs/heads/"):
+                local.add(ref.removeprefix("refs/heads/"))
+            elif ref.startswith("refs/remotes/origin/"):
+                remote.add(ref.removeprefix("refs/remotes/origin/"))
+        return local, remote
     patterns = [f"refs/heads/{p}" for p in _PREFIXES] + [f"refs/remotes/origin/{p}" for p in _PREFIXES]
     output = repo.run("git", "for-each-ref", "--format=%(refname)", *patterns, cwd=top).stdout
     for ref in output.splitlines():
@@ -97,9 +104,12 @@ def _refs(top: Path) -> tuple[set[str], set[str]]:
     return local, remote
 
 
-def _landed_inventory(top: Path, landed: str) -> tuple[set[str], set[str], set[str], set[str]]:
-    ls = repo.run("git", "ls-tree", "-r", "--name-only", landed, "--", ".factory", cwd=top)
-    paths = set(ls.stdout.splitlines()) if ls.returncode == 0 else set()
+def _landed_inventory(top: Path, landed: str, history: Item | None = None) -> tuple[set[str], set[str], set[str], set[str]]:
+    if history is not None and "ref_states" in history and landed in history["ref_states"]:
+        paths = set(history["ref_states"][landed]) | set(history.get("omitted_fixes", ()))
+    else:
+        ls = repo.run("git", "ls-tree", "-r", "--name-only", landed, "--", ".factory", cwd=top)
+        paths = set(ls.stdout.splitlines()) if ls.returncode == 0 else set()
     stories, tasks, fixes = set(), set(), set()
     for path in paths:
         if match := re.fullmatch(r"\.factory/stories/([^/]+)/story\.json", path):
@@ -126,12 +136,16 @@ def _open_prs_by_branch(top: Path, prs: list[Item] | None) -> dict[str, Item]:
 
 
 def _resolve_branch_item(top: Path, branch: str, tree: Path | None, local: set[str],
-                         remote: set[str], pr: Item | None) -> tuple[str, Item, Item] | None:
+                         remote: set[str], pr: Item | None,
+                         history: Item | None = None) -> tuple[str, Item, Item] | None:
     """Resolve (item, local_or_remote_state, remote_state) without hiding newer remote state."""
+    ref_states = history.get("ref_states") if history is not None else None
     remote_item, remote_state = "", {}
     if branch in remote:
+        remote_files = ref_states.get(f"refs/remotes/origin/{branch}") if ref_states is not None else None
         for candidate in _branch_items(branch):
-            state = story.json_of(story.show(top, f"origin/{branch}", repo.state_path(candidate)))
+            state = (remote_files.get(repo.state_path(candidate), {}) if remote_files is not None else
+                     story.json_of(story.show(top, f"origin/{branch}", repo.state_path(candidate))))
             if state.get("branch") == branch:
                 remote_item, remote_state = candidate, state
                 break
@@ -142,8 +156,10 @@ def _resolve_branch_item(top: Path, branch: str, tree: Path | None, local: set[s
         item, state = entry
         return item, state, (remote_state if remote_item == item else {})
     if branch in local:
+        local_files = ref_states.get(f"refs/heads/{branch}") if ref_states is not None else None
         for candidate in _branch_items(branch):
-            state = story.json_of(story.show(top, branch, repo.state_path(candidate)))
+            state = (local_files.get(repo.state_path(candidate), {}) if local_files is not None else
+                     story.json_of(story.show(top, branch, repo.state_path(candidate))))
             if state.get("branch") == branch:
                 return candidate, state, (remote_state if remote_item == candidate else {})
     if remote_item:
@@ -179,16 +195,17 @@ def _remote_checkout_stop(item: str, kind: str) -> Item:
     }
 
 
-def unfinished(top: Path, *, prs: list[Item] | None = None) -> tuple[dict[str, WorkItem], set[str]]:
+def unfinished(top: Path, *, prs: list[Item] | None = None,
+               history: Item | None = None) -> tuple[dict[str, WorkItem], set[str]]:
     """Build the deduplicated unfinished-work list and active approved story keys.
 
     Reads local refs, remote-tracking refs, worktrees, runner records and the open PR snapshot
     without invoking gh, fetching, sending notices or changing state.
     """
     landed = story.landed_ref(top)
-    trees = story.worktrees(top)
-    local_refs, remote_refs = _refs(top)
-    _, landed_stories, landed_tasks, landed_fixes = _landed_inventory(top, landed)
+    trees = history["worktrees"] if history is not None and "worktrees" in history else story.worktrees(top)
+    local_refs, remote_refs = _refs(top, history)
+    _, landed_stories, landed_tasks, landed_fixes = _landed_inventory(top, landed, history)
     prs_by_branch = _open_prs_by_branch(top, prs)
     roadmap = {row["key"]: row.get("status") for row in repo.roadmap(top)}
     retired_stories = {k for k, status in roadmap.items() if status in ("dropped", "superseded")}
@@ -206,17 +223,19 @@ def unfinished(top: Path, *, prs: list[Item] | None = None) -> tuple[dict[str, W
     for key in sorted(story_keys):
         if key in retired_stories or not story.KEY.fullmatch(key):
             continue
+        if history is not None and history.get("stories", {}).get(key, {}).get("status") in ("done", "dropped"):
+            continue
         branch = f"story/{key}"
-        ref = story.plan_ref(top, key)
-        record = story.state_of(top, key, ref)
+        ref = story.plan_ref(top, key, history)
+        record = story.state_of(top, key, ref, history)
         if record.get("status") in ("done", "dropped"):
             continue
-        if story.completed(top, key, landed).get("status") == "done":
+        if story.completed(top, key, landed, history).get("status") == "done":
             continue
         approval = record.get("approval") or {}
         is_approved = bool(approval.get("hash") or record.get("status") == "approved")
         if is_approved:
-            doc = story._plan(top, key)
+            doc = story._plan(top, key, history=history)
             if doc:
                 approved_stories.add(key)
                 for tid, row in task.rows(task.sections(doc)).items():
@@ -246,7 +265,7 @@ def unfinished(top: Path, *, prs: list[Item] | None = None) -> tuple[dict[str, W
     for branch in candidate_branches:
         tree = trees.get(branch)
         pr = prs_by_branch.get(branch)
-        entry = _resolve_branch_item(top, branch, tree, local_refs, remote_refs, pr)
+        entry = _resolve_branch_item(top, branch, tree, local_refs, remote_refs, pr, history)
         if not entry:
             continue
         item, state, remote_state = entry
@@ -265,14 +284,15 @@ def unfinished(top: Path, *, prs: list[Item] | None = None) -> tuple[dict[str, W
         if is_task:
             key = item.split("/", 1)[0]
             if (item in landed_tasks or key in retired_stories
-                    or task._dropped(key, top, None) or task.part_removed(top, item)):
+                    or task._dropped(key, top, history) or task.part_removed(top, item, history=history)):
                 continue
             unstarted_parts.pop(item, None)
         else:
             if item in landed_fixes or item in promoted:
                 continue
         stop = _item_stop(item, runner_stops, manual_stops, pr)
-        if stop is None and tree is None and branch not in local_refs and branch in remote_refs and pr is None:
+        if (stop is None and tree is None and branch not in local_refs and branch in remote_refs
+                and pr is None and (remote_state or state).get("status") not in _ACTIVE_REMOTE):
             stop = _remote_checkout_stop(item, "task" if is_task else "fix")
         step = stop["next_step"] if stop else (
             f"forge work {item}" if tree is None and (branch in remote_refs or pr is not None) else ""
@@ -314,7 +334,7 @@ def runner_local_started(top: Path) -> list[tuple[str, str, Path | None, Item]]:
     for entry in items.values():
         if entry.kind == "story" or entry.unstarted_row is not None:
             continue
-        if entry.tree is None and not entry.local_ref:
+        if entry.tree is None and not (entry.local_ref and not entry.remote_ref):
             continue
         if not entry.state:
             continue
@@ -372,7 +392,8 @@ def wait_state(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
     return bool(items), remote_stops
 
 
-def visible_stops(top: Path, branches: dict[str, str], prs: list[Item]) -> dict[str, Item]:
+def visible_stops(top: Path, branches: dict[str, str], prs: list[Item], *,
+                  history: Item | None = None) -> dict[str, Item]:
     """All visible local, published and remote-checkout stops keyed by item, for the board."""
     from forge import runner_questions, stops
 
@@ -403,28 +424,13 @@ def visible_stops(top: Path, branches: dict[str, str], prs: list[Item]) -> dict[
                 "next_step": step.removeprefix("Next: "),
                 "recipient_login": None,
             }
-    prs_by_item = {item: pr for pr in prs if (item := branches.get(pr.get("headRefName", "")))}
-    for item in data.get("refusals", {}).keys() - found.keys():
-        if message := stops.stop_reason(top, item):
-            pr = prs_by_item.get(item)
-            tree = stops._worktree(top, item)
-            if (pr and pr.get("headRefOid") and tree != top
-                    and repo.run("git", "rev-parse", "HEAD", cwd=tree).stdout.strip() != pr["headRefOid"]):
-                continue
-            body, _, step = message.partition("\nNext: ")
-            found[item] = {
-                "kind": "owner",
-                "reason": body,
-                "next_step": step or "forge next",
-                "recipient_login": None,
-            }
     for pr in prs:
         item = branches.get(pr.get("headRefName", ""))
         if not item or item in local or item in found:
             continue
         if shared := published_stop(pr):
             found[item] = shared
-    items, _ = unfinished(top, prs=prs)
+    items, _ = unfinished(top, prs=prs, history=history)
     for item, entry in items.items():
         if item in found or not entry.stop:
             continue
