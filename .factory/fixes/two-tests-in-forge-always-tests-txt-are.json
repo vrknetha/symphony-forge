@@ -5,7 +5,7 @@
   "done_when": ".test_durations covers every entry in .forge/always-tests.txt (including tests/test_prompt_template_byte_limits.py and tests/test_since_7_nov_review_noise.py) so short_pytest_selection returns True for small pull requests, and a regression test ensures no always-tests entry can go uncovered in .test_durations again.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -49,7 +49,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T03:58:28.562813+00:00",
@@ -68,12 +68,23 @@
       "at": "2026-12-14T04:05:51.717077+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-14T04:24:44.528406+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-14T04:05:51.717077+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_always_tests_durations.py",
-    "wait_id": "2519fe9e-8efa-42c3-9964-ef6ea6037d62"
+    "reason": "Owner chose one more round to call short_pytest_selection directly in the regression test",
+    "wait_id": "2519fe9e-8efa-42c3-9964-ef6ea6037d62",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -81,7 +92,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "40b21451375dcdfc57a38150"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Two tests in .forge/always-tests.txt are missing from .test_durations, so short_pytest_selection always returns False and every small PR runs all 6 CI groups",
   "worker": "antigravity"
 }
