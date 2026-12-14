@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T19:06:17.572538+00:00",
+  "base": "84ac3c0735a382276b61a158316db2d1cd04fe03",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-26",
+  "done_when": "These tests pass on the default branch: tests/test_board_item_tab_in_address.py::test_2_escape_does_nothing_on_a_full_item_page_and_closes_only_the_drawer[new], tests/test_board_item_tab_in_address.py::test_3_after_a_refresh_escape_on_the_drawer_returns_focus_to_the_place_it_came_from[new], tests/test_board_runway.py::test_7_first_screen[new-client], tests/test_git_process_ceiling.py::test_1_commands_start_fewer_git_processes[next-read-history], tests/test_machine_views_recent_finished_items.py::test_1_machine_views_omit_old_finished_items_without_more_git_calls[new], tests/test_machine_views_stay_fast.py::test_1_machine_views_cost_no_git_calls_per_finished_item[board-new], tests/test_runner_uses_land_outcomes.py::test_1_runner_uses_land_outcomes_with_different_command_output[dropped_dependency]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T19:06:17.558726+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_board_item_tab_in_address.py::test_2_escape_does_nothing_on_a_full_item_page_and_closes_only_the_drawer[new], tests/test_board_item_tab_in_address.py::test_3_after_a_refresh_escape_on_the_drawer_returns_focus_to_the_place_it_came_from[new], tests/test_board_runway.py::test_7_first_screen[new-client], tests/test_git_process_ceiling.py::test_1_commands_start_fewer_git_processes[next-read-history], tests/test_machine_views_recent_finished_items.py::test_1_machine_views_omit_old_finished_items_without_more_git_calls[new], tests/test_machine_views_stay_fast.py::test_1_machine_views_cost_no_git_calls_per_finished_item[board-new], tests/test_runner_uses_land_outcomes.py::test_1_runner_uses_land_outcomes_with_different_command_output[dropped_dependency]"
+}
