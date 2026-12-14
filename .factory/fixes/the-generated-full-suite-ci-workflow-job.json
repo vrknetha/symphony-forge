@@ -1,0 +1,25 @@
+{
+  "accounting_since": "2026-12-14T02:16:50.668940+00:00",
+  "base": "7b829361d941ab699ab1dcd875a647172bfc815e",
+  "branch": "fix/the-generated-full-suite-ci-workflow-job",
+  "done_when": "Generated workflows from init and sync no longer cap the full-suite job at sixty minutes while keeping pull request test timeouts unchanged.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/prcheck.py",
+    "tests/test_client_tests_allow_an_hour.py",
+    "tests/test_full_run_time_limits.py",
+    "tests/test_live_starter_nightly.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T02:16:50.655416+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The generated full-suite CI workflow job hardcodes a sixty-minute timeout, which can cut off long client or Forge full test suites."
+}
