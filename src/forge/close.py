@@ -227,7 +227,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     checks.required(top, default)
     if os.environ.get("FORGE_RUNNER") != "1":
         review_retry.close_config(top, routing.routed_reviews(top, cfg),
-                                  state, item, reviewer, skip, merge_reviewer)
+                                  state, item, reviewer, skip, merge_reviewer, check_installed=False)
     repairs = bool(stacked_on and (state.get("review") or {}).get("commit") and
                    merge_review.repairs(top, state["review"]["commit"]))
     try:
@@ -285,7 +285,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None), accepted=choice == "accept",
                     before=getattr(args, "pin_before", None))
     cfg = review_retry.close_config(top, routing.routed_reviews(top, records.sample_data_off(top, item), backup=True),
-                                    state, item, reviewer, skip, merge_reviewer)
+                                    state, item, reviewer, skip, merge_reviewer, check_installed=False)
     if reviewer and reviewer != state.get("reviewer"):
         state["reviewer"] = reviewer
         _save(top, item, state, "Save the reviewer for this item")
@@ -353,7 +353,13 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         "git", "merge-base", "--is-ancestor", previous["commit"], "HEAD", cwd=top).returncode)
     fresh = (not replayed and (choice == "accept" or merge_review.covers(top, item, state, review_ref, result)) or
              (not replayed or not review.blocking(result)) and result.get("branch_diff", legacy_diff) == branch_diff)
+    docs_check = (review_skip.docs_only(top, item, state, cfg, base, head, previous, live_plan=True)
+                  if not (switch or records_only or skip) else review_skip.DocsCheck(False))
+    if docs_check.refusal:
+        repo.refuse((docs_check.refusal, f"update the release notes, then forge close {item}"))
     if repairs or records_only and review.blocking(result) or decisions and result.get("mechanical"):
+        fresh = False
+    if result.get("mechanical_reason") == "docs-only" and not docs_check.eligible:
         fresh = False
     if switch:
         fresh = fresh and result.get("mechanical") is True and not review.blocking(result)
@@ -397,8 +403,12 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             pr = _publish(top, item, state, branch, pr_target, pr,
                           {"status": "reviewing", "findings": [], "dismissals": []}, evidence,
                           lead=lead, verification="Local tests: running.")
-        mechanical = switch or records_only or skip or review_skip.upgrade_only(
+        docs_only = docs_check.eligible
+        mechanical = switch or records_only or skip or docs_only or review_skip.upgrade_only(
             top, item, cfg, ancestor, head, [p for p in files if p], previous)
+        if not mechanical:
+            cfg = review_retry.close_config(top, cfg, state, item, reviewer, skip, merge_reviewer,
+                                            check_installed=True)
         if not mechanical and review_screens.enabled(top, cfg, head, files):
             _push_ready(top, branch, reviewed=True, for_screens=True)
             if not pr:
@@ -425,9 +435,11 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                     head = repo.git("rev-parse", "HEAD", cwd=top)
                     identity = repo.record_event(top, item, "review result", commit=head, outcome="clean", findings=[],
                                                  review_round=review.round_number(top, item, state),
+                                                 **({"mechanical_reason": "docs-only"} if docs_only else {}),
                                                  **({"skipped": skip} if skip else {}))
                     result = {"id": identity, "commit": head, "findings": [], "dismissals": [],
                               "changed": changed, "branch_diff": branch_diff, "mechanical": True,
+                              **({"mechanical_reason": "docs-only"} if docs_only else {}),
                               **({"skipped": skip} if skip else {})}
                 else:
                     # Git retains earlier rounds; replay needs a full review of the integrated change.
