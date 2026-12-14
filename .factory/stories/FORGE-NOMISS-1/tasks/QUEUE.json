@@ -187,7 +187,7 @@
     "last_finding_number": 7,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -210,13 +210,20 @@
     {
       "at": "2026-12-14T12:25:09.091236+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T12:26:07.633104+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "0a9b40b671979590fcae1d89d25318fe2a352bd0",
-    "keys": {},
-    "round": null
+    "close": "31fa85a5-f823-4617-a4bf-6b7d776379de",
+    "head": "381f3010f3075d9128708a7f16ffbce732d250ea",
+    "keys": {
+      "the open P0 not done: every open forge pull request, started branch or worktree, active plan, and unmerged approved part has an action or stop in src/forge/work_queue.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
