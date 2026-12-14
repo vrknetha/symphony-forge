@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import citime, repo
 from forge.git import github
 from forge.process_control import identity
 from forge.state import locks
@@ -225,7 +225,6 @@ def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
             raise
         finally:
             if report_time:
-                from forge import citime
                 citime.report(top, branch, current=failed)
             repo.record_event(top, item, "CI result", commit=sha, start=start, **result)
             repo.record_timing(top, item, "CI wait", start, clock, result["outcome"], worker_round=worker_round)
