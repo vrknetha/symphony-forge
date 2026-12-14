@@ -163,7 +163,7 @@
     "last_finding_number": 6,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -186,13 +186,20 @@
     {
       "at": "2026-12-14T03:55:06.903831+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T03:57:43.118615+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "84d98310aa129a8e1093567951dcfcc8ad84b8f2",
-    "keys": {},
-    "round": null
+    "close": "8ef020d3-8f51-48a0-864c-feb72439d8d3",
+    "head": "983354a97240512d57f9ed9a433fb3e7eb41cf4b",
+    "keys": {
+      "the open P0 not done: mixed code changes, generated files, and previously blocked reviews retain their required review and checks. in src/forge/prcheck.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
