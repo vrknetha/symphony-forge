@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-14T12:57:50.048599+00:00",
+  "branch": "task/FORGE-AGENTEFF-1-READ",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T13:09:31.023084+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T06:07:48.702199+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "584f5a30-80c9-4811-bdc7-815111e9ee06"
+    },
+    {
+      "at": "2026-12-14T09:30:15.981267+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T09:40:53.713340+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8d5218d7-4ffa-4e6a-a074-03350ef24d89"
+    },
+    {
+      "at": "2026-12-14T12:57:50.033600+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
