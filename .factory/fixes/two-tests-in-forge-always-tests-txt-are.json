@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T03:58:28.581016+00:00",
+  "base": "d1865ef5687750802d9a886a65702dca3a5be55f",
+  "branch": "fix/two-tests-in-forge-always-tests-txt-are",
+  "done_when": ".test_durations covers every entry in .forge/always-tests.txt (including tests/test_prompt_template_byte_limits.py and tests/test_since_7_nov_review_noise.py) so short_pytest_selection returns True for small pull requests, and a regression test ensures no always-tests entry can go uncovered in .test_durations again.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T03:58:28.562813+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Two tests in .forge/always-tests.txt are missing from .test_durations, so short_pytest_selection always returns False and every small PR runs all 6 CI groups"
+}
