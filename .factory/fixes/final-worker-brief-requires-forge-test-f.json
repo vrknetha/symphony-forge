@@ -5,7 +5,7 @@
   "done_when": "Worker briefs no longer ask builders to run forge test --full on a branch where the command refuses it, or forge test --full supports the documented branch proof cleanly, with a regression test covering a multi-part story final worker brief and command behavior.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 2,
+  "human_touches": 3,
   "kind": "fix",
   "known": [
     {
@@ -40,8 +40,8 @@
       "gain": 4,
       "harm": 3,
       "line": 167,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the passive phrasing edge case ('Before close, forge test --full must pass') as a Known issues follow-up so GitHub #538 can merge",
       "round": 4,
       "security": false,
       "title": "Not done: Worker briefs no longer ask builders to run forge test --full on a branch where the command refuses it",
@@ -66,7 +66,13 @@
     "branch_diff": "9222db2d1964a64876b64624f7334889c1116254b313a4f6de5878a58ae58e9d",
     "changed": "a20c4ca10be94b0d10eafc6d32b16b1efeb924875a5a813d38547a7e9d5ff893",
     "commit": "c95ed4d9c2fbfa2374653460dbe9791a52f0586e",
-    "dismissals": [],
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the passive phrasing edge case ('Before close, forge test --full must pass') as a Known issues follow-up so GitHub #538 can merge",
+        "finding": 1
+      }
+    ],
     "family": "codex",
     "finding_numbers": {
       "1": 3
@@ -86,10 +92,10 @@
     ],
     "id": "395b402d-3343-4d1b-80fa-275dae103811",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
-  "status": "hotspot",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:50:36.543551+00:00",
@@ -168,12 +174,23 @@
       "at": "2026-12-14T06:21:41.647243+00:00",
       "round": 5,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-14T06:28:00.884854+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 5,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-14T06:21:41.647243+00:00",
+    "by": "owner",
+    "choice": "accept",
     "file": "src/forge/fullrun.py",
-    "wait_id": "cd1a10a5-4649-4883-a3dc-b36d15cda1e1"
+    "reason": "Owner accepted the passive phrasing edge case ('Before close, forge test --full must pass') as a Known issues follow-up so GitHub #538 can merge",
+    "wait_id": "cd1a10a5-4649-4883-a3dc-b36d15cda1e1",
+    "worker_round": 5
   },
   "stuck": {
     "close": "44e6724c-258c-4f16-8ea7-b824264d213c",
@@ -183,10 +200,11 @@
   },
   "touch_ids": [
     "1f6e44cee7bded8bcbe1ae96",
-    "cc0b09c5ec9e72fcc1a281df"
+    "cc0b09c5ec9e72fcc1a281df",
+    "da382e32069774c7891d4930"
   ],
   "touch_tracking": true,
-  "touches": 2,
+  "touches": 3,
   "why": "Final worker brief requires forge test --full on the worker branch, which fullrun refuses because HEAD differs from main (GitHub #538)",
   "worker": "antigravity"
 }
