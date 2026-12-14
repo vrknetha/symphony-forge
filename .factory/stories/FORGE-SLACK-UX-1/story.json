@@ -1,0 +1,15 @@
+{
+  "accounting_since": "2026-12-14T11:56:38.276879+00:00",
+  "doc": "plans/FORGE-SLACK-UX-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-14T11:56:38.261153+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Polished Symphony Forge Slack collaboration across Antigravity, T3 Code, Codex, Claude Code, and Slack",
+  "touch_tracking": true,
+  "touches": 0
+}
