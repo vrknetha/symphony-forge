@@ -7,8 +7,49 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "warnings.base_of() in src/forge/migration_warnings.py",
+      "file": "src/forge/migration_warnings.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 97,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Preserve inherited migration detection when a parent branch is rebased",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ebb0a91f5194770bd4ae75f86987021b9e40710a24b00bdd187b2b3ab587dd0e",
+    "changed": "63855efe6ad259d208f3e969250ed834ad4e42380ecbc381680dfa39d78e7bba",
+    "commit": "504b6d4ed07ddc5d94418e68d218e49b1827c9cf",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 2, Harm 2\nRaise: Functional\nCase: normal use - A parent task is rebased during review before its stacked child is restacked.\nThe comparison uses the current parent tip. If the parent commit introducing 0002 is rewritten, the three-dot diff starts before that migration and counts the unchanged inherited file as the child's addition again. The regression test only exercises an unchanged parent. Use the recorded stack base when it remains an ancestor of the child and the rewritten parent no longer shares that fork point.\nAdds work: handle rewritten parent history and extend the regression test; F 1 x H 2 = 2; 2 x C = 2",
+        "file": "src/forge/migration_warnings.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 97,
+        "priority": "P2",
+        "title": "Follow-up: Preserve inherited migration detection when a parent branch is rebased",
+        "work": 2
+      }
+    ],
+    "id": "d107cf73-da1d-4d93-a360-66328040b2fd",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T06:29:19.430700+00:00",
@@ -18,6 +59,10 @@
       "at": "2026-12-14T06:30:15.301666+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T07:32:52.832688+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
