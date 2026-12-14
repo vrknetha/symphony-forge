@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T23:06:45.589844+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T23:07:32.403685+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "daea912e0feea2d85cacef0bed7b3934dce406b5",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Generated review-merge-group workflow job omits git remote set-head origin --auto, breaking merge-queue review checks on repos whose default branch is not main"
+  "why": "Generated review-merge-group workflow job omits git remote set-head origin --auto, breaking merge-queue review checks on repos whose default branch is not main",
+  "worker": "antigravity"
 }
