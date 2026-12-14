@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T06:29:19.430700+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T06:30:15.301666+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "24c83ad9f5126fdcb7d0275b644b7e066bfeec1b",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Migration number warning counts a stacked part's inherited migration from its parent branch as its own (GitHub #358)"
+  "why": "Migration number warning counts a stacked part's inherited migration from its parent branch as its own (GitHub #358)",
+  "worker": "antigravity"
 }
