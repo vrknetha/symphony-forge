@@ -12,7 +12,7 @@
   "done_when": "Forge records a valid Antigravity plan approval with optional Duration metadata from the verified session transcript under the configured app data directory or the default when unset, and rejects transcripts outside the expected path.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -89,7 +89,11 @@
     "keys": {},
     "round": 1
   },
+  "touch_ids": [
+    "aeb9b7bba0c874e631dd4432"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Forge looks only in the default transcript directory and counts the optional duration line as an answer, so it rejects valid Antigravity chat approvals in T3 Code.",
   "worker": "antigravity"
 }
