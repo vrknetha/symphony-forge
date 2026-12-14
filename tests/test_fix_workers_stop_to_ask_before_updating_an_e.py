@@ -24,7 +24,7 @@ def test_1_worker_brief_allows_existing_broken_tests_and_requires_handoff(repo):
     built = repo.forge("work", "allow-broken-existing-tests")
     assert built.returncode == 0, built.stderr
     brief = calls(log)[-1]["brief"]
-    fix = " ".join(brief.split("## The fix", 1)[1].split("## Tests first", 1)[0].split())
+    fix = " ".join(brief.split("## The fix", 1)[1].split("## Test instructions", 1)[0].split())
     assert ("You may also update an existing test your intended change breaks, even outside "
             "Scope; name each such test and why it changed in your handoff, and never weaken a "
             "test to hide a defect.") in fix

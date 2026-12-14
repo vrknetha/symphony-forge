@@ -1,0 +1,82 @@
+{
+  "branch": "task/FORGE-PRTESTS-1-SELECT",
+  "chat": {
+    "approval": "f1b2c939a7fad1154725ccbf38a8b6e5b3099c0ef9fea4335a2cf1eb59e12ee3",
+    "claude": null,
+    "conversation": "01a26e79-4040-78b3-bef9-de39108eefc6",
+    "head": null,
+    "start": "193acc81948575278546ad96a714c4b7f18ca700"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/function_selection.py",
+      "file": "src/forge/function_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 24,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Timeout retry of a function-selected test drops the timed-out test and can falsely pass",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8b494ee9017e920d85f8a557f6821f605551165812c5bcf0d1db87f2745e64d6",
+    "changed": "8c57748cbeb4dc8bbc40433090e602e8cdbc955571c76d833fe20b7b84732ad4",
+    "commit": "85c652191751130018995eeb2574f3bba39da754",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f1318897-1d22-43d9-b69f-60647f03a892",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T01:04:49.162078+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T08:16:07.004494+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T08:48:28.809113+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T08:48:33.770990+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T09:02:41.890602+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T09:47:20.072449+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T09:58:18.686989+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7eead389-c131-4baa-969f-b496fb86da72",
+    "head": "5efd64baa9bec2f472358a4e3efc2eb7db617b63",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

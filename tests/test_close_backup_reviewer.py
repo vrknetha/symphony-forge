@@ -1,4 +1,4 @@
-"""Close uses the repository's backup only after two unreadable primary replies."""
+"""Close uses the repository's backup after one reply without a verdict."""
 import json
 import sys
 
@@ -40,13 +40,13 @@ def test_4_close_resumes_with_the_selected_backup_after_its_outage(env, fake_clo
     _settings(env, _config(env) + 'reviews = "codex"\nreview_backup = "claude"\n')
     item, _ = env.start_fix()
     unavailable = {"exit": 3, "report": None, "say": "connection reset by peer"}
-    env.reviews(UNREADABLE, UNREADABLE, *([unavailable] * 4))
+    env.reviews(UNREADABLE, *([unavailable] * 4))
 
     pending = env.close(item)
 
     assert pending.returncode == 1, pending.stdout + pending.stderr
     assert "Evidence is pending:" in pending.stderr and f"Next: forge close {item}" in pending.stderr
-    assert _engines(env) == ["codex", "codex", "claude", "claude", "claude", "claude"]
+    assert _engines(env) == ["codex", "claude", "claude", "claude", "claude"]
     head = {call["head"] for call in env.review_calls()}
     assert len(head) == 1
     env.reviews(CLEAN)
@@ -55,7 +55,7 @@ def test_4_close_resumes_with_the_selected_backup_after_its_outage(env, fake_clo
 
     assert resumed.returncode == 0, resumed.stdout + resumed.stderr
     assert "Ready:" in resumed.stdout
-    assert _engines(env)[6:] == ["claude"]
+    assert _engines(env)[5:] == ["claude"]
     assert {call["head"] for call in env.review_calls()} == head
 
 
@@ -73,30 +73,28 @@ def test_1_close_uses_the_named_backup_once(env, monkeypatch, fake_clock, case):
     _settings(env, settings)
     item, where = env.start_task() if case == "repository" else env.start_fix()
     env.reviews(*{
-        "capacity": (UNREADABLE, UNREADABLE, CAPACITY, CLEAN),
-        "finding": (UNREADABLE, blocked(finding("P0", "The greeting crashes")), CLEAN),
-        "backup-finding": (UNREADABLE, UNREADABLE, blocked(finding("P0", "The greeting crashes"))),
-        "mixed": (FAILED, UNREADABLE, CLEAN),
-    }.get(case, (UNREADABLE, UNREADABLE, CLEAN)))
+        "capacity": (UNREADABLE, CAPACITY, CLEAN),
+        "finding": (blocked(finding("P0", "The greeting crashes")), CLEAN),
+        "backup-finding": (UNREADABLE, blocked(finding("P0", "The greeting crashes"))),
+        "mixed": (FAILED, CLEAN),
+    }.get(case, (UNREADABLE, CLEAN)))
 
     result = env.close(item, *(("--reviewer", primary) if case == "item" else ()))
-    backups = [] if case in ("finding", "mixed") else [backup] * (2 if case == "capacity" else 1)
-    assert _engines(env) == [primary, primary] + backups, result.stderr
+    backups = [] if case == "finding" else [backup] * (2 if case == "capacity" else 1)
+    assert _engines(env) == [primary] + backups, result.stderr
     assert len({call["head"] for call in env.review_calls()}) == 1
-    if case in ("repository", "item", "capacity"):
+    if case in ("repository", "item", "capacity", "mixed"):
         assert result.returncode == 0, result.stderr
         assert f"Ready: {item}" in result.stdout
     else:
         assert result.returncode == 1, result.stdout
-        assert {"finding": "The greeting crashes",
-                "backup-finding": "The greeting crashes",
-                "mixed": "did not finish a review twice"}[case] in result.stdout + result.stderr
+        assert "The greeting crashes" in result.stdout + result.stderr
     if case == "item":
         env.commit(where, "app.py", "print('hello again')\n")
-        env.reviews(UNREADABLE, UNREADABLE, CLEAN)
+        env.reviews(UNREADABLE, CLEAN)
         result = env.close(item)
         assert result.returncode == 0, result.stderr
-        assert _engines(env) == [primary, primary, backup] * 2
+        assert _engines(env) == [primary, backup] * 2
 
 
 @pytest.mark.parametrize(("case", "reason", "action"), [
@@ -128,7 +126,7 @@ def test_2_close_explains_why_the_backup_cannot_review(env, monkeypatch, case, r
     result = env.close(item)
 
     assert result.returncode == 1, result.stdout
-    assert _engines(env) == [primary, primary]
+    assert _engines(env) == [primary]
     assert f"Backup reviewer {dict(codex='Codex', claude='Claude Code', antigravity='Antigravity')[backup]}" in result.stderr
     assert reason in result.stderr and action in result.stderr and f"forge close {item}" in result.stderr
 
@@ -147,7 +145,7 @@ def test_3_close_uses_the_repository_backup_setting(env, case):
     if case == "branch":
         env.commit(where, "forge.toml", settings + 'review_backup = "codex"\n',
                    "Set the branch backup\n\nProof list:\n- Done when: check: Set review_backup in forge.toml")
-    env.reviews(UNREADABLE, UNREADABLE, CLEAN)
+    env.reviews(UNREADABLE, *((UNREADABLE,) if case in ("implicit", "explicit") else ()), CLEAN)
 
     result = env.close(item)
 
@@ -157,16 +155,16 @@ def test_3_close_uses_the_repository_backup_setting(env, case):
         assert not _engines(env)
     elif case in ("explicit", "branch"):
         assert result.returncode == 1, result.stdout
-        assert _engines(env) == ["codex", "codex"], result.stderr
+        assert _engines(env) == (["codex"] if case == "branch" else ["codex", "codex"]), result.stderr
         if case == "branch":
             assert "already the primary reviewer" in result.stderr
     else:
         assert result.returncode == 0, result.stderr
-        assert _engines(env) == ["codex", "codex", "claude"]
+        assert _engines(env) == (["codex", "claude"] if case == "landed" else ["codex", "codex", "claude"])
     if case == "landed":
         _settings(env, settings)
         env.commit(where, "app.py", "print('hello after main changed')\n")
         env.reviews(UNREADABLE, UNREADABLE, CLEAN)
         result = env.close(item)
         assert result.returncode == 1 and "did not finish a review twice" in result.stderr
-        assert _engines(env)[3:] == ["codex", "codex"]
+        assert _engines(env)[2:] == ["codex", "codex"]

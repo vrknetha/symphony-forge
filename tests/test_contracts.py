@@ -20,7 +20,8 @@ import pytest
 import conftest
 from aws_fakes import aws_calls, aws_client, clear_aws_calls, cross_budget, install_fake_aws
 from test_approval import _digest
-from test_close import PIN, body, env, finding, report, run  # noqa: F401 (env is a fixture)
+from test_close import PIN, body, env, finding, pr_section, report, run  # noqa: F401  # env is a pytest fixture
+from test_host_access import without_host_access
 from test_setup import _executable, _hook_commands, _version
 from test_story import DOC, READER, claude_plan, codex_question, ready, setup, worktree
 from test_codex_worker import _codex_repo, sdk_data  # noqa: F401 (sdk_data is a fixture)
@@ -352,13 +353,14 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
         [create] = env.gh_calls("pr", "create")
         assert "- Finding 1 (P2): Simpler: drop the cache (app.py:1): Gain 2, Work 1, Harm 1" in body(create)
         # Its version is pinned: forge doctor reports a helper at any other version.
-        assert "Autoreview" not in repo.forge("doctor").stdout
+        checked = repo.forge("doctor")
+        assert "Autoreview" not in without_host_access(checked.stdout + checked.stderr)
         helper = Path(os.environ["AUTOREVIEW"])
         (helper.parents[1] / ".upstream-sha").write_text("0" * 40, "utf-8")
         assert (f"- The Autoreview helper at {helper} is not the pinned version {PIN} (found: "
                 f"{'0' * 40}).\n  Fix: install skills/autoreview from "
-                f"https://github.com/openclaw/agent-skills at {PIN} into ") in repo.forge(
-                    "doctor").stdout
+                f"https://github.com/openclaw/agent-skills at {PIN} into ") in without_host_access(
+                    repo.forge("doctor").stdout)
     elif tool == "gh":
         # Pull requests, check runs and statuses as gh gives them, with fields Forge doesn't use.
         env.gh.respond("pr", "list", stdout=json.dumps(
@@ -512,10 +514,15 @@ def test_8_plain_english(env, monkeypatch):
     for item, _ in (env.start_task(), env.start_fix()):
         assert env.close(item).returncode == 0
     creates = env.gh_calls("pr", "create")
-    shown = [text for call in creates for text in (call[call.index("--title") + 1],
-                                                   body(call).splitlines()[0])]
-    assert shown == ["Shoppers can save a basket: Save a basket", "Why: Shoppers lose their basket when they leave.",
-                     "Readme greets new readers", "Why: Readme greets new readers"]
+    # Summary now opens the pull request. Why still explains the problem below Verification.
+    shown = []
+    for call in creates:
+        published = body(call)
+        shown.extend([call[call.index("--title") + 1], pr_section(published, "Summary").strip(),
+                      next(line for line in published.splitlines() if line.startswith("Why: "))])
+    assert shown == ["Shoppers can save a basket: Save a basket", "Shoppers can save their basket with one click.",
+                     "Why: Shoppers lose their basket when they leave.",
+                     "Readme greets new readers", "The readme opens with a greeting.", "Why: Readme greets new readers"]
     assert not [(text, _not_plain(text)) for text in shown if _not_plain(text)]
 
     # A story waiting for approval: the question is exactly "Approve this plan?".
@@ -616,7 +623,13 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
 
     repo.forge = checked
     walk(env, claude_payload, monkeypatch)  # a story from story new to story done
-    ready(repo, "ASSIGN")
+    plan = ready(repo, "ASSIGN")
+    approved = repo.forge("hook", "approval", input=json.dumps(claude_plan(claude_payload, DOC, cwd=plan)))
+    assert approved.returncode == 0, approved.stdout + approved.stderr
+    started = repo.forge("task", "start", "ASSIGN/SAVE")
+    assert started.returncode == 0, started.stdout + started.stderr
+    withdrawn = repo.forge("task", "withdraw", "ASSIGN/SAVE")
+    assert withdrawn.returncode == 0, withdrawn.stdout + withdrawn.stderr
     # Include the feature command in this command-wide default-checkout invariant;
     # its own tests cover the non-starter refusal text and successful starter copy.
     for args in (("story", "approve", "ASSIGN"), ("assign", "ASSIGN", "alice"), ("init",), ("sync",),

@@ -8,9 +8,10 @@ Follow the agents skill (.codex/skills/agents/SKILL.md) for any agent, chat, voi
 
 A cold read passes when no note is at the bar (blocking): the plan is wrong, contradicts itself,
 or a builder could not act on it. Readers prefix numbered findings with `Blocking:` or
-`Advisory:`. Advisory notes never hold. Gain 3 with Harm 3 and rare cases below Harm 4 are
-follow-ups. From round two only Harm 4 or 5, `Not fixed <n>:` and `Disputed keep <n>:` hold.
-Unmarked notes without scores hold in round one.
+`Advisory:`. Advisory notes never hold. Harm 4 or 5 holds in every round, rare or normal use.
+In round one, normal use also holds at Gain 5 or Gain 4 with Work 1 or 2, or without scores.
+Gain 3 with Harm 3 and rare cases (including `Adds work: F 1 x`) below Harm 4 are follow-ups.
+From round two, only `Not fixed <n>:` and `Disputed keep <n>:` can also hold below Harm 4.
 Use `Disposition: cut` only to remove or narrow plan text. If a repair would add a table,
 column, flow, sign-in or question, defer it or ask the owner.
 
@@ -77,9 +78,20 @@ exit Plan Mode with that text as the plan. In Codex, ask the owner to type the
 `approve <KEY> <code>` line from `forge next`. Only the owner's own reply counts. If Codex is
 already in Plan Mode, you can ask the question from `forge next` instead.
 
-In Antigravity, give the owner the `forge story approve <KEY>` command from `forge next`.
-The owner runs it in their own terminal to read and confirm the current plan. Owners using Claude
-Code or Codex can also approve from their own terminal.
+In Antigravity, offer either option from `forge next`:
+
+- For a tap, show only the unchanged plan, from its title, in the same turn immediately before
+  one `ask_question` call. Ask one single-choice question, "Approve this plan?".
+  Use the options "Approve plan", "Request changes", "Stop" in that order.
+  Keep the story key and code out of the question.
+- For a typed reply, show the unchanged plan and give the exact `approve <KEY> <code>` line.
+  The owner must send that line alone.
+
+After either approval, look for "Recorded the approval" and tell the owner what Forge recorded.
+Run `forge next` to check that the plan no longer waits. After a change, show the current plan
+and its new code. If Forge cannot verify the answer, give the owner the
+`forge story approve <KEY>` command from `forge next`. In any host, the owner can run it in
+their own terminal to read and confirm the current plan.
 
 After the owner types the Codex approval line, run `forge next`. If the code no longer matches,
 show the current text and give the owner its new line. If the story still waits and Forge gives
@@ -92,8 +104,8 @@ The approval binds "What changes for you" and
 changing a result or "What changes for you" does. Once a round of cold read has passed, an edit only
 below `## For the builders` needs no new round either, and `forge read` refuses to run one; an
 edit above it does. From round two, for stories, specs and decisions alike, the reader checks
-whether each earlier finding is closed and raises anything new only for a P0 that happens in
-normal use. A round-one fix that breaks the main path counts as a P0.
+whether each earlier finding is closed. New notes hold only at Harm 4 or 5, even in rare cases.
+A round-one fix that breaks the main path counts as a P0.
 Blank question replies count as unanswered. The approval hook's pin notice appears only after
 recording succeeds; if the repo pins a newer release, install that pinned release.
 
@@ -206,8 +218,10 @@ forge task feature jobs --one job --field 'name:text' --field 'description?:long
 - Aim for parallel work: split tasks so each owns its files. A line several tasks would edit (a
   command-table row, a guide list or a registry) goes to one task, or to a small last wiring
   task. Use After only when a task needs another task's code.
-- After names this story's tasks by ID; name another story's task as KEY/TASK (for example
-  TURN-1/T4). `forge next` and `forge task start` hold the task until that task's pull request merges.
+- In After, use a local task ID, KEY/TASK for one task in another story (for example TURN-1/T4),
+  or a bare story key (for example TURN-1) to wait for all tasks in that story. A local task ID
+  takes precedence if it matches a story key. You can name a story on the roadmap before its
+  plan is ready. `forge next` and `forge task start` hold the task until the named work merges.
 - End the Tasks section with its one `New moving parts:` line (see Build simple).
 - Risks names every one-way step: deleting data, a destructive migration, a new vendor.
 - Use the stack already in the repo. Ask the human only when options differ in cost, lock-in or
@@ -260,7 +274,10 @@ The comparison includes the old and new paths of a renamed file. It skips branch
 the default branch contains, and fixes whose records are already on the default branch.
 `forge next` prints all overlap advice on separate lines after its next state. Its next command and step stay the same.
 `forge next` lists a part only when `forge task start` would accept it, and names the reason when it would not.
-No command retires a started part: to replace one, close its pull request and delete its branch locally and on origin, then start the replacement.
+Add any missing After entries to the plan before you run `forge task withdraw <KEY>/<TASK>`.
+Forge saves the part's commits and local changes on this computer, closes open pull requests,
+and removes the part's branch and worktree. The command prints how to recover the saved work.
+The part can start again after all its After entries merge.
 ## Cold read findings
 
 Close and the pull request show each finding's reviewer-assigned severity and say if it blocks the merge.

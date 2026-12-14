@@ -122,17 +122,39 @@ describe('database', () => {
       Notification: 'notifications',
     });
     const foreignKeys = psql(`
-      SELECT count(*) FROM pg_constraint c
+      BEGIN;
+      CREATE TEMP VIEW module_links AS
+      SELECT c.conname FROM pg_constraint c
       JOIN pg_class source ON source.oid = c.conrelid
       JOIN pg_namespace source_schema ON source_schema.oid = source.relnamespace
       JOIN pg_class target ON target.oid = c.confrelid
       JOIN pg_namespace target_schema ON target_schema.oid = target.relnamespace
-      WHERE c.contype = 'f' AND source_schema.nspname IN ('history', 'projects', 'notifications')
-        AND target_schema.nspname IN ('history', 'projects', 'notifications')
+      WHERE c.contype = 'f'
         AND source_schema.nspname <> target_schema.nspname
+        AND source_schema.nspname NOT IN ('core', 'information_schema') AND source_schema.nspname !~ '^pg_'
+        AND target_schema.nspname NOT IN ('core', 'information_schema') AND target_schema.nspname !~ '^pg_';
+
+      CREATE SCHEMA fk_orders;
+      CREATE SCHEMA fk_items;
+      CREATE TABLE fk_items.item (id uuid PRIMARY KEY);
+      CREATE TABLE fk_orders.orders (
+        id uuid PRIMARY KEY,
+        parent_id uuid REFERENCES fk_orders.orders(id),
+        account_id uuid REFERENCES core."Account"(id)
+      );
+      DO $$
+      BEGIN
+        IF (SELECT count(*) FROM module_links) <> 0 THEN
+          RAISE EXCEPTION 'Unexpected foreign key between modules: %', (SELECT conname FROM module_links LIMIT 1);
+        END IF;
+        ALTER TABLE fk_orders.orders ADD COLUMN item_id uuid REFERENCES fk_items.item(id);
+        IF (SELECT count(*) FROM module_links) <> 1 THEN
+          RAISE EXCEPTION 'Expected one foreign key between the new schemas';
+        END IF;
+      END $$;
+      ROLLBACK;
     `);
     expect(foreignKeys.status, foreignKeys.output).toBe(0);
-    expect(foreignKeys.output).toMatch(/\n\s*0\s*\n/);
 
     const shadow = psql('CREATE DATABASE module_schemas_shadow');
     expect(shadow.status, shadow.output).toBe(0);

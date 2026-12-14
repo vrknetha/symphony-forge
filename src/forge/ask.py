@@ -26,7 +26,7 @@ def _choose(cfg: dict[str, Any], requested: str | None,
         family = roles.model_family(ask_cfg["model"])
     else:
         family = "claude" if repo.coordinator() == "codex" else "codex"
-    chosen = repo.models(cfg, "ask", family)
+    chosen = repo.models(cfg, "ask", family) or repo.models(cfg, "lite", family)
     return family, requested or chosen.get("model"), effort or chosen.get("effort")
 
 
@@ -83,7 +83,8 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
         resume = saved.get("conversation") if saved.get("family") == family else None
         if family == "codex":
             ran = driver.read_only(top, item, question, kind="Ask", name="Ask",
-                                   model=model, effort=level, echo=False, thread=resume)
+                                   model=model, effort=level, echo=False, thread=resume,
+                                   ephemeral=not keep_context)
             if ran["status"] != "completed":
                 ended = [line for line in repo.work_log(top, item).read_text("utf-8", errors="replace").splitlines()
                          if line.startswith("Codex ended the turn")]
@@ -95,7 +96,7 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
             with contextlib.redirect_stdout(io.StringIO()):
                 done = driver.read_only(top, item, question, models=flags, fresh_prompt=question,
                                         resume=resume, why="", round_number=1, on_thread=lambda _: None,
-                                        on_answer=answered)
+                                        on_answer=answered, kind="ask")
             if done.returncode:
                 raise repo.Refused(doctor._last(done), again)
             text = (done.stdout or "").strip()

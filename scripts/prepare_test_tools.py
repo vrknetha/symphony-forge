@@ -20,7 +20,7 @@ READY = "ready.json"
 
 
 def sdk_pin(module):
-    source = (ROOT / "src/forge" / f"{module}.py").read_text("utf-8")
+    source = (ROOT / "src/forge/adapters" / f"{module}.py").read_text("utf-8")
     return re.search(r'^SDK_PIN = "([^"]+)"$', source, re.M)[1]
 
 
