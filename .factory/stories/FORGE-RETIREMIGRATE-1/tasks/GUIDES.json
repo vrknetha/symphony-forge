@@ -1,0 +1,45 @@
+{
+  "accounting_since": "2026-12-14T20:59:24.527317+00:00",
+  "branch": "task/FORGE-RETIREMIGRATE-1-GUIDES",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T02:53:17.104908+00:00",
+      "dependency": "FORGE-NOTES-1/CMD",
+      "ended_at": "2026-12-14T03:19:44+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c3cf895a-6e4f-4e6e-9239-2791a04e181d"
+    },
+    {
+      "at": "2026-12-14T03:24:50.433636+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T12:53:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c623c551-1431-4304-85e3-a4934a338285"
+    },
+    {
+      "at": "2026-12-14T12:58:08.671431+00:00",
+      "dependency": "FORGE-AGENTEFF-1/READ",
+      "ended_at": "2026-12-14T14:41:03Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "79a67719-2275-48e7-b45f-b3088162bd7a"
+    },
+    {
+      "at": "2026-12-14T14:46:10.969425+00:00",
+      "dependency": "FORGE-AGENTEFF-1/SETUP",
+      "ended_at": "2026-12-14T20:58:11Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "e96789a6-3438-4554-8a0f-04cc6cc8e29b"
+    },
+    {
+      "at": "2026-12-14T20:59:24.513731+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
