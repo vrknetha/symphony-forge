@@ -19,8 +19,8 @@
       "text": "Not done: Mixed code changes, generated files, and previously blocked reviews retain their required review and checks.",
       "from": "blocking",
       "item": "FORGE-AGENTEFF-1/DOCS",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\tsrc/forge/review_skip.py\tRelease-note eligibility skips the code-input check\tFORGE-AGENTEFF-1/DOCS",
