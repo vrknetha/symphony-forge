@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-14T05:47:26.106284+00:00",
   "branch": "task/FORGE-ITEMTIME-1-RANGE-UI",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T02:52:21.804191+00:00",
@@ -15,7 +16,19 @@
     {
       "at": "2026-12-14T05:47:26.093870+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T05:47:49.561430+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "ed1e808a71a39379a6ce73aa0ed22e91e07da1b0",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
