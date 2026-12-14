@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-14T03:20:21.535401+00:00",
   "branch": "task/FORGE-AGENTEFF-1-DOCS",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "pr_check() in src/forge/prcheck.py",
@@ -121,7 +121,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:51:52.364467+00:00",
@@ -157,12 +157,23 @@
       "at": "2026-12-14T04:17:50.960277+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-14T04:26:56.615456+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-14T04:17:50.960277+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/prcheck.py",
-    "wait_id": "6fd8edf2-f5ce-4b90-95e7-35979a17e707"
+    "reason": "Owner chose one more round to close the security gap where stripping both mechanical markers could spoof a model review",
+    "wait_id": "6fd8edf2-f5ce-4b90-95e7-35979a17e707",
+    "worker_round": 2
   },
   "stuck": {
     "close": "8ef020d3-8f51-48a0-864c-feb72439d8d3",
@@ -172,6 +183,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "c8d02a76aeb1b7fc6c66658b"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
