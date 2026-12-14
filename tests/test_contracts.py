@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 import conftest
+from aws_endpoints import NODE, run_scenario
 from aws_fakes import aws_calls, aws_client, clear_aws_calls, cross_budget, install_fake_aws
 from test_approval import _digest
 from test_close import PIN, body, env, finding, pr_section, report, run  # noqa: F401  # env is a pytest fixture
@@ -344,6 +345,41 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
         assert ["lambda", "invoke"] in [call[:2] for call in aws_calls(repo.bin)]
         assert "Verified the GitHub App can reach only acme/demo." in done.stdout
         assert ["lambda", "update-function-code"] not in [call[:2] for call in aws_calls(repo.bin)]
+        if NODE:
+            # GitHub's token, repository, job and JIT replies carry extra fields; unsigned, wrong-repo,
+            # public-repo, wrong-label and repeated events start no extra machine.
+            def job_payload(job_id, *, repo_id=42, private=True, label="forge-aws"):
+                return {"action": "queued", "installation": {"id": 70},
+                        "repository": {"id": repo_id, "private": private,
+                                       "full_name": "acme/demo" if repo_id == 42 else "other/repo"},
+                        "workflow_job": {"id": job_id, "labels": [label], "head_branch": "main"}}
+
+            valid = job_payload(91)
+            launched = run_scenario(
+                env.tmp / "aws-jit-contract",
+                repo.bin / "forge-runners-42-webhook.zip",
+                repo.bin / "forge-runners-42-timer.zip",
+                [
+                    {"op": "webhook", "payload": job_payload(88), "signature": False},
+                    {"op": "webhook", "payload": job_payload(89, repo_id=43)},
+                    {"op": "webhook", "payload": job_payload(90, private=False)},
+                    {"op": "webhook", "payload": job_payload(92, label="ubuntu-latest")},
+                    {"op": "tick"},
+                    {"op": "webhook", "payload": valid},
+                    {"op": "webhook", "payload": valid},
+                    {"op": "tick"},
+                ],
+                extra=EXTRA,
+            )
+            assert launched["webhookReplies"] == [
+                {"statusCode": 401}, {"statusCode": 204}, {"statusCode": 204},
+                {"statusCode": 204}, {"statusCode": 204}, {"statusCode": 204},
+            ]
+            assert launched["tickReplies"] == [{"started": 0}, {"started": 1}]
+            assert [launch["ClientToken"] for launch in launched["launches"]] == ["91-1"]
+            assert any(c["pathname"].endswith("/actions/runners/generate-jitconfig") and
+                       c["auth"] == "Bearer repo-42-token" for c in launched["githubCalls"])
+            assert launched["secrets"]["forge-jit/42/91-1"]["SecretString"] == "jit-secret-forge-91-1"
     elif tool == "autoreview":
         # Forge reads only the findings and review_status of Autoreview's report.
         env.reviews({"exit": 1, "report": {**report({**finding("P2", "Simpler: drop the cache"),
