@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 3,
       "line": 237,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 4,
       "harm": 3,
       "line": 303,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 697,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 131,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,8 +61,8 @@
       "gain": 4,
       "harm": 3,
       "line": 945,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "The board discards stops on approved work that could not start",
@@ -87,7 +87,7 @@
       "gain": 3,
       "harm": 3,
       "line": 1295,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -97,98 +97,33 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1f5a705d4788c0524ce184ba910ce2d0893d648aa51bd993149b2a946ca85693",
-    "changed": "92df260b6760ea2a6585a5b92595bdad2008b98a343c6b3e60f587e954b360b0",
-    "commit": "8534761a92499a96be79e48e32bb220839bb4f6e",
+    "branch_diff": "46d71c2c052561a5913e77d4577599fb694761e963b1b1e782fdb690f07188c0",
+    "changed": "bda305a75029b7124d72c3ee554cc74804c395b2e98a7f6b6cf8ab0624c02a8e",
+    "commit": "09050f122774242c37382b5b49c5922ad40dd5aa",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7
+      "1": 5
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a teammate has a started branch on origin without a local checkout or an open pull request.\nItem 3 requires every unfinished item to have a running action, a scheduled action with a wake condition, or a visible stop with its next step. work_queue.py:231 removes this part from pending work, and line 276 excludes it from runner dispatch. Lines 236\u2013243 calculate a checkout command, but no consumer reads WorkItem.next_step. Wait mode merely stays open, while the board and next-step changes only augment their existing inventories. Surface the checkout requirement as a visible stop through the shared inventory so the item has an actionable outcome.",
-        "file": "src/forge/work_queue.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 237,
-        "priority": "P1",
-        "title": "Not done: Every open Forge pull request, started branch or worktree, active plan, and unmerged approved part has an action or stop",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a teammate publishes a stop on an active plan or a branch that this clone already has checked out.\nwork_queue.py:303 skips every story and every checked-out item before inspecting the published stop at line 305. An approved story with an open pull request is also omitted from the story entries by the mutually exclusive branches at lines 183\u2013192. Without a matching local runner record, the waiter cannot announce these shared stops. It can remain asleep despite having the current question and next step in its cached pull request. Process published stops before filtering items that need branch-state inspection, and retain open plan pull requests in the inventory.",
-        "file": "src/forge/work_queue.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 303,
-        "priority": "P1",
-        "title": "Wait mode skips published stops on active plans and checked-out branches",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a reviewer closes a ready pull request without merging or dropping the branch.\nrunner.py:694\u2013698 clears polling and retries and adds the item to quiet. The parked-item path at lines 941\u2013942 also silently quiets a closed pull request. The branch remains unfinished in work_queue.py, but neither path schedules its recovery or records a stop explaining what to do with the remaining work. The changed tests explicitly allow the runner to exit after closure without checking that outcome. Reevaluate the remaining branch or expose a concrete next step when ending the poll.",
-        "file": "src/forge/runner.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 697,
-        "priority": "P1",
-        "title": "Closing a human-merge pull request leaves its unfinished branch without a next action",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a developer removes a worktree, retains its local branch, and later fetches a teammate's updated branch containing an owner decision.\n_resolve_branch_item tries the local ref first and returns immediately when its Forge branch field matches. That field also matches on an older commit. The remote-tracking state is consequently ignored, and wait_state passes the stale state to person_waits. The removed published-parts scan read the remote state for this case. Select the current published state for teammate-stop reporting while preserving the separate local state and divergence checks needed for dispatch.",
-        "file": "src/forge/work_queue.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 131,
-        "priority": "P1",
-        "title": "A stale local branch hides a teammate's newer branch stop during offline wait",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - the runner records a refusal while starting an approved part.\nboard_facts.py:945 excludes rows marked 'approved, not started' even when visible_stops has returned an actionable stop for that item. It also excludes building rows before considering the stop. For an existing needs-you entry, lines 947\u2013954 retain the old reason and detail while attaching the new stop's next step, which can pair unrelated instructions with the displayed reason. Preserve the current stop and its matching reason and next step for unfinished rows.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an unfinished item already has a needs-you entry when a current runner or published stop supplies a different reason and next step.\nThe repair admits approved and building rows, but board_facts.py:964\u2013970 updates an existing entry only for manual stops or reasons containing 'closed without merging'. Other non-question stops, including a published conflict, are silently discarded. For questions, lines 975\u2013979 can still attach the new next step while retaining an unrelated reason and detail. Preserve the current stop's matching reason and next step when combining it with an existing entry. The added approved-part test exercises only a manual stop without an existing entry.",
         "file": "src/forge/board_facts.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 945,
+        "line": 964,
         "priority": "P1",
         "title": "The board discards stops on approved work that could not start",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - a teammate needs to see the same current stop in the next-step report, wait mode and board after a successful refresh followed by an outage.\nThe changed wait tests write the internal open_snapshot field directly at tests/test_runner_wait_for_stop.py:236 and tests/test_wait_for_teammate_stop.py:59. The latter supplies a legacy time-record question with a fetched branch. These cases still pass if the production snapshot writer fails or if published stops are skipped for plans and existing checkouts. The two runner proofs exercise dispatch and polling, but do not compare the reported actions. Exercise the real snapshot-producing command with GitHub faked at its boundary, then verify the same item, reason and next step through the offline commands and board.",
-        "file": "tests/test_wait_for_teammate_stop.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 59,
-        "priority": "P1",
-        "title": "Test: Item 3's shared inventory and next actions are not verified across the CLI and board",
-        "work": 3
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Forge restarts with unfinished work that is already older than the former age cutoff.\nThe new pickup case starts a fresh fix and immediately removes its worktree. The cached-PR case at tests/test_runner_wait_for_stop.py:229\u2013241 supplies no age, and the late-merge tests advance time only after polling has begun. These proofs would still pass if startup skipped old branches or offline wait exited for eight-day-old work. Replace the old age-based cases with command-level assertions that already-aged unfinished work is discovered and keeps offline wait open, as required by this part's test list.",
-        "file": "tests/test_runner_moves_approved_work_to_merge.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 1295,
-        "priority": "P1",
-        "title": "Gate: The required old-work CLI and eight-day offline wait cases are missing",
-        "work": 2
       }
     ],
-    "id": "a38a9441-5ff2-4266-a78c-260626b71b23",
+    "id": "5cc3bfea-e7ec-486e-9838-d7cc3b4cca44",
     "last_finding_number": 7,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:43:46.603408+00:00",
@@ -215,6 +150,10 @@
       "at": "2026-12-14T12:26:07.633104+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T13:59:52.629566+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

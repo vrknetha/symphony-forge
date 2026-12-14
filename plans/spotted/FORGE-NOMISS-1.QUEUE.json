@@ -65,6 +65,17 @@
       "item": "FORGE-NOMISS-1/QUEUE",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_facts.py\tThe board discards stops on approved work that could not start",
+      "kind": "edge",
+      "path": "src/forge/board_facts.py",
+      "line": 964,
+      "text": "The board discards stops on approved work that could not start",
+      "from": "review",
+      "item": "FORGE-NOMISS-1/QUEUE",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
