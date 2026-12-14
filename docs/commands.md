@@ -3,7 +3,7 @@
 | Command | What it does |
 |---|---|
 | `forge start "<idea>"` | Choose a fix, a plan, discovery or the idea list |
-| `forge init` | Sets up a new repo or adopts an existing one. Use `--tools antigravity` to select Antigravity. |
+| `forge init` | Sets up a new repo. In an existing repo, run it without flags in a terminal to review defaults before adoption. Use `--tools antigravity` to select Antigravity. |
 | `forge sync` | Writes the generated files for both hosts, the CI workflow and the git hooks |
 | `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` | Continues the last conversation in the same checkout and model family. Use `--new` or switch families to start fresh. Every turn is read-only, waits for an agent place and prints the answer. `--model` overrides `[models.ask]`. Without a model, Forge asks a family other than the session’s. `--effort` sets the thinking level for that question only. Gemini asks default to high. |
 | `forge doctor` | Checks tools, versions, hooks, generated-file drift and CI; one row per problem, each with a fix; `--fix` repairs what it safely can |
