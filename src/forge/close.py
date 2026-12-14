@@ -114,19 +114,14 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                 (choice in ("accept", "more") if stuck else choice in ("switch", "same", "narrow"))):
             repo.refuse(nextstep.resolve_refusal(item, state, top, stuck), item=item)
         if not continued:
-            plan_updated = False
-            split_notes: set[str] = set()
+            plan_updated, follow_up_task = False, ""
             if choice in ("narrow", "split") and "/" in item:
                 result = state.get("review") or {}
                 head = repo.resolve_commit(top, "HEAD")
                 base = repo.resolve_commit(top, f"origin/{repo.default_branch(top)}")
                 reviewed = result.get("branch_diff") == review.fingerprint(
                     head, item, top, state, base, branch_diff=True)
-                if choice == "split":
-                    open_findings = score.open_findings(result)
-                    split_notes = read_notes.split_numbers(top, item, open_findings, head="HEAD")
-                    split_notes.update(read_notes.split_numbers(top, item, open_findings))
-                plan_updated = task.apply_review_choice(top, item, choice, reason.strip())
+                plan_updated, follow_up_task = task.apply_review_choice(top, item, choice, reason.strip())
                 # The owner's plan update does not require another code review. Keep any
                 # earlier unreviewed work or product edits merged from the story stale.
                 if reviewed and not repo.git("diff", "--name-only", head, "HEAD", "--", ".",
@@ -138,20 +133,23 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             if choice == "switch":  # the next forge work runs this item on the other tool
                 state["tool"] = getattr(args, "tool", None) or SWITCH_WORKER.get(state["stop"]["tool"], "claude")
             if choice == "split" and (findings := score.open_findings(state.get("review") or {})):
-                remaining = [finding for finding in findings if read_notes.finding_number(finding) not in split_notes
-                             and finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
-                if remaining:
-                    details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in remaining)
+                split_findings = [finding for finding in findings
+                                  if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
+                if "/" in item:
+                    if follow_up_task:
+                        state["stop"]["follow_up_task"] = follow_up_task
+                    for finding in split_findings:
+                        finding.pop("required_done_when", None)
+                        finding["follow_up"] = (f"Split into follow-up task {follow_up_task}"
+                                                if follow_up_task else "Split into the follow-up task")
+                elif split_findings:
+                    details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in split_findings)
                     follow_up = _start_follow_up(top, state, f"Review findings split from {item}: {details}",
                                                 f"A review no longer finds: {details}")
                     state["stop"]["fixes"] = [follow_up]
-                    for finding in remaining:
+                    for finding in split_findings:
                         finding.pop("required_done_when", None)
                         finding["follow_up"] = f"Split into follow-up fix {follow_up}"
-                for finding in findings:
-                    if read_notes.finding_number(finding) in split_notes:
-                        finding.pop("required_done_when", None)
-                        finding["follow_up"] = "Split into the follow-up task"
                 state["review"]["status"] = "clean"
                 score.remember(_known(top, item, state, f"origin/{repo.default_branch(top)}", state["review"]),
                                state["review"], sum(step["step"] == "review" for step in state.get("steps", [])), {})
@@ -197,6 +195,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                 print("The worker gets the updated plan next round.")
             if choice == "split" and state["stop"].get("fixes"):
                 print(f"Follow-up fix: {', '.join(state['stop']['fixes'])} owns the split findings.")
+            elif choice == "split" and state["stop"].get("follow_up_task"):
+                print(f"Follow-up task: {state['stop']['follow_up_task']} owns the split findings.")
             if "/" in item:
                 print(f"Next: forge work {item}")
             else:
