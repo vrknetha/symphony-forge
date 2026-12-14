@@ -160,6 +160,7 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
     gh.respond("api", stdout="{}")
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
                stdout='{"message":"Branch not protected","status":"404"}')
+    gh.respond("pr", "list", stdout="[]")
     initialized = repo.forge("init", "--actions", "yes")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     for family in ("claude", "codex"):
@@ -174,13 +175,15 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
         assert "respecting explicit holds and drops" in guide
         assert "how long pending work has been idle" in guide
         assert "recorded activity in the last seven days" not in guide
+    repo.write("docs/decisions/0001-client-signoff.md", "---\nstatus: accepted\n---\n")
+    repo.git("add", "docs/decisions/0001-client-signoff.md")
+    approved_constitution(repo)
     monkeypatch.setenv("FORGE_NOW", "2026-11-01T00:00:00+00:00")
     _start_fix(repo, "saved-fix")
     monkeypatch.setenv("FORGE_NOW", "2026-11-09T00:00:00+00:00")
     # Eight-day-old started work still keeps forge next --wait open.
     with _waiting(repo, tmp_path):
         pass
-    approved_constitution(repo)
     assert repo.forge("story", "new", "HOLD-1", "Hold this story").returncode == 0
     held = repo.forge("story", "drop", "HOLD-1", "--later")
     assert held.returncode == 0, held.stdout + held.stderr

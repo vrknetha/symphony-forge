@@ -993,8 +993,7 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
         closed = land.close(slug)
         assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
     if case == "outside_current_items":
-        stopped = repo.forge("stop", "b-ready")
-        assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+        repo.write(".git/forge/runner.json", json.dumps({"stopped": ["b-ready"], "told": {}}))
     if case == "agent":
         _pause_ready_push(land, tmp_path, ready, older)
     land.reviews(*([CLEAN] * 6))
