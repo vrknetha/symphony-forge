@@ -19,7 +19,6 @@ on:
       - 'tests/test_train_land_all.py'
       - 'tests/test_merge_skips_ci_without_overlap.py'
       - 'tests/test_merge_batch.py'
-      - '.github/workflows/forge.yml'
       - 'src/forge/agy_approval.py'
       - 'src/forge/approval.py'
       - 'src/forge/state/agychat.py'
