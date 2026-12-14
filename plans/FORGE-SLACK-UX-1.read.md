@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-14T12:08:20.275770+00:00
-seconds: 145.098
-read_hash: 80c8dc4e77f63e405ddefb7025aa63ad33f3da83
-round: 1
-passed: no
-doc_seen: 80c8dc4e77f63e405ddefb7025aa63ad33f3da83
+read_at: 2026-12-14T12:17:16.588724+00:00
+seconds: 57.841
+read_hash: 691b40ac3acdb74543b7e07743e58de15b9121dc
+round: 2
+passed: yes
+doc_seen: 691b40ac3acdb74543b7e07743e58de15b9121dc
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: c02592ecf19f4c7373a8c5a0804db148910fc387
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a27471-fe59-7c13-b703-b12ada27dad4
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-14T12:05:54.910522+00:00
-run_ended_at: 2026-12-14T12:08:19.847075+00:00
+run_started_at: 2026-12-14T12:16:18.618033+00:00
+run_ended_at: 2026-12-14T12:17:16.431717+00:00
 ---
 # Cold read notes
 
@@ -110,4 +110,31 @@ Only a genuine trade-off goes to the human, as a question with options.
 11. Advisory: Split: REACT-WAKE → reaction feedback and host wake support.
    Raise: Plan gap
    `plans/FORGE-SLACK-UX-1.md:59-60` combines independently demonstrable reaction and host-wake outcomes, then assigns the host round-trip proof to SKILL. Keep reactions in REACT-WAKE and move host wake support alongside its proof and instructions in SKILL. That keeps three parts and gives each outcome a test in the part that delivers it.
+   Gain 2, Work 1, Harm 2
+
+## Round 2
+
+12. Disputed keep 6: Sharing one Slack app across machines can silently lose addressed messages.
+   Raise: Functional
+   `plans/FORGE-SLACK-UX-1.md:47,55,65` adds `main = false` but removes the previous requirement for distinct apps on simultaneously active machines. `src/forge/templates/run-reference.md:9,35` still prescribes one app and listener per person. [Slack distributes events across an app's connections](https://docs.slack.dev/apis/events-api/using-socket-mode/#using-multiple-connections). A bare mention reaching only the secondary machine is discarded. Restore the separate-app setup, map both bots to the same owner and test with distinct app identities.
+   Case: normal use - a developer copies their existing Slack configuration to a second machine and sets `main = false`.
+   Gain 5, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+13. Disputed keep 5: A buffered broadcast can restore eyes after another session has already replied.
+   Raise: Functional
+   `plans/FORGE-SLACK-UX-1.md:42-46,53-54` handles immediate and buffered delivery separately. `src/forge/slack_transport.py:96-97` delivers the same broadcast to multiple sessions, and `src/forge/slack_inbox.py:397-401,426-439` delivers a buffered copy later. If the first session replies before its sibling re-arms, the callback adds eyes beside the existing check mark. Make the first successful delivery the only source of eyes for that bot and message, and test this sequence.
+   Case: normal use - one session answers a broadcast while another is finishing earlier work.
+   Gain 4, Work 3, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+14. Advisory: A failed reply can incorrectly mark a message as answered.
+   Raise: Plan gap
+   `plans/FORGE-SLACK-UX-1.md:46` now triggers the reaction swap when `send` is called with `--ack-ts`, removing the earlier requirement that the reply was posted successfully. `plans/FORGE-SLACK-1.md:38` explicitly distinguishes accepted and rejected posts. Require Slack to accept the threaded reply before changing reactions and prove that rejection leaves the existing reaction intact.
+   Case: normal use - Slack rejects a reply while the original message still has eyes.
+   Gain 4, Work 2, Harm 3
+
+15. Advisory: Split: REACT-ROUTE → receipt routing and reaction feedback.
+   Raise: Plan gap
+   `plans/FORGE-SLACK-UX-1.md:40-56,75` combines verified intent parsing and machine selection with reaction transitions, recovery and permission handling. `src/forge/slack_transport.py:73-97` already separates recipient selection and receipt construction from delivery results. Give receipt routing its own proof, followed by reaction feedback using those delivery results.
    Gain 2, Work 1, Harm 2
