@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from installed_release import uv_no_index_config
 from test_setup import _fresh_client
 from test_defaults_formats import PYTHON_CSV_API_CASES
 from test_defaults_organisations import PYTHON_ORGANISATION_API_CASES
@@ -275,7 +276,8 @@ def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
         gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
                    stdout='{"message":"Branch not protected","status":"404"}')
         env = {**os.environ, "PATH": str(scripts) + os.pathsep + os.environ["PATH"],
-               "XDG_DATA_HOME": str(tmp_path / "data"), "UV_NO_INDEX": "1", "UV_FIND_LINKS": str(dist)}
+               "XDG_DATA_HOME": str(tmp_path / "data"), "UV_CONFIG_FILE": uv_no_index_config(tmp_path),
+               "UV_FIND_LINKS": str(dist)}
         command = scripts / ("forge.exe" if os.name == "nt" else "forge")
         initialized = subprocess.run(
             [str(command), "init", "--actions", "yes", "--starter", "python"], cwd=client, env=env,

@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from conftest import FORGE_SHIM, machine_cores
-from installed_release import installed_target_release  # noqa: F401 -- pytest discovers the imported fixture here
+from installed_release import installed_target_release, uv_no_index_config  # noqa: F401 -- pytest discovers the imported fixture here
 from test_short_guide import client_guides  # noqa: F401 -- pytest discovers the imported fixture here
 from test_ask_command import _install_agy_with_autoreview
 from test_close import env  # noqa: F401 -- pytest discovers the imported fixture here
@@ -165,7 +165,7 @@ def test_3_forge_note_refuses_with_the_next_step(
 
 
 @pytest.mark.platform
-def test_4_new_and_existing_repos_get_forge_note(repo, client_guides, installed_target_release, monkeypatch):
+def test_4_new_and_existing_repos_get_forge_note(repo, client_guides, installed_target_release, tmp_path, monkeypatch):
     client, guides = client_guides
 
     def check_note():
@@ -182,7 +182,7 @@ def test_4_new_and_existing_repos_get_forge_note(repo, client_guides, installed_
         guide.write_text("Earlier guide without live notes.\n", encoding="utf-8")
     repo.git("switch", "-qc", "fix/update-guides", cwd=client)
     # Run sync from the installed wheel with its matching UI package available offline.
-    monkeypatch.setenv("UV_NO_INDEX", "1")
+    monkeypatch.setenv("UV_CONFIG_FILE", uv_no_index_config(tmp_path))
     monkeypatch.setenv("UV_FIND_LINKS", str(installed_target_release["feed"]))
     (repo.bin / "forge").write_text(
         FORGE_SHIM.format(python=sys.executable, src=str(installed_target_release["site"])), "utf-8")
