@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T06:29:28.789695+00:00",
+  "base": "fe556aa9b97d74df77883f6ce99a4f3aeb465acd",
+  "branch": "fix/splitting-a-story-task-at-the-review-rou",
+  "done_when": "Choosing split on a story task at the review round limit creates only one follow-up item owning the split findings (never both a follow-up fix and a duplicate FOLLOWUP task row), with a regression test.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T06:29:28.775851+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Splitting a story task at the review round limit creates both a follow-up fix and a duplicate FOLLOWUP task row for the same findings (GitHub #373)"
+}
