@@ -232,7 +232,7 @@ def _repo_retry_failure_is_reported_once(land, tmp_path, monkeypatch, claude_pay
 
 
 @pytest.mark.platform
-@pytest.mark.parametrize("wait", ["reload", "owner", "merge_deadline", "owner_stops_merge", "start_refused",
+@pytest.mark.parametrize("wait", ["reload", "owner", "merge_after_24h", "owner_stops_merge", "start_refused",
                                   "full_run_agent", "full_run_human", "full_run_merge", "full_run_behind",
                                   "full_run_parked", "full_run_parked_all", "repo_retry"])
 def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path, monkeypatch, claude_payload, request):
@@ -254,7 +254,7 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
         _held_work_carries_on_when_the_full_run_passes(wait.removeprefix("full_run_"), land, tmp_path,
                                                        monkeypatch, claude_payload)
         return
-    if wait == "merge_deadline":
+    if wait == "merge_after_24h":
         request.getfixturevalue("fake_clock")
         monkeypatch.setenv("FORGE_CHECKS_WAIT", "999999999")
         monkeypatch.setenv("FORGE_RUNNER_TICK", "7200")
@@ -278,7 +278,7 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
     monkeypatch.delenv("FORGE_NO_RUNNER")
     assert land.repo.forge("lanes").returncode == 0
 
-    if wait == "merge_deadline":
+    if wait == "merge_after_24h":
         poll = land.repo.bin / "poll-reads.jsonl"
         _wait_for(lambda: poll.exists(), timeout=60, detail=lambda: _runner_log(land))
         calls = land.repo.bin / "gh-calls.jsonl"
@@ -289,12 +289,24 @@ def test_2_runner_checks_for_work_and_reloads_changed_code(wait, land, tmp_path,
                        for args in map(json.loads, calls.read_text("utf-8").splitlines()))
 
         reads_before = inventory_reads()
-        _wait_for(lambda: len(poll.read_text("utf-8").splitlines()) >= 4)
+        def past_24h():
+            polls = [json.loads(line)["elapsed"] for line in poll.read_text("utf-8").splitlines()]
+            return len(polls) >= 4 and polls[-1] - polls[0] >= 25 * 3600
+
+        _wait_for(past_24h, timeout=60, detail=lambda: _runner_log(land))
         assert inventory_reads() == reads_before
+        assert not _runner_exited(tmp_path), _runner_log(land)
+        # Closing the PR ends the poll, records a concrete stop for the open branch, and exits cleanly.
+        pr_path = land.repo.bin / f"pr-task-{STORY}-ONE.json"
+        pr_data = json.loads(pr_path.read_text("utf-8"))
+        pr_data["state"] = "CLOSED"
+        pr_path.write_text(json.dumps(pr_data), "utf-8")
         _wait_for(lambda: _runner_exited(tmp_path), timeout=60, detail=lambda: _runner_log(land))
-        polls = [json.loads(line)["elapsed"] for line in poll.read_text("utf-8").splitlines()]
-        assert polls[-1] - polls[0] >= 12 * 3600, polls
         assert inventory_reads() == reads_before
+        saved = json.loads((land.repo.path / ".git/forge/runner.json").read_text("utf-8"))
+        stop = saved.get("runner_stops", {}).get(f"{STORY}/ONE", {})
+        assert "closed without merging" in stop.get("reason", ""), saved
+        assert f"forge land {STORY}/ONE" in stop.get("next_step", ""), saved
     else:
         if wait == "owner_stops_merge":
             # The merge notice follows entry into the poll. The child's ready line comes first.

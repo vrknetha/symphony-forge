@@ -1,41 +1,13 @@
 name: forge-next
 
-# Pull requests run related Linux tests in forge.yml. This workflow also checks the plugin and Windows terminal.
+# Pull requests run related Linux tests in forge.yml; plugin changes also run here. Nightly and manual runs also check installed-forge.
 
 on:
   pull_request:
     paths:
       - 'src/forge/mod/**'
-      - 'src/forge/runner_view.py'
-      - 'src/forge/runner.py'
-      - 'src/forge/runner_batch.py'
-      - 'src/forge/stops.py'
-      - 'src/forge/land.py'
-      - 'src/forge/merge.py'
-      - 'src/forge/merge_batch.py'
-      - 'src/forge/prcheck.py'
-      - 'src/forge/fullrun.py'
-      - 'tests/test_runner_moves_approved_work_to_merge.py'
-      - 'tests/test_train_land_all.py'
-      - 'tests/test_merge_skips_ci_without_overlap.py'
-      - 'tests/test_merge_batch.py'
-      - 'src/forge/agy_approval.py'
-      - 'src/forge/approval.py'
-      - 'src/forge/state/agychat.py'
-      - 'src/forge/deny.py'
-      - 'src/forge/githooks.py'
-      - 'src/forge/sync.py'
-      - '.agents/hooks.json'
-      - 'tests/test_agy_chat_approval.py'
-      - 'tests/test_antigravity_approval.py'
-      - 'tests/test_antigravity_chat.py'
-      - 'tests/test_upgrade_to_installed_release.py'
-      - 'tests/test_upgrade_synced.py'
       - '.claude-plugin/marketplace.json'
       - '.github/workflows/forge-next.yml'
-      - 'tests/test_desktop_pane_finds_installed_forge.py'
-      - 'tests/runner_windows_console.py'
-      - 'tests/test_runner_terminal_view.py'
   push:
     tags: ['v*']
   schedule:
@@ -73,7 +45,7 @@ jobs:
         run: uv run --frozen --python 3.11 pytest tests/test_pane_decision_and_test_output.py -q -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
 
   installed-forge:
-    if: github.event_name != 'push'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
