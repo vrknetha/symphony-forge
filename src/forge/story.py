@@ -27,7 +27,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import claude_sdk, codex, design, machine, native, plan_scope, read_notes, repo, review, review_process, score, task, worker
+from forge import agent_tools, claude_sdk, codex, design, machine, plan_scope, read_notes, repo, review, review_process, score, task, worker
 from forge.git.transport import landed_ref as landed_ref
 from forge.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
@@ -287,9 +287,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     left = (saved.get("conversation") if recorded == "codex" else (saved.get("claude") or {}).get("id")) if gone else None
     is_native = not remote and repo.route(config, reader, command="read", item=target) == "native"
     chosen = (repo.worker_models if reader == "antigravity" else repo.models)(config, "grill", reader)
-    models = None if remote else (
-        antigravity.ready(config, "grill", False) if reader == "antigravity" else
-        worker.ready(top, config, "Grill", reader == "codex", native=is_native))
+    models = None if remote else worker._ready(top, config, "Grill", reader, False, is_native)
     if gone:
         codex._record(codex._item_file(top, target, ".json", "Grill"),
                       **{"conversation" if recorded == "codex" else "claude": None})
@@ -361,8 +359,9 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     if is_story and later and changed_since_read(record["read_hash"], read_hash, fill["doc"], top):
         print(f"{rel} changed. It needs another cold read.", file=sys.stderr if is_native else None, flush=True)
     if is_native:
-        return native.offer(top, target, result, prompt, fresh_prompt, why,
-                            repo.models(config, "grill", reader))
+        return agent_tools.tool(reader, native=True).read_only(
+            top, target, prompt, result=result, fresh_prompt=fresh_prompt,
+            why=why, models=repo.models(config, "grill", reader))
     if remote:
         with codex.hold(top, target, "Grill"):
             clock = time.monotonic()
@@ -377,18 +376,21 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
             result["seconds"] = round(time.monotonic() - clock, 3)
             return read_result(top, target, result, said.strip())
     ran = {}
-    if reader in ("claude", "antigravity"):
+    driver = agent_tools.tool(reader)
+    if driver.family in ("claude", "antigravity"):
         if later and not why and not session:
             why = "Forge has no record of its Claude session on this machine"
         with codex.hold(top, target, "Grill"), machine.agent_slot(
                 top, "read", target, read_round=round_number, **repo.models(config, "grill", reader)):
             clock = time.monotonic()
-            if reader == "antigravity":
-                done = antigravity.read(top, target, models, prompt, fresh_prompt, read_result=result)
-                result["model"] = models["model"]
+            if driver.route == "cli":
+                done = driver.read_only(top, target, prompt, models=chosen, fresh=fresh_prompt,
+                                        read_result=result)
             else:
-                done = _sdk_read(top, target, models, prompt, fresh_prompt, session and session["id"],
-                                 why, round_number, remember_reader, read_result=result)
+                done = driver.read_only(top, target, prompt, models=models, fresh_prompt=fresh_prompt,
+                                        resume=session and session["id"], why=why,
+                                        round_number=round_number, on_thread=remember_reader,
+                                        read_result=result)
             read_seconds = time.monotonic() - clock
         said, failed = done.stdout.strip(), done.returncode
         problem = (done.stderr.strip().splitlines() or [f"it wrote nothing (exit code {done.returncode})"])[-1]
@@ -400,9 +402,9 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         with codex.hold(top, target, "Grill"), machine.agent_slot(top, "read", target,
                 read_round=round_number, **repo.models(config, "grill", reader)):
             clock = time.monotonic()
-            ran = codex.run(top, target, "Grill", codex.read_name(target), prompt, "read-only", thread,
-                            fresh=why or "first turn", fresh_prompt=fresh_prompt, read_result=result,
-                            on_thread=remember_reader)
+            ran = driver.read_only(top, target, prompt, kind="Grill", name=codex.read_name(target),
+                                   thread=thread, fresh=why or "first turn", fresh_prompt=fresh_prompt,
+                                   read_result=result, on_thread=remember_reader)
             read_seconds = time.monotonic() - clock
         said, failed = (ran["text"] or "").strip(), ran["status"] != "completed"
         problem = (f"Codex reported the turn {ran['status']}." if failed and ran["status"] else
