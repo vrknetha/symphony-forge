@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T02:55:40.175447+00:00",
+  "base": "0252aecbfc1708bd5b6128549b7d88f4a98fce48",
+  "branch": "fix/native-py-session-misses-the-claude-code",
+  "done_when": "Forge finds the coordinating Claude Code session when the host process runs from a versioned binary path under .claude (such as ~/.claude/remote/ccd-cli/2.1.334-...), with a regression test covering versioned Claude binary paths.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T02:55:40.154854+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "native.py session() misses the Claude Code desktop app process when the host binary has a versioned path under .claude (GitHub #280)"
+}
