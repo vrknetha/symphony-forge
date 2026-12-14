@@ -5,7 +5,7 @@
   "done_when": "src/forge/checks.py imports citime at module top level and active CI waits complete without performing a lazy citime import mid-flight.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -54,7 +54,7 @@
     "src/forge/citime.py",
     "tests/test_ci_time_report.py"
   ],
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:16:22.433036+00:00",
@@ -73,12 +73,23 @@
       "at": "2026-12-14T02:26:29.616674+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-14T02:27:07.891637+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-14T02:26:29.616674+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_ci_wait_survives_reinstall.py",
-    "wait_id": "86596ccd-87a8-4185-ab96-37d386b49788"
+    "reason": "Owner chose one more round to tighten the test so citime.py is removed right after checks loads before wait() starts",
+    "wait_id": "86596ccd-87a8-4185-ab96-37d386b49788",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -86,7 +97,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "2006f9ca0635703d1c95d964"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "src/forge/checks.py performs a lazy import of forge.citime mid-wait during CI checks, which can crash with ImportError or ModuleNotFoundError if Forge is upgraded or reinstalled while a close wait is active.",
   "worker": "antigravity"
 }
