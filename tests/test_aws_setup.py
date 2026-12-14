@@ -15,6 +15,7 @@ import pytest
 
 from aws_fakes import (aws_calls, aws_client, aws_state, clear_aws_calls, cross_budget, install_fake_aws,
                        set_aws_state)
+from installed_release import uv_no_index_config
 
 STORY = "FORGE-PROVIDER-1"
 ROOT = Path(__file__).resolve().parents[1]
@@ -571,7 +572,7 @@ def _aws_installed_companion_runs_all_runner_commands(repo, gh, tmp_path, monkey
     monkeypatch.setenv("PATH", os.pathsep.join([str(scripts), str(repo.bin), os.environ["PATH"]]))
     data = tmp_path / "xdg-data"
     monkeypatch.setenv("XDG_DATA_HOME", str(data))
-    monkeypatch.setenv("UV_NO_INDEX", "1")
+    monkeypatch.setenv("UV_CONFIG_FILE", uv_no_index_config(tmp_path))
     monkeypatch.setenv("UV_NO_CACHE", "1")
     monkeypatch.delenv("UV_FIND_LINKS", raising=False)
 
