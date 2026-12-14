@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T02:55:29.091702+00:00",
+  "base": "0252aecbfc1708bd5b6128549b7d88f4a98fce48",
+  "branch": "fix/forge-doctor-reports-forge-toml-has-no-t",
+  "done_when": "forge doctor no longer reports that forge.toml has no test command when test is configured in sample_data = true mode, and a regression test covers sample-data mode with test configured.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T02:55:29.066923+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "forge doctor reports forge.toml has no test command in sample_data mode even when test is set (GitHub #364)"
+}
