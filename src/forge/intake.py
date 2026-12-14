@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 import re
+import shutil
+import subprocess
 import tempfile
 from contextlib import chdir, contextmanager, redirect_stdout
 from pathlib import Path
@@ -470,16 +472,31 @@ def _remove_plan_checkout(top: Path, key: str, path: Path | None) -> None:
     repo.git("branch", "-d", f"story/{key}", cwd=root)
 
 
+def _ls_remote_refs(top: Path, *patterns: str, label: str = "remote story keys") -> dict[str, str]:
+    if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode != 0:
+        return {}
+    try:
+        remote = repo.run("git", "ls-remote", "--refs", "origin", *patterns, cwd=top, timeout=10)
+    except subprocess.TimeoutExpired:
+        raise repo.Refused(
+            f"Forge could not check {label} on origin because the request timed out.",
+            "check your connection to origin, then run forge start again",
+        )
+    if remote.returncode != 0:
+        detail = remote.stderr.strip() or "git ls-remote failed."
+        raise repo.Refused(
+            f"Forge could not check {label} on origin. {detail}",
+            "check your connection to origin, then run forge start again",
+        )
+    return {pair[1]: pair[0] for line in remote.stdout.splitlines() if len(pair := line.split()) == 2}
+
+
 def _taken_story_keys(top: Path) -> set[str]:
     from forge import story
 
     prefixes = ("refs/heads/story/", "refs/remotes/origin/story/", "refs/tags/forge-start/story/")
     refs = repo.git("for-each-ref", "--format=%(refname)", *prefixes, cwd=top).splitlines()
-    if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0:
-        remote = repo.run("git", "ls-remote", "--refs", "origin",
-                          "refs/heads/story/*", "refs/tags/forge-start/story/*", cwd=top, timeout=10)
-        if remote.returncode == 0:
-            refs.extend(pair[1] for line in remote.stdout.splitlines() if len(pair := line.split()) == 2)
+    refs.extend(_ls_remote_refs(top, "refs/heads/story/*", "refs/tags/forge-start/story/*"))
     taken = {ref.removeprefix(prefix) for ref in refs for prefix in prefixes if ref.startswith(prefix)}
     landed = story.landed_ref(top)
     if landed:
@@ -501,26 +518,57 @@ def _next_story_key(key: str, taken: set[str]) -> str:
 def _story_closed_to_ideas(top: Path, key: str, path: Path | None) -> bool:
     from forge import story
 
+    def closed(state: dict[str, Any]) -> bool:
+        return bool(state.get("approval") or state.get("status") in ("approved", "done", "dropped"))
+
     rel = repo.state_path(key)
-    states = [repo.read_state(key, path) or {}] if path is not None else []
-    for ref in (f"refs/heads/story/{key}", f"refs/remotes/origin/story/{key}", story.landed_ref(top)):
+    local_states = [repo.read_state(key, path) or {}] if path is not None else []
+    local_states.append(story.json_of(story.show(top, f"refs/heads/story/{key}", rel)))
+    if any(closed(state) for state in local_states):
+        return True
+    default = repo.default_branch(top)
+    wanted = (f"refs/heads/story/{key}", f"refs/heads/{default}")
+    remote_refs = _ls_remote_refs(top, *wanted, label=f"story {key}")
+    refspecs = [f"+{ref}:refs/remotes/origin/{ref.removeprefix('refs/heads/')}"
+                for ref in wanted if ref in remote_refs]
+    if refspecs:
+        try:
+            fetched = repo.run("git", "fetch", "-q", "--no-tags", "origin", *refspecs, cwd=top, timeout=10)
+        except subprocess.TimeoutExpired:
+            raise repo.Refused(
+                f"Forge could not check story {key} on origin because the request timed out.",
+                "check your connection to origin, then run forge start again",
+            )
+        if fetched.returncode != 0:
+            detail = fetched.stderr.strip() or "git fetch failed."
+            raise repo.Refused(
+                f"Forge could not check story {key} on origin. {detail}",
+                "check your connection to origin, then run forge start again",
+            )
+    remote_states = [story.json_of(story.show(top, oid, rel)) for oid in remote_refs.values()]
+    for ref in (f"refs/remotes/origin/story/{key}", story.landed_ref(top)):
         if ref:
-            states.append(story.json_of(story.show(top, ref, rel)))
-    return any(state.get("approval") or state.get("status") in ("approved", "done", "dropped")
-               for state in states)
+            remote_states.append(story.json_of(story.show(top, ref, rel)))
+    return any(closed(state) for state in remote_states)
 
 
-def _cleanup_new_story(top: Path, key: str, path: Path, *, remove_tag: bool = False) -> None:
-    """Remove a half-created story worktree, branch and start tag after a mid-way failure."""
+def _cleanup_new_story(
+    top: Path, key: str, path: Path, *,
+    remove_worktree: bool = True, remove_branch: bool = True, remove_tag: bool = False,
+) -> None:
+    """Remove only the story worktree, branch and start tag created by a failed attempt."""
     from forge import story
 
     root = machine.main_checkout(top)
     branch = f"story/{key}"
-    if path.exists() and path.resolve() != root:
-        repo.run("git", "worktree", "remove", "--force", str(path), cwd=root)
-    elif story.missing_worktree(root, branch) is not None:
-        repo.run("git", "worktree", "prune", cwd=root)
-    if repo.git("branch", "--list", branch, cwd=root):
+    if remove_worktree and path.resolve() != root:
+        if path.exists():
+            repo.run("git", "worktree", "remove", "--force", str(path), cwd=root)
+        if story.missing_worktree(root, branch) is not None or path.exists():
+            repo.run("git", "worktree", "prune", cwd=root)
+        if path.exists():
+            shutil.rmtree(path, ignore_errors=True)
+    if remove_branch and repo.git("branch", "--list", branch, cwd=root):
         repo.run("git", "branch", "-D", branch, cwd=root)
     tag = f"refs/tags/forge-start/{branch}"
     if remove_tag and repo.git("for-each-ref", tag, cwd=root):
@@ -529,16 +577,27 @@ def _cleanup_new_story(top: Path, key: str, path: Path, *, remove_tag: bool = Fa
 
 @contextmanager
 def new_story_worktree(top: Path, key: str, base: str):
-    """Create a story worktree and clean it up if story creation fails mid-way."""
+    """Create a story worktree and clean it up if acquisition or story creation fails mid-way."""
     from forge import story
 
-    tag = f"refs/tags/forge-start/story/{key}"
-    had_tag = bool(repo.git("for-each-ref", tag, cwd=top))
-    path = story.add_worktree(top, f"story/{key}", base)
+    branch = f"story/{key}"
+    tag = f"refs/tags/forge-start/{branch}"
+    root = machine.main_checkout(top)
+    expected = root.parent / f"{root.name}-{branch.replace('/', '-')}"
+    had_branch = bool(repo.git("branch", "--list", branch, cwd=root))
+    had_worktree = expected.exists() or branch in story.worktrees(root)
+    had_tag = bool(repo.git("for-each-ref", tag, cwd=root))
+    path = expected
     try:
+        path = story.add_worktree(top, branch, base)
         yield path
     except BaseException:
-        _cleanup_new_story(top, key, path, remove_tag=not had_tag)
+        _cleanup_new_story(
+            top, key, path,
+            remove_worktree=not had_worktree,
+            remove_branch=not had_branch,
+            remove_tag=not had_tag,
+        )
         raise
 
 
