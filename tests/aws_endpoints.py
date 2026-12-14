@@ -270,6 +270,7 @@ exports.terminatedRequests = [];
 exports.instances = {};
 exports.byToken = {};
 exports.nextError = null;
+exports.terminateError = null;
 exports.EC2Client = class {
   async send(cmd) {
     const extra = JSON.parse(process.env.EXTRA_FIELDS || '{}');
@@ -313,6 +314,11 @@ exports.EC2Client = class {
       return { Reservations: list.length ? [{ Instances: list.map(i => structuredClone(i)) }] : [], ...extra };
     }
     if (cmd instanceof exports.TerminateInstancesCommand) {
+      if (exports.terminateError) {
+        const spec = exports.terminateError;
+        if (spec.once) exports.terminateError = null;
+        throw Object.assign(Error(spec.message || spec.name), { name: spec.name, Code: spec.name });
+      }
       for (const id of cmd.input.InstanceIds ?? []) {
         exports.terminatedRequests.push(id);
         if (exports.instances[id] && exports.instances[id].State.Name !== 'terminated') {
@@ -436,8 +442,18 @@ globalThis.fetch = async (url, options = {}) => {
       nowMs += 1000;
     } else if (step.op === 'ec2_state') {
       ec2.instances[step.instance_id].State = { Name: step.state };
+    } else if (step.op === 'ec2_launch_time') {
+      ec2.instances[step.instance_id].LaunchTime = new Date(nowMs + (step.offset_seconds || 0) * 1000);
     } else if (step.op === 'ec2_error') {
       ec2.nextError = step.error || null;
+    } else if (step.op === 'ec2_terminate_error') {
+      ec2.terminateError = step.error || null;
+    } else if (step.op === 'mark_machine') {
+      const key = `${process.env.MACHINE_ROLE_ID}:${step.instance_id}`;
+      const row = rows[key] ?? (rows[key] = { pk: { S: key }, instanceId: { S: step.instance_id } });
+      row.markedAt = { N: String(Math.floor(nowMs / 1000)) };
+    } else if (step.op === 'delete_row') {
+      delete rows[step.pk];
     } else if (step.op === 'secrets_delete_error') {
       if (step.name) deleteErrors[step.secret_id] = { name: step.name, once: Boolean(step.once) };
       else delete deleteErrors[step.secret_id];
@@ -482,8 +498,12 @@ def run_launch(folder, webhook_package, timer_package, events, *, app=None, extr
                         app=app, extra=extra, machine_limit=machine_limit)
 
 
-def run_guest_userdata(folder, user_data, *, secret_name, secret_value, runner_url, runner_sha256, retry_once=True):
-    """Execute the emitted UserData shell script with stubbed host commands and fake IMDS/Secrets Manager."""
+def run_guest_userdata(
+    folder, user_data, *, secret_name, secret_value, runner_url, runner_sha256,
+    retry_once=True, instance_id="i-0001", table_name="forge-runners-42",
+    machine_role_id="AROAEXAMPLE", heartbeats=0, fail_secret=False, expect_returncode=0,
+):
+    """Execute the emitted UserData shell script with stubbed host commands and fake IMDS/Secrets/DynamoDB."""
     import sys
     import tarfile
 
@@ -496,16 +516,22 @@ def run_guest_userdata(folder, user_data, *, secret_name, secret_value, runner_u
     curl_log = folder / "curl.jsonl"
     runner_log = folder / "runner.jsonl"
     state_path = folder / "curl-state.json"
-    state_path.write_text(json.dumps({"reads": 0}), encoding="utf-8")
+    state_path.write_text(json.dumps({"reads": 0, "sleeps300": 0}), encoding="utf-8")
+    done_marker = folder / "runner-done"
 
-    # Build a real runner tarball whose ./run.sh logs its arguments and exits cleanly.
+    # Build a real runner tarball whose ./run.sh logs its arguments and waits for heartbeats if requested.
     tarball = folder / "fake-runner.tar.gz"
     run_sh = folder / "run.sh"
     run_sh.write_text(
         f'#!{sys.executable}\n'
-        f'import json, sys\n'
+        f'import json, pathlib, sys, time\n'
         f'with open({json.dumps(str(runner_log))}, "a", encoding="utf-8") as out:\n'
-        f'    out.write(json.dumps(sys.argv[1:]) + "\\n")\n',
+        f'    out.write(json.dumps(sys.argv[1:]) + "\\n")\n'
+        f'if {int(heartbeats)} > 0:\n'
+        f'    marker = pathlib.Path({json.dumps(str(done_marker))})\n'
+        f'    deadline = time.monotonic() + 15\n'
+        f'    while not marker.exists() and time.monotonic() < deadline:\n'
+        f'        time.sleep(0.02)\n',
         encoding="utf-8",
     )
     run_sh.chmod(0o755)
@@ -517,10 +543,23 @@ def run_guest_userdata(folder, user_data, *, secret_name, secret_value, runner_u
         path.write_text(script, encoding="utf-8")
         path.chmod(0o755)
 
-    for cmd in ("apt-get", "useradd", "usermod", "chown", "sleep", "shutdown"):
+    for cmd in ("apt-get", "useradd", "usermod", "chown", "shutdown"):
         install(cmd, f'#!{sys.executable}\nimport json, sys\n'
                      f'with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:\n'
                      f'    out.write(json.dumps([{json.dumps(cmd)}, *sys.argv[1:]]) + "\\n")\n')
+
+    install("sleep", f'''#!{sys.executable}
+import json, pathlib, sys
+with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:
+    out.write(json.dumps(["sleep", *sys.argv[1:]]) + "\\n")
+if sys.argv[1:] == ["300"] and {int(heartbeats)} > 0:
+    state_file = pathlib.Path({json.dumps(str(state_path))})
+    state = json.loads(state_file.read_text(encoding="utf-8"))
+    state["sleeps300"] += 1
+    state_file.write_text(json.dumps(state), encoding="utf-8")
+    if state["sleeps300"] >= {int(heartbeats)}:
+        pathlib.Path({json.dumps(str(done_marker))}).write_text("ok", encoding="utf-8")
+''')
 
     install("id", f'#!{sys.executable}\nimport sys\nsys.exit(1)\n')
     install("getent", f'#!/bin/sh\necho "runner:x:1000:1000::{runner_home}:/bin/bash"\n')
@@ -538,12 +577,27 @@ if digest != {json.dumps(runner_sha256)} or not pathlib.Path(path).is_file():
 import json, sys
 args = sys.argv[1:]
 if "-cn" in args:
-    idx = args.index("--arg")
-    key, value = args[idx + 1], args[idx + 2]
+    kv = {{}}
+    i = 0
+    while i < len(args):
+        if args[i] == "--arg":
+            kv[args[i + 1]] = args[i + 2]
+            i += 3
+        else:
+            i += 1
     expr = args[-1]
-    obj = {{"SecretId": value}}
-    if "ForceDeleteWithoutRecovery:true" in expr:
-        obj["ForceDeleteWithoutRecovery"] = True
+    if "TableName" in expr:
+        obj = {{
+            "TableName": kv["table"],
+            "Key": {{"pk": {{"S": kv["pk"]}}}},
+            "ConditionExpression": "attribute_exists(pk)",
+            "UpdateExpression": "SET markedAt = :now",
+            "ExpressionAttributeValues": {{":now": {{"N": kv["now"]}}}},
+        }}
+    else:
+        obj = {{"SecretId": kv["id"]}}
+        if "ForceDeleteWithoutRecovery:true" in expr:
+            obj["ForceDeleteWithoutRecovery"] = True
     print(json.dumps(obj))
 else:
     data = json.loads(sys.stdin.read() or "{{}}")
@@ -559,6 +613,7 @@ with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:
 cmd = args[args.index("-c") + 1]
 sys.exit(subprocess.run(["bash", "-c", cmd]).returncode)
 ''')
+    expected_pk = f"{machine_role_id}:{instance_id}"
     install("curl", f'''#!{sys.executable}
 import json, pathlib, shutil, sys
 args = sys.argv[1:]
@@ -584,7 +639,7 @@ while i < len(args):
     elif a == "--aws-sigv4":
         sigv4 = args[i + 1]
         i += 2
-    elif a in ("-X", "-K"):
+    elif a in ("-X", "-K", "--connect-timeout", "--max-time"):
         i += 2
     elif a.startswith("-"):
         i += 1
@@ -595,6 +650,9 @@ with open({json.dumps(str(curl_log))}, "a", encoding="utf-8") as out:
     out.write(json.dumps({{"url": url, "headers": headers, "sigv4": sigv4, "data": data, "stdin": stdin_text}}) + "\\n")
 if url == "http://169.254.169.254/latest/api/token":
     print("imds-token-1")
+elif url == "http://169.254.169.254/latest/meta-data/instance-id":
+    assert headers.get("x-aws-ec2-metadata-token") == "imds-token-1"
+    print({json.dumps(instance_id)})
 elif url == "http://169.254.169.254/latest/meta-data/iam/security-credentials/":
     assert headers.get("x-aws-ec2-metadata-token") == "imds-token-1"
     print("forge-runners-42-machine")
@@ -614,6 +672,8 @@ elif url == "https://secretsmanager.ap-south-1.amazonaws.com/":
         state = json.loads(state_file.read_text(encoding="utf-8"))
         state["reads"] += 1
         state_file.write_text(json.dumps(state), encoding="utf-8")
+        if {repr(bool(fail_secret))}:
+            sys.exit(22)
         if {repr(bool(retry_once))} and state["reads"] == 1:
             sys.exit(22)
         if payload.get("SecretId") != {json.dumps(secret_name)}:
@@ -624,6 +684,15 @@ elif url == "https://secretsmanager.ap-south-1.amazonaws.com/":
         print("{{}}")
     else:
         sys.exit(1)
+elif url == "https://dynamodb.ap-south-1.amazonaws.com/":
+    assert sigv4 == "aws:amz:ap-south-1:dynamodb", sigv4
+    assert headers.get("x-amz-security-token") == "sess-tok"
+    assert 'user = "ASIAFAKE:secretkey"' in stdin_text
+    assert headers.get("x-amz-target") == "DynamoDB_20120810.UpdateItem"
+    payload = json.loads(data)
+    assert payload["TableName"] == {json.dumps(table_name)}, payload
+    assert payload["Key"] == {{"pk": {{"S": {json.dumps(expected_pk)}}}}}, payload
+    print("{{}}")
 else:
     sys.exit(1)
 ''')
@@ -632,9 +701,10 @@ else:
     script_path.write_text(user_data, encoding="utf-8")
     run = subprocess.run(["bash", str(script_path)], cwd=folder, text=True, capture_output=True, timeout=40,
                          env={"PATH": f"{fake_bin}{os.pathsep}/usr/bin{os.pathsep}/bin", "HOME": str(folder)})
-    assert run.returncode == 0, run.stdout + run.stderr
+    assert run.returncode == expect_returncode, run.stdout + run.stderr
     read_lines = lambda p: [json.loads(line) for line in p.read_text("utf-8").splitlines() if line.strip()] if p.exists() else []
     return {
+        "returncode": run.returncode,
         "commands": read_lines(log_path),
         "curl": read_lines(curl_log),
         "runner": read_lines(runner_log),
