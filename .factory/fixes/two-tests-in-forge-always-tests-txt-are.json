@@ -14,7 +14,7 @@
       "gain": 3,
       "harm": 3,
       "line": 44,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -24,32 +24,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2efcf15e51293a718f8f15a9ef71721bea68e9627697c36cd5345d446066e55b",
-    "changed": "38eddded3895c647106804833d8aacf724e78ebbe866c7db8dd42b6b905caed5",
-    "commit": "85b8eb3d645070263bfa683cf6ac7c460cdce0a6",
+    "branch_diff": "75b69357b69b6a4eb0b9a5af431f1e5a4bce588cd791df740693676dc52f4045",
+    "changed": "164279126e4ebf877de0272d6f070cf8354566ff6c56ea6cc41c0eab750b1e4a",
+    "commit": "f2547f812e7ed515ecf4abac425fe870cbd94e2e",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A small pull request selects the mandatory tests.\nThe regression test implements its own timing lookup and eight-minute budget calculation without exercising short_pytest_selection. All assertions would pass even if the actual selector returned False for this same selection, leaving small pull requests running all six CI groups. Exercise the real selection path with the repository's always-tests entries and assert that it selects one group. Keep the coverage assertions so missing timings remain easy to diagnose.",
-        "file": "tests/test_always_tests_durations.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 44,
-        "priority": "P1",
-        "title": "Test: short_pytest_selection returns True for small pull requests",
-        "work": 2
-      }
-    ],
-    "id": "aae7cc47-138e-4b62-9721-fde0ade8dc4f",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c38cd0c7-9be7-4429-b095-b1e465bd955b",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T03:58:28.562813+00:00",
@@ -80,6 +67,10 @@
       "at": "2026-12-14T04:25:09.957576+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T04:48:23.120433+00:00",
+      "step": "review"
     }
   ],
   "stop": {
