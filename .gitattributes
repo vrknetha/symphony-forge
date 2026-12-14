@@ -6,3 +6,4 @@ plans/spotted.json merge=forge-roadmap
 src/forge/templates/skills/impeccable/scripts/impeccable.cmd -text
 .claude/skills/impeccable/scripts/impeccable.cmd -text
 .codex/skills/impeccable/scripts/impeccable.cmd -text
+.forge/hooks.sh text eol=lf

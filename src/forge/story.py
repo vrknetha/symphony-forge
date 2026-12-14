@@ -21,12 +21,14 @@ import tempfile
 import time
 import uuid
 from collections.abc import Callable
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from string import Template
 from typing import Any
 
 from forge import claude_sdk, codex, design, machine, native, plan_scope, read_notes, repo, review, review_process, score, task, worker
+from forge.git.transport import landed_ref as landed_ref
 from forge.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
     _notes, _record as _record, passed as passed, read_question as read_question, stopped as stopped,
@@ -169,23 +171,28 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
 
 
 def read(args: Any) -> int:
-    from forge import antigravity, planrun, routing
+    from forge import planrun, routing
     top, doc, notes, is_story = _paths(args.target)
     repo._work_branch(top)  # pyright: ignore[reportPrivateUsage]
     if not (args.resolve or args.reason):
         if is_story and (status := planrun.collect(args.target, top)):
             return status
         routing.refresh_reviews(top, args.target)
-    config = routing.routed_reviews(top, repo.config(top))
-    if config.get("reviews") != "antigravity":
-        return _read(args, top, doc, notes, is_story, config)
-    with tempfile.TemporaryDirectory() as tmp, antigravity.clean_git(Path(tmp), checkout=top):
-        antigravity.require_unfiltered(top, [_rel(top, doc), _rel(top, notes)])
-        return _read(args, top, doc, notes, is_story, config)
+    config = routing.routed_reviews(top, repo.config(top), backup=is_story)
+    with ExitStack() as stack:
+        return _read(args, top, doc, notes, is_story, config, stack)
 
 
-def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any]) -> int:
+def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
+          stack: ExitStack) -> int:
     from forge import antigravity, box_rounds, records, roles  # records imports story
+    def protect_read() -> None:
+        tmp = stack.enter_context(tempfile.TemporaryDirectory())
+        stack.enter_context(antigravity.clean_git(Path(tmp), checkout=top))
+        antigravity.require_unfiltered(top, [_rel(top, doc), _rel(top, notes)])
+    isolated = (config.get("reviews") or config["tools"]) == "antigravity"
+    if isolated:
+        protect_read()
     target, here = args.target, repo.coordinator()
     if here is None:
         repo.route(config, config["tools"], command="read", item=target)
@@ -211,10 +218,10 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
             if problem := read_notes.invalid(findings, _text(doc)):
                 repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
             record["read_hash"] = _store(top, doc.read_bytes(), rel)
-        _write(notes, _notes(record, findings))
         changed = [rel, _rel(top, notes), *([folder] if folder else [])]
-        if config.get("reviews") == "antigravity":
+        if isolated:
             antigravity.require_unfiltered(top, changed)
+        _write(notes, _notes(record, findings))
         if is_story and (state := repo.read_state(target, top)) is not None:
             from forge import owner_touches
 
@@ -237,7 +244,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
                     question=read_question(_text(doc), old))
     doc_hash = repo.git("hash-object", "--", str(doc), cwd=top)
     if doc_hash == record.get("read_hash") and read_notes.at_limit(record, findings, limit):
-        return _accept_read_limit(top, doc, notes, record, findings, is_story, config)
+        return _accept_read_limit(top, doc, notes, record, findings, is_story, isolated)
     if (not record.get("read_bar") and record.get("passed") == "no" and passed(record, findings)
             and not undisposed(findings) and doc_hash == record.get("read_hash")):
         print("The cold read has no blocking notes.\nNext: forge next")
@@ -258,7 +265,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     number = undisposed(findings) if later else ""
     if number:
         repo.refuse(REFUSALS["no_disposition"], number=number, notes=_rel(top, notes))
-    if here is None:  # neither app, or one running inside the other
+    if here is None and config["tools"] != "antigravity":
         repo.refuse(REFUSALS["coordinator"], target=target)
     saved = codex.record(top, target, "Grill")
     recorded = ("codex" if record.get("conversation") else "claude" if record.get("session") else
@@ -266,10 +273,14 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     recorded = recorded or ("codex" if saved.get("conversation") else "claude" if saved.get("claude") else "")
     paths = rel, _rel(top, notes)
     retry = f"Run forge read {target} again."
-    remote = box_rounds.read_candidate(top, target, config, here, recorded, paths, retry)
-    reader, gone = (remote["tool"], False) if remote else roles.read_family(config, here, recorded)
+    conflict = is_story and here is not None and config.get("reviews") == here
+    reader, gone, remote = roles.plan_reader(top, target, config, here or "", recorded, paths, retry, conflict)
+    if reader == "antigravity" and not isolated:
+        protect_read()
     source = repo.LOCAL if "reviews" in config.get("local", {}) else "forge.toml"
     selector = f"{source}'s {'reviews' if config.get('reviews') else 'tools'}"
+    if conflict:
+        selector = "the independent reader"
     why = (f"{selector} is now {reader}"
            if recorded in NAMES and reader != recorded and (config.get("reviews") or config["tools"] != "both") else
            f"its reader, {NAMES[recorded]}, is no longer installed" if gone else "")
@@ -355,8 +366,10 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     if remote:
         with codex.hold(top, target, "Grill"):
             clock = time.monotonic()
-            said = box_rounds.prepared_round(top, target, remote, chosen, fresh_prompt, paths, retry,
-                                             read_inputs=(round_number, text, old))
+            with read_notes.record_run(top, target, "read", result, family=reader, **chosen) as activity:
+                said = box_rounds.prepared_round(top, target, remote, chosen, fresh_prompt, paths, retry,
+                                                 read_inputs=(round_number, text, old))
+                activity["outcome"] = "completed"
             if (is_story and _find_spec(top, target) != spec
                     or records.constitution(top) != (constitution or "")
                     or repo.git("rev-parse", landed_ref(top), cwd=top) != remote["base"]):
@@ -371,11 +384,11 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
                 top, "read", target, read_round=round_number, **repo.models(config, "grill", reader)):
             clock = time.monotonic()
             if reader == "antigravity":
-                done = antigravity.read(top, target, models, prompt, fresh_prompt)
+                done = antigravity.read(top, target, models, prompt, fresh_prompt, read_result=result)
                 result["model"] = models["model"]
             else:
                 done = _sdk_read(top, target, models, prompt, fresh_prompt, session and session["id"],
-                                 why, round_number, remember_reader)
+                                 why, round_number, remember_reader, read_result=result)
             read_seconds = time.monotonic() - clock
         said, failed = done.stdout.strip(), done.returncode
         problem = (done.stderr.strip().splitlines() or [f"it wrote nothing (exit code {done.returncode})"])[-1]
@@ -386,15 +399,9 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         # One read per item, nothing left running, and one of the machine's agent slots.
         with codex.hold(top, target, "Grill"), machine.agent_slot(top, "read", target,
                 read_round=round_number, **repo.models(config, "grill", reader)):
-            name = f"Read · {target}"
-            if len(name) > 60:
-                prefix = name[:59]
-                name = (prefix.rstrip(" -") if name[59] in " -" else
-                        prefix.rsplit("-", 1)[0] if "-" in prefix else
-                        prefix.rsplit(" ", 1)[0]) + "…"
             clock = time.monotonic()
-            ran = codex.run(top, target, "Grill", name, prompt, "read-only", thread,
-                            fresh=why or "first turn", fresh_prompt=fresh_prompt, round_number=round_number,
+            ran = codex.run(top, target, "Grill", codex.read_name(target), prompt, "read-only", thread,
+                            fresh=why or "first turn", fresh_prompt=fresh_prompt, read_result=result,
                             on_thread=remember_reader)
             read_seconds = time.monotonic() - clock
         said, failed = (ran["text"] or "").strip(), ran["status"] != "completed"
@@ -406,14 +413,14 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
 
 
 def _accept_read_limit(top: Path, doc: Path, notes: Path, record: dict[str, str], findings: str,
-                      is_story: bool, config: dict[str, Any]) -> int:
+                      is_story: bool, isolated: bool) -> int:
     findings, record = read_notes.accept_limit(record, findings, is_story)
     text = _text(doc)
     if problem := read_notes.invalid(findings, text):
         repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])
     folder = design.check(top, text) if is_story else None
     changed = [_rel(top, doc), _rel(top, notes), *([folder] if folder else [])]
-    if config.get("reviews") == "antigravity":
+    if isolated:
         from forge.antigravity import require_unfiltered
         require_unfiltered(top, changed)
     _write(notes, _notes(record, findings))
@@ -487,7 +494,7 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
     record = {"reader": f"{reader} ({model})" + (
                   f", a subagent of this {NAMES[reader]} session because {result['reason']}"
                   if result["native"] else ""),
-              # A session subagent's read has no measured time, so it records none.
+              "run_started_at": result.get("run_started_at", ""), "run_ended_at": result.get("run_ended_at", ""),
               "read_at": repo.now(), "seconds": str(result.get("seconds", "")), "read_hash": read_hash,
               "round": str(round_number), "passed": "yes" if clean else "no", "read_bar": "narrow",
               "doc_seen": read_hash, "spec_seen": _store(top, spec_text.encode("utf-8")),
@@ -899,16 +906,6 @@ def add_worktree(top: Path, branch: str, start: str) -> Path:
     return path
 
 
-def landed_ref(top: Path) -> str:
-    """Where merged work lands: origin/<default> as last fetched; the local default with no remote."""
-    def read():
-        default = repo.default_branch(top)
-        fetched = f"origin/{default}"
-        found = repo.run("git", "rev-parse", "-q", "--verify", f"{fetched}^{{commit}}", cwd=top).returncode
-        return default if found else fetched
-    return repo.command_fact("landed ref", top, read)
-
-
 def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> str:
     """One line with the command that merges ref into story/<KEY> when ref's plans/<KEY>.md differs
     from the story branch's content history, as when a fix edits the plan; else ""."""
@@ -1029,6 +1026,7 @@ def _find_spec(top: Path, key: str) -> tuple[str, str, str] | None:
 def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prompt: str,
               resume: str | None, why: str, round_number: int,
               on_thread: Callable[[str], None], *,
+              read_result: dict[str, Any] | None = None,
               on_answer: Callable[[str], None] | None = None, kind: str = "read") -> subprocess.CompletedProcess[str]:
     """Continue session `resume`; else, or when Claude no longer has it, start one with a known id."""
     command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
@@ -1038,7 +1036,8 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
         selection = {"model": None, "effort": None} | {flag[2:]: value for flag, value in zip(models[::2], models[1::2])}
         request = {"prompt": text, "cwd": str(top), **selection,
                    "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
-        with repo.record_run(top, target, kind, family="claude", round=round_number, **selection) as ran:
+        with read_notes.record_run(top, target, kind, read_result, family="claude",
+                                   round=round_number, **selection) as ran:
             with log.open("a", encoding="utf-8", buffering=1) as output, \
                     tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(
                                   command,

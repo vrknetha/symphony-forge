@@ -20,13 +20,15 @@ def test_1_parallel_workers_find_the_claude_sdk_in_a_fresh_shared_cache(tmp_path
     probe.write_text('''import pytest
 from test_close import env  # noqa: F401
 from test_codex_worker import sdk_data  # noqa: F401
+from test_host_access import without_host_access
 
 
 @pytest.mark.parametrize("worker", [1, 2])
 def test_sdk(env, sdk_data, monkeypatch, worker):
     monkeypatch.setenv("XDG_DATA_HOME", str(sdk_data))
     checked = env.repo.forge("doctor")
-    assert "Claude Agent SDK" not in checked.stdout + checked.stderr, checked.stdout + checked.stderr
+    diagnostics = without_host_access(checked.stdout) + checked.stderr
+    assert "Claude Agent SDK" not in diagnostics, checked.stdout + checked.stderr
 ''', encoding="utf-8")
     environment = {**os.environ, "PYTHONPATH": str(ROOT / "tests"), "PYTEST_ADDOPTS": ""}
     environment.pop("FORGE_TEST_RESULTS", None)

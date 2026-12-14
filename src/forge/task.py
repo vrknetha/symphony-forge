@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
+from forge.git.item_records import branch_item as branch_item, merged as _merged, show as show
 from forge.repo import git, refuse, run
+from forge.state.item_records import rows as rows, sections as sections
 
 IDEAS = "plans/ideas.md"  # a carried idea is not work
 COORDINATOR_GUIDES = frozenset({
@@ -68,27 +70,6 @@ REFUSALS = {
 
 
 # --- the story doc ---------------------------------------------------------------------
-
-
-def sections(text: str) -> dict[str, str]:
-    """A story doc's `## ` sections by heading; "#" holds the title."""
-    parts = re.split(r"^## +(.+?) *$", text, flags=re.M)
-    found = {parts[i].strip(): parts[i + 1].strip() for i in range(1, len(parts), 2)}
-    title = re.search(r"^# +(.+?) *$", parts[0], re.M)
-    found["#"] = title[1] if title else ""
-    return found
-
-
-def rows(doc: dict[str, str]) -> dict[str, dict[str, str]]:
-    """The Tasks table's rows by ID, each cell under its column name."""
-    # ponytail: a `|` inside a cell splits it; story docs keep cells to plain words and paths.
-    lines = [line.strip().strip("|") for line in doc.get("Tasks", "").splitlines()
-             if line.lstrip().startswith("|")]
-    if len(lines) < 2:
-        return {}
-    header = [cell.strip() for cell in lines[0].split("|")]
-    table = (dict(zip(header, (cell.strip() for cell in line.split("|")))) for line in lines[2:])
-    return {row.get("ID", "").strip("` "): row for row in table}
 
 
 def cell_list(cell: str) -> list[str]:
@@ -187,20 +168,6 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
 # --- branches, checkouts and the default branch ----------------------------------------
 
 
-def branch_item(branch: str, top: Path) -> tuple[str, dict[str, Any]] | None:
-    """The story, task or fix whose state in this checkout marks the branch as Forge's."""
-    kind, _, name = branch.partition("/")
-    if kind == "task":  # task/<KEY>-<TASK>: both may hold hyphens, so try every split
-        items = [f"{name[:i]}/{name[i + 1:]}" for i, char in enumerate(name) if char == "-"]
-    else:  # Older fix records can use forge/<name>.
-        items = [name] if kind in ("story", "fix", "forge") else []
-    for item in items:
-        if (repo.ITEM.fullmatch(item) and (state := repo.read_state(item, top)) is not None
-                and (kind != "task" or state.get("branch") == branch)):
-            return item, state
-    return None
-
-
 def check_settings_change(item: str, top: Path, state: dict[str, Any], default: str) -> None:
     """Refuse unlisted settings changes without editing the branch."""
     from forge import review_skip
@@ -236,12 +203,6 @@ def main_ref() -> str:
     """The default branch as the remote has it, freshly fetched: merged work lives there."""
     repo.fetch_tags(prune=True).check_returncode()
     return f"origin/{repo.default_branch()}"
-
-
-def show(ref: str, rel: str, top: Path | None = None) -> str | None:
-    """A file's text at a commit, or None when it isn't there."""
-    done = run("git", "show", f"{ref}:{rel}", cwd=top)
-    return done.stdout if done.returncode == 0 else None
 
 
 def _folder(name: str) -> Path:
@@ -466,7 +427,7 @@ def start(args: argparse.Namespace) -> None:
     if not match or not match["task"]:
         refuse(REFUSALS["bad_task"], item=item)
     key, task = match["key"], match["task"]
-    from forge import design, merge_records, owner_touches, story  # story imports this module's helpers
+    from forge import board, dependency_time, design, merge_records, owner_touches, story
     main = main_ref()
     top, doc_rel, story_branch = repo.root(), f"plans/{key}.md", f"story/{key}"
     published = story.plan_ref(top, key)
@@ -528,9 +489,12 @@ def start(args: argparse.Namespace) -> None:
     waiting = [dep for dep in waits_for(item, spec["after"]) if not _merged(main, dep)]
     scope = spec["scope"]
     stacked, refusal = can_start(item, waiting, scope, started, main, top)
+    blockers = waits_for(item, waiting, scope, started)
+    events = board._event_history(top)[1]
+    changes = dependency_time.before_start(top, item, spec["after"], blockers, (stacked, refusal),
+                                           approval, main, events, record=True)
     if refusal:
         raise refusal
-    blockers = waits_for(item, waiting, scope, started)
     tool = getattr(args, "tool", None)
     if tool:
         check_tool(top, item, tool, ref=stacked or start_base(main, key, spec), allow_native=False)
@@ -578,9 +542,11 @@ def start(args: argparse.Namespace) -> None:
     carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
              ) if source != base else None
     state = owner_touches.begin({"tool": tool} if tool else {})
+    state["steps"] = list(dependency_time.steps([*events.get(item, []), *changes], "pre_start"))
     if stacked:
         state.update(stacked_on=blockers[0], base=git("rev-parse", stacked))
     path = _new_checkout(item, branch, f"{key}-{task}", base, state, f"Start {item}", carry)
+    dependency_time.dependents(top, item, parsed["tasks"], approval, main, started, events)
     on = f" on top of {blockers[0]}" if stacked else ""
     print(f"Started {item}{on} on {branch} in {path}")
     print("Keep this part to about 400 changed lines outside tests and docs; close only warns when it is larger.")
@@ -588,7 +554,7 @@ def start(args: argparse.Namespace) -> None:
 
 
 def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str, list[str]],
-              main: str, top: Path) -> tuple[str | None, repo.Refused | None]:
+              main: str, top: Path, *, for_timing: bool = False) -> tuple[str | None, repo.Refused | None]:
     """The shared waiting-part admission rule, returning its base or refusal."""
     try:
         key = item.split("/", 1)[0]
@@ -597,7 +563,7 @@ def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str
         if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
             raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
                                "Parts of another story must merge first.", "forge next")
-        stacked = stack_base(item, blockers, main, top)
+        stacked = stack_base(item, blockers, main, top) if for_timing or not os.environ.get("FORGE_RUNNER") else None
         if waiting and not stacked:
             refuse(REFUSALS["waiting"], item=item, deps=", ".join(waiting))
         for other, theirs in started.items():
@@ -640,10 +606,10 @@ def forge_merged(main: str, item: str, top: Path | None = None) -> str:
 
 def stack_base(item: str, blockers: list[str], main: str, top: Path | None = None) -> str | None:
     """The single reviewed remote base for a new part; refuse before any start mutation."""
+    from forge import dependency_time
+
     top = top or repo.root()
-    if not blockers or repo.config(top)["stack"] == "off" or os.environ.get("FORGE_RUNNER"):
-        return None
-    if any(base.split("/", 1)[0] != item.split("/", 1)[0] for base in blockers):
+    if not blockers or not all(dependency_time.allows_stack(top, item, base) for base in blockers):
         return None
     if len(blockers) != 1:
         refuse(REFUSALS["two_bases"], item=item, deps=", ".join(blockers))
@@ -686,14 +652,6 @@ def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any]
         return main
     from forge import story
     return story.plan_ref(top or repo.root(), key, history)
-
-
-def _merged(main: str, item: str, top: Path | None = None) -> bool:
-    """A story waits for every part. A part or fix waits for its state on the default branch."""
-    if "/" not in item and item.isupper():
-        parts = rows(sections(show(main, f"plans/{item}.md", top) or ""))
-        return bool(parts) and all(_merged(main, f"{item}/{part}", top) for part in parts)
-    return repo.read_blob(top or repo.root(), f"{main}:{repo.state_path(item)}") is not None
 
 
 def _dropped(key: str, top: Path | None, history: dict[str, Any] | None) -> bool:

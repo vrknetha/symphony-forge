@@ -170,13 +170,14 @@ def _test_job(name: str) -> bool:
     return name.lower() in {"test", "tests"} or _job_group(name) is not None
 
 
-def _run_test(top: Path, command: str, base: str, group: int, groups: int) -> tuple[int, str]:
+def _run_test(top: Path, item: str, command: str, base: str, group: int, groups: int) -> tuple[int, str]:
     previous_group = os.environ.get("FORGE_GROUP")
     previous_groups = os.environ.get("FORGE_GROUPS")
     try:
         os.environ["FORGE_GROUP"] = str(group)
         os.environ["FORGE_GROUPS"] = str(groups)
-        return review.test_run(top, command, base, always=True, closing=False, case_capture=True)
+        return review.test_run(top, command, base, always=True, closing=False, case_capture=True,
+                               timing_item=item)
     finally:
         if previous_group is None:
             os.environ.pop("FORGE_GROUP", None)
@@ -188,9 +189,9 @@ def _run_test(top: Path, command: str, base: str, group: int, groups: int) -> tu
             os.environ["FORGE_GROUPS"] = previous_groups
 
 
-def _replay_failures(top: Path, command: str, base: str, group: int,
+def _replay_failures(top: Path, item: str, command: str, base: str, group: int,
                      groups: int) -> set[tuple[str, str, str, str]] | None:
-    code, output = _run_test(top, command, base, group, groups)
+    code, output = _run_test(top, item, command, base, group, groups)
     if not code:
         return set()
     report = _case_report(output)
@@ -293,7 +294,7 @@ def hold(top: Path, item: str, failing: list[tuple[str, str]]) -> bool:
                         groups, replay_groups = 1, [1]
                     # A failed shell command can stop before another runner. Run each group
                     # separately and match only the named cases we actually saw.
-                    results = [_replay_failures(tree, command, base, group, groups)
+                    results = [_replay_failures(tree, item, command, base, group, groups)
                                for group in replay_groups]
                     if None in results or not cases <= set().union(*(result for result in results if result)):
                         return False
@@ -322,6 +323,13 @@ def ended(top: Path, base: str, fix: str) -> bool:
 
 
 def save(top: Path, item: str, state: dict, fix: str | None) -> None:
+    previous = state.get(FIELD)
+    if previous and previous != RELEASED and previous != fix:
+        state.setdefault("steps", []).append({"step": "default branch release", "repair": previous,
+                                               "at": repo.now()})
+    if fix and fix != RELEASED and fix != previous:
+        state.setdefault("steps", []).append({"step": "default branch hold", "repair": fix,
+                                               "at": repo.now()})
     if fix is None:
         state.pop(FIELD, None)
     else:

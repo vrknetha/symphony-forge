@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from forge import board_facts, machine, plan_scope, releases, repo, stops, story, task, time_records
+from forge import board_facts, machine, plan_scope, releases, repo, runner_log, stops, story, task, time_records
 
 STALE_DAYS = 3
 MERGED = "merged and waiting for a release"
@@ -243,8 +243,8 @@ def daily_notice(top: Path) -> None:
         body = (f"{subject} not moved for {STALE_DAYS} days: {names}. "
                 "Run forge next to start, hold or drop each.")
         stops._notify(f"{top.name}: Forge ideas", body)
-        with (folder / "runner.log").open("a", encoding="utf-8") as log:
-            log.write(body + "\n")
+        runner_log.append(folder, body + "\n")
+        runner_log.retain(folder)
     stamp.write_text(today + "\n", encoding="utf-8")
 
 

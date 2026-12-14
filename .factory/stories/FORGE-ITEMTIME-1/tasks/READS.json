@@ -1,0 +1,120 @@
+{
+  "branch": "task/FORGE-ITEMTIME-1-READS",
+  "chat": {
+    "approval": "477e6878e9d502e29e34609c848c4a1aadda3808ce4540e9f2d5aa565f24d27d",
+    "claude": null,
+    "conversation": "01a27090-0358-7d83-994a-bcbc6a1699e7",
+    "head": null,
+    "start": "ee2763d4f95900a1275906d6af44156ed10b5fb9"
+  },
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "test_1_dependency_map_and_stage_timelines_use_the_command_data() in tests/test_board_dependency_timelines.py",
+      "file": "tests/test_board_dependency_timelines.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 259,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Test: 2: reused question and merge wait test never checks item_time split",
+      "work": 1
+    },
+    {
+      "area": "_read() in src/forge/story.py",
+      "file": "src/forge/story.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 391,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Test: 2: Claude direct cold read timing and plan hash are untested",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5298de19f7fc9cbb747d0cb93de6684e4b1efebf7e4fe4111d52afa2de8d66b2",
+    "changed": "3701a54df3b1f95fe9000825cecbb682728bfc0870a08fe40a4e79fb2bd586ed",
+    "commit": "0fb3a0bec96e6e034e0438e8b562b2ae2421faf5",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0b8c3f1a-9568-4c2d-9c5c-160ed7d17dba",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T17:56:22.389307+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T18:00:11.158482+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:34:25.444674+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T19:05:08.690486+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T19:26:59.354753+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T19:26:59.357058+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-13T20:31:37.392288+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-13T20:41:23.675548+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T20:49:17.048221+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-13T19:26:59.357058+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_board_dependency_timelines.py",
+    "reason": "Owner delegated overnight continuation with recommended option: run one more round to add the two small Work-1 test assertions.",
+    "wait_id": "d0f3f51a-e465-4a06-b18c-fae5e633203a",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "7978668e-d9df-43b7-a73a-48170684c08c",
+    "head": "4e21f2d56dffa0c9377c3228f1436d10564da7d5",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "983534f710806898cff7f397"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "codex"
+}

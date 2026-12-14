@@ -11,6 +11,7 @@ import re
 import subprocess
 
 import pytest
+import yaml
 
 from test_setup import _fresh_client
 from test_runner_without_gh import github, read_job  # noqa: F401
@@ -34,10 +35,12 @@ def test_1_sync_keeps_automatic_main_tests_only_in_the_nightly_run(repo, gh, tmp
     synced = repo.forge("sync", cwd=client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
-    assert not re.search(r"(?m)^  push:", workflow)
+    # Batch branches now start tests. A push to main must still wait for the nightly run.
+    triggers = yaml.load(workflow, Loader=yaml.BaseLoader)["on"]
+    assert triggers["push"] == {"branches": ["forge-batch/**"]}
     assert "FORGE_PUSH_BASE" not in workflow
     jobs = _jobs(workflow)
-    assert "github.event_name == 'push'" not in jobs["tests"]
+    assert "github.event_name == 'push'" not in jobs["full-suite"]
     assert "github.event_name == 'schedule'" in jobs["full-suite"]
     assert "github.event_name == 'workflow_dispatch'" in jobs["full-suite"]
     assert "  workflow_dispatch:" in workflow

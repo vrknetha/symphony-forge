@@ -52,7 +52,7 @@ def has_app_code(top: Path, ref: str, base: str = "") -> bool:
     scaffold.update(path.relative_to(skeleton).as_posix()
                     for path in skeleton.rglob("*") if path.is_file())
     managed = repo.command_fact(("prototype managed paths",), top,
-        lambda: {*scaffold, *sync.files(top, repo.config(top), check_syntax=False)})
+        lambda: {*scaffold, *sync.files(top, repo.config(top), check_syntax=False, ui_paths=())})
     folders = ("docs/", "plans/", ".factory/", ".forge/", ".github/", ".claude/", ".codex/")
     # Folder exclusions already cover shipped skills; do not repeat every file on Windows argv.
     excluded = [f":(exclude,literal){name}" for name in managed if not name.startswith(folders)]

@@ -1,0 +1,69 @@
+{
+  "base": "0665b2c98d7bd7a174b3835e308804657c039c84",
+  "branch": "fix/when-chat-checkout-cleanup-handles-an-er",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26dc8-e564-7ff2-a1aa-4a8fa2fad388",
+    "head": null,
+    "start": "49d199934c62bdcc60b1637b18508430e4e53adc"
+  },
+  "done_when": "Forge skips an interrupted checkout it cannot read and lists healthy work for newly set up or adopted repos and existing repos after upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b96d3929584ebcd225c9b0e89c109e02389a672eb23c26622306b7a541fe1ef3",
+    "changed": "b57de6678f12ec76820654bf01ee857b70f8989495257fcbf98ae2002836a35e",
+    "commit": "0507b29ebe2d42da9608b80bbc2971db44837332",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8f99362c-b238-4ad9-9fa7-c6f32af859f0",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/codex.py",
+    "tests/test_abandoned_chat_checkout.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T02:22:40.796961+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T05:03:29.478405+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T05:29:44.604396+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T06:00:54.704052+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T06:07:23.650395+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "09f3776f-8815-430a-998e-d1edbc101b3e",
+    "head": "f212d6cf3c5e81a72ade029143eb0a756e72c869",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "When chat checkout cleanup handles an error, the missing import raises a NameError and can stop the Forge command.",
+  "worker": "codex"
+}

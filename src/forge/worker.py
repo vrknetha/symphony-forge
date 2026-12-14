@@ -42,26 +42,9 @@ SETTINGS = ("Workers never edit `forge.toml`. Never edit it even temporarily. It
 SETTINGS_ALLOWED = ("This item's Done-when names `forge.toml`. Edit only the named settings in "
                     "`forge.toml` and nothing else there. To run an extra suite, run its command "
                     "directly alongside `forge test`.")
-TEST_STEPS = {
-    "sample": ("commit your work on this branch first, then walk each demo step in a browser and "
-               "record its result in the `Proof list:`; "
-               "do not add or run automated tests or CI while `sample_data = true`."),
-    "local": ("commit your work on this branch first, then run the change's related tests through "
-              "`forge test` in the foreground once, at the end of your turn. Wait for it to finish; "
-              "rerun only what failed. Run tests only "
-              "through `forge test`: it runs forge.toml's `fast_test`, "
-              "or `test` when none is set, in the machine's one test lane with `{base}` as the "
-              "merge base with `origin/<default branch>`, on at most two test processes; a picker "
-              "run of five or fewer related test files skips the lane's wait unless the test "
-              "command or pytest config has a doctest option. It always runs, including uncommitted "
-              "changes. Then commit any fixes. The nightly full run covers the rest."),
-    "ci": ("leave all automated tests to pull request CI. "
-           "`forge test --change` runs separate lint and type checks on this machine. "
-           "Checks that share a script with tests run in CI."),
-}
 START_HERE = ("Do not read the coordinator guide (the forge skill's `SKILL.md`): this brief has "
-              "everything a worker needs. Start from the files and tests this brief names, and "
-              "search the rest of the repo only for what they call or what calls them. "
+              "everything a worker needs. Start from the files and tests this brief names and "
+              "search only affected paths through callers, callees, config, schemas and tests. "
               "Do not use `forge next` to choose work: it guides the coordinator across all items. "
               "Run it when this brief needs it. "
               "If this round has no failed checks or open findings, complete this brief; "
@@ -159,7 +142,7 @@ def refuse_blocked_merge(top: Path, item: str, command: str, stderr: str) -> Non
 
 
 def prepare(item: str, tool: str | None = None, *,
-            command: str = "work") -> tuple[re.Match[str], Path, str, box_rounds.Result | None]:
+            command: str = "work") -> tuple[re.Match[str], Path, tuple[str, str], box_rounds.Result | None]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
     from forge import stops
 
@@ -168,10 +151,10 @@ def prepare(item: str, tool: str | None = None, *,
         match, top = checkout(item, tool)
         repo.command_fact("worker stop reason", top, dict)[item] = stops.stop_reason(top, item, top)
         default = repo.default_branch(top)
-        first = ""
+        incoming = first = ""
         with codex.hold(top, item, "Build"):
             if repo.merge_open(top):
-                pending[item] = match, top, "", None
+                pending[item] = match, top, ("", ""), None
                 return pending[item]
             recovered = box_rounds.recover(top, item)
             if recovered and (question := questions(recovered.output, recovered.nudged)):
@@ -185,11 +168,12 @@ def prepare(item: str, tool: str | None = None, *,
                     merged.check_returncode()
                 # Round records cannot commit during an unfinished merge. The full brief retries it.
                 files = git("diff", "--name-only", "--diff-filter=U", "-z", cwd=top).rstrip("\0").split("\0")
+                incoming = git("rev-parse", "MERGE_HEAD", cwd=top)
                 git("merge", "--abort", cwd=top)
-                first = (f"First, finish the merge of origin/{default}: run git merge origin/{default}, "
+                first = (f"First, finish the merge of origin/{default}: run git merge {incoming}, "
                          "resolve conflicts, and commit it before other work.\n"
                          f"Conflicting files: {', '.join(files)}\n\n")
-        pending[item] = match, top, first, recovered
+        pending[item] = match, top, (first, incoming), recovered
     return pending[item]
 
 
@@ -210,7 +194,7 @@ def _work(args: argparse.Namespace) -> bool:
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
     selected = getattr(args, "tool", None)
-    match, top, merge_first, recovered = prepare(item, selected, command=getattr(args, "words", "work"))
+    match, top, (merge_first, incoming), recovered = prepare(item, selected, command=getattr(args, "words", "work"))
     conflict_base = getattr(args, "conflict_base", None)
     repo.command_fact("prepared work", top, dict).pop(item)
     stop_reason = repo.command_fact("worker stop reason", top, dict).pop(item, "").partition("\nNext: ")[0]
@@ -228,7 +212,7 @@ def _work(args: argparse.Namespace) -> bool:
             repo.require_finished_merge(top, item)
         elif not conflict_base and completed and _dirty_after_restore(top, item, state):
             print(NUDGING, flush=True)
-            return commit_nudge(top)
+            return commit_nudge(top, base, incoming)
         return ""
 
     from forge import close, nextstep, review, time_records  # close imports story, which imports this module
@@ -286,7 +270,7 @@ def _work(args: argparse.Namespace) -> bool:
     else:
         claude = _ready(top, config, kind, family, design, is_native)
     review.bound_review(top, item, state, state.get("review") or {})
-    findings, failing = _fix_round(state)
+    findings, failing = _fix_round(top, item, state)
     failed = not design and bool(findings or state.get("tests") or
                                  any(name == required or name.startswith(required + " (")
                                      for name, _ in failing for required in config.get("checks", [])))
@@ -383,12 +367,11 @@ def _work(args: argparse.Namespace) -> bool:
             round_number = 1 + len({(entry["conversation"], entry["turn"])
                                     for line in turns.read_text(encoding="utf-8").splitlines()
                                     if "turn" in (entry := json.loads(line))}) if turns.exists() else 1
-        changes = ""
-        if thread:
+        changes = None
+        if thread and not merge_first:
             saved = session_record if is_native else session or codex.record(top, item)
             changes = _changes(top, saved.get("head") or saved["start"])
-        brief, subject = _brief(match, top, state, findings, failing, note, question, round_number,
-                                continued=bool(thread) and not merge_first, changes=changes)
+        brief, subject = _brief(match, top, state, findings, failing, note, question, round_number, changes)
         fresh_brief = None
         if thread:
             fresh_brief, _ = _brief(match, top, state, findings, failing, note, question,
@@ -397,9 +380,6 @@ def _work(args: argparse.Namespace) -> bool:
         if conflict_base and merge_first:
             prefix += ("Use this round only to repair the merge. If the repair needs a product decision, "
                        "leave the conflict for the owner and ask a Question.\n\n")
-        brief = prefix + brief
-        if fresh_brief:
-            fresh_brief = prefix + fresh_brief
         state["status"] = "fixing" if findings or failing else "working"
         state["worker"] = family
         if selected:
@@ -442,14 +422,23 @@ def _work(args: argparse.Namespace) -> bool:
                         print(building, flush=True)
                 box_rounds.require_recovered(top, item)
                 admission["round"] = round_number
+        place = "sample" if repo.sample_data(top, config) else _test_place(top)
+        base: str
+
+        def with_tests(prompt: str) -> str:
+            return prefix + prompt.replace("{forge-test-step}", roles.worker_test_step(place, base, incoming))
+
         repo.record_event(top, item, "work phase", lane_id=admission["id"],
                           phase="fixing_findings" if findings or failing else "building")
         if not remote and saved.get("round_location"):
             box_rounds.record(top, item, round_location=None)
         if is_native:
+            base = git("rev-parse", "HEAD", cwd=top)
+            brief = with_tests(brief)
             driver = agent_tools.tool(family, native=True)
             options = dict(owner=owner, entry=admission, round_number=round_number, role=role,
-                           fresh_brief=fresh_brief or brief, why=fresh, chosen=chosen)
+                           fresh_brief=with_tests(fresh_brief) if fresh_brief else brief,
+                           why=fresh, chosen=chosen, head=base, incoming=incoming)
             if thread:
                 driver.resume(top, item, brief, thread, **options)
             else:
@@ -465,9 +454,13 @@ def _work(args: argparse.Namespace) -> bool:
                 budget = repo.subagent_budget(config, "build" if design else kind.lower())
                 before = review_process.snapshot(top) if design else None
 
-                def before_turn() -> None:
-                    nonlocal before
-                    before = review_process.snapshot(top)
+                def before_turn(prompt: str) -> str:
+                    # Remembering a new session can commit its identity before the builder starts.
+                    nonlocal before, base
+                    base = git("rev-parse", "HEAD", cwd=top)
+                    if design:
+                        before = review_process.snapshot(top)
+                    return with_tests(prompt)
 
                 try:
                     notes = round_notes.take(top, item)
@@ -476,7 +469,7 @@ def _work(args: argparse.Namespace) -> bool:
                         fresh_brief = round_notes.append(fresh_brief, notes)
                     final = _session_round(item, top, brief, fresh_brief, claude,
                             session, thread, None if fresh == "first turn" else fresh,
-                            budget, before_turn if design else None,
+                            budget, before_turn,
                             family=family, chosen=chosen, kind=kind)
                 except (repo.Refused, OSError) as error:
                     # Only both with split falls back; one tool, or the owner's chosen one, keeps its
@@ -513,9 +506,7 @@ def _work(args: argparse.Namespace) -> bool:
                         saved = codex.record(top, item)
                         fresh_brief = brief
                         brief, _ = _brief(match, top, state, findings, failing, note, question,
-                                          round_number, continued=True,
-                                          changes=_changes(top, saved.get("head") or saved["start"]))
-                        brief = prefix + brief
+                                          round_number, _changes(top, saved.get("head") or saved["start"]))
                     on_codex = True
                 else:
                     saved = codex.record(top, item)[family]
@@ -534,6 +525,10 @@ def _work(args: argparse.Namespace) -> bool:
                         follow = next_commit_nudge(follow)
                     outcome = "completed"
                     return False
+            base = remote["source"] if remote else git("rev-parse", "HEAD", cwd=top)
+            brief = with_tests(brief)
+            if fresh_brief:
+                fresh_brief = with_tests(fresh_brief)
             name = f"{match['key']} · {subject}" if match["task"] else f"Fix · {subject}"
             if len(name) > 60:
                 prefix = name[:59]
@@ -590,6 +585,8 @@ def _work(args: argparse.Namespace) -> bool:
                 asked = questions(final, *replies)
                 identity = repo.record_event(top, item, "worker question", question=asked) if asked else None
                 codex._record(codex._item_file(top, item, ".json", kind),
+                              builder_report=native.builder_report(top, [final, *replies])
+                              if outcome == "completed" and not asked else None,
                               question=asked or None, question_id=identity)
                 if asked:
                     print(f"{asked}\nNext: forge work {item} --note \"<answer>\"")
@@ -615,13 +612,16 @@ def _recover_merge(top: Path, item: str, selected: str | None, note: str | None)
     state, saved = repo.read_state(item, top) or {}, codex.record(top, item)
     kind = "Build" if "/" in item or state.get("fix_kind") == "backend" else "Lite"
     family, chosen, _ = repo.worker(cfg, kind.lower(), False, selected or state.get("tool"))
-    prompt = commit_nudge(top) + (f"\nCoordinator note: {note}\n" if note else "")
+    base, incoming = git("rev-parse", "HEAD", cwd=top), git("rev-parse", "MERGE_HEAD", cwd=top)
+    prompt = commit_nudge(top, base, incoming)
+    if note:
+        prompt += f"\nCoordinator note: {note}\n"
     if repo.route(cfg, family, command="work", item=item) == "native" and (
             family != "codex" or cfg["codex_fast"] != "off"):
         with native.hold(top, item, kind, chosen) as (owner, entry):
             _, thread, why = native.resumable(top, item, owner)
             native.hand_out(top, item, owner, entry, state.get("round", 0) + 1, "worker",
-                            prompt, prompt, thread, why, chosen, family)
+                            prompt, prompt, thread, why, chosen, family, base, incoming)
         return
     models = _ready(top, cfg, kind, family, False, False)
     with codex.hold(top, item, kind), machine.agent_slot(top, "work", item, chosen["model"], chosen["effort"]):
@@ -719,32 +719,31 @@ def _approval(key: str, item: str, top: Path) -> str:
     return approved
 
 
-def _changes(top: Path, start: str) -> str:
-    """For a continued conversation: the commits since its last turn ended, and every changed file git
-    sees in the checkout since then, untracked files included through a temporary index, so git's
-    own index stays as it is."""
+def _changes(top: Path, start: str) -> tuple[str, set[str]]:
+    """Return the turn summary and changed paths, including untracked files and both sides of renames."""
     if repo.run("git", "cat-file", "-e", f"{start}^{{commit}}", cwd=top).returncode:
         start = git("hash-object", "-w", "-t", "tree", "--stdin", cwd=top)
         commits = "The previous commit is unavailable, so the list covers the entire checkout."
     else:
         commits = git("log", "--oneline", f"{start}..HEAD", cwd=top) or "None."
     files = repo.checkout_changes(top, start)
+    paths = {path for line in files.splitlines() for path in line.split("\t")[1:]}
     return (f"\n## Since your last turn\n\nThe new commits:\n\n{commits}\n\nChanged files in "
             "the checkout since your last turn ended, new files included:\n\n"
-            f"```text\n{files}```\n")
+            f"```text\n{files}```\n"), paths
 
 
-def _fix_round(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
-    """The open findings at the bar and the failing checks, close's own test run among them, once
-    close has run."""
+def _fix_round(top: Path, item: str, state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+    """A published screen change can fail CI before its first review."""
+    from forge import review, time_records
+
     tests = [("Tests on the close run", state["tests"])] if state.get("tests") else []
-    result = state.get("review")
-    if not result:  # no review yet: no pull request to read checks from
-        return [], tests
-    from forge import review
-
-    findings = [finding for _, finding in review.blocking(result)]
-    return findings, tests + _failing(state.get("branch", ""))
+    result = state.get("review") or {}
+    last_ci = next((e for e in reversed(time_records.read(top, "events"))
+                    if e.get("item") == item and e.get("event") == "CI result"), {})
+    if result or last_ci.get("outcome") == "failed":
+        tests.extend(_failing(state["branch"]))
+    return [finding for _, finding in review.blocking(result)], tests
 
 
 def _failing(branch: str) -> list[tuple[str, str]]:
@@ -790,7 +789,7 @@ def _test_place(top: Path) -> str:
 def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
            findings: list[dict[str, Any]], failing: list[tuple[str, str]],
            note: str | None = None, question: str | None = None,
-           round_number: int = 1, continued: bool = False, changes: str = "") -> tuple[str, str]:
+           round_number: int = 1, changes: tuple[str, set[str]] | None = None) -> tuple[str, str]:
     """The brief from templates/brief.md, where `<!-- if NAME -->` blocks stay only when NAME is
     on, and its subject: the task's name, or the fix's why."""
     on: set[str] = set()
@@ -799,7 +798,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
     settings_text = SETTINGS_ALLOWED if task.settings_allowed(match[0], top, state) else SETTINGS
     values: dict[str, str] = {
         "settings": settings_text,
-        "test_step": TEST_STEPS[_test_place(top)],
+        "test_step": "{forge-test-step}",
         "checkout": top.resolve().as_posix(),
         "start_here": START_HERE,
         "file_ownership": FILE_OWNERSHIP,
@@ -857,23 +856,21 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
                       allowance=state.get("allow_large") or "No recorded allowance")
         known_non_ui = bool(state.get("fix_kind_explicit") and fix_kind and not user_facing)
         topic_text = "\n".join((values["why"], values["done"]))
-    values["prototype_proof"] = ""
-    sample_data = not match["task"] and repo.sample_data(top)
-    if sample_data:
-        values["prototype_proof"] = sample_proof()
-        values["test_step"] = TEST_STEPS["sample"]
-    elif not match["task"] and repo.is_prototype(top):
-        from forge import design
-
+    sample_data = repo.sample_data(top)
+    values["prototype_proof"] = sample_proof() if sample_data else ""
+    if not sample_data:
+        on.add("automated")
+    if not sample_data and not match["task"] and repo.is_prototype(top):
         if design.working_build(top, story.landed_ref(top)):
             template = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
             values["prototype_proof"] = template.split("<!-- prototype-proof -->\n", 1)[1].split(
                 "<!-- sample-data-proof -->\n", 1)[0].strip()
     if user_facing:
         on.add("user-facing")
-    inline_design = user_facing or untyped_fix or continued
+    summary, changed = changes or ("", None)
+    inline_design = user_facing or untyped_fix or changed is not None
     values["design_context"], owned_design = design_context(
-        top, design_text, user_facing, inline_design=inline_design)
+        top, design_text, user_facing, inline_design=inline_design, changed=changed)
     values["theme_file"] = " (`apps/web/src/index.css`)" if (top / "apps/web/src/index.css").is_file() else ""
     if owned_design and inline_design:
         on.add("screen-design")
@@ -890,7 +887,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
             for f in findings) or "None."
         values["checks"] = "\n\n".join(
             f"### {name}\n\n```\n{tail}\n```" for name, tail in failing) or "None."
-    if continued:
+    if changed is not None:
         brief = values["summary"] + "\n\nThe earlier brief in this conversation still applies.\n"
         brief += f"Work in the checkout at `{values['checkout']}`.\n"
         brief += "\n" + START_HERE + "\n"
@@ -923,10 +920,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         if user_facing:
             brief += "\n" + LIVE_RUN + "\n"
         brief += ("\nBefore you stop, " + values["test_step"] + "\n")
-        if sample_data:
-            brief += ("\nWhile `sample_data = true`, `forge close` does not run tests or CI. "
-                      "Commit your browser-walk results in the `Proof list:`.\n")
-        else:
+        if not sample_data:
             brief += ("\n`forge close` pushes the committed branch and runs CI on every platform. "
                       "CI output reaches you in your next round. If you need CI evidence, commit and "
                       "stop instead of asking the coordinator to push or run CI. CI is the merge gate. "
@@ -938,7 +932,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         if findings or failing:
             brief += (f"\n## Fix round\n\n### Open serious findings\n\n{values['findings']}\n"
                       f"\n### Failing checks\n\n{values['checks']}\n")
-        return brief + changes + "\n" + values["handover"] + "\n" + values["prototype_proof"] + "\n", subject
+        return brief + summary + "\n" + values["handover"] + "\n" + values["prototype_proof"] + "\n", subject
     values["standards"] = (HERE / "standards.md").as_posix()
     values["release_notes"] = (HERE / "release-notes").as_posix()
     values["conventions"] = str(CONVENTIONS)
@@ -965,6 +959,8 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         on.add("database")
     else:
         on.add("database-reference")
+    if sample_data:
+        on.discard("browser")
     text = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
     text = text.split("<!-- prototype-proof -->\n", 1)[0]
     text = re.sub(r"<!-- if ([\w-]+) -->\n(.*?)<!-- end -->\n",
@@ -978,7 +974,7 @@ def sample_proof() -> str:
         "<!-- sample-data-proof -->\n", 1)[1].strip()
 
 
-def commit_nudge(top: Path) -> str:
+def commit_nudge(top: Path, base: str, incoming: str = "") -> str:
     """Ask the worker to finish the round using its repo's selected test place."""
     merging = repo.merge_open(top)
     cfg = repo.config(top, ref="HEAD" if merging else None)
@@ -987,13 +983,13 @@ def commit_nudge(top: Path) -> str:
             "Keep the incoming forge.toml unless this change allows settings edits. "
             "Commit the merge with the Git hooks enabled. Follow these check instructions. $test_step\n"
             if merging else COMMIT_NUDGE)
-    prompt = Template(lead).safe_substitute(
-        test_step=TEST_STEPS["sample" if sample else _test_place(top)])
+    place = "sample" if sample else _test_place(top)
+    prompt = Template(lead).substitute(test_step=roles.worker_test_step(place, base, incoming))
     return prompt + ("\n" + sample_proof() + "\n" if sample else "")
 
 
 def design_context(top: Path, text: str, user_facing: bool, *, review_base: str = "",
-                   inline_design: bool = True) -> tuple[str, str]:
+                   inline_design: bool = True, changed: set[str] | None = None) -> tuple[str, str]:
     """The same design and short skill guidance on both hosts; only an owned canvas sets a gate."""
     from forge import autoreview, roles, sync
 
@@ -1023,6 +1019,9 @@ def design_context(top: Path, text: str, user_facing: bool, *, review_base: str 
     generated = autoreview.generated_paths(top, review_base, "HEAD", [
         name for name in names if (top / name).is_file()]) if review_base else set()
     for name in names:
+        if changed is not None and name not in changed:
+            parts.append(f"`{name}` (unchanged)")
+            continue
         path = top / name
         if path.is_file() and name in generated:
             size = repo.git("cat-file", "-s", f"HEAD:{name}", cwd=top)
@@ -1078,7 +1077,7 @@ def _agy_turn(item: str, top: Path, brief: str, chosen: dict[str, str],
 def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, models: list[str],
             session: dict[str, Any] | None, resume: str | None, why: str | None,
             budget: dict[str, str],
-            before_turn: Callable[[], None] | None, *, family: str,
+            before_turn: Callable[[str], str] | None, *, family: str,
             chosen: dict[str, str], kind: str) -> str:
     """Resume with the short brief, or start again with the whole brief if the session is gone."""
     path = codex._item_file(top, item, ".json", "Fix")
@@ -1091,7 +1090,7 @@ def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, mo
         if resume:
             codex.remember(top, item)
             if before_turn is not None:
-                before_turn()
+                brief = before_turn(brief)
             size = log.stat().st_size if log.exists() else 0
             try:
                 return driver.resume(top, item, brief, resume, **options)
@@ -1116,15 +1115,16 @@ def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, mo
             codex._record(path, **{family: session})
             if os.environ.get("FORGE_BOX_GUEST") != "1":
                 codex.remember(top, item, codex._json(path))
+        prompt = fresh_brief or brief
         if before_turn is not None:
-            before_turn()
+            prompt = before_turn(prompt)
         if on_agy:
             try:
-                return driver.start(top, item, fresh_brief or brief, session=fresh_session, **options)
+                return driver.start(top, item, prompt, session=fresh_session, **options)
             finally:
                 if "id" in fresh_session:
                     session = fresh_session
-        return driver.start(top, item, fresh_brief or brief, session_id=session["id"], **options)
+        return driver.start(top, item, prompt, session_id=session["id"], **options)
     finally:
         if session:
             codex._record(path, **{family: {**session, "rounds": rounds + 1,

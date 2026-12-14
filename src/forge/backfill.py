@@ -149,6 +149,10 @@ def rebuild(top: Path, pr: dict[str, Any], *, pushed_head: str = "", read_checks
         settings = tomllib.loads(story.show(top, commit, "forge.toml") or "")
         required = settings.get("checks", [])
         runs = _checks(top, commit) if read_checks and repo.test_place(settings) == "ci" else []
+        runs = [run for run in runs if run.get("head_sha", commit) == commit]
+        if pushed_head and runs:  # First publication can be the only read when close skips the wait.
+            from forge import checks
+            checks.observe(top, key, commit, required, runs)
         named = [run for run in runs if any(run.get("name") == want
                  or str(run.get("name") or "").startswith(want + " (") for want in required)]
         began = [time_records.when(run.get("started_at")) for run in named]
@@ -201,22 +205,21 @@ def rebuild(top: Path, pr: dict[str, Any], *, pushed_head: str = "", read_checks
 
 def seed(body: str, record: dict[str, Any]) -> str:
     """Add evidence inside Forge's section; the usual history writer renders and bounds it."""
-    managed = re.search(r"<!-- forge:begin -->.*?<!-- forge:end -->", body, re.S)
+    managed = time_records.MANAGED_BLOCK.search(body)
     previous = time_records.HISTORY_SECTION.search(managed[0]) if managed else None
     if previous and not time_records.from_body(body):
         # Keep rendered prose, not provenance comments inside the new JSON comment.
-        legacy = re.sub(r"<!--.*?-->", "", previous[0], flags=re.S)
-        record = {**record, "legacy_text": record.get("legacy_text") or
-                  legacy.removeprefix("## How it went\n").strip()}
-    marker = "<!-- forge:time-record " + json.dumps(record, separators=(",", ":")) + " -->\n"
+        legacy = re.sub(r"<!--.*?-->", "", previous["content"], flags=re.S)
+        record = {**record, "legacy_text": record.get("legacy_text") or legacy.strip()}
+    marker = "<!-- forge:time-record " + time_records.record_json(record) + " -->\n"
     if "<!-- forge:begin -->" not in body:
         body = body.rstrip() + "\n\n<!-- forge:begin -->\n<!-- forge:end -->\n"
     def replace(block: re.Match[str]) -> str:
         text = re.sub(r"<!-- forge:time-record \{.*?\} -->\n?", "", block[0], flags=re.S)
         text, count = time_records.HISTORY_SECTION.subn(
             lambda section: section[0].rstrip() + "\n\n" + marker, text, count=1)
-        return text if count else text.replace("<!-- forge:end -->", "## How it went\n\n" + marker + "<!-- forge:end -->", 1)
-    return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", replace, body, count=1, flags=re.S)
+        return text if count else text.removesuffix("<!-- forge:end -->") + "## How it went\n\n" + marker + "<!-- forge:end -->"
+    return time_records.MANAGED_BLOCK.sub(replace, body, count=1)
 
 
 def failed(top: Path) -> None:
