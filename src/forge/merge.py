@@ -31,7 +31,7 @@ REFUSALS = {
     "taken": ("The fix let-the-agent-merge holds other work, so Forge left it alone.", "finish or remove that fix, then forge merge enable"),
     "owner_merges": ("{item} changes the merge setting in forge.toml, so only the repo owner merges its pull request.", "the repo owner merges its pull request, then forge next"),
     "not_ready": ("Forge has no clean ready record for {item}.", "forge close {item}"),
-    "docs_stale": ("The docs-only check for {item} is no longer valid: {problem}", "forge close {item}"),
+    "docs_stale": ("The mechanical review for {item} is no longer valid: {problem}", "forge close {item}"),
     "changed": ("The pull request's head changed since Forge recorded {item} ready.", "forge close {item}"),
     "retest_failed": ("The combined change failed its tests.\n{tests}", "forge work {item}"),
     "dirty_retest": ("The worktree has uncommitted changes:\n{files}",
@@ -310,8 +310,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     config = repo.config(worktree)
                     combined = repo.git("rev-parse", "HEAD", cwd=worktree)
                     state = story.json_of(story.show(worktree, combined, repo.state_path(item)))
-                    if (state.get("review") or {}).get("mechanical_reason") == "docs-only":
-                        if problem := review_skip.docs_only_problem(
+                    if (state.get("review") or {}).get("mechanical") or (state.get("review") or {}).get("mechanical_reason"):
+                        if problem := review_skip.mechanical_problem(
                                 worktree, item, state, config, checked_default, combined, state["review"]):
                             repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
                     if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
@@ -333,8 +333,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     receipt["commit"] = head
                     _save_ready(path, receipt)
             checked_state = story.json_of(story.show(top, head, repo.state_path(item)))
-            if (checked_state.get("review") or {}).get("mechanical_reason") == "docs-only":
-                if problem := review_skip.docs_only_problem(
+            if (checked_state.get("review") or {}).get("mechanical") or (checked_state.get("review") or {}).get("mechanical_reason"):
+                if problem := review_skip.mechanical_problem(
                         top, item, checked_state, config, checked_default, head, checked_state["review"]):
                     repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
             try:

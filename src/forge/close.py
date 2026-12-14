@@ -359,7 +359,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         repo.refuse((docs_check.refusal, f"update the release notes, then forge close {item}"))
     if repairs or records_only and review.blocking(result) or decisions and result.get("mechanical"):
         fresh = False
-    if result.get("mechanical_reason") == "docs-only" and not docs_check.eligible:
+    if (result.get("mechanical") or result.get("mechanical_reason")) and review_skip.mechanical_problem(
+            top, item, state, cfg, base, head, result, live_plan=True):
         fresh = False
     if switch:
         fresh = fresh and result.get("mechanical") is True and not review.blocking(result)

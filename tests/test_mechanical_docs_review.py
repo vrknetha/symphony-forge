@@ -51,6 +51,12 @@ def _pr_check(env, base: str, head: str, branch: str):
 
 def _setup_release_notes(env) -> None:
     env.commit(env.repo.path, "pyproject.toml", "[tool.hatch.build.targets.wheel.force-include]\n")
+    env.commit(env.repo.path, "src/forge/release_notes.py",
+               'from pathlib import Path\nNOTES = Path(__file__).parent / "release-notes"\n'
+               'def list_notes():\n    return list(NOTES.iterdir())\n')
+    env.commit(env.repo.path, "tests/test_release_version.py",
+               'from pathlib import Path\nROOT = Path(__file__).resolve().parents[1]\n'
+               'def check():\n    return list((ROOT / "src/forge/release-notes").glob("v*.md"))\n')
     env.commit(env.repo.path, "src/forge/release-notes/v1.2.58.md", V1_2_58_BASE)
     env.repo.git("push", "-q", "origin", "main")
 
@@ -58,14 +64,17 @@ def _setup_release_notes(env) -> None:
 @pytest.mark.parametrize("case", [
     "release_notes_replay",
     "release_notes_known_issue",
+    "release_notes_code_consumer",
     "release_notes_failed_cut_check",
     "eligible_docs_no_reviewer",
+    "directory_glob_consumer",
     "new_markdown",
     "mixed_code",
     "generated_markdown",
     "prior_block",
     "failed_required_test",
     "pr_check_mixed_forged",
+    "unlabelled_mechanical_rejected",
     "stale_base_pr_check_and_merge",
 ])
 def test_2_mechanical_docs_and_release_notes_review(env, monkeypatch, case):
@@ -93,6 +102,20 @@ def test_2_mechanical_docs_and_release_notes_review(env, monkeypatch, case):
         known = (V1_2_58_BASE + "\n## Known issues\n\n"
                  "- **Example issue.** Symptom. Workaround: retry.\n")
         item, _ = env.start_fix({"src/forge/release-notes/v1.2.58.md": known})
+        closed = env.close(item)
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        assert len(env.review_calls()) == 1
+        return
+
+    if case == "release_notes_code_consumer":
+        _setup_release_notes(env)
+        env.commit(env.repo.path, "scripts/read_notes.py",
+                   'from pathlib import Path\n'
+                   'TEXT = Path("src/forge/release-notes/v1.2.58.md").read_text()\n')
+        env.repo.git("push", "-q", "origin", "main")
+        item, _ = env.start_fix(
+            {"src/forge/release-notes/v1.2.58.md": V1_2_58_BASE + V1_2_58_ADDED_BULLETS},
+        )
         closed = env.close(item)
         assert closed.returncode == 0, closed.stdout + closed.stderr
         assert len(env.review_calls()) == 1
@@ -142,6 +165,18 @@ def test_2_mechanical_docs_and_release_notes_review(env, monkeypatch, case):
         assert checked.returncode == 0, checked.stdout + checked.stderr
         return
 
+    if case == "directory_glob_consumer":
+        env.commit(env.repo.path, "docs/start.md", "# Start\n\nOld text.\n")
+        env.commit(env.repo.path, "scripts/validate_docs.py",
+                   'from pathlib import Path\n'
+                   'PAGES = list(Path("docs").glob("*.md"))\n')
+        env.repo.git("push", "-q", "origin", "main")
+        item, _ = env.start_fix({"docs/start.md": "# Start\n\nUpdated text.\n"})
+        closed = env.close(item)
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        assert len(env.review_calls()) == 1
+        return
+
     if case == "new_markdown":
         item, _ = env.start_fix({"docs/brand-new.md": "# New guide\n"})
         closed = env.close(item)
@@ -151,6 +186,7 @@ def test_2_mechanical_docs_and_release_notes_review(env, monkeypatch, case):
 
     if case == "mixed_code":
         env.commit(env.repo.path, "docs/start.md", "# Start\n\nOld text.\n")
+        env.commit(env.repo.path, "app.py", "x = 0\n")
         env.repo.git("push", "-q", "origin", "main")
         item, _ = env.start_fix({"docs/start.md": "# Start\n\nUpdated.\n", "app.py": "x = 1\n"})
         closed = env.close(item)
@@ -204,6 +240,7 @@ def test_2_mechanical_docs_and_release_notes_review(env, monkeypatch, case):
 
     if case == "pr_check_mixed_forged":
         env.commit(env.repo.path, "docs/start.md", "# Start\n\nOld.\n")
+        env.commit(env.repo.path, "app.py", "x = 0\n")
         env.repo.git("push", "-q", "origin", "main")
         item, where = env.start_fix({"docs/start.md": "# Start\n\nUpdated.\n"})
         closed = env.close(item)
@@ -211,8 +248,8 @@ def test_2_mechanical_docs_and_release_notes_review(env, monkeypatch, case):
         state_file = where / ".factory" / "fixes" / f"{item}.json"
         original_review = json.loads(state_file.read_text("utf-8"))["review"]
         assert original_review["mechanical_reason"] == "docs-only"
-        # Add a code file, run a normal close to get a valid fingerprint, then forge mechanical_reason.
-        env.commit(where, "app.py", "x = 1\n", "Add code")
+        # Modify existing app.py in place so addition checks cannot mask the mixed-patch rule.
+        env.commit(where, "app.py", "x = 1\n", "Modify code")
         closed2 = env.close(item)
         assert closed2.returncode == 0, closed2.stdout + closed2.stderr
         saved = json.loads(state_file.read_text("utf-8"))
@@ -223,6 +260,47 @@ def test_2_mechanical_docs_and_release_notes_review(env, monkeypatch, case):
                             env.repo.git("rev-parse", "HEAD", cwd=where), f"fix/{item}")
         assert refused.returncode != 0
         assert "marked docs-only" in refused.stderr
+        return
+
+    if case == "unlabelled_mechanical_rejected":
+        _agent(env)
+        env.commit(env.repo.path, "docs/start.md", "# Start\n\nOld.\n")
+        env.repo.git("push", "-q", "origin", "main")
+        item, where = env.start_fix({"docs/start.md": "# Start\n\nUpdated.\n"})
+        closed = env.close(item)
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        assert env.review_calls() == []
+        # Strip mechanical_reason while keeping mechanical=True and the same fingerprint.
+        state_file = where / ".factory" / "fixes" / f"{item}.json"
+        saved = json.loads(state_file.read_text("utf-8"))
+        saved["review"].pop("mechanical_reason")
+        head = env.commit(where, f".factory/fixes/{item}.json", json.dumps(saved), "Strip mechanical_reason")
+        ready_path = env.repo.path / ".git" / "forge" / "ready" / f"{item}.json"
+        receipt = json.loads(ready_path.read_text("utf-8"))
+        receipt["commit"] = head
+        ready_path.write_text(json.dumps(receipt) + "\n", encoding="utf-8")
+        receipt_before = ready_path.read_text("utf-8")
+        env.commit(env.repo.path, ".gitattributes", "docs/start.md linguist-generated\n")
+        env.repo.git("push", "-q", "origin", "main")
+        new_base = env.repo.git("rev-parse", "origin/main")
+        pr_refused = _pr_check(env, new_base, head, f"fix/{item}")
+        assert pr_refused.returncode != 0
+        assert "without an eligible exception" in pr_refused.stderr
+        env.gh.respond("pr", "view", f"fix/{item}", stdout=json.dumps({
+            "number": 7, "state": "OPEN", "baseRefName": "main",
+            "headRefName": f"fix/{item}", "headRefOid": head,
+            "title": "Fix docs", "isDraft": False, "body": "",
+        }))
+        env.gh.respond("api", "graphql", stdout=json.dumps({"data": {"repository": {"mergeQueue": None}}}))
+        merged = env.repo.forge("merge", item)
+        assert merged.returncode != 0
+        assert "forge close" in merged.stderr
+        assert ready_path.read_text("utf-8") == receipt_before
+        assert env.gh_calls("pr", "merge") == []
+        # close also refuses to reuse the unlabelled mechanical receipt and runs model review.
+        reclosed = env.close(item)
+        assert reclosed.returncode == 0, reclosed.stdout + reclosed.stderr
+        assert len(env.review_calls()) == 1
         return
 
     if case == "stale_base_pr_check_and_merge":
