@@ -59,8 +59,12 @@ def session() -> dict[str, Any]:
         seen.add(pid)
         candidate = codex.identity(pid)
         command = (candidate or {}).get("command", "").replace("\\", "/")
-        name = Path(command if os.name == "nt" else command.split()[0]).name.lower() if command else ""
-        if name.startswith("agy" if tool == "antigravity" else tool):
+        executable = Path((command if os.name == "nt" else command.split()[0]).lower()) if command else None
+        name = executable.name if executable else ""
+        if name.startswith("agy" if tool == "antigravity" else tool) or (
+            tool == "claude" and executable is not None
+            and ".claude" in executable.parts[:-1] and bool(re.match(r"v?\d+\.\d+", name))
+        ):
             owner = candidate
             break
         if tool != "antigravity" and node is None and name in ("node", "node.exe"):
