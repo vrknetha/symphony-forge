@@ -1088,7 +1088,7 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         monkeypatch.setenv("FORGE_CHECKS_WAIT", "999999999")
     _install_multi_gh(land, tmp_path)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "30" if case == "two_part_human_merge"
-                       else "1800" if case == "human_merge_after_24h_resumes_dependent_work" else "0.05")
+                       else "7200" if case == "human_merge_after_24h_resumes_dependent_work" else "0.05")
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
 
     if case == "never_acts_outside_temp_folder":
@@ -1299,9 +1299,8 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
                                "--slug", "local-only").returncode == 0
         branch = "fix/local-only"
         land.repo.git("worktree", "remove", str(tmp_path / "repo-fix-local-only"))
-        # Remove any remote ref so the branch exists only locally.
+        # Remove the remote ref so the branch exists only locally.
         land.repo.git("push", "-q", "origin", "--delete", branch)
-        land.repo.git("branch", "-r", "-d", f"origin/{branch}")
         assert not (tmp_path / "repo-fix-local-only").exists()
         assert land.repo.git("branch", "--list", branch)
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)

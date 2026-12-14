@@ -210,8 +210,15 @@ def _part_work(top: Path, unstarted: dict[str, dict[str, str]], local: set[str],
 
 def _safe_pr_state(top: Path, branch: str) -> str | None:
     """Check pull request state for `branch`; None on transient read failure."""
+    from forge import release
+
     try:
-        return (close._pull_request(top, branch) or {}).get("state") or ""
+        production = release.setting(top)
+        prs = json.loads(close._gh(top, "pr", "list", "--head", branch, "--state", "all",
+                                   "--json", "state,baseRefName"))
+        states = {pr.get("state") for pr in prs if isinstance(pr, dict)
+                  and (production is None or pr.get("baseRefName") != production)}
+        return next((state for state in ("OPEN", "MERGED", "CLOSED") if state in states), "")
     except Exception as exc:
         if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
             raise
