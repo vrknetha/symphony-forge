@@ -107,7 +107,7 @@ from pathlib import Path
 import slack_sdk.socket_mode as socket_mode
 
 class FakeSocketModeClient:
-    def __init__(self, *, app_token, web_client, logger):
+    def __init__(self, *, app_token, web_client, logger, auto_reconnect_enabled=True):
         self.app_token = app_token
         self.socket_mode_request_listeners = []
 
@@ -231,25 +231,28 @@ socket_mode.SocketModeClient = FakeSocketModeClient
                 }) + "\n")
                 process.stdin.flush()
 
-            event(alice_process, "wrong-team", team="T2", text="<@U1> ignored")
-            event(alice_process, "wrong-channel", channel="C2", text="<@U1> ignored")
-            event(alice_process, "unknown-bot", bot="B3", text="<@U1> ignored")
+            # Done-when 3 (WAKE) requires bot posts to put the destination on line 1
+            # and "From <owner> <session>" on line 2 (replacing PROVE's single-line bot text).
+            event(alice_process, "wrong-team", team="T2", text="<@U1>\nFrom U2 pilot\nignored")
+            event(alice_process, "wrong-channel", channel="C2", text="<@U1>\nFrom U2 pilot\nignored")
+            event(alice_process, "unknown-bot", bot="B3", text="<@U1>\nFrom U2 pilot\nignored")
             for process in ready:
-                event(process, "alice-message", text="<@U1> from Bob")
-                event(process, "alice-message", text="<@U1> duplicate")
-                event(process, "alice-followup", text="<@U1> after duplicate")
-                event(process, "bob-message", bot="B1", text="<@U2> from Alice")
+                event(process, "alice-message", text="<@U1>\nFrom U2 pilot\nfrom Bob")
+                event(process, "alice-message", text="<@U1>\nFrom U2 pilot\nduplicate")
+                event(process, "alice-followup", text="<@U1>\nFrom U2 pilot\nafter duplicate")
+                event(process, "bob-message", bot="B1", text="<@U2>\nFrom U1 pilot\nfrom Alice")
 
             alice_message = alice_channel.get(timeout=5)
             assert alice_message["method"] == "notifications/claude/channel"
-            assert alice_message["params"]["content"] == "<@U1> from Bob"
+            assert alice_message["params"]["content"] == "<@U1>\nFrom U2 pilot\nfrom Bob"
             assert alice_channel.get(timeout=5)["params"]["content"] == (
-                "<@U1> after duplicate")
+                "<@U1>\nFrom U2 pilot\nafter duplicate")
             bob_message = bob_channel.get(timeout=5)
             assert bob_message["method"] == "notifications/claude/channel"
-            assert bob_message["params"]["content"] == "<@U2> from Alice"
+            assert bob_message["params"]["content"] == "<@U2>\nFrom U1 pilot\nfrom Alice"
             assert bob_message["params"]["meta"] == {
                 "channel": "C1", "event_id": "bob-message", "sender": "U1",
+                "sender_session": "pilot",
                 "ts": "1700000000.bob-message", "thread_ts": "1700000000.0",
             }
 
@@ -257,9 +260,9 @@ socket_mode.SocketModeClient = FakeSocketModeClient
             assert alice_process.wait(timeout=5) == 0
             assert (alice_root / "closed").is_file()
             event(bob_process, "after-disconnect", bot="B1",
-                  text="<@U2> while Alice is offline")
+                  text="<@U2>\nFrom U1 pilot\nwhile Alice is offline")
             assert bob_channel.get(timeout=5)["params"]["content"] == (
-                "<@U2> while Alice is offline")
+                "<@U2>\nFrom U1 pilot\nwhile Alice is offline")
         finally:
             for process in listener_processes:
                 if process.poll() is None:
