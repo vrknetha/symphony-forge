@@ -1,0 +1,24 @@
+{
+  "accounting_since": "2026-12-14T02:16:22.446330+00:00",
+  "base": "7b829361d941ab699ab1dcd875a647172bfc815e",
+  "branch": "fix/src-forge-checks-py-performs-a-lazy-impo",
+  "done_when": "src/forge/checks.py imports citime at module top level and active CI waits complete without performing a lazy citime import mid-flight.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/checks.py",
+    "src/forge/citime.py",
+    "tests/test_ci_time_report.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T02:16:22.433036+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "src/forge/checks.py performs a lazy import of forge.citime mid-wait during CI checks, which can crash with ImportError or ModuleNotFoundError if Forge is upgraded or reinstalled while a close wait is active."
+}
