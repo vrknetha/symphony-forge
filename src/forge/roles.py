@@ -135,18 +135,21 @@ FAMILY_NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antig
 
 
 def review_family(cfg: dict[str, Any], built_by: str | None, item: str,
-                  available: Callable[[str], bool] | None = None) -> str:
+                  available: Callable[[str], bool] | None = None,
+                  *, check_installed: bool = True) -> str:
     """Select the reviewer for this build and honor explicit family exclusions."""
     selected = cfg.get("reviews")
     codex_bin = os.environ.get("CODEX_BIN") or "codex"
     tools = cfg["tools"]
     def require(family: str, explicit: bool) -> str:
-        if available and available(family):
+        if not check_installed or (available and available(family)):
             return family
         return _require_reviewer(family, tools, codex_bin, explicit)
 
     if not selected and tools == "both" and not built_by:
         # Old work without a builder record has no family to exclude.
+        if not check_installed:
+            return "codex"
         if available:
             for family in ("codex", "claude"):
                 if available(family):
