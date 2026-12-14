@@ -171,6 +171,14 @@ if args[:2] == ["pr", "edit"] and "--body-file" in args and len(args) > 2 and ar
             path.write_text(json.dumps(data), "utf-8")
             answer("")
 
+if args[:2] == ["pr", "close"] and len(args) > 2 and args[2].isdigit():
+    for path in here.glob("pr-*.json"):
+        data = json.loads(path.read_text("utf-8"))
+        if data.get("number") == int(args[2]):
+            data["state"] = "CLOSED"
+            path.write_text(json.dumps(data), "utf-8")
+            answer("")
+
 if args[:2] == ["pr", "list"] and "--head" in args:
     branch = args[args.index("--head") + 1]
     data = saved_pr(branch)
