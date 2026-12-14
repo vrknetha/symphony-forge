@@ -164,7 +164,7 @@
     "last_finding_number": 6,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -195,13 +195,20 @@
     {
       "at": "2026-12-14T22:42:17.820149+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T22:42:28.545962+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "5f4f85e9a62ce4efcc65fd0d6169ac783588a70a",
-    "keys": {},
-    "round": null
+    "close": "e913cfd3-42c9-404c-b6ab-43e76f9e7e96",
+    "head": "8b2551c6400263841d60a04c44aa43cfcd252a3f",
+    "keys": {
+      "the open P0 not done: the machine also switches itself off. in src/forge/templates/aws/guest.sh": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
