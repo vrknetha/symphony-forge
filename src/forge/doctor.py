@@ -809,7 +809,8 @@ def doctor(args: argparse.Namespace) -> int:
     if "python -m forge.fasttest" in cfg["fast_test"]:
         add("fast_test still runs python -m forge.fasttest in the client's environment.",
             'replace it with fast_test = "forge test --pytest {base}" in forge.toml')
-    if not cfg["test"]: add("forge.toml has no test command.", "ask your agent to set test in forge.toml, then run forge sync")
+    if not cfg["test"] and not repo.sample_data(top, cfg):
+        add("forge.toml has no test command.", "ask your agent to set test in forge.toml, then run forge sync")
     elif cfg["test_place"] == "ci" and "tests" in cfg["checks"]:
         workflow = sync.read(top / sync.WORKFLOW_PATH)
         tests_job = re.search(r"^  tests:\n(.*?)(?=^  [\w-]+:\n|\Z)", workflow, re.M | re.S)
