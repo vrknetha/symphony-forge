@@ -91,7 +91,7 @@
     "last_finding_number": 3,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -114,13 +114,20 @@
     {
       "at": "2026-12-14T21:50:55.278218+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T21:51:11.322179+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "6e1a5fae1f51131bd9b1a3a9c07a4f35b82b09e6",
-    "keys": {},
-    "round": null
+    "close": "e4684d95-6391-4697-b207-1b816a06cce4",
+    "head": "b7210771337d9bb40ed652ba9cb6b8a2d981443d",
+    "keys": {
+      "the open P0 gate: secret isolation test evaluates a fabricated iam policy in tests/test_aws_capacity.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
