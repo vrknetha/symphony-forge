@@ -184,10 +184,13 @@ exports.DeleteItemCommand = class { constructor(input) { this.input = input; } }
 exports.ScanCommand = class { constructor(input) { this.input = input; } };
 exports.TransactWriteItemsCommand = class { constructor(input) { this.input = input; } };
 exports.rows = {};
+exports.scanError = null;
+exports.updateError = null;
 function checkCondition(row, cond, names, values) {
   if (!cond) return true;
   return cond.split(' OR ').some(part => {
     if (part === 'attribute_not_exists(pk)') return !row;
+    if (part === 'attribute_exists(pk)') return Boolean(row);
     const match = /^(#\w+) IN \((.*)\)$/.exec(part);
     if (!match) throw Error('Unexpected condition: ' + part);
     return match[2].split(', ').some(value => row?.[names[match[1]]]?.S === values[value].S);
@@ -197,6 +200,7 @@ function applyUpdate(row, expr, names = {}, values = {}) {
   if (!expr.startsWith('SET ')) throw Error('Unexpected update: ' + expr);
   for (const part of expr.slice(4).split(',')) {
     const [lhs, rhs] = part.trim().split('=').map(s => s.trim());
+    if (values[rhs] === undefined) throw Error('Missing update value: ' + rhs);
     row[names[lhs] ?? lhs] = structuredClone(values[rhs]);
   }
 }
@@ -205,6 +209,11 @@ exports.DynamoDBClient = class {
     const extra = JSON.parse(process.env.EXTRA_FIELDS || '{}');
     if (cmd instanceof exports.ScanCommand) {
       if (cmd.input.TableName !== 'forge-runners-42') throw Error('Wrong table');
+      if (exports.scanError) {
+        const spec = exports.scanError;
+        if (spec.once) exports.scanError = null;
+        throw Object.assign(Error(spec.message || spec.name), { name: spec.name, Code: spec.name });
+      }
       return { Items: Object.values(exports.rows).map(r => structuredClone(r)), ...extra };
     }
     if (cmd instanceof exports.PutItemCommand) {
@@ -220,6 +229,15 @@ exports.DynamoDBClient = class {
     if (cmd instanceof exports.UpdateItemCommand) {
       if (cmd.input.TableName !== 'forge-runners-42') throw Error('Wrong table');
       const key = cmd.input.Key.pk.S;
+      if (exports.updateError && (!exports.updateError.pk || exports.updateError.pk === key)) {
+        const spec = exports.updateError;
+        if (spec.once) exports.updateError = null;
+        throw Object.assign(Error(spec.message || spec.name), { name: spec.name, Code: spec.name });
+      }
+      if (!checkCondition(exports.rows[key], cmd.input.ConditionExpression,
+                          cmd.input.ExpressionAttributeNames, cmd.input.ExpressionAttributeValues)) {
+        throw Object.assign(Error(), { name: 'ConditionalCheckFailedException' });
+      }
       const row = exports.rows[key] ?? (exports.rows[key] = { pk: { S: key } });
       applyUpdate(row, cmd.input.UpdateExpression, cmd.input.ExpressionAttributeNames, cmd.input.ExpressionAttributeValues);
       return { ...extra };
@@ -341,7 +359,8 @@ const { createHmac, generateKeyPairSync } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const webhook = require('./webhook/index.js');
 const timer = require('./timer/index.js');
-const { rows } = require('@aws-sdk/client-dynamodb');
+const ddb = require('@aws-sdk/client-dynamodb');
+const { rows } = ddb;
 const { secrets, createdSecrets, deletedSecrets, deleteErrors } = require('@aws-sdk/client-secrets-manager');
 const ec2 = require('@aws-sdk/client-ec2');
 
@@ -448,6 +467,24 @@ globalThis.fetch = async (url, options = {}) => {
       ec2.nextError = step.error || null;
     } else if (step.op === 'ec2_terminate_error') {
       ec2.terminateError = step.error || null;
+    } else if (step.op === 'dynamodb_scan_error') {
+      ddb.scanError = step.error || null;
+    } else if (step.op === 'dynamodb_update_error') {
+      ddb.updateError = step.error || null;
+    } else if (step.op === 'guest_mark') {
+      const payload = structuredClone(step.payload);
+      if (step.recorded_now !== undefined && payload.ExpressionAttributeValues) {
+        const current = String(Math.floor(nowMs / 1000));
+        for (const val of Object.values(payload.ExpressionAttributeValues)) {
+          if (val && typeof val === 'object' && val.N === String(step.recorded_now)) {
+            val.N = current;
+          }
+        }
+      }
+      if (step.instance_id && step.recorded_instance_id && payload.Key?.pk?.S) {
+        payload.Key.pk.S = payload.Key.pk.S.replace(step.recorded_instance_id, step.instance_id);
+      }
+      await new ddb.DynamoDBClient({}).send(new ddb.UpdateItemCommand(payload));
     } else if (step.op === 'mark_machine') {
       const key = `${process.env.MACHINE_ROLE_ID}:${step.instance_id}`;
       const row = rows[key] ?? (rows[key] = { pk: { S: key }, instanceId: { S: step.instance_id } });
@@ -501,9 +538,11 @@ def run_launch(folder, webhook_package, timer_package, events, *, app=None, extr
 def run_guest_userdata(
     folder, user_data, *, secret_name, secret_value, runner_url, runner_sha256,
     retry_once=True, instance_id="i-0001", table_name="forge-runners-42",
-    machine_role_id="AROAEXAMPLE", heartbeats=0, fail_secret=False, expect_returncode=0,
+    machine_role_id="AROAEXAMPLE", heartbeats=0, fail_secret=False,
+    fail_marks_after=None, runner_stays_alive=False, start_time=1796119200,
+    expect_returncode=0,
 ):
-    """Execute the emitted UserData shell script with stubbed host commands and fake IMDS/Secrets/DynamoDB."""
+    """Execute the emitted UserData shell script with stubbed host commands, virtual clock, and real jq."""
     import sys
     import tarfile
 
@@ -516,18 +555,31 @@ def run_guest_userdata(
     curl_log = folder / "curl.jsonl"
     runner_log = folder / "runner.jsonl"
     state_path = folder / "curl-state.json"
-    state_path.write_text(json.dumps({"reads": 0, "sleeps300": 0}), encoding="utf-8")
+    state_path.write_text(json.dumps({"reads": 0, "sleeps300": 0, "marks": 0}), encoding="utf-8")
+    clock_path = folder / "clock.txt"
+    clock_path.write_text(str(int(start_time)), encoding="utf-8")
+    started_marker = folder / "runner-started"
     done_marker = folder / "runner-done"
 
-    # Build a real runner tarball whose ./run.sh logs its arguments and waits for heartbeats if requested.
+    # Build a real runner tarball whose ./run.sh logs its arguments and waits when requested.
     tarball = folder / "fake-runner.tar.gz"
     run_sh = folder / "run.sh"
     run_sh.write_text(
         f'#!{sys.executable}\n'
-        f'import json, pathlib, sys, time\n'
+        f'import json, pathlib, signal, sys, time\n'
+        f'def _on_term(_signum, _frame):\n'
+        f'    with open({json.dumps(str(runner_log))}, "a", encoding="utf-8") as out:\n'
+        f'        out.write(json.dumps(["SIGTERM"]) + "\\n")\n'
+        f'    sys.exit(143)\n'
+        f'signal.signal(signal.SIGTERM, _on_term)\n'
         f'with open({json.dumps(str(runner_log))}, "a", encoding="utf-8") as out:\n'
         f'    out.write(json.dumps(sys.argv[1:]) + "\\n")\n'
-        f'if {int(heartbeats)} > 0:\n'
+        f'pathlib.Path({json.dumps(str(started_marker))}).write_text("ok", encoding="utf-8")\n'
+        f'if {repr(bool(runner_stays_alive))}:\n'
+        f'    deadline = time.monotonic() + 15\n'
+        f'    while time.monotonic() < deadline:\n'
+        f'        time.sleep(0.02)\n'
+        f'elif {int(heartbeats)} > 0:\n'
         f'    marker = pathlib.Path({json.dumps(str(done_marker))})\n'
         f'    deadline = time.monotonic() + 15\n'
         f'    while not marker.exists() and time.monotonic() < deadline:\n'
@@ -548,11 +600,28 @@ def run_guest_userdata(
                      f'with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:\n'
                      f'    out.write(json.dumps([{json.dumps(cmd)}, *sys.argv[1:]]) + "\\n")\n')
 
+    install("date", f'''#!{sys.executable}
+import os, pathlib, sys
+if sys.argv[1:] == ["+%s"]:
+    print(pathlib.Path({json.dumps(str(clock_path))}).read_text(encoding="utf-8").strip())
+else:
+    os.execv("/bin/date", ["date", *sys.argv[1:]])
+''')
+
     install("sleep", f'''#!{sys.executable}
-import json, pathlib, sys
+import json, pathlib, sys, time
+if sys.argv[1:] == ["300"] and ({repr(bool(runner_stays_alive))} or {int(heartbeats)} > 0):
+    started = pathlib.Path({json.dumps(str(started_marker))})
+    deadline = time.monotonic() + 5
+    while not started.exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
 with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:
     out.write(json.dumps(["sleep", *sys.argv[1:]]) + "\\n")
-if sys.argv[1:] == ["300"] and {int(heartbeats)} > 0:
+clock_file = pathlib.Path({json.dumps(str(clock_path))})
+now = int(clock_file.read_text(encoding="utf-8").strip())
+if sys.argv[1:]:
+    clock_file.write_text(str(now + int(float(sys.argv[1]))), encoding="utf-8")
+if sys.argv[1:] == ["300"] and {int(heartbeats)} > 0 and not {repr(bool(runner_stays_alive))}:
     state_file = pathlib.Path({json.dumps(str(state_path))})
     state = json.loads(state_file.read_text(encoding="utf-8"))
     state["sleeps300"] += 1
@@ -573,8 +642,12 @@ if digest != {json.dumps(runner_sha256)} or not pathlib.Path(path).is_file():
     sys.stderr.write(f"checksum mismatch: {{digest}}\\n")
     sys.exit(1)
 ''')
-    install("jq", f'''#!{sys.executable}
-import json, sys
+    real_jq = shutil.which("jq")
+    if real_jq:
+        install("jq", f'#!/bin/sh\nexec {json.dumps(real_jq)} "$@"\n')
+    else:
+        install("jq", f'''#!{sys.executable}
+import json, re, sys
 args = sys.argv[1:]
 if "-cn" in args:
     kv = {{}}
@@ -586,19 +659,9 @@ if "-cn" in args:
         else:
             i += 1
     expr = args[-1]
-    if "TableName" in expr:
-        obj = {{
-            "TableName": kv["table"],
-            "Key": {{"pk": {{"S": kv["pk"]}}}},
-            "ConditionExpression": "attribute_exists(pk)",
-            "UpdateExpression": "SET markedAt = :now",
-            "ExpressionAttributeValues": {{":now": {{"N": kv["now"]}}}},
-        }}
-    else:
-        obj = {{"SecretId": kv["id"]}}
-        if "ForceDeleteWithoutRecovery:true" in expr:
-            obj["ForceDeleteWithoutRecovery"] = True
-    print(json.dumps(obj))
+    expr = re.sub(r'(?<=[{{,])\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*:', lambda m: f'"{{m.group(1)}}":', expr)
+    expr = re.sub(r'\\$([A-Za-z_][A-Za-z0-9_]*)', lambda m: json.dumps(kv[m.group(1)]), expr)
+    print(json.dumps(json.loads(expr), separators=(",", ":")))
 else:
     data = json.loads(sys.stdin.read() or "{{}}")
     field = args[-1].lstrip(".").split()[0]
@@ -606,12 +669,12 @@ else:
     print("" if val is None else val)
 ''')
     install("su", f'''#!{sys.executable}
-import json, subprocess, sys
+import json, os, sys
 args = sys.argv[1:]
 with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:
     out.write(json.dumps(["su", *args]) + "\\n")
 cmd = args[args.index("-c") + 1]
-sys.exit(subprocess.run(["bash", "-c", cmd]).returncode)
+os.execvp("bash", ["bash", "-c", cmd])
 ''')
     expected_pk = f"{machine_role_id}:{instance_id}"
     install("curl", f'''#!{sys.executable}
@@ -692,6 +755,13 @@ elif url == "https://dynamodb.ap-south-1.amazonaws.com/":
     payload = json.loads(data)
     assert payload["TableName"] == {json.dumps(table_name)}, payload
     assert payload["Key"] == {{"pk": {{"S": {json.dumps(expected_pk)}}}}}, payload
+    state_file = pathlib.Path({json.dumps(str(state_path))})
+    state = json.loads(state_file.read_text(encoding="utf-8"))
+    state["marks"] += 1
+    state_file.write_text(json.dumps(state), encoding="utf-8")
+    limit = {repr(fail_marks_after)}
+    if limit is not None and state["marks"] > limit:
+        sys.exit(22)
     print("{{}}")
 else:
     sys.exit(1)
@@ -701,11 +771,15 @@ else:
     script_path.write_text(user_data, encoding="utf-8")
     run = subprocess.run(["bash", str(script_path)], cwd=folder, text=True, capture_output=True, timeout=40,
                          env={"PATH": f"{fake_bin}{os.pathsep}/usr/bin{os.pathsep}/bin", "HOME": str(folder)})
-    assert run.returncode == expect_returncode, run.stdout + run.stderr
+    if expect_returncode == "nonzero":
+        assert run.returncode != 0, run.stdout + run.stderr
+    else:
+        assert run.returncode == expect_returncode, run.stdout + run.stderr
     read_lines = lambda p: [json.loads(line) for line in p.read_text("utf-8").splitlines() if line.strip()] if p.exists() else []
     return {
         "returncode": run.returncode,
         "commands": read_lines(log_path),
         "curl": read_lines(curl_log),
         "runner": read_lines(runner_log),
+        "clock": int(clock_path.read_text(encoding="utf-8").strip()),
     }

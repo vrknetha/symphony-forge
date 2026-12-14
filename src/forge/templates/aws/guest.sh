@@ -5,6 +5,8 @@ RUNNER_VERSION="${RUNNER_VERSION:-2.339.0}"
 RUNNER_SHA256="${RUNNER_SHA256:-f0838d46be1acab720e7d01fdb60ff7b3b5b6c763c3de9d045aadfcbbb4a1599}"
 
 BOOT_START="$(date +%s)"
+HARD_DEADLINE=$(( BOOT_START + 175 * 60 ))
+LAST_MARK_OK="${BOOT_START}"
 HEARTBEAT_PID=""
 cleanup() {
   if [ -n "${HEARTBEAT_PID}" ]; then
@@ -76,9 +78,9 @@ done
 
 MACHINE_KEY="${FORGE_MACHINE_ROLE_ID}:${INSTANCE_ID}"
 mark_alive() {
-  NOW="$(date +%s)"
+  NOW="$(date +%s)" || return 1
   PAYLOAD="$(jq -cn --arg table "${FORGE_TABLE_NAME}" --arg pk "${MACHINE_KEY}" --arg now "${NOW}" \
-    '{TableName:$table,Key:{pk:{S:$pk}},ConditionExpression:"attribute_exists(pk)",UpdateExpression:"SET markedAt = :now",ExpressionAttributeValues:{":now":{N:$now}}}')"
+    '{TableName:$table,Key:{pk:{S:$pk}},ConditionExpression:"attribute_exists(pk)",UpdateExpression:"SET markedAt = :now",ExpressionAttributeValues:{":now":{N:$now}}}')" || return 1
   printf 'user = "%s:%s"\n' "${AWS_KEY}" "${AWS_SECRET}" | \
     curl -fsS --connect-timeout 10 --max-time 30 --aws-sigv4 "aws:amz:${AWS_REGION}:dynamodb" -K - \
       -H "X-Amz-Target: DynamoDB_20120810.UpdateItem" \
@@ -88,15 +90,34 @@ mark_alive() {
       "${DYNAMO_URL}" >/dev/null
 }
 
+arm_deadline() {
+  NOW="$(date +%s)"
+  MARK_DEADLINE=$(( LAST_MARK_OK + 15 * 60 ))
+  EFFECTIVE="${MARK_DEADLINE}"
+  if [ "${HARD_DEADLINE}" -lt "${EFFECTIVE}" ]; then
+    EFFECTIVE="${HARD_DEADLINE}"
+  fi
+  REMAINING_SEC=$(( EFFECTIVE - NOW ))
+  if [ "${REMAINING_SEC}" -le 0 ]; then
+    shutdown -P now || true
+    return 1
+  fi
+  REMAINING_MIN=$(( REMAINING_SEC / 60 ))
+  if [ "${REMAINING_MIN}" -lt 1 ]; then
+    REMAINING_MIN=1
+  fi
+  shutdown -P "+${REMAINING_MIN}" || true
+  return 0
+}
+
+deadline_expired() {
+  NOW="$(date +%s)"
+  [ "${NOW}" -ge "${HARD_DEADLINE}" ] || [ "${NOW}" -ge $(( LAST_MARK_OK + 15 * 60 )) ]
+}
+
 cd "${RUNNER_DIR}"
 printf '%s' "${JIT_CONFIG}" | su -s /bin/bash runner -c 'exec ./run.sh --jitconfig "$(cat)"' &
 RUNNER_PID=$!
-
-# Replace the 15-minute boot-abort timer with the remaining lifetime cap up to 175 minutes.
-ELAPSED_MIN=$(( ($(date +%s) - BOOT_START) / 60 ))
-REMAINING_MIN=$(( 175 - ELAPSED_MIN ))
-if [ "${REMAINING_MIN}" -lt 1 ]; then REMAINING_MIN=1; fi
-shutdown -P "+${REMAINING_MIN}" || true
 
 printf 'user = "%s:%s"\n' "${AWS_KEY}" "${AWS_SECRET}" | \
   curl -fsS --connect-timeout 10 --max-time 30 --aws-sigv4 "aws:amz:${AWS_REGION}:secretsmanager" -K - \
@@ -106,13 +127,30 @@ printf 'user = "%s:%s"\n' "${AWS_KEY}" "${AWS_SECRET}" | \
     -d "$(jq -cn --arg id "${FORGE_SECRET_NAME}" '{SecretId:$id,ForceDeleteWithoutRecovery:true}')" \
     "${SECRETS_URL}" >/dev/null || true
 
-mark_alive || true
+if mark_alive; then
+  LAST_MARK_OK="$(date +%s)"
+  arm_deadline || { kill "${RUNNER_PID}" 2>/dev/null || true; }
+elif deadline_expired; then
+  shutdown -P now || true
+  kill "${RUNNER_PID}" 2>/dev/null || true
+fi
+
 (
   while kill -0 "${RUNNER_PID}" 2>/dev/null; do
     sleep 300
     kill -0 "${RUNNER_PID}" 2>/dev/null || break
-    load_imds || true
-    mark_alive || true
+    if load_imds 2>/dev/null && mark_alive; then
+      LAST_MARK_OK="$(date +%s)"
+      if ! arm_deadline; then
+        kill "${RUNNER_PID}" 2>/dev/null || true
+        break
+      fi
+    fi
+    if deadline_expired; then
+      shutdown -P now || true
+      kill "${RUNNER_PID}" 2>/dev/null || true
+      break
+    fi
   done
 ) &
 HEARTBEAT_PID=$!
