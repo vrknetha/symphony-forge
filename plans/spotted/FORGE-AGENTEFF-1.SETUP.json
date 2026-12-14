@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tTest: New repos get the changes at setup and existing repos get them on upgrade\tFORGE-AGENTEFF-1/SETUP",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 424,
+      "text": "Test: New repos get the changes at setup and existing repos get them on upgrade",
+      "from": "blocking",
+      "item": "FORGE-AGENTEFF-1/SETUP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_personal_reader_sdk.py\tFollow-up: Verify the selected CLI and cold-reader invocations",
+      "kind": "edge",
+      "path": "tests/test_personal_reader_sdk.py",
+      "line": 258,
+      "text": "Follow-up: Verify the selected CLI and cold-reader invocations",
+      "from": "review",
+      "item": "FORGE-AGENTEFF-1/SETUP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
