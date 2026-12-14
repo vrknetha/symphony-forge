@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 4,
       "line": 172,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 4,
       "harm": 3,
       "line": 252,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 3,
       "harm": 3,
       "line": 182,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -45,54 +45,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a3e0cf926ed7eb8d1b7b98bf673009658302aed62326db45d468b1947397cd95",
-    "changed": "62feb5c30028320f18bcef1b3c890665cee84942afaaeafeb57c93aa30513042",
-    "commit": "21b91e59438c410288bb7316b02019757997c830",
+    "branch_diff": "99f0f62eaaf63e0e668568fdcb3b312d4e950bddf83471254c926b58c67bedba",
+    "changed": "1a640225f6fb354f7ba76e3528683d7a1ff59f84d4b6cb6172feb5444fe00501",
+    "commit": "a186f56ac4c3f8cf8d12c8f8279e5057997b4f0c",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Test\nCase: normal use - A deployed policy change grants a machine access to another machine's configuration or the App secret.\nThe test builds a replacement policy containing only one statement and hard-codes the permitted resource prefix. It discards the deployed statement's Resource and every other permission grant. An additional unconditional GetSecretValue grant would therefore leave all three simulation assertions passing. Render the deployed policy with the test account, repository and principal values, preserving its resources and statements, and simulate that policy.",
-        "file": "tests/test_aws_capacity.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 172,
-        "priority": "P1",
-        "title": "Gate: Secret isolation test evaluates a fabricated IAM policy",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A repository becomes public while a launch is awaiting reconciliation, or a displaced job has no branch name.\nThe standard says \u201cEach bug fix adds a test that fails without the fix.\u201d Both production fixes have uncovered paths. The visibility scenario switches to public only after resolving the ambiguous launches and queuing job 303, so removing the new retry-path cleanup at admit.mjs:465 leaves it passing. The displaced job always supplies feature/displaced, so the original incorrect branch fallback also passes the assertion at line 166. Exercise the public transition during an unresolved retry and a displaced assignment with an empty head_branch, asserting cleanup and an empty recorded branch respectively.",
-        "file": "tests/test_aws_capacity.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 252,
-        "priority": "P1",
-        "title": "Standard: Each bug fix adds a test that fails without the fix",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Secrets Manager rejects deletion when the repository becomes public.\nThe new cleanup catches every secret deletion failure and discards it. A permission failure leaves the pending JIT configuration in Secrets Manager without any indication that cleanup failed. The surrounding retry path also catches cleanup errors at admit.mjs:469. Preserve the expected missing-secret handling, continue cleaning the remaining runners, and surface unexpected failures without logging secret contents.\nAdds work: report unexpected cleanup failures while continuing the sweep; F 1 x H 3 = 3; 2 x C = 2",
-        "file": "src/forge/templates/aws/admit.mjs",
-        "gain": 3,
-        "harm": 3,
-        "line": 182,
-        "priority": "P1",
-        "title": "Standard: Never swallow unexpected errors or return success for them",
-        "work": 2
-      }
-    ],
-    "id": "640f9717-dbd3-4949-9e6f-61241197dadc",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "6923551f-a8e9-49f9-ad78-c3b22936be03",
     "last_finding_number": 3,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T12:24:56.949330+00:00",
@@ -119,6 +84,10 @@
       "at": "2026-12-14T21:51:11.322179+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T21:57:49.109763+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
