@@ -560,6 +560,10 @@ raise SystemExit(1)
             assert unresumed_entry["receipt"]["event_id"] == "codex-unresumed"
             assert "secret-unresumed-body" not in " ".join(unresumed_entry["args"])
             assert Path(unresumed_entry["receipt_path"]).is_file(), "queued receipt file stays for resume"
+            _wait_until(
+                lambda: "did not resume" in stderr_text()[len(warnings_before_codex):],
+                message="unresumed Codex delivery warning was not logged on listener stderr",
+            )
             delta_err = stderr_text()[len(warnings_before_codex):]
             assert "did not resume" in delta_err
             assert f"codex resume {UUID_API}" in delta_err
@@ -580,6 +584,10 @@ raise SystemExit(1)
             fail_entry = entries[3]
             assert fail_entry["receipt"]["event_id"] == "codex-fail"
             assert not Path(fail_entry["receipt_path"]).exists(), "failed queue must remove temp receipt"
+            _wait_until(
+                lambda: "could not be delivered to session api" in stderr_text()[len(warnings_before_fail):],
+                message="failed Codex delivery warning was not logged on listener stderr",
+            )
             fail_delta = stderr_text()[len(warnings_before_fail):]
             assert "could not be delivered to session api" in fail_delta
             assert "secret-fail-body" not in fail_delta
@@ -613,6 +621,10 @@ raise SystemExit(1)
             _send_event(listener, "unarmed-main", text="<@U1> nobody-listening")
             _send_event(listener, "barrier-unarmed", text="<@U1> ui: barrier-unarmed")
             assert ui_q.get(timeout=5)["params"]["meta"]["event_id"] == "barrier-unarmed"
+            _wait_until(
+                lambda: "no coordinator is armed or bound" in stderr_text(),
+                message="unarmed session warning was not logged on listener stderr",
+            )
             assert "no coordinator is armed or bound" in stderr_text()
             assert "nobody-listening" not in stderr_text()
 
