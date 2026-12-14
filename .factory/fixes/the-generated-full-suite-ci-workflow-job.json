@@ -21,14 +21,14 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/prcheck.py",
     "tests/test_client_tests_allow_an_hour.py",
     "tests/test_full_run_time_limits.py",
     "tests/test_live_starter_nightly.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:16:50.655416+00:00",
@@ -42,13 +42,18 @@
     {
       "at": "2026-12-14T02:31:52.351891+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T03:20:37.335991+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "2201ea24005eaa4d4b6184f82e6cfae1f47b4722",
+    "close": "64ff37bd-e7e9-48f2-91dc-0ca5f43c4262",
+    "head": "e5d27b6aec0c0caffbbc7c5127077c07e56c4489",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "The generated full-suite CI workflow job hardcodes a sixty-minute timeout, which can cut off long client or Forge full test suites.",
