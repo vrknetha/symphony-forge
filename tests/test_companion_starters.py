@@ -88,8 +88,8 @@ def installed_command(scripts, tmp_path, monkeypatch):
 @pytest.mark.parametrize("flow", ["close", "canvas-signoff"])
 def test_3_core_closes_work_offline(flow, repo, request, monkeypatch, tmp_path):
     if flow == "canvas-signoff":
-        run = request.getfixturevalue("wheel_command")
         dist = request.getfixturevalue("companion_feed")
+        run = request.getfixturevalue("wheel_command")
         fix, answers, queue = _client(repo, tmp_path, monkeypatch, working_build=False)
         created = run("decision", "new", "client-signoff", cwd=fix)
         assert created.returncode == 0, created.stdout + created.stderr
