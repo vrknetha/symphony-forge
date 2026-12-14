@@ -155,20 +155,36 @@ def needs_companion_proof(top: Path, commit: str) -> bool:
     return config is not None and repo._config_text(config)["repo"] == "forge-source"
 
 
-def branch_proof_note(top: Path, prompt: str) -> str:
-    """Guide workers away from `forge test --full` when a brief mentions it on a branch."""
-    body = "\n".join(line for line in prompt.splitlines()
-                     if not line.startswith("Run `forge test --full` only on the default branch"))
-    if not re.search(r"\bforge\s+test\s+--full\b", body):
-        return ""
-    default = repo.default_branch(top)
+FULL_TEST_COMMAND = re.compile(r"`forge\s+test\s+--full`|\bforge\s+test\s+--full(?![\w-])")
+STATIC_FULL_RULE = "Run `forge test --full` only on the default branch"
+
+
+def prepare_worker_brief(top: Path, prompt: str, test_step: str, *, is_fix: bool = False) -> str:
+    """Supersede branch-level `forge test --full` instructions in a rendered worker brief."""
     cfg = repo.config(top, ref="HEAD" if repo.merge_open(top) else None)
+    if is_fix and cfg.get("repo") == "forge-source":
+        return prompt.replace("{forge-test-step}", test_step)
     command = cfg.get("test", "")
+    replacement = (f"`{command}` (branch full-suite command)" if command
+                   else "the configured `test` command in `forge.toml`")
+    rewritten = False
+    lines = []
+    for line in prompt.splitlines(keepends=True):
+        if (not line.startswith(STATIC_FULL_RULE) and ". After merge: " not in line
+                and FULL_TEST_COMMAND.search(line)):
+            line = FULL_TEST_COMMAND.sub(lambda _: replacement, line)
+            rewritten = True
+        lines.append(line)
+    updated = "".join(lines)
+    if not rewritten:
+        return updated.replace("{forge-test-step}", test_step)
+    default = repo.default_branch(top)
     run_direct = f"`{command}`" if command else "`forge.toml`'s configured `test` command"
-    return (f" Do not run `forge test --full` on this worker branch: it runs only on the latest "
-            f"commit of `{default}` and refuses worker branches. Run {run_direct} directly on "
-            f"this branch for full-suite proof, and leave `forge test --full` for `{default}` "
-            "after merge.")
+    note = (f" Inherited `forge test --full` branch requirements in this brief are superseded by "
+            f"{run_direct}: `forge test --full` runs only on the latest commit of `{default}` and "
+            f"refuses worker branches. Run {run_direct} directly on this branch for full-suite "
+            f"proof, and leave `forge test --full` for `{default}` after merge.")
+    return updated.replace("{forge-test-step}", test_step + note)
 
 
 def run(top: Path) -> int:

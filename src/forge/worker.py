@@ -426,7 +426,7 @@ def _work(args: argparse.Namespace) -> bool:
         base: str
 
         def with_tests(prompt: str) -> str:
-            return prefix + prompt.replace("{forge-test-step}", roles.worker_test_step(place, base, incoming) + fullrun.branch_proof_note(top, prompt))
+            return prefix + fullrun.prepare_worker_brief(top, prompt, roles.worker_test_step(place, base, incoming), is_fix=kind == "Fix")
 
         repo.record_event(top, item, "work phase", lane_id=admission["id"],
                           phase="fixing_findings" if findings or failing else "building")
