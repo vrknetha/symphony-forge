@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-14T02:24:11.896461+00:00",
   "branch": "task/FORGE-CI-BUILD-1-CI",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T02:24:11.881265+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T02:24:40.825044+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "8dbff3b5bf9ae03ac729800767b40e615de7c3a6",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
