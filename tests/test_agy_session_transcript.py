@@ -8,6 +8,7 @@ from test_agy_chat_approval import _answer, _chat, _event, _message, _question, 
 STORY = "forge-looks-only-in-the-default-transcri"
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("configured", [False, True], ids=["default", "configured"])
 def test_1_approval_with_duration_requires_the_session_transcript(repo, monkeypatch, tmp_path, configured):
     monkeypatch.delenv("ANTIGRAVITY_APP_DATA_DIR", raising=False)
