@@ -84,38 +84,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "e665a0d7409aee15b3717611cc328e8b443f2906f3ef94704ef561d4fc380c5c",
-    "changed": "e68bfe664b7ab5b15960e8069ee4f4d8897a9130679ae19b147a84fa0cd6cabf",
-    "commit": "1fa3466f675091860048c072ed1c91edaa4e0763",
-    "dismissals": [
-      {
-        "accepted": true,
-        "because": "Human accepted the remaining finding: Owner accepted git-amend receipt spoofing as Known issues follow-up because Forge stores normal model-review receipts as unsigned JSON in git today; signed receipts are out of scope for this part",
-        "finding": 1
-      }
-    ],
+    "branch_diff": "2f58257afb681c8fd7191770dcb7441ae237b16e2c614c2b95cfdf1c629abd5a",
+    "changed": "434e92308b0bffc4ccf65580ef355a667800cb8111f4e21564ca1208ba787e7a",
+    "commit": "6055d2c6f5cb0e5ce769b4910fd23cb798f5e7b1",
+    "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - a proposed branch replaces its original mechanical receipt commit before submitting the pull request.\nThe trusted check still accepts branch-controlled model evidence. In src/forge/review_skip.py:376\u2013378, a recognized family and blocking level suffice when `_mechanical_history` finds no matching mechanical receipt. That search only examines commits reachable from the proposed head. Amending the original receipt commit to remove both markers and supply those model fields leaves no mechanical receipt in that history, while preserving the reviewed product fingerprint. A generated document can therefore pass without model review. The regression at tests/test_mechanical_docs_review.py:302\u2013310 retains the original receipt as an ancestor, masking this case. Require independently verifiable model evidence bound to the reviewed change, and exercise replacement of the original receipt commit. The same shared check protects close and merge.",
-        "file": "src/forge/prcheck.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 1067,
-        "priority": "P1",
-        "title": "Not done: Mixed code changes, generated files, and previously blocked reviews retain their required review and checks.",
-        "work": 3
-      }
-    ],
-    "id": "123454db-080b-4158-a332-3ac58c83c45e",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4d402912-6e80-4841-b2b8-18d2c8ad9e18",
     "last_finding_number": 6,
     "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:51:52.364467+00:00",
@@ -184,6 +165,10 @@
       "at": "2026-12-14T07:58:27.919402+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T08:40:49.296371+00:00",
+      "step": "review"
     }
   ],
   "stop": {
