@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tThe board discards stops on approved work that could not start\tFORGE-NOMISS-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 945,
+      "text": "The board discards stops on approved work that could not start",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tClosing a human-merge pull request leaves its unfinished branch without a next action\tFORGE-NOMISS-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 697,
+      "text": "Closing a human-merge pull request leaves its unfinished branch without a next action",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/work_queue.py\tA stale local branch hides a teammate's newer branch stop during offline wait\tFORGE-NOMISS-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/work_queue.py",
+      "line": 131,
+      "text": "A stale local branch hides a teammate's newer branch stop during offline wait",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/work_queue.py\tNot done: Every open Forge pull request, started branch or worktree, active plan, and unmerged approved part has an action or stop\tFORGE-NOMISS-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/work_queue.py",
+      "line": 237,
+      "text": "Not done: Every open Forge pull request, started branch or worktree, active plan, and unmerged approved part has an action or stop",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/work_queue.py\tWait mode skips published stops on active plans and checked-out branches\tFORGE-NOMISS-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/work_queue.py",
+      "line": 303,
+      "text": "Wait mode skips published stops on active plans and checked-out branches",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tGate: The required old-work CLI and eight-day offline wait cases are missing\tFORGE-NOMISS-1/QUEUE",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 1295,
+      "text": "Gate: The required old-work CLI and eight-day offline wait cases are missing",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
