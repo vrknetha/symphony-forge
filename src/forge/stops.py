@@ -446,7 +446,8 @@ def clear_failure(top: Path, source: str) -> None:
             _write(path, data)
 
 
-def full_report(top: Path, lines: list[str], prs: list[dict] | None = None) -> list[str]:
+def full_report(top: Path, lines: list[str], prs: list[dict] | None = None,
+                history: dict[str, Any] | None = None) -> list[str]:
     """Include runner stops that the regular item report does not already show."""
     from forge import runner_questions
 
@@ -477,7 +478,7 @@ def full_report(top: Path, lines: list[str], prs: list[dict] | None = None) -> l
             lines.extend([pr.get("url", ""), text, step])
         if question and not question["accepted"]:
             lines.append(f"{pr.get('url', '')} {runner_questions.PENDING}")
-    items, _ = work_queue.unfinished(top, prs=prs)
+    items, _ = work_queue.unfinished(top, prs=prs, history=history)
     for item, entry in items.items():
         if not entry.stop or entry.stop.get("kind") != "remote":
             continue
