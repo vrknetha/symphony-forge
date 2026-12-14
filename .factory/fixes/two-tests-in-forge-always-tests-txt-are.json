@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T03:58:28.562813+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T03:58:54.339540+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "73c8335cc152e3b0f2857cabfbd40eba0346f785",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Two tests in .forge/always-tests.txt are missing from .test_durations, so short_pytest_selection always returns False and every small PR runs all 6 CI groups"
+  "why": "Two tests in .forge/always-tests.txt are missing from .test_durations, so short_pytest_selection always returns False and every small PR runs all 6 CI groups",
+  "worker": "antigravity"
 }
