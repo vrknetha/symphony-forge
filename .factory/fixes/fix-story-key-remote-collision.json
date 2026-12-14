@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 481,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 4,
       "harm": 3,
       "line": 506,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -40,7 +40,7 @@
       "gain": 3,
       "harm": 3,
       "line": 537,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -53,7 +53,7 @@
       "gain": 3,
       "harm": 3,
       "line": 63,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -66,7 +66,7 @@
       "gain": 3,
       "harm": 3,
       "line": 29,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -89,90 +89,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "503424af1de99a499a991fda15c646f0356a8b191cb18bf9670a567c7a7bf69f",
-    "changed": "477f4c200c76f878348a1659ca7d7986c5b93076af1df6b6b4ff25ac185f8011",
-    "commit": "a0b0e567ea0062edb582982f40cb47854925d951",
+    "branch_diff": "360b97291e180d27c842db879f1631869f95eec8de8f32f0dd8af3956e589524",
+    "changed": "ab08de53ec677133cb4f3724ee375709ca622c12a0ad2acfcefe4d0abf327420",
+    "commit": "774114c6c86a6532ad160b948da4ba354fffca68",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a transient Git connection failure occurs while another teammate's story exists only on origin.\nThe nonzero return from `ls-remote` is silently discarded. The chooser then treats the local snapshot as complete and can select the occupied key. Subsequent Git operations can succeed without recomputing that choice. [Git documents](https://git-scm.com/docs/git-ls-remote) that this invocation already returns success for an empty result. Refuse the start with a retry message when a configured origin cannot be queried, and cover that failure through the command.",
-        "file": "src/forge/intake.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 481,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: forge start can reuse remote story keys when the origin lookup fails",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a teammate approves and pushes a story while another developer still has its planning branch checked out.\nThe approval guard reads the worktree, local branch, cached remote-tracking branch and landed state. An approval pushed since the last fetch is absent from all four. [Remote-tracking branches are updated by fetching](https://git-scm.com/docs/git-fetch). The joining path at lines 240\u2013245 skips the new origin lookup entirely and writes into the stale plan. Check the current origin story state before joining and cover approval from a second checkout through the real approval flow.",
-        "file": "src/forge/intake.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 506,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: forge start can append to a story approved on another checkout",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a repository's post-checkout hook fails while creating the story worktree.\n`story.add_worktree` runs before the cleanup handler is entered. [Git deliberately retains a newly created worktree when its post-checkout hook fails](https://github.com/git/git/blob/master/builtin/worktree.c#L555-L590) and returns an error. If that error propagates, this context manager never calls `_cleanup_new_story`. Cover acquisition failures too, identifying and removing only the branch and worktree created by this attempt. The supplied diff does not show whether `add_worktree` independently handles this Git failure.",
-        "file": "src/forge/intake.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 537,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: rollback starts after the worktree creation operation can already have failed",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - story creation refuses an existing start tag before creating the worktree.\nThe cleanup test accepts any nonzero exit and checks that the repository is unchanged. An early refusal, including a preflight check for the existing tag, satisfies every assertion even with rollback removed. Induce a failure at an observable late boundary, such as a rejecting publish hook, and assert that the intended failure occurred before checking cleanup.",
-        "file": "tests/test_start_story_keys_and_cleanup.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 63,
-        "priority": "P1",
-        "title": "Test: prove the failure occurs after story creation has started",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - the next candidate after two remote collisions is reserved only by a local branch or start tag.\nThe allocation test creates both reservations exclusively on origin. It still passes if the local `for-each-ref` collection is removed. The approved-story test also starts a published story, so its key can be discovered remotely. Extend the allocation scenario with local-only reservations and assert that Forge skips them without changing them.",
-        "file": "tests/test_start_story_keys_and_cleanup.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 29,
-        "priority": "P1",
-        "title": "Test: verify local-only keys are counted alongside remote branches and start tags",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe [Git tree listing](https://git-scm.com/docs/git-ls-tree) at this line selects `.factory/stories` itself. Consequently `Path(rel).name` adds `stories` to the taken set and never adds its child story keys. A merged story whose branch and start tag have been removed can therefore be selected again. List the entries of the `.factory/stories` tree directly, handling a missing tree in a fresh repository.",
-        "file": "src/forge/intake.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 486,
-        "priority": "P2",
-        "title": "Follow-up: enumerate landed story keys instead of the stories directory itself",
-        "work": 1
-      }
-    ],
-    "id": "c70918e5-adc6-4b24-bf32-6adb2ebc8918",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "23e7084a-180f-45fb-a081-f75cdbff2128",
     "last_finding_number": 6,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T16:49:10.315226+00:00",
@@ -203,6 +132,10 @@
       "at": "2026-12-14T17:32:44.287535+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T17:49:14.685419+00:00",
+      "step": "review"
     }
   ],
   "stop": {
