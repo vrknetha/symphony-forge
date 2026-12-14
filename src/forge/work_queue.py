@@ -223,7 +223,9 @@ def unfinished(top: Path, *, prs: list[Item] | None = None,
     for key in sorted(story_keys):
         if key in retired_stories or not story.KEY.fullmatch(key):
             continue
-        if history is not None and history.get("stories", {}).get(key, {}).get("status") in ("done", "dropped"):
+        landed_state = (history.get("stories", {}).get(key, {}) if history is not None
+                        else story.state_of(top, key, landed))
+        if landed_state.get("status") in ("done", "dropped"):
             continue
         branch = f"story/{key}"
         ref = story.plan_ref(top, key, history)
