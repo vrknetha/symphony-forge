@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T07:24:30.257349+00:00",
+  "base": "8036a142322987c90c5146ffb462fb3b0452e5e6",
+  "branch": "fix/src-forge-slack-inbox-py-re-queues-an-al",
+  "done_when": "LocalInbox.deliver and immediate_message delivery in src/forge/slack_inbox.py never re-queue a message after _send_bounded succeeds if conn.shutdown(socket.SHUT_WR) raises OSError (such as ENOTCONN or EBADF after the waiter reads and closes), with a regression test covering post-send shutdown OSError.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T07:24:30.244860+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "src/forge/slack_inbox.py re-queues an already-delivered message when conn.shutdown(SHUT_WR) raises OSError after the client reads and closes, causing duplicate delivery and test_slack_wake.py:375 failures on main"
+}
