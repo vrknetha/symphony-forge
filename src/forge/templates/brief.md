@@ -59,7 +59,7 @@ $delegation
   covered by the task (including its Done-when details) names `forge.toml`.
   It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
   passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
-  unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
+  unchanged. Initial adoption keeps its new settings until its first pull request merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
 - Antigravity reviews, cold reads and asks run in a throwaway clone with a full shell.
