@@ -1,0 +1,50 @@
+{
+  "accounting_since": "2026-12-14T03:39:39.522617+00:00",
+  "base": "d1865ef5687750802d9a886a65702dca3a5be55f",
+  "branch": "fix/companion-wheel-tests-fail-on-main-after",
+  "done_when": "tests/test_design_skills.py::test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor, tests/test_companion_starters.py::test_2_starters_install_on_use_and_generate_features_offline, and tests/test_aws_setup.py::test_2_setup_makes_the_stack_once (and all other UV_NO_INDEX tests) truly disable PyPI index lookups (e.g. via UV_CONFIG_FILE with no-index = true or UV_DEFAULT_INDEX) on macOS, Linux, and Windows, so they pass even when the current Forge version is published on PyPI.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7d89cb1334bf74df9b3cec7200357430d810e555e14d2c6792e09b230cc09589",
+    "changed": "c19f8f3f24e87c45a9934423fb2c8c8b6dd2f45eebaff49e65155dd792c8364f",
+    "commit": "8a51aa155ee32107b02c2b04b79a8dc1abe13d2e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "783e6444-7ea8-41fa-8c6e-9f69d8cd744a",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T03:39:39.505869+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T03:43:26.696378+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T04:03:49.354869+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "8f975e5526afb2c60d5180cbbc491f278ef1e2eb",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Companion wheel tests fail on main after v1.2.62 published because uv ignores UV_NO_INDEX=1 and downloads wheels from live PyPI",
+  "worker": "antigravity"
+}
