@@ -7,8 +7,49 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_fix_clean_review_citing_state_file_stays_valid_until_contract_or_cited_file_changes() in tests/test_prcheck_clean_review_citing_state_file.py",
+      "file": "tests/test_prcheck_clean_review_citing_state_file.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 43,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Prove that non-bookkeeping files cited by findings affect the fingerprint",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "df19f9bd80bac76f5fd59041103b23b408e8d5665706e865209da66420cb7119",
+    "changed": "71bd242a98219db7946138016006259ccca143b5c8007c616363899cba94ca3b",
+    "commit": "fd6b71e1c321ffb9f7ec17071b349de747939165",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A cited file changes on the base branch and the fix is rebased onto it.\nThe commit at line 43 puts other.py into the ordinary branch diff, which fingerprint already hashes independently of findings. The stale-review assertion would therefore pass even if the entire findings-cited hash were deleted. Exercise a change to the cited file that leaves it outside the branch diff, such as rebasing onto an updated base, and verify that the review becomes stale. The contract check at line 32 also exercises only done_when, leaving removal of why from the fingerprint undetected by the named proof.",
+        "file": "tests/test_prcheck_clean_review_citing_state_file.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 43,
+        "priority": "P1",
+        "title": "Test: Prove that non-bookkeeping files cited by findings affect the fingerprint",
+        "work": 2
+      }
+    ],
+    "id": "b0dc7dce-774e-4e2d-ac52-b3fd673caebd",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T20:04:13.326346+00:00",
@@ -18,8 +59,22 @@
       "at": "2026-12-14T20:11:49.361044+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T20:24:14.569041+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T20:24:14.580746+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-14T20:24:14.580746+00:00",
+    "file": "tests/test_prcheck_clean_review_citing_state_file.py",
+    "wait_id": "3e5901da-e991-4c5a-b9cc-5d7fad69bf0f"
+  },
   "stuck": {
     "close": null,
     "head": "8f4ae798813a0ec1d23df0832a9ba44c8feae9b2",
