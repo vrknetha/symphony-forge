@@ -1,13 +1,13 @@
 ---
-reader: antigravity (gemini-4-neon)
-read_at: 2026-12-07T15:03:13.539236+00:00
-seconds: 687.907
-read_hash: 0925c1bdb8c1d4dc3fd531b05c0cd2f65abff984
-round: 1
-passed: no
-doc_seen: 0925c1bdb8c1d4dc3fd531b05c0cd2f65abff984
+reader: codex (gpt-6.3-astra)
+read_at: 2026-12-14T02:15:33.079825+00:00
+seconds: 57.953
+read_hash: 89907089cdd1f30221c34fed9fa2b9a1d5027e4a
+round: 2
+passed: yes
+doc_seen: 89907089cdd1f30221c34fed9fa2b9a1d5027e4a
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: fd7acc7a62e27b9bd23a4b3c6e18ed3b23007ca2
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a27254-9a20-79c3-a3e6-70fb86532aef
 session:
@@ -64,3 +64,10 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    `plans/FORGE-CI-BUILD-1.md:46, 55` lists `FORGE-TESTSETUP-1/TOOLS` in `After` because of overlapping test scope (`tests/test_ci_build_workflow.py` vs `FORGE-TESTSETUP-1/TOOLS`'s `tests/test_*.py`). `src/forge/task.py:733-735` explicitly exempts paths containing `tests` from Scope overlap (`_overlap` returns `False`), none of `FORGE-TESTSETUP-1/TOOLS`'s non-test files overlap `CI`'s Scope, and `FORGE-TESTSETUP-1` leaves hosted CI unchanged when `FORGE_TEST_TOOLS_DIR` is unset. Listing it in `After` causes `can_start` (`src/forge/task.py:598-606`) to block `FORGE-CI-BUILD-1/CI` behind an unrelated story.
    Gain 3, Work 1, Harm 1
+
+## Round 2
+
+5. Advisory: Unproven: item 3: a successful review job can leave the required status pending
+   Raise: Test
+   `plans/FORGE-CI-BUILD-1.md:35,41` requires the report to distinguish the posted review status but checks results only against Actions jobs and attempts. `.github/workflows/forge-review.yml:108-121` posts `pending` for a missing review and exits successfully. `tests/test_pull_request_review_pending.py:60-73` confirms this distinction. A report recording success for that attempt could pass the proposed check. Verify the posted status on the pull request head against the matching job URL, and record it as unknown when unmatched.
+   Gain 3, Work 1, Harm 2
