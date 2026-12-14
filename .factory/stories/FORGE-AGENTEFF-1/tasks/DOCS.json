@@ -2,8 +2,169 @@
   "accounting_since": "2026-12-14T03:20:21.535401+00:00",
   "branch": "task/FORGE-AGENTEFF-1-DOCS",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "pr_check() in src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 1067,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Not done: Mixed code changes, generated files, and previously blocked reviews retain their required review and checks.",
+      "work": 3
+    },
+    {
+      "area": "docs_only() in src/forge/review_skip.py",
+      "file": "src/forge/review_skip.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 255,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Release-note eligibility skips the code-input check",
+      "work": 2
+    },
+    {
+      "area": "read_by_code() in src/forge/docskip.py",
+      "file": "src/forge/docskip.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 143,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Directory glob consumers can lose model review for their Markdown inputs",
+      "work": 2
+    },
+    {
+      "area": "test_2_mechanical_docs_and_release_notes_review() in tests/test_mechanical_docs_review.py",
+      "file": "tests/test_mechanical_docs_review.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 155,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Mixed code changes retain their required review and checks",
+      "work": 2
+    },
+    {
+      "area": "_eligible_doc_path() in src/forge/review_skip.py",
+      "file": "src/forge/review_skip.py",
+      "gain": 2,
+      "harm": 3,
+      "line": 165,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Nested decision and specification directories qualify as ordinary prose",
+      "work": 1
+    },
+    {
+      "area": "ordinary_bullet_edit() in src/forge/release_notes.py",
+      "file": "src/forge/release_notes.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 44,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Removing non-bullet release-note content qualifies as a bullet edit",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "bd7eb3739edeec75df3d3513f9bef8a5c120271e9981ccaff5188a5a761e98fd",
+    "changed": "b66a42fa9e464d3321127b8d786c5f292e19226c92bd143c73c0e34dcb57b009",
+    "commit": "74d4f8bf3c3771c10da7e3c07c1b46795f274a0f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - a proposed branch supplies a mechanical review record without its docs-only reason.\nThe trusted PR check decides whether to verify eligibility solely from `mechanical_reason`, which comes from the proposed branch. Removing that field from an otherwise valid docs-only receipt avoids revalidation even after the base marks the document generated. The fingerprint can remain unchanged because the branch diff has not changed. The same conditional appears in close.py:362 and merge.py:313 and 336. Require an independently established mechanical exception before accepting an unlabelled or differently labelled mechanical result. Preserve legitimate existing exceptions and human skips.",
+        "file": "src/forge/prcheck.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 1067,
+        "priority": "P1",
+        "title": "Not done: Mixed code changes, generated files, and previously blocked reviews retain their required review and checks.",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a release-note file is also consumed by a build script or a test.\nThe release-note branch returns success immediately after the cut check. Only ordinary docs reach `docskip.read_by_code` at line 259. Consequently, even a direct consumer of the changed release-note file in the committed trees cannot disqualify the mechanical review. Decision 0108 explicitly includes code-input verification. Apply that protection to release notes as well, accounting for their expected release tooling and preserving the recorded replay.",
+        "file": "src/forge/review_skip.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 255,
+        "priority": "P1",
+        "title": "Release-note eligibility skips the code-input check",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a Python build or validation script reads every Markdown file with `Path('docs').glob('*.md')`.\nThe basename search cannot find this consumer because it contains no individual filename. The scanner search recognizes `rglob`, `walk(` and `**`, so it also misses this ordinary nonrecursive glob. The new mechanical review path consequently treats an existing tool input as eligible prose. Recognize direct directory globs when evaluating consumers and keep the embedded selector synchronized.",
+        "file": "src/forge/docskip.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 143,
+        "priority": "P1",
+        "title": "Directory glob consumers can lose model review for their Markdown inputs",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - an existing source file and an existing documentation page are edited together.\nBoth `mixed_code` and `pr_check_mixed_forged` add app.py to the branch. The new-file rejection in review_skip.py:224 is sufficient to make both cases pass even if the subsequent path checks incorrectly accept modified source files alongside Markdown. Commit app.py on the base before modifying it in these cases so the close and trusted PR checks exercise the mixed-patch rule independently of the addition rule.",
+        "file": "tests/test_mechanical_docs_review.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 155,
+        "priority": "P1",
+        "title": "Test: Mixed code changes retain their required review and checks",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a repository keeps architecture decisions under `docs/architecture/decisions/`.\nThe exclusion checks only `parts[1]`. An existing `docs/architecture/decisions/0001-storage.md` or `docs/api/specs/service.md` therefore passes the path rule despite being a decision or specification. Check the relevant directory components before granting mechanical review.\nAdds work: recognize nested excluded directories; F 2 x H 2 = 4; 2 x C = 2",
+        "file": "src/forge/review_skip.py",
+        "gain": 2,
+        "harm": 3,
+        "line": 165,
+        "priority": "P2",
+        "title": "Follow-up: Nested decision and specification directories qualify as ordinary prose",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nRaise: Functional\nCase: normal use - an author removes a standalone explanatory paragraph from the client-facing section while retaining its bullets.\n`ordinary_bullet_edit` validates the shape of `new_lines` only. Deleting the paragraph leaves a bullet-only section and returns true even though the edit removed non-bullet content. Validate the removed content too, or compare the non-bullet portions of both versions.\nAdds work: check removed release-note content; F 1 x H 2 = 2; 2 x C = 2",
+        "file": "src/forge/release_notes.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 44,
+        "priority": "P2",
+        "title": "Follow-up: Removing non-bullet release-note content qualifies as a bullet edit",
+        "work": 1
+      }
+    ],
+    "id": "de2a2e7c-980d-407d-b80a-a8a74ad1cd91",
+    "last_finding_number": 6,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:51:52.364467+00:00",
@@ -21,6 +182,10 @@
       "at": "2026-12-14T03:24:20.711837+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:55:06.903831+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
