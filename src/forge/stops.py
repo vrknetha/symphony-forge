@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Iterator
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -602,8 +602,8 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
     return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
-def _published_parts(top: Path, cutoff: datetime) -> tuple[bool, list[tuple[str, str, str]]]:
-    from forge import close, nextstep, review, runner
+def _published_parts(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
+    from forge import close, nextstep, review
 
     repo.run("git", "fetch", "-q", "--prune", "--no-write-fetch-head", "origin", cwd=top, timeout=15)
     trees, tips = story.worktrees(top), nextstep.branch_tips(top)
@@ -619,7 +619,7 @@ def _published_parts(top: Path, cutoff: datetime) -> tuple[bool, list[tuple[str,
         state = nextstep.remote_state(top, item, branch, pr)
         if not state or state.get("status") == "dropped":
             continue
-        active = active or runner._current(cutoff, state)
+        active = True
         for wait in nextstep.person_waits(top, item, state, "started", pr):
             reason = wait["detail"]
             if wait["reason"] == "review loop":
@@ -646,11 +646,9 @@ def wait_for_stop(top: Path) -> int:
     while True:
         # Other processes can change the worktrees and Git refs between polls.
         with repo.command_cache():
-            cutoff = (runner._parse_time(repo.now()) or datetime.now(timezone.utc)) - timedelta(
-                days=runner.CURRENT_DAYS)
             remote = None
             if time.monotonic() >= refresh_at:
-                published_work, remote = _published_parts(top, cutoff)
+                published_work, remote = _published_parts(top)
                 refresh_at = time.monotonic() + refresh_interval
             try:
                 if receipt is None:
@@ -670,10 +668,10 @@ def wait_for_stop(top: Path) -> int:
                     print(notice)
                 return 0
             landed = story.landed_ref(top)
-            current, pending = runner._current_parts(top, cutoff)
+            current, pending = runner._current_parts(top)
             if not (count or published_work or pending or any(
                 not task._merged(landed, item, top)
-                and (item.split("/", 1)[0] in current if "/" in item else runner._current(cutoff, state))
+                and ("/" not in item or item.split("/", 1)[0] in current)
                 for item, _, _, state in runner._local_started(top)
             ) or any(
                 planrun.eligible(key, tree, path.parent / f"plan-{key}.lock")

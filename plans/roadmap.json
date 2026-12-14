@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-CI-BUILD-1",
-      "title": "Build Forge once per CI run",
+      "key": "FORGE-RUNAGE-1",
+      "title": "Keep older approved work moving",
       "order": 137
     },
     {
@@ -985,11 +985,6 @@
       "order": 137
     },
     {
-      "key": "FORGE-ROUNDTEST-1",
-      "title": "Catch related test failures before builders hand back work",
-      "order": 137
-    },
-    {
       "key": "FORGE-CATCHUP-1",
       "title": "Stop repeating client CI on clean catch-up merges",
       "order": 138
@@ -1062,6 +1057,11 @@
     {
       "key": "FORGE-PRTEST-1",
       "title": "Catch more test failures before they reach main",
+      "order": 137
+    },
+    {
+      "key": "FORGE-ROUNDTEST-1",
+      "title": "Catch related test failures before builders hand back work",
       "order": 137
     },
     {
@@ -1153,6 +1153,11 @@
       "key": "FORGE-PR-READABILITY",
       "title": "Make Forge pull requests easier to read",
       "order": 142
+    },
+    {
+      "key": "FORGE-CI-BUILD-1",
+      "title": "Build Forge once per CI run",
+      "order": 137
     }
   ],
   "epics": [
