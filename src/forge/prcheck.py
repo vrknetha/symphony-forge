@@ -1044,6 +1044,8 @@ def pr_check(args: argparse.Namespace) -> int:
                     and not docskip.names_plan_test(review.commit_paragraph(
                         top, proof_base, "Proof list:", head))):
                 print(f"Done-when proof: {proof.CI_DOCS_ONLY}", flush=True)
+    from forge import review_skip
+
     result = state.get("review")
     if isinstance(result, dict) and isinstance(result.get("findings"), list):
         review.bound_review(top, item, state, result, head)
@@ -1061,6 +1063,8 @@ def pr_check(args: argparse.Namespace) -> int:
         problem = "out of date: the product files or what the change must do changed after it"
     elif review.blocking(result):
         problem = "blocked by serious findings no one fixed or dismissed"
+    elif mech_problem := review_skip.mechanical_problem(top, item, state, cfg, base, head, result):
+        problem = mech_problem
     elif state.get("tests"):  # upgrade PRs run the previous release's check; CI's tests check covers them
         problem = "blocked by local tests that failed"
     else:
