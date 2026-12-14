@@ -516,11 +516,7 @@ workers never run `forge stop`.
 
 `forge board` opens a live page on 127.0.0.1 with a per-run token. The page refreshes by itself.
 `--out <path>` writes JSON to a file. Use `forge board --json` to print the JSON view.
-It adds `team` for the team's summary. Insights → Where time went totals finished work for a UTC
-date range (`Last 7 days`, `Last 30 days`, `This release`, or `Custom`) with the same cause
-breakdown as each item drawer, counts a finished story once with its parts, and flags incomplete
-records separately from unmeasured time. New and newly adopted repos get this at setup; existing
-repos get it on upgrade and `forge sync`, keeping earlier unrecorded time as unmeasured.
+It adds `team` for the team's summary.
 
 ### Forge rounds on a machine you own
 
