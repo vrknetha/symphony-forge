@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T20:04:13.339291+00:00",
+  "base": "e1d41d09679e482facb8d91b8e769f15a5b972de",
+  "branch": "fix/fix-review-fingerprint-self-invalidation",
+  "done_when": "review.fingerprint in src/forge/review.py excludes Forge bookkeeping state files (such as .factory/fixes/<slug>.json and .factory/stories/<KEY>/tasks/<PART>.json) from the findings-cited file hash so committing a clean review record never invalidates its own fingerprint (while still hashing the fix contract fields like why/done_when and any non-bookkeeping files cited by findings). Covered by behavior tests.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T20:04:13.326346+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Pull request check calls a clean review out of date when a non-blocking finding cites the item's own .factory state file (GitHub #359)"
+}
