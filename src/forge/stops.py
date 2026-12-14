@@ -464,7 +464,8 @@ def full_report(top: Path, lines: list[str], prs: list[dict] | None = None) -> l
         question = data.get("runner_stops", {}).get(item, {}).get("question")
         if question and question["first_accepted_at"] is None:
             lines.append(f"{item}: {runner_questions.PENDING}")
-    local = {record["branch"] for record in data.get("runner_stops", {}).values()}
+    shown = {item for item, _, _ in rows}
+    local = {record["branch"] for item, record in data.get("runner_stops", {}).items() if item in shown}
     from forge import work_queue
 
     for pr in prs or []:

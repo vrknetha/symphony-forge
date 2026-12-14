@@ -198,6 +198,18 @@ def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
     # read them. It is made here, since a fetch that prunes tags would remove an unpushed one.
     kept = f"refs/tags/forge-replayed/{branch}/{original}"
     repo.git("update-ref", kept, original, cwd=top)
+    from forge import runner_claim
+    if claim := runner_claim.active_for(branch):
+        try:
+            runner_claim.push_branch(top, claim, tags, replay_kept=kept, replay_lease=pending["lease"])
+        except runner_claim.ClaimLost:
+            repo.run("git", "reset", "--keep", original, cwd=top)
+            repo.git("update-ref", "-d", replay_backup_ref(branch, original), cwd=top)
+            path.unlink(missing_ok=True)
+            raise
+        repo.git("update-ref", "-d", replay_backup_ref(branch, original), cwd=top)
+        path.unlink(missing_ok=True)
+        return True
     published = repo.run("git", "push", "-q", "--atomic", "-u",
                          f"--force-with-lease=refs/heads/{branch}:{pending['lease']}",
                          "origin", branch, *tags, kept, cwd=top)
@@ -214,6 +226,10 @@ def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
 
 
 def reconcile(top: Path, branch: str) -> None:
+    from forge import runner_claim
+    if claim := runner_claim.active_for(branch):
+        runner_claim.verify_remote_head(top, claim)
+        return
     if replay_file(top, branch).exists():
         return  # Its captured lease protects the old remote history until the final push.
     target = f"refs/remotes/origin/{branch}"
@@ -263,6 +279,9 @@ def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = T
     tags = list(dict.fromkeys(tags + retained))
     if push_replay(top, branch, tags):
         return True
+    from forge import runner_claim
+    if claim := runner_claim.active_for(branch):
+        return runner_claim.push_branch(top, claim, tags)
     for delay in (1, 2, 4, None):
         try:
             repo.git("push", "-q", "--atomic", "-u", "origin", branch, *tags, cwd=top)

@@ -800,6 +800,10 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
         target = repo.git("rev-parse", target, cwd=top)
         baseline = replay_baseline(top, item, base, target, original)
         lease = replay_lease(top, item, branch, original, REFUSALS["replay_remote"])
+        from forge import runner_claim
+        if (claim := runner_claim.active_for(branch)) and lease != claim.head:
+            claim.aborted = True
+            raise runner_claim.ClaimLost("The remote branch moved before replay.")
         merged = repo.run("git", "merge-tree", "--write-tree", "--name-only", "-z",
                           "--no-messages", baseline, original, cwd=top)
         if merged.returncode not in (0, 1):

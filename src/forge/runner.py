@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, board, close, codex, doctor, event_log, land, land_outcome, machine, merge, nextstep, repo, runner_log, stops, story, task
-from forge import ideas, plan_scope, runner_batch, work_queue, workqueue
+from forge import ideas, plan_scope, runner_batch, runner_claim, work_queue, workqueue
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "FORGE_BOX_GUEST", "CI")
 _RESTART = 75
@@ -265,9 +265,10 @@ def _log_append(top: Path, text: str) -> None:
 
 
 def _spawn(top: Path, item: str, *, mode: str = "land",
-           tree: Path | None = None, build_only: bool = False, pin: str = "") -> tuple[subprocess.Popen[bytes], Path]:
+           tree: Path | None = None, build_only: bool = False, pin: str = "",
+           extra_env: dict[str, str] | None = None) -> tuple[subprocess.Popen[bytes], Path]:
     """Redirect the child's output to a file so it survives the runner."""
-    env = _runner_env({"FORGE_RUNNER": "1"})
+    env = _runner_env({"FORGE_RUNNER": "1", **(extra_env or {})})
     out_path = repo.forge_dir(top) / f"{mode}-{item.replace('/', '-')}-{os.getpid()}-{time.monotonic_ns()}.log"
     if mode == "land":
         env[land_outcome.REQUEST] = json.dumps([str(out_path.with_suffix(".result")), item])
@@ -374,6 +375,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
     running_ready: set[tuple[Path, str]] = set()
+    claimed_recoveries: dict[tuple[Path, str], str | None] = {}
     batches: dict[Path, runner_batch.Batch] = {}
     answering: dict[tuple[Path, str], str] = {}
     already_merged: set[tuple[Path, str]] = set()
@@ -582,6 +584,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             lines = _collect_output(top, item, out_path)
             running.pop(key)
             running_ready.discard(key)
+            was_claimed = key in claimed_recoveries
+            claimed_recoveries.pop(key, None)
             if branch == "batch":
                 if problem := batches[top].finish(top, proc.returncode == 0):
                     _log_append(top, f"[runner] {problem}\n")
@@ -639,7 +643,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             reason = outcome.reason
             if outcome.kind == "owner":
                 clear_item_retry(key)
-                if reason == "question" and (child := stops.try_answer(top, item, outcome.detail)):
+                if was_claimed:
+                    quiet.add(key)
+                elif reason == "question" and (child := stops.try_answer(top, item, outcome.detail)):
                     running[key] = (*child, branch)
                     answering[key] = outcome.message
                 else:
@@ -652,7 +658,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     stops.lift(top, item, keep_stop=True)
                 update_poll(key, {"branch": branch, "delay": _POLL_INITIAL,
                                   "next": now + _POLL_INITIAL, "deadline": float("inf")})
-                if reason == "human":
+                if reason == "human" and not was_claimed:
                     url = outcome.detail
                     stops.ended(top, item, 0, [],
                                 message=f"{item} is ready; a human merges its pull request: {url}",
@@ -790,7 +796,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                          and not stops.parked(top, key, tree)
                          and planrun.eligible(key, tree, forge_dir / f"plan-{key}.lock")}
                 default = repo.default_branch(top)
-                needs_fetch = ready or elsewhere or waiting_merge or top in tidy_needed or reserved
+                remote_items = [
+                    (item, branch) for item, branch in runner_claim.remote_candidates(top, local_names)
+                    if (top, item) not in running and (top, item) not in quiet
+                    and (top, item) not in polling and not stops.stopped(top, item)
+                    and ((top, item) not in retries or now >= retries[(top, item)])
+                ]
+                needs_fetch = ready or elsewhere or waiting_merge or top in tidy_needed or reserved or bool(remote_items)
                 if needs_fetch:
                     check_dependencies = any("dependency" in polling[key] for key in waiting_merge)
                     refs = [] if ready or top in tidy_needed or check_dependencies else [default]
@@ -996,6 +1008,30 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         already_merged.add(key)
                     if item in merge_ready:
                         running_ready.add(key)
+                    worked_repos.add(top)
+                for item, branch in runner_claim.remote_candidates(top, {name for name, *_ in local_items}):
+                    key = (top, item)
+                    disk_key = key
+                    if (key in running or key in quiet or key in polling
+                            or (key in retries and now < retries[key])
+                            or item in merged_by_repo.get(top, []) or stops.stopped(top, item)
+                            or item in live or not _lock_free(top, item)):
+                        continue
+                    try:
+                        candidate = runner_claim.inspect_candidate(top, item, branch)
+                        claim = runner_claim.acquire(top, branch, candidate.head) if candidate else None
+                    except (repo.Refused, subprocess.CalledProcessError, ValueError) as exc:
+                        _log_append(top, f"[runner] Teammate recovery check failed for {item}: {exc}\n")
+                        continue
+                    if not candidate or not claim:
+                        continue
+                    try:
+                        proc, out_path = _spawn(top, item, extra_env={runner_claim.ENV: claim.to_json()})
+                    except Exception:
+                        runner_claim.release(top, claim)
+                        raise
+                    running[key] = (proc, out_path, branch)
+                    claimed_recoveries[key] = candidate.shared.get("recipient_login")
                     worked_repos.add(top)
                 for item, tree in plans.items():
                     key = (top, item)
