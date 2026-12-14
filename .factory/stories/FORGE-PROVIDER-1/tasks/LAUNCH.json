@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 4,
       "line": 121,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 5,
       "harm": 3,
       "line": 35,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 4,
       "harm": 3,
       "line": 354,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -97,66 +97,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "fa3ae0f1a9160ce680f551b02d1c94dd6f05f601b9567b6cbde3eae6080d2567",
-    "changed": "3b69ebfdbe3755f17d9c25dd1136516359048755453f4cb3dd44c5adee1d43d4",
-    "commit": "9d6a4e07ee5546b166967bb16253ec7ffbb6e3d3",
+    "branch_diff": "3f596344073a46151c375985e3f9cdfd007edc8c00b9e1ac7cf08a0e0ab1ff48",
+    "changed": "4e5d49d4b18be86578a3d000e257c8e3417a614609373a699f2ed5d904fdbc0c",
+    "commit": "0796ca4d16cc47068bb342f070deff9e2eabcf49",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 3,
-      "3": 5,
-      "4": 6
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Not done\nCase: normal use - Every newly launched machine downloads runner 2.323.0.\nThis version is already beyond GitHub's supported runtime window. [GitHub's runner policy](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#runner-software-updates-on-self-hosted-runners) refuses jobs to outdated runners, and even [version 2.330.0 was refused in March 2026](https://github.com/actions/runner/issues/4305). [Generated JIT configurations disable updates](https://zenn.dev/kesin11/articles/20230607_runner_jitconfig?locale=en). The guest therefore exits without accepting a job, and the timer can repeatedly launch paid replacements for the same queued work. Update the version and corresponding checksum to a supported release.",
-        "file": "src/forge/templates/aws/admit.mjs",
-        "gain": 5,
-        "harm": 4,
-        "line": 5,
-        "priority": "P0",
-        "title": "Not done: each machine takes one job",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - GitHub creates a JIT registration but its response is lost during a GitHub outage.\nThe repair attempts registration cleanup, but cleanupRunner suppresses every failure. releaseTerminatedSlot then deletes the slot and work records even when the final GitHub lookup or deletion failed. The comment promising another retry is misleading because the next launch uses a fresh attempt and runner name. This leaves the abandoned registration without a cleanup record. Preserve the cleanup obligation until deletion succeeds or GitHub confirms the runner is absent.\nAdds work: retain failed registration cleanup for retry; F 2 x H 2 = 4; 2 x C = 4",
-        "file": "src/forge/templates/aws/admit.mjs",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 173,
-        "priority": "P1",
-        "title": "Failed launches permanently consume capacity and can leave paid instances running",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - The guest downloads the currently pinned, obsolete runner.\nThe expanded scenario now exercises the capacity and termination cases, but its one-job proof still passes with the broken runner pin. The guest fake supplies a successful executable for every release URL and accepts any 64-character checksum. The assertion at line 161 consequently proves only that the script invoked that executable. Add an independent check of the supported runner release and its published checksum so this present failure is caught.",
-        "file": "tests/test_aws_capacity.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 161,
-        "priority": "P1",
-        "title": "Test: With the limit at 2, six queued jobs and a repeated delivery start at most two machines",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - The contract test submits wrong-repository and public-repository events before the valid delivery.\nBoth rejected cases reuse valid job ID 91. If either were accepted, it could create the same waiting record as the later valid event, and the single timer invocation would still produce exactly one launch for job 91. The fake also reports the live repository as private. Give these rejected events distinct job IDs or invoke the timer before submitting the valid event, so the contract independently detects either admission error.",
-        "file": "tests/test_contracts.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 359,
-        "priority": "P1",
-        "title": "Test: a job event from GitHub starts nothing unless its signature is right, its repo is this private repo and it asks for the AWS label",
-        "work": 1
-      }
-    ],
-    "id": "60cec20c-5bbe-48d5-9710-2786e86542ce",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c14ed3d0-67c2-49b9-8269-6dd709b89a65",
     "last_finding_number": 7,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T11:24:34.906172+00:00",
@@ -196,6 +149,10 @@
       "at": "2026-12-14T18:10:37.032638+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T18:49:28.531186+00:00",
+      "step": "review"
     }
   ],
   "stop": {
