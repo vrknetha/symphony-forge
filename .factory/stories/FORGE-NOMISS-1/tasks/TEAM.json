@@ -259,7 +259,7 @@
     "last_finding_number": 10,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -306,13 +306,23 @@
     {
       "at": "2026-12-14T17:52:58.687364+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T17:53:26.207055+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "deb1e75dac44ab5b9efb62f61d43575135263773",
-    "keys": {},
-    "round": null
+    "close": "cd3f655d-2ebe-4269-afb2-57967a5acd96",
+    "head": "3205c94af36003c614bf6e3d25c74335fc5de70a",
+    "keys": {
+      "the open P0 not done: 5. only the runner that wins an expiring claim against the exact branch tip recovers it in src/forge/runner_claim.py": 1,
+      "the open P0 not done: 5. owner decisions stay with the original owner. in src/forge/runner.py": 1,
+      "the open P0 preserve the recovered checkout when a guarded replay push fails in src/forge/close_remote.py": 1,
+      "the open P0 verify ownership of the remote claim before merging or enqueueing in src/forge/runner_claim.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
