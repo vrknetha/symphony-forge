@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_new_work_uses_published_default.py\tThe CI runner exited before it wrote the plan commit in the published settings test.",
+      "kind": "bug",
+      "path": "tests/test_new_work_uses_published_default.py",
+      "line": 129,
+      "text": "The CI runner exited before it wrote the plan commit in the published settings test.",
+      "from": "worker",
+      "item": "when-several-parts-finish-together-five",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe CI runner left the legacy stop notice after the recovered fix merged.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 150,
+      "text": "The CI runner left the legacy stop notice after the recovered fix merged.",
+      "from": "worker",
+      "item": "when-several-parts-finish-together-five",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/merge.py\tGate: Shipped merge guide still says forge merge stops after five moves",
+      "kind": "edge",
+      "path": "src/forge/merge.py",
+      "line": 374,
+      "text": "Gate: Shipped merge guide still says forge merge stops after five moves",
+      "from": "review",
+      "item": "when-several-parts-finish-together-five",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_merge_finishes_after_many_default_updates.py\tTest: Done when: tests/test_merge_finishes_after_many_default_updates.py::test_1_merge_finishes_after_six_clean_default_updates",
+      "kind": "edge",
+      "path": "tests/test_merge_finishes_after_many_default_updates.py",
+      "line": 9,
+      "text": "Test: Done when: tests/test_merge_finishes_after_many_default_updates.py::test_1_merge_finishes_after_six_clean_default_updates",
+      "from": "review",
+      "item": "when-several-parts-finish-together-five",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

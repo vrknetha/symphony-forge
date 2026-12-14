@@ -16,6 +16,8 @@ from urllib.parse import urlsplit
 
 from forge import codex, contextsize, machine, repo, round_notes
 
+UNKNOWN_USAGE = dict.fromkeys(codex.TOKENS)
+
 COMMANDS = [{"words": "handback", "run": "handback", "changes_state": True, "position": 36,
              "help": "Record the result of a session subagent",
              "args": [(("item",), {"metavar": "target"}), (("--text",), {}),
@@ -268,7 +270,17 @@ def offer(top: Path, target: str, result: dict[str, Any], prompt: str, fresh_pro
         shown = offer_json(top, target, round_number, result, prompt, fresh_prompt, resume, reason, models)
         lock = path.with_suffix(".lock")
         with codex._one_at_a_time(lock):
-            _start(top, lock, owner, entry, result=result, offer=shown)
+            run_id = None
+            if "intake" not in result:
+                result["run_started_at"] = repo.now()
+                run_id = repo.record_event(
+                    top, target, "run start", kind="read", round=round_number, family=result["reader"],
+                    at=result["run_started_at"], plan_hash=result["read_hash"],
+                    model=models.get("model"), effort=models.get("effort"), requested=True,
+                    process={key: owner["process"][key] for key in ("pid", "started")
+                             if key in owner["process"]},
+                )
+            _start(top, lock, owner, entry, result=result, offer=shown, run_id=run_id)
     print(json.dumps(shown))
     return 0
 
@@ -310,7 +322,7 @@ def resumable(top: Path, item: str, owner: dict[str, Any]) -> tuple[dict[str, An
 
 def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any], round_number: int,
              role: str, brief: str, fresh_brief: str, resume: str | None, why: str,
-             chosen: dict[str, str], family: str) -> None:
+             chosen: dict[str, str], family: str, head: str, incoming: str) -> None:
     """Write the round's briefs beside the item's record, record it pending and say how to run it."""
     short, whole = (codex._item_file(top, item, suffix, "Build") for suffix in (".brief.md", ".fresh.md"))
     lock = codex._item_file(top, item, ".lock", "Build")
@@ -322,9 +334,9 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
                                    process={key: owner["process"][key] for key in ("pid", "started")
                                             if key in owner["process"]},
                                    requested=True)
-        _start(top, lock, owner, entry, result={"round": round_number}, role=role,
-               head=repo.git("rev-parse", "HEAD", cwd=top), started=time.time(), at=repo.now(),
-               model=chosen, run_id=run_id)
+        _start(top, lock, owner, entry, result={"round": round_number}, role=role, incoming=incoming,
+               head=head, started=time.time(), at=repo.now(),
+               model=chosen, run_id=run_id, merge_recovery=repo.__version__ if repo.merge_open(top) else None)
         notes = round_notes.drain(lock)
         report = ("\n\nWait for all background commands from this round to finish. "
                   "End your turn with the final report. Start that message with `Report:`.\n")
@@ -346,6 +358,50 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
                   + (f" ({why})" if why else ""))
         print(f"When it ends: forge handback {item} --round {round_number} --subagent <its id>, "
               "with its last message on stdin.")
+
+
+def _builder_summary(texts: list[str]) -> str:
+    """Keep only a short change summary from the worker's first paragraph."""
+    for text in texts:
+        if not isinstance(text, str):
+            continue
+        paragraph = re.sub(r"^(?:Report|Summary|What changed):\s*", "", text.strip(), flags=re.I).partition("\n")[0]
+        paragraph = re.split(r"(?<=[.!?])\s+", paragraph, maxsplit=1)[0]
+        if (not paragraph or paragraph.startswith(("#", "-", "*", ">", "`"))
+                or re.search(r"https?://|`|[<>]|\b[0-9a-fA-F]{7,64}\b|#[0-9]+", paragraph)
+                or re.match(r"(?:Question|Proof list|Before coding|Functional check|How it went|"
+                            r"Verification|Tests?|Live run|Why|Done when):?\b", paragraph, re.I)):
+            continue
+        summary = " ".join(paragraph.split())
+        if (len(summary) > 280 or len(summary.split()) < 3
+                or re.search(r"\b(?:tests?|checks?|CI) (?:passed|failed|ran)|\b(?:private|secret|password)\b", summary, re.I)
+                or not re.search(r"\b(?:now|can|adds?|removes?|shows?|keeps?|supports?|fixes|updates?|"
+                                 r"prevents?|lets?|[a-z]{3,}ed)\b", summary, re.I)):
+            continue
+        return summary
+    return ""
+
+
+def builder_report(top: Path, texts: list[str]) -> dict[str, str] | None:
+    """Keep the current builder wording in the existing local item record."""
+    summary = _builder_summary(texts)
+    return {"summary": summary, "head": repo.git("rev-parse", "HEAD", cwd=top)} if summary else None
+
+
+def current_report(top: Path, item: str, base: str, branch_diff: str) -> str:
+    """Return a builder summary only while the report still describes this branch diff."""
+    saved = codex._json(codex._item_file(top, item, ".json", "Build", create=False)).get("builder_report")
+    if not isinstance(saved, dict) or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", str(saved.get("head"))):
+        return ""
+    from forge import review
+
+    try:
+        state = repo.read_state(item, top) or {}
+        if review.fingerprint(saved["head"], item, top, state, base, branch_diff=True) != branch_diff:
+            return ""
+    except subprocess.CalledProcessError:  # A replay can remove the saved commit.
+        return ""
+    return _builder_summary([saved.get("summary", "")])
 
 
 def lock_alive(lock: Path) -> bool | None:
@@ -381,9 +437,9 @@ def cancel(entry: dict[str, Any]) -> None:
         machine.leave(entry)
         if pending.get("entry", {}).get("id") == entry["id"]:
             if pending.get("run_id"):
-                repo.record_event(top, entry["item"], "run end", kind="work",
+                repo.record_event(top, entry["item"], "run end", kind=entry["kind"],
                                   round=entry["round"], run_id=pending["run_id"],
-                                  outcome="interrupted", end_known=False)
+                                  outcome="interrupted", end_known=False, **UNKNOWN_USAGE)
             codex._record(path, pending=None)
             if round_notes.owned(lock, entry["process"]):
                 lock.unlink(missing_ok=True)
@@ -392,6 +448,8 @@ def cancel(entry: dict[str, Any]) -> None:
 def opening_pin(top: Path, item: str) -> str:
     """Read the build round's pin before handback restores any settings it changed."""
     pending = codex._json(codex._item_file(top, item, ".json", "Build")).get("pending") or {}
+    if pending.get("merge_recovery"):
+        return pending["merge_recovery"]
     if not pending.get("head"):
         return ""
     handed = repo.run("git", "show", f"{pending['head']}:forge.toml", cwd=pending["checkout"])
@@ -469,7 +527,17 @@ def handback(args: Any) -> int:
                 return 0
             codex._record(path, native={"session": owner["id"], "subagent": args.subagent,
                                         "native_run": held.get("native_run")})
-            return story.read_result(Path(pending["checkout"]), args.item, pending["result"], said)
+            checkout = Path(pending["checkout"])
+            outcome = "failed"
+            pending["result"]["run_ended_at"] = repo.now()
+            try:
+                result = story.read_result(checkout, args.item, pending["result"], said)
+                outcome = "completed" if result == 0 else "failed"
+                return result
+            finally:
+                if run_id := pending.get("run_id"):
+                    repo.record_event(checkout, args.item, "run end", kind="read", round=args.round,
+                                      run_id=run_id, at=pending["result"]["run_ended_at"], outcome=outcome, **UNKNOWN_USAGE)
         finally:
             if not kept:
                 codex._record(path, pending=None)
@@ -501,6 +569,20 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
     from forge import task, worker
 
     top, head = Path(pending["checkout"]), pending["head"]
+    incoming = pending.get("incoming", "")
+    replies = [*pending.get("replies", []), said]
+    if repo.merge_open(top):
+        if pending.get("nudged") or pending.get("merge_recovery"):
+            codex._record(path, native_round=None, native={
+                "session": owner["id"], "subagent": subagent, "head": head,
+                "rounds": pending["result"]["round"], "outcome": "failed",
+            })
+            repo.record_event(top, item, "run end", kind="work", round=pending["result"]["round"],
+                              run_id=pending["run_id"], outcome="failed", **UNKNOWN_USAGE)
+            repo.require_finished_merge(top, item)
+        codex._record(path, pending={**pending, "nudged": True, "replies": replies, "subagent": subagent})
+        print(f"Send this to subagent {subagent}, then hand back again:\n{worker.commit_nudge(top, head, incoming)}")
+        return True
     state = repo.read_state(item, top) or {}
     worker._restore_settings(item, top, state)
     # A session subagent has no worker guard in the commit hook, so a committed change comes back too.
@@ -515,9 +597,11 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                 # repo.run normalizes command output; settings must retain their exact bytes.
                 file.write_bytes(subprocess.check_output(
                     ["git", "show", f"{ref}:forge.toml"], cwd=top, stdin=subprocess.DEVNULL))
-            merged = subprocess.check_output(
-                ["git", "merge-file", "-p", *(str(file) for file in files)],
-                cwd=top, stdin=subprocess.DEVNULL)
+            expected = subprocess.run(["git", "merge-file", "-p", *(str(file) for file in files)],
+                                      cwd=top, stdin=subprocess.DEVNULL, capture_output=True)
+            if expected.returncode < 0 or expected.returncode == 255:
+                expected.check_returncode()
+            merged = files[-1].read_bytes() if expected.returncode else expected.stdout
         current = subprocess.check_output(
             ["git", "show", "HEAD:forge.toml"], cwd=top, stdin=subprocess.DEVNULL)
         if current != merged:
@@ -528,11 +612,10 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
             print("Restored forge.toml changes committed on this branch; settings change in their own fix.",
                   flush=True)
     left = repo.git("status", "--porcelain", "-uall", cwd=top).splitlines()
-    replies = [*pending.get("replies", []), said]
     if left and not pending.get("nudged"):
         codex._record(path, pending={**pending, "nudged": True, "replies": replies})
         print(f"Send this to subagent {subagent}, then hand back again:\n"
-              f"{worker.commit_nudge(top)}")
+              f"{worker.commit_nudge(top, head, incoming)}")
         return True
     # Native builders report their proof in text, but close reads only commit messages.
     from forge import proof as proof_list, review
@@ -549,13 +632,15 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
     asked = worker.questions(*replies)
     identity = repo.record_event(top, item, "worker question", question=asked) if asked else None
     codex._record(path, question=asked or None, question_id=identity,
+                  builder_report=builder_report(top, replies) if not asked else None,
                   native_round=None,  # finished: next offers close
                   native={"session": owner["id"], "subagent": subagent,
                           "native_run": pending["entry"]["process"].get("native_run"),
                           "head": repo.git("rev-parse", "HEAD", cwd=top),
+                          "model": pending["model"],
                           "rounds": pending["result"]["round"], "outcome": outcome})
     repo.record_event(top, item, "run end", kind="work", round=pending["result"]["round"],
-                      run_id=pending["run_id"], outcome=outcome)
+                      run_id=pending["run_id"], outcome=outcome, **UNKNOWN_USAGE)
     receipt = f"Accepted the report for {item}, round {pending['result']['round']}."
     if asked:
         print(f"{asked}\n{receipt} Next: forge work {item} --note \"<answer>\"")

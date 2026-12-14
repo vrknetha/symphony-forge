@@ -46,12 +46,13 @@ def test_3_default_branch_keeps_working_while_upgrade_waits(repo, tmp_path, clau
     assert "upgrade-forge" in started.stderr
     assert "Started fix tidy-the-readme" in started.stdout
 
-    # Once the upgrade's merge is fetched, the worktree left behind changes nothing, even with the
-    # local default branch not yet updated.
+    # After the upgrade merges, new work can use the published pin before the local default updates.
     repo.git("push", "-q", "origin", "fix/upgrade-forge:main")
     repo.git("fetch", "-q", "origin")
     assert repo.git("show", "main:forge.toml") == f'version = "{OLD}"'
-    _refused_as_today(repo.forge("fix", "start", "Fix a typo", "--done", "No typo"), version)
+    started = repo.forge("fix", "start", "Fix a typo", "--done", "No typo")
+    assert started.returncode == 0, started.stderr
+    assert "Started fix fix-a-typo" in started.stdout
 
     # The approval hook warns on a version mismatch but approves as usual.
     repo.git("merge", "-q", "--ff-only", "origin/main")

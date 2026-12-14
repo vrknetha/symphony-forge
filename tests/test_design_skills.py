@@ -12,6 +12,23 @@ from test_setup import _fresh_client, _version
 STORY = "FORGE-NOSCREENS-1"
 
 
+@pytest.fixture(scope="module")
+def installed_ui(tmp_path_factory):
+    top = tmp_path_factory.mktemp("installed-ui-forge")
+    dist = top / "wheels"
+    for source in (ROOT, ROOT / "companions/ui"):
+        subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=source,
+                       check=True, capture_output=True, timeout=120)
+    [core] = dist.glob("symphony_forge-[0-9]*.whl")
+    venv = top / "venv"
+    subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True, timeout=120)
+    scripts = venv / ("Scripts" if os.name == "nt" else "bin")
+    python = scripts / ("python.exe" if os.name == "nt" else "python")
+    subprocess.run([str(python), "-m", "pip", "install", "--no-index", "--no-deps", str(core)],
+                   check=True, capture_output=True, timeout=120)
+    return scripts, dist
+
+
 # Gate: delivered paths, licences, mode and app preservation are the public contract.
 # Missing ships discovery, packaging or executable mode is the credible regression.
 # Existing inventories lack old adoption, doctor and mode; no test seam is needed.
@@ -101,3 +118,75 @@ def test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them(
         assert checked.returncode in (0, 1) and checked.stdout, checked.stdout + checked.stderr
         assert "Traceback" not in checked.stderr, checked.stderr
         assert "is required for UI work but isn't installed" not in checked.stdout, checked.stdout
+
+
+# Gate: a clean client setup and later sync deliver the UI payload from the matching wheel,
+# while read-only doctor stays offline and setup and repair stop before writing without the payload.
+# Missing entry-point packaging, an eager doctor download or late preflight breaks this; test_8
+# covers the editable source path only. The test uses the installed Forge command and real uv.
+@pytest.mark.platform
+def test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor(
+        repo, gh, installed_ui, tmp_path, monkeypatch):
+    scripts, dist = installed_ui
+    home = tmp_path / "home"
+    home.mkdir()
+    for variable in ("HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "CODEX_HOME"):
+        monkeypatch.setenv(variable, str(home))
+    monkeypatch.setenv("PATH", str(scripts) + os.pathsep + os.environ["PATH"])
+    data = tmp_path / "data"
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
+    monkeypatch.setenv("UV_NO_INDEX", "1")
+    monkeypatch.setenv("UV_NO_CACHE", "1")
+    monkeypatch.delenv("UV_FIND_LINKS", raising=False)
+    executable = scripts / ("forge.exe" if os.name == "nt" else "forge")
+
+    def run(*args, cwd):
+        return subprocess.run([str(executable), *args], cwd=cwd, capture_output=True, text=True,
+                              encoding="utf-8", timeout=240)
+
+    client, remote = tmp_path / "client", tmp_path / "client.git"
+    repo.git("init", "-q", "-b", "main", str(client))
+    repo.git("init", "-q", "--bare", "-b", "main", str(remote))
+    repo.git("remote", "add", "origin", str(remote), cwd=client)
+    gh.respond("api", stdout="{}")
+    gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
+               stdout='{"message":"Branch not protected","status":"404"}')
+
+    refused = run("init", "--actions", "no", cwd=client)
+    assert refused.returncode != 0 and "symphony-forge-ui==" in refused.stderr
+    assert "run the command again" in refused.stderr
+    assert sorted(path.name for path in client.iterdir()) == [".git"]
+
+    monkeypatch.setenv("UV_FIND_LINKS", str(dist))
+    initialized = run("init", "--actions", "no", cwd=client)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    for host in (".claude", ".codex"):
+        assert (client / host / "skills/impeccable/SKILL.md").is_file()
+        assert (client / host / "skills/emil-design-eng/SKILL.md").is_file()
+    cache = data / "forge/companions/ui"
+    assert cache.is_dir() and any(cache.iterdir())
+
+    monkeypatch.delenv("UV_FIND_LINKS")
+    repo.git("checkout", "-q", "-b", "fix/add-web", cwd=client)
+    package = client / "apps/web/package.json"
+    package.parent.mkdir(parents=True)
+    package.write_text('{"dependencies":{"react":"1"}}\n', encoding="utf-8")
+    synced = run("sync", cwd=client)
+    assert synced.returncode == 0, synced.stdout + synced.stderr
+    assert (client / ".claude/skills/animate/SKILL.md").is_file()
+    assert (client / ".codex/skills/animate/SKILL.md").is_file()
+
+    # A different data root has no UI cache. Read-only doctor must explain the skipped check
+    # instead of trying to fetch the wheel or blocking other checks.
+    doctor_data = tmp_path / "doctor-data"
+    monkeypatch.setenv("XDG_DATA_HOME", str(doctor_data))
+    checked = run("doctor", cwd=client)
+    assert checked.returncode in (0, 1), checked.stdout + checked.stderr
+    assert "Skipped UI skill verification" in checked.stdout
+    assert not (doctor_data / "forge/companions").exists()
+
+    skill = client / ".codex/skills/animate/SKILL.md"
+    skill.unlink()
+    repair = run("doctor", "--fix", cwd=client)
+    assert repair.returncode != 0 and "symphony-forge-ui==" in repair.stderr
+    assert not skill.exists()

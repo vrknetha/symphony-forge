@@ -27,7 +27,8 @@ MOVED = {
         "Background close tries a signed-in reviewer who did not build any round.",
         "If GitHub cancels a check on its second attempt, Forge tries it a third time.",
         "A record-only push waits for published code checks and same-code retries even with a blocked review.",
-        "current review, even if its number changes. Only the human chooses which findings to dismiss.",
+        "current review, even if its number changes.",
+        "A coordinator cannot dismiss a P0 or required finding.",
         "The migration Harm floor applies when the change adds or edits a migration across its commits.",
     ),
     "plan-reference.md": (
@@ -116,7 +117,8 @@ def test_5_delivered_working_style_and_mechanical_brief(repo, client_guides):
         assert "### Working style" in section
         style = " ".join(section.split("### Working style", 1)[1].split())
         for rule in (
-            "one or two lines unless the owner asks for more",
+            # AGENTS.md now owns reply length for both hosts.
+            "AGENTS.md",
             "only for independent work that can run in parallel",
             "a read across many files",
             "Read `forge next`",

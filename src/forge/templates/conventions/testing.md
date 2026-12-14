@@ -92,9 +92,12 @@ a sample-data prototype.
 `path` is the address the screen ends on. A hash counts as part of it only when `path` has one.
 Sideways overflow, cut text, low contrast or ending on a different screen fails the test.
 To set one kind aside for one screen, add `waive: { 'cut-text': '<the reason>' }`.
-Close runs this check only when its test command runs the browser tests.
-`checkScreen` saves a screenshot per width in the git-ignored `.forge/screens/` folder, and review
-shows only screenshots made after the reviewed commit.
+`checkScreen` saves a screenshot per width in the git-ignored `.forge/screens/` folder. Use only
+test data in screenshots. In CI-test repos, leave required tests to pull request CI. Forge's
+managed test job uploads `.forge/screens/*.png` when the configured pull request command passes
+and writes screenshots. A group that reuses test proof or produces no images uploads nothing.
+Review uses images from the matching CI run when available. In local-test repos, review uses
+screenshots made after the reviewed commit.
 
 Keep browser tests and each screen's rendered check in the full test command and nightly full
 run, outside `fast_test`, even when shared settings select all other tests. This is the default

@@ -28,16 +28,16 @@ Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github
 
 ## Results so far
 
-Forge's own repository, 2026-11-25 to 2026-12-03 (UTC).
+Forge's own repository, 2026-12-04 to 2026-12-12 (UTC).
 The counts include fixes and story parts that merged in these nine days.
 
 | Work | Merged | Median start to merge | Merged in one round | Merged within two rounds |
 | --- | ---: | ---: | ---: | ---: |
-| Fixes | 116 | 32 min (116 of 116) | 50% (54 of 108) | 78% (84 of 108) |
-| Story parts | 67 | 154 min (67 of 67) | 13% (8 of 62) | 48% (30 of 62) |
-| Total | 183 | — | 36% (62 of 170) | 67% (114 of 170) |
+| Fixes | 128 | 146 min (128 of 128) | 39% (48 of 123) | 68% (84 of 123) |
+| Story parts | 96 | 223 min (96 of 96) | 33% (31 of 94) | 64% (60 of 94) |
+| Total | 224 | — | 36% (79 of 217) | 66% (144 of 217) |
 
-Median human touches per story: — (0 of 25 stories).
+Median human touches per story: 1 (12 of 29 stories).
 A story counts when its last approved part merges in these nine days.
 The median uses stories with complete touch counts.
 
@@ -118,7 +118,7 @@ Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-onl
 
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
-See the [v1.2.59 release notes](src/forge/release-notes/v1.2.59.md) for the latest changes.
+See the [v1.2.62 release notes](src/forge/release-notes/v1.2.62.md) for the latest changes.
 
 ## Inspect a real change
 

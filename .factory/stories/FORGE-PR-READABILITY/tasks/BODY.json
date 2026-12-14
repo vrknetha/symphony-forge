@@ -1,0 +1,95 @@
+{
+  "branch": "task/FORGE-PR-READABILITY-BODY",
+  "chat": {
+    "approval": "e411f850e4b4094675c2b2dae1ce17f04a194ff02512f9efb9f4dd129b03085b",
+    "claude": null,
+    "conversation": "01a26fcc-da11-7392-a280-ecdc5a72be23",
+    "head": null,
+    "start": "90f962ea2ce4cc48900ca1a9ec8a688d5ea756f0"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "replace_history.update() in src/forge/pr_block.py",
+      "file": "src/forge/pr_block.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 18,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "History and block refreshes corrupt CRLF pull request bodies edited on GitHub",
+      "work": 1
+    },
+    {
+      "area": "_close() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 535,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Timed-out CI checks publish CI: waiting instead of CI: failed",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ba9853e02f531b495c8d346fb9d8c44e5b2bfa276d2081454dd1d9f5b08f35fb",
+    "changed": "b2b41022f41b4b96fa938f3a10fac1abbc10aa4ebe029fe24e2831ca7fc99f1f",
+    "commit": "244c0480e75c7eff8ea4b9a56b2360784f3e9531",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0765b236-c547-4a7c-b550-c6cd40d0d8ce",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T14:26:20.904058+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T14:27:03.570757+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T15:18:51.494549+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T15:21:40.235263+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T15:51:54.210537+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T16:34:26.037395+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T16:45:17.630275+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "d1de4881-0657-4079-a049-cc10459ea5c1",
+    "head": "353410c7bfb2a789738fa97df2ba101ce5057489",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

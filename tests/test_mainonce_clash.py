@@ -149,11 +149,9 @@ def test_1_close_rounds_leave_unrelated_main_changes_out_of_the_pull_request(env
     first = env.close(item)
     # The owner accepts the finding; a later edit still needs review against its own diff.
     assert first.returncode == 1, first.stdout + first.stderr
-    env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
     env.commit(where, "app.py", "print('revised greeting')\n")
     stopped = env.close(item)
     assert "reached the round limit" in stopped.stderr, stopped.stdout + stopped.stderr
-    env.open_pr(body(env.gh_calls("pr", "edit")[-1]), draft=True)
     accepted = env.close(item, "--resolve", "accept", "--reason", "Keep the greeting for this version")
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
     accepted = env.close(item)
@@ -207,7 +205,8 @@ def test_3_close_stops_after_github_refuses_one_pull_request_body_update(env, pr
     assert stopped.returncode != 0, stopped.stdout + stopped.stderr
     assert "Ready:" not in stopped.stdout
     assert len(env.gh_calls("pr", "edit")) - before == 1
-    assert stopped.stderr == (
+    # Review now finishes before the first edit, so its output can precede the refusal.
+    assert stopped.stderr.endswith(
         "GitHub refused to update this pull request, so this command stopped.\n"
         f"{problem}\nNext: {next_action}, then retry this command\n"
     )

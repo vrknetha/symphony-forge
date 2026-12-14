@@ -132,8 +132,9 @@ def test_1_decision_open_ranks_every_open_question(repo, tmp_path, monkeypatch, 
     worked = repo.forge("work", "record-client-approval", cwd=fix)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     brief = " ".join(calls(log)[-1]["brief"].split())
-    for instruction in ("When your work needs a choice only the client can make",
-                        "do not guess and do not stop", "what it touches", "why it is asked",
+    # Only choices that can wait belong on the open-decisions list.
+    for instruction in ("For a client choice that can wait", "open-decisions list",
+                        "what it touches", "why it is asked",
                         "why you picked it", "what happens if it stands",
                         "Build the screens marked `Build: now` in SCREENS.md.",
                         "Build a `Build: later` screen only when the plan names it."):
