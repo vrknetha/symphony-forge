@@ -973,7 +973,7 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
     monkeypatch.setenv("FORGE_RUNNER_PASS", "30" if case == "agent" else "0.5")
     if case != "agent":
         land.commit(land.repo.path, ".github/workflows/forge.yml", BATCH_WORKFLOW)
-    _agent(land, 'merge = "human"\n' if case == "human" else 'merge = "agent"\n')
+    _agent(land, 'merge = "human"\n' if case in ("human", "outside_current_items") else 'merge = "agent"\n')
     repo = land.repo
 
     older = "a-unready"
@@ -984,24 +984,44 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
         file = f"{slug}/conftest.py" if case == "agent" and slug != older else f"{slug}.md"
         _start_runner_fix(land, slug, file)
 
+    def log():
+        return _runner_log(land)
+
     # A stopped ready fix still has its close receipt but must not block other runner work.
     ready = ("b-ready",) if case == "outside_current_items" else ("b-ready", "c-ready")
-    fix(older)
-    for slug in ready:
-        fix(slug)
-        land.reviews(CLEAN)
-        closed = land.close(slug)
-        assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
     if case == "outside_current_items":
-        repo.write(".git/forge/runner.json", json.dumps({"stopped": ["b-ready"], "told": {}}))
+        fix("b-ready")
+        land.reviews(CLEAN)
+        closed = land.close("b-ready")
+        assert closed.returncode == 0 and "Ready: b-ready " in closed.stdout, closed.stdout + closed.stderr
+        with monkeypatch.context() as stop_run:
+            stop_run.delenv("FORGE_NO_RUNNER")
+            assert repo.forge("lanes").returncode == 0
+            _wait_for(lambda: "[stop b-ready " in log(), timeout=90, detail=log)
+            stopped = repo.forge("stop", "b-ready")
+            assert stopped.returncode == 0 and "Stopped the run." in stopped.stdout, (
+                stopped.stdout + stopped.stderr)
+            _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=log)
+        config = (repo.path / "forge.toml").read_text("utf-8").replace('merge = "human"', 'merge = "agent"')
+        land.commit(repo.path, "forge.toml", config, "Switch to agent merge")
+        repo.git("push", "-q", "origin", "main")
+        fix(older)
+        spawns = tmp_path / "runner-spawns.jsonl"
+        started_spawns = len(calls(spawns))
+    else:
+        fix(older)
+        for slug in ready:
+            fix(slug)
+            land.reviews(CLEAN)
+            closed = land.close(slug)
+            assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
+        spawns = None
+        started_spawns = 0
     if case == "agent":
         _pause_ready_push(land, tmp_path, ready, older)
     land.reviews(*([CLEAN] * 6))
     monkeypatch.delenv("FORGE_NO_RUNNER")
     assert repo.forge("lanes").returncode == 0
-
-    def log():
-        return _runner_log(land)
 
     if case == "human":
         _wait_for(lambda: all(f"{slug} is ready; a human merges" in log()
@@ -1022,7 +1042,12 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
             finally:
                 (repo.bin / "resume-catch-up").touch()
         # The lock file can exist before the runner acquires the lock.
-        _wait_for(lambda: log() and _runner_exited(tmp_path), timeout=90, detail=log)
+        if spawns is not None:
+            _wait_for(lambda: len(calls(spawns)) > started_spawns, timeout=90, detail=log)
+            pid = calls(spawns)[started_spawns]["pid"]
+            _wait_for(lambda: not alive(pid) and _runner_exited(tmp_path), timeout=90, detail=log)
+        else:
+            _wait_for(lambda: log() and _runner_exited(tmp_path), timeout=90, detail=log)
         order = (repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()
         branches = [json.loads(line) for line in order]
         if case == "agent":

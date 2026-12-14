@@ -324,17 +324,15 @@ def test_3_session_and_next_report_stale_git_work_without_changing_it(
     _commit(repo, top, "Start the older fix", when=older,
             force_paths=(".factory/fixes/old-fix.json",))
     repo.git("checkout", "-q", "main", cwd=top)
-    recent_fix = "2026-11-30T06:00:00+00:00"
-    _write(repo, top, ".factory/fixes/recent-fix.json", json.dumps({
-        "kind": "fix", "why": "Fix a recent issue", "done_when": "The recent issue is fixed",
-        "branch": "fix/recent-fix", "status": "started",
-        "steps": [{"step": "start", "at": recent_fix}],
-    }))
-    repo.git("checkout", "-q", "-b", "fix/recent-fix", cwd=top)
-    _commit(repo, top, "Start the recent fix", when=recent_fix,
-            force_paths=(".factory/fixes/recent-fix.json",))
-    repo.git("checkout", "-q", "main", cwd=top)
     _publish_default(repo, top)
+    recent_fix = "2026-11-30T06:00:00+00:00"
+    with monkeypatch.context() as clock:
+        clock.setenv("FORGE_NOW", recent_fix)
+        clock.setenv("GIT_AUTHOR_DATE", recent_fix)
+        clock.setenv("GIT_COMMITTER_DATE", recent_fix)
+        started = repo.forge("fix", "start", "Fix a recent issue", "--done", "The recent issue is fixed",
+                             "--kind", "mechanical", "--slug", "recent-fix", cwd=top)
+        assert started.returncode == 0, started.stdout + started.stderr
 
     real_git = shutil.which("git")
     assert real_git
