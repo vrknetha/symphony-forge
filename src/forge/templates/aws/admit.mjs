@@ -176,11 +176,19 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
   }
 
   async function cleanupPendingRunners() {
-    for (const [, slot] of slots.entries()) {
+    const failures = [];
+    for (const [slotKey, slot] of slots.entries()) {
       if (!slot.assignedJobId?.N) {
         await cleanupRunner(slot);
-        await deleteSecretQuietly(secrets, DeleteSecretCommand, slot.secretName?.S).catch(() => {});
+        try {
+          await deleteSecretQuietly(secrets, DeleteSecretCommand, slot.secretName?.S);
+        } catch (error) {
+          failures.push(`${slotKey} (${error?.name || 'Error'})`);
+        }
       }
+    }
+    if (failures.length) {
+      throw Error(`Could not delete pending runner secrets: ${failures.join(', ')}.`);
     }
   }
 
@@ -458,13 +466,17 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
     }
     if (now - Number(slot.claimedAt?.N || now) >= 120) {
       let ctx;
-      let liveJob;
       try {
         ctx = await ghContext(installationId);
-        if (!ctx.repo.private) {
-          await cleanupPendingRunners();
-          continue;
-        }
+      } catch {
+        continue;
+      }
+      if (!ctx.repo.private) {
+        await cleanupPendingRunners();
+        continue;
+      }
+      let liveJob;
+      try {
         liveJob = await readJob(ctx.repo.fullName, jobId, ctx.token);
       } catch {
         continue;

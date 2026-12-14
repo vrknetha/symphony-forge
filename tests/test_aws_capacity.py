@@ -1,6 +1,7 @@
 """FORGE-PROVIDER-1: the machine limit, confirmed-termination release, failure recovery, and one-job guest."""
 import base64
 import json
+import re
 import subprocess
 import sys
 
@@ -24,6 +25,26 @@ def _job_event(job_id, *, action="queued", branch="feature/launch", **extra):
         "repository": {"id": 42, "private": True, "full_name": "acme-corp/renamed"},
         "workflow_job": {"id": job_id, "labels": ["forge-aws"], "head_branch": branch, **extra},
     }
+
+
+def _render_cfn(node, values, attrs):
+    if isinstance(node, dict) and set(node) == {"Fn::Sub"}:
+        return re.sub(
+            r"\$\{(!?)([\w:]+)\}",
+            lambda m: "${" + m[2] + "}" if m[1] else values.get(m[2], m[0]),
+            node["Fn::Sub"],
+        )
+    if isinstance(node, dict) and set(node) == {"Fn::GetAtt"}:
+        return attrs[tuple(node["Fn::GetAtt"])]
+    if isinstance(node, dict) and set(node) == {"Ref"} and node["Ref"] in values:
+        return values[node["Ref"]]
+    if isinstance(node, dict):
+        return {k: _render_cfn(v, values, attrs) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_render_cfn(v, values, attrs) for v in node]
+    if isinstance(node, str):
+        return re.sub(r"\$\{([\w:]+)\}", lambda m: values.get(m[1], m[0]), node)
+    return node
 
 
 def _simulate_secret(aws, policy, action, secret_arn, machine_tag=None):
@@ -99,6 +120,12 @@ def test_4_the_machine_limit_holds(repo, gh, tmp_path, monkeypatch):
         {"op": "tick"},  # 11: < 2 minutes -> still holding, no retry yet
         {"op": "advance_time", "seconds": 130},
         {"op": "tick"},  # 12: >= 2 minutes -> retries same token 99-1 (i-0008) and succeeds
+        # Displaced assignment with an empty head_branch must record empty branch, not job 97's branch.
+        {"op": "webhook", "payload": _job_event(100, action="completed", branch="", runner_id=507, runner_name="forge-97-3")},
+        {"op": "github_job", "job_id": 100, "status": "completed"},
+        {"op": "github_job", "job_id": 97, "status": "completed"},
+        {"op": "ec2_state", "instance_id": "i-0007", "state": "terminated"},
+        {"op": "tick"},  # 13: releases i-0007 with empty branch from displaced job 100
     ]
     result = run_scenario(tmp_path / "runtime", webhook_zip, timer_zip, steps)
 
@@ -117,6 +144,7 @@ def test_4_the_machine_limit_holds(repo, gh, tmp_path, monkeypatch):
         {"started": 0},  # tick 10: ambiguous timeout on 99-1 holds slot
         {"started": 0},  # tick 11: held before 2-minute retry window
         {"started": 1},  # tick 12: 99-1 retried with same token after 2 minutes
+        {"started": 0},  # tick 13: releases i-0007 after displaced job 100 completes
     ]
 
     # Verify observable EC2 launch tokens and tags: cancelled 93 and unreadable 94 never launched;
@@ -161,22 +189,37 @@ def test_4_the_machine_limit_holds(repo, gh, tmp_path, monkeypatch):
         "forge-machine": "AROAEXAMPLE:i-0008", "forge-stack": "forge-runners-42",
     }
     assert "forge-jit/42/91-1" in result["deletedSecrets"]
-    # Failed launch records empty branch; displaced runner records the actually-assigned job's branch.
+    # Failed launch records empty branch; displaced runner records the actually-assigned job's branch
+    # (including empty when the assigned job has no head_branch, without falling back to job 97's branch).
     assert result["rows"]["done#i-0005"]["branch"] == {"S": ""}
     assert result["rows"]["done#i-0006"]["branch"] == {"S": "feature/displaced"}
+    assert result["rows"]["done#i-0007"]["branch"] == {"S": ""}
 
+    # Render the full deployed MachineRole policies (preserving every statement and resource)
+    # and simulate Machine 1 against its own secret, Machine 2's secret, and the App secret.
     machine_role = aws_state(repo.bin)["stacks"]["forge-runners-42"]["template"]["Resources"]["MachineRole"]
-    raw_policy = machine_role["Properties"]["Policies"][0]["PolicyDocument"]
-    secret_stmt = next(s for s in raw_policy["Statement"] if "secretsmanager:GetSecretValue" in s["Action"])
-    assert secret_stmt["Condition"] == {"StringEquals": {"secretsmanager:ResourceTag/forge-machine": "${aws:userid}"}}
+    assert not machine_role["Properties"].get("ManagedPolicyArns")
+    raw_policies = [p["PolicyDocument"] for p in machine_role["Properties"]["Policies"]]
+    assert raw_policies
+    assert any(
+        s.get("Condition") == {"StringEquals": {"secretsmanager:ResourceTag/forge-machine": "${aws:userid}"}}
+        for p in raw_policies for s in p["Statement"]
+    )
+    cfn_values = {
+        "AWS::Partition": "aws",
+        "AWS::Region": "ap-south-1",
+        "AWS::AccountId": "123456789012",
+        "RepoId": "42",
+        "aws:userid": first_tags["forge-machine"],
+    }
+    cfn_attrs = {("Table", "Arn"): "arn:aws:dynamodb:ap-south-1:123456789012:table/forge-runners-42"}
     rendered_policy = {
-        "Version": raw_policy["Version"],
-        "Statement": [{
-            "Effect": secret_stmt["Effect"],
-            "Action": secret_stmt["Action"],
-            "Resource": "arn:aws:secretsmanager:ap-south-1:123456789012:secret:forge-jit/42/*",
-            "Condition": {"StringEquals": {"secretsmanager:ResourceTag/forge-machine": "AROAEXAMPLE:i-0001"}},
-        }],
+        "Version": "2012-10-17",
+        "Statement": [
+            stmt
+            for policy in raw_policies
+            for stmt in _render_cfn(policy, cfn_values, cfn_attrs)["Statement"]
+        ],
     }
     own_arn = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:forge-jit/42/91-1-AbCdEf"
     other_arn = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:forge-jit/42/92-1-XyZ123"
@@ -184,7 +227,8 @@ def test_4_the_machine_limit_holds(repo, gh, tmp_path, monkeypatch):
     for action in ("secretsmanager:GetSecretValue", "secretsmanager:DeleteSecret"):
         assert _simulate_secret(aws, rendered_policy, action, own_arn, first_tags["forge-machine"]) == "allowed"
         assert _simulate_secret(aws, rendered_policy, action, other_arn, second_tags["forge-machine"]) == "implicitDeny"
-    assert _simulate_secret(aws, rendered_policy, "secretsmanager:GetSecretValue", app_arn, "AROAEXAMPLE:i-0001") == "implicitDeny"
+    assert _simulate_secret(aws, rendered_policy, "secretsmanager:GetSecretValue", app_arn, first_tags["forge-machine"]) == "implicitDeny"
+    assert _simulate_secret(aws, rendered_policy, "secretsmanager:GetSecretValue", app_arn) == "implicitDeny"
 
     # Limits 1 and 4, plus preserved places when the cap is lowered from 4 to 2.
     limit_one = run_scenario(
@@ -263,6 +307,37 @@ def test_4_the_machine_limit_holds(repo, gh, tmp_path, monkeypatch):
     assert 501 in reconcile_and_public["deletedRunners"]
     assert "forge-jit/42/301-1" in reconcile_and_public["deletedSecrets"]
     assert 502 not in reconcile_and_public["deletedRunners"] and "502" in reconcile_and_public["runners"]
+
+    # Public transition during an unresolved retry (with all slots full so step 4 does not run):
+    # cleans pending runners across the sweep, surfaces unexpected secret deletion errors without
+    # leaking secret contents, and ignores expected missing-secret errors on a follow-up sweep.
+    retry_public_cleanup = run_scenario(
+        tmp_path / "retry-public-cleanup", webhook_zip, timer_zip,
+        [
+            *[{"op": "webhook", "payload": _job_event(jid)} for jid in (401, 402)],
+            {"op": "tick"},  # 0: launches 401 (slot#1, runner 501) and 402 (slot#2, runner 502)
+            {"op": "webhook", "payload": _job_event(403)},
+            {"op": "ec2_error", "error": {"name": "TimeoutError", "once": True}},
+            {"op": "tick"},  # 1: 403-1 times out ambiguously -> slot#3 held (3/3 slots occupied)
+            {"op": "advance_time", "seconds": 130},
+            {"op": "github_repo", "private": False},
+            {"op": "secrets_delete_error", "secret_id": "forge-jit/42/401-1", "name": "AccessDeniedException", "once": True},
+            {"op": "tick", "expect_error": True},  # 2: retry path sees public repo, sweeps all pending slots, surfaces AccessDeniedException
+            {"op": "tick"},  # 3: retry path deletes remaining 401-1 secret and ignores already-missing 402-1 secret
+        ],
+        machine_limit=3,
+    )
+    assert retry_public_cleanup["tickReplies"][:2] == [{"started": 2}, {"started": 0}]
+    cleanup_error = retry_public_cleanup["tickReplies"][2].get("error", "")
+    assert "AccessDeniedException" in cleanup_error and "slot#1" in cleanup_error
+    assert "jit-secret-" not in cleanup_error and "runner-app-test-secret" not in cleanup_error
+    assert retry_public_cleanup["tickReplies"][3] == {"started": 0}
+    assert [launch["ClientToken"] for launch in retry_public_cleanup["launches"]] == ["401-1", "402-1", "403-1"]
+    assert {501, 502} <= set(retry_public_cleanup["deletedRunners"])
+    assert retry_public_cleanup["deletedSecrets"].index("forge-jit/42/402-1") < (
+        retry_public_cleanup["deletedSecrets"].index("forge-jit/42/401-1")
+    )
+    assert retry_public_cleanup["secrets"] == {}
 
     # Guest boundary: execute the real emitted UserData script for i-0001 and verify one-job lifecycle.
     user_data = base64.b64decode(first_launch["UserData"]).decode("utf-8")
