@@ -51,7 +51,7 @@
     "tests/test_aha_review.py::test_7_prototype_fix_close_uses_light_review_only_before_signoff[True-Prototype before sign-off-P1-True-checks4-None]": 0.8815201679999518,
     "tests/test_aha_templates.py::test_2_new_client_keeps_their_words_and_gets_guarded_demo_data": 2.0915194579999934,
     "tests/test_aha_templates.py::test_3_agentation_toolbar_is_demo_only": 1.6777952919997006,
-    "tests/test_always_tests_durations.py::test_1_always_tests_are_covered_by_test_durations": 0.01,
+    "tests/test_always_tests_durations.py::test_1_always_tests_are_covered_by_test_durations": 0.93,
     "tests/test_app_constitution.py::test_1_a_new_story_waits_for_the_approved_constitution[adopted story already started]": 2.3912704579997808,
     "tests/test_app_constitution.py::test_1_a_new_story_waits_for_the_approved_constitution[new after sign-off]": 8.926346499938518,
     "tests/test_app_constitution.py::test_1_a_new_story_waits_for_the_approved_constitution[new prototype]": 3.561075748875737,
