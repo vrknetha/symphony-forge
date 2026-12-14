@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-14T11:24:34.919261+00:00",
   "branch": "task/FORGE-PROVIDER-1-LAUNCH",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "src/forge/templates/aws/admit.mjs",
@@ -156,7 +156,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T11:24:34.906172+00:00",
@@ -184,12 +184,23 @@
       "at": "2026-12-14T13:53:46.616273+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-14T18:03:14.120261+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-14T13:53:46.616273+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/templates/aws/admit.mjs",
-    "wait_id": "d17ab0ec-94ba-4696-a446-83889890d130"
+    "reason": "Owner chose one more round to update the expired GitHub runner pin and fix the 2 test gaps",
+    "wait_id": "d17ab0ec-94ba-4696-a446-83889890d130",
+    "worker_round": 2
   },
   "stuck": {
     "close": "36a7a6f4-85cb-4864-a0d3-9adaba6d0a0c",
@@ -202,6 +213,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "585624175c538f12f3164deb"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
