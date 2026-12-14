@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T18:17:19.894860+00:00",
+  "base": "84ac3c0735a382276b61a158316db2d1cd04fe03",
+  "branch": "fix/fix-nomiss-queue-main-regressions",
+  "done_when": "All 5 tests failing on main pass without regressing FORGE-NOMISS-1/QUEUE behavior: tests/test_machine_views_stay_fast.py::test_1_machine_views_cost_no_git_calls_per_finished_item[board-new], tests/test_machine_views_recent_finished_items.py::test_1_machine_views_omit_old_finished_items_without_more_git_calls[new], tests/test_board_runway.py::test_7_first_screen[new-client], tests/test_board_item_tab_in_address.py::test_3_after_a_refresh_escape_on_the_drawer_returns_focus_to_the_place_it_came_from[new], and tests/test_runner_uses_land_outcomes.py::test_1_runner_uses_land_outcomes_with_different_command_output[dropped_dependency].",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T18:17:19.878067+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Fix 5 main-branch regressions introduced by FORGE-NOMISS-1/QUEUE (extra git call per finished item in work_queue/board_facts, extra Needs-you row in board runway, and dropped_dependency test stub)"
+}
