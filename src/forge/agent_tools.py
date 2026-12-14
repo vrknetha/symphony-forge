@@ -1,6 +1,8 @@
 """The operations Forge can run through each agent route."""
 from dataclasses import dataclass
+import os
 from pathlib import Path
+import shutil
 from typing import Literal
 
 from forge import antigravity, claude_sdk, codex, native
@@ -11,6 +13,7 @@ CODEX_READ = "read-only"
 Route = Literal["native", "sdk", "cli"]
 Operation = Literal["start", "resume", "read_only", "health"]
 BUILD: frozenset[Operation] = frozenset({"start", "resume", "health"})
+REVIEW: frozenset[Operation] = frozenset({"read_only", "health"})
 READ_WRITE: frozenset[Operation] = BUILD | {"read_only"}
 
 
@@ -28,9 +31,14 @@ class AgentTool:
     def health(self) -> str:
         """Return the selected route's installation problem, or an empty string."""
         self._require("health")
-        if self.route == "cli":
-            return antigravity.problem()
         if self.route == "native":
+            return ""
+        if self.route == "cli":
+            if self.family == "antigravity":
+                return antigravity.problem()
+            executable = os.environ.get(f"{self.family.upper()}_BIN") or self.family
+            if not shutil.which(executable):
+                return f"{'Codex' if self.family == 'codex' else 'Claude Code'} is not installed."
             return ""
         return codex.sdk_problem(reuse=True) if self.family == "codex" else claude_sdk.sdk_problem()
 
@@ -55,6 +63,20 @@ class AgentTool:
 
     def read_only(self, top: Path, item: str, prompt: str, **options):
         self._require("read_only")
+        if self.route == "native":
+            return native.offer(top, item, prompt=prompt, **options)
+        if options.pop("review", False):
+            if self.route != "cli":
+                raise ValueError(f"{self.family}'s {self.route} route does not support reviews.")
+            from forge import autoreview
+
+            return autoreview.findings(*autoreview.capture(
+                options["argv"], options["tree"], options["out"], options["selected"],
+                top, item, options["run_id"],
+                env={**os.environ, **options["env"]} if options.get("env") else None,
+            ), options["signoff"])
+        if self.route == "cli" and self.family != "antigravity":
+            raise ValueError(f"{self.family}'s {self.route} route supports reviews only.")
         if self.family == "codex":
             return codex.run(top, item, prompt=prompt, sandbox=CODEX_READ, **options)
         if self.family == "claude":
@@ -65,16 +87,20 @@ class AgentTool:
 
 
 TOOLS = {
-    ("codex", "native"): AgentTool("codex", "native", BUILD),
-    ("claude", "native"): AgentTool("claude", "native", BUILD),
+    ("codex", "native"): AgentTool("codex", "native", READ_WRITE),
+    ("claude", "native"): AgentTool("claude", "native", READ_WRITE),
     ("codex", "sdk"): AgentTool("codex", "sdk", READ_WRITE, "Codex SDK"),
     ("claude", "sdk"): AgentTool("claude", "sdk", READ_WRITE, "Claude Agent SDK"),
+    ("codex", "cli"): AgentTool("codex", "cli", REVIEW),
+    ("claude", "cli"): AgentTool("claude", "cli", REVIEW),
     ("antigravity", "cli"): AgentTool("antigravity", "cli", READ_WRITE),
 }
 
 
-def tool(family: str, *, native: bool = False) -> AgentTool:
-    route = "native" if native else "cli" if family == "antigravity" else "sdk"
+def tool(family: str, *, native: bool = False, cli: bool = False) -> AgentTool:
+    if native and cli:
+        raise ValueError("Choose either the native or cli route.")
+    route = "native" if native else "cli" if cli or family == "antigravity" else "sdk"
     return TOOLS[family, route]
 
 
