@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import conftest
+from installed_release import uv_no_index_config
 
 STORY = "FIX-APP-BASELINE"
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,7 +32,7 @@ def test_1_installed_sync_ships_app_baseline_to_both_agents(repo, tmp_path):
     subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist), str(ROOT / "companions/ui")],
                    check=True, capture_output=True, text=True)
     feed = {**os.environ, "XDG_DATA_HOME": str(tmp_path / "data"), "LOCALAPPDATA": str(tmp_path / "data"),
-            "UV_NO_INDEX": "1",
+            "UV_CONFIG_FILE": uv_no_index_config(tmp_path),
             "PATH": str(Path(conftest.REAL_UV).parent) + os.pathsep + os.environ["PATH"], "UV_FIND_LINKS": str(dist)}
 
     repo.git("checkout", "-q", "-b", "fix/app-baseline")

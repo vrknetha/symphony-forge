@@ -1,10 +1,11 @@
 """Read dispositions and carry the checks a plan assigns to its builders."""
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from forge import score
+from forge import repo, score
 
 DISPOSITION = re.compile(r"^[ \t]*(?:[-*][ \t]+)?\**disposition:\**[ \t]*(cut|defer|keep)\b"
                          r"[ \t:\u2014\u2013-]*([^\r\n]*)", re.I | re.M)
@@ -12,7 +13,8 @@ MUST_PROVE = re.compile(r"^must prove\b", re.I)
 ASSIGNED = re.compile(r"^must prove(?: (after merge))? ([\w-]+)(?: \(owner ([^)]*)\))?:[ \t]*(.*)$", re.I)
 PLAN_CHECK = re.compile(r"^Not done\s*:\s*Plan check (\d+)\b", re.I)
 RECORD = ("reader", "read_at", "seconds", "read_hash", "round", "passed", "doc_seen", "spec_seen", "notes_seen",
-          "answers_seen", "conversation", "session", "loop_choice", "loop_reason", "read_bar")
+          "answers_seen", "conversation", "session", "loop_choice", "loop_reason", "read_bar",
+          "run_started_at", "run_ended_at")
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
 FINDING = re.compile(r"^(\d+)\.[ \t]", re.M)
 ROUND = re.compile(r"^## Round (\d+)[ \t]*$", re.M)
@@ -234,10 +236,22 @@ def _record(notes: str) -> tuple[dict[str, str], str]:
     return fields, notes[match.end():]
 
 
+@contextmanager
+def record_run(top: Path, target: str, kind: str, result: dict[str, Any] | None, **fields: Any):
+    """Use the same boundaries in the event log and the portable read result."""
+    if result is not None:
+        result["run_started_at"] = repo.now()
+        fields.update(at=result["run_started_at"], round=result["round"], plan_hash=result["read_hash"])
+    with repo.record_run(top, target, kind, **fields) as ran:
+        yield ran
+        if result is not None:
+            ran["at"] = result["run_ended_at"] = repo.now()
+
+
 def _notes(record: dict[str, str], findings: str) -> str:
     # Leave newer fields out of older records until a read saves them.
     head = "".join(f"{key}: {record.get(key) or ''}".rstrip() + "\n" for key in RECORD
-                   if key not in ("answers_seen", "read_bar") or record.get(key))
+                   if key not in ("answers_seen", "read_bar", "run_started_at", "run_ended_at") or record.get(key))
     return f"---\n{head}---\n{findings}"
 
 

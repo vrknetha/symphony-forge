@@ -21,6 +21,7 @@ from test_runner_moves_approved_work_to_merge import (
     runner_cleanup,  # noqa: F401
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier
+from test_story import approved_constitution
 
 
 STORY = "FORGE-RUNNER-2"
@@ -159,6 +160,7 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
     gh.respond("api", stdout="{}")
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
                stdout='{"message":"Branch not protected","status":"404"}')
+    gh.respond("pr", "list", stdout="[]")
     initialized = repo.forge("init", "--actions", "yes")
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     for family in ("claude", "codex"):
@@ -169,19 +171,44 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
         assert "In Antigravity, use a short async yield in the sandbox and check the command until it exits." in guide
         assert "Restart the wait in the same coordinator chat after handling the results." in guide
         assert "If it says `No work is left.`, wait for new work" in guide
-        assert "recorded activity in the last seven days" in guide
+        assert "eligible approved parts and started fixes at any age" in guide
+        assert "respecting explicit holds and drops" in guide
+        assert "how long pending work has been idle" in guide
+        assert "recorded activity in the last seven days" not in guide
+    repo.write("docs/decisions/0001-client-signoff.md", "---\nstatus: accepted\n---\n")
+    repo.git("add", "docs/decisions/0001-client-signoff.md")
+    approved_constitution(repo)
     monkeypatch.setenv("FORGE_NOW", "2026-11-01T00:00:00+00:00")
     _start_fix(repo, "saved-fix")
     monkeypatch.setenv("FORGE_NOW", "2026-11-09T00:00:00+00:00")
-    idle = repo.forge("next", "--wait", timeout=20)
-    assert idle.returncode == 0, idle.stderr
-    assert idle.stdout.strip() == "No work is left."
+    # Eight-day-old started work still keeps forge next --wait open.
+    with _waiting(repo, tmp_path):
+        pass
+    assert repo.forge("story", "new", "HOLD-1", "Hold this story").returncode == 0
+    held = repo.forge("story", "drop", "HOLD-1", "--later")
+    assert held.returncode == 0, held.stdout + held.stderr
+    _start_fix(repo, "drop-fix")
+    dropped = repo.forge("fix", "drop", "drop-fix", "--because", "Pause this fix")
+    assert dropped.returncode == 0, dropped.stdout + dropped.stderr
+    before_sync = repo.forge("next")
+    assert before_sync.returncode == 0, before_sync.stdout + before_sync.stderr
+    assert "Hold this story is held for later." in before_sync.stdout, before_sync.stdout
+    assert "drop-fix" not in before_sync.stdout and "Work on drop-fix" not in before_sync.stdout, before_sync.stdout
     # Independent compatibility fixture: an owner stop saved before --wait existed.
     saved = '{"stopped": ["saved-fix"], "told": {}}'
     record = repo.write(".git/forge/runner.json", saved)
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
     assert record.read_text(encoding="utf-8") == saved
+    after_sync = repo.forge("next")
+    assert after_sync.returncode == 0, after_sync.stdout + after_sync.stderr
+    assert "Hold this story is held for later." in after_sync.stdout, after_sync.stdout
+    assert "drop-fix" not in after_sync.stdout and "Work on drop-fix" not in after_sync.stdout, after_sync.stdout
+    undone = repo.forge("fix", "drop", "drop-fix", "--undo")
+    assert undone.returncode == 0, undone.stdout + undone.stderr
+    after_undo = repo.forge("next")
+    assert after_undo.returncode == 0, after_undo.stdout + after_undo.stderr
+    assert "Work on drop-fix is in progress." in after_undo.stdout, after_undo.stdout
     initial = repo.forge("next", "--wait", timeout=15)
     assert initial.returncode == 0, initial.stderr
     assert "saved-fix needs you:" in initial.stdout

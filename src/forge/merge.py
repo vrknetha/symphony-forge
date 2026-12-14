@@ -9,7 +9,7 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, checks, close, codex, fasttest, github, githooks, prcheck, quicktest, repo, review, story, task, time_records
+from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, githooks, prcheck, quicktest, repo, review, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -39,6 +39,8 @@ REFUSALS = {
            "open or correct its pull request, then forge close {item}"),
     "draft": ("The pull request for {item} is a draft, so GitHub cannot merge it.",
               "mark the pull request ready for review, then forge merge {item}"),
+    "queue_removed": ("GitHub removed the pull request after its queue checks failed: {url}.",
+                      "open the pull request timeline, fix the failure, then run forge close {item}"),
     "merge_failed": ("GitHub did not merge the pull request for {item}: {reason}.", "check the pull request, then forge merge {item}"),
     "pending": ("GitHub has not finished merging the pull request for {item}.", "check the pull request, then forge merge {item}"),
     "stacked": ("{item} builds on {base}, which hasn't merged yet.", "forge merge {base}"),
@@ -88,9 +90,7 @@ def _queue_pr(top: Path, item: str, pr: dict) -> dict | None:
         return current
     if (submitted and submitted[1] == head and submitted[2] != removal.get("id")
             and removal.get("reason") in ("failed_checks", "checks_timed_out")):
-        repo.refuse(("GitHub removed the pull request after its queue checks failed: {url}.",
-                     "open the pull request timeline, fix the failure, then run forge close {item}"),
-                    url=current["url"], item=item)
+        repo.refuse(REFUSALS["queue_removed"], url=current["url"], item=item)
     current["last_removal"] = removal.get("id", "-")
     return current
 
@@ -381,9 +381,11 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                 if stops.stopped(top, item):
                     raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
                 if queued_pr or repo.git("rev-parse", f"origin/{default}", cwd=top) == checked_default:
+                    from forge import runner_batch
                     if "/" in item:
                         task.require_active(item, top)
                     if not queued_pr:
+                        runner_batch.require_current(top, item, head, default)
                         done = repo.run("gh", "pr", "merge", str(pr["number"]), "--squash",
                                         "--subject", pr["title"], "--body-file", "-", "--match-head-commit", head,
                                         cwd=top, input=body, timeout=60)
@@ -392,6 +394,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             body_path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
             body_path.write_bytes(body.encode("utf-8"))
             close._gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_path))
+            runner_batch.require_current(top, item, head, default)
             done = repo.run("gh", "api", "graphql", "-f", f"id={queued_pr['id']}", "-f", f"head={head}",
                             "-f", "query=mutation($id:ID!, $head:GitObjectID!) { "
                                   "enqueuePullRequest(input:{pullRequestId:$id, expectedHeadOid:$head}) "
@@ -500,6 +503,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
         repo.refuse(REFUSALS["remote_branch"], item=item)
     repo.git("fetch", "-q", "origin", default, cwd=top)
     ended_at = story.merged_at(top, f"origin/{default}", repo.state_path(item))
+    dependency_time.released(top, item, f"origin/{default}", merged_at=(finished or {}).get("mergedAt") or ended_at)
     print(time_records.merge_line(top, item, local,
                                   body if pr["state"] == "OPEN" else pr.get("body") or "", ended_at))
     from forge import event_log, land

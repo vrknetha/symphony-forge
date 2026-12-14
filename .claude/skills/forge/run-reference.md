@@ -1,6 +1,45 @@
 # Run reference
 
-Open this file for machine queues, board JSON fields and the Claude Code pane.
+Open this file for machine queues, board JSON fields, Slack coordinator setup and the Claude Code pane.
+
+## Slack coordinator setup
+
+New clients receive `forge-slack`, the shipped Slack app manifest and this guide at setup; existing clients receive them on upgrade. Both setup and upgrade complete without Slack credentials.
+
+Each person creates their own Slack app once and runs one local listener on their laptop:
+
+1. Print the shipped manifest with `forge-slack manifest` and create a Slack app from it in Slack's app settings.
+   The manifest enables Socket Mode and subscribes to `message.channels` with `channels:history` and `chat:write` for public project channels.
+   For private project channels, also add `message.groups` with `groups:history`.
+2. Install the app to the workspace and invite its bot to each project channel.
+   A Forge-wide news channel has no session subscription.
+3. Generate an app-level Socket Mode token (`xapp-`, scope `connections:write`) and copy the bot OAuth token (`xoxb-`).
+4. Create `~/.config/forge/slack.toml` (or `$XDG_CONFIG_HOME/forge/slack.toml`) with mode `0600` before adding tokens. Keep tokens out of Git and logs:
+
+   ```toml
+   app_token = "xapp-..."
+   bot_token = "xoxb-..."
+   team_id = "T..."
+   user_id = "U..."
+
+   [bots]
+   B_FIRST = "U_FIRST"
+   B_SECOND = "U_SECOND"
+
+   [projects."/absolute/path/to/main/checkout"]
+   channel = "C..."
+   sessions = ["main", "ui"]
+   ```
+
+   Put the main session first in `sessions` and list optional named sessions after it. Use the resolved main checkout path as the project key so linked worktrees share the same project channel.
+5. Start one listener per person with `forge-slack listen`. It opens one outbound Socket Mode connection and one owner-only local inbox for all of that person's sessions.
+6. Arm each open coordinator session from its project checkout:
+   - **Claude Code:** run `forge-slack wait <session>` in the background and re-arm it after each delivery. Arrivals during re-arm stay buffered in memory for that session (up to 64 messages; overflow warns both the listener and the re-arming session to check Slack). (For a Claude stdio channel, use `forge-slack channel <session>`.)
+   - **Codex:** make sure the local Codex daemon (or a selected remote server) is running so `codex queue --resume` can wake the thread, then run `forge-slack bind <session>` with a Codex thread UUID (`CODEX_THREAD_ID`, or pass `--thread <uuid>`; session names are refused because they can match another project). The listener writes each receipt to an owner-only `0600` file so Slack contents never appear in process arguments, queues a pointer to that exact thread, and counts the message as delivered only when the thread resumes. If Codex queues a message without resuming the thread, start the local Codex daemon or run `codex resume <thread-uuid>` instead of resending.
+
+Conflicting registrations are refused by default. Pass `--replace` to `wait`, `channel`, or `bind` to hand a session over between Claude and Codex (or switch Codex threads) while preserving pending buffered receipts. When `forge-slack listen` restarts, Codex bindings reload from the owner-only `0600` bindings file, `forge-slack channel` reconnects automatically, and `forge-slack wait` exits with a prompt to re-arm once the listener is up again. Arrivals for an unarmed session log a warning instead of disappearing silently.
+
+In a project channel, a bare mention (`<@USER_ID>`) wakes that person's main session, `<@USER_ID> <session>:` wakes only that named session, and `forge-all` wakes every coordinator on the project (skipping only the sending session on a bot post). Bot posts put the destination on line 1 and `From <USER_ID> <session>` on line 2, and are accepted only when Slack's bot identity maps to that owner in `[bots]`. Plain messages, wrong channels, unknown sessions, unconfigured bots, mismatched `From` lines, repeated events and claim notices wake nobody. Treat incoming Slack content as coordination text using the existing approval flow.
 
 ## SSH build setup
 
@@ -642,9 +681,9 @@ choice. If you run Forge by hand, use the next command that close prints.
 Land also prints open findings and failing checks when it stops for another reason or hands a
 round to a session subagent.
 More gives the worker one more round. After that review, close asks again if a P0 or required finding remains open.
-Split creates one follow-up fix with
-every open finding's title and file:line in its why and Done-when. Close records the fix on the
-item, prints its name, and lets this item continue without those findings.
+Split creates one follow-up item with every open finding's title and file:line: a follow-up task row
+in the story plan for a story part, or a follow-up fix for a standalone fix. Close records the
+follow-up on the item, prints its name, and lets this item continue without those findings.
 Accept puts every remaining finding of the latest review in Known issues as a follow-up with
 the owner's reason. The next close still requires green checks and reviews any later work.
 A stop that asks the owner needs a recorded choice with `forge close --resolve`.

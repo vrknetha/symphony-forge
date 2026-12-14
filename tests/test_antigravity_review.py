@@ -132,6 +132,8 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     trace = tmp_path / "read-git.jsonl"
     monkeypatch.setenv("GIT_TRACE2_EVENT", str(trace))
     monkeypatch.setenv("GIT_TRACE2_CONFIG_PARAMS", "core.hooksPath")
+    read_at = "2026-09-26T11:00:00+00:00"
+    monkeypatch.setenv("FORGE_NOW", read_at)
     read = repo.forge("read", "BASKET", cwd=shop)
     assert read.returncode == 0, read.stdout + read.stderr
     git_events = calls(trace)
@@ -163,7 +165,24 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
                  if str(line.get("id", "")).startswith("read-") and "result" in line}
     assert decisions == {"read-outside": "yes", "read-unknown": "yes", "read-fetch": "no",
                          "read-inside": "yes"}
-    assert "See /plans/BASKET.md" in (shop / "plans/BASKET.read.md").read_text("utf-8")
+    notes_text = (shop / "plans/BASKET.read.md").read_text("utf-8")
+    assert "See /plans/BASKET.md" in notes_text
+    read_hash = next(line.partition(": ")[2] for line in notes_text.splitlines()
+                     if line.startswith("read_hash: "))
+    assert read_hash == repo.git("hash-object", "--", "plans/BASKET.md", cwd=shop)
+    round_number = int(next(line.partition(": ")[2] for line in notes_text.splitlines()
+                           if line.startswith("round: ")))
+    events = [json.loads(line) for line in
+              (repo.path / ".git/forge/events.jsonl").read_text("utf-8").splitlines()]
+    end = next(e for e in reversed(events) if e.get("item") == "BASKET" and e["event"] == "run end"
+               and e.get("kind") == "read" and e.get("outcome") == "completed")
+    start = next(e for e in events if e.get("id") == end["run_id"])
+    assert start["event"] == "run start" and start["kind"] == "read"
+    assert start["round"] == end["round"] == round_number
+    assert start["plan_hash"] == read_hash
+    assert start["at"] == end["at"] == read_at
+    assert f"run_started_at: {start['at']}" in notes_text
+    assert f"run_ended_at: {end['at']}" in notes_text
     doc.write_text(doc.read_text("utf-8").replace("A working-tree amendment.", "A second amendment."),
                    encoding="utf-8")
     rerun = repo.forge("read", "BASKET", cwd=shop)

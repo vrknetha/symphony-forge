@@ -10,11 +10,14 @@ from forge import native, repo, review, review_skip, score, time_records
 
 BEGIN, END = "<!-- forge:begin -->", "<!-- forge:end -->"
 SUMMARY = "<summary>Forge run details</summary>"
+QUOTED_END = "&lt;!-- forge:end --&gt;"
 
 
 def replace_history(body: str, history: str) -> str:
+    history = history.replace(END, QUOTED_END)
+
     def update(block: re.Match[str]) -> str:
-        text = block[0].replace("\r\n", "\n")
+        text = block[0].removesuffix(END).replace("\r\n", "\n").replace(END, QUOTED_END) + END
         section = time_records.HISTORY_SECTION.search(text)
         if section and SUMMARY in text:
             return text[:section.start()] + history + text[section.start() + len(section[0].rstrip("\n")):]
@@ -32,7 +35,7 @@ def replace_history(body: str, history: str) -> str:
         contents = history + ("\n\n" + evidence if evidence else "")
         return text[:index].rstrip() + f"\n\n<details>\n{SUMMARY}\n\n{contents}\n\n</details>\n" + END
 
-    return re.sub(re.escape(BEGIN) + ".*?" + re.escape(END), update, body, count=1, flags=re.S)
+    return time_records.MANAGED_BLOCK.sub(update, body, count=1)
 
 
 def pending_lines(findings: list[dict[str, Any]]) -> list[str]:
@@ -98,7 +101,7 @@ def opening(top: Path, item: str, base: str, head: str, goal: str, branch_diff: 
 
 def replace(body: str, block: str) -> str:
     """Only the old publisher put its contract outside the markers."""
-    marked = re.search(re.escape(BEGIN) + ".*?" + re.escape(END), body, re.S)
+    marked = time_records.MANAGED_BLOCK.search(body)
     if not marked:
         return block + "\n\n" + body
     before = body[:marked.start()]
@@ -149,7 +152,8 @@ def render(result: dict[str, Any], lead: str, checks: str, contract: str, detail
     lines += ["", contract, "", "<details>", SUMMARY, "", details]
     if folded:
         lines += ["", "## Dismissed and advisory findings", "", *folded]
-    return "\n".join([lead, *lines, "", "</details>", END])
+    content = "\n".join([lead, *lines, "", "</details>"])
+    return content.replace(END, QUOTED_END) + "\n" + END
 
 
 def bounded_body(body: str, *, suffix: str = "") -> str:
@@ -214,7 +218,7 @@ def bounded_body(body: str, *, suffix: str = "") -> str:
                 "events", "timings", "summary", "state", "ready", "rebuilt", "start_checked", "clean_reviews", "ended_at")}
             record["truncated"] = True
             while True:
-                body = before + "<!-- forge:time-record " + json.dumps(record, separators=(",", ":")) + " -->" + after
+                body = before + "<!-- forge:time-record " + time_records.record_json(record) + " -->" + after
                 if len(body.encode("utf-8")) <= budget:
                     break
                 rows = next((record[name] for name in ("events", "timings", "clean_reviews") if record.get(name)), None)

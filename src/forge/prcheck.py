@@ -105,7 +105,7 @@ jobs:
 
   tests:
     needs: docs-check
-    if: always() && (<batch> || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
+    if: cancelled() == false && (<batch> || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
     name: test group ${{ matrix.group }} of ${{ <use-full-groups> && <shared-groups> || needs.docs-check.outputs.one-group == 'true' && 1 || <groups> }}
     strategy:
       fail-fast: false
@@ -757,7 +757,6 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "      FORGE_GROUP: ${{ matrix.group }}\n"
                   "      FORGE_GROUPS: '<groups>'\n"
                   "<containers>      GH_TOKEN: ${{ github.token }}\n"
-                  "    timeout-minutes: 60\n"
                   "    steps:\n"
                   "<cpu-sample>"
                   "      - uses: actions/checkout@v7\n"

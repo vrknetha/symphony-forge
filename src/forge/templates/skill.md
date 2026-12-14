@@ -98,7 +98,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Show me the heaviest merges" | Open `forge board`. Direct the owner to Insights → Heaviest merges. |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
-| Hold or resume a story | `forge story drop <KEY> --later` to hold or `forge story drop <KEY> --undo` to resume |
+| Hold or resume a story | `forge story drop <KEY> --later` / `--undo` |
 | "Assign work" | `forge assign <KEY/TASK> <login>` or use a story key |
 | "Build it" | Let the runner build and check the started item |
 | "Merge this ready item" | `forge merge <item>` when the default branch allows agent merges |
@@ -108,8 +108,9 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "CI is over 10 minutes" | [Slow CI](slow-ci-reference.md) |
 | "Name this fix" or "Make it a fix" | [Fix recipes](settings-reference.md#choose-a-command-for-the-work), with `--kind <kind>` in a prototype repo |
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
-| "Set up or fix my setup" | [Setup and repair recipes](settings-reference.md#set-up-or-repair-forge) |
-| "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
+| "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
+| "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
+| "Connect on Slack" | [Slack setup](run-reference.md#slack-coordinator-setup) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
@@ -146,8 +147,8 @@ shown. Forge keeps evidence for the same revision.
 When Forge prints `<item> waits for <fix>`, let the runner resume after the default branch
 repair merges. Answer any owner stop. For an unpublished release, full disk, heavy load or
 low memory, wait for the runner to retry. If it stops, follow the notice.
-The runner takes work with recorded activity in the last seven days. Approving or restoring
-a story or acting on a part counts. A Forge command wakes the runner.
+The runner takes eligible approved parts and started fixes at any age, while respecting
+explicit holds and drops. A Forge command wakes the runner.
 The runner can answer up to two builder questions per item. It uses the repository, the approved
 plan, or recorded decisions. It checks the cited file and sends the answer with
 `forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
@@ -158,7 +159,7 @@ previously reported details.
 Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
 No host can wake an idle chat.
 
-Owners can approve plans in their own terminal. The runner never approves.
+Owners can also approve in their terminal. The runner never approves.
 Forge sends the owner one desktop notice when a plan needs approval or a choice.
 A writer's question or a high-harm cold-read stop from before the upgrade pauses only that story.
 When a writer asks a question, add your answer under the
@@ -220,12 +221,12 @@ publish only after review clears, then wait for CI. Merge waits too. Workers get
 Unchanged code keeps its review. CI excludes queue time, streams output, reports progress at
 most every five minutes and retries uv setup once.
 
-Before handback, commit and run in the foreground from a clean checkout. Local builders run
-`forge test` across the change. CI builders run `forge test --round <base>` from the round's
-starting commit. CI selection gets 120 seconds after admission. Empty selections start nothing.
-CI covers timeouts and unsafe selections. Both then run `forge test --handback` for proof list
-entries, applicable UI rules and standalone lint. Bundled lint stays on its usual path.
-Fix failures, commit and rerun the failed command with the same base this round.
+Before handback, commit and run in the foreground on a clean checkout: `forge test` locally, or
+`forge test --round <base>` from the round start in CI (120s after admission; empty selections skip;
+CI covers timeouts and unsafe picks). Both then run `forge test --handback` for proof list, UI rules
+and standalone lint (bundled lint keeps its path). Fix, commit and rerun with the same base.
+Use `forge test --full` only on the default branch after merge; use `forge.toml`'s `test` command
+for branch proof.
 
 ## GitHub merge protection
 
@@ -317,9 +318,8 @@ Ask one question at a time, recommendation first. Save each answer before the ne
   When you, a planner or a worker think of something useful that nothing needs, add one line
   `- <YYYY-MM-DD>: <the idea>` to `plans/ideas.md` in the branch in hand and build nothing for it.
   Remove a saved-for-later entry when the owner says to do it now, as the command table explains.
-- `forge hook context` and `forge next` show the open idea list. A stale item shows a question
-  with start, hold or drop choices. Ask the owner. Do not hold or drop the item yourself. A daily
-  notice gives the same choices.
+- `forge hook context` and `forge next` show open ideas; `forge next` shows how long pending work
+  has been idle. Stale items and the daily notice offer start, hold or drop: ask the owner first.
 
 ## Switch to a production branch
 
@@ -446,6 +446,15 @@ Show the user the exact Host access block from that run.
 
 `forge init` checks Git's author identity before writing files. If it fails, set
 `git config user.name "Your Name"` and `git config user.email "you@example.com"`, then retry.
+
+For a repo that Forge does not manage, run bare `forge init` in a terminal that can
+accept input. Forge checks that the repo is clean and current. It checks for an adoption branch and
+`forge.toml` before it asks questions or reads GitHub settings.
+
+Forge shows suggested values with their sources. The owner can keep or edit them. Forge asks only
+for missing answers and waits for the owner's confirmation before it changes the repo. Tell the
+owner to review each value in that terminal. See [Adopt a live app](adopt-reference.md#review-setup-before-adoption)
+for the full flow. Partial flags and noninteractive runs need all required answers as flags.
 
 For a new or existing repo, add `--tools antigravity` to the usual `forge init` options.
 Upgrades keep tool settings. To opt in, set `tools = "antigravity"` and run `forge doctor`.
@@ -789,8 +798,8 @@ fix's folder:
 
 ## Planning a story
 
-Open [Planning a story](plan-reference.md#planning-a-story) to write or repair a plan, prepare
-owner approval, or split the work into parts.
+Open [Planning a story](plan-reference.md#planning-a-story) to write, repair or split a plan
+and offer approval. In Antigravity, offer a tap or the exact approval line.
 
 
 ## Cold read findings
@@ -801,14 +810,20 @@ recording traps from the story's review rounds.
 
 ## Steering a Codex worker
 
-Use `forge work <item> --note "<text>"` or `forge land <item> --note "<text>"` to guide a
-starting or running builder from any checkout of the same repo on this machine. A queued
-note stays in that round. If handback prints a note, send it to the same subagent,
-then hand back its reply.
+From any checkout, use `forge note <item> "<text>"` during a local Codex build, fix or
+plan read. Use `forge note ask "<text>"` in the checkout where you asked.
+A receipt confirms delivery. Notes stay within Scope.
 
-Open [worker steering and session recovery](run-reference.md#steering-a-codex-worker) when a worker asks a question, needs a note,
-or cannot start or resume. For tool choices, model and effort settings, and
-helpers, see [worker models and routing](settings-reference.md#worker-models-and-routing).
+Claude, Gemini, code reviews, runs between attempts and runs started before the
+upgrade cannot take live notes.
+Forge never queues refused notes. Use `forge ask "<text>"` for questions or `forge next`
+for reviews and plan reads. For a starting or running builder or fixer, use
+`forge work <item> --note "<text>"` or `forge land <item> --note "<text>"`.
+Queued notes stay in that round. Send handback notes to the same subagent and
+hand back its reply.
+
+See [questions and recovery](run-reference.md#steering-a-codex-worker)
+and [tools, models and effort](settings-reference.md#worker-models-and-routing).
 
 ## Build simple
 

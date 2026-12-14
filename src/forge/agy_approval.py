@@ -31,14 +31,18 @@ def read(payload: dict[str, Any], choices: list[str]) -> Action | None:
             or type(invocation) is not int or invocation < 0 or type(count) is not int
             or "agent_id" in payload or "agentId" in payload or "tool_name" in payload):
         return None
-    path = (Path.home() / ".gemini" / "antigravity-cli" / "brain" / session
-            / ".system_generated" / "logs" / "transcript_full.jsonl")
+    configured = os.environ.get("ANTIGRAVITY_APP_DATA_DIR")
+    data = Path(configured) if configured else Path.home() / ".gemini" / "antigravity-cli"
+    transcript = Path("brain") / session / ".system_generated" / "logs" / "transcript_full.jsonl"
+    path = data / transcript
     supplied = payload.get("transcriptPath")
     if not isinstance(supplied, str) or Path(supplied) != path:
         return None
     turn = []
     previous = -1
     try:
+        if path.resolve() != data.resolve() / transcript:
+            return None
         with path.open(encoding="utf-8") as stream:
             for line in stream:
                 row = json.loads(line)
@@ -51,7 +55,7 @@ def read(payload: dict[str, Any], choices: list[str]) -> Action | None:
                 if row.get("type") == "USER_INPUT":
                     turn.clear()
                 turn.append(row)
-    except (OSError, ValueError):
+    except (OSError, RuntimeError, ValueError):
         return None
     if (not turn or previous + 1 != count or turn[0].get("type") != "USER_INPUT"
             or turn[0].get("source") != "USER_EXPLICIT" or turn[0].get("status") != "DONE"):
@@ -98,6 +102,8 @@ def _exchange(
     lines = content.splitlines()
     if len(lines) >= 2 and lines[0].startswith("Created At: ") and lines[1].startswith("Completed At: "):
         lines = lines[2:]
+        if lines and lines[0].startswith("Duration: "):
+            lines = lines[1:]
     if len(lines) != len(questions):
         return None
     answers = []
