@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T16:49:10.315226+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-14T16:51:49.767916+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "9f7c47081511e64482d32ee1144b6b75e6b77639",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "forge start reuses a story key that is already taken on the remote, and leaves a half-started story (GitHub #561)"
+  "why": "forge start reuses a story key that is already taken on the remote, and leaves a half-started story (GitHub #561)",
+  "worker": "antigravity"
 }
