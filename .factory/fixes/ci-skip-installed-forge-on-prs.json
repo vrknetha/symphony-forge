@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-14T16:03:01.065852+00:00",
+  "base": "d1f604143f04faad1469918046ce715f5fdbb5ee",
+  "branch": "fix/ci-skip-installed-forge-on-prs",
+  "done_when": "installed-forge in .github/workflows/forge-next.yml runs only on schedule and workflow_dispatch (skipping pull_request and push), pull_request.paths only triggers on plugin and workflow paths (not runner.py, stops.py, sync.py, merge.py, land.py, approval.py, etc.), and tests/test_ci_skips_unneeded_pull_request_jobs.py verifies both the installed-forge event guard and that runner.py/sync.py/approval.py do not trigger forge-next.yml on pull requests.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T16:03:01.053360+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Limit forge-next.yml installed-forge matrix to nightly and manual runs so ordinary pull requests do not wait 20-45 minutes on Windows and macOS runners"
+}
