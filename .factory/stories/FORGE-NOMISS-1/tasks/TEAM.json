@@ -22,7 +22,7 @@
       "gain": 5,
       "harm": 4,
       "line": 205,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 4,
       "line": 244,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 4,
       "harm": 3,
       "line": 175,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 4,
       "harm": 3,
       "line": 322,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -100,7 +100,7 @@
       "gain": 4,
       "harm": 3,
       "line": 483,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -113,7 +113,7 @@
       "gain": 3,
       "harm": 3,
       "line": 279,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -126,7 +126,7 @@
       "gain": 4,
       "harm": 3,
       "line": 120,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -136,131 +136,54 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "55060aa480c956fe6c5088a5c2dbf28542388b7158ed3359b804d63cda04d07a",
-    "changed": "359f3a638deea73e924dd86184f7ea835fe0a2788d9e6eacc0a686e8a26952a3",
-    "commit": "541367365b6ebcdd79f98038b2304a6eb9e0cc16",
+    "branch_diff": "313e3bad508171ce3f311a93ea6b53a73d42f5d56461720139be810fd404eeb0",
+    "changed": "06540bc598bdaff44c8b4d8b2a61648c93f9b8ca5c0ab341001ffe70413f737f",
+    "commit": "96a34e2bf24ce32dfd6007f3151fb0c687beb36f",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 1,
-      "10": 10,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7,
-      "8": 8,
-      "9": 9
+      "2": 3,
+      "3": 7
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - the original laptop comes back online while a teammate is recovering its published stop.\nThe candidate filter excludes every item with a local worktree or branch. The existing local dispatch in runner.py runs before the new claim loop, and land.py:245 only activates a claim supplied by that loop. Consequently the original runner can recover the same published stop without acquiring the claim, using the ordinary push and reconciliation path even while another runner owns it. The contested test starts two fresh clones and leaves the originating clone idle, so it misses this case. Apply the claim requirement to published routine recovery regardless of whether the checkout already exists.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - the originating checkout resumes while the winning teammate has advanced the branch and is still running checks.\nThe cached shared stop can still select the item at runner_claim.py:371 after the published tip changes. If inspect_candidate then returns None, runner.py:1038 skips dispatch only when a candidate exists and acquisition failed. The local path consequently reaches _spawn without a claim, allowing ordinary recovery and reconciliation while the teammate still owns the advanced tip. Defer local dispatch when verification of a published recovery candidate fails, or establish that no active recovery owns the branch before allowing ordinary dispatch.",
         "file": "src/forge/runner_claim.py",
         "gain": 5,
         "harm": 4,
-        "line": 320,
+        "line": 371,
         "priority": "P1",
         "title": "Not done: 5. Only the runner that wins an expiring claim against the exact branch tip recovers it",
         "work": 3
       },
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - the owner pushes while a teammate is publishing a replay with newly committed recovery work.\nThe ClaimLost handler resets the worktree to the pre-replay commit and deletes the replay backup and pending record. [Git reset --keep](https://git-scm.com/docs/git-reset) protects uncommitted changes in conflicting files, but moves HEAD back and removes clean, committed changes made after the replay from the checkout. The handler also ignores a failed reset before deleting the recovery metadata. Leave the recovered tip and its recovery information available after rejection. The moved-tip test at tests/test_runner_teammate_recovery.py:405 checks only that the directory exists, which would still pass after this reset.",
-        "file": "src/forge/close_remote.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 205,
-        "priority": "P1",
-        "title": "Preserve the recovered checkout when a guarded replay push fails",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a claimed recovery produces a new worker question or review decision.\nThe runner saves the shared recipient login when spawning recovery, then discards it at runner.py:588. For an owner outcome it only adds the item to the in-memory quiet set, bypassing the normal question and stop handling. There is no handoff of this outcome to the recorded recipient, even when that recipient is using the recovering checkout. Suppressing a notification to the teammate leaves a newly raised question without an owner-directed delivery path. Preserve the pending decision and its recorded recipient through the existing stop mechanism.",
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a teammate already has a local checkout of published work whose original recipient login is unknown.\nThe local dispatch records originating=True for every claimed local item. runner_claim.is_recipient returns that flag when the login is unknown, so the teammate's runner can try to answer the new question or record and notify the owner stop locally at runner.py:647\u2013655. Having a local checkout does not establish that it originated the work. Preserve the originating checkout's identity using its existing stop evidence and keep unknown-recipient decisions off other claimants. The unknown-recipient test seeds an existing question on Alice's checkout and never exercises this recovery path.",
         "file": "src/forge/runner.py",
         "gain": 5,
         "harm": 3,
-        "line": 646,
+        "line": 1057,
         "priority": "P1",
         "title": "Not done: 5. Owner decisions stay with the original owner.",
         "work": 3
       },
       {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Functional\nCase: normal use - a recovery loses its claim during checks while the work commit remains unchanged.\nrequire_valid checks only the process's cached flags and expiry. Both new merge guards rely on it, so a removed or replaced claim remains accepted until a subsequent renewal detects the loss. The GitHub head check cannot detect a change to the separate claim ref. Verify that the remote ref still points to the claimant's last blob before either merge operation, retaining the existing exact-commit check.",
-        "file": "src/forge/runner_claim.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 244,
-        "priority": "P1",
-        "title": "Verify ownership of the remote claim before merging or enqueueing",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - the runner can read the remote but its credentials cannot push the recovery ref, or the connection fails during acquisition.\nEvery nonzero claim push returns None. The caller at runner.py:1024 silently skips the item exactly as it does for a competing claimant. A permission failure or transport outage therefore leaves the blocking pull request untouched without explaining why recovery failed. Surface non-contention errors through the existing failure handling. The guarded rejection at runner_claim.py:303 also tells the user what happened without saying how to proceed with the preserved checkout, despite the functional-check requirement.\nAdds work: distinguish contention from operational push failures and provide an actionable refusal; F 2 x H 2 = 4; 2 x C = 2",
-        "file": "src/forge/runner_claim.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 175,
-        "priority": "P1",
-        "title": "Distinguish failed claim publication from legitimate contention",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Scale\nCase: normal use - a team has 30 unfinished remote branches and only one published routine stop.\nremote_candidates includes every remote-only task or fix, including branches with no pull request or shared stop. The runner computes that inventory twice per pass and calls close._pull_request individually for each candidate before filtering on the stop. This adds up to 30 serial pull-request lookups per pass in this example, including while unrelated work keeps the runner alive. Use the shared pull-request inventory to select routine stops first and refresh the individual pull request only for an actual recovery candidate.",
-        "file": "src/forge/runner_claim.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 322,
-        "priority": "P1",
-        "title": "Avoid inspecting every remote work branch individually on every runner pass",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a second runner encounters a live claim.\nThe active-claim case kills the runner as soon as its runner.json exists. That proves startup, without establishing that the runner examined the claim. A runner that incorrectly replaces live claims can pass because it was killed before reaching acquisition. The contested case also allows the second runner to start after the first has finished and observes only the final absence of the claim. Hold the winner at an observable operation, establish that the contender processed the same tip while the claim was live, and verify that the live claim and branch remained unchanged before allowing recovery to finish.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - one contender scans the pull request twice before the originating runner processes it.\nThe contention test waits for two additional pull-request lookups in a single log shared by all clones. The expiry scenario itself demonstrates that one runner can produce both lookups. The test can therefore release the winner without the originating runner ever encountering the live claim, and a pull-request lookup precedes claim acquisition anyway. Establish separately for each contender that it reached the live claim check before asserting the unchanged refs and releasing the winner.",
         "file": "tests/test_runner_teammate_recovery.py",
         "gain": 4,
         "harm": 3,
-        "line": 327,
+        "line": 337,
         "priority": "P1",
         "title": "Test: 5. Only the runner that wins an expiring claim against the exact branch tip recovers it",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - Bob's recovery creates a review stop for Alice.\nThe test never establishes that item_r reached the injected review stop or that Alice can see and act on that decision. It only checks that Bob received nothing. Alice's positive assertions concern item_q, a different question already written into her local runner record before recovery. On Windows the success condition even reads back the recipient seeded by the test. Dropping the new decision entirely passes these assertions. Verify the recovered item's pending decision through Alice's CLI and the absence of a decision for Bob.",
-        "file": "tests/test_runner_teammate_recovery.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 483,
-        "priority": "P1",
-        "title": "Test: 5. Owner decisions stay with the original owner.",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - the runner starts the dependent part while the blocking pull request is still open.\nThe agent case asserts only the order of completed merges. TWO could start building before ONE merges and still satisfy that assertion. The human case checks for a missing worktree immediately after the Ready message and then merges ONE without establishing that another scheduling pass has occurred. A runner that starts TWO on the next pass while ONE is still open can also pass. Observe the dependent's first work action relative to the actual merge, and hold the human merge long enough to establish that scheduling processed the waiting dependency.",
-        "file": "tests/test_runner_teammate_recovery.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 279,
-        "priority": "P1",
-        "title": "Test: 5. The dependent part resumes after merge under the existing merge policy",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the platform-marked recovery test polls a runner on Windows.\nThe exit helper calls os.kill(pid, 0) as a liveness probe. On Windows, zero is [CTRL_C_EVENT](https://learn.microsoft.com/en-us/windows/console/generateconsolectrlevent), and [CPython 3.11's implementation](https://github.com/python/cpython/blob/3.11/Modules/posixmodule.c#L7567-L7594) attempts to terminate the process if console signalling fails. Polling can therefore interrupt the very runner the test is waiting for. Use the existing platform-safe runner exit mechanism or a non-signalling process-status query.",
-        "file": "tests/test_runner_teammate_recovery.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 120,
-        "priority": "P1",
-        "title": "Gate: test_5_teammate_recovery uses a destructive Windows process probe",
-        "work": 2
       }
     ],
-    "id": "78295ecb-588a-4cec-b23a-2e873eff46b5",
+    "id": "fe215cd9-ab88-45c4-a7b9-3bd2ada64fa3",
     "last_finding_number": 10,
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-10T00:20:24.289221+00:00",
@@ -311,8 +234,22 @@
       "at": "2026-12-14T17:53:26.207055+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T19:22:38.124016+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T19:22:38.125214+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-14T19:22:38.125214+00:00",
+    "file": "src/forge/runner_claim.py",
+    "wait_id": "bb2c0e41-e87d-42ad-ac9d-10eec692e393"
+  },
   "stuck": {
     "close": "cd3f655d-2ebe-4269-afb2-57967a5acd96",
     "head": "3205c94af36003c614bf6e3d25c74335fc5de70a",
