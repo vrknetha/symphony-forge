@@ -5,7 +5,7 @@
   "done_when": "forge start counts remote story branches (refs/heads/story/*) and remote start tags (refs/tags/forge-start/story/*) in addition to local refs when choosing the next story key so it never reuses a key taken on origin; if creating a story fails mid-way, Forge cleans up any half-created local branch/worktree instead of leaving a broken checkout; and forge start does not silently append a new idea into an already-approved story plan. Covered by behavior tests.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -172,7 +172,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T16:49:10.315226+00:00",
@@ -191,12 +191,23 @@
       "at": "2026-12-14T17:09:37.397895+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-14T17:25:19.819503+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-14T17:09:37.397895+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/intake.py",
-    "wait_id": "9da9e158-68f9-4023-9b15-18bc50215a72"
+    "reason": "Owner chose one more round to fix the remote-error, rollback, and test gaps and re-review",
+    "wait_id": "9da9e158-68f9-4023-9b15-18bc50215a72",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -204,7 +215,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "5dcecc0c66cbeddaba42ddd2"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "forge start reuses a story key that is already taken on the remote, and leaves a half-started story (GitHub #561)",
   "worker": "antigravity"
 }
