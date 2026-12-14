@@ -228,6 +228,24 @@ a person, by the same decision as `team.needs_you`.
 A story awaiting approval has `approval.doc`, the
 absolute path to its document in its own worktree; other rows have null approval.
 Task and fix rows add `time_breakdown` and `rounds`; story rows add `outcome` (null until done).
+Item rows also expose `item_time` (`{total_seconds, seconds}`, or both null when elapsed bounds
+are missing), splitting every elapsed second once across `building`, `reviewing` and `cold_read`,
+`own_tests`, `waiting_for_ci`, `waiting_in_line`, `waiting_for_approval`/`waiting_for_answer`/
+`waiting_for_merge`, `waiting_for_dependency` and `waiting_for_default_branch`, `between_steps`,
+and `unmeasured`. On Insights → Where time went, `GET /board.json?page=item-time` totals
+finished items for an inclusive UTC `preset` (`last-7-days`, `last-30-days`, `this-release`, or
+`custom` with `YYYY-MM-DD` `from` and `to`; missing, invalid or reversed dates return HTTP 400).
+`Last 7 days` and `Last 30 days` include today; `This release` runs from the latest version tag
+on the default branch (publication, annotated tag, or commit date, falling back to the earliest
+known completion or today when untagged, and flagging incomplete coverage if a tag cannot be
+dated). A finished story counts once with all its parts; a part counts on its own only when its
+story is not finished in the range. `incomplete` is true when a pull request listing fails or
+reaches its 1,000-PR limit, a tag cannot be dated, or a Git-merged item lacks the pull request
+body needed to recover its record; items without elapsed bounds count in `missing_elapsed_count`
+separately from `unmeasured` seconds, and an incomplete empty response shows the unreadable state
+rather than an empty range. New and newly adopted repos get full time accounting and the Insights
+range panel at setup; existing repos get full accounting for newly tracked items on upgrade and
+`forge sync` while keeping earlier unattributed time as unmeasured.
 An empty board has an empty items list. Missing state shows unknown. No run start,
 end, round or occurrence id is invented when its producer has not recorded one.
 The last task's merged outcome marks its story done, even when the saved story

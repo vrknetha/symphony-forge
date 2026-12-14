@@ -57,7 +57,8 @@ def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
 
 
 def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | None,
-                 skip: dict | None, merge_reviewer: str | None) -> dict:
+                 skip: dict | None, merge_reviewer: str | None,
+                 *, check_installed: bool = True) -> dict:
     family = merge_reviewer or requested or state.get("reviewer")
     if family:
         cfg = {**cfg, "reviews": family}
@@ -69,6 +70,8 @@ def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | 
     built_by = state.get("worker")
     selected = cfg.get("reviews")
     if selected and not (requested or merge_reviewer) and os.environ.get("FORGE_RUNNER") == "1":
+        if not check_installed:
+            return cfg
         builders = roles.earlier_builders(item) | {built_by}
         if selected in builders:
             alternative = _signed_in_family(top, cfg, built_by, item, builders)
@@ -77,7 +80,8 @@ def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | 
                 repo.refuse((f"{name} built {item}. No independent reviewer is signed in and available.",
                              f"ask the owner to choose an eligible reviewer with forge close {item} --reviewer <family>"))
             return {**cfg, "reviews": alternative}
-    roles.review_family(cfg, built_by, item, (lambda _: True) if cfg["boxes"] == "ssh" else None)
+    roles.review_family(cfg, built_by, item, (lambda _: True) if cfg["boxes"] == "ssh" else None,
+                        check_installed=check_installed)
     return cfg
 
 
