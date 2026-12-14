@@ -155,7 +155,7 @@
     "last_finding_number": 7,
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -191,6 +191,11 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-14T18:10:37.032638+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -203,15 +208,12 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "36a7a6f4-85cb-4864-a0d3-9adaba6d0a0c",
-    "head": "b8c963bd7b3a34ddcbd142c4a12f062f3b81fd1b",
+    "close": "d4fe7e38-8cbc-4fa8-a7a4-95ac1d0eae02",
+    "head": "283879b199179d48047b06272ce13eeda304d718",
     "keys": {
-      "the open P0 failed launches permanently consume capacity and can leave paid instances running in src/forge/templates/aws/admit.mjs": 1,
-      "the open P0 not done: a third starts only after aws confirms that a machine is gone in src/forge/templates/aws/admit.mjs": 1,
-      "the open P0 not done: each machine takes one job in src/forge/templates/aws/admit.mjs": 1,
-      "the open P0 test: with the limit at 2, six queued jobs and a repeated delivery start at most two machines in tests/test_aws_capacity.py": 1
+      "the open P0 not done: each machine takes one job in src/forge/templates/aws/admit.mjs": 2
     },
-    "round": 1
+    "round": 2
   },
   "touch_ids": [
     "585624175c538f12f3164deb"
