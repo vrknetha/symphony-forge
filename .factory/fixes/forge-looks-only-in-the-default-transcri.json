@@ -2,6 +2,13 @@
   "accounting_since": "2026-12-14T01:37:49.508127+00:00",
   "base": "ca9c55f3376660691db18f52681c7621c9345de5",
   "branch": "fix/forge-looks-only-in-the-default-transcri",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a27234-2a50-78a1-b3cd-1d5796502a4d",
+    "head": null,
+    "start": "0d0a6c7170b2cfc54a59f1aa6cbbdecaccd954f9"
+  },
   "done_when": "Forge records a valid Antigravity plan approval with optional Duration metadata from the verified session transcript under the configured app data directory or the default when unset, and rejects transcripts outside the expected path.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
