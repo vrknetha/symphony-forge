@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/aws/guest.sh\tNot done: The machine also switches itself off.\tFORGE-PROVIDER-1/GUEST",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/guest.sh",
+      "line": 115,
+      "text": "Not done: The machine also switches itself off.",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/GUEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/reap.mjs\tDynamoDB failures prevent termination even at the absolute lifetime limit\tFORGE-PROVIDER-1/GUEST",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/reap.mjs",
+      "line": 88,
+      "text": "DynamoDB failures prevent termination even at the absolute lifetime limit",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/GUEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_lifetime.py\tTest: A machine without a mark for 15 minutes, or older than 3 hours even with marks, is marked for termination by AWS.\tFORGE-PROVIDER-1/GUEST",
+      "kind": "bug",
+      "path": "tests/test_aws_lifetime.py",
+      "line": 95,
+      "text": "Test: A machine without a mark for 15 minutes, or older than 3 hours even with marks, is marked for termination by AWS.",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/GUEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_lifetime.py\tTest: A place is freed only after AWS confirms that the machine is gone.\tFORGE-PROVIDER-1/GUEST",
+      "kind": "bug",
+      "path": "tests/test_aws_lifetime.py",
+      "line": 89,
+      "text": "Test: A place is freed only after AWS confirms that the machine is gone.",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/GUEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_lifetime.py\tTest: The machine also switches itself off.\tFORGE-PROVIDER-1/GUEST",
+      "kind": "bug",
+      "path": "tests/test_aws_lifetime.py",
+      "line": 176,
+      "text": "Test: The machine also switches itself off.",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/GUEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/aws/reap.mjs\tNot done: A machine without a mark for 15 minutes, or older than 3 hours even with marks, is marked for termination by AWS.",
+      "kind": "edge",
+      "path": "src/forge/templates/aws/reap.mjs",
+      "line": 82,
+      "text": "Not done: A machine without a mark for 15 minutes, or older than 3 hours even with marks, is marked for termination by AWS.",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/GUEST",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
