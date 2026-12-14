@@ -26,6 +26,11 @@ def test_1_pull_requests_filter_plugin_changes():
     # allocating a separate runner to decide whether the plugin should start.
     trigger = workflow.split("\n  pull_request:\n", 1)[1].split("\n  push:\n", 1)[0]
     paths = [shlex.split(value)[0] for value in re.findall(r"^      - (.+)$", trigger, re.M)]
+    assert sorted(paths) == [
+        ".claude-plugin/marketplace.json",
+        ".github/workflows/forge-next.yml",
+        "src/forge/mod/**",
+    ]
     plugin, installed = workflow.split("\n  plugin:\n", 1)[1].split("\n  installed-forge:\n", 1)
     # The plugin needs to run when a path matches.
     assert not re.search(r"^    needs:", plugin, re.M), "Plugin checks must run independently"
@@ -38,7 +43,10 @@ def test_1_pull_requests_filter_plugin_changes():
         (".claude-plugin/marketplace.json", True),
         (".github/workflows/forge-next.yml", True),
         ("src/forge/runner.py", False),
+        ("src/forge/stops.py", False),
         ("src/forge/sync.py", False),
+        ("src/forge/merge.py", False),
+        ("src/forge/land.py", False),
         ("src/forge/approval.py", False),
         ("src/forge/close.py", False),
         ("docs/README.md", False),
