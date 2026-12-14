@@ -73,7 +73,7 @@
     "last_finding_number": 2,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -88,13 +88,18 @@
     {
       "at": "2026-12-14T03:25:14.766119+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-14T03:25:27.264400+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "46955c53a50e1b150afadde0bfdb81822e2ca5a4",
+    "close": "ff0951df-7e94-48f4-9285-7052e72369ff",
+    "head": "0e4932f2ea175cdd275cdcfe238ca20bb069c863",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Final worker brief requires forge test --full on the worker branch, which fullrun refuses because HEAD differs from main (GitHub #538)",
