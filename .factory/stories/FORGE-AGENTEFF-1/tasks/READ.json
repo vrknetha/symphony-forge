@@ -2,7 +2,7 @@
   "accounting_since": "2026-12-14T12:57:50.048599+00:00",
   "branch": "task/FORGE-AGENTEFF-1-READ",
   "human_touches": 0,
-  "round": 1,
+  "round": 2,
   "status": "working",
   "steps": [
     {
@@ -28,6 +28,11 @@
     {
       "at": "2026-12-14T13:09:38.514238+00:00",
       "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T14:17:39.397052+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
