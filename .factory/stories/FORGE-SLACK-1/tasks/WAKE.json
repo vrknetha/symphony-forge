@@ -188,21 +188,18 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "02bf5e988da1d40e903d0a738a9e57858e1b674b40b6b1fe3b68a68fd49ac585",
-    "changed": "7ab09a32d1158bf560b0cb153177c337fe4d3926a2ab188ec4c088de8f83c002",
-    "commit": "50fa71bf0c1717e2dd875c6657b1dc1bf1aaac7e",
+    "branch_diff": "d5caa2b774ca1d1c90bf35850b9bdb85a9f762ed3e543d0db2e0b1ce8f188db2",
+    "changed": "3d97c9486a43c9a33d48bacfe3962e38167c8c4889cd3e763d50765051ad1fd2",
+    "commit": "c5625c622b6f4b23763882dc47d860c9777cbc32",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 6,
-      "2": 8,
-      "3": 9,
-      "4": 12,
-      "5": 13
+      "2": 12
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - a coordinator hands buffered Claude messages to Codex while the bindings file cannot be written.\nLines 302\u2013306 remove the pending receipts and overflow count, discard the re-arm state and change the in-memory binding before saving it. If the save fails, `_handle` catches the error without restoring that state. Retrying the bind cannot recover the acknowledged receipts. Persist the proposed binding before consuming the queue, or restore the previous state on failure.\nAdds work: preserve pending receipts on binding persistence failure; F 1 x H 3 = 3; 2 x C = 2",
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - a coordinator hands buffered Claude messages to Codex while the bindings file cannot be written.\nLines 302\u2013306 still remove pending receipts and overflow counts, discard the re-arm state and change the in-memory binding before saving it. A failed save leaves the acknowledged receipts unrecoverable on retry. The reverse handoff at lines 375\u2013376 also removes the existing binding before saving. Persist the proposed binding changes before modifying live state, or restore that state on failure.\nAdds work: preserve pending receipts on binding persistence failure; F 1 x H 3 = 3; 2 x C = 2",
         "file": "src/forge/slack_inbox.py",
         "gain": 4,
         "harm": 4,
@@ -212,55 +209,22 @@
         "work": 2
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a coordinator transfers several buffered messages to Codex without a running daemon.\nThe new listener warning covers live deliveries only. In `slack_inbox.py:312\u2013335`, a bind waits for every pending Codex call before returning its queued-without-resume warning. The client gives that entire operation two seconds, although each Codex call can take 30 seconds. A slow handoff therefore reports only a timeout, and the listener discards the eventual reply. A later failed call also bypasses the accumulated warning. Surface the recovery guidance for queued receipts independently of the final bind reply, and allow the client to wait for the handoff result.\nAdds work: retain actionable delivery outcomes during handoff; F 2 x H 2 = 4; 2 x C = 2",
-        "file": "src/forge/slack_transport.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 110,
-        "priority": "P1",
-        "title": "Explain how to recover when Codex queues a message without resuming its thread",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the recorded functional walk is used to establish that existing clients receive Slack integration.\nThe revised walk exercises delivery, addressing and a clean wheel installation, but still records no Forge setup or earlier-client upgrade. Running help and manifest from a fresh installation does not demonstrate that either client workflow ships the guide and command. Record the credential-free setup and upgrade walks and their observed results for item 6. The deferred two-laptop pilot remains outside this gate.",
-        "file": "tests/test_slack_wake.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 767,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - an earlier client upgrades and tries to launch forge-slack.\nThe executable checked here comes from a separate clean `uv tool install` in the fixture at lines 99\u2013103. It exists before the client upgrade runs. Removing `PYTHONPATH` improves isolation, but the assertions still pass if the upgrade leaves the earlier installation without the executable. Run help and manifest against the tool directory actually updated by the earlier-to-installed upgrade.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - an earlier client upgrades and tries to launch forge-slack.\nThe executable still comes from an independent clean installation. The fixture at tests/installed_release.py:47\u201353 installs the target wheel into a separate tool directory before the upgrade runs. Consequently, the help and manifest assertions pass even if the upgrade leaves the earlier installation without forge-slack. Exercise the executable from the installation actually updated by the upgrade.",
         "file": "tests/test_upgrade_to_installed_release.py",
         "gain": 3,
         "harm": 3,
-        "line": 243,
+        "line": 200,
         "priority": "P1",
         "title": "Test: 6. Existing clients receive the integration on upgrade",
         "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the final Claude wait fails to announce readiness during the restart test.\nThe standard says \u201cTests own and clean up every process they start, even after a crash.\u201d Listener startup now has cleanup, but `open_main_wait` starts another process and calls `_read_line` before registering it in `wait_procs` at line 619. If readiness times out or the subsequent `proc.wait` times out, the outer cleanup has no handle for that child. Register it immediately after creation or clean it up inside the helper on failure.\nAdds work: cover failed wait startup in process cleanup; F 2 x H 2 = 4; 2 x C = 2",
-        "file": "tests/test_slack_wake.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 606,
-        "priority": "P1",
-        "title": "Standard: Tests own and clean up every process they start",
-        "work": 2
       }
     ],
-    "id": "1170f426-c307-44c2-9f9b-88aaac5cd56e",
+    "id": "f5b2c709-2a61-42b8-a093-4885de4cb306",
     "last_finding_number": 13,
     "status": "blocked"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T02:15:32.549907+00:00",
@@ -300,16 +264,21 @@
       "at": "2026-12-14T03:37:56.056220+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:43:17.006455+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T03:43:17.007717+00:00",
+      "round": 3,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-14T03:21:40.634083+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-14T03:43:17.007717+00:00",
     "file": "src/forge/slack_inbox.py",
-    "reason": "Owner chose one more round to fix the binding-save data-loss bug and upgrade test",
-    "wait_id": "9bebe3b4-a2c7-4765-9669-249032c08b52",
-    "worker_round": 2
+    "wait_id": "88556f8d-db92-47e6-8466-6adff9fcc18f"
   },
   "stuck": {
     "close": "fa9216d2-bea7-415e-a050-168ba5beedad",
