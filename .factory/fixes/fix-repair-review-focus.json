@@ -7,8 +7,73 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_2_setup_and_upgrade_deliver_focused_repair_review_guidance() in tests/test_repair_review_focuses_on_open_blockers.py",
+      "file": "tests/test_repair_review_focuses_on_open_blockers.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 93,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify updated repair-review prompts reach new and upgraded clients",
+      "work": 2
+    },
+    {
+      "area": "test_1_repair_review_prompt_rechecks_only_open_blockers() in tests/test_repair_review_focuses_on_open_blockers.py",
+      "file": "tests/test_repair_review_focuses_on_open_blockers.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 54,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify settled findings retain their disposition in the review prompt",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c3e78a2846f80ea608b5e6b4bb611acba02ca00dc46833a9dc6c928fcff747ad",
+    "changed": "878bef81131c1ba143f4f2feb70c481f3b4dbd615c857d2a04d143c2244e19ae",
+    "commit": "4d16ae9b4447534e5530f4453a9a9bf7344c176e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - An existing client upgrades from a release with the old repair-review prompt.\nThe test initializes a client with the new guidance, upgrades that same client, then explicitly runs sync before checking the guidance again. An upgrade that leaves the old guidance untouched would pass this test. Both checks also inspect only close-reference.md, so they cannot establish that clients receive the updated review prompt. Start the upgrade case with the old guidance and verify the delivered repair-review prompt through the client command after setup and upgrade, without a separate sync masking a missed upgrade step.",
+        "file": "tests/test_repair_review_focuses_on_open_blockers.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 93,
+        "priority": "P1",
+        "title": "Test: Verify updated repair-review prompts reach new and upgraded clients",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A reviewer declines a previous blocker while repairing another finding.\nThe test treats everything before the repair section as settled context. That includes the general history of all earlier findings. Checking each title and the settled heading independently would pass if the declined blocker appeared only in general history and the settled section said `- none`. Assert that the rendered prompt associates the declined and dismissed findings with their settled dispositions, so losing that context fails the test.",
+        "file": "tests/test_repair_review_focuses_on_open_blockers.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 54,
+        "priority": "P1",
+        "title": "Test: Verify settled findings retain their disposition in the review prompt",
+        "work": 2
+      }
+    ],
+    "id": "31611a6f-b5b8-45a7-a618-c7a214ad7682",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-15T04:36:49.034481+00:00",
@@ -18,8 +83,22 @@
       "at": "2026-12-15T04:57:07.836846+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T06:26:59.237189+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T06:26:59.266002+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-15T06:26:59.266002+00:00",
+    "file": "tests/test_repair_review_focuses_on_open_blockers.py",
+    "wait_id": "7cf57c5f-bfe4-40c9-8196-27756e117a07"
+  },
   "stuck": {
     "close": null,
     "head": "a6dc33cb7745f99c14c728268fe43b6c90e58fa7",
