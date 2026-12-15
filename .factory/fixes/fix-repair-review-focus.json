@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T04:36:49.034481+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T04:57:07.836846+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "a6dc33cb7745f99c14c728268fe43b6c90e58fa7",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Focus repair reviews on open blocking findings instead of re-checking already-settled findings"
+  "why": "Focus repair reviews on open blocking findings instead of re-checking already-settled findings",
+  "worker": "antigravity"
 }
