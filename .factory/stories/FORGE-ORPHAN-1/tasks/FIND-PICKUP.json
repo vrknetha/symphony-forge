@@ -1,0 +1,61 @@
+{
+  "accounting_since": "2026-12-15T08:55:22.604055+00:00",
+  "branch": "task/FORGE-ORPHAN-1-FIND-PICKUP",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T11:05:13.960697+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "11b47309-2a6f-4b64-a6fe-6f990e2ed875"
+    },
+    {
+      "at": "2026-12-14T13:02:06.907211+00:00",
+      "dependency": "FORGE-AGENTEFF-1/READ",
+      "ended_at": "2026-12-14T14:41:03Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c9c7a277-a558-4d78-881c-a6886d6e2cbb"
+    },
+    {
+      "at": "2026-12-14T16:48:43.861080+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "bdecb60d-a3e1-4ec1-a29c-b7d6db96ed00"
+    },
+    {
+      "at": "2026-12-14T21:13:44.554686+00:00",
+      "dependency": "FORGE-RETIREMIGRATE-1/GUIDES",
+      "ended_at": "2026-12-14T23:06:02Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "060a3a63-a641-4d9c-95bd-cf3ab13557e8"
+    },
+    {
+      "at": "2026-12-15T01:13:04.207275+00:00",
+      "dependency": "FORGE-SLACK-1/SEND-CLAIM",
+      "ended_at": "2026-12-15T04:48:04Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2fb2ff99-2025-4f10-a7af-47d25d6033b1"
+    },
+    {
+      "at": "2026-12-15T07:04:39.211957+00:00",
+      "dependency": "FORGE-LANDOUTCOME-1/REPAIR",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d85ae73a-d5a6-45e1-9cbb-574f2e712c07"
+    },
+    {
+      "at": "2026-12-15T08:55:22.586009+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
