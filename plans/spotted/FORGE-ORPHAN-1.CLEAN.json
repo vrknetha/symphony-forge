@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/doctor.py\tAn older merged pull request can override a newer closed-without-merge checkout\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/doctor.py",
+      "line": 187,
+      "text": "An older merged pull request can override a newer closed-without-merge checkout",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/merge.py\tMerge cleanup failures omit the recovery instructions and can hide the saved copy\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/merge.py",
+      "line": 568,
+      "text": "Merge cleanup failures omit the recovery instructions and can hide the saved copy",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tCleanup can delete files outside the worktree through a restored symlink\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 512,
+      "text": "Cleanup can delete files outside the worktree through a restored symlink",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tDocumented restore can change bytes that passed recovery verification\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 371,
+      "text": "Documented restore can change bytes that passed recovery verification",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tNot done: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 370,
+      "text": "Not done: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tSaving ignored private files exposes their contents through shared Git storage\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 199,
+      "text": "Saving ignored private files exposes their contents through shared Git storage",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tThe clean-checkout shortcut can discard tracked edits hidden from Git status\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 576,
+      "text": "The clean-checkout shortcut can discard tracked edits hidden from Git status",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_orphan_cleanup.py\tTest: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "tests/test_orphan_cleanup.py",
+      "line": 122,
+      "text": "Test: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
