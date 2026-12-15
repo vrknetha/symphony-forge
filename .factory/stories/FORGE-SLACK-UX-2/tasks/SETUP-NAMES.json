@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-15T14:11:57.666120+00:00",
   "branch": "task/FORGE-SLACK-UX-2-SETUP-NAMES",
-  "human_touches": 2,
+  "human_touches": 3,
   "known": [
     {
       "area": "main() in src/forge/slack.py",
@@ -250,7 +250,7 @@
     "status": "blocked"
   },
   "round": 7,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T14:11:57.650237+00:00",
@@ -347,12 +347,23 @@
       "at": "2026-12-15T17:21:21.593561+00:00",
       "round": 7,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T17:22:01.106742+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 7,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T17:21:21.593561+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/slack_setup.py",
-    "wait_id": "f2836e99-4522-4364-897e-b2a29e357f4a"
+    "reason": "Continue with recommended: fix #14 (update bot_user_id when replacing Slack app credentials in existing slack.toml) and #15 (lock and re-read slack.toml right before merging/validating/writing to prevent concurrent setup clobber).",
+    "wait_id": "f2836e99-4522-4364-897e-b2a29e357f4a",
+    "worker_round": 7
   },
   "stuck": {
     "close": "591e7ab5-af47-4301-a742-5570c6ab896f",
@@ -362,9 +373,10 @@
   },
   "touch_ids": [
     "6cae5632e0f53bb12926859d",
-    "729e0a246eb52f335ecfcabb"
+    "729e0a246eb52f335ecfcabb",
+    "98ce5a6a1e33438d8d1dbd93"
   ],
   "touch_tracking": true,
-  "touches": 2,
+  "touches": 3,
   "worker": "antigravity"
 }
