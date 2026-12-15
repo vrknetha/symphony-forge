@@ -113,7 +113,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
-| "Connect on Slack" | [Slack setup, hosts, voice and anti-noise](run-reference.md#slack-coordinator-setup) |
+| "Connect on Slack" | [Slack setup, hosts, voice and anti-noise](run-reference.md#slack-coordinator-setup) (auto-discovers bot user ID via `auth.test` or optional `bot_user_id` in `slack.toml`) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.

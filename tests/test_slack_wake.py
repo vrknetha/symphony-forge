@@ -38,6 +38,9 @@ class _StubWebClient:
     def __init__(self, *, token, logger=None, **kwargs):
         self.token = token
 
+    def auth_test(self, **kwargs):
+        return {"ok": True}
+
     def reactions_add(self, *, channel, timestamp, name, **kwargs):
         return {"ok": True}
 
