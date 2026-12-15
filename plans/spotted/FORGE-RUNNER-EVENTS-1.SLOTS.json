@@ -34,6 +34,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\ttests/test_land_releases_check_wait_slots.py\tStandard: Clean up the entire land process tree when the capacity test fails",
+      "kind": "edge",
+      "path": "tests/test_land_releases_check_wait_slots.py",
+      "line": 380,
+      "text": "Standard: Clean up the entire land process tree when the capacity test fails",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_land_releases_check_wait_slots.py\tThe Windows capacity test can discard the required busy-runner observation",
       "kind": "edge",
       "path": "tests/test_land_releases_check_wait_slots.py",
