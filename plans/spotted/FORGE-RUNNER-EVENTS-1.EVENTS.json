@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tFailed filesystem subscriptions leave the runner asleep indefinitely\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 162,
+      "text": "Failed filesystem subscriptions leave the runner asleep indefinitely",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tGate: Production waits switch to an uninterruptible sleep under the fake clock\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 279,
+      "text": "Gate: Production waits switch to an uninterruptible sleep under the fake clock",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tNot done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 101,
+      "text": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_events.py\tTest: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "tests/test_runner_events.py",
+      "line": 84,
+      "text": "Test: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
