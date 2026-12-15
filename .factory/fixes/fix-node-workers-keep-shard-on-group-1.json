@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-15T00:35:20.764510+00:00",
+  "base": "a4d9ca9bad15551edc609db63f1c27633acb36e2",
+  "branch": "fix/fix-node-workers-keep-shard-on-group-1",
+  "done_when": "src/forge/node_workers.cjs never strips --shard or --shard=... arguments on group 1 when FORGE_NOTE_PROOF_RESULTS=1 and FORGE_GROUPS > 1, so sharded CI jobs keep their own shard (e.g. --shard=1/6) on every group instead of running all shards in group 1; src/forge/proof.py matches pytest's multi-group rule (requiring named JS proof tests to appear only when FORGE_GROUPS == 1 while still failing any group where a named JS proof test fails or is skipped); and tests prove --shard=1/6 and --shard 1/6 are preserved on group 1 with FORGE_NOTE_PROOF_RESULTS=1 while single-group proof checks and client main-red replay stay green.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T00:35:20.744256+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "node_workers.cjs strips --shard=1/N on CI group 1 whenever a story plan names a JavaScript test, causing group 1 to run all shards and time out"
+}
