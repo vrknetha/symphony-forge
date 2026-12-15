@@ -574,8 +574,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         remembered = [top for top in machine.remembered() if _allowed_repo(top)]
         events.note_if_changed(repos_file, repos_before)
         remembered_set = events.sync_repos(
-            seen_repos, remembered, remote_checks, woken, pass_needed, stops._path,
-            arrived=arrived, on_error=_log_append,
+            seen_repos, remembered, remote_checks, woken, pass_needed, stops._path, on_error=_log_append,
         )
         pending_repos.intersection_update(remembered_set)
         pass_needed.intersection_update(remembered_set)
@@ -1192,8 +1191,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 continue
             if result is not None:
                 return result
-            deadline = runner_events.next_deadline(
-                retries, repo_retries, stop_retries, remote_checks, polling, epoch)
-            events.wait(events.wait_deadline(deadline, paused="paused" in runner_info, now=time.monotonic()))
+            events.wait(None if "paused" in runner_info else runner_events.next_deadline(
+                retries, repo_retries, stop_retries, remote_checks, polling, epoch))
     finally:
         events.close()

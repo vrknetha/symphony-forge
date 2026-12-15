@@ -85,16 +85,6 @@ def _stat_sig(path: Path) -> tuple[int, int, int] | None:
         return None
 
 
-def _source_dir_sig(source_dir: Path) -> int:
-    try:
-        return max(
-            (p.stat().st_mtime_ns for p in source_dir.rglob("*.py") if "__pycache__" not in p.parts),
-            default=0,
-        )
-    except OSError:
-        return 0
-
-
 def _wait_and_release_lock(path: Path) -> None:
     """Block until an exclusive lock on `path` is free, then release it immediately."""
     with contextlib.suppress(OSError):
@@ -119,6 +109,16 @@ class _DirWatch:
     handle: Any = None
     files: dict[str, Any] = field(default_factory=dict)
     predicates: dict[Any, Callable[[Path], bool] | None] = field(default_factory=dict)
+
+
+@dataclass
+class _MissingWatch:
+    path: Path
+    recursive: bool
+    tag: Any
+    match: Callable[[Path], bool] | None
+    is_dir: bool
+    sig: tuple[int, int, int] | None = None
 
 
 class _DispatchHandler(FileSystemEventHandler):
@@ -159,13 +159,11 @@ class EventWaiter:
         self._self_writes: dict[str, tuple[int, int, int] | None] = {}
         self._child_waiters: set[int] = set()
         self._lock_waiters: set[str] = set()
-        self._watched_global: set[str] = set()
-        self._watched_repo_files: set[tuple[Path, str]] = set()
+        self._subscribed: set[tuple[str, Any]] = set()
         self._repo_stops: dict[Path, Path] = {}
-        self._missing_sigs: dict[tuple[str, Any], Any] = {}
+        self._missing: dict[tuple[str, Any], _MissingWatch] = {}
         self._missing_paths: dict[str, tuple[str, Any]] = {}
         self._reported_errors: set[tuple[str, str]] = set()
-        self._global_args: tuple[Path, Path, Path] | None = None
         self._observer = _native_observer()
         self._observer.start()
 
@@ -234,7 +232,8 @@ class EventWaiter:
         with self._lock:
             self._self_writes[key] = sig
             if (miss_key := self._missing_paths.get(key)) is not None:
-                self._missing_sigs[miss_key] = sig
+                if (live := self._missing.get(miss_key)) is not None:
+                    live.sig = sig
 
     def watch_child(self, proc: subprocess.Popen[Any], *, tag: Any = None) -> None:
         """Wait for a child process to exit on a daemon thread and signal immediately."""
@@ -310,13 +309,29 @@ class EventWaiter:
         """Block until a change is signaled or `deadline` (monotonic) is reached."""
         with self._cond:
             while not self._dirty and not self._closed:
-                if deadline is None:
+                now = time.monotonic()
+                if deadline is not None and deadline <= now:
+                    break
+                retry_at = (now + _WATCH_RETRY) if self._missing else None
+                step_end = (
+                    min(deadline, retry_at)
+                    if deadline is not None and retry_at is not None
+                    else deadline if deadline is not None else retry_at
+                )
+                if step_end is None:
                     self._cond.wait()
                     continue
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
+                remaining = step_end - now
+                if remaining > 0:
+                    self._cond.wait(timeout=remaining)
+                if self._dirty or self._closed:
                     break
-                self._cond.wait(timeout=remaining)
+                if retry_at is not None and time.monotonic() >= retry_at:
+                    self._cond.release()
+                    try:
+                        self._retry_missing()
+                    finally:
+                        self._cond.acquire()
             return set(self._pending)
 
     def close(self) -> None:
@@ -375,7 +390,8 @@ class EventWaiter:
 
     @property
     def degraded(self) -> bool:
-        return bool(self._missing_sigs)
+        with self._lock:
+            return bool(self._missing)
 
     def _report_watch_error(
         self,
@@ -389,29 +405,69 @@ class EventWaiter:
             if on_error is not None:
                 on_error(f"[runner] Could not watch {key}: {exc}\n")
 
-    def _compare_missing(
+    def _ensure_watch(
         self,
         miss_key: tuple[str, Any],
-        current_sig: Any,
-        tag: Any,
-        arrived: set[Any] | None,
+        path: Path,
         *,
-        path: Path | None = None,
-        recovered: bool = False,
+        recursive: bool = False,
+        tag: Any = None,
+        match: Callable[[Path], bool] | None = None,
+        is_dir: bool = False,
+        on_error: Callable[[str], None] | None = None,
     ) -> None:
         with self._lock:
-            had_baseline = miss_key in self._missing_sigs
-            previous = self._missing_sigs.get(miss_key)
-            if recovered:
-                self._missing_sigs.pop(miss_key, None)
-                if path is not None:
-                    self._missing_paths.pop(_path_key(path), None)
-            else:
-                self._missing_sigs[miss_key] = current_sig
-                if path is not None:
+            if miss_key in self._subscribed or miss_key in self._missing:
+                return
+        try:
+            self.watch_path(path, recursive=recursive, tag=tag, match=match, is_dir=is_dir)
+        except OSError as exc:
+            sig = None if is_dir else _stat_sig(path)
+            with self._lock:
+                self._missing[miss_key] = _MissingWatch(path, recursive, tag, match, is_dir, sig)
+                if not is_dir:
                     self._missing_paths[_path_key(path)] = miss_key
-        if had_baseline and current_sig != previous and arrived is not None:
-            arrived.add(tag)
+            self._report_watch_error(str(path), exc, on_error)
+        else:
+            with self._lock:
+                self._subscribed.add(miss_key)
+
+    def _retry_missing(self) -> None:
+        """Retry failed subscriptions off the runner pass without walking source or repo inventories."""
+        with self._lock:
+            if self._closed or not self._missing:
+                return
+            pending = list(self._missing.items())
+        for miss_key, target in pending:
+            try:
+                self.watch_path(
+                    target.path, recursive=target.recursive, tag=target.tag,
+                    match=target.match, is_dir=target.is_dir,
+                )
+            except OSError:
+                if target.is_dir:
+                    continue
+                current = _stat_sig(target.path)
+                changed = False
+                with self._lock:
+                    live = self._missing.get(miss_key)
+                    if live is not None and current != live.sig:
+                        live.sig = current
+                        changed = True
+                if changed:
+                    self.signal(target.tag)
+            else:
+                changed = False
+                current = None if target.is_dir else _stat_sig(target.path)
+                with self._lock:
+                    self._subscribed.add(miss_key)
+                    live = self._missing.pop(miss_key, None)
+                    if not target.is_dir:
+                        self._missing_paths.pop(_path_key(target.path), None)
+                    if live is not None:
+                        changed = target.is_dir or current != live.sig
+                if changed:
+                    self.signal(target.tag)
 
     def note_if_changed(self, path: Path, before: tuple[int, int, int] | None) -> None:
         if _stat_sig(path) != before:
@@ -423,10 +479,8 @@ class EventWaiter:
         repos_file: Path,
         source_dir: Path,
         *,
-        arrived: set[Any] | None = None,
         on_error: Callable[[str], None] | None = None,
     ) -> None:
-        self._global_args = (wake_path, repos_file, source_dir)
         targets: list[tuple[str, Path, bool, Any, Callable[[Path], bool] | None, bool]] = [
             ("wake", wake_path, False, ("wake",), None, False),
             ("repos", repos_file, False, ("repos",), None, False),
@@ -434,22 +488,10 @@ class EventWaiter:
             ("code", source_dir, True, ("code",), lambda p: p.suffix == ".py" and "__pycache__" not in p.parts, True),
         ]
         for name, path, recursive, tag, match, is_dir in targets:
-            if name in self._watched_global:
-                continue
-            miss_key = ("global", name)
-            try:
-                self.watch_path(path, recursive=recursive, tag=tag, match=match, is_dir=is_dir)
-            except OSError as exc:
-                sig = _source_dir_sig(path) if is_dir else _stat_sig(path)
-                self._compare_missing(miss_key, sig, tag, arrived, path=None if is_dir else path)
-                self._report_watch_error(str(path), exc, on_error)
-            else:
-                self._watched_global.add(name)
-                if miss_key in self._missing_sigs:
-                    sig = _source_dir_sig(path) if is_dir else _stat_sig(path)
-                    self._compare_missing(
-                        miss_key, sig, tag, arrived, path=None if is_dir else path, recovered=True,
-                    )
+            self._ensure_watch(
+                ("global", name), path, recursive=recursive, tag=tag, match=match,
+                is_dir=is_dir, on_error=on_error,
+            )
 
     def sync_repos(
         self,
@@ -460,15 +502,8 @@ class EventWaiter:
         pass_needed: set[Path],
         stop_path: Callable[[Path], Path],
         *,
-        arrived: set[Any] | None = None,
         on_error: Callable[[Path, str], None] | None = None,
     ) -> set[Path]:
-        if self._global_args is not None and any(kind == "global" for kind, _ in self._missing_sigs):
-            log_top = remembered[0] if remembered else None
-            self.arm_runner(
-                *self._global_args, arrived=arrived,
-                on_error=(lambda msg: on_error(log_top, msg)) if on_error and log_top else None,
-            )
         remembered_set = set(remembered)
         for stale in list(seen_repos - remembered_set):
             seen_repos.discard(stale)
@@ -476,10 +511,10 @@ class EventWaiter:
             stops_file = self._repo_stops.pop(stale, None)
             toml_file = stale / "forge.toml"
             for kind, file_path in (("stops", stops_file), ("toml", toml_file)):
-                self._watched_repo_files.discard((stale, kind))
                 miss_key = ("repo", (stale, kind))
                 with self._lock:
-                    self._missing_sigs.pop(miss_key, None)
+                    self._subscribed.discard(miss_key)
+                    self._missing.pop(miss_key, None)
                     if file_path is not None:
                         self._missing_paths.pop(_path_key(file_path), None)
                 if file_path is not None:
@@ -489,39 +524,14 @@ class EventWaiter:
             if stops_file is None:
                 stops_file = stop_path(top)
                 self._repo_stops[top] = stops_file
+            report = (lambda msg, repo_top=top: on_error(repo_top, msg)) if on_error else None
             for kind, file_path in (("stops", stops_file), ("toml", top / "forge.toml")):
-                repo_target = (top, kind)
-                if repo_target in self._watched_repo_files:
-                    continue
-                miss_key = ("repo", repo_target)
-                tag = ("repo", top)
-                try:
-                    self.watch_path(file_path, tag=tag)
-                except OSError as exc:
-                    self._compare_missing(miss_key, _stat_sig(file_path), tag, arrived, path=file_path)
-                    self._report_watch_error(
-                        str(file_path), exc,
-                        (lambda msg, repo_top=top: on_error(repo_top, msg)) if on_error else None,
-                    )
-                else:
-                    self._watched_repo_files.add(repo_target)
-                    if miss_key in self._missing_sigs:
-                        self._compare_missing(
-                            miss_key, _stat_sig(file_path), tag, arrived, path=file_path, recovered=True,
-                        )
+                self._ensure_watch(("repo", (top, kind)), file_path, tag=("repo", top), on_error=report)
             if top not in seen_repos:
                 seen_repos.add(top)
                 woken.add(top)
                 pass_needed.add(top)
         return remembered_set
-
-    def wait_deadline(self, deadline: float | None, *, paused: bool, now: float) -> float | None:
-        """Bound waits while required subscriptions are missing so the runner never sleeps forever."""
-        effective = None if paused else deadline
-        if not self.degraded:
-            return effective
-        cap = now + _WATCH_RETRY
-        return cap if effective is None else min(effective, cap)
 
 
 def apply_arrived(

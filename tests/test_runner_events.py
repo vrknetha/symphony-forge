@@ -34,15 +34,19 @@ STORY = "FORGE-RUNNER-EVENTS-1"
 
 
 def _quiet_window(trace_path, *, quiet_seconds: float = 1.5, timeout: float = 15.0,
-                  read_paths: tuple = ()) -> None:
-    """Assert `trace_path` captured real Git activity, then had zero growth for `quiet_seconds`."""
+                  read_paths: tuple = (), watch_flat: tuple = ()) -> None:
+    """Assert `trace_path` captured real Git activity, then all watched logs stay flat for `quiet_seconds`."""
     _wait_for(lambda: trace_path.exists() and trace_path.stat().st_size > 0,
               timeout=timeout, detail=lambda: f"missing or empty Git trace at {trace_path}")
     text = trace_path.read_text(encoding="utf-8", errors="replace")
     assert "trace:" in text, f"Git trace did not record Git activity: {text[:300]!r}"
 
+    tracked = (trace_path, *watch_flat)
+    def _sizes() -> tuple[int, ...]:
+        return tuple(p.stat().st_size if p.exists() else 0 for p in tracked)
+
     deadline = time.monotonic() + timeout
-    last_size = trace_path.stat().st_size
+    last_sizes = _sizes()
     quiet_since = time.monotonic()
     read_once = False
     while time.monotonic() < deadline:
@@ -51,14 +55,14 @@ def _quiet_window(trace_path, *, quiet_seconds: float = 1.5, timeout: float = 15
                 if path.is_file():
                     path.read_text(encoding="utf-8", errors="replace")
             read_once = True
-        current = trace_path.stat().st_size
-        if current != last_size:
-            last_size = current
+        current = _sizes()
+        if current != last_sizes:
+            last_sizes = current
             quiet_since = time.monotonic()
         elif time.monotonic() - quiet_since >= quiet_seconds:
             return
         time.sleep(0.1)
-    raise AssertionError(f"Git trace kept growing; never stayed quiet for {quiet_seconds}s")
+    raise AssertionError(f"Activity kept growing ({tracked}); never stayed quiet for {quiet_seconds}s")
 
 
 @pytest.mark.platform
@@ -75,11 +79,14 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
 
     if mode == "watch_limit":
         # Simulate Linux inotify watch exhaustion (ENOSPC) on schedule(): the runner must surface
-        # the failure, keep Git quiet during subscription retries (no periodic repo scans), and
-        # still wake when a watched input actually changes, then recover once watches free up.
+        # the failure, avoid periodic Git, repo-inventory and recursive source scans during retries,
+        # recover native subscriptions while the child is still held, and then wake on file replace.
         hook_dir = tmp_path / "watch-fail"
         hook_dir.mkdir()
         watch_ok = tmp_path / "watch-ok"
+        recovered_log = tmp_path / "watch-recovered.log"
+        inventory_log = tmp_path / "inventory-reads.log"
+        walks_log = tmp_path / "source-walks.log"
         (hook_dir / "sitecustomize.py").write_text(
             "import errno, os, pathlib, sys\n"
             "if hasattr(os, 'getloadavg'):\n"
@@ -87,12 +94,32 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
             "if any('forge.runner' in arg for arg in sys.orig_argv):\n"
             "    from watchdog.observers import Observer\n"
             "    _real_schedule = Observer.schedule\n"
+            "    _real_read_text = pathlib.Path.read_text\n"
+            "    _real_rglob = pathlib.Path.rglob\n"
             f"    _ok = pathlib.Path({watch_ok.as_posix()!r})\n"
-            "    def _fail_schedule(self, *args, **kwargs):\n"
+            f"    _rec = pathlib.Path({recovered_log.as_posix()!r})\n"
+            f"    _inv = pathlib.Path({inventory_log.as_posix()!r})\n"
+            f"    _walks = pathlib.Path({walks_log.as_posix()!r})\n"
+            "    def _fail_schedule(self, handler, path, *args, **kwargs):\n"
             "        if not _ok.exists():\n"
             "            raise OSError(errno.ENOSPC, 'inotify watch limit reached')\n"
-            "        return _real_schedule(self, *args, **kwargs)\n"
-            "    Observer.schedule = _fail_schedule\n",
+            "        watch = _real_schedule(self, handler, path, *args, **kwargs)\n"
+            "        with _rec.open('a', encoding='utf-8') as out:\n"
+            "            out.write(pathlib.Path(path).resolve().as_posix() + '\\n')\n"
+            "        return watch\n"
+            "    def _counted_read_text(self, *args, **kwargs):\n"
+            "        if self.name == 'repos':\n"
+            "            with _inv.open('a', encoding='utf-8') as out:\n"
+            "                out.write('read\\n')\n"
+            "        return _real_read_text(self, *args, **kwargs)\n"
+            "    def _counted_rglob(self, pattern, *args, **kwargs):\n"
+            "        if pattern == '*.py':\n"
+            "            with _walks.open('a', encoding='utf-8') as out:\n"
+            "                out.write('walk\\n')\n"
+            "        return _real_rglob(self, pattern, *args, **kwargs)\n"
+            "    Observer.schedule = _fail_schedule\n"
+            "    pathlib.Path.read_text = _counted_read_text\n"
+            "    pathlib.Path.rglob = _counted_rglob\n",
             encoding="utf-8",
         )
         git_trace = tmp_path / "watch-limit-git-trace.log"
@@ -106,14 +133,22 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
         monkeypatch.setenv("GIT_TRACE", git_trace.as_posix())
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
         toml = land.repo.path / "forge.toml"
+
+        def _lines(path) -> int:
+            return len(path.read_text(encoding="utf-8").splitlines()) if path.exists() else 0
+
         try:
             assert land.repo.forge("lanes").returncode == 0
             _wait_for((bin_dir / "started-repo-fix-limit-one").exists, timeout=60, detail=log)
             _wait_for(lambda: "Could not watch" in log(), timeout=30, detail=log)
+            _wait_for(lambda: _lines(inventory_log) > 0 and _lines(walks_log) > 0, timeout=15, detail=log)
 
-            # Subscription retries run every 1s while watches are exhausted; Git must stay quiet
-            # across multiple retry intervals (no periodic local repo scans).
-            _quiet_window(git_trace, quiet_seconds=2.5, timeout=15.0)
+            # Subscription retries run every 1s inside wait() while watches are exhausted; Git,
+            # repo-inventory reads and recursive source walks must all stay flat across retries.
+            _quiet_window(git_trace, quiet_seconds=2.5, timeout=15.0,
+                          watch_flat=(inventory_log, walks_log))
+            inv_settled = _lines(inventory_log)
+            walks_settled = _lines(walks_log)
 
             # Start a second fix without touching any watched file; it must stay unstarted while
             # watched inputs remain unchanged across subscription retries.
@@ -124,11 +159,26 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
             assert second.returncode == 0, second.stdout + second.stderr
             second_started = bin_dir / "started-repo-fix-limit-two"
             second_lock = land.repo.path / ".git" / "forge" / "land-limit-two.lock"
-            _quiet_window(git_trace, quiet_seconds=1.5, timeout=15.0)
+            _quiet_window(git_trace, quiet_seconds=1.5, timeout=15.0,
+                          watch_flat=(inventory_log, walks_log))
+            assert not second_started.exists() and not second_lock.exists(), log()
+            assert _lines(inventory_log) == inv_settled
+            assert _lines(walks_log) == walks_settled
+
+            # Allow native watch registration to succeed while limit-one is STILL held open, and
+            # establish that the repo and state subscriptions actually recovered before waking.
+            watch_ok.touch()
+            repo_resolved = land.repo.path.resolve().as_posix()
+            state_resolved = (tmp_path / "config" / "forge").resolve().as_posix()
+            _wait_for(
+                lambda: recovered_log.exists()
+                and repo_resolved in recovered_log.read_text(encoding="utf-8")
+                and state_resolved in recovered_log.read_text(encoding="utf-8"),
+                timeout=15, detail=log,
+            )
             assert not second_started.exists() and not second_lock.exists(), log()
 
-            # Trigger an actual watched input change (atomic forge.toml replace) while watches are
-            # still failing; comparing the affected input must wake the runner and start limit-two.
+            # Trigger a file replacement through the recovered native subscription and verify wake.
             replacement = land.repo.path / "forge.toml.tmp"
             replacement.write_text(toml.read_text(encoding="utf-8") + "\n", encoding="utf-8")
             os.replace(replacement, toml)
@@ -136,8 +186,6 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
                 lambda: second_started.exists() or (second_lock.exists() and not _lock_is_free(second_lock)),
                 timeout=60, detail=log,
             )
-            # Allow watch registration to recover before finishing.
-            watch_ok.touch()
             (bin_dir / "go-all").touch()
             _wait_for(lambda: (bin_dir / "merged-fix-limit-two").exists() and _runner_exited(tmp_path),
                       timeout=90, detail=log)
