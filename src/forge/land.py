@@ -16,7 +16,7 @@ import threading
 import time
 import tomllib
 from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from functools import partial
 from graphlib import TopologicalSorter
 from pathlib import Path
@@ -546,9 +546,12 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
 
 
 def _needs_merge_cleanup(top: Path, item: str, state: dict) -> bool:
-    ready = repo.ready_path(item, top)
-    receipt = json.loads(ready.read_text(encoding="utf-8")) if ready.is_file() else {}
-    return receipt.get("review") == "clean" and not receipt.get("tidied") and close.merger(top, state) == "agent"
+    try:
+        receipt = json.loads(repo.ready_path(item, top).read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return False
+    return (isinstance(receipt, dict) and receipt.get("review") == "clean"
+            and not receipt.get("tidied") and close.merger(top, state) == "agent")
 
 
 def _save_tool(top: Path, item: str, state: dict, tool: str | None) -> None:
@@ -963,16 +966,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         else:
             pr = close._pull_request(tree, branch)
             merged = bool(pr and pr.get("state") == "MERGED")
-            ready = None
-            if merged:
-                try:
-                    ready = json.loads(repo.ready_path(item, tree).read_text(encoding="utf-8"))
-                except FileNotFoundError:
-                    pass
-                except (OSError, ValueError, UnicodeDecodeError):
-                    ready = {}
-            if merged and not (isinstance(ready, dict) and ready.get("review") == "clean"
-                               and not ready.get("tidied") and close.merger(tree, state) == "agent"):
+            if merged and not _needs_merge_cleanup(tree, item, state):
                 say(f"Left out {item}: its pull request already merged.")
                 left_out.add(item)
             else:
@@ -1012,17 +1006,17 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     with runner_events.EventWaiter(watch_files=False) as waiter:
         while len(finished) < len(changes):
             waiter.begin_pass()
-            before = len(finished)
+            before, limit, slot_blocked = len(finished), machine.half_cores(), False
             # A returning child takes a free place before any new close starts.
             for item, (child, _, _) in running.items():
-                if slots[item] == SLOT_RESUME and child.poll() is None and (
-                        sum(value == "active" for value in slots.values()) < machine.half_cores()):
+                if slots[item] == SLOT_RESUME and child.poll() is None:
+                    if sum(value == "active" for value in slots.values()) >= limit:
+                        slot_blocked = True
+                        break
                     slots[item] = "active"
-                    try:
+                    with suppress(BrokenPipeError):  # The child ended after poll; the result below owns it.
                         child.stdin.write("resume\n")
                         child.stdin.flush()
-                    except BrokenPipeError:  # The child ended after poll; the result below owns it.
-                        pass
             for index, (age, item, files, ready) in enumerate(changes):
                 if item in running or item in finished:
                     continue
@@ -1057,9 +1051,11 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                         for other in ready_to_merge - finished):
                     continue
                 # Keep queue order: the next change starts once every started one has entered close.
-                if sum(value == "active" for value in slots.values()) >= machine.half_cores() or any(
-                        child.poll() is None and f"Closing {other}." not in lines
-                        for other, (child, _, lines) in running.items()):
+                if any(child.poll() is None and f"Closing {other}." not in lines
+                       for other, (child, _, lines) in running.items()):
+                    continue
+                if sum(value == "active" for value in slots.values()) >= limit:
+                    slot_blocked = True
                     continue
                 say(f"Starting {item}.")
                 running[item] = _child(top, item, slots, waiter)
@@ -1120,7 +1116,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                     needs[item] = _stop(item, age, lines, child.returncode)
                     say(f"{item} stopped: {needs[item][1]}")
             if len(finished) < len(changes) and len(finished) == before:
-                waiter.wait(time.monotonic() + 1.0 if machine.busy_runners() > 0 else None)
+                waiter.wait(time.monotonic() + 1.0 if slot_blocked and limit < machine.half_cores(0) else None)
     stopped = sorted(needs, key=lambda item: needs[item][0])
     ready_prs = [line for _, line in sorted(ready_prs)]  # queue order: bases before stacked fixes
     summary = (f"Merged ({len(merged)}): {', '.join(merged) or 'none'} · Ready to merge ({len(ready_prs)}): "

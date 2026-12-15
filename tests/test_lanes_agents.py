@@ -300,13 +300,15 @@ else:
 
 
 def test_6_released_place_admits_highest_priority_waiter_without_polling(env, tmp_path):
-    """A released place admits the highest-priority waiter immediately without polling or double admission."""
+    """A released place admits the highest-priority waiter promptly without polling or double admission."""
     import shlex
     import time
+    from test_runner_moves_approved_work_to_merge import _idle_macos_memory
 
     env.repo.enable_claude_sdk()
     repo = env.repo
-    machine_cores(repo, 2)  # 1 agent place and 1 test place
+    _idle_macos_memory(repo)
+    machine_cores(repo, 2)  # 1 agent place and 1 test place; a busy external runner does not reduce it below 1
     test_started = tmp_path / "handoff-test-started"
     test_go = tmp_path / "handoff-test-go"
     helper = tmp_path / "handoff_test.py"
@@ -331,29 +333,68 @@ def test_6_released_place_admits_highest_priority_waiter_without_polling(env, tm
     first_folder = worktree(repo, "fix/" + first)
     hold_agents(env)
 
-    reads_log = tmp_path / "agent-queue-reads.log"
-    sleep_log = tmp_path / "agent-wait-sleeps.log"
+    runner_polls = tmp_path / "runner-polls.log"
+    if os.name != "nt":
+        real_ps = shutil.which("ps")
+        _install(repo.bin, "ps", f'''#!{sys.executable}
+import pathlib, subprocess, sys
+if sys.argv[1:] == ["-axo", "comm="]:
+    with pathlib.Path({runner_polls.as_posix()!r}).open("a", encoding="utf-8") as out:
+        out.write("ps\\n")
+    print("Runner.Worker")
+else:
+    sys.exit(subprocess.call([{real_ps!r}, *sys.argv[1:]]))
+''')
+
+    activity_log = tmp_path / "agent-wait-activity.log"
     launcher = repo.bin / "forge"
     launcher.write_text(launcher.read_text("utf-8").replace("from forge.cli import main",
-        "import inspect, os, pathlib, time\n"
+        "import builtins, io, os, pathlib, threading, time\n"
         "if hasattr(os, 'getloadavg'):\n"
         "    os.getloadavg = lambda: (0.0,) * 3\n"
         f"if sys.argv[1:] in (['work', {second!r}], ['work', {third!r}], ['test']):\n"
-        "    _real_read_text = pathlib.Path.read_text\n"
+        f"    _log = pathlib.Path({activity_log.as_posix()!r})\n"
+        "    _cfg_dir = str((pathlib.Path(os.environ.get('APPDATA' if os.name == 'nt' else 'XDG_CONFIG_HOME') or '') / 'forge').resolve())\n"
+        "    _real_open = io.open\n"
+        "    _real_path_open = pathlib.Path.open\n"
+        "    def _note(kind):\n"
+        "        with _real_open(_log, 'a', encoding='utf-8') as out:\n"
+        "            out.write(kind + '\\n')\n"
+        "    _real_scandir = os.scandir\n"
+        "    _real_listdir = os.listdir\n"
         "    _real_sleep = time.sleep\n"
-        "    def _counted_read(self, *a, **kw):\n"
+        "    _real_cond_wait = threading.Condition.wait\n"
+        "    def _tracked_open(file, *a, **kw):\n"
+        "        if isinstance(file, (str, os.PathLike)) and os.path.basename(os.fspath(file)) == 'agent-runs.json':\n"
+        "            _note('open')\n"
+        "        return _real_open(file, *a, **kw)\n"
+        "    def _tracked_path_open(self, *a, **kw):\n"
         "        if self.name == 'agent-runs.json':\n"
-        f"            with pathlib.Path({reads_log.as_posix()!r}).open('a', encoding='utf-8') as out:\n"
-        "                out.write('read\\n')\n"
-        "        return _real_read_text(self, *a, **kw)\n"
-        "    def _checked_sleep(secs):\n"
-        "        frame = inspect.currentframe().f_back\n"
-        "        if frame and frame.f_code.co_name == '_wait' and frame.f_code.co_filename.endswith('machine.py'):\n"
-        f"            with pathlib.Path({sleep_log.as_posix()!r}).open('a', encoding='utf-8') as out:\n"
-        "                out.write(f'{secs}\\n')\n"
+        "            _note('open')\n"
+        "        return _real_path_open(self, *a, **kw)\n"
+        "    def _tracked_scandir(path='.'):\n"
+        "        if isinstance(path, (str, os.PathLike)) and str(pathlib.Path(os.fspath(path)).resolve()) == _cfg_dir:\n"
+        "            _note('scandir')\n"
+        "        return _real_scandir(path)\n"
+        "    def _tracked_listdir(path='.'):\n"
+        "        if isinstance(path, (str, os.PathLike)) and str(pathlib.Path(os.fspath(path)).resolve()) == _cfg_dir:\n"
+        "            _note('listdir')\n"
+        "        return _real_listdir(path)\n"
+        "    def _tracked_sleep(secs):\n"
+        "        if threading.current_thread() is threading.main_thread():\n"
+        "            _note(f'sleep:{secs}')\n"
         "        return _real_sleep(secs)\n"
-        "    pathlib.Path.read_text = _counted_read\n"
-        "    time.sleep = _checked_sleep\n"
+        "    def _tracked_cond_wait(self, timeout=None):\n"
+        "        if timeout is not None and threading.current_thread() is threading.main_thread():\n"
+        "            _note(f'cond_wait:{timeout}')\n"
+        "        return _real_cond_wait(self, timeout=timeout)\n"
+        "    builtins.open = _tracked_open\n"
+        "    io.open = _tracked_open\n"
+        "    pathlib.Path.open = _tracked_path_open\n"
+        "    os.scandir = _tracked_scandir\n"
+        "    os.listdir = _tracked_listdir\n"
+        "    time.sleep = _tracked_sleep\n"
+        "    threading.Condition.wait = _tracked_cond_wait\n"
         "from forge.cli import main"), "utf-8")
 
     started = lambda name: (repo.bin / f"started-{name}").exists()
@@ -372,30 +413,42 @@ def test_6_released_place_admits_highest_priority_waiter_without_polling(env, tm
         _until(lambda: "number 2 in line." in out3.read_text("utf-8"), "third work to queue #2")
         assert not started(second_name) and not started(third_name)
 
-        # Prove queued competitors stay quiet (no timer polling) while first holds the place.
-        _until(lambda: reads_log.exists() and reads_log.stat().st_size > 0, "waiters to read queue")
+        # Prove queued competitors stay quiet across a 2.5s window (longer than old 1s/2s timers and
+        # KqueueObserver's 1s snapshots) even with a busy external runner that does not constrain admission.
+        _until(lambda: activity_log.exists() and activity_log.stat().st_size > 0, "waiters to enter queue")
         quiet_deadline = time.monotonic() + 10.0
-        last_size = reads_log.stat().st_size
+        def _sizes():
+            return (
+                activity_log.stat().st_size if activity_log.exists() else 0,
+                runner_polls.stat().st_size if runner_polls.exists() else 0,
+            )
+        last_sizes = _sizes()
         quiet_since = time.monotonic()
         while time.monotonic() < quiet_deadline:
-            current_size = reads_log.stat().st_size
-            if current_size != last_size:
-                last_size = current_size
+            current_sizes = _sizes()
+            if current_sizes != last_sizes:
+                last_sizes = current_sizes
                 quiet_since = time.monotonic()
-            elif time.monotonic() - quiet_since >= 1.5:
+            elif time.monotonic() - quiet_since >= 2.5:
                 break
             time.sleep(0.05)
         else:
-            raise AssertionError("Queued agents kept polling agent-runs.json while holder ran")
-        assert not sleep_log.exists(), f"machine._wait polled with time.sleep: {sleep_log.read_text('utf-8')}"
+            raise AssertionError(
+                "Queued agents kept polling or scanning while holder ran:\n"
+                + activity_log.read_text("utf-8"))
+        settled_events = activity_log.read_text("utf-8").splitlines()
+        assert not any(ev.startswith(("sleep:", "cond_wait:", "scandir", "listdir")) for ev in settled_events), settled_events
 
-        # Test handoff suspends first and immediately frees the agent place for second (never third).
+        # Test handoff suspends first and promptly frees the agent place for second (never third).
         pt, outt = start(first_folder, tmp_path / "pt", repo, "test")
         processes.append(pt)
         _until(lambda: test_started.exists() or pt.poll() is not None, "handoff test to start")
         assert pt.poll() is None, outt.read_text("utf-8")
         assert test_started.exists(), outt.read_text("utf-8")
+        handoff_at = time.monotonic()
         _until(lambda: started(second_name), "second agent to take suspended place")
+        handoff_elapsed = time.monotonic() - handoff_at
+        assert handoff_elapsed < (5.0 if os.name == "nt" else 2.0), f"test handoff admission took {handoff_elapsed:.2f}s"
         assert not started(third_name)
 
         # Ending the test returns first at near_end priority ahead of third while second holds the place.
@@ -404,19 +457,26 @@ def test_6_released_place_admits_highest_priority_waiter_without_polling(env, tm
         _until(lambda: "number 2 in line." in out3.read_text("utf-8"), "ordinary waiter to stay #2")
         assert pt.poll() is None and not started(third_name)
 
-        # Releasing second must admit the returning builder (first) before third, with no double admission.
+        # Releasing second must admit the returning builder (first) promptly before third, with no double admission.
         (repo.bin / f"go-{second_name}").touch()
         assert p2.wait(timeout=30) == 0
+        reclaim_at = time.monotonic()
         assert pt.wait(timeout=30) == 0, outt.read_text("utf-8")
+        reclaim_elapsed = time.monotonic() - reclaim_at
+        assert reclaim_elapsed < (2.0 if os.name == "nt" else 0.75), f"returning builder reclaim took {reclaim_elapsed:.2f}s"
         assert not started(third_name)
 
-        # Releasing first admits third immediately.
+        # Releasing first admits third promptly.
         (repo.bin / f"go-{first_name}").touch()
         assert p1.wait(timeout=30) == 0
+        third_at = time.monotonic()
         _until(lambda: started(third_name), "third agent to take released place")
+        third_elapsed = time.monotonic() - third_at
+        assert third_elapsed < (5.0 if os.name == "nt" else 2.0), f"third waiter admission took {third_elapsed:.2f}s"
         (repo.bin / f"go-{third_name}").touch()
         assert p3.wait(timeout=30) == 0
-        assert not sleep_log.exists(), f"machine._wait polled with time.sleep: {sleep_log.read_text('utf-8')}"
+        all_events = activity_log.read_text("utf-8").splitlines()
+        assert not any(ev.startswith(("sleep:", "cond_wait:", "scandir", "listdir")) for ev in all_events), all_events
     finally:
         test_go.touch()
         finish(repo, processes)

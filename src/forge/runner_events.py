@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any
 
 from watchdog.events import (
-    DirModifiedEvent,
     EventsLostEvent,
     FileAttribEvent,
     FileClosedEvent,
@@ -152,9 +151,6 @@ class _DispatchHandler(FileSystemEventHandler):
         if isinstance(event, EventsLostEvent):
             self._waiter._handle_events_lost(self._dir_key)
             return
-        if isinstance(event, DirModifiedEvent):
-            self._waiter._handle_dir_modified(self._dir_key)
-            return
         if event.is_directory or not isinstance(event, _CHANGE_EVENTS):
             return
         candidates = [event.src_path]
@@ -164,14 +160,19 @@ class _DispatchHandler(FileSystemEventHandler):
         self._waiter._handle_fs_event(self._dir_key, candidates)
 
 
-def _native_observer(*, prefer_kqueue: bool = False) -> Any:
-    if prefer_kqueue and sys.platform == "darwin":
-        from watchdog.observers.kqueue import KqueueObserver
-
-        return KqueueObserver()
+def _native_observer() -> Any:
     if issubclass(Observer, PollingObserver):
         raise RuntimeError("Native filesystem notifications are unavailable on this platform.")
     return Observer()
+
+
+_VNODE_FLAGS = (
+    getattr(select, "KQ_NOTE_WRITE", 0)
+    | getattr(select, "KQ_NOTE_EXTEND", 0)
+    | getattr(select, "KQ_NOTE_ATTRIB", 0)
+    | getattr(select, "KQ_NOTE_DELETE", 0)
+    | getattr(select, "KQ_NOTE_RENAME", 0)
+)
 
 
 class EventWaiter:
@@ -198,8 +199,15 @@ class EventWaiter:
         self._deferred_dirs: dict[tuple[str, Any], _MissingWatch] = {}
         self._missing_paths: dict[str, tuple[str, Any]] = {}
         self._reported_errors: set[tuple[str, str]] = set()
-        self._prefer_kqueue = prefer_kqueue and sys.platform == "darwin"
-        self._observer = _native_observer(prefer_kqueue=prefer_kqueue) if watch_files else None
+        self._direct_kqueue = (
+            watch_files
+            and prefer_kqueue
+            and sys.platform == "darwin"
+            and hasattr(select, "kqueue")
+            and hasattr(select, "KQ_FILTER_VNODE")
+            and hasattr(os, "O_EVTONLY")
+        )
+        self._observer = _native_observer() if (watch_files and not self._direct_kqueue) else None
         if self._observer is not None:
             self._observer.start()
 
@@ -208,6 +216,101 @@ class EventWaiter:
 
     def __exit__(self, *_: object) -> None:
         self.close()
+
+    def _start_kqueue_dir_watch(
+        self,
+        dir_key: tuple[str, bool],
+        directory: Path,
+        target: Path | None,
+    ) -> int:
+        """Watch a single macOS directory (and optional file) with blocking kqueue vnode events."""
+        stop_r = self._ensure_stop_signal()
+        unwatch_r, unwatch_w = os.pipe()
+        dir_fd = -1
+        file_fd: int | None = None
+        kq: Any = None
+        try:
+            dir_fd = os.open(directory, os.O_EVTONLY)
+            if target is not None:
+                with contextlib.suppress(OSError):
+                    file_fd = os.open(target, os.O_EVTONLY)
+            kq = select.kqueue()
+            events = [
+                select.kevent(
+                    dir_fd,
+                    filter=select.KQ_FILTER_VNODE,
+                    flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR,
+                    fflags=_VNODE_FLAGS,
+                ),
+                select.kevent(stop_r, filter=select.KQ_FILTER_READ, flags=select.KQ_EV_ADD),
+                select.kevent(unwatch_r, filter=select.KQ_FILTER_READ, flags=select.KQ_EV_ADD),
+            ]
+            if file_fd is not None:
+                events.append(select.kevent(
+                    file_fd,
+                    filter=select.KQ_FILTER_VNODE,
+                    flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR,
+                    fflags=_VNODE_FLAGS,
+                ))
+            kq.control(events, 0)
+        except BaseException:
+            if file_fd is not None:
+                with contextlib.suppress(OSError):
+                    os.close(file_fd)
+            if dir_fd >= 0:
+                with contextlib.suppress(OSError):
+                    os.close(dir_fd)
+            if kq is not None:
+                with contextlib.suppress(OSError):
+                    kq.close()
+            for fd in (unwatch_r, unwatch_w):
+                with contextlib.suppress(OSError):
+                    os.close(fd)
+            raise
+
+        def _watch() -> None:
+            nonlocal file_fd
+            try:
+                while True:
+                    ready = kq.control(None, 4)
+                    if any(ev.filter == select.KQ_FILTER_READ for ev in ready):
+                        return
+                    if file_fd is not None and any(
+                        ev.ident == file_fd and (ev.fflags & (select.KQ_NOTE_DELETE | select.KQ_NOTE_RENAME))
+                        for ev in ready
+                    ):
+                        with contextlib.suppress(OSError):
+                            os.close(file_fd)
+                        file_fd = None
+                    if file_fd is None and target is not None:
+                        with contextlib.suppress(OSError):
+                            file_fd = os.open(target, os.O_EVTONLY)
+                            kq.control([select.kevent(
+                                file_fd,
+                                filter=select.KQ_FILTER_VNODE,
+                                flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR,
+                                fflags=_VNODE_FLAGS,
+                            )], 0)
+                    self._handle_dir_modified(dir_key)
+            except OSError:
+                pass
+            finally:
+                if file_fd is not None:
+                    with contextlib.suppress(OSError):
+                        os.close(file_fd)
+                with contextlib.suppress(OSError):
+                    os.close(dir_fd)
+                with contextlib.suppress(OSError):
+                    kq.close()
+                for fd in (unwatch_r, unwatch_w):
+                    with contextlib.suppress(OSError):
+                        os.close(fd)
+
+        thread = threading.Thread(target=_watch, name=f"forge-vnode-{directory.name}", daemon=True)
+        self._process_threads = [t for t in self._process_threads if t.is_alive()]
+        self._process_threads.append(thread)
+        thread.start()
+        return unwatch_w
 
     def watch_path(
         self,
@@ -219,7 +322,7 @@ class EventWaiter:
         is_dir: bool = False,
     ) -> None:
         """Register a file (via its parent directory for atomic replacement) or a directory."""
-        if self._observer is None:
+        if self._observer is None and not self._direct_kqueue:
             raise RuntimeError("Filesystem watching is disabled on this EventWaiter.")
         resolved = _resolve(path)
         directory = resolved if is_dir else resolved.parent
@@ -232,11 +335,15 @@ class EventWaiter:
                 if not directory.is_dir():
                     raise FileNotFoundError(directory)
                 entry = _DirWatch(directory=directory, recursive=recursive)
-                handler = _DispatchHandler(self, dir_key)
-                event_filter = [*_CHANGE_EVENTS, DirModifiedEvent] if self._prefer_kqueue else list(_CHANGE_EVENTS)
-                entry.handle = self._observer.schedule(
-                    handler, str(directory), recursive=recursive, event_filter=event_filter,
-                )
+                if self._direct_kqueue:
+                    entry.handle = self._start_kqueue_dir_watch(
+                        dir_key, directory, None if is_dir else resolved,
+                    )
+                else:
+                    handler = _DispatchHandler(self, dir_key)
+                    entry.handle = self._observer.schedule(
+                        handler, str(directory), recursive=recursive, event_filter=list(_CHANGE_EVENTS),
+                    )
                 self._watches[dir_key] = entry
             if is_dir:
                 entry.predicates[tag] = match
@@ -265,9 +372,13 @@ class EventWaiter:
             if not entry.files and not entry.predicates:
                 self._watches.pop(dir_key, None)
                 handle = entry.handle
-        if handle is not None and self._observer is not None:
-            with contextlib.suppress(OSError, RuntimeError, KeyError):
-                self._observer.unschedule(handle)
+        if handle is not None:
+            if self._direct_kqueue:
+                with contextlib.suppress(OSError):
+                    os.write(handle, b"\x01")
+            elif self._observer is not None:
+                with contextlib.suppress(OSError, RuntimeError, KeyError):
+                    self._observer.unschedule(handle)
 
     def note_self_write(self, path: Path) -> None:
         """Record the runner's own write so delayed OS notifications for that stat are ignored."""

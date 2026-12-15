@@ -353,6 +353,8 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                 if kind == "work":
                     _order_work_waiters(Path(entry["repo_root"]), lane)
                 place = _place(mine, lane, size)
+                unconstrained = test_slots(0) if kind == "test" else half_cores(0)
+                runner_blocked = runners > 0 and place > 0 and _place(mine, lane, unconstrained) <= 0
                 holders = [run for run in lane if _admitted(run)]
                 occupied = test_allocation(holders) if kind == "test" else len(holders)
                 backlog = bool(mine.get("test_backlog") and kind == "work" and not mine.get("near_end"))
@@ -433,7 +435,7 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                     registered = True
             if registered:
                 continue
-            pressure_blocked = low_memory or busy is not None or (runners > 0 and place > 0) or waiter.degraded
+            pressure_blocked = low_memory or busy is not None or runner_blocked or waiter.degraded
             deadline = (time.monotonic() + (1.0 if time.monotonic() - waiting_since < 60 else 2.0)
                         if pressure_blocked else None)
             waiter.wait(deadline=deadline)
