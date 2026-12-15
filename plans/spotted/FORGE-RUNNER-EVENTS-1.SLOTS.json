@@ -21,6 +21,28 @@
       "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/machine.py\tQueued commands can ignore Ctrl+C on Windows before Python 3.14",
+      "kind": "edge",
+      "path": "src/forge/machine.py",
+      "line": 441,
+      "text": "Queued commands can ignore Ctrl+C on Windows before Python 3.14",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_land_releases_check_wait_slots.py\tThe Windows capacity test can discard the required busy-runner observation",
+      "kind": "edge",
+      "path": "tests/test_land_releases_check_wait_slots.py",
+      "line": 243,
+      "text": "The Windows capacity test can discard the required busy-runner observation",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }

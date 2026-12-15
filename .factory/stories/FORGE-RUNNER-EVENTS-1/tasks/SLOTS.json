@@ -41,23 +41,75 @@
       "security": false,
       "title": "Test: The slot handoff proofs still pass with timer polling and delayed admission",
       "work": 2
+    },
+    {
+      "area": "_wait() in src/forge/machine.py",
+      "file": "src/forge/machine.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 441,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Queued commands can ignore Ctrl+C on Windows before Python 3.14",
+      "work": 2
+    },
+    {
+      "area": "test_2_reduced_limit_retries_only_when_unrestricted_slots_are_free() in tests/test_land_releases_check_wait_slots.py",
+      "file": "tests/test_land_releases_check_wait_slots.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 243,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "The Windows capacity test can discard the required busy-runner observation",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "9af991eb3a7ed89661dff798915ccd1993363cb793b92157c964baafd2e0dc7d",
-    "changed": "56916eaab7f05f4f50a49e283e271c5540913d86343211d18bb14339268dc02b",
-    "commit": "cf5c3b22854dd19a26ea94ddcab636b02ddb35bf",
+    "branch_diff": "a291ca2da54a7a377b236b4f85c53c0fed2051fef611e730c8f6761da842126f",
+    "changed": "713b4deb4ad7e406c7c806a17560f199ac72e5509af0c8c5da9d2cc8de6192fe",
+    "commit": "cbefb55d393b3bd35e869fbf1a2eae30f31aa9dc",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "8c535d46-90ef-48f1-a37d-7365209803f1",
-    "last_finding_number": 3,
+    "finding_numbers": {
+      "1": 4,
+      "2": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A Windows user cancels a queued test while another terminal holds the last place.\nThe new deadline-free wait blocks the main thread on the waiter's condition. [CPython 3.11's Condition.wait](https://github.com/python/cpython/blob/3.11/Lib/threading.py#L293-L305) acquires a lock indefinitely, and [Windows lock acquisition became interruptible by signals in Python 3.14](https://docs.python.org/3/library/threading.html#threading.Lock.acquire). On the project's Python 3.11 runtime, Ctrl+C therefore cannot reach the exception handler that removes the queued entry until another event wakes it. Preserve cancellation with an interruptible Windows wait that also receives the queue notifications.",
+        "file": "src/forge/machine.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 441,
+        "priority": "P1",
+        "title": "Queued commands can ignore Ctrl+C on Windows before Python 3.14",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - The reduced-limit test runs in a Windows virtual environment with a Python redirector.\nThe fake tasklist records its response only when its immediate parent PID equals the land interpreter's PID. A [Windows virtual environment can launch Python through a redirector](https://docs.python.org/3.11/library/venv.html#venv.EnvBuilder.setup_python), which the orphan test explicitly accommodates at tests/test_lanes_tests.py:210. In that configuration the fake sees the redirector as its parent, so it can return a busy runner successfully while the required busy log remains empty and the test times out. Identify the land invocation independently of the immediate parent PID, while retaining the check that excludes child lookups.",
+        "file": "tests/test_land_releases_check_wait_slots.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 243,
+        "priority": "P1",
+        "title": "The Windows capacity test can discard the required busy-runner observation",
+        "work": 2
+      }
+    ],
+    "id": "799602f8-f925-40c5-8983-639754d0b7b8",
+    "last_finding_number": 5,
     "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -183,6 +235,10 @@
       "at": "2026-12-15T17:48:41.837473+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:57:22.958458+00:00",
+      "step": "review"
     }
   ],
   "stop": {
