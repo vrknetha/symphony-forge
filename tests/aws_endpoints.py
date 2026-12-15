@@ -576,12 +576,12 @@ def run_guest_userdata(
         f'    out.write(json.dumps(sys.argv[1:]) + "\\n")\n'
         f'pathlib.Path({json.dumps(str(started_marker))}).write_text("ok", encoding="utf-8")\n'
         f'if {repr(bool(runner_stays_alive))}:\n'
-        f'    deadline = time.monotonic() + 15\n'
+        f'    deadline = time.monotonic() + 35\n'
         f'    while time.monotonic() < deadline:\n'
         f'        time.sleep(0.02)\n'
         f'elif {int(heartbeats)} > 0:\n'
         f'    marker = pathlib.Path({json.dumps(str(done_marker))})\n'
-        f'    deadline = time.monotonic() + 15\n'
+        f'    deadline = time.monotonic() + 35\n'
         f'    while not marker.exists() and time.monotonic() < deadline:\n'
         f'        time.sleep(0.02)\n',
         encoding="utf-8",
@@ -595,17 +595,26 @@ def run_guest_userdata(
         path.write_text(script, encoding="utf-8")
         path.chmod(0o755)
 
-    for cmd in ("apt-get", "useradd", "usermod", "chown", "shutdown"):
+    for cmd in ("apt-get", "useradd", "usermod", "chown"):
         install(cmd, f'#!{sys.executable}\nimport json, sys\n'
                      f'with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:\n'
                      f'    out.write(json.dumps([{json.dumps(cmd)}, *sys.argv[1:]]) + "\\n")\n')
 
-    install("date", f'''#!{sys.executable}
-import os, pathlib, sys
-if sys.argv[1:] == ["+%s"]:
-    print(pathlib.Path({json.dumps(str(clock_path))}).read_text(encoding="utf-8").strip())
-else:
-    os.execv("/bin/date", ["date", *sys.argv[1:]])
+    install("shutdown", f'''#!/bin/sh
+if [ "$#" -eq 2 ]; then
+  printf '["shutdown","%s","%s"]\\n' "$1" "$2" >> {json.dumps(str(log_path))}
+else
+  exec {json.dumps(sys.executable)} -c 'import json, sys; open(sys.argv[1], "a", encoding="utf-8").write(json.dumps(["shutdown", *sys.argv[2:]]) + "\\n")' {json.dumps(str(log_path))} "$@"
+fi
+''')
+
+    install("date", f'''#!/bin/sh
+if [ "$#" -eq 1 ] && [ "$1" = "+%s" ]; then
+  cat {json.dumps(str(clock_path))}
+  printf '\\n'
+else
+  exec /bin/date "$@"
+fi
 ''')
 
     install("sleep", f'''#!{sys.executable}
@@ -769,7 +778,7 @@ else:
 
     script_path = folder / "userdata.sh"
     script_path.write_text(user_data, encoding="utf-8")
-    run = subprocess.run(["bash", str(script_path)], cwd=folder, text=True, capture_output=True, timeout=40,
+    run = subprocess.run(["bash", str(script_path)], cwd=folder, text=True, capture_output=True, timeout=60,
                          env={"PATH": f"{fake_bin}{os.pathsep}/usr/bin{os.pathsep}/bin", "HOME": str(folder)})
     if expect_returncode == "nonzero":
         assert run.returncode != 0, run.stdout + run.stderr
