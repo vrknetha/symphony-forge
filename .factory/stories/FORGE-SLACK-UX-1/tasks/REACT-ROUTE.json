@@ -2,8 +2,171 @@
   "accounting_since": "2026-12-15T06:29:36.213546+00:00",
   "branch": "task/FORGE-SLACK-UX-1-REACT-ROUTE",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "listen() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 39,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Slack listeners add one consistent reaction per bot per addressed message",
+      "work": 2
+    },
+    {
+      "area": "LocalInbox._handle_bind() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 338,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: warning only when every matched local session fails or is unarmed",
+      "work": 2
+    },
+    {
+      "area": "LocalInbox._handle() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 470,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Buffered channel messages receive eyes before the channel writer delivers them",
+      "work": 2
+    },
+    {
+      "area": "send() in src/forge/slack_post.py",
+      "file": "src/forge/slack_post.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 249,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Reaction network failures can delay or fail an already successful send",
+      "work": 2
+    },
+    {
+      "area": "test_2_reactions_intent_and_multi_machine_routing() in tests/test_slack_ux.py",
+      "file": "tests/test_slack_ux.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 694,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: One consistent reaction across immediate and buffered broadcast deliveries",
+      "work": 2
+    },
+    {
+      "area": "test_2_reactions_intent_and_multi_machine_routing() in tests/test_slack_ux.py",
+      "file": "tests/test_slack_ux.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 403,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Isolate host-side configuration during the new Slack test's Git setup",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "56e947457f666bb5de62c9d222a5bedfd3de086abaa448936f395c73b04acae3",
+    "changed": "7bc2e9896dc95fded768abf1a95b5fcfb83b9c7918d40bc6756609374732593f",
+    "commit": "6863abc49f2e58273c2912e8af03227f8a7f5380",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A forge-all broadcast reaches an armed session and a sibling that is re-arming. The armed session replies before the sibling re-arms.\nThe immediate delivery adds eyes at slack_transport.py:147, and the reply swaps them for a check mark. The callback at line 39 then unconditionally adds eyes again when the sibling receives its buffered copy. Slack now shows both reactions. Preserve the per-message delivery decision across buffered callbacks so a later delivery cannot undo a completed acknowledgement.",
+        "file": "src/forge/slack_transport.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 39,
+        "priority": "P1",
+        "title": "Not done: Slack listeners add one consistent reaction per bot per addressed message",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A coordinator buffers an addressed message during re-arm and subsequently binds that session to a Codex thread that cannot resume.\nThe listener initially suppresses warning for buffered messages. When the binding drains the queue, slack_inbox.py:336-342 only notifies the listener about successful deliveries. A queued_unresumed or failed result leaves the message without feedback even when it was the sole matched session. Propagate terminal buffered outcomes and evaluate them alongside the other matched sessions before deciding whether to warn.",
+        "file": "src/forge/slack_inbox.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 338,
+        "priority": "P1",
+        "title": "Not done: warning only when every matched local session fails or is unarmed",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A channel client reconnects with pending messages and its connection closes during replay.\nAfter starting the writer thread, the handler immediately reports every queued item as delivered. It has no confirmation that the writer sent those items. A failed connection can therefore produce eyes for messages the coordinator never received. Notify delivery after each successful buffered socket write.",
+        "file": "src/forge/slack_inbox.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 470,
+        "priority": "P1",
+        "title": "Buffered channel messages receive eyes before the channel writer delivers them",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Slack accepts a threaded reply and the connection deteriorates during reaction acknowledgement.\nThe send command waits synchronously for two removal requests and potentially an addition. The [Slack SDK client](https://docs.slack.dev/tools/python-slack-sdk/reference/web/base_client.html) defaults to a 30-second timeout per request and can propagate response-read errors. Both reaction helpers also miss [IncompleteRead](https://docs.python.org/3.11/library/http.client.html#http.client.IncompleteRead), which derives from HTTPException. A truncated response can fail the command after the post succeeded, inviting duplicate replies. Bound reaction latency separately and contain transport failures at the reaction boundary.\nAdds work: Bound optional reaction requests and handle HTTP transport errors; F 2 x H 2 = 4; 2 x C = 2",
+        "file": "src/forge/slack_post.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 249,
+        "priority": "P1",
+        "title": "Reaction network failures can delay or fail an already successful send",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - One broadcast recipient replies while another recipient still has the message buffered.\nThe broadcast assertion checks armed and unregistered recipients. The subsequent re-arm test uses a separate, individually addressed message. Both pass with the current callback that restores eyes after a check mark. Exercise one broadcast through immediate delivery, reply and sibling re-arm, then assert that only the check mark remains. Also cover an entirely unarmed broadcast and a buffered delivery that ultimately fails, since the current warning assertion covers only an immediately queued Codex wake.",
+        "file": "tests/test_slack_ux.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 694,
+        "priority": "P1",
+        "title": "Test: One consistent reaction across immediate and buffered broadcast deliveries",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - A developer runs the test with global Git commit signing or custom hooks enabled.\nThe standard requires tests to \u201cIsolate host-side configuration\u201d. The new test runs git init and git commit with the inherited environment before applying its isolated HOME and Git configuration. Those commands can invoke the developer's hooks or signing tools and fail before Slack is exercised. Pass the isolated environment to both setup commands.\nAdds work: Apply the existing temporary configuration to Git setup; F 2 x H 2 = 4; 2 x C = 2",
+        "file": "tests/test_slack_ux.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 403,
+        "priority": "P1",
+        "title": "Standard: Isolate host-side configuration during the new Slack test's Git setup",
+        "work": 1
+      }
+    ],
+    "id": "91e9fe03-c6bf-4a8b-9574-3f1fecd8dc92",
+    "last_finding_number": 6,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T12:24:02.469831+00:00",
@@ -29,6 +192,10 @@
       "at": "2026-12-15T06:31:57.114520+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T06:44:58.418750+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
