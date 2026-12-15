@@ -189,21 +189,48 @@ def test_3_merged_cleanup_saves_verifies_and_retries(repo, gh, tmp_path, case):
             for private_file in (bundle, copies[0] / "manifest.json"):
                 assert stat.S_IMODE(private_file.stat().st_mode) & 0o077 == 0
 
-        # Run the exact documented isolated private restore commands after branch deletion.
+        # Exercise the documented chained restore commands against an existing subdirectory inside
+        # the shared repository: creation must fail without importing secrets or overwriting files.
+        def _documented_restore(target: Path) -> str:
+            t = f'"{target}"' if os.name == "nt" else f"'{target}'"
+            gd = f'"{target / ".git"}"' if os.name == "nt" else f"'{target / '.git'}'"
+            b = f'"{bundle}"' if os.name == "nt" else f"'{bundle}'"
+            git_target = f"git --git-dir={gd} --work-tree={t}"
+            cfg = "-c core.autocrlf=false -c core.eol=lf"
+            setup = ([f"mkdir {t}", f'icacls {t} /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"']
+                     if os.name == "nt" else [f"mkdir -m 700 {t}"])
+            steps = [
+                *setup,
+                f"git clone -q --shared --no-checkout . {t}",
+                f"{git_target} fetch {b} refs/recovery/head:refs/heads/restore/fix-recover-me",
+                f"{git_target} {cfg} checkout -q restore/fix-recover-me",
+                f"{git_target} fetch {b} refs/recovery/worktree",
+                f"{git_target} {cfg} read-tree --reset -u FETCH_HEAD",
+                f"{git_target} fetch {b} refs/recovery/index",
+                f"{git_target} read-tree --reset FETCH_HEAD",
+            ]
+            return " && ".join(steps) if os.name == "nt" else " \\\n  && ".join(steps)
+
+        shell_cmd = (lambda script: ["cmd", "/c", script]) if os.name == "nt" else (lambda script: ["sh", "-c", script])
+        existing = repo.path / "existing-subdir"
+        existing.mkdir()
+        (existing / "keep.txt").write_text("keep subdir\n", encoding="utf-8")
+        orig_app = (repo.path / "app.py").read_bytes()
+        (repo.path / "app.py").write_text("unrelated main edit\n", encoding="utf-8")
+        failed_restore = subprocess.run(shell_cmd(_documented_restore(existing)), cwd=repo.path,
+                                        text=True, capture_output=True)
+        assert failed_restore.returncode != 0, failed_restore.stdout + failed_restore.stderr
+        assert subprocess.run(["git", "cat-file", "-e", secret_oid], cwd=repo.path).returncode != 0
+        assert (existing / "keep.txt").read_text(encoding="utf-8") == "keep subdir\n"
+        assert (repo.path / "app.py").read_text(encoding="utf-8") == "unrelated main edit\n"
+        (repo.path / "app.py").write_bytes(orig_app)
+        shutil.rmtree(existing)
+
+        # Run the exact documented chained restore commands into a fresh destination outside the repo.
         restored = tmp_path / "restored-checkout"
-        if os.name == "nt":
-            restored.mkdir()
-        else:
-            os.mkdir(restored, 0o700)
-        repo.git("clone", "-q", "--shared", "--no-checkout", ".", str(restored))
-        repo.git("fetch", str(bundle), "refs/recovery/head:refs/heads/restore/fix-recover-me", cwd=restored)
-        repo.git("-c", "core.autocrlf=false", "-c", "core.eol=lf", "checkout", "-q",
-                 "restore/fix-recover-me", cwd=restored)
-        repo.git("fetch", str(bundle), "refs/recovery/worktree", cwd=restored)
-        repo.git("-c", "core.autocrlf=false", "-c", "core.eol=lf", "read-tree", "--reset", "-u",
-                 "FETCH_HEAD", cwd=restored)
-        repo.git("fetch", str(bundle), "refs/recovery/index", cwd=restored)
-        repo.git("read-tree", "--reset", "FETCH_HEAD", cwd=restored)
+        restored_run = subprocess.run(shell_cmd(_documented_restore(restored)), cwd=repo.path,
+                                      text=True, capture_output=True)
+        assert restored_run.returncode == 0, restored_run.stdout + restored_run.stderr
 
         # Restoring into the private isolated clone must still keep private blobs out of main's store.
         assert subprocess.run(["git", "cat-file", "-e", secret_oid], cwd=repo.path).returncode != 0

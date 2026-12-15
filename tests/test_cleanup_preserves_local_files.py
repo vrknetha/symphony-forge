@@ -9,6 +9,8 @@ The old root-file cases exercise neither ignored lockfiles nor Git's collapsed
 hook directories. Extend this command owner with real hooks and lockfiles.
 """
 import json
+import os
+import subprocess
 
 import pytest
 
@@ -96,8 +98,30 @@ def test_1_cleanup_keeps_and_names_local_files(env, tmp_path, previous, command,
         assert str(copies[0]) in result.stdout, result.stdout
         bundle = copies[0] / "snapshot.bundle"
         assert bundle.is_file()
-        env.repo.git("fetch", "-q", str(bundle), "refs/recovery/worktree")
-        assert env.repo.git("show", f"FETCH_HEAD:{name}") == "Three hours of test results"
+        if local == "report":
+            # Execute the exact chained commands printed by forge merge against both an existing
+            # subdirectory inside the shared repo (must fail) and a fresh restore directory.
+            restore_lines = [line.strip() for line in result.stdout.split("Restore commands:\n", 1)[1].splitlines()
+                             if line.startswith("  ")]
+            printed_script = "\n".join(restore_lines)
+            if os.name == "nt":
+                assert "icacls" in printed_script and "/inheritance:r /grant:r" in printed_script
+            shell = (lambda s: ["cmd", "/c", s]) if os.name == "nt" else (lambda s: ["sh", "-c", s])
+            existing = env.repo.path / "existing-sub"
+            existing.mkdir()
+            (existing / "keep.txt").write_text("keep\n", encoding="utf-8")
+            bad = subprocess.run(shell(printed_script.replace("<restore-dir>", str(existing))),
+                                 cwd=env.repo.path, text=True, capture_output=True)
+            assert bad.returncode != 0, bad.stdout + bad.stderr
+            assert (existing / "keep.txt").read_text(encoding="utf-8") == "keep\n"
+            restored = tmp_path / "restored-from-merge"
+            ok = subprocess.run(shell(printed_script.replace("<restore-dir>", str(restored))),
+                                cwd=env.repo.path, text=True, capture_output=True)
+            assert ok.returncode == 0, ok.stdout + ok.stderr
+            assert (restored / name).read_text(encoding="utf-8") == "Three hours of test results\n"
+        else:
+            env.repo.git("fetch", "-q", str(bundle), "refs/recovery/worktree")
+            assert env.repo.git("show", f"FETCH_HEAD:{name}") == "Three hours of test results"
     else:
         assert saved.is_file(), result.stdout
         assert saved.read_text("utf-8") == "Three hours of test results\n"

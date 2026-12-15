@@ -97,21 +97,36 @@ RESTORE_GIT_CFG = ("-c", "core.autocrlf=false", "-c", "core.eol=lf")
 
 
 def restore_commands(copy_dir: Path, branch: str, target_dir: str = "<restore-dir>") -> list[str]:
-    """Documented Git commands that restore commits, staged index and working files into a private repo."""
+    """Documented chained Git commands that restore into a newly created private repository."""
     bundle = repo.quote(str(copy_dir / "snapshot.bundle"))
     restore_branch = f"restore/{branch.replace('/', '-')}"
-    quoted_dir = target_dir if target_dir.startswith("<") else repo.quote(target_dir)
-    mkdir = f"mkdir {quoted_dir}" if os.name == "nt" else f"mkdir -m 700 {quoted_dir}"
+    is_placeholder = target_dir.startswith("<")
+    quoted_dir = target_dir if is_placeholder else repo.quote(target_dir)
+    quoted_git_dir = f"{target_dir}/.git" if is_placeholder else repo.quote(str(Path(target_dir) / ".git"))
+    git_target = f"git --git-dir={quoted_git_dir} --work-tree={quoted_dir}"
     cfg = " ".join(RESTORE_GIT_CFG)
-    return [
-        f"{mkdir} && git clone -q --shared --no-checkout . {quoted_dir}",
-        f"git -C {quoted_dir} fetch {bundle} refs/recovery/head:refs/heads/{restore_branch}",
-        f"git -C {quoted_dir} {cfg} checkout -q {restore_branch}",
-        f"git -C {quoted_dir} fetch {bundle} refs/recovery/worktree && "
-        f"git -C {quoted_dir} {cfg} read-tree --reset -u FETCH_HEAD",
-        f"git -C {quoted_dir} fetch {bundle} refs/recovery/index && "
-        f"git -C {quoted_dir} read-tree --reset FETCH_HEAD",
+    if os.name == "nt":
+        owner = os.environ.get("USERNAME") or "%USERNAME%"
+        owner_grant = repo.quote(f"{owner}:(OI)(CI)F")
+        setup = [
+            f"mkdir {quoted_dir}",
+            f"icacls {quoted_dir} /inheritance:r /grant:r {owner_grant}",
+        ]
+    else:
+        setup = [f"mkdir -m 700 {quoted_dir}"]
+    steps = [
+        *setup,
+        f"git clone -q --shared --no-checkout . {quoted_dir}",
+        f"{git_target} fetch {bundle} refs/recovery/head:refs/heads/{restore_branch}",
+        f"{git_target} {cfg} checkout -q {restore_branch}",
+        f"{git_target} fetch {bundle} refs/recovery/worktree",
+        f"{git_target} {cfg} read-tree --reset -u FETCH_HEAD",
+        f"{git_target} fetch {bundle} refs/recovery/index",
+        f"{git_target} read-tree --reset FETCH_HEAD",
     ]
+    if os.name == "nt":
+        return [" && ".join(steps)]
+    return [f"{steps[0]} \\", *(f"&& {step} \\" for step in steps[1:-1]), f"&& {steps[-1]}"]
 
 
 def item_for_branch(branch: str, worktree: Path | None = None) -> str | None:

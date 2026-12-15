@@ -851,17 +851,26 @@ request, it writes a verified copy under `.git/forge/recovery/<item>/<saved-dir>
 exact generated hooks are discarded; all other files, executable bits, symlinks, staged index
 entries and commits stay in the bundle even after the local branch is deleted.
 
-To restore that checkout, its commits, staged index and working files into a private
-isolated clone (run from the repo; on Windows use `mkdir <restore-dir>` instead of
-`mkdir -m 700 <restore-dir>`):
+To restore that checkout, its commits, staged index and working files into a newly created
+private isolated clone, run this chained command from the repository using a new `<restore-dir>`
+outside the repository (the chain stops immediately if `<restore-dir>` already exists, and
+`--git-dir` prevents Git from falling back to the shared repository):
 
 ```sh
-mkdir -m 700 <restore-dir> && git clone -q --shared --no-checkout . <restore-dir>
-git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/head:refs/heads/<restore-branch>
-git -C <restore-dir> -c core.autocrlf=false -c core.eol=lf checkout -q <restore-branch>
-git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/worktree && git -C <restore-dir> -c core.autocrlf=false -c core.eol=lf read-tree --reset -u FETCH_HEAD
-git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/index && git -C <restore-dir> read-tree --reset FETCH_HEAD
+mkdir -m 700 <restore-dir> \
+  && git clone -q --shared --no-checkout . <restore-dir> \
+  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/head:refs/heads/<restore-branch> \
+  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> -c core.autocrlf=false -c core.eol=lf checkout -q <restore-branch> \
+  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/worktree \
+  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> -c core.autocrlf=false -c core.eol=lf read-tree --reset -u FETCH_HEAD \
+  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/index \
+  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> read-tree --reset FETCH_HEAD
 ```
+
+On Windows, choose `<restore-dir>` under `%USERPROFILE%`, replace `mkdir -m 700 <restore-dir>`
+with `mkdir <restore-dir> && icacls <restore-dir> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`,
+and keep the entire chain on one `&&`-joined line so a failed `mkdir` or `icacls` stops before
+cloning or fetching.
 
 If cleanup is interrupted, `.git/forge/recovery/<item>/pending.json` keeps the item in the
 queue until both recorded paths are gone and the saved copy still verifies. Retrying through
