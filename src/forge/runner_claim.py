@@ -117,19 +117,29 @@ def _remote_head(top: Path, branch: str) -> str:
     return listed.stdout.split()[0] if listed.stdout.strip() else ""
 
 
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+
 def _write_blob(top: Path, head: str, token: str, expires_at: datetime) -> str:
     payload = json.dumps({
         "head": head,
         "token": token,
         "expires_at": expires_at.astimezone(timezone.utc).isoformat(),
     }, sort_keys=True) + "\n"
-    done = repo.run("git", "hash-object", "-w", "--stdin", input=payload, cwd=top)
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "Forge",
+        "GIT_AUTHOR_EMAIL": "forge@local",
+        "GIT_COMMITTER_NAME": "Forge",
+        "GIT_COMMITTER_EMAIL": "forge@local",
+    }
+    done = repo.run("git", "commit-tree", EMPTY_TREE, "-m", payload, cwd=top, env=env)
     done.check_returncode()
     return done.stdout.strip()
 
 
 def read_remote(top: Path, branch: str) -> tuple[str, dict[str, Any] | None]:
-    """Fetch refs/forge-recovery/<branch> explicitly and read its blob payload."""
+    """Fetch refs/forge-recovery/<branch> explicitly and read its JSON payload."""
     ref = claim_ref(branch)
     listed = repo.run("git", "ls-remote", "origin", ref, cwd=top)
     listed.check_returncode()
@@ -139,7 +149,13 @@ def read_remote(top: Path, branch: str) -> tuple[str, dict[str, Any] | None]:
     fetched = repo.run("git", "fetch", "-q", "origin", ref, cwd=top)
     if fetched.returncode:
         return "", None
-    cat = repo.run("git", "cat-file", "-p", oid, cwd=top)
+    kind = repo.run("git", "cat-file", "-t", oid, cwd=top)
+    if kind.returncode:
+        return oid, None
+    if kind.stdout.strip() == "commit":
+        cat = repo.run("git", "show", "-s", "--format=%B", oid, cwd=top)
+    else:
+        cat = repo.run("git", "cat-file", "-p", oid, cwd=top)
     if cat.returncode:
         return oid, None
     try:
