@@ -2,8 +2,145 @@
   "accounting_since": "2026-12-15T07:26:12.495405+00:00",
   "branch": "task/FORGE-SLACK-UX-1-SKILL",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "docs/slack-pilot.md",
+      "file": "docs/slack-pilot.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 81,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Fix the conflicting session registrations in the live host-wake check",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/run-reference.md",
+      "file": "src/forge/templates/run-reference.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 45,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve the receiving session in the Antigravity reply command",
+      "work": 1
+    },
+    {
+      "area": "test_3_all_hosts_round_trip_and_new_client_skill_delivery() in tests/test_slack_ux.py",
+      "file": "tests/test_slack_ux.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1093,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3. Coordinators in Antigravity and T3 Code connect, wake, and reply alongside Codex and Claude Code",
+      "work": 2
+    },
+    {
+      "area": "tests/test_slack_ux.py",
+      "file": "tests/test_slack_ux.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 961,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3. Updated Forge skills teach intent kinds and anti-loop rules for both new and upgraded repos",
+      "work": 2
+    },
+    {
+      "area": "docs/slack-pilot.md",
+      "file": "docs/slack-pilot.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 74,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2f4bbe5c6c649f6f59c4133399438beaa4229593b440ae541a8a80683a9281ec",
+    "changed": "f2e4414e8866d8d999a52c5955c5afdbee4418b0b4491badf3e70d7adfb9a798",
+    "commit": "84803f40e385c6c242cfb1c2fcaa43afd1af459c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a developer follows the two host checks consecutively on one machine.\nStep 1 explicitly re-arms `wait pilot`, then step 2 runs `bind pilot` against the same listener. The updated run reference at line 50 says conflicting registrations are refused by default. The Codex check therefore fails before testing wakeup. Use `bind pilot --replace` for the handoff and explicitly handle any existing Claude registration when starting the Antigravity check.",
+        "file": "docs/slack-pilot.md",
+        "gain": 4,
+        "harm": 3,
+        "line": 81,
+        "priority": "P1",
+        "title": "Fix the conflicting session registrations in the live host-wake check",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Antigravity receives a message addressed to the configured `ui` session.\nThe new reply recipe omits `--session <session>`. Line 56 states that sending defaults to the first configured session. Following the recipe therefore identifies `ui` as `main`, applies the wrong coordinator name and directs subsequent responses to the wrong session. Include the receiving session in the reply command and refresh both synced run references. The new round-trip test already passes this argument at tests/test_slack_ux.py:1043.",
+        "file": "src/forge/templates/run-reference.md",
+        "gain": 4,
+        "harm": 3,
+        "line": 45,
+        "priority": "P1",
+        "title": "Preserve the receiving session in the Antigravity reply command",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - T3 Code running Codex receives an addressed Slack message.\nThe fake Codex executable at lines 993\u2013997 records only the thread UUID and announces a successful resume unconditionally. The test then constructs the reply from the original event timestamps. It would pass if the queue command omitted `--resume` or supplied an unusable receipt pointer, leaving Codex unable to process the message. Have the fake validate the queue/resume request and consume the delivered receipt, then verify the reply against that receipt. This checks the CLI contract independently of the separately accepted live host pilot.",
+        "file": "tests/test_slack_ux.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 1093,
+        "priority": "P1",
+        "title": "Test: 3. Coordinators in Antigravity and T3 Code connect, wake, and reply alongside Codex and Claude Code",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a coordinator receives an informational update and must avoid replying.\nThe delivery assertions check `--kind` and `3 turns` but never check the no-reply rule for `fyi`, `claimed` and `shipped`, or the decision escalation. Removing the entire intent list and the first sentence of the anti-loop rule would leave the new and upgrade assertions green. Check these required instructions in the delivered guides, including the corresponding assertions in tests/test_guide_loads_by_topic.py and tests/test_upgrade_to_installed_release.py.",
+        "file": "tests/test_slack_ux.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 961,
+        "priority": "P1",
+        "title": "Test: 3. Updated Forge skills teach intent kinds and anti-loop rules for both new and upgraded repos",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a developer follows the new wake and reply instructions or encounters missing Slack configuration.\nThe recorded functional check exercises sync and manifest output but never exercises the covered wake, reply or handoff path described here. Its failure result is also a raw missing-file error with no instruction to create the Slack configuration or where to find setup guidance. Record an actual walkthrough of the documented CLI wake/reply flow and a likely failure that gives an actionable recovery step. Interactive idle-host verification can remain in the approved live pilot.",
+        "file": "docs/slack-pilot.md",
+        "gain": 4,
+        "harm": 3,
+        "line": 74,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 2
+      }
+    ],
+    "id": "6a62fcdd-ec93-47c3-83ba-0907146ce77f",
+    "last_finding_number": 5,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T12:24:02.469831+00:00",
@@ -37,6 +174,10 @@
       "at": "2026-12-15T07:38:36.435269+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T07:56:41.103208+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
