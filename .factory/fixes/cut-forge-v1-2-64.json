@@ -11,14 +11,14 @@
   "known": [],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6f551eaa860c9322a8e568910e6560f74e7918ecaec9769a7719555c923a2c41",
-    "changed": "f1fe5e35efeba42d13b9efdcb4a43f389573f504537d3874f59b03a90d943eea",
-    "commit": "e22ea7459ad1581877ba0220f73dbec13f146616",
+    "branch_diff": "3599c89c126ccbf71c7b6399f64829afbf0093e8126358e7fb75f1b5f30034b5",
+    "changed": "29f2efbd22eb21cc344026330ad968e334f31d1c0dbe59a5d8ff5afdf83dcf8f",
+    "commit": "b99779557752b9bce094b3c1b5b9d08bc87a4944",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {},
     "findings": [],
-    "id": "f8fb55e1-36c4-4646-af19-bd366f9d433b",
+    "id": "618191d1-33f7-40ba-8161-8bcde1826b21",
     "last_finding_number": 0,
     "status": "clean"
   },
@@ -34,6 +34,10 @@
     },
     {
       "at": "2026-12-15T01:31:53.580041+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T03:21:50.549521+00:00",
       "step": "review"
     }
   ],
