@@ -104,7 +104,7 @@ def test_1_broad_related_tests_wait_for_ci(env, tmp_path, monkeypatch,
     if ci_red:
         env.checks([run("tests", "failure"), run("forge-pr-check")])
         # The original PR passed CI. Only the newly published combined head fails.
-        env.gh.respond("api", "--paginate", "--jq", ".check_runs[]",
+        env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", "--include",
                        f"repos/{{owner}}/{{repo}}/commits/{original}/check-runs?per_page=100",
                        stdout="".join(json.dumps(check) + "\n" for check in
                                       [run("tests"), run("forge-pr-check")]))
@@ -127,8 +127,7 @@ def test_1_broad_related_tests_wait_for_ci(env, tmp_path, monkeypatch,
         assert published != original
         env.repo.git("merge-base", "--is-ancestor", advanced, published, cwd=remote)
         check_runs_path = f"repos/{{owner}}/{{repo}}/commits/{published}/check-runs?per_page=100"
-        assert ["api", "--paginate", "--jq", ".check_runs[]", check_runs_path
-                ] in env.gh_calls("api", path=check_runs_path)
+        assert env.gh_calls("api", "--paginate", "--jq", ".check_runs[]", path=check_runs_path)
         if ci_red:
             assert merged.returncode != 0
             assert "Checks failed on the pull request: tests." in merged.stderr

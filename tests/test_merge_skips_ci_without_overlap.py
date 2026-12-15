@@ -136,8 +136,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
             "          and checked == current and not (here / 'second-head-red').exists()):\n"
             "        response_file = here / 'gh-responses.json'\n"
             "        rules = json.loads(response_file.read_text('utf-8'))\n"
-            "        rules.append({'args': ['api', '--paginate', '--jq', '.check_runs[]',\n"
-            f"                       args[-1]], 'stdout': {json.dumps(red)},\n"
+            f"        rules.append({{'args': args, 'stdout': {json.dumps(red)},\n"
             "                      'stderr': '', 'exit': 0})\n"
             "        response_file.write_text(json.dumps(rules), encoding='utf-8')\n"
             "        (here / 'second-head-red').touch()\n"
@@ -165,7 +164,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     if reuse or case in blockers:
         # Only the old head is green. A fresh head has no test result yet.
         env.checks([run("forge-pr-check")])
-        env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", old_checks,
+        env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", "--include", old_checks,
                        stdout=_check_lines(GREEN))
 
     merged = env.repo.forge("merge", item)
@@ -209,7 +208,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
         assert env.gh_calls("api", path=first_checks)
         assert env.gh_calls("api", path=fresh_checks)
 
-        env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", fresh_checks,
+        env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", "--include", fresh_checks,
                        stdout=_check_lines(GREEN))
         merged = env.repo.forge("merge", item)
         assert merged.returncode == 0, merged.stdout + merged.stderr
