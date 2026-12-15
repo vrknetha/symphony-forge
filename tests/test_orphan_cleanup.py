@@ -31,11 +31,12 @@ def _corrupt_bundle_pack(bundle: Path) -> None:
 def _setup_dirty_advanced(repo, tmp_path: Path, branch: str = "fix/recover-me",
                           *, with_state: bool = True) -> tuple[Path, str, str]:
     _client(repo)
+    repo.write(".gitattributes", "*.txt text\n")
     repo.write(".gitignore", ".env\nreport.txt\nnode_modules/\n.pytest_cache/\n")
     repo.write("app.py", "print('v1')\n")
     repo.write("staged.txt", "before\n")
     repo.write("uv.lock", "version = 1\n")
-    repo.git("add", ".gitignore", "app.py", "staged.txt", "uv.lock")
+    repo.git("add", ".gitattributes", ".gitignore", "app.py", "staged.txt", "uv.lock")
     repo.git("commit", "--allow-empty", "-qm", "Track files and ignore caches")
     repo.git("push", "-q", "origin", "main")
 
@@ -161,8 +162,10 @@ def test_3_merged_cleanup_saves_verifies_and_retries(repo, gh, tmp_path, case):
     gh.respond("pr", "list", "--state", "merged", stdout=json.dumps([{"headRefName": "fix/recover-me"}]))
 
     if case == "restore_advanced_and_dirty":
-        # Enable autocrlf=true to verify documented restore preserves exact LF-only bytes.
+        # Enable repo-local autocrlf=true and core.eol=crlf with *.txt text in .gitattributes to
+        # verify both verification and documented restore preserve exact LF-only bytes.
         repo.git("config", "core.autocrlf", "true")
+        repo.git("config", "core.eol", "crlf")
         inspected = repo.forge("doctor")
         assert f"- 1 folders hold finished work: {folder}.\n  Fix: forge doctor --fix\n" in inspected.stdout
         assert _kept(repo, folder, "fix/recover-me")
@@ -186,14 +189,26 @@ def test_3_merged_cleanup_saves_verifies_and_retries(repo, gh, tmp_path, case):
             for private_file in (bundle, copies[0] / "manifest.json"):
                 assert stat.S_IMODE(private_file.stat().st_mode) & 0o077 == 0
 
-        # Run the exact documented 4-step restore commands into a new worktree after branch deletion.
+        # Run the exact documented isolated private restore commands after branch deletion.
         restored = tmp_path / "restored-checkout"
-        repo.git("fetch", str(bundle), "refs/recovery/head:refs/heads/restore/fix-recover-me")
-        repo.git("-c", "core.autocrlf=false", "worktree", "add", str(restored), "restore/fix-recover-me")
+        if os.name == "nt":
+            restored.mkdir()
+        else:
+            os.mkdir(restored, 0o700)
+        repo.git("clone", "-q", "--shared", "--no-checkout", ".", str(restored))
+        repo.git("fetch", str(bundle), "refs/recovery/head:refs/heads/restore/fix-recover-me", cwd=restored)
+        repo.git("-c", "core.autocrlf=false", "-c", "core.eol=lf", "checkout", "-q",
+                 "restore/fix-recover-me", cwd=restored)
         repo.git("fetch", str(bundle), "refs/recovery/worktree", cwd=restored)
-        repo.git("-c", "core.autocrlf=false", "read-tree", "--reset", "-u", "FETCH_HEAD", cwd=restored)
+        repo.git("-c", "core.autocrlf=false", "-c", "core.eol=lf", "read-tree", "--reset", "-u",
+                 "FETCH_HEAD", cwd=restored)
         repo.git("fetch", str(bundle), "refs/recovery/index", cwd=restored)
         repo.git("read-tree", "--reset", "FETCH_HEAD", cwd=restored)
+
+        # Restoring into the private isolated clone must still keep private blobs out of main's store.
+        assert subprocess.run(["git", "cat-file", "-e", secret_oid], cwd=repo.path).returncode != 0
+        if os.name != "nt":
+            assert stat.S_IMODE(restored.stat().st_mode) & 0o077 == 0
 
         assert repo.git("rev-parse", "HEAD", cwd=restored) == advanced_head
         assert repo.git("show", ":staged.txt", cwd=restored) == "staged edit"

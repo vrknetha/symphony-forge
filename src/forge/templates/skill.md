@@ -851,12 +851,15 @@ request, it writes a verified copy under `.git/forge/recovery/<item>/<saved-dir>
 exact generated hooks are discarded; all other files, executable bits, symlinks, staged index
 entries and commits stay in the bundle even after the local branch is deleted.
 
-To restore that checkout, its commits, staged index and working files:
+To restore that checkout, its commits, staged index and working files into a private
+isolated clone (run from the repo; on Windows use `mkdir <restore-dir>` instead of
+`mkdir -m 700 <restore-dir>`):
 
 ```sh
-git fetch <saved-dir>/snapshot.bundle refs/recovery/head:refs/heads/<restore-branch>
-git -c core.autocrlf=false worktree add <restore-dir> <restore-branch>
-git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/worktree && git -C <restore-dir> -c core.autocrlf=false read-tree --reset -u FETCH_HEAD
+mkdir -m 700 <restore-dir> && git clone -q --shared --no-checkout . <restore-dir>
+git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/head:refs/heads/<restore-branch>
+git -C <restore-dir> -c core.autocrlf=false -c core.eol=lf checkout -q <restore-branch>
+git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/worktree && git -C <restore-dir> -c core.autocrlf=false -c core.eol=lf read-tree --reset -u FETCH_HEAD
 git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/index && git -C <restore-dir> read-tree --reset FETCH_HEAD
 ```
 

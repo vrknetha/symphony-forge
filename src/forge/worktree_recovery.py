@@ -93,16 +93,22 @@ def _git_bytes(args: list[str], *, cwd: Path, data: bytes | None = None,
     )
 
 
+RESTORE_GIT_CFG = ("-c", "core.autocrlf=false", "-c", "core.eol=lf")
+
+
 def restore_commands(copy_dir: Path, branch: str, target_dir: str = "<restore-dir>") -> list[str]:
-    """Documented Git commands that restore commits, staged index and working files from a saved copy."""
+    """Documented Git commands that restore commits, staged index and working files into a private repo."""
     bundle = repo.quote(str(copy_dir / "snapshot.bundle"))
     restore_branch = f"restore/{branch.replace('/', '-')}"
     quoted_dir = target_dir if target_dir.startswith("<") else repo.quote(target_dir)
+    mkdir = f"mkdir {quoted_dir}" if os.name == "nt" else f"mkdir -m 700 {quoted_dir}"
+    cfg = " ".join(RESTORE_GIT_CFG)
     return [
-        f"git fetch {bundle} refs/recovery/head:refs/heads/{restore_branch}",
-        f"git -c core.autocrlf=false worktree add {quoted_dir} {restore_branch}",
+        f"{mkdir} && git clone -q --shared --no-checkout . {quoted_dir}",
+        f"git -C {quoted_dir} fetch {bundle} refs/recovery/head:refs/heads/{restore_branch}",
+        f"git -C {quoted_dir} {cfg} checkout -q {restore_branch}",
         f"git -C {quoted_dir} fetch {bundle} refs/recovery/worktree && "
-        f"git -C {quoted_dir} -c core.autocrlf=false read-tree --reset -u FETCH_HEAD",
+        f"git -C {quoted_dir} {cfg} read-tree --reset -u FETCH_HEAD",
         f"git -C {quoted_dir} fetch {bundle} refs/recovery/index && "
         f"git -C {quoted_dir} read-tree --reset FETCH_HEAD",
     ]
@@ -528,7 +534,7 @@ def _reconstruct_to(main: Path, copy_dir: Path, target: Path) -> tuple[dict[str,
     if not needed_oids <= pack_oids:
         return None
 
-    git_cfg = ["-c", "core.autocrlf=false"]
+    git_cfg = [*RESTORE_GIT_CFG]
     if os.name != "nt":
         git_cfg += ["-c", "core.symlinks=true"]
     steps = [
