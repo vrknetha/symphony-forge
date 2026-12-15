@@ -5,7 +5,7 @@
   "done_when": "Repair-review prompts pass only open blocking findings from the previous round as items to recheck (keeping settled and dismissed findings in settled context) and no longer ask reviewers to re-evaluate already-fixed or settled findings, while still catching P0 regressions and unmet mandatory or plan checks; new client repos get the updated prompt at setup and existing repos get it on upgrade.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -73,7 +73,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T04:36:49.034481+00:00",
@@ -92,12 +92,23 @@
       "at": "2026-12-15T06:26:59.266002+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T06:27:31.448006+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T06:26:59.266002+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_repair_review_focuses_on_open_blockers.py",
-    "wait_id": "7cf57c5f-bfe4-40c9-8196-27756e117a07"
+    "reason": "Continue with recommended: strengthen the two test assertions in test_repair_review_focuses_on_open_blockers.py.",
+    "wait_id": "7cf57c5f-bfe4-40c9-8196-27756e117a07",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -105,7 +116,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "3d479789c5d67dc022e5423b"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Focus repair reviews on open blocking findings instead of re-checking already-settled findings",
   "worker": "antigravity"
 }
