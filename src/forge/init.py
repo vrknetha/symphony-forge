@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import quote
 
-from forge import __version__, antigravity, githooks, owner_touches, repo, story, sync
+from forge import __version__, antigravity, githooks, owner_touches, pr_database, repo, story, sync
 
 COMMANDS = [{
     # False: init checks the pin itself, after adoption lists a forge.toml Forge didn't write.
@@ -455,7 +455,8 @@ def init(args: argparse.Namespace) -> None:
     cfg = repo.config(top)
     written = sync.write(top, cfg)
     # The one first commit holds the scaffold and the sync output. The git hooks go in after it.
-    repo.commit_state("Set up Forge", *dict.fromkeys([*scaffold, *sync.files(top, cfg), *written]), top=top)
+    extra = [pr_database.CONFIG_PATH] if (top / pr_database.CONFIG_PATH).is_file() else []
+    repo.commit_state("Set up Forge", *dict.fromkeys([*scaffold, *extra, *sync.files(top, cfg), *written]), top=top)
     repo.git("push", "-q", "-u", "origin", branch, cwd=top)
     repo.git("remote", "set-head", "origin", branch, cwd=top)
     sync.install_shims(top, cfg)
