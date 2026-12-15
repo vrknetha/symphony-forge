@@ -87,6 +87,17 @@
       "item": "FORGE-LANDOUTCOME-1/REPAIR",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/land_repair.py\tRestoring a missing Tasks row also removes unrelated committed plan edits",
+      "kind": "edge",
+      "path": "src/forge/land_repair.py",
+      "line": 336,
+      "text": "Restoring a missing Tasks row also removes unrelated committed plan edits",
+      "from": "review",
+      "item": "FORGE-LANDOUTCOME-1/REPAIR",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
