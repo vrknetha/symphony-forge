@@ -28,7 +28,7 @@ from typing import Any
 from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, review_retry, score, spotted
 from forge.review_history import (
     _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
-    _previous as _previous, _reworded_dismissal, _rulings as _rulings, _settled as _settled,
+    _open_blocking, _previous as _previous, _reworded_dismissal, _rulings as _rulings, _settled as _settled,
 )
 from forge.task import branch_item, sections
 
@@ -526,9 +526,10 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
         prompt += "\n\n" + blocks["always-block"].substitute(kinds=_bullets(settings["always_block"]))
     if previous.get("commit"):
         from forge import merge_review
-        mode = "conflict-review" if merge_review.base(top, item, state, base, previous) else "repair-review"
-        prompt += "\n\n" + blocks[mode].substitute(
-            reviewed=previous["commit"], findings=_previous(previous))
+        conflict = merge_review.base(top, item, state, base, previous)
+        prompt += "\n\n" + blocks["conflict-review" if conflict else "repair-review"].substitute(
+            reviewed=previous["commit"],
+            findings=_previous(previous) if conflict else _open_blocking(top, base, previous))
     return prompt
 
 
