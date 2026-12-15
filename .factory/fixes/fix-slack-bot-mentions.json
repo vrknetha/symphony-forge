@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-15T13:17:27.164526+00:00",
+  "base": "85d09571e756be55a117b7195cb5f8980fd9d16a",
+  "branch": "fix/fix-slack-bot-mentions",
+  "done_when": "In src/forge/slack_transport.py and src/forge/slack.py, forge-slack listen resolves its own bot user ID via auth.test at startup (or optional bot_user_id in slack.toml) and wakes the configured coordinator session when a human or listed Forge bot addresses either <@user_id> or <@bot_user_id> (with optional session: prefix), without triggering self-loops or changing team/bot allowlists. Update src/forge/templates/run-reference.md and synced host copies via forge sync. Proved by behavior tests in tests/test_slack_ux.py covering human-to-bot mention, bot-to-bot mention, session targeting on bot mention, multi-machine main=false guard, and unknown-bot/unlisted-human refusal; new and existing clients get this via the installed forge-slack command and forge sync on setup or upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T13:17:27.149932+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Allow humans and Forge bots in Slack project channels to wake a coordinator by tagging either the person or their Forge bot app"
+}
