@@ -289,7 +289,7 @@ def main(argv=None) -> int:
     )
     setup_parser.add_argument(
         "--tokens-stdin", action="store_true",
-        help="Read JSON {\"app_token\": ..., \"bot_token\": ...} from stdin",
+        help="Read JSON {\"app_token\": ..., \"bot_token\": ...} from piped stdin (requires --non-interactive)",
     )
     setup_parser.add_argument("--user-id", help="Your Slack user ID (U... or W...)")
     setup_parser.add_argument("--channel", help="Slack channel ID for this project (C... or G...)")

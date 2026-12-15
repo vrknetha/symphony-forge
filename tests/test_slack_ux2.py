@@ -37,6 +37,8 @@ class FakeSetupWebClient:
 
     def auth_test(self):
         self._log_call("auth_test")
+        if _os.environ.get("FORGE_TEST_AUTH_VALUE_ERROR"):
+            raise ValueError(f"Invalid header value b'Bearer {self.token}'")
         auth_map = _json.loads(_os.environ.get("FORGE_TEST_AUTH_MAP", "{}"))
         entry = auth_map.get(self.token)
         if not entry:
@@ -257,7 +259,50 @@ def test_1_guided_setup_and_people_name_addressing():
         assert pty_proc.returncode == 1
         assert "interactive terminal" in pty_proc.stderr
 
-        # 3. Missing required fields in --non-interactive refuse cleanly without hanging on stdin.
+        # 3. --tokens-stdin without --non-interactive refuses cleanly before reading stdin.
+        stdin_without_flag = run_slack(
+            "setup", "--tokens-stdin", "--user-id", "U1", "--channel", "C1",
+            stdin_text=json.dumps({"app_token": app_1, "bot_token": bot_1}),
+        )
+        assert stdin_without_flag.returncode == 1
+        assert "--non-interactive" in stdin_without_flag.stderr
+        assert app_1 not in stdin_without_flag.stdout + stdin_without_flag.stderr
+        assert bot_1 not in stdin_without_flag.stdout + stdin_without_flag.stderr
+
+        # 3b. Embedded whitespace/control chars in tokens refuse BEFORE calling WebClient,
+        #     and unexpected ValueError from Slack SDK / http.client is sanitized without leaking tokens.
+        calls_log.unlink(missing_ok=True)
+        multiline_bot = "xoxb-secret-line1\nX-Injected: secret-line2"
+        tab_app = "xapp-secret\twith-tab"
+        for bad_app, bad_bot, secrets in (
+            (app_1, multiline_bot, ("xoxb-secret-line1", "secret-line2")),
+            (tab_app, bot_1, ("xapp-secret", "with-tab")),
+        ):
+            bad_chars = run_slack(
+                "setup", "--non-interactive", "--tokens-stdin",
+                "--user-id", "U1", "--channel", "C1",
+                stdin_text=json.dumps({"app_token": bad_app, "bot_token": bad_bot}),
+            )
+            assert bad_chars.returncode == 1
+            assert "whitespace or control characters" in bad_chars.stderr
+            combined = bad_chars.stdout + bad_chars.stderr
+            for secret in secrets:
+                assert secret not in combined
+        assert read_api_calls() == []
+
+        sdk_val_err = run_slack(
+            "setup", "--non-interactive", "--user-id", "U1", "--channel", "C1",
+            extra_env={
+                "FORGE_SLACK_APP_TOKEN": app_1,
+                "FORGE_SLACK_BOT_TOKEN": bot_1,
+                "FORGE_TEST_AUTH_VALUE_ERROR": "1",
+            },
+        )
+        assert sdk_val_err.returncode == 1
+        assert "Could not verify bot_token with Slack" in sdk_val_err.stderr
+        assert bot_1 not in sdk_val_err.stdout + sdk_val_err.stderr
+
+        # 3c. Missing required fields in --non-interactive refuse cleanly without hanging on stdin.
         missing_tokens = run_slack("setup", "--non-interactive", "--user-id", "U1", "--channel", "C1")
         assert missing_tokens.returncode == 1
         assert "FORGE_SLACK_APP_TOKEN" in missing_tokens.stderr
@@ -483,7 +528,22 @@ def test_1_guided_setup_and_people_name_addressing():
         }
 
         # 13. Repeating setup on existing secondary checkout repo_b without --session or --secondary
-        #     preserves configured sessions, alias, and main = false.
+        #     preserves configured sessions, alias, main = false, AND any unknown TOML tables/sub-tables.
+        extra_toml = (
+            config_path.read_text(encoding="utf-8")
+            + f"\n[projects.{json.dumps(str(repo_b))}.meta]\n"
+            + 'owner_team = "platform"\n'
+            + "priority = 2\n\n"
+            + "[custom]\n"
+            + 'note = "keep-me"\n'
+            + "enabled = true\n\n"
+            + "[custom.nested]\n"
+            + "retries = 3\n\n"
+            + "[[extra_hooks]]\n"
+            + 'name = "audit"\n'
+        )
+        config_path.write_text(extra_toml, encoding="utf-8")
+        config_path.chmod(0o600)
         refresh_ok = run_slack(
             "setup", "--non-interactive", "--tokens-stdin",
             "--user-id", "U1", "--channel", "C2",
@@ -497,7 +557,10 @@ def test_1_guided_setup_and_people_name_addressing():
             "sessions": ["vm-main", "vm-ui"],
             "alias": "mainline",
             "main": False,
+            "meta": {"owner_team": "platform", "priority": 2},
         }
+        assert refreshed["custom"] == {"note": "keep-me", "enabled": True, "nested": {"retries": 3}}
+        assert refreshed["extra_hooks"] == [{"name": "audit"}]
 
         # 14. [people] validation refuses invalid keys/values in slack.toml.
         good_text = config_path.read_text(encoding="utf-8")

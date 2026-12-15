@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import copy
+import datetime
 import getpass
+import http.client
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -17,6 +20,15 @@ import warnings
 from forge import slack, slack_inbox, slack_post
 
 _CHANNEL_ID = re.compile(r"^[CG][A-Za-z0-9]+$")
+_TOKEN_SAFE = re.compile(r"^[\x21-\x7e]+$")
+
+
+def _validate_token(value: str, *, prefix: str, name: str) -> None:
+    if not value.startswith(prefix) or not _TOKEN_SAFE.fullmatch(value):
+        raise ValueError(
+            f"Provide a valid Slack {name} starting with {prefix} "
+            "with no whitespace or control characters."
+        )
 
 
 def _read_tokens_from_stdin() -> tuple[str, str]:
@@ -44,6 +56,11 @@ def _read_tokens_from_stdin() -> tuple[str, str]:
 
 def _collect_tokens(*, non_interactive: bool, tokens_stdin: bool) -> tuple[str, str]:
     if tokens_stdin:
+        if not non_interactive:
+            raise ValueError(
+                "Pass --non-interactive together with --tokens-stdin "
+                "(stdin cannot supply both token JSON and interactive prompts)."
+            )
         return _read_tokens_from_stdin()
     if non_interactive:
         app_token = (os.environ.get("FORGE_SLACK_APP_TOKEN") or "").strip()
@@ -108,9 +125,9 @@ def _auth_test(client: Any) -> tuple[str, str, str | None, str]:
         raise ValueError(
             f"Slack auth.test failed{detail}. Check bot_token and reinstall the app if needed."
         ) from None
-    except (SlackClientError, OSError):
+    except (SlackClientError, OSError, http.client.HTTPException, ValueError):
         raise ValueError(
-            "Could not reach Slack to verify bot_token. Check your network connection and retry."
+            "Could not verify bot_token with Slack. Check bot_token and your network connection, then retry."
         ) from None
     if not _response_field(response, "ok"):
         code = _response_field(response, "error")
@@ -160,7 +177,7 @@ def _verify_channel(client: Any, channel: str, bot_name: str) -> None:
         raise _channel_error(
             channel, bot_name, _response_field(resp, "error"), _response_field(resp, "needed"),
         ) from None
-    except (SlackClientError, OSError):
+    except (SlackClientError, OSError, http.client.HTTPException, ValueError):
         raise ValueError(
             "Could not reach Slack to verify channel access. Check your network connection and retry."
         ) from None
@@ -180,23 +197,83 @@ def _toml_key(key: str) -> str:
 def _toml_value(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        if math.isnan(value):
+            return "nan"
+        if math.isinf(value):
+            return "inf" if value > 0 else "-inf"
+        return repr(value)
     if isinstance(value, str):
         return json.dumps(value)
+    if isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        pairs = ", ".join(f"{_toml_key(str(k))} = {_toml_value(v)}" for k, v in value.items())
+        return "{" + pairs + "}"
     if isinstance(value, list):
         return "[" + ", ".join(_toml_value(item) for item in value) + "]"
     raise ValueError(f"Unsupported value type in slack.toml: {type(value).__name__}")
 
 
+def _is_array_of_tables(value: Any) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(item, dict) for item in value)
+
+
+def _render_table_entries(
+    prefix: list[str],
+    table: dict[str, Any],
+    lines: list[str],
+    *,
+    preferred_order: tuple[str, ...] = (),
+    skip_keys: frozenset[str] = frozenset(),
+) -> None:
+    subtables: list[tuple[str, dict[str, Any]]] = []
+    arrays: list[tuple[str, list[dict[str, Any]]]] = []
+    ordered_keys = [key for key in preferred_order if key in table and key not in skip_keys]
+    ordered_keys.extend(key for key in table if key not in preferred_order and key not in skip_keys)
+    for key in ordered_keys:
+        value = table[key]
+        if isinstance(value, dict):
+            subtables.append((key, value))
+        elif _is_array_of_tables(value):
+            arrays.append((key, value))
+        else:
+            lines.append(f"{_toml_key(key)} = {_toml_value(value)}")
+    for key, subtable in subtables:
+        sub_prefix = [*prefix, _toml_key(key)]
+        lines.append("")
+        lines.append(f"[{'.'.join(sub_prefix)}]")
+        _render_table_entries(sub_prefix, subtable, lines)
+    for key, items in arrays:
+        arr_prefix = [*prefix, _toml_key(key)]
+        for item in items:
+            lines.append("")
+            lines.append(f"[[{'.'.join(arr_prefix)}]]")
+            _render_table_entries(arr_prefix, item, lines)
+
+
 def _render_toml(data: dict[str, Any]) -> str:
     lines: list[str] = []
-    top_order = ("app_token", "bot_token", "team_id", "user_id", "machine", "coordinator_name")
+    top_order = (
+        "app_token", "bot_token", "team_id", "user_id",
+        "bot_user_id", "machine", "coordinator_name",
+    )
+    reserved_tables = frozenset({"bots", "people", "projects"})
+    extra_tables: list[tuple[str, dict[str, Any]]] = []
+    extra_arrays: list[tuple[str, list[dict[str, Any]]]] = []
     for key in top_order:
         if key in data:
             lines.append(f"{key} = {_toml_value(data[key])}")
     for key, value in data.items():
-        if key in top_order or key in ("bots", "people", "projects"):
+        if key in top_order or key in reserved_tables:
             continue
-        if not isinstance(value, dict):
+        if isinstance(value, dict):
+            extra_tables.append((key, value))
+        elif _is_array_of_tables(value):
+            extra_arrays.append((key, value))
+        else:
             lines.append(f"{_toml_key(key)} = {_toml_value(value)}")
     lines.append("")
     lines.append("[bots]")
@@ -209,22 +286,33 @@ def _render_toml(data: dict[str, Any]) -> str:
         for person_name, uid in people.items():
             lines.append(f"{_toml_key(person_name)} = {_toml_value(uid)}")
     for project_path, project in data.get("projects", {}).items():
+        proj_prefix = ["projects", json.dumps(project_path)]
         lines.append("")
-        lines.append(f"[projects.{json.dumps(project_path)}]")
-        for key in ("channel", "sessions", "alias", "main"):
-            if key in project:
-                lines.append(f"{key} = {_toml_value(project[key])}")
-        for key, value in project.items():
-            if key in ("channel", "sessions", "alias", "main", "names"):
-                continue
-            if not isinstance(value, dict):
-                lines.append(f"{_toml_key(key)} = {_toml_value(value)}")
+        lines.append(f"[{'.'.join(proj_prefix)}]")
+        _render_table_entries(
+            proj_prefix,
+            project,
+            lines,
+            preferred_order=("channel", "sessions", "alias", "main"),
+            skip_keys=frozenset({"names"}) if isinstance(project.get("names"), dict) else frozenset(),
+        )
         names = project.get("names")
         if isinstance(names, dict) and names:
             lines.append("")
-            lines.append(f"[projects.{json.dumps(project_path)}.names]")
+            lines.append(f"[{'.'.join([*proj_prefix, 'names'])}]")
             for sess, label in names.items():
                 lines.append(f"{_toml_key(sess)} = {_toml_value(label)}")
+    for key, table in extra_tables:
+        table_prefix = [_toml_key(key)]
+        lines.append("")
+        lines.append(f"[{'.'.join(table_prefix)}]")
+        _render_table_entries(table_prefix, table, lines)
+    for key, items in extra_arrays:
+        arr_prefix = [_toml_key(key)]
+        for item in items:
+            lines.append("")
+            lines.append(f"[[{'.'.join(arr_prefix)}]]")
+            _render_table_entries(arr_prefix, item, lines)
     return "\n".join(lines) + "\n"
 
 
@@ -267,10 +355,8 @@ def run_setup(
     app_token, bot_token = _collect_tokens(
         non_interactive=non_interactive, tokens_stdin=tokens_stdin,
     )
-    if not app_token.startswith("xapp-"):
-        raise ValueError("Provide a valid Slack app_token starting with xapp-.")
-    if not bot_token.startswith("xoxb-"):
-        raise ValueError("Provide a valid Slack bot_token starting with xoxb-.")
+    _validate_token(app_token, prefix="xapp-", name="app_token")
+    _validate_token(bot_token, prefix="xoxb-", name="bot_token")
 
     checkout_key = str(checkout)
     existing_projects = existing.get("projects") if isinstance(existing, dict) else None
