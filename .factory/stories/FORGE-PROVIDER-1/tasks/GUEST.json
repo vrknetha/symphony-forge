@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-14T22:27:16.378429+00:00",
   "branch": "task/FORGE-PROVIDER-1-GUEST",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "src/forge/templates/aws/guest.sh",
@@ -146,7 +146,7 @@
     "status": "blocked"
   },
   "round": 3,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-01T12:24:56.949330+00:00",
@@ -199,12 +199,23 @@
       "at": "2026-12-14T23:37:37.892251+00:00",
       "round": 3,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T00:28:44.460025+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-14T23:37:37.892251+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_aws_lifetime.py",
-    "wait_id": "5a305c35-59ca-46e0-bfc2-be41c78d9d85"
+    "reason": "Owner chose recommended: one more round to strengthen heartbeat and hard-cap tests",
+    "wait_id": "5a305c35-59ca-46e0-bfc2-be41c78d9d85",
+    "worker_round": 3
   },
   "stuck": {
     "close": "d8d5d7eb-59eb-45ec-947f-18d52f00ace4",
@@ -212,6 +223,10 @@
     "keys": {},
     "round": 2
   },
+  "touch_ids": [
+    "73d0a2a6b27fa7a6515d451f"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
