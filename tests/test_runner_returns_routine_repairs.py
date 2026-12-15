@@ -112,6 +112,8 @@ def _start_task(land, tmp_path: Path, key: str = "SHOP", part: str = "T1",
     "uncommitted_out_of_scope_only",
     "tests_cell_edit_not_approved",
     "unscoped_fix_scratch_only",
+    "unscoped_fix_mentioned_env_not_approved",
+    "unscoped_fix_committed_edit_preserves_env",
     "missing_row_repaired",
     "missing_row_removed",
     "missing_row_scope_changed",
@@ -125,6 +127,7 @@ def test_2_runner_land_child_routes_routine_stops_to_builder(case, land, tmp_pat
         "uncommitted_out_of_scope_only",
         "tests_cell_edit_not_approved",
         "unscoped_fix_scratch_only",
+        "unscoped_fix_mentioned_env_not_approved",
     }
     settings = ('merge = "agent"\ntest_place = "local"\ntest = "true"\nfast_test = "true"\n'
                 if local_mode else
@@ -208,6 +211,15 @@ def test_2_runner_land_child_routes_routine_stops_to_builder(case, land, tmp_pat
         preserved.parent.mkdir(parents=True, exist_ok=True)
         preserved.write_text(expected_preserved, encoding="utf-8")
         _queue(land, RUNS, *_runs(GREEN))
+    elif case in {"unscoped_fix_mentioned_env_not_approved", "unscoped_fix_committed_edit_preserves_env"}:
+        tree = _fix(land, "working", worked=True, changes={"app.py": "value = 1\n"},
+                    done_when="Keep .env untracked")
+        preserved = tree / ".env"
+        expected_preserved = "SECRET=keep-me\n"
+        preserved.write_text(expected_preserved, encoding="utf-8")
+        if case == "unscoped_fix_committed_edit_preserves_env":
+            (tree / "app.py").write_text("value = 2\n", encoding="utf-8")
+        _queue(land, RUNS, *_runs(GREEN))
     elif case in {
         "missing_row_repaired", "missing_row_removed", "missing_row_scope_changed",
         "missing_row_unrelated_plan_edit", "missing_row_symlink",
@@ -259,7 +271,8 @@ def test_2_runner_land_child_routes_routine_stops_to_builder(case, land, tmp_pat
     done, outcome = _runner_land(land, item, tmp_path, monkeypatch)
     output = done.stdout + done.stderr
 
-    if case in {"failing_check", "replay_conflict", "empty_branch", "uncommitted_edits", "missing_row_repaired"}:
+    if case in {"failing_check", "replay_conflict", "empty_branch", "uncommitted_edits",
+                "unscoped_fix_committed_edit_preserves_env", "missing_row_repaired"}:
         assert done.returncode == 0, output
         assert outcome is not None and outcome[2:4] == ["merged", "verified"], (outcome, output)
         workers = _workers(land)
@@ -284,6 +297,13 @@ def test_2_runner_land_child_routes_routine_stops_to_builder(case, land, tmp_pat
             assert "src/app.py" in brief and "notes/scratch.txt" in brief, brief
             merged_src = land.repo.git("show", "origin/main:src/app.py")
             assert merged_src.splitlines() == ["base = 2", "repaired = True"], merged_src
+        elif case == "unscoped_fix_committed_edit_preserves_env":
+            approved_block, _, unrelated_block = brief.partition("Out-of-scope or unrelated uncommitted files")
+            assert "- `app.py`" in approved_block and ".env" not in approved_block, brief
+            assert "- `.env`" in unrelated_block, brief
+            merged_app = land.repo.git("show", "origin/main:app.py")
+            assert merged_app.splitlines() == ["value = 2", "repaired = True"], merged_app
+            assert ".env" not in land.repo.git("ls-tree", "-r", "--name-only", "origin/main").splitlines()
         elif case == "missing_row_repaired":
             assert "plans/SHOP.md" in brief and "src/app.py" in brief, brief
             assert "| T1 |" in land.repo.git("show", "origin/main:plans/SHOP.md")

@@ -158,11 +158,6 @@ def _matches_scope(path: str, scope: list[str]) -> bool:
     return False
 
 
-def _path_mentioned(path: str, text: str) -> bool:
-    normalized = path.replace("\\", "/")
-    return bool(re.search(rf"(?<![\w./-]){re.escape(normalized)}(?![\w/-]|\.\w)", text))
-
-
 def _plan_settings_allowed(parsed: dict[str, Any], spec: dict[str, Any]) -> bool:
     covers = set(spec.get("covers") or ())
     done = "\n".join(story.item(parsed, n, True) for n in parsed["done"] if n in covers)
@@ -289,7 +284,6 @@ def classify_uncommitted(top: Path, item: str, state: dict[str, Any], *,
         return [], visible
     other_scopes = [owned for other, scopes in started.items() if other != item for owned in scopes]
     fix_committed = _fix_committed_paths(top) if "/" not in item and not state.get("scope") else set()
-    fix_text = f"{state.get('why', '')}\n{state.get('done_when', '')}" if "/" not in item else ""
     approved, unrelated = [], []
     for path in visible:
         if path == "forge.toml" and not settings_ok:
@@ -308,7 +302,7 @@ def classify_uncommitted(top: Path, item: str, state: dict[str, Any], *,
                 approved.append(path)
             else:
                 unrelated.append(path)
-        elif path in fix_committed or _path_mentioned(path, fix_text) or path in owner_recs:
+        elif path in fix_committed or path in owner_recs:
             approved.append(path)
         else:
             unrelated.append(path)
