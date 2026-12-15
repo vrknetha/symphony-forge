@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-15T04:48:36.633558+00:00",
+  "branch": "task/FORGE-SLACK-UX-1-FORMAT",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T12:24:02.469831+00:00",
+      "dependency": "FORGE-SLACK-1/SEND-CLAIM",
+      "ended_at": "2026-12-15T04:48:04Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5d81cc04-f4da-4d5f-bf32-02c9a686aec7"
+    },
+    {
+      "at": "2026-12-15T04:48:36.620355+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
