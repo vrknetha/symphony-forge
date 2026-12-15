@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T18:46:55.574658+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T18:47:30.708792+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "4d3351d32974aef12642ae94b978c1d5ff9d7653",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Fix main-branch regressions from CHECKS and SLOTS: lazy watchdog import and check-wait compatibility"
+  "why": "Fix main-branch regressions from CHECKS and SLOTS: lazy watchdog import and check-wait compatibility",
+  "worker": "antigravity"
 }
