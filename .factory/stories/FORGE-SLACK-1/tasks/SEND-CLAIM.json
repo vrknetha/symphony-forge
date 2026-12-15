@@ -1,0 +1,53 @@
+{
+  "accounting_since": "2026-12-15T01:11:21.742812+00:00",
+  "branch": "task/FORGE-SLACK-1-SEND-CLAIM",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-09T13:48:28.110460+00:00",
+      "dependency": "FORGE-SLACK-1/WAKE",
+      "ended_at": "2026-12-14T05:42:12Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "dfd665d5-291b-4166-8690-79a739a9717c"
+    },
+    {
+      "at": "2026-12-14T03:25:08.353080+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T12:53:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "65eb8899-133b-47f8-a6ce-3f824c83dac3"
+    },
+    {
+      "at": "2026-12-14T05:52:11.440620+00:00",
+      "dependency": "FORGE-ITEMTIME-1/RANGE-UI",
+      "ended_at": "2026-12-14T13:32:59Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "587a07d8-5cb7-4c1f-85bd-8cb83b0b2f56"
+    },
+    {
+      "at": "2026-12-14T11:05:54.138562+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d04fded5-1b4a-4262-bf16-a168d84954a5"
+    },
+    {
+      "at": "2026-12-14T16:48:05.400397+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7e258c14-b5db-477c-9633-27359da3f69f"
+    },
+    {
+      "at": "2026-12-15T01:11:21.727641+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
