@@ -11,7 +11,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import repo, slack_post
 from forge.git.item_records import branch_item as branch_item, merged as _merged, show as show
 from forge.repo import git, refuse, run
 from forge.state.item_records import rows as rows, sections as sections
@@ -359,12 +359,14 @@ def publish_start(top: Path, branch: str) -> None:
     # Keep the original commit reachable after squash merges and branch cleanup.
     tag = f"refs/tags/forge-start/{branch}"
     git("update-ref", tag, "HEAD", "", cwd=top)
-    pushed = run("git", "push", "-q", "--atomic", "--set-upstream",
+    pushed = run("git", "push", "--no-progress", "--porcelain", "--atomic", "--set-upstream",
                  f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
                  "origin", branch, tag, cwd=top)
     if pushed.returncode:
-        print(f"Could not push {branch} to GitHub; the work stays local.\n{pushed.stderr.strip()}",
-              file=sys.stderr)
+        detail = "\n".join(part for part in (pushed.stdout.strip(), pushed.stderr.strip()) if part)
+        print(f"Could not push {branch} to GitHub; the work stays local.\n{detail}", file=sys.stderr)
+    else:
+        slack_post.announce_if_created(top, branch, pushed.stdout)
 
 
 def starters(top: Path, ref: str = "--all") -> dict[str, str]:
@@ -575,8 +577,11 @@ def start(args: argparse.Namespace) -> None:
     source = story.plan_ref(top, key)
 
     assigned = developer(spec) or owner(text)
-    if assigned and (login := github_login(top)) and assigned.casefold() != login.casefold():
-        print(f"This part was assigned to {assigned}; starting it anyway.", file=sys.stderr)
+    if assigned and not (login := github_login(top, warn=False)):
+        raise repo.Refused(f"{item} is assigned to {assigned}, and Forge could not read your GitHub login.",
+                           f"gh auth login, then forge task start {item}")
+    if assigned and assigned.casefold() != login.casefold():
+        raise repo.Refused(f"{item} is assigned to {assigned}, not {login}.", f"forge assign {item} {login}")
     base = stacked or start_base(main, key, spec)
     carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
              ) if source != base else None
