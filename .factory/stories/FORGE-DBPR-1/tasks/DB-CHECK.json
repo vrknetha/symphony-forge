@@ -61,7 +61,7 @@
       "gain": 4,
       "harm": 3,
       "line": 208,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -97,32 +97,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6f925b338fb35e8ba7944f56701e7ce3dc9c668af9655a014cf024151253f2d2",
-    "changed": "b8f8b25e9afa0e370088c9b86f38a9ec7824ae2513a68896baf9b354951dd1b1",
-    "commit": "76aea4d2511e85112871525b50453b5f9c0b4938",
+    "branch_diff": "14368c119b4d0ca0cd98d26f8c373eca535ffcd02a90f3eeada9cd15165f6cf0",
+    "changed": "8d9e4ce36b73a56091897cd939a4ea493902d2254db1f3f0844e53bf33ea68c4",
+    "commit": "c8e8afd697c5dba82809fa4fb5465070346b9ee7",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 5
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a merge queue candidate selects a database group and that group passes.\nThe successful selected runs at lines 248 and 259 exercise only pull_request. The merge_group case at line 271 exercises a failing group, and its successful aggregate case selects no groups. The test would still pass if the generated aggregate treated every merge_group database result as skipped, blocking all queue candidates with related database changes. Complete the previous finding's requested coverage by running a passing selected group through the generated merge_group expressions and asserting that the aggregate succeeds.",
-        "file": "tests/test_pr_database_tests.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 271,
-        "priority": "P1",
-        "title": "Test: 1. A failing related database test blocks the required pull request check",
-        "work": 2
-      }
-    ],
-    "id": "b1edb344-0ec2-4d1d-ae2a-6c0236d18232",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "11d2b50d-67a3-459f-bfb5-6b930cadbbe2",
     "last_finding_number": 7,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:52:07.871658+00:00",
@@ -202,6 +189,10 @@
       "at": "2026-12-15T01:42:24.216004+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T01:50:57.075207+00:00",
+      "step": "review"
     }
   ],
   "stop": {
