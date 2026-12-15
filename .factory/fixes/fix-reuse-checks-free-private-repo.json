@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T10:31:40.324572+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T10:37:44.957026+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "4b4014f193480f762d63dec8502950afbdfd20e4",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Allow disjoint check reuse on private GitHub Free repos where branch rules API returns 403"
+  "why": "Allow disjoint check reuse on private GitHub Free repos where branch rules API returns 403",
+  "worker": "antigravity"
 }
