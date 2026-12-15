@@ -24,6 +24,19 @@ from test_runner_stops_one_item_and_tells_the_owner import _install_notifier
 from test_story import approved_constitution
 
 
+def assert_unfinished_work_guide(guide: str) -> None:
+    """Assert the coordinator guide explains stops, questions, teammate recovery, and merge policy."""
+    normalized = " ".join(guide.split())
+    assert "Stops save locally (original checkout before a pull request) and share on open pull requests" in normalized
+    assert "`forge next`, offline `forge next --wait`, and `forge board`" in normalized
+    assert "reclassifies parked work on upgrade, recovers routine stops" in normalized
+    assert "lets teammates claim a routine stop on an open pull request's exact tip while offline" in normalized
+    assert "Owner questions stay with the assignee or starter" in normalized
+    assert "retry failed notices without `--wait` (1-30m for 24h, then on wake)" in normalized
+    assert "remind daily until answered" in normalized
+    assert '`merge = "human"` still needs a person and polls past 24h' in normalized
+
+
 STORY = "FORGE-RUNNER-2"
 
 
@@ -176,6 +189,7 @@ def test_6_wait_keeps_saved_stops_on_a_new_repo(repo, gh, tmp_path, monkeypatch)
         assert "respecting explicit holds and drops" in guide
         assert "how long pending work has been idle" in guide
         assert "recorded activity in the last seven days" not in guide
+        assert_unfinished_work_guide(guide)
     repo.write("docs/decisions/0001-client-signoff.md", "---\nstatus: accepted\n---\n")
     repo.git("add", "docs/decisions/0001-client-signoff.md")
     approved_constitution(repo)
