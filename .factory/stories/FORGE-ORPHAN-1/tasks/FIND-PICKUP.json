@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-15T08:55:22.604055+00:00",
   "branch": "task/FORGE-ORPHAN-1-FIND-PICKUP",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T11:05:13.960697+00:00",
@@ -55,7 +56,19 @@
     {
       "at": "2026-12-15T08:55:22.586009+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T08:56:19.079351+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5ada16a1c24ff417becf0f7d1cb6de9c8eb7fac1",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
