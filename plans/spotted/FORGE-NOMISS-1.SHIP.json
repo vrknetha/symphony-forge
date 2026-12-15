@@ -32,6 +32,17 @@
       "item": "FORGE-NOMISS-1/SHIP",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tNot done: The coordinator guide explains how stops, questions, and teammate recovery work.",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 156,
+      "text": "Not done: The coordinator guide explains how stops, questions, and teammate recovery work.",
+      "from": "review",
+      "item": "FORGE-NOMISS-1/SHIP",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
