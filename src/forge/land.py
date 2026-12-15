@@ -22,7 +22,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 
 from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
-from forge import land_outcome, mainred, round_notes
+from forge import land_outcome, land_repair, mainred, round_notes
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -364,12 +364,36 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
         while True:
             repo.resume_pin(top, pin, rounds)
             step.land_rounds = rounds
+            if report and not merged and rounds < 1:
+                current_state = repo.read_state(item, top) or state
+                if (not land_repair.check_missing_row(top, item, current_state)
+                        and (uncommitted := land_repair.check_uncommitted(top, item, current_state))):
+                    rounds += 1
+                    step.land_rounds = rounds
+                    step.repair_note = uncommitted.brief
+                    if _handed_out(step, top, f"Fix round {rounds} of 1: the worker fixes {uncommitted.what}."):
+                        return land_outcome.publish(item, "wait", "progress")
+                    step.repair_note = ""
+                    continue
             say(f"Closing {item}.")
             try:
                 close.close(step)
+            except subprocess.CalledProcessError as error:
+                if (report and rounds < 1 and error.cmd == ["git", "merge"]
+                        and land_repair.BLOCKED_MERGE in (error.stderr or "")
+                        and (repair := land_repair.check_uncommitted(
+                            top, item, repo.read_state(item, top) or state, blocked_merge=True))):
+                    rounds += 1
+                    step.land_rounds = rounds
+                    step.repair_note = repair.brief
+                    if _handed_out(step, top, f"Fix round {rounds} of 1: the worker fixes {repair.what}."):
+                        return land_outcome.publish(item, "wait", "progress")
+                    step.repair_note = ""
+                    continue
+                raise
             except repo.Refused as error:
-                if error.entry is close.REFUSALS["conflict"]:
-                    if _repair_conflict(step, top, error):
+                if error.entry is close.REFUSALS["conflict"] or (report and error.entry is close.REFUSALS["replay_conflict"]):
+                    if _repair_conflict(step, top, error, allow_replay=report):
                         return land_outcome.publish(item, "wait", "progress")
                     continue
                 if error.entry is checks.REFUSALS["conflict"] and not conflict_retry:
@@ -396,7 +420,12 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                         if mainred.hold(top, item, failing):
                             repair = (repo.read_state(item, top) or {}).get(mainred.FIELD, "")
                             return land_outcome.publish(item, "wait", "repair", repair)
-                what = ("the review's serious findings" if error.entry is close.REFUSALS["blocked"]
+                repair = (land_repair.from_refusal(top, item, repo.read_state(item, top) or state,
+                                                   error, failing=failing) if report else None)
+                if report and error.entry is close.REFUSALS["tests_failed"] and repair is None and land_repair.proof.uncommitted(top):
+                    raise
+                what = (repair.what if repair
+                        else "the review's serious findings" if error.entry is close.REFUSALS["blocked"]
                         else "the failing tests" if error.entry is close.REFUSALS["tests_failed"]
                         # In a queue run, close's own check gate decides (a skipped required check
                         # fails there too); one change's fix rounds still use the worker's reading.
@@ -411,12 +440,16 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     rounds += 1  # this stop says why itself, so no stop line
                     say(f"Stopped after one fix round: {item} still has {what}.")
                     raise
+                if repair and repair.kind == "missing_row":
+                    land_repair.apply_plan_repair(top, item, repair)
                 rounds += 1
                 announcement = ("The owner's policy permits this repair round." if policy else
                                 f"Fix round {rounds} of 1: the worker fixes {what}.")
                 step.land_rounds = rounds
+                step.repair_note = repair.brief if repair else ""
                 if _handed_out(step, top, announcement):
                     return land_outcome.publish(item, "wait", "progress")
+                step.repair_note = ""
                 continue
             stacked_on = (repo.read_state(item, top) or {}).get("stacked_on")
             if stacked_on and not task._merged(
@@ -452,13 +485,39 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             except runner_batch.Changed:
                 return land_outcome.publish(item, "wait", "progress", "batch")
             except repo.Refused as error:
-                if error.entry is close.REFUSALS["conflict"]:
-                    if _repair_conflict(step, top, error):
+                if error.entry is close.REFUSALS["conflict"] or (report and error.entry is close.REFUSALS["replay_conflict"]):
+                    if _repair_conflict(step, top, error, allow_replay=report):
                         return land_outcome.publish(item, "wait", "progress")
                     continue
-                if error.entry is not checks.REFUSALS["conflict"] or conflict_retry:
-                    raise
-                conflict_retry = True
+                if error.entry is checks.REFUSALS["conflict"] and not conflict_retry:
+                    conflict_retry = True
+                    continue
+                if report:
+                    failing = []
+                    if error.entry is checks.REFUSALS["red"]:
+                        with checks.phase(top, item, "check_recovery"):
+                            failing = worker._failing(branch)
+                            if _rerun(top, item, branch):
+                                continue
+                            if mainred.hold(top, item, failing):
+                                held = (repo.read_state(item, top) or {}).get(mainred.FIELD, "")
+                                return land_outcome.publish(item, "wait", "repair", held)
+                    if repair := land_repair.from_refusal(top, item, repo.read_state(item, top) or state,
+                                                          error, failing=failing):
+                        if rounds >= 1:
+                            rounds += 1
+                            say(f"Stopped after one fix round: {item} still has {repair.what}.")
+                            raise
+                        if repair.kind == "missing_row":
+                            land_repair.apply_plan_repair(top, item, repair)
+                        rounds += 1
+                        step.land_rounds = rounds
+                        step.repair_note = repair.brief
+                        if _handed_out(step, top, f"Fix round {rounds} of 1: the worker fixes {repair.what}."):
+                            return land_outcome.publish(item, "wait", "progress")
+                        step.repair_note = ""
+                        continue
+                raise
     except subprocess.CalledProcessError as error:
         if error.cmd == ["git", "merge"]:
             worker.refuse_blocked_merge(top, item, "land", error.stderr or "")
@@ -496,8 +555,10 @@ def conflict_base(top: Path, item: str, default: str) -> str | None:
     return base if base != attempted else None
 
 
-def _repair_conflict(step: argparse.Namespace, top: Path, error: repo.Refused) -> bool:
-    if error.entry is not close.REFUSALS["conflict"]:
+def _repair_conflict(step: argparse.Namespace, top: Path, error: repo.Refused, *,
+                     allow_replay: bool = False) -> bool:
+    allowed = (close.REFUSALS["conflict"], close.REFUSALS["replay_conflict"]) if allow_replay else (close.REFUSALS["conflict"],)
+    if error.entry not in allowed:
         raise error
     close.check_stop(step.item, repo.read_state(step.item, top) or {}, top)
     base = conflict_base(top, step.item, repo.default_branch(top))
