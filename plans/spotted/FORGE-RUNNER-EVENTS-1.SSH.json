@@ -56,6 +56,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/machine.py\tOne remote opening admits every eligible waiter",
+      "kind": "edge",
+      "path": "src/forge/machine.py",
+      "line": 312,
+      "text": "One remote opening admits every eligible waiter",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_ssh_capacity.py\tStandard: Tests check behaviour at the boundary the user touches",
       "kind": "edge",
       "path": "tests/test_ssh_capacity.py",
