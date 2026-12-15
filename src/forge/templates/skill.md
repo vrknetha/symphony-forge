@@ -111,7 +111,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
-| "Connect on Slack" | [Slack setup](run-reference.md#slack-coordinator-setup) |
+| "Connect on Slack" | [Slack setup, sends and claims](run-reference.md#slack-coordinator-setup) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
@@ -876,7 +876,7 @@ In Forge, fix guide conflicts in `src/forge/templates/skill.md`. For stale or co
 See [full batch and merge queue rules](slow-ci-reference.md#keep-ci-fast).
 
 See [worker and test queues, claims and assignments](run-reference.md#keep-ci-fast).
-The approver's runner starts unassigned parts.
+The approver's runner starts unassigned parts. `forge task start` refuses a part assigned to another GitHub login or when your login is unavailable; the first confirmed remote branch creation claims the part and announces it in Slack when configured.
 
 ## Hotspots
 
