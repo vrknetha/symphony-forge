@@ -23,7 +23,8 @@ def _check_lines(rows):
 @pytest.mark.parametrize("case", ["disjoint", "disjoint-pytest", "npm", "second-move", "overlap", "strict",
                                  "behind", "template", "forge.toml", ".github/workflows/extra.yml", "uv.lock",
                                  "selected-test", "import", "pytest-no-picker",
-                                 "package.json", "pnpm-lock.yaml", "scripts/test.mjs"])
+                                 "package.json", "pnpm-lock.yaml", "scripts/test.mjs",
+                                 "db-group-overlap", "db-group-disjoint"])
 def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_path, case):
     log = _client(env, tmp_path, False)
     app = "print('hello')\n\n\nKEEP = 0\n"
@@ -32,8 +33,9 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     env.repo.git("clone", "-q", remote, str(other))
     env.commit(other, "app.py", app)
     npm = case in {"npm", "package.json", "pnpm-lock.yaml", "scripts/test.mjs"}
+    db_case = case in {"db-group-overlap", "db-group-disjoint"}
     pytest_picker = case in {"disjoint-pytest", "selected-test", "import"}
-    reuse = case in {"disjoint", "disjoint-pytest", "npm"}
+    reuse = case in {"disjoint", "disjoint-pytest", "npm", "db-group-disjoint"}
     npm_script = "import { accessSync } from 'node:fs';\naccessSync('app.py');\n"
     pytest_file = "import app\nimport helper\n\ndef test_app():\n    assert app.KEEP <= helper.VALUE\n"
     if npm or pytest_picker or case == "pytest-no-picker":
@@ -50,6 +52,13 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
         else:
             env.commit(other, "test_app.py", pytest_file)
             env.commit(other, "helper.py", "VALUE = 1\n")
+    if db_case:
+        env.commit(other, ".forge/database-tests.toml", (
+            '[[groups]]\nname = "conversations"\nsource = ["app.py"]\n'
+            'tests = ["tests/test_conversations.py"]\ncommand = "echo conversations"\n\n'
+            '[[groups]]\nname = "billing"\nsource = ["other.py"]\n'
+            'tests = ["tests/test_billing.py"]\ncommand = "echo billing"\n'
+        ))
     env.repo.git("push", "-q", "origin", "main", cwd=other)
     env.repo.git("fetch", "-q", "origin", "main")
     env.repo.git("merge", "-q", "--ff-only", "origin/main")
@@ -76,6 +85,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
         "package.json": ("package.json", '{"scripts": {"test": "node scripts/test.mjs"}, "private": true}\n'),
         "pnpm-lock.yaml": ("pnpm-lock.yaml", "lockfileVersion: '9.0'\n"),
         "scripts/test.mjs": ("scripts/test.mjs", npm_script + "accessSync('package.json');\n"),
+        "db-group-overlap": ("tests/test_conversations.py", "def test_delete():\n    assert True\n"),
     }
     if case in blockers:
         env.commit(other, *blockers[case])

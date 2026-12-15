@@ -357,7 +357,13 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                   "apps/api/app/catalog/models.py": (
                       'class Product(Base):\n    __tablename__ = "product"\n'
                       '    __table_args__ = {"schema": "catalog"}'),
-                  "apps/api/tests/test_module_schemas.py": 'SCHEMAS = ["catalog", "orders"]'}
+                  "apps/api/tests/test_module_schemas.py": 'SCHEMAS = ["catalog", "orders"]',
+                  ".forge/database-tests.toml": (
+                      '[[groups]]\nname = "conversations"\n'
+                      'tests = ["apps/api/test/conversations*.db.test.ts"]\n'
+                      'source = ["apps/api/src/conversations/**"]\n'
+                      'shared = ["prisma/schema.prisma"]\n'
+                      'command = "devtools/scripts/test-db.sh --workspace api apps/api/test/conversations.db.test.ts"')}
     for path, content in app_inputs.items():
         upgrade.on_main(path, content)
     retired_guides = (".claude/skills/forge/migrate-skill.md", ".codex/skills/forge/migrate-skill.md")
@@ -454,6 +460,10 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in change_step
         assert "pull_request_target:" not in tests_workflow
         assert "  merge_group:" in tests_workflow
+        assert "  database-tests:" in tests_workflow
+        assert "python -I -S .forge/pr-database.py select" in tests_workflow
+        assert upgrade.show(".forge/pr-database.py", f"fix/{name}") == (
+            ROOT / "src/forge/pr_database.py").read_text(encoding="utf-8").rstrip("\n")
         assert "  workflow_run:" in review_workflow
         assert "  review-merge-group:" in review_workflow
         # The release fixture appends its marker to the source template. Both hosts
@@ -486,6 +496,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "Deploy dev, and wait until dev reports healthy" in deployment
             run_ref = upgrade.repo.git("show", f"{folder}/run-reference.md")
             assert "## Slack coordinator setup\n" in run_ref
+            slow_ci_ref = upgrade.repo.git("show", f"{folder}/slow-ci-reference.md")
+            assert "### Related database tests on pull requests\n" in slow_ci_ref
             for token in (
                 "forge-slack manifest", "message.channels", "channels:history",
                 "message.groups", "groups:history", "0600", "xapp-", "xoxb-",
