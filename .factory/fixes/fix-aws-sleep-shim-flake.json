@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-15T09:32:40.655942+00:00",
+  "base": "042d210769085605b266ea3ed0da05046d5f22fa",
+  "branch": "fix/fix-aws-sleep-shim-flake",
+  "done_when": "In tests/aws_endpoints.py, the fake sleep shim cannot append ['sleep', '300'] to commands.jsonl after shutdown -P now when guest.sh kills its background heartbeat loop, so tests/test_aws_capacity.py::test_4_the_machine_limit_holds passes reliably under CI load.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T09:32:40.628251+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Fix flaky test_4_the_machine_limit_holds sleep shim race in tests/aws_endpoints.py"
+}
