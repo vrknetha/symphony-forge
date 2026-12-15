@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-15T16:13:39.640492+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-SLOTS",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "_native_observer() in src/forge/runner_events.py",
@@ -70,7 +70,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -154,12 +154,23 @@
       "at": "2026-12-15T17:21:16.210184+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T17:22:06.789010+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T17:21:16.210184+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_land_releases_check_wait_slots.py",
-    "wait_id": "f85e0040-77d1-4606-aa31-c0fada2ece23"
+    "reason": "Continue with recommended: fix #3 in src/forge/land.py:1119 (only schedule a capacity retry when restoring the unrestricted limit could actually admit waiting work) and add the multi-slot reduced-limit regression test.",
+    "wait_id": "f85e0040-77d1-4606-aa31-c0fada2ece23",
+    "worker_round": 2
   },
   "stuck": {
     "close": "c07d606e-fe39-493b-9911-e6d528fe92a1",
@@ -167,6 +178,10 @@
     "keys": {},
     "round": 1
   },
+  "touch_ids": [
+    "ee637daa61ea5c2a114e37ae"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
