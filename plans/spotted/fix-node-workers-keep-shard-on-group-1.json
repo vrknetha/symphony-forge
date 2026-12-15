@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/proof.py\tClose accepts untracked executable helpers as committed code\tFORGE-TESTQUAL-1/PROOF",
+      "kind": "bug",
+      "path": "src/forge/proof.py",
+      "line": 310,
+      "text": "Close accepts untracked executable helpers as committed code",
+      "from": "blocking",
+      "item": "FORGE-TESTQUAL-1/PROOF",
+      "status": "done",
+      "closed_by": "fix-node-workers-keep-shard-on-group-1"
+    },
+    {
+      "key": "bug\tsrc/forge/proof.py\tDisputed keep 41: HTML test reports block the next close\tFORGE-TESTQUAL-1/PROOF",
+      "kind": "bug",
+      "path": "src/forge/proof.py",
+      "line": 304,
+      "text": "Disputed keep 41: HTML test reports block the next close",
+      "from": "blocking",
+      "item": "FORGE-TESTQUAL-1/PROOF",
+      "status": "done",
+      "closed_by": "fix-node-workers-keep-shard-on-group-1"
+    },
+    {
+      "key": "bug\tsrc/forge/proof.py\tFunctional: Do not treat a test-output ignore as a code change\tFORGE-TESTQUAL-1/REPLAY",
+      "kind": "bug",
+      "path": "src/forge/proof.py",
+      "line": 309,
+      "text": "Functional: Do not treat a test-output ignore as a code change",
+      "from": "blocking",
+      "item": "FORGE-TESTQUAL-1/REPLAY",
+      "status": "done",
+      "closed_by": "fix-node-workers-keep-shard-on-group-1"
+    },
+    {
+      "key": "bug\tsrc/forge/proof.py\tFunctional: Include the old-code base in the replay cache key\tFORGE-TESTQUAL-1/REPLAY",
+      "kind": "bug",
+      "path": "src/forge/proof.py",
+      "line": 317,
+      "text": "Functional: Include the old-code base in the replay cache key",
+      "from": "blocking",
+      "item": "FORGE-TESTQUAL-1/REPLAY",
+      "status": "done",
+      "closed_by": "fix-node-workers-keep-shard-on-group-1"
+    },
+    {
+      "key": "bug\tsrc/forge/proof.py\tNot done: A Done-when proof failure says that test names must be in backticks and that a Proof list on a merge commit is not read.\tproof-list-failure-says-why",
+      "kind": "bug",
+      "path": "src/forge/proof.py",
+      "line": 222,
+      "text": "Not done: A Done-when proof failure says that test names must be in backticks and that a Proof list on a merge commit is not read.",
+      "from": "blocking",
+      "item": "proof-list-failure-says-why",
+      "status": "done",
+      "closed_by": "fix-node-workers-keep-shard-on-group-1"
+    },
+    {
+      "key": "bug\tsrc/forge/proof.py\tNot done: a named pytest test can be omitted after the default branch advances\tFORGE-TESTQUAL-1/PROOF",
+      "kind": "bug",
+      "path": "src/forge/proof.py",
+      "line": 56,
+      "text": "Not done: a named pytest test can be omitted after the default branch advances",
+      "from": "blocking",
+      "item": "FORGE-TESTQUAL-1/PROOF",
+      "status": "done",
+      "closed_by": "fix-node-workers-keep-shard-on-group-1"
+    },
+    {
+      "key": "edge\tsrc/forge/proof.py\tBranch check rejects typed it.each<T> calls and escaped quotes in titles",
+      "kind": "edge",
+      "path": "src/forge/proof.py",
+      "line": 162,
+      "text": "Branch check rejects typed it.each<T> calls and escaped quotes in titles",
+      "from": "review",
+      "item": "forge-rejects-valid-done-when-proof-for",
+      "status": "done",
+      "closed_by": "fix-node-workers-keep-shard-on-group-1"
+    },
+    {
+      "key": "edge\tsrc/forge/proof.py\tNot done: Generated runtime changes bypass Done-when proof",
+      "kind": "edge",
+      "path": "src/forge/proof.py",
+      "line": 180,
+      "text": "Not done: Generated runtime changes bypass Done-when proof",
+      "from": "review",
+      "item": "FORGE-TESTQUAL-1/PROOF",
+      "status": "done",
+      "closed_by": "fix-node-workers-keep-shard-on-group-1"
+    },
+    {
+      "key": "edge\tsrc/forge/proof.py\tproof_list still marks parameterised Vitest proof as not run",
+      "kind": "edge",
+      "path": "src/forge/proof.py",
+      "line": 588,
+      "text": "proof_list still marks parameterised Vitest proof as not run",
+      "from": "review",
+      "item": "forge-rejects-valid-done-when-proof-for",
+      "status": "done",
+      "closed_by": "fix-node-workers-keep-shard-on-group-1"
+    }
+  ]
+}

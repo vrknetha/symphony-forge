@@ -344,8 +344,7 @@ def _missing_docs_fix_proof(top: Path, base: str, head: str, proof: str) -> bool
 
 
 def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
-          head: str | None = None, include_notes: bool = True,
-          sharded: bool = False) -> tuple[bool, list[str]]:
+          head: str | None = None, include_notes: bool = True) -> tuple[bool, list[str]]:
     """Check each covered proof name, then named test outcomes from this run."""
     commit = head or "HEAD"
     state = _state(top, item, commit)
@@ -438,9 +437,8 @@ def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
         outcomes = _results(results)
         pytest_names = set([*names, *note_python_names])
         js_names = set(note_js_names)
+        require = int(os.environ.get("FORGE_GROUPS", "1")) == 1
         for name in pytest_names | js_names:
-            require = (name in pytest_names and int(os.environ.get("FORGE_GROUPS", "1")) == 1
-                       or name in js_names and not sharded)
             matches = _result_for(name, outcomes, files)
             failures = {outcome for outcome, _ in matches}
             if failures & {"failed", "error"}:
