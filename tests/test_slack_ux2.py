@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import pty
 import stat
 import subprocess
 import sys
@@ -101,6 +100,8 @@ def _extract_share_lines(stdout: str) -> tuple[str, str]:
 @pytest.mark.platform
 @pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
 def test_1_guided_setup_and_people_name_addressing():
+    import pty
+
     with tempfile.TemporaryDirectory(prefix="sux2-", dir="/tmp") as temporary:
         root = Path(temporary)
         home = root / "home"
@@ -185,16 +186,44 @@ def test_1_guided_setup_and_people_name_addressing():
                 return []
             return [json.loads(line) for line in calls_log.read_text(encoding="utf-8").splitlines() if line]
 
-        # 1. CLI must never accept tokens as flags/args AND must never echo rejected secrets to stderr.
-        for bad_args, leaked in (
-            (["setup", "--non-interactive", "--app-token", "xapp-leak-flag", "--user-id", "U1", "--channel", "C1"], "xapp-leak-flag"),
-            (["setup", "--non-interactive", "--bot-token=xoxb-leak-eq", "--user-id", "U1", "--channel", "C1"], "xoxb-leak-eq"),
-            (["setup", "--non-interactive", "xapp-leak-pos", "--user-id", "U1", "--channel", "C1"], "xapp-leak-pos"),
+        # 1. CLI must never accept tokens as flags/args AND must never echo rejected secrets to stderr,
+        #    including JSON payloads mistakenly passed as arguments to --tokens-stdin.
+        for bad_args, leaked_values in (
+            (
+                ["setup", "--non-interactive", "--app-token", "xapp-leak-flag", "--user-id", "U1", "--channel", "C1"],
+                ("xapp-leak-flag",),
+            ),
+            (
+                ["setup", "--non-interactive", "--bot-token=xoxb-leak-eq", "--user-id", "U1", "--channel", "C1"],
+                ("xoxb-leak-eq",),
+            ),
+            (
+                ["setup", "--non-interactive", "xapp-leak-pos", "--user-id", "U1", "--channel", "C1"],
+                ("xapp-leak-pos",),
+            ),
+            (
+                [
+                    "setup", "--non-interactive", "--tokens-stdin",
+                    json.dumps({"app_token": "xapp-json-leak", "bot_token": "xoxb-json-leak"}),
+                    "--user-id", "U1", "--channel", "C1",
+                ],
+                ("xapp-json-leak", "xoxb-json-leak"),
+            ),
+            (
+                [
+                    "setup", "--non-interactive",
+                    '--tokens-stdin={"app_token":"raw-secret-a","bot_token":"raw-secret-b"}',
+                    "--user-id", "U1", "--channel", "C1",
+                ],
+                ("raw-secret-a", "raw-secret-b"),
+            ),
         ):
             refused_flag = run_slack(*bad_args)
             assert refused_flag.returncode != 0
-            assert "Do not pass Slack tokens as command-line arguments" in refused_flag.stderr
-            assert leaked not in refused_flag.stdout + refused_flag.stderr
+            assert "Do not pass Slack tokens" in refused_flag.stderr
+            combined = refused_flag.stdout + refused_flag.stderr
+            for secret in leaked_values:
+                assert secret not in combined
 
         # 2. Visible terminal input must fail closed for both interactive getpass (no echo control)
         #    and --tokens-stdin attached to an interactive PTY.

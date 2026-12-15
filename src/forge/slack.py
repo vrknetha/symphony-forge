@@ -31,11 +31,27 @@ def _contains_cli_token(argv: list[str]) -> bool:
         flag_name, has_eq, flag_value = lowered.partition("=")
         if flag_name in _FORBIDDEN_TOKEN_FLAGS:
             return True
-        if has_eq and flag_value.startswith(("xapp-", "xoxb-")):
+        if has_eq and ("xapp-" in flag_value or "xoxb-" in flag_value):
             return True
-        if is_setup and lowered.startswith(("xapp-", "xoxb-")):
+        if is_setup and ("xapp-" in lowered or "xoxb-" in lowered):
             return True
     return False
+
+
+class _SafeArgumentParser(argparse.ArgumentParser):
+    def __init__(self, *args, sanitize_errors: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._sanitize_errors = sanitize_errors
+
+    def error(self, message: str) -> None:
+        if self._sanitize_errors:
+            self.exit(
+                2,
+                "forge-slack setup: Invalid or unrecognized arguments. "
+                "Do not pass Slack tokens or JSON payloads on the command line; "
+                "run `forge-slack setup --help` for supported options.\n",
+            )
+        super().error(message)
 
 
 def config(directory: Path) -> dict:
@@ -212,8 +228,11 @@ def channel_session(path: Path, channel: str, session: str, *, replace: bool = F
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    is_setup = any(arg == "setup" for arg in raw_args)
+    parser = _SafeArgumentParser(
         prog="forge-slack", formatter_class=argparse.RawDescriptionHelpFormatter,
+        sanitize_errors=is_setup,
         epilog="""Setup on each laptop:
   1. Run `forge-slack manifest` and create a Slack app from that manifest.
      Public channels use `message.channels` with `channels:history`.
@@ -258,6 +277,7 @@ def main(argv=None) -> int:
     setup_parser = commands.add_parser(
         "setup",
         help="Configure ~/.config/forge/slack.toml with token verification and channel check",
+        sanitize_errors=True,
     )
     setup_parser.add_argument(
         "--non-interactive", action="store_true",
@@ -316,7 +336,6 @@ def main(argv=None) -> int:
     send_parser.add_argument("--item", help="Optional active story or task key for the signature")
     send_parser.add_argument("--host", help="Optional host label override (auto-detected when omitted)")
     send_parser.add_argument("--name", help="Optional custom coordinator name override")
-    raw_args = list(sys.argv[1:] if argv is None else argv)
     if _contains_cli_token(raw_args):
         print(
             "forge-slack: Do not pass Slack tokens as command-line arguments. "
