@@ -96,11 +96,32 @@ def _clean_optional(value: str | None, flag: str, label: str) -> str | None:
     return cleaned
 
 
+def _resolve_person(
+    data: dict[str, Any],
+    *,
+    cwd: Path | None = None,
+    person: str | None = None,
+) -> str:
+    if isinstance(person, str) and person.strip():
+        return person.strip()
+    try:
+        proc = subprocess.run(
+            ["git", "config", "user.name"],
+            cwd=cwd, capture_output=True, text=True, check=False,
+        )
+    except OSError:
+        proc = None
+    if proc is not None and proc.returncode == 0 and proc.stdout.strip():
+        return proc.stdout.strip()
+    return str(data["user_id"]).strip()
+
+
 def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
          to: str | None = None, session: str | None = None,
          thread_ts: str | None = None, ack_ts: str | None = None,
          kind: str | None = None, item: str | None = None,
-         host: str | None = None, name: str | None = None) -> dict[str, Any]:
+         host: str | None = None, name: str | None = None,
+         person: str | None = None, cwd: Path | None = None) -> dict[str, Any]:
     chosen_session = session or project["sessions"][0]
     if chosen_session not in project["sessions"]:
         raise ValueError("Choose a session listed for this project in slack.toml.")
@@ -121,8 +142,9 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
     resolved_name = slack_format.resolve_coordinator_name(
         data, project, chosen_session, override=clean_name,
     )
+    resolved_person = _resolve_person(data, cwd=cwd, person=person)
     signature = slack_format.format_signature(
-        user_id=data["user_id"],
+        person=resolved_person,
         session=chosen_session,
         coordinator_name=resolved_name,
         host=resolved_host,
@@ -153,7 +175,7 @@ def branch_created(porcelain: str, branch: str) -> bool:
     return False
 
 
-def claim_notice(top: Path, branch: str) -> tuple[str, str] | None:
+def _claim_details(top: Path, branch: str) -> tuple[str, str, str | None] | None:
     if not branch.startswith("task/"):
         return None
     from forge import repo, review, task
@@ -169,14 +191,22 @@ def claim_notice(top: Path, branch: str) -> tuple[str, str] | None:
         if repo.run("git", "show-ref", "--verify", "--quiet", tag, cwd=top).returncode == 0:
             starter = task.starters(top, tag).get(state_rel)
     notice = slack_format.format_claim_text(item, branch, starter)
+    return item, notice, starter
+
+
+def claim_notice(top: Path, branch: str) -> tuple[str, str] | None:
+    details = _claim_details(top, branch)
+    if details is None:
+        return None
+    item, notice, _starter = details
     return item, notice
 
 
 def announce_claim(top: Path, branch: str) -> None:
-    info = claim_notice(top, branch)
-    if info is None or os.name != "posix":
+    details = _claim_details(top, branch)
+    if details is None or os.name != "posix":
         return
-    item, notice = info
+    item, notice, starter = details
     directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "forge"
     if not (directory / "slack.toml").exists():
         return
@@ -188,7 +218,7 @@ def announce_claim(top: Path, branch: str) -> None:
         project = data["projects"].get(str(checkout))
         if project is None:
             return
-        send(data, project, notice, kind="claimed", item=item)
+        send(data, project, notice, kind="claimed", item=item, person=starter, cwd=top)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         manual = f"forge-slack send --kind claimed --item {repo.quote(item)} {repo.quote(notice)}"
         print(

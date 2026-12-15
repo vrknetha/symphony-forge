@@ -269,7 +269,7 @@ def main(argv=None) -> int:
                     data, project, args.message,
                     to=args.to, session=args.session, thread_ts=args.thread,
                     ack_ts=args.ack_ts, kind=args.kind, item=args.item,
-                    host=args.host, name=args.name,
+                    host=args.host, name=args.name, cwd=checkout,
                 )
                 print(json.dumps(result))
                 return 0

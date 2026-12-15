@@ -117,23 +117,23 @@ def format_target(address: str | None) -> str | None:
 
 def format_signature(
     *,
-    user_id: str | None = None,
+    person: str | None = None,
     session: str | None = None,
     coordinator_name: str | None = None,
     host: str | None = None,
     machine: str | None = None,
     item: str | None = None,
 ) -> str:
-    person = f"<@{user_id.strip()}>" if isinstance(user_id, str) and user_id.strip() else ""
+    person_label = person.strip() if isinstance(person, str) else ""
     sess = session.strip() if isinstance(session, str) else ""
     coord = coordinator_name.strip() if isinstance(coordinator_name, str) else ""
     if coord:
-        inner = " · ".join(part for part in (person, sess) if part)
+        inner = " · ".join(part for part in (person_label, sess) if part)
         identity = f"{coord} ({inner})" if inner else coord
-    elif person and sess:
-        identity = f"{person} ({sess})"
+    elif person_label and sess:
+        identity = f"{person_label} ({sess})"
     else:
-        identity = person or sess
+        identity = person_label or sess
     segments = [
         "⚒️ Symphony Forge",
         identity,
@@ -170,7 +170,7 @@ def format_blocks(
     lead = f"{target} · *{label}*" if target else f"*{label}*"
     return [
         {"type": "section", "text": {"type": "mrkdwn", "text": f"{lead}\n{body}"}},
-        {"type": "context", "elements": [{"type": "mrkdwn", "text": signature}]},
+        {"type": "context", "elements": [{"type": "plain_text", "text": signature, "emoji": True}]},
     ]
 
 
