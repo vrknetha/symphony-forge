@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-15T09:52:09.116064+00:00
-seconds: 177.434
-read_hash: 4ac57a1092fc39a56a2f238125096bc9975047d0
-round: 1
-passed: no
-doc_seen: 4ac57a1092fc39a56a2f238125096bc9975047d0
+read_at: 2026-12-15T09:55:41.158778+00:00
+seconds: 66.302
+read_hash: 6e11a8d741d59973dc72caa52253d86911fdf991
+round: 2
+passed: yes
+doc_seen: 6e11a8d741d59973dc72caa52253d86911fdf991
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 4d9fff1563d11029e2281148567536b40611a458
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a2791b-310c-7ef3-aaf8-b1dcff836f0b
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-15T09:49:11.805721+00:00
-run_ended_at: 2026-12-15T09:52:08.840053+00:00
+run_started_at: 2026-12-15T09:54:33.995895+00:00
+run_ended_at: 2026-12-15T09:55:40.261417+00:00
 ---
 # Cold read notes
 
@@ -90,3 +90,31 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    `plans/FORGE-REVIEWCAUSE-1.md:75` combines two independently demonstrable outcomes. Close can print and record causes before the board consumes them. `src/forge/close.py:443–463` and `src/forge/board.py:827–848` are separate delivery points. Let the first task define the recorded fields and the second depend on them, including the upgrade coverage.
    Gain 3, Work 2, Harm 2
+
+## Round 2
+
+9. Disputed keep 5: The first review after upgrade loses a confirmed clean predecessor.
+   Raise: Functional
+   Case: normal use - A clean AI review runs before upgrade and a product edit triggers another review immediately afterward.
+   `src/forge/review.py:1084–1089` writes no `mechanical` field on earlier model reviews. Plan line 52 therefore sets `after_clean` to false, and line 65 requires the board to trust it. The timing evidence accepted at line 66 is never consulted for this transition. Apply the same legacy confirmation rule when close reads its predecessor and test this upgrade boundary.
+   Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+10. Disputed keep 1: The merge command refreshes review fingerprints outside the planned scope.
+   Raise: Plan gap
+   Case: normal use - Main absorbs a reviewed product change, Forge merges main into the branch, checks fail, and the worker changes only the proof before closing again.
+   `src/forge/merge.py:330–335` saves updated fingerprints before waiting for checks at lines 342–347. Neither task at plan lines 82–83 includes this file. The newly saved comparison inputs can therefore remain stale despite the requirement to refresh them every time. Include this refresh path in RECORD and prove that the subsequent proof edit receives the correct cause.
+   Gain 3, Work 3, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+11. Advisory: The prescribed close output omits the review type promised by item 1.
+   Raise: Not done
+   Case: normal use - A developer sees a docs-only check or a first AI review during close.
+   Plan line 17 promises to print whether the review is an AI review or an automatic check. Neither output format at line 57 states the type. The existing output at `src/forge/close.py:534` uses `src/forge/review_skip.py:91–95`, which reports the outcome or named skip. Include the type in the starting line and assert it for both kinds of review.
+   Gain 3, Work 2, Harm 2
+
+12. Advisory: Unproven: item 2: Blocking and failed repeat reviews are counted separately.
+   Raise: Test
+   Case: normal use - A repeat review after a clean result catches a blocking problem or fails to finish.
+   `src/forge/review.py:1084–1089` records blocked outcomes, while `src/forge/close.py:459–463` records failed attempts. Plan line 72 specifies no board assertion for either outcome. A summary that counts every repeat as clean could pass the listed clean-repeat examples. Verify both outcome counts overall and by cause.
+   Gain 3, Work 2, Harm 3

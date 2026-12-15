@@ -2,11 +2,19 @@
   "accounting_since": "2026-12-15T09:41:34.179198+00:00",
   "doc": "plans/FORGE-REVIEWCAUSE-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-15T09:41:34.164194+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T09:52:09.140597+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-15T09:55:41.207836+00:00",
+      "step": "read"
     }
   ],
   "title": "Explain why reviewed work needs another review",
