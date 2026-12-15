@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import sys
@@ -12,6 +13,45 @@ import tomllib
 from forge import machine, repo, slack_inbox
 
 MANIFEST = Path(__file__).with_name("templates") / "slack-app-manifest.json"
+USER_ID_PATTERN = re.compile(r"^[UW][A-Za-z0-9]+$")
+_FORBIDDEN_TOKEN_FLAGS = frozenset({
+    "--app-token",
+    "--bot-token",
+    "--app_token",
+    "--bot_token",
+    "-app-token",
+    "-bot-token",
+})
+
+
+def _contains_cli_token(argv: list[str]) -> bool:
+    is_setup = any(arg == "setup" for arg in argv)
+    for arg in argv:
+        lowered = arg.lower()
+        flag_name, has_eq, flag_value = lowered.partition("=")
+        if flag_name in _FORBIDDEN_TOKEN_FLAGS:
+            return True
+        if has_eq and ("xapp-" in flag_value or "xoxb-" in flag_value):
+            return True
+        if is_setup and ("xapp-" in lowered or "xoxb-" in lowered):
+            return True
+    return False
+
+
+class _SafeArgumentParser(argparse.ArgumentParser):
+    def __init__(self, *args, sanitize_errors: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._sanitize_errors = sanitize_errors
+
+    def error(self, message: str) -> None:
+        if self._sanitize_errors:
+            self.exit(
+                2,
+                "forge-slack setup: Invalid or unrecognized arguments. "
+                "Do not pass Slack tokens or JSON payloads on the command line; "
+                "run `forge-slack setup --help` for supported options.\n",
+            )
+        super().error(message)
 
 
 def config(directory: Path) -> dict:
@@ -37,6 +77,22 @@ def config(directory: Path) -> dict:
     bots = data.get("bots")
     if not isinstance(bots, dict) or not all(isinstance(owner, str) for owner in bots.values()):
         raise ValueError("Set a bot-to-user map in [bots] in slack.toml.")
+    people = data.get("people")
+    if people is not None:
+        if not isinstance(people, dict):
+            raise ValueError("Set [people] to a name-to-user-ID map in slack.toml.")
+        seen_people: set[str] = set()
+        for person_name, uid in people.items():
+            if (not isinstance(person_name, str) or not person_name
+                    or person_name.split() != [person_name] or ":" in person_name
+                    or person_name.startswith("@") or person_name.lower() == "forge-all"
+                    or person_name.lower() in seen_people
+                    or not isinstance(uid, str) or not USER_ID_PATTERN.fullmatch(uid)):
+                raise ValueError(
+                    "Set [people] to unique single-word names (without ':' or whitespace) "
+                    "mapped to Slack user IDs (U... or W...) in slack.toml."
+                )
+            seen_people.add(person_name.lower())
     projects = data.get("projects")
     if not isinstance(projects, dict) or not projects:
         raise ValueError("Set [projects] in slack.toml.")
@@ -50,6 +106,11 @@ def config(directory: Path) -> dict:
                            and ":" not in name for name in sessions)
                 or len(set(sessions)) != len(sessions)):
             raise ValueError("Give each Slack project a distinct channel and named sessions.")
+        alias = project.get("alias")
+        if alias is not None and (
+                not isinstance(alias, str) or not alias or alias.split() != [alias]
+                or ":" in alias):
+            raise ValueError("Set alias to a single word without ':' in [projects] in slack.toml.")
         names = project.get("names")
         if names is not None and (
                 not isinstance(names, dict)
@@ -171,8 +232,11 @@ def channel_session(path: Path, channel: str, session: str, *, replace: bool = F
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    is_setup = any(arg == "setup" for arg in raw_args)
+    parser = _SafeArgumentParser(
         prog="forge-slack", formatter_class=argparse.RawDescriptionHelpFormatter,
+        sanitize_errors=is_setup,
         epilog="""Setup on each laptop:
   1. Run `forge-slack manifest` and create a Slack app from that manifest.
      Public channels use `message.channels` with `channels:history`.
@@ -214,6 +278,32 @@ def main(argv=None) -> int:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("manifest", help="Print the shipped Slack app manifest JSON")
+    setup_parser = commands.add_parser(
+        "setup",
+        help="Configure ~/.config/forge/slack.toml with token verification and channel check",
+        sanitize_errors=True,
+    )
+    setup_parser.add_argument(
+        "--non-interactive", action="store_true",
+        help="Read tokens from FORGE_SLACK_APP_TOKEN/FORGE_SLACK_BOT_TOKEN or --tokens-stdin without prompting",
+    )
+    setup_parser.add_argument(
+        "--tokens-stdin", action="store_true",
+        help="Read JSON {\"app_token\": ..., \"bot_token\": ...} from piped stdin (requires --non-interactive)",
+    )
+    setup_parser.add_argument("--user-id", help="Your Slack user ID (U... or W...)")
+    setup_parser.add_argument("--channel", help="Slack channel ID for this project (C... or G...)")
+    setup_parser.add_argument(
+        "--session", action="append", dest="sessions",
+        help="Session name for this project (repeatable; defaults to main)",
+    )
+    setup_parser.add_argument("--name", help="Your friendly teammate name for [people]")
+    setup_parser.add_argument("--alias", help="Optional single-word project alias")
+    setup_parser.add_argument("--machine", help="Optional machine label for Slack signatures")
+    setup_parser.add_argument(
+        "--secondary", action="store_true",
+        help="Mark this checkout as a secondary machine (main = false)",
+    )
     commands.add_parser("listen", help="Receive Slack events for configured projects")
     wait_parser = commands.add_parser("wait", help="Wait for one Slack message for a Claude session")
     wait_parser.add_argument("session")
@@ -230,7 +320,10 @@ def main(argv=None) -> int:
     channel_parser.add_argument("--replace", action="store_true", help="Take over a Codex-bound session")
     send_parser = commands.add_parser("send", help="Post a project update or threaded reply to Slack")
     send_parser.add_argument("message", help="Message text to post")
-    send_parser.add_argument("--to", help="Destination: <@USER_ID>, <@USER_ID> <session>:, or forge-all")
+    send_parser.add_argument(
+        "--to",
+        help="Destination: <@USER_ID>, <@USER_ID> <session>:, <name>, @<name>, <name> <session>:, or forge-all",
+    )
     send_parser.add_argument(
         "--session",
         help="Sending session name from slack.toml (defaults to the first session)",
@@ -247,7 +340,15 @@ def main(argv=None) -> int:
     send_parser.add_argument("--item", help="Optional active story or task key for the signature")
     send_parser.add_argument("--host", help="Optional host label override (auto-detected when omitted)")
     send_parser.add_argument("--name", help="Optional custom coordinator name override")
-    args = parser.parse_args(argv)
+    if _contains_cli_token(raw_args):
+        print(
+            "forge-slack: Do not pass Slack tokens as command-line arguments. "
+            "Use interactive hidden prompts, FORGE_SLACK_APP_TOKEN and FORGE_SLACK_BOT_TOKEN, "
+            "or piped --tokens-stdin.",
+            file=sys.stderr,
+        )
+        return 2
+    args = parser.parse_args(raw_args)
     if args.command == "manifest":
         print(MANIFEST.read_text(encoding="utf-8"), end="")
         return 0
@@ -256,6 +357,27 @@ def main(argv=None) -> int:
         return 1
     directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "forge"
     try:
+        if args.command == "setup":
+            from forge import slack_setup
+
+            try:
+                checkout = machine.main_checkout(Path.cwd())
+            except subprocess.CalledProcessError:
+                raise ValueError("Run forge-slack setup from a project checkout.") from None
+            print(slack_setup.run_setup(
+                directory,
+                checkout=checkout,
+                non_interactive=args.non_interactive,
+                tokens_stdin=args.tokens_stdin,
+                user_id=args.user_id,
+                channel=args.channel,
+                sessions=args.sessions,
+                name=args.name,
+                alias=args.alias,
+                machine_label=args.machine,
+                secondary=args.secondary,
+            ))
+            return 0
         data = config(directory)
         if args.command == "listen":
             from forge import slack_transport
