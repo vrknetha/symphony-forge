@@ -43,6 +43,17 @@
       "item": "FORGE-ORPHAN-1/FIND-PICKUP",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/recovery.py\tRecheck supplied plan sources before adopting their commits",
+      "kind": "edge",
+      "path": "src/forge/recovery.py",
+      "line": 423,
+      "text": "Recheck supplied plan sources before adopting their commits",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
