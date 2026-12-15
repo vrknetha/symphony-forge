@@ -159,6 +159,42 @@ def is_expired(data: dict[str, Any] | None, now: datetime | None = None) -> bool
     return expires is None or expires <= (now or _utc_now())
 
 
+def active_remote_claim(top: Path, branch: str) -> bool:
+    """Whether an unexpired recovery claim currently exists on origin for `branch`."""
+    oid, existing = read_remote(top, branch)
+    return bool(oid) and not is_expired(existing)
+
+
+def active_claimed_branches(top: Path) -> set[str]:
+    """Branches currently owned by an unexpired claim on origin (one ls-remote scan)."""
+    listed = repo.run("git", "ls-remote", "origin", f"{CLAIM_PREFIX}*", cwd=top)
+    if listed.returncode != 0 or not listed.stdout.strip():
+        return set()
+    active: set[str] = set()
+    now = _utc_now()
+    for line in listed.stdout.splitlines():
+        parts = line.split()
+        if len(parts) < 2 or not parts[1].startswith(CLAIM_PREFIX):
+            continue
+        branch = parts[1].removeprefix(CLAIM_PREFIX)
+        oid, existing = read_remote(top, branch)
+        if oid and not is_expired(existing, now):
+            active.add(branch)
+    return active
+
+
+def is_originating_checkout(top: Path, item: str, branch: str, head: str) -> bool:
+    """Whether this checkout recorded or published the stop for `(branch, head)`."""
+    from forge import stops
+
+    data = stops._read(stops._path(top))
+    for table in ("shared_stops", "runner_stops"):
+        record = data.get(table, {}).get(item)
+        if isinstance(record, dict) and record.get("branch") == branch and record.get("head") == head:
+            return True
+    return False
+
+
 def acquire(top: Path, branch: str, expected_head: str, *, ttl: float = CLAIM_TTL) -> Claim | None:
     """Acquire a new claim or replace an expired one against its last observed value.
 
@@ -428,7 +464,8 @@ def is_recipient(top: Path, recipient_login: str | None, *, originating: bool) -
 
 
 def publish_owner_stop(top: Path, item: str, branch: str, message: str,
-                       recipient_login: str | None, *, originating: bool) -> bool:
+                       recipient_login: str | None, *, originating: bool,
+                       remove_worktree: bool = True) -> bool:
     """Publish a newly raised owner decision to the pull request for its recorded owner."""
     from forge import close, codex, runner_questions, runner_recovery, stops
 
@@ -458,7 +495,7 @@ def publish_owner_stop(top: Path, item: str, branch: str, message: str,
                 "first_accepted_at": None,
             }
     shared = runner_recovery.share(top, item, record)
-    if (not originating and tree != top and tree.is_dir()
+    if (remove_worktree and not originating and tree != top and tree.is_dir()
             and not codex.record(top, item).get("question")
             and repo.run("git", "rev-parse", "HEAD", cwd=tree).stdout.strip() == head
             and not repo.git("status", "--porcelain", cwd=tree)):

@@ -295,14 +295,44 @@ def test_5_teammate_recovery(case, land, tmp_path, monkeypatch, claude_payload):
             assert stop_text in next_a.stdout, next_a.stdout
             assert stop_text in next_b.stdout, next_b.stdout
 
-            # Hold the claim winner inside land so we can prove BOTH a second teammate (Clone C)
-            # AND the originating clone with a local worktree (Clone A) observe the live claim
-            # and do NOT recover or touch the branch while the claim is held.
+            # Hold the claim winner inside land at two stages:
+            # 1) Before advancing the branch (while claim points to `head`), proving BOTH Clone C
+            #    and Clone A separately inspect the live claim and leave the branch untouched.
+            # 2) After pushing the advanced tip (before merge, while claim points to the new tip),
+            #    proving Clone A (with cached shared_stops at old `head`) still defers while
+            #    Clone B owns the advanced tip.
             winner_ready = tmp_path / "winner-claimed"
             release_winner = tmp_path / "release-winner"
+            advanced_ready = tmp_path / "winner-advanced"
+            release_advanced = tmp_path / "release-advanced"
+            claim_checks = tmp_path / "claim-checks.jsonl"
             shim = land.repo.bin / "sitecustomize.py"
             with shim.open("a", encoding="utf-8") as out:
                 out.write(f"""
+import json as _j_claim, subprocess as _sp_claim
+_orig_run_claim = _sp_claim.run
+def _track_claim_checks(cmd, *args, **kwargs):
+    res = _orig_run_claim(cmd, *args, **kwargs)
+    if (isinstance(cmd, (list, tuple)) and len(cmd) >= 4
+            and _p.Path(str(cmd[0])).stem == "git" and cmd[1] == "ls-remote"
+            and any("refs/forge-recovery/" in str(a) for a in cmd)):
+        cwd = str(_p.Path(kwargs.get("cwd") or _o.getcwd()).resolve())
+        with open({claim_checks.as_posix()!r}, "a", encoding="utf-8") as log:
+            log.write(_j_claim.dumps({{"cwd": cwd, "cmd": [str(a) for a in cmd]}}) + "\\n")
+    if (_o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
+            and isinstance(cmd, (list, tuple)) and len(cmd) >= 4
+            and _p.Path(str(cmd[0])).stem == "git" and cmd[1] == "ls-remote"
+            and "refs/forge-recovery/{branch}" in cmd
+            and _p.Path({release_winner.as_posix()!r}).exists()
+            and not _p.Path({advanced_ready.as_posix()!r}).exists()):
+        _p.Path({advanced_ready.as_posix()!r}).write_text(
+            (res.stdout.decode("utf-8", errors="replace") if isinstance(res.stdout, bytes) else res.stdout).strip(),
+            encoding="utf-8")
+        _deadline = _t.monotonic() + 60
+        while not _p.Path({release_advanced.as_posix()!r}).exists() and _t.monotonic() < _deadline:
+            _t.sleep(0.05)
+    return res
+_sp_claim.run = _track_claim_checks
 if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]:
     _p.Path({winner_ready.as_posix()!r}).write_text(_o.environ["FORGE_RECOVERY_CLAIM"], encoding="utf-8")
     _deadline = _t.monotonic() + 60
@@ -319,24 +349,30 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
             ).stdout.split()[0]
             assert live_oid == winner_claim["blob_oid"]
 
+            def _checks_for(clone_path: Path) -> int:
+                if not claim_checks.exists():
+                    return 0
+                target = str(clone_path.resolve())
+                return sum(
+                    json.loads(line)["cwd"] == target
+                    for line in claim_checks.read_text("utf-8").splitlines()
+                    if line.strip()
+                )
+
             # Now start BOTH Clone C (teammate) and Clone A (originating checkout with local worktree)
-            # while Clone B holds the live claim.
-            head_calls_before = sum(
-                c[:2] == ["pr", "list"] and "--head" in c and c[c.index("--head") + 1] == branch
-                for c in _gh_calls(land.repo.bin)
-            )
+            # while Clone B holds the live claim on `head`.
             env_c = _clone_env(os.environ, cfg_c, tmp_path / "home-c", login="carol", runner=True)
             env_a = _clone_env(os.environ, cfg_a, tmp_path / "home", login="alice", runner=True)
             assert _run_forge(land.repo.bin, clone_c, env_c, "lanes").returncode == 0
             assert _run_forge(land.repo.bin, land.repo.path, env_a, "lanes").returncode == 0
-            # Wait until BOTH contenders have actually checked the candidate PR while the claim is live.
+            # Observe EACH contender's claim check separately while the live claim is held.
             _wait_for(
-                lambda: sum(
-                    c[:2] == ["pr", "list"] and "--head" in c and c[c.index("--head") + 1] == branch
-                    for c in _gh_calls(land.repo.bin)
-                ) >= head_calls_before + 2,
+                lambda: _checks_for(clone_c) >= 2 and _checks_for(land.repo.path) >= 2,
                 timeout=30,
-                detail=lambda: f"A:\n{_runner_log(land)}\nC:\n{_clone_log(clone_c)}",
+                detail=lambda: (
+                    f"checks A={_checks_for(land.repo.path)} C={_checks_for(clone_c)}\n"
+                    f"A:\n{_runner_log(land)}\nC:\n{_clone_log(clone_c)}"
+                ),
             )
             # While the live claim is held: neither contender recovered ONE, claim OID and branch tip
             # are untouched, and dependent TWO has not started.
@@ -352,8 +388,38 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
             ).stdout.split()[0] == head
             assert not (tmp_path / f"clone-b-{STORY}-TWO").exists()
 
-            # Release Clone B so recovery finishes, ONE merges, and dependent TWO starts strictly after.
+            # Stage 2: release Clone B to advance the branch and hold right before merge while
+            # Clone B still owns the advanced tip; confirm Clone A (with cached stop at old head)
+            # observes the live claim on the advanced tip and still does NOT run unclaimed recovery.
             release_winner.touch()
+            _wait_for(lambda: advanced_ready.exists(), timeout=45, detail=lambda: _clone_log(clone_b))
+            advanced_tip = subprocess.run(
+                ["git", "ls-remote", "--heads", str(remote), f"refs/heads/{branch}"],
+                capture_output=True, text=True, check=True,
+            ).stdout.split()[0]
+            advanced_oid = subprocess.run(
+                ["git", "ls-remote", str(remote), f"refs/forge-recovery/{branch}"],
+                capture_output=True, text=True, check=True,
+            ).stdout.split()[0]
+            assert advanced_tip != head and advanced_oid != live_oid
+            checks_a_before_adv = _checks_for(land.repo.path)
+            _wait_for(
+                lambda: _checks_for(land.repo.path) >= checks_a_before_adv + 2,
+                timeout=30,
+                detail=lambda: f"checks A={_checks_for(land.repo.path)}\nA:\n{_runner_log(land)}",
+            )
+            assert f"[{item}] Closing {item}." not in _runner_log(land)
+            assert subprocess.run(
+                ["git", "ls-remote", "--heads", str(remote), f"refs/heads/{branch}"],
+                capture_output=True, text=True, check=True,
+            ).stdout.split()[0] == advanced_tip
+            assert subprocess.run(
+                ["git", "ls-remote", str(remote), f"refs/forge-recovery/{branch}"],
+                capture_output=True, text=True, check=True,
+            ).stdout.split()[0] == advanced_oid
+
+            # Release Clone B so ONE merges and dependent TWO starts strictly after.
+            release_advanced.touch()
 
             def done():
                 order_path = land.repo.bin / "merge-order.jsonl"
@@ -706,37 +772,56 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
                 recipient_login=None, question={"text": u_text, "accepted": False},
             )
 
-            # 3. Routine-stopped fix that hits a P0 review-loop stop during Bob's claimed recovery.
+            # 3. Routine-stopped fix (recipient "Alice") that hits a P0 review-loop stop during Bob's recovery.
             item_r, name_r = make_work(land.repo, "Routine to owner fix")
             branch_r = f"fix/{item_r}"
             tree_r = tmp_path / name_r
             assert land.repo.forge("work", item_r).returncode == 0
             assert land.repo.forge("close", item_r).returncode == 0
-            # Push a new unreviewed product commit so Bob's recovery runs a fresh review and hits the P0 stop.
             land.commit(tree_r, "unreviewed.txt", "Needs fresh review\n", "Add unreviewed change")
             land.repo.git("push", "-q", "origin", branch_r, cwd=tree_r)
             head_r = land.repo.git("rev-parse", f"origin/{branch_r}")
+
+            # 4. Routine-stopped fix with UNKNOWN recipient (None) where Bob ALREADY has a local
+            # checkout before recovery (proving a pre-existing local checkout does not grant ownership).
+            item_lu, name_lu = make_work(land.repo, "Local unknown owner fix")
+            branch_lu = f"fix/{item_lu}"
+            tree_lu = tmp_path / name_lu
+            assert land.repo.forge("work", item_lu).returncode == 0
+            assert land.repo.forge("close", item_lu).returncode == 0
+            land.commit(tree_lu, "unreviewed-lu.txt", "Needs fresh review too\n", "Add unreviewed change")
+            land.repo.git("push", "-q", "origin", branch_lu, cwd=tree_lu)
+            head_lu = land.repo.git("rev-parse", f"origin/{branch_lu}")
+
             land.commit(land.repo.path, "main-p0.txt", "Main moved\n", "Advance main")
             land.repo.git("push", "-q", "origin", "main")
             _publish_stop_on_pr(land.repo.bin, branch_r, head_r, recipient_login="Alice")
+            _publish_stop_on_pr(land.repo.bin, branch_lu, head_lu, recipient_login=None)
             p0 = finding("P0", "Saving deletes user data", file="unreviewed.txt")
-            land.reviews({"exit": 0, "report": report(p0)}, {"exit": 0, "report": report(p0)})
+            land.reviews(*([{"exit": 0, "report": report(p0)}] * 6))
 
-            # Clone B (bob) runs: must NOT claim item_q or item_u; recovers item_r which hits
-            # the review-loop stop; must publish the owner stop for Alice on the PR without
-            # notifying bob or handing the pending decision to bob.
+            # Clone B (bob) runs with a pre-existing local checkout of item_lu: must NOT claim
+            # item_q or item_u; recovers item_r and item_lu which hit review-loop stops; must
+            # publish both owner stops to their PRs without notifying bob or parking them locally.
             clone_b = _make_clone(remote, tmp_path / "clone-b")
+            pre_tree_lu = tmp_path / f"clone-b-fix-{item_lu}"
+            subprocess.run(
+                ["git", "worktree", "add", "-q", "--track", "-b", branch_lu, str(pre_tree_lu), f"origin/{branch_lu}"],
+                cwd=clone_b, check=True,
+            )
             cfg_b = tmp_path / "cfg-b"
             configs.append(cfg_b)
             env_b = _clone_env(os.environ, cfg_b, tmp_path / "home-b", login="bob", runner=True)
             assert _run_forge(land.repo.bin, clone_b, env_b, "lanes").returncode == 0
-            _wait_for(lambda: _clone_runner_exited(cfg_b), timeout=60, detail=lambda: _clone_log(clone_b))
+            _wait_for(lambda: _clone_runner_exited(cfg_b), timeout=90, detail=lambda: _clone_log(clone_b))
             log_b = _clone_log(clone_b)
             assert not (tmp_path / f"clone-b-fix-{item_q}").exists()
             assert not (tmp_path / f"clone-b-fix-{item_u}").exists()
-            # Prove item_r genuinely hit the injected P0 review-loop stop during Bob's recovery.
+            assert pre_tree_lu.exists(), "Pre-existing local checkout on teammate clone must be kept"
+            # Prove both item_r and item_lu genuinely hit the injected P0 review-loop stop.
             assert f"Stopped: {item_r} needs you." in log_b or "reached the round limit" in log_b, log_b
-            # Verify PR body for item_r carries the newly raised owner stop addressed to Alice.
+            assert f"Stopped: {item_lu} needs you." in log_b, log_b
+            # Verify PR bodies carry the newly raised owner stops with preserved recipients.
             pr_r = json.loads((land.repo.bin / f"pr-fix-{item_r}.json").read_text("utf-8"))
             stop_match = re.search(r"<!-- forge:runner-stop (\{[^\n]*\}) -->\n", pr_r["body"])
             assert stop_match is not None, pr_r["body"]
@@ -744,15 +829,22 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
             assert shared_r["kind"] == "owner", shared_r
             assert shared_r["recipient_login"] == "Alice", shared_r
             assert shared_r.get("question") and shared_r["question"]["accepted"] is False, shared_r
-            # Bob has NO local owner stop and received ZERO notices for item_q, item_u, or item_r.
+            pr_lu = json.loads((land.repo.bin / f"pr-fix-{item_lu}.json").read_text("utf-8"))
+            stop_match_lu = re.search(r"<!-- forge:runner-stop (\{[^\n]*\}) -->\n", pr_lu["body"])
+            assert stop_match_lu is not None, pr_lu["body"]
+            shared_lu = json.loads(stop_match_lu[1])
+            assert shared_lu["kind"] == "owner", shared_lu
+            assert shared_lu["recipient_login"] is None, shared_lu
+            assert shared_lu.get("question") and shared_lu["question"]["accepted"] is False, shared_lu
+            # Bob has NO local owner stop and received ZERO notices for item_q, item_u, item_r, or item_lu.
             runner_json_b = clone_b / ".git" / "forge" / "runner.json"
             if runner_json_b.exists():
                 data_b = json.loads(runner_json_b.read_text("utf-8"))
-                assert item_q not in data_b.get("told", {})
-                assert item_u not in data_b.get("told", {})
-                assert item_r not in data_b.get("told", {})
+                for other in (item_q, item_u, item_r, item_lu):
+                    assert other not in data_b.get("told", {}), data_b
             if os.name != "nt":
-                bob_notices = [n for n in _notices(notices) if any(x in " ".join(n) for x in (q_text, u_text, item_r))]
+                bob_notices = [n for n in _notices(notices)
+                               if any(x in " ".join(n) for x in (q_text, u_text, item_r, item_lu))]
                 assert bob_notices == [], bob_notices
 
             # Verify through Alice's CLI (Clone A) that Alice sees AND can act on item_r's pending decision.
@@ -794,6 +886,8 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
                 assert any(q_text in n for n in all_notices), all_notices
                 assert any(u_text in n for n in all_notices), all_notices
     finally:
+        for gate in ("release-winner", "release-advanced"):
+            (tmp_path / gate).touch()
         for cfg in configs:
             _stop_clone_runner(cfg)
         _end_left(tmp_path)

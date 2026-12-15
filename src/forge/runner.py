@@ -375,7 +375,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
     running_ready: set[tuple[Path, str]] = set()
-    claimed_recoveries: dict[tuple[Path, str], tuple[str | None, bool]] = {}
+    claimed_recoveries: dict[tuple[Path, str], tuple[str | None, bool, bool]] = {}
     batches: dict[Path, runner_batch.Batch] = {}
     answering: dict[tuple[Path, str], str] = {}
     already_merged: set[tuple[Path, str]] = set()
@@ -643,7 +643,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             if outcome.kind == "owner":
                 clear_item_retry(key)
                 if claimed is not None:
-                    recipient_login, originating = claimed
+                    recipient_login, originating, had_local_tree = claimed
                     if runner_claim.is_recipient(top, recipient_login, originating=originating):
                         if reason == "question" and (child := stops.try_answer(top, item, outcome.detail)):
                             running[key] = (*child, branch)
@@ -659,6 +659,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 top, item, branch,
                                 stops.stop_reason(top, item) or outcome.message,
                                 recipient_login, originating=originating,
+                                remove_worktree=not had_local_tree,
                             )
                         except Exception as exc:
                             _log_append(top, f"[runner] Could not publish owner stop for {item}: {exc}\n")
@@ -829,6 +830,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     and (entry.tree is None and not entry.local_ref or not stops.parked(top, entry.item, entry.tree))
                 }
                 published_routine = runner_claim.routine_candidates(top, eligible_by_branch, shared_stops)
+                active_claims = runner_claim.active_claimed_branches(top) if eligible_by_branch else set()
                 needs_fetch = ready or elsewhere or waiting_merge or top in tidy_needed or reserved or bool(published_routine)
                 if needs_fetch:
                     check_dependencies = any("dependency" in polling[key] for key in waiting_merge)
@@ -986,7 +988,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     if key in retries and now < retries[key]:
                         continue
                     recovery = stops.recovery(top, item)
-                    if recovery.get("kind") == "routine" and recovery["retry_at"] > utc_now:
+                    if recovery.get("kind") == "routine" and (recovery.get("retry_at") or 0) > utc_now:
                         continue
                     if stops.stopped(top, item):
                         continue
@@ -1027,10 +1029,19 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     pin = ""
                     claim = None
                     claim_recipient: str | None = None
+                    claim_originating = False
+                    if branch in active_claims:
+                        pending_repos.add(top)
+                        continue
                     if item in published_routine:
                         try:
                             candidate = runner_claim.inspect_candidate(top, item, branch)
-                            claim = runner_claim.acquire(top, branch, candidate.head) if candidate else None
+                            if candidate is None:
+                                if runner_claim.active_remote_claim(top, branch):
+                                    pending_repos.add(top)
+                                    continue
+                            else:
+                                claim = runner_claim.acquire(top, branch, candidate.head)
                         except (repo.Refused, subprocess.CalledProcessError, ValueError) as exc:
                             _log_append(top, f"[runner] Recovery claim failed for {item}: {exc}\n")
                             claim_failed = f"Forge could not claim {item} for recovery."
@@ -1040,6 +1051,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             continue
                         if candidate:
                             claim_recipient = candidate.shared.get("recipient_login")
+                            claim_originating = runner_claim.is_originating_checkout(
+                                top, item, branch, candidate.head)
                     if batch and item == approved:
                         batch.landing = item
                         pin = json.dumps([batch.target, {name: [local[name][0], head]
@@ -1054,7 +1067,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         raise
                     running[key] = (proc, out_path, branch)
                     if claim:
-                        claimed_recoveries[key] = (claim_recipient, True)
+                        claimed_recoveries[key] = (claim_recipient, claim_originating, tree is not None)
                     if was_merged:
                         already_merged.add(key)
                     if item in merge_ready:
@@ -1085,7 +1098,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         runner_claim.release(top, claim)
                         raise
                     running[key] = (proc, out_path, branch)
-                    claimed_recoveries[key] = (candidate.shared.get("recipient_login"), False)
+                    claimed_recoveries[key] = (candidate.shared.get("recipient_login"), False, False)
                     worked_repos.add(top)
                 for item, tree in plans.items():
                     key = (top, item)
