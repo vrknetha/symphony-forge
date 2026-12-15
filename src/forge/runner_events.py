@@ -162,6 +162,7 @@ class EventWaiter:
         self._subscribed: set[tuple[str, Any]] = set()
         self._repo_stops: dict[Path, Path] = {}
         self._missing: dict[tuple[str, Any], _MissingWatch] = {}
+        self._deferred_dirs: dict[tuple[str, Any], _MissingWatch] = {}
         self._missing_paths: dict[str, tuple[str, Any]] = {}
         self._reported_errors: set[tuple[str, str]] = set()
         self._observer = _native_observer()
@@ -391,7 +392,7 @@ class EventWaiter:
     @property
     def degraded(self) -> bool:
         with self._lock:
-            return bool(self._missing)
+            return bool(self._missing or self._deferred_dirs)
 
     def _report_watch_error(
         self,
@@ -417,27 +418,31 @@ class EventWaiter:
         on_error: Callable[[str], None] | None = None,
     ) -> None:
         with self._lock:
-            if miss_key in self._subscribed or miss_key in self._missing:
+            if miss_key in self._subscribed or miss_key in self._missing or miss_key in self._deferred_dirs:
                 return
         try:
             self.watch_path(path, recursive=recursive, tag=tag, match=match, is_dir=is_dir)
         except OSError as exc:
             sig = None if is_dir else _stat_sig(path)
+            missing = _MissingWatch(path, recursive, tag, match, is_dir, sig)
             with self._lock:
-                self._missing[miss_key] = _MissingWatch(path, recursive, tag, match, is_dir, sig)
-                if not is_dir:
-                    self._missing_paths[_path_key(path)] = miss_key
+                if is_dir and recursive:
+                    self._deferred_dirs[miss_key] = missing
+                else:
+                    self._missing[miss_key] = missing
+                    if not is_dir:
+                        self._missing_paths[_path_key(path)] = miss_key
             self._report_watch_error(str(path), exc, on_error)
         else:
             with self._lock:
                 self._subscribed.add(miss_key)
 
-    def _retry_missing(self) -> None:
-        """Retry failed subscriptions off the runner pass without walking source or repo inventories."""
+    def _retry_deferred_dirs(self) -> None:
+        """Retry deferred recursive directory watches once after a genuine recovery signal."""
         with self._lock:
-            if self._closed or not self._missing:
+            if self._closed or not self._deferred_dirs:
                 return
-            pending = list(self._missing.items())
+            pending = list(self._deferred_dirs.items())
         for miss_key, target in pending:
             try:
                 self.watch_path(
@@ -445,8 +450,27 @@ class EventWaiter:
                     match=target.match, is_dir=target.is_dir,
                 )
             except OSError:
-                if target.is_dir:
-                    continue
+                continue
+            with self._lock:
+                self._subscribed.add(miss_key)
+                recovered = self._deferred_dirs.pop(miss_key, None) is not None
+            if recovered:
+                self.signal(target.tag)
+
+    def _retry_missing(self) -> None:
+        """Retry non-recursive missing file watches off the runner pass without tree walks."""
+        with self._lock:
+            if self._closed or not self._missing:
+                return
+            pending = list(self._missing.items())
+        recovered_any = False
+        for miss_key, target in pending:
+            try:
+                self.watch_path(
+                    target.path, recursive=target.recursive, tag=target.tag,
+                    match=target.match, is_dir=target.is_dir,
+                )
+            except OSError:
                 current = _stat_sig(target.path)
                 changed = False
                 with self._lock:
@@ -457,17 +481,19 @@ class EventWaiter:
                 if changed:
                     self.signal(target.tag)
             else:
+                recovered_any = True
                 changed = False
-                current = None if target.is_dir else _stat_sig(target.path)
+                current = _stat_sig(target.path)
                 with self._lock:
                     self._subscribed.add(miss_key)
                     live = self._missing.pop(miss_key, None)
-                    if not target.is_dir:
-                        self._missing_paths.pop(_path_key(target.path), None)
+                    self._missing_paths.pop(_path_key(target.path), None)
                     if live is not None:
-                        changed = target.is_dir or current != live.sig
+                        changed = current != live.sig
                 if changed:
                     self.signal(target.tag)
+        if recovered_any:
+            self._retry_deferred_dirs()
 
     def note_if_changed(self, path: Path, before: tuple[int, int, int] | None) -> None:
         if _stat_sig(path) != before:
@@ -531,6 +557,8 @@ class EventWaiter:
                 seen_repos.add(top)
                 woken.add(top)
                 pass_needed.add(top)
+        if pass_needed and self._deferred_dirs and not self._missing:
+            self._retry_deferred_dirs()
         return remembered_set
 
 

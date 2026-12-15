@@ -299,7 +299,7 @@ requires-dist = [
     { name = "pillow", specifier = ">=12.3.0" },
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "slack-sdk", specifier = ">=3.35.0" },
-    { name = "watchdog", specifier = ">=6.0.0" },
+    { name = "watchdog", specifier = ">=7.1.1" },
 ]
 
 [package.metadata.requires-dev]

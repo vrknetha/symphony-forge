@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import time
+from pathlib import Path
 
 import pytest
 
@@ -78,15 +79,18 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
         return _runner_log(land)
 
     if mode == "watch_limit":
-        # Simulate Linux inotify watch exhaustion (ENOSPC) on schedule(): the runner must surface
-        # the failure, avoid periodic Git, repo-inventory and recursive source scans during retries,
-        # recover native subscriptions while the child is still held, and then wake on file replace.
+        # Simulate partial watch exhaustion (ENOSPC): .git/forge succeeds natively while repo root,
+        # state_dir and a recursive os.walk of src/forge fail partway through. Retries must not
+        # repeat Git, repo-inventory or directory-enumeration scans, and exact native watches must
+        # recover while the child is still held before replacing forge.toml.
         hook_dir = tmp_path / "watch-fail"
         hook_dir.mkdir()
         watch_ok = tmp_path / "watch-ok"
         recovered_log = tmp_path / "watch-recovered.log"
         inventory_log = tmp_path / "inventory-reads.log"
         walks_log = tmp_path / "source-walks.log"
+        forge_dir_resolved = (land.repo.path / ".git" / "forge").resolve().as_posix()
+        src_resolved = (Path(__file__).resolve().parents[1] / "src" / "forge").resolve().as_posix()
         (hook_dir / "sitecustomize.py").write_text(
             "import errno, os, pathlib, sys\n"
             "if hasattr(os, 'getloadavg'):\n"
@@ -96,16 +100,27 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
             "    _real_schedule = Observer.schedule\n"
             "    _real_read_text = pathlib.Path.read_text\n"
             "    _real_rglob = pathlib.Path.rglob\n"
+            "    _real_walk = os.walk\n"
             f"    _ok = pathlib.Path({watch_ok.as_posix()!r})\n"
             f"    _rec = pathlib.Path({recovered_log.as_posix()!r})\n"
             f"    _inv = pathlib.Path({inventory_log.as_posix()!r})\n"
             f"    _walks = pathlib.Path({walks_log.as_posix()!r})\n"
-            "    def _fail_schedule(self, handler, path, *args, **kwargs):\n"
-            "        if not _ok.exists():\n"
+            f"    _partial_ok = {forge_dir_resolved!r}\n"
+            "    def _counted_walk(top, *args, **kwargs):\n"
+            "        with _walks.open('a', encoding='utf-8') as out:\n"
+            "            out.write(f'walk:{pathlib.Path(top).resolve().as_posix()}\\n')\n"
+            "        return _real_walk(top, *args, **kwargs)\n"
+            "    def _fail_schedule(self, handler, path, *args, recursive=False, **kwargs):\n"
+            "        resolved = pathlib.Path(path).resolve().as_posix()\n"
+            "        if not _ok.exists() and resolved != _partial_ok:\n"
+            "            if recursive:\n"
+            "                for idx, _ in enumerate(os.walk(path)):\n"
+            "                    if idx >= 1:\n"
+            "                        break\n"
             "            raise OSError(errno.ENOSPC, 'inotify watch limit reached')\n"
-            "        watch = _real_schedule(self, handler, path, *args, **kwargs)\n"
+            "        watch = _real_schedule(self, handler, path, *args, recursive=recursive, **kwargs)\n"
             "        with _rec.open('a', encoding='utf-8') as out:\n"
-            "            out.write(pathlib.Path(path).resolve().as_posix() + '\\n')\n"
+            "            out.write(resolved + '\\n')\n"
             "        return watch\n"
             "    def _counted_read_text(self, *args, **kwargs):\n"
             "        if self.name == 'repos':\n"
@@ -115,8 +130,9 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
             "    def _counted_rglob(self, pattern, *args, **kwargs):\n"
             "        if pattern == '*.py':\n"
             "            with _walks.open('a', encoding='utf-8') as out:\n"
-            "                out.write('walk\\n')\n"
+            "                out.write('rglob\\n')\n"
             "        return _real_rglob(self, pattern, *args, **kwargs)\n"
+            "    os.walk = _counted_walk\n"
             "    Observer.schedule = _fail_schedule\n"
             "    pathlib.Path.read_text = _counted_read_text\n"
             "    pathlib.Path.rglob = _counted_rglob\n",
@@ -137,14 +153,23 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
         def _lines(path) -> int:
             return len(path.read_text(encoding="utf-8").splitlines()) if path.exists() else 0
 
+        def _recovered_entries() -> set[str]:
+            return set(recovered_log.read_text(encoding="utf-8").splitlines()) if recovered_log.exists() else set()
+
         try:
             assert land.repo.forge("lanes").returncode == 0
             _wait_for((bin_dir / "started-repo-fix-limit-one").exists, timeout=60, detail=log)
             _wait_for(lambda: "Could not watch" in log(), timeout=30, detail=log)
             _wait_for(lambda: _lines(inventory_log) > 0 and _lines(walks_log) > 0, timeout=15, detail=log)
+            # Partial registration: .git/forge succeeded natively while repo root and src/forge failed.
+            repo_resolved = land.repo.path.resolve().as_posix()
+            state_resolved = (tmp_path / "config" / "forge").resolve().as_posix()
+            initial_entries = _recovered_entries()
+            assert forge_dir_resolved in initial_entries
+            assert repo_resolved not in initial_entries and src_resolved not in initial_entries
 
-            # Subscription retries run every 1s inside wait() while watches are exhausted; Git,
-            # repo-inventory reads and recursive source walks must all stay flat across retries.
+            # Subscription retries run every 1s inside wait() for non-recursive files only; Git,
+            # repo-inventory reads and directory walks (os.walk + rglob) must stay flat across retries.
             _quiet_window(git_trace, quiet_seconds=2.5, timeout=15.0,
                           watch_flat=(inventory_log, walks_log))
             inv_settled = _lines(inventory_log)
@@ -166,15 +191,11 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
             assert _lines(walks_log) == walks_settled
 
             # Allow native watch registration to succeed while limit-one is STILL held open, and
-            # establish that the repo and state subscriptions actually recovered before waking.
+            # require exact directory entries (never substring matches against .git/forge).
             watch_ok.touch()
-            repo_resolved = land.repo.path.resolve().as_posix()
-            state_resolved = (tmp_path / "config" / "forge").resolve().as_posix()
             _wait_for(
-                lambda: recovered_log.exists()
-                and repo_resolved in recovered_log.read_text(encoding="utf-8")
-                and state_resolved in recovered_log.read_text(encoding="utf-8"),
-                timeout=15, detail=log,
+                lambda: {repo_resolved, state_resolved, src_resolved} <= _recovered_entries(),
+                timeout=15, detail=lambda: f"recovered={_recovered_entries()}\n{log()}",
             )
             assert not second_started.exists() and not second_lock.exists(), log()
 
