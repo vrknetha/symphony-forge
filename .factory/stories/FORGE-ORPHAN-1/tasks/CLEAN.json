@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-15T03:19:31.436626+00:00",
   "branch": "task/FORGE-ORPHAN-1-CLEAN",
-  "human_touches": 4,
+  "human_touches": 5,
   "known": [
     {
       "area": "_clear_verified() in src/forge/worktree_recovery.py",
@@ -204,8 +204,8 @@
       "gain": 5,
       "harm": 5,
       "line": 973,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the two remaining rare edge cases (.GIT uppercase on case-insensitive filesystems and owner-only execute bit under core.fileMode=false) into Known issues so CLEAN merges after green CI and unblocks RESUME and MERGEWAIT.",
       "round": 7,
       "security": false,
       "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: nested Git history is deleted",
@@ -217,8 +217,8 @@
       "gain": 4,
       "harm": 4,
       "line": 327,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the two remaining rare edge cases (.GIT uppercase on case-insensitive filesystems and owner-only execute bit under core.fileMode=false) into Known issues so CLEAN merges after green CI and unblocks RESUME and MERGEWAIT.",
       "round": 7,
       "security": false,
       "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: executable changes are lost",
@@ -269,7 +269,18 @@
     "branch_diff": "ee6027a598ccbeffa51682043224345ae034b62c811a32bdad007af450c508e8",
     "changed": "c0a45873b3acc32d82e48545bec1e1e98bbeac8c3274231312d426dd247dd713",
     "commit": "f77a8168633d3c3b6700f4deebb993df895d337a",
-    "dismissals": [],
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the two remaining rare edge cases (.GIT uppercase on case-insensitive filesystems and owner-only execute bit under core.fileMode=false) into Known issues so CLEAN merges after green CI and unblocks RESUME and MERGEWAIT.",
+        "finding": 1
+      },
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the two remaining rare edge cases (.GIT uppercase on case-insensitive filesystems and owner-only execute bit under core.fileMode=false) into Known issues so CLEAN merges after green CI and unblocks RESUME and MERGEWAIT.",
+        "finding": 2
+      }
+    ],
     "family": "codex",
     "finding_numbers": {
       "1": 16,
@@ -299,10 +310,10 @@
     ],
     "id": "017abbb2-372b-44ae-a46c-4fdac3aaeea0",
     "last_finding_number": 20,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 8,
-  "status": "hotspot",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:52:54.154305+00:00",
@@ -480,12 +491,23 @@
       "at": "2026-12-15T11:53:56.723839+00:00",
       "round": 8,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T12:04:04.487889+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 8,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T11:53:56.723839+00:00",
+    "by": "owner",
+    "choice": "accept",
     "file": "src/forge/worktree_recovery.py",
-    "wait_id": "bced6b7b-2a8a-49f8-a0c0-1906accbe6c7"
+    "reason": "Owner accepted the two remaining rare edge cases (.GIT uppercase on case-insensitive filesystems and owner-only execute bit under core.fileMode=false) into Known issues so CLEAN merges after green CI and unblocks RESUME and MERGEWAIT.",
+    "wait_id": "bced6b7b-2a8a-49f8-a0c0-1906accbe6c7",
+    "worker_round": 8
   },
   "stuck": {
     "close": "a03b33c9-218c-4b74-9cbe-93b22778f0dd",
@@ -500,9 +522,10 @@
     "8e72c8a7811fad1c4c5b2719",
     "9f97a4b329fe65db84dfb790",
     "dac0d05da829f32312558cc2",
+    "daff2047a0b46e89c120488c",
     "f698664053e6de3865a0535f"
   ],
   "touch_tracking": true,
-  "touches": 4,
+  "touches": 5,
   "worker": "antigravity"
 }
