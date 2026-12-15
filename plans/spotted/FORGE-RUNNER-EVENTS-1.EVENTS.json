@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tpyproject.toml\tRequire watchdog 7.1.1 for the runner's event imports\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "pyproject.toml",
+      "line": 11,
+      "text": "Require watchdog 7.1.1 for the runner's event imports",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/runner_events.py\tFailed filesystem subscriptions leave the runner asleep indefinitely\tFORGE-RUNNER-EVENTS-1/EVENTS",
       "kind": "bug",
       "path": "src/forge/runner_events.py",

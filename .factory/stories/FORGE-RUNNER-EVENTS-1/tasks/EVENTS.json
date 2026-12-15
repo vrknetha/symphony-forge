@@ -54,22 +54,46 @@
       "security": false,
       "title": "Gate: Production waits switch to an uninterruptible sleep under the fake clock",
       "work": 2
+    },
+    {
+      "area": "pyproject.toml",
+      "file": "pyproject.toml",
+      "gain": 5,
+      "harm": 4,
+      "line": 11,
+      "outcome": "open",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Require watchdog 7.1.1 for the runner's event imports",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b089236958227f00b80f4c9d17066da910e0826f1e0a83825e3fd8395091b7b3",
-    "changed": "59e4be99394b0185fb6e2a822ef8e31913fd62e0315e63fff214620b00f9c008",
-    "commit": "ae21fd904174621969ce1a6f3a4ea9caadcf9bc1",
+    "branch_diff": "3aafd277b734911b3c4c718def9543e44e5fa255c13c5cc87967edc0b1f9d051",
+    "changed": "306f97736f6656955fac3e28871253acf40cf09d2e4f2821dcc6c7474b237ca9",
+    "commit": "3987b0344219f686883a3268d284bf66dae34176",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 3
+      "1": 5,
+      "2": 1,
+      "3": 3
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - filesystem watches are exhausted while a child remains active.\nThe repair stops scheduling Git work for unchanged repositories, but every failed source subscription still calls `_source_dir_sig`, which recursively walks the entire source tree and stats every Python file. The one-second retry deadline at lines 518\u2013524 also returns through `runner.py:574`, rebuilding the remembered-repository inventory even when only the source watch failed. These periodic local scans continue throughout the outage. Retry missing registrations independently of the repository pass and defer recursive source inspection until recovery or a genuine work event.",
+        "body": "Gain 5, Work 1, Harm 4\nRaise: Functional\nCase: normal use - installing Forge into an environment with an existing watchdog installation.\nThe declared minimum of 6.0.0 permits versions that cannot import runner_events.py. The [watchdog changelog](https://github.com/gorakhargosh/watchdog/blob/v7.1.1/changelog.rst#L5-L29) introduces EventsLostEvent in 7.1.1, and [7.1.0 lacks that class](https://github.com/gorakhargosh/watchdog/blob/v7.1.0/src/watchdog/events.py). An installer can therefore satisfy the declared dependencies while the background runner fails at startup on every platform. Raise the minimum to 7.1.1 and update the lockfile metadata.",
+        "file": "pyproject.toml",
+        "gain": 5,
+        "harm": 4,
+        "line": 11,
+        "priority": "P1",
+        "title": "Require watchdog 7.1.1 for the runner's event imports",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a Linux machine has enough inotify watches remaining for the source directory but too few for its descendants.\nThe repair removes Forge's explicit recursive walk, but every one-second retry still schedules the recursive source watch. [Watchdog 7.1.1 walks the directory tree during registration](https://github.com/gorakhargosh/watchdog/blob/v7.1.1/src/watchdog/observers/inotify.py#L554-L591) and [removes the registered callbacks when registration fails](https://github.com/gorakhargosh/watchdog/blob/v7.1.1/src/watchdog/observers/inotify.py#L348-L361). Partial watch exhaustion therefore repeats the same directory traversal indefinitely while the child remains active. Preserve successful directory registrations and retry only missing directories, or defer recursive registration until a genuine recovery signal.",
         "file": "src/forge/runner_events.py",
         "gain": 4,
         "harm": 3,
@@ -80,22 +104,22 @@
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - the platform test encounters its simulated watch exhaustion and subscriptions subsequently become available.\nThe new quiet windows detect repeated Git commands, but the recursive source scans at `runner_events.py:444` leave that trace unchanged. The test also enables registration at line 140 and immediately releases the children, so their exit can complete the work even if native subscriptions never recover. Check that unchanged inputs cause no repeated local inventory scans and establish successful registration while the child is still held before verifying a subsequent file-triggered wake.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - native watch registration exhausts capacity partway through the source tree.\nThe simulated failure raises before watchdog performs any registration, and the walk counter observes only Path.rglob('*.py'). This misses the repeated os.walk traversal performed by [watchdog's Linux registration](https://github.com/gorakhargosh/watchdog/blob/v7.1.1/src/watchdog/observers/inotify.py#L554-L568). Recovery also uses substring matching at line 175, so registration of the repository's .git/forge directory can satisfy the repository-root assertion even if forge.toml remains under the one-second stat fallback. Exercise partial registration failure, observe directory enumeration during retries, and require exact recovered directory entries before replacing the file.",
         "file": "tests/test_runner_events.py",
         "gain": 3,
         "harm": 3,
-        "line": 140,
+        "line": 105,
         "priority": "P1",
         "title": "Test: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
         "work": 2
       }
     ],
-    "id": "dd5b4789-8387-429d-ada7-f597ae8983ee",
-    "last_finding_number": 4,
+    "id": "921ce153-9bd8-4bed-bcd2-e760598de6e7",
+    "last_finding_number": 5,
     "status": "blocked"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -180,16 +204,21 @@
       "at": "2026-12-15T03:25:02.159874+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T03:39:51.033513+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T03:39:51.035053+00:00",
+      "round": 4,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-15T03:24:28.613958+00:00",
-    "by": "owner",
-    "choice": "more",
-    "file": "src/forge/runner_events.py",
-    "reason": "Continue with recommended: one more round to retry missing watches inside wait without recursive source scans or rebuilding repo inventory.",
-    "wait_id": "d8ca8176-b533-4b9c-b87c-4438bd40b5d9",
-    "worker_round": 3
+    "at": "2026-12-15T03:39:51.035053+00:00",
+    "file": "pyproject.toml",
+    "wait_id": "a7980153-0147-449a-a3ad-bc472a161fe3"
   },
   "stuck": {
     "close": "824a13b2-b254-43d5-9810-69c9d38e44eb",
