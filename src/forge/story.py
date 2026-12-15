@@ -170,16 +170,8 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
 
 
 def read(args: Any) -> int:
-    from forge import planrun, routing
-    top, doc, notes, is_story = _paths(args.target)
-    repo._work_branch(top)  # pyright: ignore[reportPrivateUsage]
-    if not (args.resolve or args.reason):
-        if is_story and (status := planrun.collect(args.target, top)):
-            return status
-        routing.refresh_reviews(top, args.target)
-    config = routing.routed_reviews(top, repo.config(top), backup=is_story)
-    with ExitStack() as stack:
-        return _read(args, top, doc, notes, is_story, config, stack)
+    from forge import planrun
+    return planrun.run_read(args)
 
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
@@ -897,6 +889,12 @@ def story_checkout(key: str, top: Path | None = None) -> Path:
         if path is not None and repo.read_state(key, path) is not None:
             return path
     repo.refuse(REFUSALS["no_story"], key=key)
+
+
+def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
+    """Reuse a usable story checkout or create one from its verified source."""
+    from forge import recovery
+    return recovery.pick_up_plan(top, key, source)
 
 
 def add_worktree(top: Path, branch: str, start: str) -> Path:

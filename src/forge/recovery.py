@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -332,3 +333,218 @@ def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
         found[item] = Entry(item, "", "", {}, action="wait",
                             reason="Check the saved cleanup record before you continue.")
     return found
+
+
+def _oid(top: Path, ref: str) -> str:
+    done = repo.run("git", "rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=top)
+    head = done.stdout.strip() if done.returncode == 0 else ""
+    return head if OID.fullmatch(head) else ""
+
+
+def _remote_branch_head(top: Path, branch: str, *, is_story: bool) -> str:
+    if repo.run("git", "fetch", "-q", "origin", f"refs/heads/{branch}", cwd=top, timeout=10).returncode == 0:
+        head = _oid(top, "FETCH_HEAD")
+        if not is_story:
+            repo.run("git", "fetch", "-q", "origin", repo.replayed_tags(branch), cwd=top, timeout=10)
+        return head
+    cached = _oid(top, f"refs/remotes/origin/{branch}")
+    if not cached:
+        return ""
+    listed = repo.run("git", "ls-remote", "--refs", "origin", f"refs/heads/{branch}", cwd=top, timeout=10)
+    if listed.returncode == 0:
+        if listed.stdout.strip():
+            oid = listed.stdout.split()[0]
+            return oid if OID.fullmatch(oid) else cached
+        return ""
+    return cached
+
+
+def _open_prs_live(top: Path) -> list[dict[str, Any]]:
+    if not shutil.which("gh"):
+        return []
+    return board_facts._listing(top, "open", fields=board_facts.QUEUE_OPEN) or []
+
+
+def _open_pr_head(top: Path, branch: str, open_prs: list[dict[str, Any]] | None = None) -> tuple[str, bool]:
+    prs = _open_prs_live(top) if open_prs is None else open_prs
+    pr = next((row for row in prs if row.get("headRefName") == branch
+               and row.get("isCrossRepository") is not True), None)
+    if pr is None:
+        return "", False
+    head = pr.get("headRefOid")
+    return (head, False) if isinstance(head, str) and OID.fullmatch(head) else ("", True)
+
+
+def _start_tag_head(top: Path, item: str, branch: str, *, is_story: bool) -> tuple[str, str]:
+    tag_ref = f"{START}{branch}"
+    tag_head = _oid(top, tag_ref)
+    if not tag_head:
+        listed = repo.run("git", "ls-remote", "--refs", "origin", tag_ref, cwd=top, timeout=10)
+        if listed.returncode == 0 and listed.stdout.strip():
+            oid = listed.stdout.split()[0]
+            tag_head = oid if OID.fullmatch(oid) else ""
+    if not tag_head:
+        return "", ""
+    landed = story.landed_ref(top)
+    rel = repo.state_path(item)
+    landed_state = story.json_of(story.show(top, landed, rel))
+    roadmap = {row["key"]: row.get("status") for row in repo.roadmap(top)}
+    if (landed_state or {}).get("status") == "dropped" or roadmap.get(item.split("/")[0]) == "dropped":
+        return "", ""
+    if is_story:
+        if landed_state and story.plan_ref(top, item) == landed:
+            return "", ""
+    else:
+        if (landed_state or {}).get("status") in ("done", "merged") or task._merged(landed, item, top):
+            return "", ""
+        if "/" in item and (task._dropped(item.split("/")[0], top, None) or task.part_removed(top, item)):
+            return "", ""
+    exact = board_facts.recovery_pr_history(top, {branch})
+    if branch in exact:
+        states = exact[branch]
+        if "MERGED" in states or "CLOSED" in states:
+            return "", ""
+        if "OPEN" in states:
+            return "", "Check the saved branches and pull request."
+    elif shutil.which("gh"):
+        return "", "Check the saved branches and pull request."
+    return tag_head, ""
+
+
+def _resolve_branch(top: Path, item: str, branch: str, *, is_story: bool,
+                    source: Any = None, open_prs: list[dict[str, Any]] | None = None
+                    ) -> tuple[str, str, str, dict[str, Any]] | None:
+    next_cmd = f"forge read {item}" if is_story else f"forge work {item}"
+    if isinstance(source, Entry) and source.branch and source.branch != branch:
+        return None
+    local_head = _oid(top, f"refs/heads/{branch}")
+    remote_head = _remote_branch_head(top, branch, is_story=is_story)
+    pr_head, missing_pr_head = _open_pr_head(top, branch, open_prs)
+    heads = {head for head in (local_head, remote_head, pr_head) if head}
+    if not heads and not missing_pr_head:
+        tag_head, wait_reason = _start_tag_head(top, item, branch, is_story=is_story)
+        if wait_reason:
+            raise repo.Refused(f"{item} cannot be picked up automatically. {wait_reason}", next_cmd)
+        if tag_head:
+            heads.add(tag_head)
+    if not heads:
+        return None
+    _fetch_missing(top, heads)
+    if any(not _oid(top, head) for head in heads):
+        raise repo.Refused(f"Forge could not fetch the saved commit for {item}.", next_cmd)
+    newest = [head for head in sorted(heads) if all(_ancestor(top, other, head) for other in heads)]
+    if missing_pr_head or len(newest) != 1:
+        raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.", next_cmd)
+    selected = newest[0]
+    hint_head = ""
+    if isinstance(source, Entry) and OID.fullmatch(source.head):
+        hint_head = source.head
+    elif isinstance(source, str) and source.strip():
+        raw = source.strip()
+        hint_head = raw if OID.fullmatch(raw) else _oid(top, raw)
+        if not hint_head:
+            raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.", next_cmd)
+    if hint_head:
+        _fetch_missing(top, {hint_head})
+        if not _oid(top, hint_head) or not _ancestor(top, hint_head, selected):
+            raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.", next_cmd)
+    rel = repo.state_path(item)
+    def _matches(head: str) -> dict[str, Any]:
+        row = story.json_of(story.show(top, head, rel))
+        return row if row and (row.get("branch") == branch
+                               or branch.startswith(("story/", "forge/")) and not row.get("branch")) else {}
+    state = _matches(selected)
+    if not state:
+        if any(_matches(head) for head in heads):
+            raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.", next_cmd)
+        return None
+    if not is_story and "/" not in item and state.get("status") == "dropped":
+        raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
+    if is_story:
+        landed = story.landed_ref(top)
+        landed_state = story.json_of(story.show(top, landed, rel))
+        roadmap = {row["key"]: row.get("status") for row in repo.roadmap(top)}
+        if (state.get("status") in ("dropped", "done", "merged")
+                or (landed_state or {}).get("status") == "dropped"
+                or roadmap.get(item) == "dropped"
+                or story.show(top, selected, f"plans/{item}.md") is None):
+            return None
+    return selected, local_head, remote_head, state
+
+
+def _checkout_branch(top: Path, item: str, branch: str, path: Path, selected: str,
+                     local_head: str, remote_head: str, *, is_story: bool) -> Path:
+    if path.exists() or path.is_symlink():
+        next_cmd = f"forge read {item}" if is_story else f"forge land {item}"
+        raise repo.Refused(
+            f"The folder {path} already exists and is not a checkout of {branch}. Move or remove it first.",
+            next_cmd)
+    if local_head:
+        repo.git("worktree", "add", "-q", str(path), branch, cwd=top)
+        if selected != local_head:
+            if repo.run("git", "merge", "--ff-only", "--no-overwrite-ignore", selected, cwd=path).returncode:
+                next_cmd = f"forge read {item}" if is_story else f"forge work {item}"
+                raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.", next_cmd)
+    else:
+        repo.git("worktree", "add", "-q", "--no-track", "-b", branch, str(path), selected, cwd=top)
+        if remote_head == selected and _oid(top, f"refs/remotes/origin/{branch}") == selected:
+            repo.run("git", "branch", "--set-upstream-to", f"origin/{branch}", branch, cwd=path)
+    return path
+
+
+def pick_up_work(item: str, branches: list[str], *, allow_size: bool = False,
+                 tool: str | None = None) -> Path | None:
+    """Find the item's checkout, or make one from its verified Git or pull-request source."""
+    from forge import owner_choices
+
+    top = repo.root()
+    for branch, tree in story.worktrees(top).items():
+        state = repo.read_state(item, tree)
+        if state and (state.get("branch") == branch
+                      or branch in branches and branch.startswith("forge/") and not state.get("branch")):
+            if tool:
+                task.check_tool(tree, item, tool)
+            if not allow_size:
+                owner_choices.require_size(tree, state)
+            return tree
+    open_prs = _open_prs_live(top)
+    found = []
+    for branch in branches:
+        if resolved := _resolve_branch(top, item, branch, is_story=False, open_prs=open_prs):
+            found.append((branch, *resolved))
+    if not found:
+        return None
+    if len(found) > 1:
+        raise repo.Refused(f"More than one branch has {item}. Check these branches.", f"forge work {item}")
+    branch, selected, local_head, remote_head, state = found[0]
+    if tool:
+        task.check_tool(top, item, tool, ref=selected)
+    path = task._folder(item.replace("/", "-") if "/" in item else f"fix-{item}")
+    _checkout_branch(top, item, branch, path, selected, local_head, remote_head, is_story=False)
+    if not allow_size:
+        owner_choices.require_size(path, state)
+    return path
+
+
+def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
+    """Reuse a usable story checkout or create one from its verified source under the plan lock."""
+    if not story.KEY.fullmatch(key):
+        repo.refuse(story.REFUSALS["no_story"], key=key)
+    branch = f"story/{key}"
+    folder = story.stories_here(top).get(key)
+    if folder is not None:
+        if repo.read_state(key, folder) is not None and (folder / "plans" / f"{key}.md").is_file():
+            return folder
+        raise repo.Refused(
+            f"The checkout at {folder} for {branch} is missing its plan or state. Fix or remove it first.",
+            f"forge read {key}")
+    resolved = _resolve_branch(top, key, branch, is_story=True, source=source)
+    if resolved is None:
+        if (source is None and repo.current_branch(top) != repo.default_branch(top)
+                and repo.read_state(key, top) is not None and (top / "plans" / f"{key}.md").is_file()):
+            return top
+        repo.refuse(story.REFUSALS["no_story"], key=key)
+    selected, local_head, remote_head, _ = resolved
+    main = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
+    path = main.parent / f"{main.name}-{branch.replace('/', '-')}"
+    return _checkout_branch(top, key, branch, path, selected, local_head, remote_head, is_story=True)
