@@ -34,6 +34,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tDisputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: clean filters hide local results\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 219,
+      "text": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: clean filters hide local results",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/worktree_recovery.py\tDocumented restore can change bytes that passed recovery verification\tFORGE-ORPHAN-1/CLEAN",
       "kind": "bug",
       "path": "src/forge/worktree_recovery.py",
@@ -78,12 +89,78 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tWindows directory junctions let cleanup delete files outside the worktree\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 264,
+      "text": "Windows directory junctions let cleanup delete files outside the worktree",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_orphan_cleanup.py\tTest: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.\tFORGE-ORPHAN-1/CLEAN",
       "kind": "bug",
       "path": "tests/test_orphan_cleanup.py",
       "line": 122,
       "text": "Test: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.",
       "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/doctor.py\tMerge cleanup ignores live shells and agents throughout its process ancestry",
+      "kind": "edge",
+      "path": "src/forge/doctor.py",
+      "line": 320,
+      "text": "Merge cleanup ignores live shells and agents throughout its process ancestry",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worktree_recovery.py\tA file deletion error during retry silently stops cleanup for every other item",
+      "kind": "edge",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 709,
+      "text": "A file deletion error during retry silently stops cleanup for every other item",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worktree_recovery.py\tFollow-up: Restore can turn a verified symbolic link into a regular file",
+      "kind": "edge",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 554,
+      "text": "Follow-up: Restore can turn a verified symbolic link into a regular file",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_orphan_cleanup.py\tGate: the recovery byte-preservation test expects different bytes from its Windows fixture",
+      "kind": "edge",
+      "path": "tests/test_orphan_cleanup.py",
+      "line": 66,
+      "text": "Gate: the recovery byte-preservation test expects different bytes from its Windows fixture",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_orphan_cleanup.py\tStandard: Pending-cleanup tests depend on private record fields",
+      "kind": "edge",
+      "path": "tests/test_orphan_cleanup.py",
+      "line": 323,
+      "text": "Standard: Pending-cleanup tests depend on private record fields",
+      "from": "review",
       "item": "FORGE-ORPHAN-1/CLEAN",
       "status": "open",
       "closed_by": null

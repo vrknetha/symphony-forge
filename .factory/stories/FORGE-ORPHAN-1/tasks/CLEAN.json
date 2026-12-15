@@ -106,23 +106,198 @@
       "security": false,
       "title": "Test: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.",
       "work": 2
+    },
+    {
+      "area": "_scan_worktree() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 264,
+      "outcome": "open",
+      "reason": "",
+      "round": 5,
+      "security": true,
+      "title": "Windows directory junctions let cleanup delete files outside the worktree",
+      "work": 2
+    },
+    {
+      "area": "inspect_worktree() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 219,
+      "outcome": "open",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: clean filters hide local results",
+      "work": 3
+    },
+    {
+      "area": "_checkout_in_use() in src/forge/doctor.py",
+      "file": "src/forge/doctor.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 320,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Merge cleanup ignores live shells and agents throughout its process ancestry",
+      "work": 2
+    },
+    {
+      "area": "_clear_verified() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 709,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "A file deletion error during retry silently stops cleanup for every other item",
+      "work": 2
+    },
+    {
+      "area": "_setup_dirty_advanced() in tests/test_orphan_cleanup.py",
+      "file": "tests/test_orphan_cleanup.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 66,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Gate: the recovery byte-preservation test expects different bytes from its Windows fixture",
+      "work": 1
+    },
+    {
+      "area": "test_3_merged_cleanup_saves_verifies_and_retries() in tests/test_orphan_cleanup.py",
+      "file": "tests/test_orphan_cleanup.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 323,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Standard: Pending-cleanup tests depend on private record fields",
+      "work": 2
+    },
+    {
+      "area": "_reconstruct_to() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 2,
+      "harm": 3,
+      "line": 554,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 5,
+      "security": false,
+      "title": "Follow-up: Restore can turn a verified symbolic link into a regular file",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5f11e51773b17a5fd88cd2b5ce26da34e209f12290415b5d852b72f94d6038f7",
-    "changed": "01d725a9c3a22b6e0db45189ef586e258409dd35d60b098108b15753dd6fc879",
-    "commit": "2c259e372e7e61d390ed2a53c7269d30edb66930",
+    "branch_diff": "70bd34f7d673b01d05b14c27367931091646f750e6cd4a8800a3b2c9cd4aa0b8",
+    "changed": "883a6d463d91524dfc82ec6346691b88cc04fd5dcfa965de19b26916165d8a33",
+    "commit": "6e41e92ef8ba00de2d519bf5b331dbfdd4716fc8",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "f30e4173-9a9f-4550-b026-cba2cec9d270",
-    "last_finding_number": 8,
-    "status": "clean"
+    "finding_numbers": {
+      "1": 9,
+      "2": 10,
+      "3": 11,
+      "4": 12,
+      "5": 13,
+      "6": 14,
+      "7": 15
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A Windows developer links a shared data directory into a worktree using a directory junction.\nAt src/forge/worktree_recovery.py:264\u2013267, the scanner descends into a junction as an ordinary directory. [Python 3.11's directory walker](https://github.com/python/cpython/blob/3.11/Lib/os.py#L371-L383) skips symbolic links, and [its Windows stat implementation](https://github.com/python/cpython/blob/3.11/Python/fileutils.c#L1016-L1026) distinguishes junctions from symbolic links. Consequently, the external files are classified as verified extras at line 661. The ancestor check at line 688 misses the junction too, allowing line 709 to unlink the external files. This is distinct from the previously repaired symlink restoration order. Refuse traversal and cleanup through directory junctions on initial cleanup and retry.\nAdds work: Detect Windows directory junctions before traversing or clearing paths; F 1 x H 3 = 3; 2 x C = 2\nRaise: Security",
+        "file": "src/forge/worktree_recovery.py",
+        "gain": 5,
+        "harm": 5,
+        "line": 264,
+        "priority": "P1",
+        "title": "Windows directory junctions let cleanup delete files outside the worktree",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 5\nRaise: Data loss\nCase: normal use - A developer runs a tracked notebook in a repository configured with nbstripout and keeps its results locally.\nThe additional byte comparison at src/forge/worktree_recovery.py:219 covers only specially flagged index entries. An ordinary tracked notebook can contain unique results while reporting clean because [nbstripout's Git filter](https://github.com/kynan/nbstripout#using-as-a-git-filter) strips those results from Git's comparison. This is new evidence beyond the settled assume-unchanged case. Both inspections take the no-save path, and [Git worktree removal uses the same status-based decision](https://github.com/git/git/blob/v2.48.0/builtin/worktree.c#L1183-L1218). The local results disappear without a recovery copy. Check affected tracked files against their clean checkout representation before allowing removal without a save.\nAdds work: Detect working-file changes concealed by Git clean filters; F 1 x H 3 = 3; 2 x C = 4",
+        "file": "src/forge/worktree_recovery.py",
+        "gain": 5,
+        "harm": 5,
+        "line": 219,
+        "priority": "P1",
+        "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: clean filters hide local results",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - An agent working inside the task checkout launches forge merge with the subprocess working directory set to the main checkout.\nAt src/forge/doctor.py:320, ignore_ancestors excludes every ancestor process from checkout protection. The merge path enables this at src/forge/worktree_recovery.py:780 and 833. The agent or shell can therefore still be using the task folder when Forge moves and removes it. Restrict the exemption to identifiable Forge handoff processes and their read-only Git helpers, preserving protection for other ancestors.\nAdds work: Narrow the process exemption to the handoff that needs it; F 2 x H 2 = 4; 2 x C = 4",
+        "file": "src/forge/doctor.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 320,
+        "priority": "P1",
+        "title": "Merge cleanup ignores live shells and agents throughout its process ancestry",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A pending checkout contains a read-only file on Windows or a file in a directory whose permissions prevent deletion.\nThe unlink calls at src/forge/worktree_recovery.py:701 and 709 can raise OSError. The retry at line 1026 lets that exception escape. In src/forge/doctor.py:408\u2013428, the pending loop has only a finally clause per item, and the enclosing exception handler returns zero before processing subsequent pending records or newly finished folders. Every retry can encounter the same file and silently stop the sweep. Convert clearing errors into an actionable per-item failure that retains the pending record and saved-copy location, and continue with independent items.\nAdds work: Handle filesystem clearing failures per checkout; F 2 x H 2 = 4; 2 x C = 2",
+        "file": "src/forge/worktree_recovery.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 709,
+        "priority": "P1",
+        "title": "A file deletion error during retry silently stops cleanup for every other item",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - The platform test runs on Windows.\nAt tests/test_orphan_cleanup.py:66\u201367 and 75, the fixture writes uv.lock, app.py and notes.txt using write_text with default newline handling. [Python translates these newlines to the platform separator](https://docs.python.org/3.11/library/io.html#io.TextIOWrapper), producing CRLF on Windows. The restore assertions require literal LF bytes for all three files. Correct byte-preserving recovery therefore fails the test. Write explicit fixture bytes or compare the restored bytes against the original files captured before cleanup.",
+        "file": "tests/test_orphan_cleanup.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 66,
+        "priority": "P1",
+        "title": "Gate: the recovery byte-preservation test expects different bytes from its Windows fixture",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - The pending record representation changes while the CLI and Git worktree behavior remain unchanged.\nThe applicable test rule says, \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d At tests/test_orphan_cleanup.py:323\u2013324 and 366\u2013367, the test parses pending.json and uses its moved_path field to locate both registered and unregistered checkouts. A representation-only change breaks these tests. Locate the registered checkout through Git's worktree listing and the unregistered leftover through the location Forge reports, then retain the queue and file-preservation assertions.",
+        "file": "tests/test_orphan_cleanup.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 323,
+        "priority": "P1",
+        "title": "Standard: Pending-cleanup tests depend on private record fields",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 3\nCase: rare - A POSIX user has core.symlinks=false in their global Git configuration and saves an untracked symbolic link.\nVerification explicitly enables core.symlinks at src/forge/worktree_recovery.py:554. The generated restore configuration at line 96 and the shipped run-reference commands omit that setting. [Git documents that disabling symbolic links checks them out as ordinary files](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coresymlinks). The restore can succeed with the wrong file type despite verification passing. Apply the same POSIX symlink setting to both restore paths and exercise the generated command with that global configuration.",
+        "file": "src/forge/worktree_recovery.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 3,
+        "line": 554,
+        "priority": "P2",
+        "title": "Follow-up: Restore can turn a verified symbolic link into a regular file",
+        "work": 1
+      }
+    ],
+    "id": "4c595a8a-de63-49bf-8239-40bf66e0efca",
+    "last_finding_number": 15,
+    "status": "blocked"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T02:52:54.154305+00:00",
@@ -240,16 +415,21 @@
       "at": "2026-12-15T07:15:40.214158+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T07:58:53.052190+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T07:58:53.053486+00:00",
+      "round": 5,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-15T05:59:18.203099+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-15T07:58:53.053486+00:00",
     "file": "src/forge/worktree_recovery.py",
-    "reason": "Continue with recommended: chain restore commands so clone creation must succeed before fetch/reset and keep Windows restore owner-only.",
-    "wait_id": "4950d10c-62f3-4fef-9f52-8f7c3a1a4ee5",
-    "worker_round": 3
+    "wait_id": "2840f520-e3c1-4a42-a3cf-b97204db6c3e"
   },
   "stuck": {
     "close": "122040e2-71a8-4e38-a072-a2a87fe957bd",
