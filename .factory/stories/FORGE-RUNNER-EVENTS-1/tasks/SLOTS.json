@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-15T16:13:39.640492+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-SLOTS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -63,7 +64,19 @@
     {
       "at": "2026-12-15T16:13:39.625246+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T16:15:06.586180+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "90b0b8c51a096ea574405753134155afddac0066",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
