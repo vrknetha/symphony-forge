@@ -16,7 +16,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Iterable
 
-from forge import __version__, antigravity, checks, claude_sdk, close, codex, design_skills, init, machine, quicktest, repo, review, story, sync, task
+from forge import __version__, agent_tools, antigravity, checks, close, codex, design_skills, init, machine, quicktest, repo, review, story, sync, task
 
 COMMANDS = [{"words": "doctor", "run": "doctor", "changes_state": False,
     "help": "Check tools, versions, hooks, adapter drift and the named CI checks", "args": [(('--fix',), {"action": "store_true", "help":
@@ -678,15 +678,14 @@ def doctor(args: argparse.Namespace) -> int:
                  or cfg["tools"] == "claude" and on_claude)):
         add(f"{cfg['tools']} is not installed or not on PATH.", INSTALL[cfg["tools"]])
     # Kits supply their own executables; their repair needs no standalone program.
-    needs_sdk = bool(cfg["tools"] == "both" or cfg["tools"] == "codex"
-                     and (cfg["codex_fast"] == "off" or programs["claude"]))
-    if antigravity_selected:
-        needs_sdk = bool(on_codex and needs_sdk)
-    needs_sdk = needs_sdk or cfg.get("reviews") == "codex"
-    sdk_failed = ""
-    if args.fix and needs_sdk and shutil.which("uv") and codex.sdk_problem():
-        try: codex.install()
-        except repo.Refused as refused: sdk_failed = str(refused).partition("\nNext: ")[0]
+    routes = agent_tools.setup_routes(cfg, workers=workers)
+    sdk_routes = [driver for driver in routes if driver.private_sdk]
+    sdk_failed: dict[str, str] = {}
+    if args.fix and shutil.which("uv"):
+        for driver in sdk_routes:
+            if driver.health(reuse=False):
+                try: driver.install_sdk()
+                except repo.Refused as refused: sdk_failed[driver.family] = str(refused).partition("\nNext: ")[0]
     for tool in ("git", "gh", "uv"):
         if not shutil.which(tool): add(f"{tool} is not installed or not on PATH.", INSTALL[tool])
     if shutil.which("gh") and repo.run("gh", "auth", "status", cwd=top).returncode: add("gh is not signed in to GitHub.", "gh auth login")
@@ -695,7 +694,7 @@ def doctor(args: argparse.Namespace) -> int:
     if on_codex and init.signed_in("codex", top) is False:
         add("Codex is not signed in.", "codex login")
     if antigravity_selected:
-        if problem := antigravity.problem():
+        if problem := agent_tools.tool("antigravity", cli=True).health():
             add(problem, antigravity.INSTALL)
         else:
             signed_in, reason = antigravity.signed_in(top)
@@ -711,16 +710,9 @@ def doctor(args: argparse.Namespace) -> int:
                 elif signed_in is None:
                     add(f"Forge could not check Antigravity's sign-in for this checkout: {reason}.",
                         "run agy to check it, then forge doctor")
-    if needs_sdk and (problem := sdk_failed or codex.sdk_problem()): add(problem)
-    needs_claude_sdk = bool(cfg["tools"] == "both" or cfg["tools"] == "claude" and programs["codex"])
-    if antigravity_selected:
-        needs_claude_sdk = bool(on_claude and needs_claude_sdk)
-    needs_claude_sdk = needs_claude_sdk or cfg.get("reviews") == "claude"
-    claude_failed = ""
-    if args.fix and needs_claude_sdk and shutil.which("uv") and claude_sdk.sdk_problem():
-        try: claude_sdk.install()
-        except repo.Refused as refused: claude_failed = str(refused).partition("\nNext: ")[0]
-    if needs_claude_sdk and (problem := claude_failed or claude_sdk.sdk_problem()): add(problem)
+    for driver in sdk_routes:
+        if problem := sdk_failed.get(driver.family) or driver.health(reuse=False):
+            add(problem)
     try:  # the reviewer close runs, at the version Forge pins
         review.helper()
     except repo.Refused as refused: add(str(refused).partition("\nNext: ")[0], INSTALL["autoreview"])

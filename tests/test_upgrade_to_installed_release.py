@@ -328,9 +328,11 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
         assert 'model: "claude-opus-5-5"' in previous
         upgrade.on_main(path, previous + "\n")
-    # History.story installs a reader model. Replace it with the earlier release's selection.
-    settings = re.sub(r"^models\.grill\.claude = .*\n", "", settings, flags=re.M)
-    settings = ('models.grill.claude = { model = "opus", effort = "medium" }\n'
+    # History.story installs a reader model. Replace it with the earlier release's selection
+    # and configure native Claude work so upgrade proves unused private SDKs stay absent.
+    settings = re.sub(r"^(?:tools|workers|models\.grill\.claude) = .*\n", "", settings, flags=re.M)
+    settings = ('tools = "claude"\nworkers = "claude"\n'
+                'models.grill.claude = { model = "opus", effort = "medium" }\n'
                 'models.explore.codex = { model = "gpt-6-luna", effort = "high" }\n' + settings)
     upgrade.on_main("forge.toml", settings)
     app_inputs = {"apps/mobile/package.json": '{"dependencies":{"expo":"*"}}',
@@ -338,8 +340,23 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                   "apps/api/app/catalog/models.py": (
                       'class Product(Base):\n    __tablename__ = "product"\n'
                       '    __table_args__ = {"schema": "catalog"}'),
-                  "apps/api/tests/test_module_schemas.py": 'SCHEMAS = ["catalog", "orders"]'}
+                  "apps/api/tests/test_module_schemas.py": 'SCHEMAS = ["catalog", "orders"]',
+                  ".forge/database-tests.toml": (
+                      '[[groups]]\nname = "conversations"\n'
+                      'tests = ["apps/api/test/conversations*.db.test.ts"]\n'
+                      'source = ["apps/api/src/conversations/**"]\n'
+                      'shared = ["prisma/schema.prisma"]\n'
+                      'command = "devtools/scripts/test-db.sh --workspace api apps/api/test/conversations.db.test.ts"')}
     for path, content in app_inputs.items():
+        upgrade.on_main(path, content)
+    retired_guides = (".claude/skills/forge/migrate-skill.md", ".codex/skills/forge/migrate-skill.md")
+    for path in retired_guides:
+        upgrade.on_main(path, "# Retired migration guide\nRun `forge migrate`.\n")
+    preserved_old_files = {
+        "factory/forge.sh": "#!/bin/sh\necho old forge\n",
+        ".gstack/config.json": '{"mode": "legacy"}\n',
+    }
+    for path, content in preserved_old_files.items():
         upgrade.on_main(path, content)
     other = _other_repo(tmp_path, upgrade.repo.bin)
     hold_agents(upgrade.env)
@@ -358,14 +375,26 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         if adopted:
             result = upgrade.run(release)
         else:
-            # Upgrade runs the new release's sync, which moves Forge's old plugin.
+            # Upgrade runs the new release's sync, which moves Forge's old plugin and must leave
+            # absent private SDKs uninstalled for a native Claude chat even with codex on PATH.
             plugins = SimpleNamespace(bin=tmp_path / "claude-plugins")
             plugins.bin.mkdir()
             _claude(plugins, markets=[{"name": "forge", "source": "github", "repo": "knacklabs/symphony-forge"}],
                     plugins=[{"id": "forge@forge", "version": "1.2.55", "scope": "user", "enabled": True}])
+            _install(plugins.bin, "codex", f"#!{sys.executable}\nprint('codex-cli 0.1.0')\n")
+            no_sdks = tmp_path / "upgrade-no-sdks"
             with monkeypatch.context() as local:
+                local.delenv("CODEX_THREAD_ID", raising=False)
+                local.setenv("CLAUDECODE", "1")
+                local.setenv("FORGE_NO_RUNNER", "1")
+                local.setenv("XDG_DATA_HOME", str(no_sdks))
                 local.setenv("PATH", f"{plugins.bin}{os.pathsep}{os.environ['PATH']}")
                 result = upgrade.run(release)
+            assert not (no_sdks / "forge" / "claude-sdk").exists()
+            assert not (no_sdks / "forge" / "codex-sdk").exists()
+            assert not [call for call in upgrade.uv()
+                        if call["args"][:2] == ["pip", "install"]
+                        and call["args"][-1].startswith(("claude-agent-sdk==", "openai-codex=="))]
             assert [row["id"] for row in _state(plugins)["plugins"]] == [
                 "symphony-forge@symphony-forge"], result.stdout + result.stderr
             assert [row["name"] for row in _state(plugins)["markets"]] == ["symphony-forge"]
@@ -389,8 +418,16 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert upgrade.env.review_calls() == reviews_before
         for path, content in app_inputs.items():
             assert upgrade.show(path, f"fix/{name}") == content
+        for path, content in preserved_old_files.items():
+            assert upgrade.show(path, f"fix/{name}") == content.rstrip("\n")
         commit = upgrade.repo.git("log", "-1", "--format=%H", "--grep", f"^Upgrade Forge to {release}$",
                                   f"fix/{name}")
+        status_lines = upgrade.repo.git("diff-tree", "--no-commit-id", "--name-status", "-r", commit).splitlines()
+        deleted = {line.split("\t", 1)[1] for line in status_lines if line.startswith("D\t")}
+        for path in retired_guides:
+            assert path in deleted, status_lines
+            assert subprocess.run(["git", "cat-file", "-e", f"fix/{name}:{path}"],
+                                  cwd=upgrade.repo.path).returncode != 0
         for host in (".claude", ".codex"):
             for skill in ("animate", "animate-expo", "write-swift"):
                 assert f"name: {skill}" in upgrade.show(f"{host}/skills/{skill}/SKILL.md", commit)
@@ -405,6 +442,10 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in change_step
         assert "pull_request_target:" not in tests_workflow
         assert "  merge_group:" in tests_workflow
+        assert "  database-tests:" in tests_workflow
+        assert "python -I -S .forge/pr-database.py select" in tests_workflow
+        assert upgrade.show(".forge/pr-database.py", f"fix/{name}") == (
+            ROOT / "src/forge/pr_database.py").read_text(encoding="utf-8").rstrip("\n")
         assert "  workflow_run:" in review_workflow
         assert "  review-merge-group:" in review_workflow
         # The release fixture appends its marker to the source template. Both hosts
@@ -421,13 +462,23 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "forge next --move ITEM --after OTHER" in guide
             assert "Use `forge next --offline` for local runner status and saved owner stops." in guide
             assert "Use plain `forge next` for current GitHub status." in guide
+            assert "install a private Codex or Claude SDK only for configured routes that use it" in guide
+            assert "existing repos get them on `forge upgrade <release>`" in guide
+            assert "pass mechanical review without a model" in guide
             assert "](prototype-reference.md#mainline-deploy)" in guide
             assert "](run-reference.md#slack-coordinator-setup)" in guide
+            assert "forge migrate" not in guide
+            assert "migrate-skill.md" not in guide
+            settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
+            assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref
+            assert "Initial migration" not in settings_ref
             deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
             assert "## Mainline Deploy\n" in deployment
             assert "Deploy dev, and wait until dev reports healthy" in deployment
             run_ref = upgrade.repo.git("show", f"{folder}/run-reference.md")
             assert "## Slack coordinator setup\n" in run_ref
+            slow_ci_ref = upgrade.repo.git("show", f"{folder}/slow-ci-reference.md")
+            assert "### Related database tests on pull requests\n" in slow_ci_ref
             for token in (
                 "forge-slack manifest", "message.channels", "channels:history",
                 "message.groups", "groups:history", "0600", "xapp-", "xoxb-",

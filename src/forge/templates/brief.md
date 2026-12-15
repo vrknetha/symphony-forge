@@ -59,7 +59,7 @@ $delegation
   covered by the task (including its Done-when details) names `forge.toml`.
   It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
   passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
-  unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
+  unchanged. Initial adoption keeps its new settings until its first pull request merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
 - Antigravity reviews, cold reads and asks run in a throwaway clone with a full shell.
@@ -277,6 +277,9 @@ the Proof list instead of the Tests column.
 
 List required pytest files or node IDs in `.forge/always-tests.txt`, one per line.
 They join `always_test` even for broad selections and docs-only changes.
+
+With `.forge/database-tests.toml`, PR and merge queue CI runs only changed database groups in
+sequence against a temporary database, and main runs the full suite.
 
 You may update tests when Done-when deliberately changes behaviour: explain the old and new contract in
 the test and handoff, and never weaken a test to hide a defect. Call a test failure
@@ -562,9 +565,6 @@ text, low contrast or a wrong address. To waive one kind, add `waive: { '<kind>'
 Use only test data in screenshots. In CI-test repos, leave tests outside the round check to pull request CI.
 Review can use screenshots from that run for the reviewed commit. In local-test repos with browser
 tests, run them after your last commit for the review screenshots.
-On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
-A step that reaches Playwright through another file still runs. Pull request checks and close
-keep their configured browser steps.
 The rendered check runs with browser tests in the full test command and nightly full run.
 For Forge's separate browser job, follow this default.
 Keep all browser projects in the nightly full command and outside `fast_test`.
@@ -679,6 +679,7 @@ lines that name its ID in the same change.
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
+Eligible in-place edits to ordinary `docs/` Markdown or client-facing release-note bullets pass a mechanical review check without calling a model; the accuracy and completeness of the prose remain the author's responsibility, and required tests and pull-request checks still run.
 
 Before close, put a `Proof list:` paragraph in your last commit message (close reads commit messages only, not your report; `forge handback` copies a Proof list from your report into a commit only when you wrote none): each covered item has a numbered line `- <n>: <test> (<decision>)` (a fix uses `- Done when:`, and `- 1, 3:` covers two items), naming a pytest node ID or file, or a Vitest or Playwright file with an optional title in backticks, such as `path.test.ts::title` or `path.spec.ts::suite > title`; the decision is `reuse`, `extend <closest test>`, or `new; closest <test or none>; proves <outcome>`, and `check:` replaces the test only for an item that changes only settings, docs or tests, or whose proof can exist only after the merge (naming the check).
 Write no test results: close refuses an item with no test, a named test that is not on the branch, and a named pytest test that did not run, failed or was skipped. Name any other check with its result. Every commit's `Proof list:` carries

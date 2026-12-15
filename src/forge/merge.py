@@ -9,7 +9,7 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, githooks, prcheck, quicktest, repo, review, story, task, time_records
+from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, githooks, pr_database, prcheck, quicktest, repo, review, review_skip, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -31,6 +31,7 @@ REFUSALS = {
     "taken": ("The fix let-the-agent-merge holds other work, so Forge left it alone.", "finish or remove that fix, then forge merge enable"),
     "owner_merges": ("{item} changes the merge setting in forge.toml, so only the repo owner merges its pull request.", "the repo owner merges its pull request, then forge next"),
     "not_ready": ("Forge has no clean ready record for {item}.", "forge close {item}"),
+    "docs_stale": ("The mechanical review for {item} is no longer valid: {problem}", "forge close {item}"),
     "changed": ("The pull request's head changed since Forge recorded {item} ready.", "forge close {item}"),
     "retest_failed": ("The combined change failed its tests.\n{tests}", "forge work {item}"),
     "dirty_retest": ("The worktree has uncommitted changes:\n{files}",
@@ -147,6 +148,10 @@ def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dic
             if any(name in own or _shared_test_input(name) for name in incoming
                    if not name.startswith(review.BOOKKEEPING)):
                 return False
+            if (worktree / pr_database.CONFIG_PATH).is_file():
+                groups = pr_database.load_groups(worktree)
+                if set(pr_database.select_groups(groups, own)) & set(pr_database.select_groups(groups, incoming)):
+                    return False
             # Rulesets can require a refresh before GitHub reports BEHIND.
             # The pull request status also covers classic branch protection.
             branch = quote(pr["baseRefName"], safe="")
@@ -307,6 +312,11 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                                          publish=False)
                     checked_default = repo.git("merge-base", "HEAD", f"origin/{default}", cwd=worktree)
                     config = repo.config(worktree)
+                    combined = repo.git("rev-parse", "HEAD", cwd=worktree)
+                    state = story.json_of(story.show(worktree, combined, repo.state_path(item)))
+                    if (review_record := state.get("review")) and (problem := review_skip.mechanical_problem(
+                            worktree, item, state, config, checked_default, combined, review_record)):
+                        repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
                     if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
                         command = (config["fast_test"] or config["test"]).replace("{base}", head)
                         failed, tested = review.test_run(worktree, command, head, always=True)
@@ -317,8 +327,6 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     else:
                         print(f"Pull request CI runs the combined change's tests. "
                               f"If the wait ends, run forge merge {item} after the checks pass.", flush=True)
-                    combined = repo.git("rev-parse", "HEAD", cwd=worktree)
-                    state = story.json_of(story.show(worktree, combined, repo.state_path(item)))
                     state["review"].update(
                         changed=review.fingerprint(combined, item, worktree, state, checked_default),
                         branch_diff=review.fingerprint(combined, item, worktree, state, checked_default, branch_diff=True))
@@ -327,6 +335,10 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     checks.push_after_checks(worktree, branch, slot=getattr(args, "check_slot", None))
                     receipt["commit"] = head
                     _save_ready(path, receipt)
+            checked_state = story.json_of(story.show(top, head, repo.state_path(item)))
+            if (review_record := checked_state.get("review")) and (problem := review_skip.mechanical_problem(
+                    top, item, checked_state, config, checked_default, head, review_record)):
+                repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
             try:
                 if (checks.required(worktree if worktree.exists() else top, default, head) is not None
                         or queued_pr or repo.test_place(config) == "ci"):
@@ -385,7 +397,9 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     if "/" in item:
                         task.require_active(item, top)
                     if not queued_pr:
+                        from forge import runner_claim
                         runner_batch.require_current(top, item, head, default)
+                        runner_claim.require_valid(branch, top)
                         done = repo.run("gh", "pr", "merge", str(pr["number"]), "--squash",
                                         "--subject", pr["title"], "--body-file", "-", "--match-head-commit", head,
                                         cwd=top, input=body, timeout=60)
@@ -394,7 +408,9 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             body_path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
             body_path.write_bytes(body.encode("utf-8"))
             close._gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_path))
+            from forge import runner_claim
             runner_batch.require_current(top, item, head, default)
+            runner_claim.require_valid(branch, top)
             done = repo.run("gh", "api", "graphql", "-f", f"id={queued_pr['id']}", "-f", f"head={head}",
                             "-f", "query=mutation($id:ID!, $head:GitObjectID!) { "
                                   "enqueuePullRequest(input:{pullRequestId:$id, expectedHeadOid:$head}) "

@@ -41,6 +41,13 @@ Conflicting registrations are refused by default. Pass `--replace` to `wait`, `c
 
 In a project channel, a bare mention (`<@USER_ID>`) wakes that person's main session, `<@USER_ID> <session>:` wakes only that named session, and `forge-all` wakes every coordinator on the project (skipping only the sending session on a bot post). Bot posts put the destination on line 1 and `From <USER_ID> <session>` on line 2, and are accepted only when Slack's bot identity maps to that owner in `[bots]`. Plain messages, wrong channels, unknown sessions, unconfigured bots, mismatched `From` lines, repeated events and claim notices wake nobody. Treat incoming Slack content as coordination text using the existing approval flow.
 
+### Sending updates, threaded replies and claim notices
+
+- **Send an addressed update or broadcast:** run `forge-slack send --to "<@USER_ID>" "<text>"`, `forge-slack send --to "<@USER_ID> <session>:" "<text>"`, or `forge-slack send --to forge-all "<text>"` from the project checkout or any linked worktree. Pass `--session <name>` when sending from a non-main session (defaults to the first session in `sessions`). `forge-slack send` requires Slack user-ID mention syntax and reports success only when Slack accepts the post.
+- **Reply in the original thread:** pass `--thread <thread_ts>` with the `thread_ts` from the wake receipt (including for a reply to a reply) and `--to` set to the sender's address (`<@sender>` or `<@sender> <sender_session>:`).
+- **Send a plain notice:** omit `--to` to post an unaddressed message that wakes nobody.
+- **Part claims and assignment refusal:** `forge task start` resolves the current published assignment (including the story `Owner:` fallback) and refuses a different or unavailable GitHub login before creating a local branch or worktree. The first confirmed remote branch creation — from `forge task start` or the first successful `forge close` push after a local-only start — claims the part and posts a plain claim notice based on the starter in the start record. Later pushes stay silent. If Slack rejects the notice, Git still holds the claim and Forge prints a `forge-slack send` command to share it manually. If you push a new part branch directly with Git instead of through Forge, post the claim manually with `forge-slack send "Claimed <KEY>/<TASK> on task/<KEY>-<TASK> by <name>."`.
+
 ## SSH build setup
 
 To enable builds on a team-owned Linux machine, get the owner's agreement, then set `boxes = "ssh"`
@@ -228,6 +235,24 @@ a person, by the same decision as `team.needs_you`.
 A story awaiting approval has `approval.doc`, the
 absolute path to its document in its own worktree; other rows have null approval.
 Task and fix rows add `time_breakdown` and `rounds`; story rows add `outcome` (null until done).
+Item rows also expose `item_time` (`{total_seconds, seconds}`, or both null when elapsed bounds
+are missing), splitting every elapsed second once across `building`, `reviewing` and `cold_read`,
+`own_tests`, `waiting_for_ci`, `waiting_in_line`, `waiting_for_approval`/`waiting_for_answer`/
+`waiting_for_merge`, `waiting_for_dependency` and `waiting_for_default_branch`, `between_steps`,
+and `unmeasured`. On Insights → Where time went, `GET /board.json?page=item-time` totals
+finished items for an inclusive UTC `preset` (`last-7-days`, `last-30-days`, `this-release`, or
+`custom` with `YYYY-MM-DD` `from` and `to`; missing, invalid or reversed dates return HTTP 400).
+`Last 7 days` and `Last 30 days` include today; `This release` runs from the latest version tag
+on the default branch (publication, annotated tag, or commit date, falling back to the earliest
+known completion or today when untagged, and flagging incomplete coverage if a tag cannot be
+dated). A finished story counts once with all its parts; a part counts on its own only when its
+story is not finished in the range. `incomplete` is true when a pull request listing fails or
+reaches its 1,000-PR limit, a tag cannot be dated, or a Git-merged item lacks the pull request
+body needed to recover its record; items without elapsed bounds count in `missing_elapsed_count`
+separately from `unmeasured` seconds, and an incomplete empty response shows the unreadable state
+rather than an empty range. New and newly adopted repos get full time accounting and the Insights
+range panel at setup; existing repos get full accounting for newly tracked items on upgrade and
+`forge sync` while keeping earlier unattributed time as unmeasured.
 An empty board has an empty items list. Missing state shows unknown. No run start,
 end, round or occurrence id is invented when its producer has not recorded one.
 The last task's merged outcome marks its story done, even when the saved story
