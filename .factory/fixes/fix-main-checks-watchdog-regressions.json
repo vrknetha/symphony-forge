@@ -7,22 +7,74 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "known": [],
+  "known": [
+    {
+      "area": "_wait() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 398,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Reject a different PR head on the first check pass",
+      "work": 2
+    },
+    {
+      "area": "Subscription.pull() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 341,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Follow-up: Avoid serializing unrelated single-PR reads",
+      "work": 2
+    }
+  ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8559ed1053e641ac95c08bb11b0f757f25a400b61701920db90ed5438720715f",
-    "changed": "18be73ba34cd2dcf2bf067ea4f6ad5f73f8de59c835bfd9033b381d03b00bacf",
-    "commit": "215cce94c38c8c62dfc7e373e9bc9f9fd3895471",
+    "branch_diff": "4f09ddfd6a7446cd6f6c39a787818ff25693d176b5d2060da193432df142f602",
+    "changed": "1c0c705239942879bb0eeb8c7a7efe180832ab27806c83540dd1221645f13d7e",
+    "commit": "a5fade7d160060f65c91ea05e0b5ab7fd93128f2",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "ae7247a3-af16-41db-88ee-18c3a802cbf8",
-    "last_finding_number": 0,
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - another push changes the PR head before the first status read.\nThe new matched_head condition ignores a nonempty, different headRefOid until an earlier read has matched sha. If the PR stays on the newer commit, the waiter can continue evaluating green checks for the old commit and also skips the conflict check. Preserve compatibility with missing headRefOid values while refusing an explicit mismatch or requiring it to converge before accepting success.",
+        "file": "src/forge/checks.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 398,
+        "priority": "P1",
+        "title": "Reject a different PR head on the first check pass",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 2\nEvery pull read uses the same repository-wide fetch lock, including single gh pr view requests for unrelated branches. The lock remains held throughout run_remote(). Ten concurrent closes requiring separate initial PR reads therefore still incur ten sequential network round trips, and one slow request delays all the others. Use target-specific locks for reads that cannot participate in a batch, retaining coordination for shared batches.\nAdds work: separate independent PR fetch locks; F 2 x H 2 = 4; 2 x C = 4",
+        "file": "src/forge/github_watch.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 341,
+        "priority": "P2",
+        "title": "Follow-up: Avoid serializing unrelated single-PR reads",
+        "work": 2
+      }
+    ],
+    "id": "19f1318b-89de-41a2-a208-ea98dac12c21",
+    "last_finding_number": 2,
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T18:46:55.574658+00:00",
@@ -41,6 +93,10 @@
       "at": "2026-12-15T20:27:54.114796+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T20:45:40.020597+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

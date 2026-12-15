@@ -45,6 +45,28 @@
       "closed_by": "fix-main-checks-watchdog-regressions"
     },
     {
+      "key": "edge\tsrc/forge/checks.py\tReject a different PR head on the first check pass",
+      "kind": "edge",
+      "path": "src/forge/checks.py",
+      "line": 398,
+      "text": "Reject a different PR head on the first check pass",
+      "from": "review",
+      "item": "fix-main-checks-watchdog-regressions",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/github_watch.py\tFollow-up: Avoid serializing unrelated single-PR reads",
+      "kind": "edge",
+      "path": "src/forge/github_watch.py",
+      "line": 341,
+      "text": "Follow-up: Avoid serializing unrelated single-PR reads",
+      "from": "review",
+      "item": "fix-main-checks-watchdog-regressions",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/runner_events.py\tUnrelated lane changes rescan repositories waiting on held locks",
       "kind": "edge",
       "path": "src/forge/runner_events.py",
