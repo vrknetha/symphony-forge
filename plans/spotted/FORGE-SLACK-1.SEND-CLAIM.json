@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/close_remote.py\treconcile calls review.branch_item on a conflicted task state JSON file and reports an unreadable file instead of the merge conflict.",
+      "kind": "bug",
+      "path": "src/forge/close_remote.py",
+      "line": 246,
+      "text": "reconcile calls review.branch_item on a conflicted task state JSON file and reports an unreadable file instead of the merge conflict.",
+      "from": "worker",
+      "item": "FORGE-SLACK-1/SEND-CLAIM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/slack_post.py\tStandard: Slack posting errors must explain what to do next\tFORGE-SLACK-1/SEND-CLAIM",
       "kind": "bug",
       "path": "src/forge/slack_post.py",

@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 286,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 3,
       "harm": 3,
       "line": 501,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 3,
       "harm": 3,
       "line": 42,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 3,
       "harm": 3,
       "line": 191,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -71,77 +71,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b683a75cbf3872ba0c23dca13d7b06ca02e237995e7f46c87ec1ea67533666f3",
-    "changed": "c6c06e4e31c8e1b388217da1d55c4bfa0e0408b114838f52e3e688af50e15d42",
-    "commit": "92527fd1b47dd3d9ca2c03bb046e95dee83ba21d",
+    "branch_diff": "a7492c5a482ac755e0a91ba8b0b7a7fec8d8dbd54eada3171202385bf5b503be",
+    "changed": "53fa2a5743d5f5935364e5379d8d2ac22201575818cf5f9d6801894ce4f27671",
+    "commit": "dc8e3612dd8f05ac6f552cd12367f39ddd9337c1",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - A teammate pushes changes to the same part branch before the local coordinator runs `forge close`.\nThe new `--porcelain` option sends per-ref rejection details to stdout, while line 290 still searches only `error.stderr` for `[rejected]` and `non-fast-forward` or `fetch first`. [Git's push implementation](https://github.com/git/git/blob/master/transport.c#L635-L663) confirms the stream change. Forge consequently retries the unchanged push and can fail instead of entering its existing reconciliation path. Read the rejection status from stdout as well. The failed-start diagnostic in `task.py` also discards the new per-ref rejection output.",
-        "file": "src/forge/close_remote.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 286,
-        "priority": "P1",
-        "title": "Git porcelain output bypasses the existing diverged-branch recovery",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A coordinator without an authenticated GitHub login starts a part with neither a Developer nor a story Owner.\nBoth refusal conditions require `assigned` to be truthy. For an unassigned part, Forge skips `github_login` entirely and proceeds toward branch creation. Item 5 explicitly includes an unavailable GitHub login, and the updated coordinator guide also describes that refusal without qualification. Resolve the login before the assignment comparison and cover an unavailable login on an unassigned part in the command-level test.",
-        "file": "src/forge/task.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 3,
-        "harm": 3,
-        "line": 580,
-        "priority": "P1",
-        "title": "Not done: Forge refuses to create a part branch for someone else's assignment or an unavailable GitHub login",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Two local-only starts recover after the remote becomes available and one checkout has already published its branch.\nThe test discards the losing checkout's `forge close` result and checks only that the Slack post count stayed at two. A failed close, including the porcelain rejection regression in this patch, satisfies that assertion without proving the stated reconciliation outcome. Capture the result and verify that the command reached the intended Git outcome and left the winner's claim intact before asserting that no duplicate notice appeared.",
-        "file": "tests/test_slack_post.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 501,
-        "priority": "P1",
-        "title": "Test: 5 \u2014 Losing checkout can fail before pushing while the claim test passes",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A coordinator sends an update before inviting their app to the project channel.\nThe standard requires that \u201cErrors and empty states say in plain words what happened and what to do next.\u201d Both rejection paths at lines 42 and 48 return only Slack's error code, and the connection failure at line 44 gives no recovery step. The supplied test explicitly exercises `channel_not_found` and `not_in_channel`. Tell the coordinator to check the configured channel and invite the app, or check connectivity and retry for a connection failure. Verify the guidance in the existing subprocess test.\nAdds work: Give actionable guidance for common posting failures; F 2 x H 2 = 4; 2 x C = 2",
-        "file": "src/forge/slack_post.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 42,
-        "priority": "P1",
-        "title": "Standard: Slack posting errors must explain what to do next",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - The second listener fails its readiness check during the two-app integration test.\nThe standard requires \u201cTests own and clean up every process they start, even after a crash.\u201d Both listeners start before the cleanup `try` block, and `start_app_listener` asserts readiness before returning the process. If startup fails, the first listener and any still-running process that failed readiness escape the cleanup block. Register each process for cleanup immediately after `Popen`, before checking readiness.\nAdds work: Cover listener startup with the existing cleanup mechanism; F 1 x H 2 = 2; 2 x C = 2",
-        "file": "tests/test_slack_post.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 191,
-        "priority": "P1",
-        "title": "Standard: Tests own and clean up every process they start",
-        "work": 2
-      }
-    ],
-    "id": "443429d5-0c1a-4154-b512-b1954aa8db83",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "238957c9-523c-4c5c-b955-36eb77018198",
     "last_finding_number": 5,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-09T13:48:28.110460+00:00",
@@ -200,6 +142,10 @@
       "at": "2026-12-15T01:42:18.898883+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T02:01:44.211254+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
