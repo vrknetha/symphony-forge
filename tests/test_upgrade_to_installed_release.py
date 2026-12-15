@@ -263,6 +263,7 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     assert manifest_data["settings"]["socket_mode_enabled"] is True
     assert "message.channels" in manifest_data["settings"]["event_subscriptions"]["bot_events"]
     assert "channels:history" in manifest_data["oauth_config"]["scopes"]["bot"]
+    assert "reactions:write" in manifest_data["oauth_config"]["scopes"]["bot"]
 
 
 pytestmark = pytest.mark.platform
@@ -481,9 +482,13 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "### Related database tests on pull requests\n" in slow_ci_ref
             for token in (
                 "forge-slack manifest", "message.channels", "channels:history",
+                "reactions:write", "reinstall the app to the workspace",
                 "message.groups", "groups:history", "0600", "xapp-", "xoxb-",
+                "coordinator_name", ".names]", "separate Slack app", "main = false",
+                "Antigravity", "T3 Code · Codex",
                 "forge-slack listen", "forge-slack wait", "forge-slack bind",
-                "codex resume", "--replace",
+                "codex resume", "--replace", "--ack-ts", "--kind",
+                "dry developer wit", "zero puns", "retrying CI", "3 turns",
             ):
                 assert token in run_ref, token
         queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))

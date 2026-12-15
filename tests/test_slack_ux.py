@@ -11,6 +11,7 @@ import threading
 import pytest
 
 from test_close import env  # noqa: F401 -- pytest fixture
+from test_setup import _fresh_client
 from test_slack_post import FAKE_WEB_CLIENT, STORY_ASSIGNED, _read_posts
 from test_slack_wake import (
     FAKE_SOCKET_MODE,
@@ -951,3 +952,167 @@ raise SystemExit(0)
                         proc.wait(timeout=5)
             for proc, ths in listeners:
                 _stop_listener(proc, ths)
+
+
+SLACK_GUIDE_TOKENS = (
+    "reactions:write", "reinstall the app to the workspace", "coordinator_name", ".names]",
+    "separate Slack app", "main = false", "Antigravity", "T3 Code · Codex",
+    "T3 Code · Antigravity", "--ack-ts", "--kind", "dry developer wit", "zero puns",
+    "retrying CI", "3 turns",
+)
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_3_all_hosts_round_trip_and_new_client_skill_delivery(repo, gh, tmp_path):
+    with tempfile.TemporaryDirectory(prefix="sux3-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        home = root / "home"
+        home.mkdir()
+        checkout = root / "project"
+        git_env = {
+            **_clean_env(dict(os.environ)),
+            "HOME": str(home), "XDG_CONFIG_HOME": str(root / "git-xdg"),
+            "GIT_CONFIG_GLOBAL": str(home / ".gitconfig"), "GIT_CONFIG_NOSYSTEM": "1",
+        }
+        subprocess.run(["git", "init", "-q", str(checkout)], env=git_env, check=True)
+        subprocess.run(
+            ["git", "-C", str(checkout), "-c", "user.name=Ravi", "-c",
+             "user.email=ravi@example.invalid", "commit", "--allow-empty", "-qm", "init"],
+            env=git_env, check=True,
+        )
+        subprocess.run(["git", "-C", str(checkout), "config", "user.name", "Ravi"], env=git_env, check=True)
+
+        fake_modules, fake_bin = root / "fake", root / "bin"
+        fake_modules.mkdir()
+        fake_bin.mkdir()
+        (fake_modules / "sitecustomize.py").write_text(FAKE_SOCKET_MODE + FAKE_WEB_CLIENT, encoding="utf-8")
+        posts_log, reactions_log, codex_log = root / "posts.jsonl", root / "reactions.jsonl", root / "codex.jsonl"
+        codex_script = fake_bin / "codex"
+        codex_script.write_text(
+            f"#!{sys.executable}\nimport json, os, sys\nargs = sys.argv[1:]\n"
+            'thread = args[args.index("--thread") + 1]\n'
+            'with open(os.environ["FORGE_TEST_CODEX_LOG"], "a", encoding="utf-8") as fh:\n'
+            '    fh.write(json.dumps({"thread": thread}) + "\\n")\n'
+            'print(f"Resumed session {thread}")\n',
+            encoding="utf-8",
+        )
+        codex_script.chmod(0o755)
+
+        cfg = root / "cfg"
+        (cfg / "forge").mkdir(mode=0o700, parents=True)
+        cfg_path = cfg / "forge" / "slack.toml"
+        cfg_path.write_text(
+            'app_token = "xapp-hosts"\nbot_token = "xoxb-hosts"\nteam_id = "T1"\nuser_id = "U1"\n'
+            'machine = "dev-box"\ncoordinator_name = "Atlas"\n\n[bots]\nB1 = "U1"\nB2 = "U2"\n\n'
+            f'[projects.{json.dumps(str(checkout.resolve()))}]\nchannel = "C1"\n'
+            'sessions = ["agy", "t3-agy", "t3-codex", "codex", "claude"]\n',
+            encoding="utf-8",
+        )
+        cfg_path.chmod(0o600)
+        pythonpath = os.pathsep.join((str(fake_modules), str(SOURCE), os.environ.get("PYTHONPATH", "")))
+
+        def make_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+            return {
+                **git_env, "XDG_CONFIG_HOME": str(cfg), "PYTHONPATH": pythonpath,
+                "PATH": os.pathsep.join((str(fake_bin), os.environ.get("PATH", ""))),
+                "FORGE_TEST_POSTS": str(posts_log), "FORGE_TEST_REACTIONS": str(reactions_log),
+                "FORGE_TEST_BOT_TOKENS": json.dumps({"xoxb-hosts": "B1"}),
+                "FORGE_TEST_CODEX_LOG": str(codex_log), **(extra or {}),
+            }
+
+        listener = subprocess.Popen(
+            [sys.executable, "-m", "forge.slack", "listen"], cwd=checkout,
+            env=make_env({"FORGE_TEST_APP_TOKEN": "xapp-hosts", "FORGE_TEST_ACKS": str(root / "acks.log"),
+                          "FORGE_TEST_CLOSED": str(root / "closed.log")}),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        waiters: list[subprocess.Popen] = []
+        try:
+            assert _read_line(listener.stdout) == "READY"
+
+            def send_event(event_id: str, session: str, ts: str, thread_ts: str):
+                ev = {"type": "message", "channel": "C1", "user": "U2",
+                      "text": f"<@U1> {session}: Check build on {session}", "ts": ts, "thread_ts": thread_ts}
+                listener.stdin.write(json.dumps({"envelope_id": f"env-{event_id}",
+                                                 "payload": {"team_id": "T1", "event_id": event_id, "event": ev}}) + "\n")
+                listener.stdin.flush()
+
+            def reply_and_check(session: str, host_env: dict[str, str], expected_host: str, root_ts: str, msg_ts: str):
+                reply = subprocess.run(
+                    [sys.executable, "-m", "forge.slack", "send", "--to", "<@U2>", "--session", session,
+                     "--thread", root_ts, "--ack-ts", msg_ts, "--kind", "handoff", f"Ready from {expected_host}."],
+                    cwd=checkout, env=make_env(host_env), capture_output=True, text=True, timeout=5,
+                )
+                assert reply.returncode == 0, reply.stderr
+                post = _read_posts(posts_log)[-1]
+                assert post["thread_ts"] == root_ts
+                _assert_compact_blocks(
+                    post, f"<@U2> · *🤝 Handoff*\nReady from {expected_host}.",
+                    f"⚒️ Symphony Forge · Atlas (Ravi · {session}) · {expected_host} · dev-box",
+                )
+                assert _active_reactions(reactions_log, msg_ts, bot_id="B1") == {"white_check_mark"}
+
+            wait_hosts = [
+                ("agy", {"ANTIGRAVITY_CONVERSATION_ID": "conv-agy"}, "Antigravity"),
+                ("t3-agy", {"T3_ACP_MCP_NODE": "1", "ANTIGRAVITY_CONVERSATION_ID": "conv-t3"}, "T3 Code · Antigravity"),
+                ("claude", {"CLAUDECODE": "1"}, "Claude Code"),
+            ]
+            for idx, (session, host_env, expected_host) in enumerate(wait_hosts, start=1):
+                w = subprocess.Popen(
+                    [sys.executable, "-m", "forge.slack", "wait", session], cwd=checkout,
+                    env=make_env(host_env), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                )
+                waiters.append(w)
+                assert _read_line(w.stderr) == f"Waiting for Slack messages on session {session}."
+                root_ts, msg_ts = f"170000090{idx}.0001", f"170000090{idx}.0002"
+                send_event(f"host-wait-{idx}", session, msg_ts, root_ts)
+                out, err = w.communicate(timeout=5)
+                assert w.returncode == 0, err
+                receipt = json.loads(out)
+                assert receipt["kind"] == "ask" and receipt["ts"] == msg_ts and receipt["thread_ts"] == root_ts
+                _wait_until(lambda t=msg_ts: _active_reactions(reactions_log, t, bot_id="B1") == {"eyes"},
+                            message=f"{session} wake did not add eyes")
+                reply_and_check(session, host_env, expected_host, root_ts, msg_ts)
+
+            bind_hosts = [
+                ("t3-codex", "22222222-2222-4222-8222-222222222222", {"T3_CODE_WORKSPACE": "1"}, "T3 Code · Codex"),
+                ("codex", "33333333-3333-4333-8333-333333333333", {}, "Codex"),
+            ]
+            for idx, (session, thread_uuid, extra_env, expected_host) in enumerate(bind_hosts, start=1):
+                host_env = {**extra_env, "CODEX_THREAD_ID": thread_uuid}
+                bound = subprocess.run([sys.executable, "-m", "forge.slack", "bind", session],
+                                       cwd=checkout, env=make_env(host_env), capture_output=True, text=True, timeout=5)
+                assert bound.returncode == 0, bound.stderr
+                msg_ts = f"170000091{idx}.0001"
+                send_event(f"host-bind-{idx}", session, msg_ts, msg_ts)
+                _wait_until(lambda u=thread_uuid: codex_log.is_file() and u in codex_log.read_text(encoding="utf-8"),
+                            message=f"{session} codex bind did not wake thread {thread_uuid}")
+                _wait_until(lambda t=msg_ts: _active_reactions(reactions_log, t, bot_id="B1") == {"eyes"},
+                            message=f"{session} codex wake did not add eyes")
+                reply_and_check(session, host_env, expected_host, msg_ts, msg_ts)
+        finally:
+            for proc in waiters:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=5)
+            _stop_listener(listener, [])
+
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    for host in (".claude", ".codex"):
+        folder = client / host / "skills/forge"
+        assert "](run-reference.md#slack-coordinator-setup)" in (folder / "SKILL.md").read_text(encoding="utf-8")
+        run_ref = (folder / "run-reference.md").read_text(encoding="utf-8")
+        for token in SLACK_GUIDE_TOKENS:
+            assert token in run_ref, f"{host} run-reference.md missing {token!r}"
+    manifest_proc = subprocess.run(
+        [sys.executable, "-m", "forge.slack", "manifest"], cwd=client,
+        env={**os.environ, "PYTHONPATH": str(SOURCE)}, capture_output=True, text=True, timeout=5,
+    )
+    assert manifest_proc.returncode == 0, manifest_proc.stderr
+    assert "reactions:write" in json.loads(manifest_proc.stdout)["oauth_config"]["scopes"]["bot"]
