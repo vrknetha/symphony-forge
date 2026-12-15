@@ -1,6 +1,7 @@
 """Post project updates, threaded replies and confirmed Git claim notices to Slack."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 import http.client
 import logging
 import os
@@ -13,15 +14,44 @@ from typing import Any
 from forge import slack_format
 
 ADDRESS = re.compile(r"^(?:forge-all|<@[UW][A-Za-z0-9]+>(?:[ \t]+[^\s:]+:)?)$")
+_NAME_ADDRESS = re.compile(r"^@?([^\s:]+)(?: ([^\s:]+):)?$")
 
 
-def _validate_address(to: str | None) -> str | None:
+def _validate_address(
+    to: str | None,
+    people: Mapping[str, str] | None = None,
+) -> str | None:
     if to is None:
         return None
     address = re.sub(r"[ \t]+", " ", to.strip())
-    if not ADDRESS.fullmatch(address):
-        raise ValueError("Address Slack sends with <@USER_ID>, <@USER_ID> <session>:, or forge-all.")
-    return address
+    if ADDRESS.fullmatch(address):
+        return address
+    if not address.startswith("<@"):
+        match = _NAME_ADDRESS.fullmatch(address)
+        if match:
+            raw_name, session = match.groups()
+            lookup = {
+                key.lower(): uid
+                for key, uid in (people or {}).items()
+                if isinstance(key, str) and isinstance(uid, str)
+            }
+            uid = lookup.get(raw_name.lower())
+            if uid is not None:
+                return f"<@{uid}> {session}:" if session else f"<@{uid}>"
+            if people:
+                configured = ", ".join(sorted(str(key) for key in people))
+                raise ValueError(
+                    f"Unknown Slack person '{raw_name}'. Configured [people]: {configured}. "
+                    "Use one of those names, <@USER_ID>, <@USER_ID> <session>:, or forge-all."
+                )
+            raise ValueError(
+                f"Unknown Slack person '{raw_name}'. Add names under [people] in slack.toml, "
+                "or use <@USER_ID>, <@USER_ID> <session>:, or forge-all."
+            )
+    raise ValueError(
+        "Address Slack sends with <@USER_ID>, <@USER_ID> <session>:, "
+        "a configured [people] name, or forge-all."
+    )
 
 
 def format_send(
@@ -31,10 +61,11 @@ def format_send(
     *,
     to: str | None = None,
     kind: str | None = None,
+    people: Mapping[str, str] | None = None,
 ) -> str:
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Provide a non-empty message to send.")
-    address = _validate_address(to)
+    address = _validate_address(to, people)
     normalized_kind = slack_format.normalize_kind(kind, addressed=address is not None)
     return slack_format.format_envelope(
         user_id, session, text, kind=normalized_kind, address=address,
@@ -215,6 +246,9 @@ def _resolve_person(
 ) -> str:
     if isinstance(person, str) and person.strip():
         return person.strip()
+    mapped = slack_format.resolve_person_name(data)
+    if mapped:
+        return mapped
     try:
         proc = subprocess.run(
             ["git", "config", "user.name"],
@@ -243,7 +277,7 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
     clean_name = _clean_optional(name, "--name", "coordinator name")
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Provide a non-empty message to send.")
-    address = _validate_address(to)
+    address = _validate_address(to, data.get("people"))
     normalized_kind = slack_format.normalize_kind(kind, addressed=address is not None)
     body = slack_format.format_envelope(
         data["user_id"], chosen_session, text, kind=normalized_kind, address=address,

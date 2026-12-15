@@ -1,0 +1,379 @@
+"""Guided, credential-safe setup for ~/.config/forge/slack.toml."""
+from __future__ import annotations
+
+import copy
+import getpass
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+import tempfile
+import tomllib
+from typing import Any
+
+from forge import slack, slack_inbox, slack_post
+
+_CHANNEL_ID = re.compile(r"^[CG][A-Za-z0-9]+$")
+
+
+def _read_tokens_from_stdin() -> tuple[str, str]:
+    raw = sys.stdin.read()
+    if not raw.strip():
+        raise ValueError("Provide a JSON object with app_token and bot_token on stdin.")
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        raise ValueError("Provide valid JSON with app_token and bot_token on stdin.") from None
+    if not isinstance(payload, dict):
+        raise ValueError("Provide a JSON object with app_token and bot_token on stdin.")
+    app_token = payload.get("app_token")
+    bot_token = payload.get("bot_token")
+    if not isinstance(app_token, str) or not isinstance(bot_token, str):
+        raise ValueError("Provide string app_token and bot_token fields on stdin.")
+    return app_token.strip(), bot_token.strip()
+
+
+def _collect_tokens(*, non_interactive: bool, tokens_stdin: bool) -> tuple[str, str]:
+    if tokens_stdin:
+        return _read_tokens_from_stdin()
+    if non_interactive:
+        app_token = (os.environ.get("FORGE_SLACK_APP_TOKEN") or "").strip()
+        bot_token = (os.environ.get("FORGE_SLACK_BOT_TOKEN") or "").strip()
+        if not app_token or not bot_token:
+            raise ValueError(
+                "Set FORGE_SLACK_APP_TOKEN and FORGE_SLACK_BOT_TOKEN, or pass --tokens-stdin, "
+                "in --non-interactive mode."
+            )
+        return app_token, bot_token
+    app_token = getpass.getpass("Slack app-level token (xapp-...): ").strip()
+    bot_token = getpass.getpass("Slack bot OAuth token (xoxb-...): ").strip()
+    if not app_token or not bot_token:
+        raise ValueError("Provide both app_token (xapp-...) and bot_token (xoxb-...).")
+    return app_token, bot_token
+
+
+def _prompt_optional(label: str, default: str | None = None) -> str | None:
+    suffix = f" [{default}]" if default else ""
+    raw = input(f"{label}{suffix}: ").strip()
+    if not raw:
+        return default
+    return raw
+
+
+def _load_existing(path: Path) -> dict[str, Any] | None:
+    if not path.exists():
+        return None
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        slack_inbox.private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+        try:
+            data = tomllib.load(stream)
+        except (tomllib.TOMLDecodeError, UnicodeError):
+            raise ValueError("Fix the TOML syntax in existing slack.toml before running setup.") from None
+    return data if isinstance(data, dict) else {}
+
+
+def _response_field(obj: Any, key: str) -> Any:
+    if hasattr(obj, "get"):
+        return obj.get(key)
+    return None
+
+
+def _auth_test(client: Any) -> tuple[str, str, str | None, str]:
+    from slack_sdk.errors import SlackApiError, SlackClientError
+
+    try:
+        response = client.auth_test()
+    except SlackApiError as error:
+        code = _response_field(getattr(error, "response", None), "error")
+        detail = f" ({code})" if isinstance(code, str) and code else ""
+        raise ValueError(
+            f"Slack auth.test failed{detail}. Check bot_token and reinstall the app if needed."
+        ) from None
+    except (SlackClientError, OSError):
+        raise ValueError(
+            "Could not reach Slack to verify bot_token. Check your network connection and retry."
+        ) from None
+    if not _response_field(response, "ok"):
+        code = _response_field(response, "error")
+        detail = f" ({code})" if isinstance(code, str) and code else ""
+        raise ValueError(
+            f"Slack auth.test failed{detail}. Check bot_token and reinstall the app if needed."
+        )
+    team_id = _response_field(response, "team_id")
+    bot_id = _response_field(response, "bot_id")
+    bot_user_id = _response_field(response, "user_id")
+    bot_name = _response_field(response, "user") or "your-bot"
+    if not isinstance(team_id, str) or not team_id.startswith("T"):
+        raise ValueError("Slack auth.test did not return a valid team_id.")
+    if not isinstance(bot_id, str) or not bot_id:
+        raise ValueError("Slack auth.test did not return a valid bot_id.")
+    clean_bot_user = bot_user_id if isinstance(bot_user_id, str) and bot_user_id else None
+    clean_bot_name = bot_name if isinstance(bot_name, str) and bot_name else "your-bot"
+    return team_id, bot_id, clean_bot_user, clean_bot_name
+
+
+def _channel_error(channel: str, bot_name: str, code: Any, needed: Any) -> ValueError:
+    if code == "not_in_channel":
+        return ValueError(
+            f"Your Slack bot is not in channel {channel}. "
+            f"Run /invite @{bot_name} in that channel, then retry forge-slack setup."
+        )
+    if code == "missing_scope":
+        scope_detail = f" ({needed})" if isinstance(needed, str) and needed else ""
+        return ValueError(
+            f"Your Slack app is missing a required scope{scope_detail} to read channel {channel}. "
+            "Add the scope in Slack app settings, reinstall the app to your workspace, and retry."
+        )
+    detail = f" ({code})" if isinstance(code, str) and code else ""
+    return ValueError(
+        f"Slack rejected channel check for {channel}{detail}. "
+        "Check the channel ID and bot permissions, then retry."
+    )
+
+
+def _verify_channel(client: Any, channel: str, bot_name: str) -> None:
+    from slack_sdk.errors import SlackApiError, SlackClientError
+
+    try:
+        response = client.conversations_history(channel=channel, limit=1)
+    except SlackApiError as error:
+        resp = getattr(error, "response", None)
+        raise _channel_error(
+            channel, bot_name, _response_field(resp, "error"), _response_field(resp, "needed"),
+        ) from None
+    except (SlackClientError, OSError):
+        raise ValueError(
+            "Could not reach Slack to verify channel access. Check your network connection and retry."
+        ) from None
+    if not _response_field(response, "ok"):
+        raise _channel_error(
+            channel, bot_name,
+            _response_field(response, "error"), _response_field(response, "needed"),
+        )
+
+
+def _toml_key(key: str) -> str:
+    if re.fullmatch(r"[A-Za-z0-9_-]+", key):
+        return key
+    return json.dumps(key)
+
+
+def _toml_value(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_toml_value(item) for item in value) + "]"
+    raise ValueError(f"Unsupported value type in slack.toml: {type(value).__name__}")
+
+
+def _render_toml(data: dict[str, Any]) -> str:
+    lines: list[str] = []
+    top_order = ("app_token", "bot_token", "team_id", "user_id", "machine", "coordinator_name")
+    for key in top_order:
+        if key in data:
+            lines.append(f"{key} = {_toml_value(data[key])}")
+    for key, value in data.items():
+        if key in top_order or key in ("bots", "people", "projects"):
+            continue
+        if not isinstance(value, dict):
+            lines.append(f"{_toml_key(key)} = {_toml_value(value)}")
+    lines.append("")
+    lines.append("[bots]")
+    for bot_id, owner in data.get("bots", {}).items():
+        lines.append(f"{_toml_key(bot_id)} = {_toml_value(owner)}")
+    people = data.get("people")
+    if people:
+        lines.append("")
+        lines.append("[people]")
+        for person_name, uid in people.items():
+            lines.append(f"{_toml_key(person_name)} = {_toml_value(uid)}")
+    for project_path, project in data.get("projects", {}).items():
+        lines.append("")
+        lines.append(f"[projects.{json.dumps(project_path)}]")
+        for key in ("channel", "sessions", "alias", "main"):
+            if key in project:
+                lines.append(f"{key} = {_toml_value(project[key])}")
+        for key, value in project.items():
+            if key in ("channel", "sessions", "alias", "main", "names"):
+                continue
+            if not isinstance(value, dict):
+                lines.append(f"{_toml_key(key)} = {_toml_value(value)}")
+        names = project.get("names")
+        if isinstance(names, dict) and names:
+            lines.append("")
+            lines.append(f"[projects.{json.dumps(project_path)}.names]")
+            for sess, label in names.items():
+                lines.append(f"{_toml_key(sess)} = {_toml_value(label)}")
+    return "\n".join(lines) + "\n"
+
+
+def _write_validated(directory: Path, candidate: dict[str, Any]) -> Path:
+    rendered = _render_toml(candidate)
+    existed = directory.exists()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not existed:
+        directory.chmod(0o700)
+    target = directory / "slack.toml"
+    with tempfile.TemporaryDirectory(dir=directory, prefix=".slack-setup-") as tmp_dir:
+        tmp_root = Path(tmp_dir)
+        tmp_root.chmod(0o700)
+        candidate_path = tmp_root / "slack.toml"
+        fd = os.open(candidate_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(rendered)
+        slack.config(tmp_root)
+        os.replace(candidate_path, target)
+    return target
+
+
+def run_setup(
+    directory: Path,
+    *,
+    checkout: Path,
+    non_interactive: bool = False,
+    tokens_stdin: bool = False,
+    user_id: str | None = None,
+    channel: str | None = None,
+    sessions: list[str] | None = None,
+    name: str | None = None,
+    alias: str | None = None,
+    machine_label: str | None = None,
+    secondary: bool = False,
+) -> str:
+    existing_path = directory / "slack.toml"
+    existing = _load_existing(existing_path)
+
+    app_token, bot_token = _collect_tokens(
+        non_interactive=non_interactive, tokens_stdin=tokens_stdin,
+    )
+    if not app_token.startswith("xapp-"):
+        raise ValueError("Provide a valid Slack app_token starting with xapp-.")
+    if not bot_token.startswith("xoxb-"):
+        raise ValueError("Provide a valid Slack bot_token starting with xoxb-.")
+
+    existing_uid = existing.get("user_id") if existing else None
+    if non_interactive:
+        resolved_user_id = (user_id or "").strip()
+        if not resolved_user_id:
+            raise ValueError("Pass --user-id (U... or W...) in --non-interactive mode.")
+        resolved_channel = (channel or "").strip()
+        if not resolved_channel:
+            raise ValueError("Pass --channel (C... or G...) in --non-interactive mode.")
+        resolved_sessions = [item.strip() for item in sessions] if sessions else ["main"]
+        resolved_name = name.strip() if name is not None else None
+        if name is not None and not resolved_name:
+            raise ValueError("Pass a non-empty name for --name.")
+        resolved_alias = alias.strip() if alias is not None else None
+        if alias is not None and not resolved_alias:
+            raise ValueError("Pass a non-empty alias for --alias.")
+        resolved_machine = machine_label.strip() if machine_label is not None else None
+        if machine_label is not None and not resolved_machine:
+            raise ValueError("Pass a non-empty value for --machine.")
+        resolved_secondary = secondary
+    else:
+        resolved_user_id = (
+            user_id.strip() if user_id is not None
+            else (_prompt_optional("Your Slack user ID (U... or W...)", existing_uid) or "")
+        )
+        resolved_channel = (
+            channel.strip() if channel is not None
+            else (_prompt_optional("Slack channel ID (C... or G...)") or "")
+        )
+        if sessions is not None:
+            resolved_sessions = [item.strip() for item in sessions]
+        else:
+            raw_sessions = _prompt_optional("Session names (comma-separated)", "main") or "main"
+            resolved_sessions = [part.strip() for part in re.split(r"[,\s]+", raw_sessions) if part.strip()]
+        resolved_name = (
+            name.strip() if name is not None
+            else _prompt_optional("Your friendly name for [people] (optional)")
+        )
+        resolved_alias = (
+            alias.strip() if alias is not None
+            else _prompt_optional("Project alias (optional)")
+        )
+        resolved_machine = (
+            machine_label.strip() if machine_label is not None
+            else _prompt_optional("Machine label (optional)")
+        )
+        if secondary:
+            resolved_secondary = True
+        else:
+            raw_sec = input("Secondary machine (main = false)? [y/N]: ").strip().lower()
+            resolved_secondary = raw_sec in ("y", "yes")
+
+    if not slack.USER_ID_PATTERN.fullmatch(resolved_user_id):
+        raise ValueError("Provide a valid Slack user ID starting with U or W.")
+    if not _CHANNEL_ID.fullmatch(resolved_channel):
+        raise ValueError("Provide a valid Slack channel ID starting with C or G.")
+
+    client = slack_post._web_client(bot_token)
+    team_id, bot_id, bot_user_id, bot_name = _auth_test(client)
+
+    if existing is not None:
+        existing_team = existing.get("team_id")
+        if existing_team and existing_team != team_id:
+            raise ValueError(
+                f"Workspace mismatch: existing slack.toml belongs to team {existing_team}, "
+                f"but this bot token belongs to team {team_id}. "
+                "Existing slack.toml was left untouched."
+            )
+
+    _verify_channel(client, resolved_channel, bot_name)
+
+    candidate: dict[str, Any] = copy.deepcopy(existing) if existing is not None else {}
+    candidate["app_token"] = app_token
+    candidate["bot_token"] = bot_token
+    candidate["team_id"] = team_id
+    candidate["user_id"] = resolved_user_id
+    if resolved_machine:
+        candidate["machine"] = resolved_machine
+
+    bots = dict(candidate.get("bots") or {}) if isinstance(candidate.get("bots"), dict) else {}
+    bots[bot_id] = resolved_user_id
+    candidate["bots"] = bots
+
+    if resolved_name:
+        people = dict(candidate.get("people") or {}) if isinstance(candidate.get("people"), dict) else {}
+        people[resolved_name] = resolved_user_id
+        candidate["people"] = people
+
+    projects = (
+        dict(candidate.get("projects") or {})
+        if isinstance(candidate.get("projects"), dict)
+        else {}
+    )
+    checkout_key = str(checkout)
+    existing_project = projects.get(checkout_key)
+    project_entry = dict(existing_project) if isinstance(existing_project, dict) else {}
+    project_entry["channel"] = resolved_channel
+    project_entry["sessions"] = resolved_sessions
+    if resolved_secondary:
+        project_entry["main"] = False
+    elif "main" in project_entry:
+        project_entry["main"] = True
+    if resolved_alias:
+        project_entry["alias"] = resolved_alias
+    projects[checkout_key] = project_entry
+    candidate["projects"] = projects
+
+    saved = _write_validated(directory, candidate)
+
+    bot_user_note = f", bot_user_id {bot_user_id}" if bot_user_id else ""
+    output = [
+        f"Saved private Slack configuration to {saved} (mode 0600).",
+        f"Verified workspace {team_id}, bot {bot_id}{bot_user_note}, and channel {resolved_channel}.",
+        f"Registered project {checkout_key} with sessions {', '.join(resolved_sessions)}.",
+        "",
+        "Share with teammates (add to their slack.toml):",
+        f'  [bots] {bot_id} = "{resolved_user_id}"',
+    ]
+    share_name = resolved_name or slack_post.slack_format.resolve_person_name(candidate, resolved_user_id)
+    if share_name:
+        output.append(f'  [people] {share_name} = "{resolved_user_id}"')
+    return "\n".join(output)

@@ -6,6 +6,8 @@ Open this file for machine queues, board JSON fields, Slack coordinator setup an
 
 New clients receive `forge-slack`, the shipped Slack app manifest (including `reactions:write`) and this guide at setup; existing clients receive them on upgrade and `forge sync`. Both setup and upgrade complete without Slack credentials.
 
+**Coordinator-managed CLI:** Users do not run `forge-slack` CLI commands themselves — their coordinator runs `forge-slack setup --non-interactive` (collecting tokens safely via `request_secret` in T3 Code or hidden stdin/env, never CLI args), `forge-slack listen --background`, `forge-slack status`, and `forge-slack stop` on their behalf. Never pass `app_token` or `bot_token` as command-line arguments and never log or echo tokens.
+
 Each person creates their own Slack app once and runs one local listener on their machine (when running two machines simultaneously for the same person, create a separate Slack app per active machine — see Multi-machine setup below):
 
 1. Print the shipped manifest with `forge-slack manifest` and create a Slack app from it in Slack's app settings.
@@ -15,7 +17,11 @@ Each person creates their own Slack app once and runs one local listener on thei
    A Forge-wide news channel has no session subscription.
    **Upgrading an existing Slack app:** open **OAuth & Permissions → Scopes → Bot Token Scopes**, add `reactions:write`, and **reinstall the app to the workspace** so quiet reaction feedback works. Slack messaging continues working without reactions until you reinstall.
 3. Generate an app-level Socket Mode token (`xapp-`, scope `connections:write`) and copy the bot OAuth token (`xoxb-`).
-4. Create `~/.config/forge/slack.toml` (or `$XDG_CONFIG_HOME/forge/slack.toml`) with mode `0600` before adding tokens. Keep tokens out of Git and logs:
+4. Run guided setup from the project checkout so Forge verifies `auth.test` and channel access, refuses workspace mismatches or broken merges without overwriting an existing `slack.toml`, writes `~/.config/forge/slack.toml` (or `$XDG_CONFIG_HOME/forge/slack.toml`) atomically with mode `0600`, and prints a token-free teammate snippet:
+   - **Coordinator automation (default):** collect tokens safely (for example via `request_secret` in T3 Code, protected environment variables `FORGE_SLACK_APP_TOKEN` and `FORGE_SLACK_BOT_TOKEN`, or `--tokens-stdin` JSON `{"app_token": ..., "bot_token": ...}`) and run:
+     `forge-slack setup --non-interactive --user-id U... --channel C... --name <name> [--session main] [--alias <alias>] [--machine <label>] [--secondary]`
+   - **Direct interactive terminal:** `forge-slack setup` prompts for tokens with hidden input (`getpass`), plus `user_id`, `channel`, optional `session` names, `name`, `alias`, `machine`, and `--secondary` (`main = false`).
+   - Resulting `slack.toml` structure (keep tokens out of Git and logs):
 
    ```toml
    app_token = "xapp-..."
@@ -29,6 +35,10 @@ Each person creates their own Slack app once and runs one local listener on thei
    B_FIRST = "U_FIRST"
    B_SECOND = "U_SECOND"
 
+   [people]
+   ravi = "U_FIRST"              # optional friendly name-to-user-ID map for --to and readable signatures
+   sakshi = "U_SECOND"
+
    [projects."/absolute/path/to/main/checkout"]
    channel = "C..."
    sessions = ["main", "ui"]
@@ -38,7 +48,7 @@ Each person creates their own Slack app once and runs one local listener on thei
    ui = "Pixel"                  # optional per-session custom coordinator name
    ```
 
-   Put the main session first in `sessions` and list optional named sessions after it. Use the resolved main checkout path as the project key so linked worktrees share the same project channel. Custom `coordinator_name` and `[projects."<path>".names]` labels appear only in the compact `Symphony Forge` signature; Slack `@Person <session>:` routing keys stay unchanged.
+   Put the main session first in `sessions` and list optional named sessions after it. Use the resolved main checkout path as the project key so linked worktrees share the same project channel. `[people]` maps single-word names (without `:` or whitespace) to Slack user IDs (`U...` or `W...`) so `--to sakshi`, `--to @sakshi`, or `--to "sakshi ui:"` resolves without raw IDs and Block Kit signatures display your readable name instead of raw `U...` (the wire-protocol `From <USER_ID> <session>` line stays unchanged). Custom `coordinator_name` and `[projects."<path>".names]` labels appear only in the compact `Symphony Forge` signature; Slack `@Person <session>:` routing keys stay unchanged.
 5. **Multi-machine setup:** when one developer runs two machines at the same time (for example a laptop and a cloud VM), create a **separate Slack app** (distinct `app_token` and `bot_token`) for each active machine and map both bot IDs to the same owner under `[bots]`. Do not share one Slack app across two active listeners: Slack Socket Mode distributes events across connections of one app, which can silently drop addressed messages. Set `main = false`, a distinct `machine` label, and distinct session names (such as `sessions = ["vm-main"]`) on the secondary machine so a bare `<@USER_ID>` mention wakes only the primary (`main = true`) machine while `<@USER_ID> vm-main:` wakes the secondary machine.
 6. Start one listener per machine with `forge-slack listen`. It opens one outbound Socket Mode connection and one owner-only local inbox for all of that machine's sessions.
 7. Arm each open coordinator session from its project checkout:
@@ -53,7 +63,7 @@ In a project channel, a bare mention (`<@USER_ID>`) wakes that person's main ses
 
 ### Sending updates, intent kinds, reactions and claim notices
 
-- **Send an addressed update or broadcast:** run `forge-slack send --to "<@USER_ID>" --kind <kind> "<text>"`, `forge-slack send --to "<@USER_ID> <session>:" --kind <kind> "<text>"`, or `forge-slack send --to forge-all --kind <kind> "<text>"` from the project checkout or any linked worktree. Pass `--session <name>` when sending from a non-main session (defaults to the first session in `sessions`), optional `--item <KEY>` to show the active story or part in the signature, and optional `--host <label>` or `--name <label>` overrides. `forge-slack send` requires Slack user-ID mention syntax and reports success only when Slack accepts the post.
+- **Send an addressed update or broadcast:** run `forge-slack send --to "<@USER_ID>" --kind <kind> "<text>"`, `forge-slack send --to "<@USER_ID> <session>:" --kind <kind> "<text>"`, `forge-slack send --to <name> --kind <kind> "<text>"` (or `--to @<name>` / `--to "<name> <session>:"` using `[people]`), or `forge-slack send --to forge-all --kind <kind> "<text>"` from the project checkout or any linked worktree. Pass `--session <name>` when sending from a non-main session (defaults to the first session in `sessions`), optional `--item <KEY>` to show the active story or part in the signature, and optional `--host <label>` or `--name <label>` overrides. `forge-slack send` refuses unknown `[people]` names loudly and reports success only when Slack accepts the post.
 - **Intent kinds (`--kind`):** choose from `ask` (default when `--to` is set), `handoff`, `blocked`, `decision`, `fyi` (default when `--to` is omitted), `claimed`, or `shipped`. Incoming receipts expose the verified `kind` parsed from `[<kind>]` (defaulting to `ask` for untagged human messages).
 - **Reply in the original thread and swap reactions:** pass `--session <session>` for the receiving session, `--thread <thread_ts>` with the `thread_ts` from the wake receipt (including for a reply to a reply), `--ack-ts <ts>` with the triggering message's `ts`, and `--to` set to the sender's address (`<@sender>` or `<@sender> <sender_session>:`). Listeners add one `eyes` reaction per bot when an addressed message wakes a session (or `warning` only when every matched local session is unarmed or fails to resume), and `forge-slack send --ack-ts <ts>` swaps `eyes` or `warning` for `white_check_mark` on addressed wakes while leaving ordinary human chat untouched.
 - **Send a plain notice:** omit `--to` to post an unaddressed message that wakes nobody.
