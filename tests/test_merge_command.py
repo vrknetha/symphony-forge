@@ -182,10 +182,10 @@ def test_4_merge_refuses_a_changed_head_and_checks_the_recorded_head(env):
     statuses = env.gh_calls("api", path=statuses_path)
     assert len(check_runs) == before_check_runs + 1
     assert len(statuses) == before_statuses + 1
-    assert ["api", "--paginate", "--jq", ".check_runs[]",
-            check_runs_path] in check_runs
-    assert ["api", "--paginate", "--jq", ".statuses[]",
-            statuses_path] in statuses
+    # The fresh reads must cover all pages on the recorded head. The watcher
+    # can also request HTTP headers for its next conditional read.
+    assert "--paginate" in check_runs[-1] and ".check_runs[]" in check_runs[-1]
+    assert "--paginate" in statuses[-1] and ".statuses[]" in statuses[-1]
     assert not env.gh_calls("pr", "merge")
     env.checks(GREEN)
     env.gh.respond("pr", "merge", stderr="merge queue refused the request\n", exit=1)
