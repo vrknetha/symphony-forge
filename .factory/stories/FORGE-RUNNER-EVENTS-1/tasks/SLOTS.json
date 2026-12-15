@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 171,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -45,54 +45,32 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "555eef924e41dc1bc679bcfc935ccb80c71191fda40a87f975fc384879c39e82",
-    "changed": "2b0286f87729cafad04a69a193766ed4dcae593a2c0ea88574fac9090766b754",
-    "commit": "7718b7ed5f4b1425e2bf7207681ae602f26aa436",
+    "branch_diff": "05637130691a5ba6e290076ed5b6e596793c78515333692b67d4ebd40953656f",
+    "changed": "4337d41a9399f332ec972ce8b43660ff0f5bb9fc9fc9887da019fc7619db1db8",
+    "commit": "7895819ea77b86d203f6a9a94dab9ca762d592bd",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
+      "1": 3
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A queued macOS worker waits for the last machine place.\nMachine.py:424 explicitly selects KqueueObserver. Watchdog's [KqueueEmitter](https://github.com/gorakhargosh/watchdog/blob/master/src/watchdog/observers/kqueue.py#L565-L589) takes a fresh directory snapshot after every timed read, including empty reads, with a [default timeout of one second](https://github.com/gorakhargosh/watchdog/blob/master/src/watchdog/observers/api.py#L24-L25). Its shutdown also takes the lock held across that read. Consequently idle waiters perform periodic filesystem scans, and closing the observer before returning from admission can consume another timeout. Use a notification path that blocks until a change or explicit shutdown without periodic snapshots.",
-        "file": "src/forge/runner_events.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 171,
-        "priority": "P1",
-        "title": "The macOS queue observer still scans the directory every second and can delay admission",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Functional\nCase: normal use - One close exhausts its GitHub evidence retries while another independent close is ready to run.\nAfter removing the finished child's slot at line 1071, the scheduling loop sleeps for 10 or 30 seconds before restarting that child. During this delay it cannot process another child's slot release or admit an independent change, even though the new waiter receives those signals. Track the retry deadline for the affected item and continue servicing other eligible work until that deadline.",
-        "file": "src/forge/land.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 1083,
-        "priority": "P1",
-        "title": "A network retry pauses admission for every independent close",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A queued worker or close wakes on a timed condition wait instead of a release.\nThe land test only intercepts time.sleep called directly by _queue, so the one-second waiter deadline at land.py:1123 passes its new assertion. The agent and orphan tests likewise inspect private caller names and Path.read_text, and accept 1.5 seconds of quiet (test_lanes_agents.py:385 and test_lanes_tests.py:274). A two-second timed wait passes that check, and the macOS observer's periodic directory snapshots never call Path.read_text. The subsequent eventual-start assertions also allow delayed admission. Extend the subprocess proofs to detect idle timed rescans and verify prompt handoff, including when an external runner is busy but does not constrain admission.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - An external runner becomes busy while independent closes already occupy every available place.\nThe test fixes the machine at one place, so it only exercises a busy runner that leaves the limit unchanged. At src/forge/land.py:1119, a reduced limit still triggers one-second polling even when the active closes already fill the unrestricted limit. For example, with two active closes, a third waiting and the limit reduced from two to one, ending the external runner cannot admit the third close. The test passes despite this unnecessary polling. Exercise that transition and require an untimed wait until a close releases its place. Only schedule a capacity retry when restoring the unrestricted limit could actually admit waiting work.",
         "file": "tests/test_land_releases_check_wait_slots.py",
         "gain": 4,
         "harm": 3,
-        "line": 108,
+        "line": 95,
         "priority": "P1",
         "title": "Test: The slot handoff proofs still pass with timer polling and delayed admission",
         "work": 2
       }
     ],
-    "id": "498af2fe-3c90-4f99-962f-f183797a528d",
+    "id": "3e7d6aa6-7733-412c-8873-5028de256016",
     "last_finding_number": 3,
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -167,8 +145,22 @@
       "at": "2026-12-15T16:46:22.261365+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:21:16.208927+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T17:21:16.210184+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-15T17:21:16.210184+00:00",
+    "file": "tests/test_land_releases_check_wait_slots.py",
+    "wait_id": "f85e0040-77d1-4606-aa31-c0fada2ece23"
+  },
   "stuck": {
     "close": "c07d606e-fe39-493b-9911-e6d528fe92a1",
     "head": "45f4e755cfc3468b4008f5d7ca81f5063cc10361",
