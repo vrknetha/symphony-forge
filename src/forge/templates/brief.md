@@ -278,9 +278,8 @@ the Proof list instead of the Tests column.
 List required pytest files or node IDs in `.forge/always-tests.txt`, one per line.
 They join `always_test` even for broad selections and docs-only changes.
 
-In a client repo with `.forge/database-tests.toml`, pull request and merge queue CI runs only the
-database test groups whose `tests`, `source` or `shared` paths changed, in sequence against a
-temporary database, skips the job on unrelated changes, and still runs the full suite on main.
+With `.forge/database-tests.toml`, PR and merge queue CI runs only changed database groups in
+sequence against a temporary database, and main runs the full suite.
 
 You may update tests when Done-when deliberately changes behaviour: explain the old and new contract in
 the test and handoff, and never weaken a test to hide a defect. Call a test failure
@@ -566,9 +565,6 @@ text, low contrast or a wrong address. To waive one kind, add `waive: { '<kind>'
 Use only test data in screenshots. In CI-test repos, leave tests outside the round check to pull request CI.
 Review can use screenshots from that run for the reviewed commit. In local-test repos with browser
 tests, run them after your last commit for the review screenshots.
-On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
-A step that reaches Playwright through another file still runs. Pull request checks and close
-keep their configured browser steps.
 The rendered check runs with browser tests in the full test command and nightly full run.
 For Forge's separate browser job, follow this default.
 Keep all browser projects in the nightly full command and outside `fast_test`.
