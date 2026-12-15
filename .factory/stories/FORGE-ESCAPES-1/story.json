@@ -1,0 +1,15 @@
+{
+  "accounting_since": "2026-12-15T09:57:39.839854+00:00",
+  "doc": "plans/FORGE-ESCAPES-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-15T09:57:39.816883+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Connect confirmed regressions to their originating changes",
+  "touch_tracking": true,
+  "touches": 0
+}
