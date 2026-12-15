@@ -159,7 +159,7 @@ For a fix, run `forge fix amend <item> --done "<done when naming forge.toml>" --
 For a task part, name `forge.toml` in the plan's covered Done-when details in the task checkout
 and commit the plan there. These details do not change the approved numbered result.
 Then run `forge close <item>` again. A version-pin-only difference still passes.
-Initial migration and adoption keep their new settings until their first pull request merges.
+Initial adoption keeps its new settings until its first pull request merges.
 The worker brief permits edits to `forge.toml` when the fix's Done-when or the story part's
 covered Done-when, including its details, names the file.
 

@@ -236,6 +236,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - if: steps.pull.outputs.number != ''
+        run: git remote set-head origin --auto
       - uses: astral-sh/setup-uv@v6
         if: steps.pull.outputs.number != ''
         with:
@@ -320,6 +322,7 @@ QUEUE_REVIEW = """\
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - run: git remote set-head origin --auto
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'

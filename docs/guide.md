@@ -44,7 +44,6 @@ the install line to fix it.
   jobs per remaining run. It does not inspect earlier attempts or older runs.
   Make a matching runner available or correct the setting; run `forge sync` only after changing
   the runner setting. Keep the required checks enabled.
-- **A repo that copied in the old Forge:** `forge migrate` moves it over in one pull request.
 - **Rules for agents:** a repo keeps them in AGENTS.md only, outside Forge's block. Claude Code
   reads AGENTS.md itself, so `forge sync` moves any lines a CLAUDE.md has that AGENTS.md lacks into
   AGENTS.md, in their order, and deletes CLAUDE.md.

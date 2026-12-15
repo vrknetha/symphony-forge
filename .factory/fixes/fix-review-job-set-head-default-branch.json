@@ -1,0 +1,50 @@
+{
+  "accounting_since": "2026-12-14T19:33:18.139399+00:00",
+  "base": "610f44240a6e56cab9dd6775029008cc4518b7c2",
+  "branch": "fix/fix-review-job-set-head-default-branch",
+  "done_when": "The generated Review pull request job in src/forge/prcheck.py sets origin/HEAD (e.g. git remote set-head origin --auto or the configured default branch) after checkout so forge hook pr-check compares against the repo's real default branch (such as develop) even when a main branch also exists. New repos get the updated workflow at init/adoption and existing repos get it on upgrade/sync (with synced .github/workflows/forge-review.yml updated in this repo if applicable). Covered by behavior tests.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f04fdcf11e6d398d55c5c31644fb75cb10ef684777975cf50a2ef962a6dcef00",
+    "changed": "6019f5160a2f95b326181af34cf6f903f11bcdc3a38483c60c59dde47c673be1",
+    "commit": "c337fdb89b80c2152adfae5a24728d4a3d46e8e7",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "32e92145-e458-438f-b7f4-4def73fa4761",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T19:33:18.124165+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T19:34:36.279852+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T19:45:46.198010+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "156a0c4cf787facaed644e901e6cd722c9cfdcf1",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Review pull request job in generated workflows omits git remote set-head origin so repos whose default branch is not main diff against main (GitHub #261)",
+  "worker": "antigravity"
+}

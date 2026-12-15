@@ -19,7 +19,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
     **{f"{host}/{rel}": source for host in (".claude", ".codex") for rel, source in {
         "skills/forge/standards.md": "src/forge/standards.md",
-        "skills/forge/migrate-skill.md": "src/forge/templates/migrate-skill.md",
         "skills/forge/plan-reference.md": "src/forge/templates/plan-reference.md",
         "skills/forge/run-reference.md": "src/forge/templates/run-reference.md",
         "skills/forge/close-reference.md": "src/forge/templates/close-reference.md",
