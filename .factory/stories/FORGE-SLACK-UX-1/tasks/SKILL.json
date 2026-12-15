@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-15T07:26:12.495405+00:00",
   "branch": "task/FORGE-SLACK-UX-1-SKILL",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T12:24:02.469831+00:00",
@@ -31,7 +32,19 @@
     {
       "at": "2026-12-15T07:26:12.475172+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T07:38:36.435269+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "a60fc3839444568430c70f7a87e2ff62454d648c",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
