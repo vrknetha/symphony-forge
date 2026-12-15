@@ -22,6 +22,8 @@ from test_fix_agent_runs_wait_in_line import _until
 from test_queue_land_all import _edit, _fix, _number, client  # noqa: F401
 from test_runner_moves_approved_work_to_merge import _idle_macos_memory
 
+pytestmark = pytest.mark.platform
+
 STORY = "land-frees-ci-slots"
 
 
