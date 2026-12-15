@@ -100,6 +100,8 @@ class Host:
         self._load = 0.0
         self._cores = 4
         self._site: Path | None = None
+        self._relay_log: Path | None = None
+        self._queue_log: Path | None = None
         self.forge()
         self.cores(4)
         upstream = ROOT / "tests/fixtures" / f"autoreview-{AUTOREVIEW_PIN[:8]}" / "scripts/autoreview"
@@ -129,13 +131,65 @@ class Host:
         _install(target.parent, "forge", text)
         if self._site is not None:
             self._write_sitecustomize(self._site)
+        else:
+            (self.home / ".load").write_text(str(self._load), encoding="utf-8")
+
+    def trace_activity(self, relay_log: Path, queue_log: Path) -> None:
+        """Record relay idle checks and remote queue-file reads in the guest Python."""
+        self._relay_log = relay_log
+        self._queue_log = queue_log
+        if self._site is not None:
+            self._write_sitecustomize(self._site)
 
     def _write_sitecustomize(self, site: Path) -> None:
-        (site / "sitecustomize.py").write_text(
-            f"import os\nos.getloadavg = lambda: {repr((self._load,) * 3)}\n"
-            f"os.cpu_count = os.process_cpu_count = lambda: {self._cores}\n" + IDLE_MACHINE,
-            encoding="utf-8",
-        )
+        load_file = self.home / ".load"
+        load_file.write_text(str(self._load), encoding="utf-8")
+        parts = [
+            "import os, sys, time",
+            "from pathlib import Path",
+            f"_LOAD_FILE = Path({str(load_file)!r})",
+            "def _test_load():",
+            "    try:",
+            "        v = float(_LOAD_FILE.read_text(encoding='utf-8').strip())",
+            "    except (OSError, ValueError):",
+            f"        v = {self._load!r}",
+            "    return (v, v, v)",
+            "os.getloadavg = _test_load",
+            f"os.cpu_count = os.process_cpu_count = lambda: {self._cores}",
+            IDLE_MACHINE,
+        ]
+        if self._relay_log is not None:
+            parts.append(
+                f"if len(sys.argv) >= 3 and sys.argv[2].isdigit() and (Path(sys.argv[1]) / 'output.log').exists():\n"
+                f"    _relay_log = Path({str(self._relay_log)!r})\n"
+                f"    _real_exists, _real_sleep, _real_waitpid = Path.exists, time.sleep, os.waitpid\n"
+                f"    def _note(event):\n"
+                f"        with _relay_log.open('a', encoding='utf-8') as out:\n"
+                f"            out.write(event + '\\n')\n"
+                f"    def _traced_exists(self):\n"
+                f"        if self.name == '.done':\n"
+                f"            _note('check_done')\n"
+                f"        return _real_exists(self)\n"
+                f"    def _traced_sleep(secs):\n"
+                f"        _note(f'sleep:{{secs}}')\n"
+                f"        return _real_sleep(secs)\n"
+                f"    def _traced_waitpid(pid, opts):\n"
+                f"        _note(f'waitpid:{{opts}}')\n"
+                f"        return _real_waitpid(pid, opts)\n"
+                f"    Path.exists, time.sleep, os.waitpid = _traced_exists, _traced_sleep, _traced_waitpid\n"
+            )
+        if self._queue_log is not None:
+            parts.append(
+                f"_queue_log = Path({str(self._queue_log)!r})\n"
+                f"_real_read_text = Path.read_text\n"
+                f"def _traced_read_text(self, *args, **kwargs):\n"
+                f"    if self.name == 'agent-runs.json':\n"
+                f"        with _queue_log.open('a', encoding='utf-8') as out:\n"
+                f"            out.write(f'{{os.getpid()}}\\n')\n"
+                f"    return _real_read_text(self, *args, **kwargs)\n"
+                f"Path.read_text = _traced_read_text\n"
+            )
+        (site / "sitecustomize.py").write_text("\n".join(parts) + "\n", encoding="utf-8")
 
     def install_round_runner(self) -> None:
         """Install this checkout's Forge package in the isolated guest Python."""

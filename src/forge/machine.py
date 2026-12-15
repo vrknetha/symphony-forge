@@ -372,17 +372,21 @@ def _wait(entry: dict[str, Any], *, remote_wait: Any = None) -> dict[str, Any]:
                 busy = _load_per_core()
                 busy = busy if busy is not None and busy >= LOAD_LIMIT else None
                 local_ready = place <= 0 and busy is None and not low_memory
-                remote_ready = not local_ready and remote_wait is not None and remote_wait.is_free()
+                remote_admit = (None if local_ready or remote_wait is None
+                                else remote_wait.try_admit(runs, lane, mine, _admitted))
                 if local_ready:
                     # Admission holds the place before the model process is launched.
                     if kind == "test":
                         mine["processes"] = entry["processes"] = min(
                             int(os.environ.get("FORGE_TEST_CPUS") or size), size - occupied)
+                    mine.pop("remote_host", None)
+                    entry.pop("remote_host", None)
                     mine["admitted"] = entry["admitted"] = True
-                elif remote_ready:
-                    mine.update(remote_wait.admission())
+                elif remote_admit is not None:
+                    entry.pop("remote_host", None)
+                    mine.update(remote_admit)
                     entry.update(mine)
-            if local_ready or remote_ready:
+            if local_ready or remote_admit is not None:
                 _lane_event(entry, "lane admitted")
                 if notified:
                     from forge import stops
@@ -530,9 +534,26 @@ def agent_slot(top: Path, kind: str, item: str | None = None, model: str | None 
                                 remote=remote, remote_wait=remote_wait)
     try:
         yield entry
-    finally:
+    except BaseException:
         leave(entry)
+        raise
+    else:
+        if not entry.get("native"):
+            leave(entry)
+    finally:
         _agent_entry = None
+
+
+def adopt_native(entry: dict[str, Any], owner: dict[str, Any], models: dict[str, str]) -> None:
+    """Transfer an admitted local slot in place to a native session without releasing it."""
+    with _queue() as runs:
+        for run in runs:
+            if run["id"] == entry["id"]:
+                run.update(native=True, session=owner["id"], process=owner["process"],
+                           forge=owner["process"], model=models.get("model"), effort=models.get("effort"))
+                entry.update(run)
+                return
+    raise repo.Refused("This run was stopped while waiting; it will not start.", "")
 
 
 def agent_started(pid: int, output_path: Path | None = None) -> None:
@@ -559,7 +580,8 @@ def agent_process(process: Popen[Any], output_path: Path | None = None) -> Itera
 
 def view(*, read_only: bool = False) -> dict[str, Any]:
     # The board needs identity, not command lines containing model prompts or host arguments.
-    runs = [{key: value for key, value in run.items() if key not in ("forge", "agent", "repo", "legacy")}
+    runs = [{key: value for key, value in run.items()
+             if key not in ("forge", "agent", "repo", "legacy", "remote_claim", "remote_host")}
             for run in entries(read_only=read_only)]
     for run in runs:
         run["process"] = {key: value for key, value in run["process"].items()

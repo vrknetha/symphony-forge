@@ -123,6 +123,63 @@ def enter_work_slot(holding: contextlib.ExitStack, top: Path, item: str, chosen:
     return admission, None
 
 
+def adopt_native_hold(holding: contextlib.ExitStack, top: Path, item: str, kind: str,
+                      chosen: dict[str, str], admission: dict[str, Any]) -> dict[str, Any]:
+    """Hand an already-held work lock and admitted local slot to the native session in place."""
+    from forge import native, round_notes
+
+    owner = native.session()
+    owner["process"]["native_run"] = str(uuid.uuid4())
+    lock = codex._item_file(top, item, ".lock", kind)
+    with codex._one_at_a_time(lock):
+        current = codex._json(lock)
+        process = {**owner["process"],
+                   "note_round": current.get("note_round") or uuid.uuid4().hex,
+                   "note_phase": current.get("note_phase") or "starting",
+                   "notes": current.get("notes") if isinstance(current.get("notes"), list) else []}
+        owner["process"] = process
+        temp = lock.with_suffix(".new")
+        temp.write_text(json.dumps(process), encoding="utf-8")
+        temp.replace(lock)
+
+    @contextlib.contextmanager
+    def _release_on_error() -> Any:
+        try:
+            yield
+        except BaseException:
+            with codex._one_at_a_time(lock):
+                if round_notes.owned(lock, owner["process"]):
+                    lock.unlink(missing_ok=True)
+            raise
+
+    holding.enter_context(_release_on_error())
+    machine.adopt_native(admission, owner, chosen)
+    return owner
+
+
+def fallback_work_slot(holding: contextlib.ExitStack, top: Path, item: str, kind: str,
+                       chosen: dict[str, str], admission: dict[str, Any], *, is_native: bool,
+                       on_codex: bool, building: str, reacquire: bool) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """Preserve an admitted local slot across native handoff, or reacquire one after prepare failure."""
+    from forge import native
+
+    if reacquire:
+        holding.close()
+    if is_native:
+        print(building, flush=True)
+        if reacquire:
+            return holding.enter_context(native.hold(top, item, kind, chosen))
+        return adopt_native_hold(holding, top, item, kind, chosen, admission), admission
+    if reacquire:
+        holding.enter_context(codex.hold(top, item, kind, notes=True))
+        admission = holding.enter_context(machine.agent_slot(
+            top, "work", item, chosen["model"], chosen["effort"]))
+        codex.recover(top, item) if on_codex else print(building, flush=True)
+    elif not on_codex:
+        print(building, flush=True)
+    return None, admission
+
+
 def prepare(top: Path, remote: dict[str, Any]) -> dict[str, Any] | None:
     from forge import box_ssh_rounds
 

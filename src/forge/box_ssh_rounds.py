@@ -85,9 +85,16 @@ with (run / 'output.log').open('rb') as log, EventWaiter(prefer_kqueue=True) as 
         waiter.wait()
 """
 
-CAPACITY = """import sys, threading, time
+CAPACITY = """import json, sys, threading, time
 from forge import machine
 from forge.runner_events import EventWaiter
+
+def _token(path):
+    try:
+        st = path.stat()
+        return f'{st.st_mtime_ns}:{st.st_ino}:{st.st_size}'
+    except OSError:
+        return 'missing'
 
 closed = threading.Event()
 queue_path = machine._repos_file().parent / 'agent-runs.json'
@@ -106,22 +113,45 @@ with EventWaiter(prefer_kqueue=True) as waiter:
             waiter.signal('eof')
 
     threading.Thread(target=_eof, daemon=True).start()
+    snapshot = None
+    last_sent = None
     while not closed.is_set():
-        waiter.begin_pass()
-        lanes = machine.lane_snapshot()
-        waiter.note_self_write(queue_path)
-        agents = lanes['agents']
-        entries = agents['entries']
-        occupied = sum(not run['free'] and not run['waiting'] for run in entries)
+        events = waiter.begin_pass()
+        refreshed = snapshot is None or bool(events)
+        if refreshed:
+            lanes = machine.lane_snapshot()
+            waiter.note_self_write(queue_path)
+            agents = lanes['agents']
+            entries = agents['entries']
+            occupied = sum(not run['free'] and not run['waiting'] for run in entries)
+            waiting = any(run['waiting'] and not run.get('suspended_by') for run in entries)
+            snapshot = (agents['size'], occupied, waiting, entries)
+        size, occupied, waiting, entries = snapshot
         reading = machine.memory()
         free_mem = reading['available_bytes']
         low_mem = free_mem is not None and free_mem < machine.memory_floor(reading)
         load_val = machine._load_per_core()
         high_load = load_val is not None and load_val >= machine.LOAD_LIMIT
-        waiting = any(run['waiting'] and not run.get('suspended_by') for run in entries)
-        if not (low_mem or high_load or waiting or occupied >= agents['size']):
-            print('free', flush=True)
-            break
+        slots_blocked = waiting or occupied >= size
+        if not slots_blocked and not (low_mem or high_load) and not refreshed:
+            lanes = machine.lane_snapshot()
+            waiter.note_self_write(queue_path)
+            agents = lanes['agents']
+            entries = agents['entries']
+            occupied = sum(not run['free'] and not run['waiting'] for run in entries)
+            waiting = any(run['waiting'] and not run.get('suspended_by') for run in entries)
+            size = agents['size']
+            snapshot = (size, occupied, waiting, entries)
+            slots_blocked = waiting or occupied >= size
+        available = 0 if (slots_blocked or low_mem or high_load) else max(0, size - occupied)
+        token = _token(queue_path)
+        state = (available > 0, available, token)
+        if available > 0 and state != last_sent:
+            print(json.dumps({'available': available, 'token': token}), flush=True)
+            last_sent = state
+        elif available == 0 and last_sent and last_sent[0]:
+            print(json.dumps({'available': 0, 'token': token}), flush=True)
+            last_sent = state
         watched = [
             proc for run in entries
             if not run['free']
@@ -132,10 +162,12 @@ with EventWaiter(prefer_kqueue=True) as waiter:
             if waiter.watch_process(proc['pid'], identity=proc, tag=('pid', proc['pid'])):
                 registered = True
         if registered:
+            snapshot = None
             continue
-        pressure = low_mem or high_load or waiter.degraded
-        deadline = (time.monotonic() + 1.0) if pressure else None
-        waiter.wait(deadline=deadline)
+        pressure_only = (not slots_blocked and (low_mem or high_load)) or waiter.degraded
+        deadline = (time.monotonic() + 1.0) if pressure_only else None
+        if not waiter.wait(deadline=deadline) and waiter.degraded:
+            snapshot = None
 """
 
 STOP = """import json, os, sys

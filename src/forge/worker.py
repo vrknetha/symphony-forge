@@ -306,20 +306,11 @@ def _work(args: argparse.Namespace) -> bool:
                 chosen, building = build_choice(kind, is_native)
             claude = (["--model", chosen["model"], "--effort", chosen["effort"]]
                       if _ready(top, config, kind, family, design, is_native) else [])
-            if is_native or reacquire:
-                holding.close()
-            if is_native:
-                print(building, flush=True)
-                owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
-                if reacquire:
-                    thread, fresh = None, "the Linux machine did not accept the build"
-            elif reacquire:
-                holding.enter_context(codex.hold(top, item, kind, notes=True))
-                admission = holding.enter_context(machine.agent_slot(
-                    top, "work", item, chosen["model"], chosen["effort"]))
-                codex.recover(top, item) if on_codex else print(building, flush=True)
-            elif not on_codex:
-                print(building, flush=True)
+            owner, admission = box_rounds.fallback_work_slot(
+                holding, top, item, kind, chosen, admission,
+                is_native=is_native, on_codex=on_codex, building=building, reacquire=reacquire)
+            if is_native and reacquire:
+                thread, fresh = None, "the Linux machine did not accept the build"
 
         if is_native:
             owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))

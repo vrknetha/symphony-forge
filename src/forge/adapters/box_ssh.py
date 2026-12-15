@@ -1,5 +1,6 @@
 """SSH scripts, transfers and streamed output for a Linux machine."""
 import contextlib
+import json
 import posixpath
 import re
 import shlex
@@ -186,30 +187,32 @@ def stream(host: str, script: str, request: str, started: Callable[[int], None],
 
 
 class CapacityWatch:
-    """Demand-only SSH subscription that signals once when remote capacity opens."""
+    """Demand-only SSH subscription that tracks remote capacity openings until closed."""
 
     def __init__(self, host: str, script: str, admission: dict[str, Any]) -> None:
-        self._host = host
+        self.host = host
         self._script = script
         self._admission = admission
         self._process: subprocess.Popen[str] | None = None
         self._thread: threading.Thread | None = None
-        self._free = False
+        self._available = 0
+        self._token = ""
+        self._ended = False
         self._closed = False
         self._lock = threading.Lock()
 
     def start(self, notify: Callable[[], None]) -> None:
         with self._lock:
-            if self._closed or self._process is not None:
+            if self._closed or self._ended or self._process is not None:
                 return
             try:
                 process = subprocess.Popen(
-                    [*SSH, self._host, PATH + self._script],
+                    [*SSH, self.host, PATH + self._script],
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                     text=True, encoding="utf-8", errors="replace",
                 )
             except OSError:
-                self._closed = True
+                self._ended = True
                 return
             self._process = process
 
@@ -217,25 +220,62 @@ class CapacityWatch:
             try:
                 assert process.stdout is not None
                 for line in process.stdout:
-                    if line.strip() == "free":
-                        with self._lock:
-                            if not self._closed:
-                                self._free = True
-                        break
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(event, dict):
+                        continue
+                    available = int(event.get("available") or 0)
+                    token = str(event.get("token") or "")
+                    with self._lock:
+                        if self._closed:
+                            break
+                        self._available = max(0, available)
+                        self._token = token
+                    notify()
             except OSError:
                 pass
             finally:
+                with self._lock:
+                    self._available = 0
+                    self._ended = True
                 notify()
 
-        self._thread = threading.Thread(target=_read, name=f"forge-ssh-cap-{self._host}", daemon=True)
+        self._thread = threading.Thread(target=_read, name=f"forge-ssh-cap-{self.host}", daemon=True)
         self._thread.start()
 
-    def is_free(self) -> bool:
+    def active(self) -> bool:
         with self._lock:
-            return self._free and not self._closed
+            return not self._closed and not self._ended
 
-    def admission(self) -> dict[str, Any]:
-        return {**self._admission, "free": True, "admitted": True}
+    def offer(self) -> tuple[str, int, str] | None:
+        with self._lock:
+            if self._closed or self._ended or self._available <= 0:
+                return None
+            return self.host, self._available, self._token
+
+    def admission(self, token: str) -> dict[str, Any]:
+        return {**self._admission, "free": True, "admitted": True,
+                "remote_claim": {"host": self.host, "token": token}}
+
+    def try_admit(self, runs: list[dict[str, Any]], lane: list[dict[str, Any]],
+                  mine: dict[str, Any], admitted: Callable[[dict[str, Any]], bool]) -> dict[str, Any] | None:
+        """Reserve a remote opening for one eligible waiter in queue order; keep others eligible."""
+        offer = self.offer()
+        if offer is not None:
+            host, available, token = offer
+            claim = {"host": host, "token": token}
+            claimed = sum(admitted(run) and run.get("remote_claim") == claim for run in runs)
+            ahead = sum(not admitted(run) and run.get("remote_host") == host for run in lane[:lane.index(mine)])
+            if claimed + ahead < available:
+                mine.pop("remote_host", None)
+                return self.admission(token)
+        if self.active():
+            mine["remote_host"] = self.host
+        else:
+            mine.pop("remote_host", None)
+        return None
 
     def close(self) -> None:
         with self._lock:
