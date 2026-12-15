@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/recovery.py\tNot done: The normal work and read commands can pick up unfinished recovered work using each item's own records.\tFORGE-ORPHAN-1/FIND-PICKUP",
+      "kind": "bug",
+      "path": "src/forge/recovery.py",
+      "line": 526,
+      "text": "Not done: The normal work and read commands can pick up unfinished recovered work using each item's own records.",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/recovery.py\tRecheck supplied plan sources before adopting their commits\tFORGE-ORPHAN-1/FIND-PICKUP",
+      "kind": "bug",
+      "path": "src/forge/recovery.py",
+      "line": 426,
+      "text": "Recheck supplied plan sources before adopting their commits",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/recovery.py\tUse the commit actually fetched when recovering a remote-only branch\tFORGE-ORPHAN-1/FIND-PICKUP",
+      "kind": "bug",
+      "path": "src/forge/recovery.py",
+      "line": 347,
+      "text": "Use the commit actually fetched when recovering a remote-only branch",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_orphan_pickup.py\tGate: prove that approval requires a checkout with an already-passing read\tFORGE-ORPHAN-1/FIND-PICKUP",
+      "kind": "bug",
+      "path": "tests/test_orphan_pickup.py",
+      "line": 139,
+      "text": "Gate: prove that approval requires a checkout with an already-passing read",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
