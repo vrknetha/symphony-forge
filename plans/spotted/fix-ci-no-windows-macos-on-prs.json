@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_ci_skips_unneeded_pull_request_jobs.py\tTest: pull_request.paths only triggers on plugin and workflow paths (not runner.py, stops.py, sync.py, merge.py, land.py, approval.py, etc.)\tci-skip-installed-forge-on-prs",
+      "kind": "bug",
+      "path": "tests/test_ci_skips_unneeded_pull_request_jobs.py",
+      "line": 42,
+      "text": "Test: pull_request.paths only triggers on plugin and workflow paths (not runner.py, stops.py, sync.py, merge.py, land.py, approval.py, etc.)",
+      "from": "blocking",
+      "item": "ci-skip-installed-forge-on-prs",
+      "status": "done",
+      "closed_by": "fix-ci-no-windows-macos-on-prs"
+    }
+  ]
+}
