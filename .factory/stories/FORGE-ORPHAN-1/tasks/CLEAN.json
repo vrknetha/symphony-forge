@@ -266,78 +266,43 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0538c30bef88bdbd601defbfbacaa07ad4c140a19a35dc3d9bd1c8036601c9d7",
-    "changed": "5b7bf42a73ac21e708875620d1d61b3a844b9f34e6445f1477c75b4dea07e91e",
-    "commit": "1a0d3dffe2d073cc464335e3e507d52096353a04",
+    "branch_diff": "ee6027a598ccbeffa51682043224345ae034b62c811a32bdad007af450c508e8",
+    "changed": "c0a45873b3acc32d82e48545bec1e1e98bbeac8c3274231312d426dd247dd713",
+    "commit": "f77a8168633d3c3b6700f4deebb993df895d337a",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 16,
-      "2": 17,
-      "3": 18,
-      "4": 19,
-      "5": 20
+      "2": 17
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A developer initializes a separate Git repository inside an already tracked project directory and keeps local commits there.\nThe new evidence is an entire nested object database that Git status excludes. The clean path at lines 972\u2013973 bypasses `_scan_worktree`, including its explicit refusal of nested `.git` directories. [Git's directory traversal](https://github.com/git/git/blob/v2.48.0/dir.c#L2256-L2268) skips `.git` entries, and [worktree removal](https://github.com/git/git/blob/v2.48.0/builtin/worktree.c#L1193-L1239) relies on status before recursively deleting the folder. When the outer tracked files are otherwise unchanged, both inspections pass and the nested repository's unique commits disappear without a recovery copy. Apply the nested-repository guard before accepting a clean checkout, including after the move.\nAdds work: Detect nested Git metadata outside disposable directories on the clean path; F 1 x H 3 = 3; 2 x C = 2",
+        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A case-insensitive checkout contains a nested repository whose metadata directory is named `.GIT`.\nThe new guard at line 208 compares the directory name case-sensitively. Git's [directory traversal](https://github.com/git/git/blob/v2.48.0/dir.c#L2256-L2257) excludes metadata using a [case-aware comparison](https://github.com/git/git/blob/v2.48.0/dir.c#L94-L97). With core.ignoreCase enabled, the outer checkout can therefore appear clean while both Forge inspections miss the nested repository. Normal worktree removal then deletes its unique commits without a backup. Apply Git-equivalent name matching in the guard and the snapshot scanner at lines 435 and 451.\nAdds work: Recognize nested Git metadata on case-insensitive filesystems; F 1 x H 3 = 3; 2 x C = 2",
         "file": "src/forge/worktree_recovery.py",
         "gain": 5,
         "harm": 5,
-        "line": 973,
+        "line": 208,
         "priority": "P1",
         "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: nested Git history is deleted",
         "work": 2
       },
       {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - A developer makes a tracked script executable in a POSIX checkout configured with core.fileMode=false.\nThe earlier repairs cover index flags and configured clean filters. At lines 321\u2013327, ordinary tracked files still receive no independent mode comparison. [Git ignores executable-bit changes with this setting](https://git-scm.com/docs/git-config#Documentation/git-config.txt-corefileMode), so a mode-only edit passes both clean inspections and the checkout is removed without a copy. The same selection misses byte changes hidden by Git's built-in [text normalization and ident conversion](https://git-scm.com/docs/gitattributes), which do not require a named filter driver. Compare affected files with their clean checkout representation before allowing removal without a save.\nAdds work: Cover built-in Git conversions and ignored executable bits in the clean decision; F 2 x H 3 = 6; 2 x C = 4",
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - A developer removes owner execution permission from a tracked executable with core.fileMode=false.\nThe new comparison at line 396 treats any execute bit as executable. Changing a script from 0755 to 0655 leaves the group and other bits set, so Forge accepts it as unchanged and removes it without saving. [Git uses the owner execute bit](https://github.com/git/git/blob/v2.48.0/read-cache.c#L293-L301). Lines 302, 311 and 457 repeat the same mistake during comparison and snapshot creation.\nThe built-in conversion repair also remains incomplete. Lines 281\u2013283 allow core.eol=crlf to override core.autocrlf=input for text files, although [Git ignores core.eol in that configuration](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreeol). Line 317 consequently accepts a local CRLF edit as clean even when checkout produces LF. The attribute query at line 245 also omits Git's [supported crlf=input attribute](https://git-scm.com/docs/gitattributes#_backwards_compatibility_with_crlf_attribute). Use Git's executable-bit semantics consistently and compare converted paths against Git's actual checkout representation.\nAdds work: Correct executable-mode and built-in conversion comparisons; F 2 x H 3 = 6; 2 x C = 4",
         "file": "src/forge/worktree_recovery.py",
         "gain": 4,
         "harm": 4,
-        "line": 327,
+        "line": 396,
         "priority": "P1",
         "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: executable changes are lost",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A developer adds a file after a failed removal and runs forge doctor --fix to finish cleanup.\nAt lines 1125\u20131127, a failed comparison returns False without reporting why cleanup stopped. The post-move comparison at lines 1142\u20131146 does the same. Doctor excludes pending items from its subsequent finished-folder sweep, so the requested repair provides no explanation or next action for this checkout. The unfamiliar-file test checks preservation but misses this silent refusal. Report the checkout and saved-copy locations and tell the user to preserve or move the new work before retrying.\nAdds work: Explain the existing unfamiliar-state refusal through the doctor reporter; F 2 x H 2 = 4; 2 x C = 2",
-        "file": "src/forge/worktree_recovery.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 1127,
-        "priority": "P1",
-        "title": "Pending cleanup gives no explanation when a registered checkout contains new work",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - An owner uses forge next to follow a merged item through cleanup.\nThe supplied functional check calls inspect_worktree and cleanup_merged_worktree directly and runs the restore script. It exercises recovery, but never observes the queue, which is the defining user-visible behavior of Done-when 3. The branch changes that behavior in nextstep.py and has automated coverage for it. Complete the functional walkthrough through Forge's commands, observing the pending row while cleanup is blocked and its disappearance after verification and folder removal.",
-        "file": "src/forge/nextstep.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 404,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 3\nCase: normal use - A repository tracks 1,000 assets through a Git process filter such as Git LFS.\nEach filtered path starts a separate git cat-file process at line 282, potentially starting a fresh filter process as well. A clean doctor's sweep inspects the checkout three times, producing 3,000 Git subprocesses for those assets alone. Dirty cleanup repeats the inspection further during verification. [Git supports batched filtered reads](https://git-scm.com/docs/git-cat-file). Batch the comparisons within each inspection while retaining the independent post-move check.\nAdds work: Batch filtered blob comparisons; F 1 x H 2 = 2; 2 x C = 4",
-        "file": "src/forge/worktree_recovery.py",
-        "gain": 2,
-        "harm": 3,
-        "line": 282,
-        "priority": "P2",
-        "title": "Follow-up: Batch filtered-file checks during merged-worktree inspection",
-        "work": 2
       }
     ],
-    "id": "675db890-9443-4b57-9371-82f3335e6736",
+    "id": "017abbb2-372b-44ae-a46c-4fdac3aaeea0",
     "last_finding_number": 20,
     "status": "blocked"
   },
   "round": 8,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T02:52:54.154305+00:00",
@@ -506,16 +471,21 @@
       "at": "2026-12-15T11:20:31.170336+00:00",
       "round": 8,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T11:53:56.722250+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T11:53:56.723839+00:00",
+      "round": 8,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-15T10:43:27.042063+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-15T11:53:56.723839+00:00",
     "file": "src/forge/worktree_recovery.py",
-    "reason": "Owner chose one more round to fix the nested Git repo and core.fileMode/gitattribute data-loss edge cases before merging CLEAN.",
-    "wait_id": "40aebe31-7c70-48be-aa17-2bdc8a5f1614",
-    "worker_round": 7
+    "wait_id": "bced6b7b-2a8a-49f8-a0c0-1906accbe6c7"
   },
   "stuck": {
     "close": "a03b33c9-218c-4b74-9cbe-93b22778f0dd",
