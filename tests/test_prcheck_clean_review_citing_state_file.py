@@ -9,7 +9,8 @@ STORY = "FIX-REVIEW-FINGERPRINT-SELF-INVALIDATION"
 
 
 def test_1_fix_clean_review_citing_state_file_stays_valid_until_contract_or_cited_file_changes(env):
-    env.commit(env.repo.path, "other.py", "value = 1\n", "Add unrelated file")
+    env.commit(env.repo.path, "other.py", "value = 1\n", "Add cited sibling file")
+    env.commit(env.repo.path, "unrelated.py", "u = 1\n", "Add uncited sibling file")
     env.repo.git("push", "-q", "origin", "main")
     base = env.repo.git("rev-parse", "HEAD")
     item, where = env.start_fix()
@@ -26,22 +27,42 @@ def test_1_fix_clean_review_citing_state_file_stays_valid_until_contract_or_cite
                              "--branch", "fix/tidy-readme", "--head", reviewed_head)
     assert checked.returncode == 0, checked.stdout + checked.stderr
 
-    # Changing the fix contract (done_when) must still invalidate the clean review.
-    state_file = where / ".factory/fixes/tidy-readme.json"
-    saved = json.loads(state_file.read_text(encoding="utf-8"))
-    saved["done_when"] = "The readme opens with a different greeting"
-    env.commit(where, ".factory/fixes/tidy-readme.json",
-               json.dumps(saved, indent=2, sort_keys=True) + "\n", "Change fix done_when")
-    stale_contract = env.repo.forge("hook", "pr-check", "--base", base,
-                                    "--branch", "fix/tidy-readme",
-                                    "--head", env.repo.git("rev-parse", "HEAD", cwd=where))
-    assert stale_contract.returncode == 1 and "out of date" in stale_contract.stderr, (
-        stale_contract.stdout + stale_contract.stderr)
+    # Changing either fix contract field (done_when or why) must still invalidate the clean review.
+    for field, value in (
+        ("done_when", "The readme opens with a different greeting"),
+        ("why", "Readme welcomes returning readers"),
+    ):
+        env.repo.git("reset", "--hard", reviewed_head, cwd=where)
+        state_file = where / ".factory/fixes/tidy-readme.json"
+        saved = json.loads(state_file.read_text(encoding="utf-8"))
+        saved[field] = value
+        env.commit(where, ".factory/fixes/tidy-readme.json",
+                   json.dumps(saved, indent=2, sort_keys=True) + "\n", f"Change fix {field}")
+        stale_contract = env.repo.forge("hook", "pr-check", "--base", base,
+                                        "--branch", "fix/tidy-readme",
+                                        "--head", env.repo.git("rev-parse", "HEAD", cwd=where))
+        assert stale_contract.returncode == 1 and "out of date" in stale_contract.stderr, (
+            stale_contract.stdout + stale_contract.stderr)
 
-    # Reset to the reviewed head and change the non-bookkeeping file cited by the finding.
+    # Merging an uncited base-branch change keeps the review valid; merging a change to the
+    # finding-cited file (still outside the branch diff) must invalidate the review.
     env.repo.git("reset", "--hard", reviewed_head, cwd=where)
-    env.commit(where, "other.py", "value = 2\n", "Change cited non-bookkeeping file")
-    stale_cited = env.repo.forge("hook", "pr-check", "--base", base,
+    env.commit(env.repo.path, "unrelated.py", "u = 2\n", "Change uncited file on main")
+    env.repo.git("push", "-q", "origin", "main")
+    env.repo.git("fetch", "-q", "origin", cwd=where)
+    env.repo.git("merge", "-q", "--no-edit", "origin/main", cwd=where)
+    still_valid = env.repo.forge("hook", "pr-check", "--base", env.repo.git("rev-parse", "HEAD"),
+                                 "--branch", "fix/tidy-readme",
+                                 "--head", env.repo.git("rev-parse", "HEAD", cwd=where))
+    assert still_valid.returncode == 0, still_valid.stdout + still_valid.stderr
+
+    env.commit(env.repo.path, "other.py", "value = 2\n", "Change cited file on main")
+    env.repo.git("push", "-q", "origin", "main")
+    env.repo.git("fetch", "-q", "origin", cwd=where)
+    env.repo.git("merge", "-q", "--no-edit", "origin/main", cwd=where)
+    assert "other.py" not in env.repo.git("diff", "--name-only", "origin/main", "HEAD",
+                                          cwd=where).splitlines()
+    stale_cited = env.repo.forge("hook", "pr-check", "--base", env.repo.git("rev-parse", "HEAD"),
                                  "--branch", "fix/tidy-readme",
                                  "--head", env.repo.git("rev-parse", "HEAD", cwd=where))
     assert stale_cited.returncode == 1 and "out of date" in stale_cited.stderr, (
