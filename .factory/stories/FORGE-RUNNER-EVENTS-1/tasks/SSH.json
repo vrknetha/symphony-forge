@@ -164,7 +164,7 @@
     "last_finding_number": 6,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -195,13 +195,20 @@
     {
       "at": "2026-12-15T19:11:50.660646+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-15T19:19:23.716219+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "bcc30f1f00f48fa8b76c0eb63a3273d00bff1012",
-    "keys": {},
-    "round": null
+    "close": "fb66454b-a562-4f3e-99ee-02b3dee183fa",
+    "head": "f3f63d41a3a082aeb6182a362564b59b39cd99b0",
+    "keys": {
+      "the open P0 one remote opening admits every eligible waiter in src/forge/machine.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
