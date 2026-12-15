@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tdocs/slack-pilot.md\tFix the conflicting session registrations in the live host-wake check\tFORGE-SLACK-UX-1/SKILL",
+      "kind": "bug",
+      "path": "docs/slack-pilot.md",
+      "line": 81,
+      "text": "Fix the conflicting session registrations in the live host-wake check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tdocs/slack-pilot.md\tGate: functional check\tFORGE-SLACK-UX-1/SKILL",
+      "kind": "bug",
+      "path": "docs/slack-pilot.md",
+      "line": 74,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/run-reference.md\tPreserve the receiving session in the Antigravity reply command\tFORGE-SLACK-UX-1/SKILL",
+      "kind": "bug",
+      "path": "src/forge/templates/run-reference.md",
+      "line": 45,
+      "text": "Preserve the receiving session in the Antigravity reply command",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux.py\tTest: 3. Coordinators in Antigravity and T3 Code connect, wake, and reply alongside Codex and Claude Code\tFORGE-SLACK-UX-1/SKILL",
+      "kind": "bug",
+      "path": "tests/test_slack_ux.py",
+      "line": 1093,
+      "text": "Test: 3. Coordinators in Antigravity and T3 Code connect, wake, and reply alongside Codex and Claude Code",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux.py\tTest: 3. Updated Forge skills teach intent kinds and anti-loop rules for both new and upgraded repos\tFORGE-SLACK-UX-1/SKILL",
+      "kind": "bug",
+      "path": "tests/test_slack_ux.py",
+      "line": 961,
+      "text": "Test: 3. Updated Forge skills teach intent kinds and anti-loop rules for both new and upgraded repos",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tdocs/slack-pilot.md\tGate: functional check",
+      "kind": "edge",
+      "path": "docs/slack-pilot.md",
+      "line": 79,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
