@@ -27,7 +27,12 @@ import threading
 import time
 from pathlib import Path
 
-from test_ssh_build_round import _stub, _task, pytestmark  # noqa: F401 -- pytestmark applies platform skip
+import pytest
+
+from test_ssh_build_round import _stub, _task
+
+pytestmark = [pytest.mark.platform,
+              pytest.mark.skipif(os.name == "nt", reason="the test machine runs shell scripts")]
 
 STORY = "FORGE-RUNNER-EVENTS-1"
 ROOT = Path(__file__).resolve().parents[1]
