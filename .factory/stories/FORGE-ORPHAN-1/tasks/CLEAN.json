@@ -312,8 +312,8 @@
     "last_finding_number": 20,
     "status": "clean"
   },
-  "round": 8,
-  "status": "waiting for checks",
+  "round": 9,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:52:54.154305+00:00",
@@ -498,6 +498,11 @@
       "choice": "accept",
       "round": 8,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T12:44:05.166547+00:00",
+      "round": 9,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -510,13 +515,10 @@
     "worker_round": 8
   },
   "stuck": {
-    "close": "a03b33c9-218c-4b74-9cbe-93b22778f0dd",
-    "head": "9581dbb738e4001b05afc614723cea1b5abfdb18",
-    "keys": {
-      "the open P0 disputed keep the clean-checkout shortcut can discard tracked edits hidden from git status: executable changes are lost in src/forge/worktree_recovery.py": 1,
-      "the open P0 disputed keep the clean-checkout shortcut can discard tracked edits hidden from git status: nested git history is deleted in src/forge/worktree_recovery.py": 1
-    },
-    "round": 7
+    "close": "271a8981-334d-4ae9-aa10-11ce2366acb6",
+    "head": "88849d7bb9180f2be0b731bff8fa27ba15885769",
+    "keys": {},
+    "round": 8
   },
   "touch_ids": [
     "8e72c8a7811fad1c4c5b2719",
