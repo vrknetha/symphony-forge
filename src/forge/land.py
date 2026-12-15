@@ -117,10 +117,10 @@ def checkout_command(top: Path) -> list[str] | None:
 
 def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     """Use the item checkout for a named land run, or the current source project for its pin."""
-    from forge import runner_batch
+    from forge import runner_batch, runner_claim
 
-    if os.environ.get(runner_batch.PIN) or stops.in_batch(top, item):
-        return None  # The runner's release owns the final shared check.
+    if os.environ.get(runner_batch.PIN) or os.environ.get(runner_claim.ENV) or stops.in_batch(top, item):
+        return None  # The runner's release owns the final shared check or claimed recovery.
     if repo.ITEM.fullmatch(item):
         branches = (f"task/{item.replace('/', '-')}",) if "/" in item else (f"fix/{item}", f"forge/{item}")
         trees = story.worktrees(top)
@@ -241,6 +241,19 @@ def _land(args: argparse.Namespace) -> int:
                     repo.refuse(close.REFUSALS["not_started"], item=item)
             if not queued and not os.environ.get("FORGE_RUNNER"):
                 stops.lift(main_root, item)
+            from forge import runner_claim
+            claim = runner_claim.from_env()
+            if claim is not None:
+                try:
+                    with runner_claim.activate(main_root, claim):
+                        if not tool:
+                            top = close._worktree(item)
+                        runner_claim.verify_checkout(top, claim)
+                        with stops.track_refusal(main_root, item, top):
+                            return _land_one(args, item, top, queued)
+                except runner_claim.ClaimLost as error:
+                    say(str(error))
+                    return land_outcome.publish(item, "wait", "progress", "claim_aborted", message=str(error))
             if not tool:
                 top = close._worktree(item)
             with stops.track_refusal(main_root, item, top):
@@ -285,6 +298,9 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
         if merge.queue_status(repo.root(), top, item):
             return land_outcome.publish(item, "wait", "queue")
         close.check_stop(item, state, top)
+        from forge import runner_claim, runner_recovery
+        if active_claim := runner_claim.active_for(branch):
+            runner_recovery.update_branch(top, item, branch, active_claim.head)
         fix = state.get(mainred.FIELD)
         if fix and fix != mainred.RELEASED:
             default = repo.default_branch(top)
