@@ -34,6 +34,24 @@ def listen(directory: Path, config: dict) -> None:
     stop = Event()
     web_client = WebClient(token=config["bot_token"], logger=sdk_log)
     react_client = slack_post.reaction_client(config["bot_token"])
+    bot_user = config.get("bot_user_id")
+    if not bot_user:
+        try:
+            auth = web_client.auth_test()
+            resolved = (
+                auth.get("user_id")
+                if hasattr(auth, "get") and auth.get("ok", True)
+                else None
+            )
+        except Exception:
+            resolved = None
+            logger.warning(
+                "Could not resolve Slack bot user ID via auth.test; "
+                "set bot_user_id in slack.toml to accept bot mentions."
+            )
+        if isinstance(resolved, str) and resolved.startswith(("U", "W")):
+            bot_user = resolved
+    targets = {user, bot_user} if bot_user else {user}
 
     def _resolve_delivery(channel: str, ts: str, *, delivered: bool) -> None:
         reaction = None
@@ -110,7 +128,7 @@ def listen(directory: Path, config: dict) -> None:
         target, session = address.groups()
         configured = projects[channel]
         if target is not None:
-            if target != user:
+            if target not in targets:
                 return
             if session is None:
                 if not project_main[channel]:
@@ -121,9 +139,10 @@ def listen(directory: Path, config: dict) -> None:
                     return
                 sessions = [session]
         else:
-            sessions = [name for name in configured if not (sender == user and name == sender_session)]
-            if not sessions:
-                return
+            sessions = configured
+        sessions = [name for name in sessions if not (sender == user and name == sender_session)]
+        if not sessions:
+            return
         with lock:
             if event_id in seen:
                 return

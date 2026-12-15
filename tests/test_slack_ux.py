@@ -956,6 +956,7 @@ raise SystemExit(0)
 
 SLACK_GUIDE_TOKENS = (
     "reactions:write", "reinstall the app to the workspace", "coordinator_name", ".names]",
+    "bot_user_id", "<@BOT_USER_ID>",
     "separate Slack app", "main = false", "Antigravity", "T3 Code · Codex",
     "T3 Code · Antigravity", "--session <session> --thread <thread_ts> --ack-ts <ts> --kind <kind>",
     "`ask` (default when `--to` is set), `handoff`, `blocked`, `decision`, `fyi` (default when `--to` is omitted), `claimed`, or `shipped`",
@@ -1141,3 +1142,340 @@ def test_3_all_hosts_round_trip_and_new_client_skill_delivery(repo, gh, tmp_path
     )
     assert manifest_proc.returncode == 0, manifest_proc.stderr
     assert "reactions:write" in json.loads(manifest_proc.stdout)["oauth_config"]["scopes"]["bot"]
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_4_bot_user_mention_routing():
+    with tempfile.TemporaryDirectory(prefix="sux4-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        home = root / "home"
+        home.mkdir()
+        checkout = root / "project"
+        git_env = {
+            **_clean_env(dict(os.environ)),
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(root / "git-xdg"),
+            "GIT_CONFIG_GLOBAL": str(home / ".gitconfig"),
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
+        subprocess.run(["git", "init", "-q", str(checkout)], env=git_env, check=True)
+        subprocess.run(
+            ["git", "-C", str(checkout), "-c", "user.name=Ravi", "-c",
+             "user.email=ravi@example.invalid", "commit", "--allow-empty", "-qm", "init"],
+            env=git_env, check=True,
+        )
+        fake_modules = root / "fake"
+        fake_modules.mkdir()
+        (fake_modules / "sitecustomize.py").write_text(
+            FAKE_SOCKET_MODE + FAKE_WEB_CLIENT, encoding="utf-8",
+        )
+        reactions_log = root / "reactions.jsonl"
+        pythonpath = os.pathsep.join((str(fake_modules), str(SOURCE), os.environ.get("PYTHONPATH", "")))
+        bot_tokens = json.dumps({"xoxb-primary": "B1", "xoxb-secondary": "B1_VM"})
+        bot_users = json.dumps({"xoxb-primary": "U_BOT1", "xoxb-secondary": "U_BOT2"})
+
+        def write_cfg(
+            cfg_dir: Path,
+            *,
+            app_token: str,
+            bot_token: str,
+            sessions: list[str],
+            extra_top: str = "",
+            extra_project: str = "",
+        ) -> Path:
+            forge_dir = cfg_dir / "forge"
+            forge_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            path = forge_dir / "slack.toml"
+            lines = [
+                f"app_token = {json.dumps(app_token)}",
+                f"bot_token = {json.dumps(bot_token)}",
+                'team_id = "T1"',
+                'user_id = "U1"',
+            ]
+            if extra_top:
+                lines.append(extra_top)
+            lines.extend([
+                "",
+                "[bots]",
+                'B1 = "U1"',
+                'B1_VM = "U1"',
+                'B2 = "U2"',
+                "",
+                f"[projects.{json.dumps(str(checkout.resolve()))}]",
+                'channel = "C1"',
+                f"sessions = {json.dumps(sessions)}",
+            ])
+            if extra_project:
+                lines.append(extra_project)
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            path.chmod(0o600)
+            return path
+
+        # 1. Invalid optional bot_user_id in slack.toml is refused cleanly.
+        for bad_line in ('bot_user_id = "B1"', "bot_user_id = 123"):
+            bad_cfg = root / f"bad-{abs(hash(bad_line))}"
+            write_cfg(
+                bad_cfg, app_token="xapp-bad", bot_token="xoxb-primary",
+                sessions=["main"], extra_top=bad_line,
+            )
+            refused = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "send", "Should fail."],
+                cwd=checkout,
+                env={**git_env, "XDG_CONFIG_HOME": str(bad_cfg), "PYTHONPATH": pythonpath},
+                capture_output=True, text=True, timeout=5,
+            )
+            assert refused.returncode == 1
+            assert "Set a valid bot_user_id in slack.toml." in refused.stderr
+
+        primary_cfg = root / "primary-cfg"
+        secondary_cfg = root / "secondary-cfg"
+        write_cfg(
+            primary_cfg, app_token="xapp-primary", bot_token="xoxb-primary",
+            sessions=["main", "ui"], extra_project="main = true",
+        )
+        write_cfg(
+            secondary_cfg, app_token="xapp-secondary", bot_token="xoxb-secondary",
+            sessions=["vm-main"], extra_project="main = false",
+        )
+
+        def make_env(cfg_dir: Path, **extra: str) -> dict[str, str]:
+            return {
+                **git_env,
+                "XDG_CONFIG_HOME": str(cfg_dir),
+                "PYTHONPATH": pythonpath,
+                "FORGE_TEST_REACTIONS": str(reactions_log),
+                "FORGE_TEST_BOT_TOKENS": bot_tokens,
+                "FORGE_TEST_BOT_USERS": bot_users,
+                **extra,
+            }
+
+        listeners: list[tuple[subprocess.Popen, list]] = []
+        waiters: list[subprocess.Popen] = []
+
+        def start_listener(label: str, cfg_dir: Path, app_token: str, **extra: str):
+            ack_log = root / f"acks-{label}.log"
+            closed_log = root / f"closed-{label}.log"
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "listen"],
+                cwd=checkout,
+                env=make_env(
+                    cfg_dir,
+                    FORGE_TEST_APP_TOKEN=app_token,
+                    FORGE_TEST_ACKS=str(ack_log),
+                    FORGE_TEST_CLOSED=str(closed_log),
+                    **extra,
+                ),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            stderr_lines: list[str] = []
+            stderr_lock = threading.Lock()
+
+            def read_err():
+                for line in proc.stderr:
+                    with stderr_lock:
+                        stderr_lines.append(line)
+
+            err_thread = threading.Thread(target=read_err)
+            err_thread.start()
+            listeners.append((proc, [err_thread]))
+            assert _read_line(proc.stdout) == "READY"
+            return proc, ack_log, stderr_lines, stderr_lock
+
+        def arm_wait(cfg_dir: Path, session: str) -> subprocess.Popen:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", session],
+                cwd=checkout, env=make_env(cfg_dir),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            waiters.append(proc)
+            assert _read_line(proc.stderr) == f"Waiting for Slack messages on session {session}."
+            return proc
+
+        def send_event(
+            proc, event_id: str, *, text: str, ts: str,
+            user: str | None = "U2", bot: str | None = None, team_id: str = "T1",
+        ):
+            ev = {"type": "message", "channel": "C1", "text": text, "ts": ts, "thread_ts": ts}
+            if bot is not None:
+                ev["bot_id"] = bot
+                ev["subtype"] = "bot_message"
+            elif user is not None:
+                ev["user"] = user
+            payload = {"team_id": team_id, "event_id": event_id, "event": ev}
+            proc.stdin.write(json.dumps({"envelope_id": f"env-{event_id}", "payload": payload}) + "\n")
+            proc.stdin.flush()
+
+        try:
+            primary, ack_primary, _, _ = start_listener("primary", primary_cfg, "xapp-primary")
+            secondary, ack_secondary, _, _ = start_listener("secondary", secondary_cfg, "xapp-secondary")
+
+            # 2. Human-to-bot mention (<@U_BOT1>) wakes main (both teammate U2 and owner U1).
+            main_w = arm_wait(primary_cfg, "main")
+            send_event(primary, "human-bot-teammate", text="<@U_BOT1> check the PR", ts="1700001000.0001", user="U2")
+            out, err = main_w.communicate(timeout=5)
+            assert main_w.returncode == 0, err
+            receipt = json.loads(out)
+            assert receipt["event_id"] == "human-bot-teammate"
+            assert receipt["sender"] == "U2"
+            assert receipt["kind"] == "ask"
+            _wait_until(
+                lambda: _active_reactions(reactions_log, "1700001000.0001", bot_id="B1") == {"eyes"},
+                message="human-to-bot mention did not add eyes",
+            )
+
+            main_w = arm_wait(primary_cfg, "main")
+            send_event(primary, "human-bot-owner", text="<@U_BOT1> run checks", ts="1700001000.0002", user="U1")
+            out, err = main_w.communicate(timeout=5)
+            assert main_w.returncode == 0, err
+            assert json.loads(out)["event_id"] == "human-bot-owner"
+
+            # 3. Bot-to-bot mention from listed Forge bot B2 wakes main.
+            main_w = arm_wait(primary_cfg, "main")
+            send_event(
+                primary, "bot-to-bot",
+                text="<@U_BOT1>\nFrom U2 ops\n[ask] Ready to review?",
+                ts="1700001000.0003", bot="B2",
+            )
+            out, err = main_w.communicate(timeout=5)
+            assert main_w.returncode == 0, err
+            receipt = json.loads(out)
+            assert receipt["event_id"] == "bot-to-bot"
+            assert receipt["sender"] == "U2"
+            assert receipt["sender_session"] == "ops"
+            assert receipt["kind"] == "ask"
+            _wait_until(
+                lambda: _active_reactions(reactions_log, "1700001000.0003", bot_id="B1") == {"eyes"},
+                message="bot-to-bot mention did not add eyes",
+            )
+
+            # 4. Session targeting on bot mention (<@U_BOT1> ui:) wakes only ui for human and bot.
+            main_w = arm_wait(primary_cfg, "main")
+            ui_w = arm_wait(primary_cfg, "ui")
+            send_event(primary, "human-bot-ui", text="<@U_BOT1> ui: check spacing", ts="1700001000.0004", user="U2")
+            out, err = ui_w.communicate(timeout=5)
+            assert ui_w.returncode == 0, err
+            assert json.loads(out)["event_id"] == "human-bot-ui"
+            assert main_w.poll() is None, "main must stay idle when ui session is targeted"
+
+            ui_w = arm_wait(primary_cfg, "ui")
+            send_event(
+                primary, "bot-to-bot-ui",
+                text="<@U_BOT1> ui:\nFrom U2 ops\n[handoff] UI ready.",
+                ts="1700001000.0005", bot="B2",
+            )
+            out, err = ui_w.communicate(timeout=5)
+            assert ui_w.returncode == 0, err
+            receipt = json.loads(out)
+            assert receipt["event_id"] == "bot-to-bot-ui"
+            assert receipt["kind"] == "handoff"
+            assert main_w.poll() is None, "main must stay idle on bot-to-bot ui mention"
+
+            # 5. Self-loop prevention and unknown-bot / unlisted-human / wrong-team refusal.
+            ui_w = arm_wait(primary_cfg, "ui")
+            refused_ts = [
+                "1700001000.0010", "1700001000.0011", "1700001000.0012",
+                "1700001000.0013", "1700001000.0014", "1700001000.0015", "1700001000.0016",
+            ]
+            send_event(primary, "self-bare", text="<@U_BOT1>\nFrom U1 main\n[ask] self bare", ts=refused_ts[0], bot="B1")
+            send_event(primary, "self-explicit", text="<@U_BOT1> main:\nFrom U1 main\n[ask] self exp", ts=refused_ts[1], bot="B1")
+            send_event(primary, "self-user", text="<@U1> main:\nFrom U1 main\n[ask] self user", ts=refused_ts[2], bot="B1")
+            send_event(primary, "bot-as-human", text="<@U_BOT1> synthetic", ts=refused_ts[3], user="U_BOT1")
+            send_event(primary, "unknown-bot", text="<@U_BOT1>\nFrom U2 ops\n[ask] rogue", ts=refused_ts[4], bot="B_ROGUE")
+            send_event(primary, "unlisted-human", text="<@U_BOT1> stranger", ts=refused_ts[5], user="U_STRANGER")
+            send_event(primary, "wrong-team", text="<@U_BOT1> wrong team", ts=refused_ts[6], user="U2", team_id="T_OTHER")
+            _wait_until(
+                lambda: "env-wrong-team" in ack_primary.read_text(encoding="utf-8"),
+                message="refused events were not acknowledged",
+            )
+            assert main_w.poll() is None, "refused/self-loop events must not wake main"
+            assert ui_w.poll() is None, "refused/self-loop events must not wake ui"
+            for ts in refused_ts:
+                assert _active_reactions(reactions_log, ts, bot_id="B1") == set()
+
+            # Cross-session handoff from own bot B1 main -> ui still works without waking main.
+            send_event(
+                primary, "own-bot-cross-session",
+                text="<@U_BOT1> ui:\nFrom U1 main\n[handoff] Passing to sibling.",
+                ts="1700001000.0017", bot="B1",
+            )
+            out, err = ui_w.communicate(timeout=5)
+            assert ui_w.returncode == 0, err
+            assert json.loads(out)["event_id"] == "own-bot-cross-session"
+            assert main_w.poll() is None
+
+            # 6. Multi-machine main=false guard: bare <@U_BOT2> is ignored on main=false secondary,
+            #    while <@U_BOT2> vm-main: wakes secondary only.
+            secondary_w = arm_wait(secondary_cfg, "vm-main")
+            bare_sec_ts = "1700001000.0020"
+            send_event(secondary, "bare-bot-secondary", text="<@U_BOT2> run on secondary", ts=bare_sec_ts, user="U2")
+            _wait_until(
+                lambda: ack_secondary.is_file() and "env-bare-bot-secondary" in ack_secondary.read_text(encoding="utf-8"),
+                message="secondary did not ack bare bot mention",
+            )
+            assert secondary_w.poll() is None, "main=false secondary must ignore bare <@bot_user_id> mention"
+            assert _active_reactions(reactions_log, bare_sec_ts, bot_id="B1_VM") == set()
+
+            vm_bot_ts = "1700001000.0021"
+            for proc in (primary, secondary):
+                send_event(proc, "explicit-bot-vm", text="<@U_BOT2> vm-main: run Linux build", ts=vm_bot_ts, user="U2")
+            out, err = secondary_w.communicate(timeout=5)
+            assert secondary_w.returncode == 0, err
+            assert json.loads(out)["event_id"] == "explicit-bot-vm"
+            assert main_w.poll() is None, "primary must ignore secondary bot mention"
+            _wait_until(
+                lambda: _active_reactions(reactions_log, vm_bot_ts, bot_id="B1_VM") == {"eyes"},
+                message="secondary did not add eyes on explicit bot-session mention",
+            )
+            assert _active_reactions(reactions_log, vm_bot_ts, bot_id="B1") == set()
+
+            # 7. Optional bot_user_id in slack.toml works even when auth.test fails;
+            #    missing bot_user_id with failing auth.test warns cleanly and still wakes on <@user_id>.
+            main_w.terminate()
+            main_w.wait(timeout=5)
+            for proc, ths in listeners:
+                _stop_listener(proc, ths)
+            listeners.clear()
+
+            explicit_cfg = root / "explicit-cfg"
+            write_cfg(
+                explicit_cfg, app_token="xapp-explicit", bot_token="xoxb-primary",
+                sessions=["main"], extra_top='bot_user_id = "U_EXPLICIT"',
+            )
+            explicit_l, _, _, _ = start_listener(
+                "explicit", explicit_cfg, "xapp-explicit",
+                FORGE_TEST_AUTH_ERROR="invalid_auth",
+            )
+            exp_w = arm_wait(explicit_cfg, "main")
+            send_event(explicit_l, "explicit-bot-id", text="<@U_EXPLICIT> configured directly", ts="1700001000.0030", user="U2")
+            out, err = exp_w.communicate(timeout=5)
+            assert exp_w.returncode == 0, err
+            assert json.loads(out)["event_id"] == "explicit-bot-id"
+
+            fallback_l, _, fb_err, fb_lock = start_listener(
+                "fallback", primary_cfg, "xapp-primary",
+                FORGE_TEST_AUTH_ERROR="network",
+            )
+            fb_w = arm_wait(primary_cfg, "main")
+            send_event(fallback_l, "fallback-user-id", text="<@U1> user id still works", ts="1700001000.0031", user="U2")
+            out, err = fb_w.communicate(timeout=5)
+            assert fb_w.returncode == 0, err
+            assert json.loads(out)["event_id"] == "fallback-user-id"
+            _wait_until(
+                lambda: "auth.test" in "".join(fb_err),
+                message="auth.test failure warning was not logged",
+            )
+            with fb_lock:
+                fb_logged = "".join(fb_err)
+            assert "xoxb-primary" not in fb_logged
+        finally:
+            for proc in waiters:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=5)
+            for proc, ths in listeners:
+                _stop_listener(proc, ths)

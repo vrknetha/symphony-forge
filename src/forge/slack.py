@@ -27,6 +27,10 @@ def config(directory: Path) -> dict:
                         ("team_id", "T"), ("user_id", ("U", "W"))):
         if not isinstance(data.get(key), str) or not data[key].startswith(prefix):
             raise ValueError(f"Set a valid {key} in slack.toml.")
+    if "bot_user_id" in data:
+        bot_user = data["bot_user_id"]
+        if not isinstance(bot_user, str) or not bot_user.startswith(("U", "W")):
+            raise ValueError("Set a valid bot_user_id in slack.toml.")
     for opt_key in ("machine", "coordinator_name"):
         if opt_key in data and not isinstance(data[opt_key], str):
             raise ValueError(f"Set {opt_key} to a string in slack.toml.")
