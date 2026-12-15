@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-15T01:11:03.259336+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-EVENTS",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "_DispatchHandler.on_any_event() in src/forge/runner_events.py",
@@ -95,7 +95,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -147,12 +147,23 @@
       "at": "2026-12-15T02:27:09.168780+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T02:27:31.839680+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T02:27:09.168780+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/runner_events.py",
-    "wait_id": "7e543577-736d-43ea-805d-0166f645112f"
+    "reason": "Continue with recommended: one more round to fix watch-exhaustion subscription retry without periodic local repo scans.",
+    "wait_id": "7e543577-736d-43ea-805d-0166f645112f",
+    "worker_round": 2
   },
   "stuck": {
     "close": "0cc32d1c-5c06-4eb8-8490-fec507895b53",
@@ -162,6 +173,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "376be80858ae366aea0316b1"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
