@@ -178,7 +178,7 @@
       "gain": 5,
       "harm": 4,
       "line": 478,
-      "outcome": "open",
+      "outcome": "fixed in round 8",
       "reason": "",
       "round": 7,
       "security": false,
@@ -191,7 +191,7 @@
       "gain": 5,
       "harm": 4,
       "line": 334,
-      "outcome": "open",
+      "outcome": "fixed in round 8",
       "reason": "",
       "round": 7,
       "security": false,
@@ -214,43 +214,19 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "d14f612e1eb5be5ce842c11f210c1fc237021884921d37de97cd300a62468bc3",
-    "changed": "80238ae9be6c0c85e4c23436f3d5884d367b84e5fb1d596321bc7f3110fcb5f0",
-    "commit": "eb07cc48f76d096793588a89f0e631bc2d4c0582",
+    "branch_diff": "baca516a6ce5b71a274389524e6598f17b95a855ffc32d1435ca1541838ee403",
+    "changed": "b5c0de26f640914770812bbe4297eacbf28b4029561e0fd475b3701db04ef28e",
+    "commit": "b5c0551e3b0e1289149d64e1ad4c24236ef2ce92",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 14,
-      "2": 15
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Not done\nCase: normal use - a developer replaces their Slack app in the same workspace while their existing configuration explicitly sets bot_user_id.\nSetup discovers the replacement bot's user ID at slack_setup.py:449, but lines 476\u2013480 copy the old configuration and replace the credentials without updating bot_user_id. The saved file can therefore identify the old bot as the listener's own bot, contrary to the mention-routing contract documented in run-reference.md:52. This is distinct from the previously fixed channel-access issue. Update the stored override to the discovered ID or remove the stale override when replacing credentials. Extend the replacement test with an existing explicit bot_user_id and verify the saved identity.",
-        "file": "src/forge/slack_setup.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 478,
-        "priority": "P1",
-        "title": "Not done: Item 1 \u2014 replacing bot credentials can leave a broken bot identity in the merged configuration",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Data loss\nCase: normal use - two coordinators configure different repositories on the same machine while one setup is waiting for input.\nSetup reads the existing configuration at line 353 before collecting credentials and completing the prompts and Slack requests. If another setup finishes during that interval, the first session still replaces slack.toml at line 334 using its stale snapshot. This loses the other registration and can bypass the workspace mismatch check when both sessions initially found no file. Serialize the final read, merge, validation and replacement, or refuse a stale write and explain how to retry. Exercise the overlapping setup flows with the offline client.\nAdds work: prevent stale configuration replacement; F 1 x H 3 = 3; 2 x C = 2",
-        "file": "src/forge/slack_setup.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 334,
-        "priority": "P1",
-        "title": "Concurrent setup sessions can silently overwrite another project's configuration",
-        "work": 3
-      }
-    ],
-    "id": "a1cd3424-748d-4db1-9981-098c0e985860",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "17aaf557-57f8-4b43-83d7-f3396e8f40bc",
     "last_finding_number": 15,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 8,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T14:11:57.650237+00:00",
@@ -359,6 +335,10 @@
       "at": "2026-12-15T17:22:58.666526+00:00",
       "round": 8,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:29:43.412603+00:00",
+      "step": "review"
     }
   ],
   "stop": {
