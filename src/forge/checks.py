@@ -262,6 +262,7 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
             if not retry_at:
                 admit()
             retry_at = 0.0
+            started = time.monotonic()
             try:
                 seen, _, runs, _ = _seen(top, item, sha, names, watch=watch)
             except github_watch.ReadError as error:
@@ -318,7 +319,7 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
             if explicit and timeout > 0 and QUEUED in states:
                 deadline = now + timeout
             left = float("inf") if active and not explicit else deadline - now
-            if left <= 0:
+            if left <= 0 and started >= deadline:
                 repo.refuse(REFUSALS["not_green"], item=item,
                             reason=f"GitHub has shown no check progress for {timeout / 60:g} minutes: "
                             "the code's checks are still queued or running")
@@ -369,6 +370,7 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
     while True:
         if not retry_at:
             admit()  # A throttled read retries with its existing admission.
+        started = time.monotonic()
         queued = False
         running = False
         retry_at = 0.0
@@ -390,7 +392,6 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
                 deadline = time.monotonic() + timeout
             mergeable = pr.get("mergeable")
             if mergeable == "CONFLICTING":
-                watch.revalidate()  # A close retried after a clash needs fresh evidence.
                 repo.refuse(REFUSALS["conflict"], item=item)
             if tests_run is None:
                 _cancel_superseded(top, item, check_runs, number=pr.get("number"), branch=branch,
@@ -445,7 +446,10 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
                 waiting(False)
                 time.sleep(delay)
                 continue
-            if not progress or error.entry is not REFUSALS["not_green"]:
+            if error.entry is not REFUSALS["not_green"]:
+                watch.revalidate()  # A later gate must read fresh evidence after a refusal.
+                raise
+            if not progress:
                 raise
             result["state"] = "unknown"
             reason = str(error).split("\n", 1)[0].removeprefix("The checks are not green yet: ").rstrip(".")
@@ -474,7 +478,8 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
         # An explicit override still permits a bounded wait for operators.
         left = (float("inf") if (queued or running) and "FORGE_CHECKS_WAIT" not in os.environ
                 else deadline - time.monotonic())
-        if left <= 0:
+        # A read that crosses the deadline may have used answers due just after it began.
+        if left <= 0 and started >= deadline:
             if result["state"] in ("queued", "running"):
                 result["outcome"] = "gave_up_" + result["state"]
             if progress or running:

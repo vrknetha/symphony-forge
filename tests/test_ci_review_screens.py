@@ -90,7 +90,7 @@ def screen_checks(env, where, conclusion="success"):
     """Supply the pull request test run for this screen commit and the final checks."""
     head = env.repo.git("rev-parse", "HEAD", cwd=where)
     env.checks(GREEN)  # The review commit has its own final checks.
-    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]",
+    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", "--include",
                    f"repos/{{owner}}/{{repo}}/commits/{head}/check-runs?per_page=100",
                    stdout=json.dumps(_check("tests", 111, head, conclusion)))
     workflow = _workflow(123, 111, head, 7, path=".github/workflows/forge.yml")
@@ -111,7 +111,8 @@ def _ci_run(env, head, artifacts):
         ("jobs", "actions/runs/123/attempts/2/jobs?per_page=100", jobs),
         ("artifacts", "actions/runs/123/artifacts?per_page=100", artifacts),
     ):
-        env.gh.respond("api", "--paginate", "--jq", f".{field}[]", "repos/{owner}/{repo}/" + endpoint,
+        headers = [] if field == "artifacts" else ["--include"]
+        env.gh.respond("api", "--paginate", "--jq", f".{field}[]", *headers, "repos/{owner}/{repo}/" + endpoint,
                        stdout=json.dumps(rows))
     env.gh.respond("api", "--paginate", "--jq", ".workflow_runs[]", stdout=json.dumps(workflows))
     env.gh.respond("pr", "view", "7", stdout=json.dumps({"number": 7, "headRefOid": head, "baseRefOid": BASE}))
