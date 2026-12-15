@@ -198,6 +198,12 @@ def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
     # read them. It is made here, since a fetch that prunes tags would remove an unpushed one.
     kept = f"refs/tags/forge-replayed/{branch}/{original}"
     repo.git("update-ref", kept, original, cwd=top)
+    from forge import runner_claim
+    if claim := runner_claim.active_for(branch):
+        runner_claim.push_branch(top, claim, tags, replay_kept=kept, replay_lease=pending["lease"])
+        repo.git("update-ref", "-d", replay_backup_ref(branch, original), cwd=top)
+        path.unlink(missing_ok=True)
+        return True
     published = repo.run("git", "push", "-q", "--atomic", "-u",
                          f"--force-with-lease=refs/heads/{branch}:{pending['lease']}",
                          "origin", branch, *tags, kept, cwd=top)
@@ -214,6 +220,10 @@ def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
 
 
 def reconcile(top: Path, branch: str) -> None:
+    from forge import runner_claim
+    if claim := runner_claim.active_for(branch):
+        runner_claim.verify_remote_head(top, claim)
+        return
     if replay_file(top, branch).exists():
         return  # Its captured lease protects the old remote history until the final push.
     target = f"refs/remotes/origin/{branch}"
@@ -241,3 +251,45 @@ def reconcile(top: Path, branch: str) -> None:
                      "in {path}, finish or abort the merge, then retry this command"),
                     problem=merged.stderr.strip(), path=top)
     checks.required(top, repo.default_branch(top))
+
+
+def blocked_in_ci(top: Path, state: dict) -> bool:
+    return (state.get("review") or {}).get("status") == "blocked" and repo.config(top)["test_place"] == "ci"
+
+
+def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True,
+               for_screens: bool = False) -> bool:
+    """Merge rejected remote history; retry other push failures after 1, 2 and 4 seconds."""
+    # Close also flushes committed records on early exits, including review refusals.
+    item, state = review.branch_item(branch, top) or (branch, {})
+    from forge import runner_claim
+    claim = runner_claim.active_for(branch)
+    owner_stop = bool(state.get("stop") and not state["stop"].get("choice"))
+    if not for_screens and blocked_in_ci(top, state) and not (claim and owner_stop):
+        return False
+    tags = repo.git("for-each-ref", "--format=%(refname)", "--merged", branch,
+                    "refs/tags/forge-start/", cwd=top).splitlines()
+    # Replay and copied plans can detach ownership history from the work branch.
+    retained = repo.git("for-each-ref", "--format=%(refname)",
+                        f"refs/tags/forge-start/{branch}", f"refs/tags/forge-plan/{branch}",
+                        cwd=top).splitlines()
+    tags = list(dict.fromkeys(tags + retained))
+    if push_replay(top, branch, tags):
+        return True
+    from forge import runner_claim
+    if claim := runner_claim.active_for(branch):
+        return runner_claim.push_branch(top, claim, tags)
+    for delay in (1, 2, 4, None):
+        try:
+            repo.git("push", "-q", "--atomic", "-u", "origin", branch, *tags, cwd=top)
+            return True
+        except subprocess.CalledProcessError as error:
+            if re.search(r"\[rejected\].*\((non-fast-forward|fetch first)\)", error.stderr or ""):
+                if reviewed:
+                    repo.refuse(("Remote work arrived after the review.", "forge close {item}"), item=item)
+                reconcile(top, branch)
+                return checks.push_after_checks(top, branch, wait=wait)
+            if delay is None:
+                raise
+            time.sleep(delay)
+    raise AssertionError("unreachable push retry")

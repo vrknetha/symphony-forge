@@ -1,0 +1,50 @@
+{
+  "accounting_since": "2026-12-14T02:55:40.175447+00:00",
+  "base": "0252aecbfc1708bd5b6128549b7d88f4a98fce48",
+  "branch": "fix/native-py-session-misses-the-claude-code",
+  "done_when": "Forge finds the coordinating Claude Code session when the host process runs from a versioned binary path under .claude (such as ~/.claude/remote/ccd-cli/2.1.334-...), with a regression test covering versioned Claude binary paths.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b4aca4589d728717839533d19cb2ef09514315da938c6656f0ca977d71e290e0",
+    "changed": "2a550e2e36f2e4578a8f3a9313d14c9333d523cf33a22812ad83f2db4278f857",
+    "commit": "05f8a644b003b9cd25329ad672f40c28b2138ce2",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f3e95038-4a75-4e1e-9075-61d86bbd9a39",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T02:55:40.154854+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T02:59:17.747709+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:22:45.796119+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "2d3e9e633fa9c3864f6bf7dd09980aa12f71aa61",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "native.py session() misses the Claude Code desktop app process when the host binary has a versioned path under .claude (GitHub #280)",
+  "worker": "antigravity"
+}

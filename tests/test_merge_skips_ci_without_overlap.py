@@ -17,12 +17,14 @@ def _check_lines(rows):
 
 
 # The merge command owns stale-head admission. A disjoint default-branch move
-# keeps its original head; a failed combined candidate must not merge.
+# keeps its original head. Strict rules used to rely on a rejected merge.
+# Require a checked refresh before the first attempt, even with a clean merge.
 # Only GitHub is stubbed and no production seam is needed.
 @pytest.mark.parametrize("case", ["disjoint", "disjoint-pytest", "npm", "second-move", "overlap", "strict",
-                                 "forge.toml", ".github/workflows/extra.yml", "uv.lock",
+                                 "behind", "template", "forge.toml", ".github/workflows/extra.yml", "uv.lock",
                                  "selected-test", "import", "pytest-no-picker",
-                                 "package.json", "pnpm-lock.yaml", "scripts/test.mjs"])
+                                 "package.json", "pnpm-lock.yaml", "scripts/test.mjs",
+                                 "db-group-overlap", "db-group-disjoint"])
 def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_path, case):
     log = _client(env, tmp_path, False)
     app = "print('hello')\n\n\nKEEP = 0\n"
@@ -31,8 +33,9 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     env.repo.git("clone", "-q", remote, str(other))
     env.commit(other, "app.py", app)
     npm = case in {"npm", "package.json", "pnpm-lock.yaml", "scripts/test.mjs"}
+    db_case = case in {"db-group-overlap", "db-group-disjoint"}
     pytest_picker = case in {"disjoint-pytest", "selected-test", "import"}
-    reuse = case in {"disjoint", "disjoint-pytest", "npm"}
+    reuse = case in {"disjoint", "disjoint-pytest", "npm", "db-group-disjoint"}
     npm_script = "import { accessSync } from 'node:fs';\naccessSync('app.py');\n"
     pytest_file = "import app\nimport helper\n\ndef test_app():\n    assert app.KEEP <= helper.VALUE\n"
     if npm or pytest_picker or case == "pytest-no-picker":
@@ -49,6 +52,13 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
         else:
             env.commit(other, "test_app.py", pytest_file)
             env.commit(other, "helper.py", "VALUE = 1\n")
+    if db_case:
+        env.commit(other, ".forge/database-tests.toml", (
+            '[[groups]]\nname = "conversations"\nsource = ["app.py"]\n'
+            'tests = ["tests/test_conversations.py"]\ncommand = "echo conversations"\n\n'
+            '[[groups]]\nname = "billing"\nsource = ["other.py"]\n'
+            'tests = ["tests/test_billing.py"]\ncommand = "echo billing"\n'
+        ))
     env.repo.git("push", "-q", "origin", "main", cwd=other)
     env.repo.git("fetch", "-q", "origin", "main")
     env.repo.git("merge", "-q", "--ff-only", "origin/main")
@@ -65,6 +75,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     else:
         env.commit(other, "other.py", "OTHER = 1\n")
     blockers = {
+        "template": ("src/forge/templates/brief.md", "Shared builder instructions\n"),
         "forge.toml": ("forge.toml", (other / "forge.toml").read_text("utf-8") + "\n# New settings\n"),
         ".github/workflows/extra.yml": (".github/workflows/extra.yml", "name: Extra checks\n"),
         "uv.lock": ("uv.lock", "version = 1\n"),
@@ -74,6 +85,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
         "package.json": ("package.json", '{"scripts": {"test": "node scripts/test.mjs"}, "private": true}\n'),
         "pnpm-lock.yaml": ("pnpm-lock.yaml", "lockfileVersion: '9.0'\n"),
         "scripts/test.mjs": ("scripts/test.mjs", npm_script + "accessSync('package.json');\n"),
+        "db-group-overlap": ("tests/test_conversations.py", "def test_delete():\n    assert True\n"),
     }
     if case in blockers:
         env.commit(other, *blockers[case])
@@ -83,17 +95,11 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     advanced = env.repo.git("rev-parse", "HEAD", cwd=other)
     if case == "second-move":
         env.commit(other, "pytest.ini", "[pytest]\n")
-    _github_moves_default(env, False, "BEHIND" if case == "strict" else "CLEAN")
+    _github_moves_default(env, False, "BEHIND" if case == "behind" else "CLEAN")
     code = (env.repo.bin / "gh").read_text("utf-8")
     code = code.replace(
         '    subprocess.run(["git", "merge-base", "--is-ancestor", marker.read_text(), "FETCH_HEAD"],\n'
         '                   cwd=checkout, check=True)\n', "")
-    if case == "strict":
-        code = code.replace('    checkout = here / "github-merge"\n',
-                            '    if subprocess.run(["git", "merge-base", "--is-ancestor", marker.read_text(), head],\n'
-                            '                      cwd=remote).returncode:\n'
-                            '        sys.exit(1)\n'
-                            '    checkout = here / "github-merge"\n')
     code = code.replace(
         '    assert args[args.index("--match-head-commit") + 1] == head\n',
         '    assert args[args.index("--match-head-commit") + 1] == head\n'
@@ -201,20 +207,14 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     else:
         assert merged.returncode == 0, merged.stdout + merged.stderr
         assert not log.exists()
-        attempts = env.gh_calls("pr", "merge")
-        if case == "strict":
-            assert [call[call.index("--match-head-commit") + 1] for call in attempts[:-1]] == [original]
-        else:
-            assert len(attempts) == 1
-        attempt = attempts[-1]
+        attempt, = env.gh_calls("pr", "merge")
         published = attempt[attempt.index("--match-head-commit") + 1]
         assert published != original
         env.repo.git("merge-base", "--is-ancestor", advanced, published, cwd=remote)
         polled = any(any(f"/commits/{published}/" in arg for arg in call)
                      for call in env.gh_calls("api"))
         assert polled
-        if case != "strict":
-            assert "Pull request CI runs the combined change's tests." in merged.stdout
+        assert "Pull request CI runs the combined change's tests." in merged.stdout
     assert env.repo.git("show", f"main:{guide}", cwd=remote) == "Project guide"
     assert env.repo.git("show", "main:app.py", cwd=remote) == (
         (app.replace("hello", "incoming") if case == "overlap" else app) + "\n\nITEM = 1")

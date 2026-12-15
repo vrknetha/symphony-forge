@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/release-notes/v1.2.61.md\tNot done: repeat resolved titles verbatim under Fixed known issues\tforge-still-reports-v1-2-60-and-the-draf",
+      "kind": "bug",
+      "path": "src/forge/release-notes/v1.2.61.md",
+      "line": 32,
+      "text": "Not done: repeat resolved titles verbatim under Fixed known issues",
+      "from": "blocking",
+      "item": "forge-still-reports-v1-2-60-and-the-draf",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.61.md\tFollow-up: v1.2.61 notes misstate overdue nightly trigger and suppression category",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.61.md",
+      "line": 13,
+      "text": "Follow-up: v1.2.61 notes misstate overdue nightly trigger and suppression category",
+      "from": "review",
+      "item": "forge-still-reports-v1-2-60-and-the-draf",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.61.md\tv1.2.61 lists an already-fixed v1.2.60 Windows worktree bug as a new known issue",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.61.md",
+      "line": 30,
+      "text": "v1.2.61 lists an already-fixed v1.2.60 Windows worktree bug as a new known issue",
+      "from": "review",
+      "item": "forge-still-reports-v1-2-60-and-the-draf",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

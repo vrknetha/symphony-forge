@@ -7,7 +7,8 @@ import shutil
 import pytest
 
 from conftest import ROOT
-from test_close import CLEAN, GREEN, env
+from test_ci_review_screens import screen_checks
+from test_close import CLEAN, env
 from test_score_notes import _client_repo
 from test_setup import _fresh_client
 
@@ -46,12 +47,12 @@ def _close_with_standards(env, tmp_path, changes):
         + _read(helper),
         encoding="utf-8",
     )
-    item, _ = env.start(
+    item, where = env.start(
         "calm-screen", "fix/calm-screen", ".factory/fixes/calm-screen.json",
         {"kind": "fix", "why": "Make the next step clear", "done_when": "Show the next step"},
         changes,
     )
-    env.checks(GREEN)
+    screen_checks(env, where)
     env.reviews(CLEAN)
     result = env.close(item)
     return result, standards

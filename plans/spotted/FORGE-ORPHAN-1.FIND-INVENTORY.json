@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tApproved stories without a local checkout are hidden and story branches add bogus queue rows\tFORGE-ORPHAN-1/FIND-INVENTORY",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 329,
+      "text": "Approved stories without a local checkout are hidden and story branches add bogus queue rows",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/FIND-INVENTORY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/recovery.py\tParts of held/dropped stories and parts removed from plans resurface as active work\tFORGE-ORPHAN-1/FIND-INVENTORY",
+      "kind": "bug",
+      "path": "src/forge/recovery.py",
+      "line": 239,
+      "text": "Parts of held/dropped stories and parts removed from plans resurface as active work",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/FIND-INVENTORY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/recovery.py\tUnbounded serial git fetch and gh pr list calls for every permanent forge-start tag on each queue read\tFORGE-ORPHAN-1/FIND-INVENTORY",
+      "kind": "bug",
+      "path": "src/forge/recovery.py",
+      "line": 187,
+      "text": "Unbounded serial git fetch and gh pr list calls for every permanent forge-start tag on each queue read",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/FIND-INVENTORY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/recovery.py\t_read_pending rejects all valid cleanup records when the repo path has a symlink or Windows short path\tFORGE-ORPHAN-1/FIND-INVENTORY",
+      "kind": "bug",
+      "path": "src/forge/recovery.py",
+      "line": 70,
+      "text": "_read_pending rejects all valid cleanup records when the repo path has a symlink or Windows short path",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/FIND-INVENTORY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/recovery.py\trecovery.queue_rows overwrites Held paused items and actionable Can start now remote PRs to Waiting\tFORGE-ORPHAN-1/FIND-INVENTORY",
+      "kind": "bug",
+      "path": "src/forge/recovery.py",
+      "line": 107,
+      "text": "recovery.queue_rows overwrites Held paused items and actionable Can start now remote PRs to Waiting",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/FIND-INVENTORY",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

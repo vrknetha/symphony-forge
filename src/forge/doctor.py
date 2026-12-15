@@ -16,7 +16,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Iterable
 
-from forge import __version__, antigravity, checks, claude_sdk, close, codex, design_skills, init, machine, quicktest, repo, review, story, sync, task
+from forge import __version__, agent_tools, antigravity, checks, close, codex, design_skills, init, machine, quicktest, repo, review, story, sync, task
 
 COMMANDS = [{"words": "doctor", "run": "doctor", "changes_state": False,
     "help": "Check tools, versions, hooks, adapter drift and the named CI checks", "args": [(('--fix',), {"action": "store_true", "help":
@@ -141,7 +141,8 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
         ref = entry.get("branch", "")
         if not ref.startswith("refs/heads/"): continue
         branch = ref.removeprefix("refs/heads/")
-        if branch.startswith(prefixes) and branch.partition("/")[2] not in names:
+        if (branch.startswith(prefixes) and branch.partition("/")[2] not in names
+                and not codex.chat_checkout(Path(entry["worktree"]))):
             trees[branch] = (entry["worktree"], entry["HEAD"])
     if not trees: return []
 
@@ -185,6 +186,11 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
             state = "merged"
         elif branch in closed:
             state = "closed"
+        elif (all_prs and branch.startswith("story/") and story.KEY.fullmatch(branch[6:])
+              and (_story_done(top, branch[6:]) or
+                   (repo.read_state(branch[6:], Path(folder)) or {}).get("status") == "done")):
+            if not saved_commit(top, head): continue
+            state = "done"
         elif branch in candidates and head in in_main:
             state = "in main"
         else:
@@ -198,9 +204,16 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
     return found
 
 
+def saved_commit(top: Path, head: str) -> bool:
+    """A matching tree alone cannot prove that a local commit was pushed."""
+    return bool(repo.git("for-each-ref", "--count=1", f"--contains={head}", "--format=%(refname)",
+                         "refs/remotes/origin", cwd=top)) or repo.run(
+        "git", "merge-base", "--is-ancestor", head, story.landed_ref(top), cwd=top).returncode == 0
+
+
 def _removable(path: Path, ref: str, head: str) -> bool:
     return (not (path / ".gitmodules").exists()
-            and repo.git("symbolic-ref", "--quiet", "HEAD", cwd=path) == ref
+            and repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=path) == ref
             and repo.git("show-ref", "--hash", "--verify", "HEAD", cwd=path) == head
             and not task.worktree_files(path))
 
@@ -300,6 +313,7 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
     kept = dict.fromkeys(path for path, *_ in finished)
     for path, branch, head, state, held, pr in finished:
         ref = f"refs/heads/{branch}"
+        confirmed = None
         try:
             if held or path in live: continue
             item = task.branch_item(branch, path)
@@ -309,10 +323,11 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                         and not task._merged(story.landed_ref(top), name, top)):
                     del kept[path]
                     continue
-                if (branch.startswith("story/") and state_record.get("status") not in ("done", "dropped")
-                        and not _story_done(top, name)):
-                    del kept[path]
-                    continue
+                if branch.startswith("story/") and state not in ("merged", "done"):
+                    finished_story = state_record.get("status") in ("done", "dropped") or _story_done(top, name)
+                    if not finished_story or (state == "in main" and not saved_commit(top, head)):
+                        del kept[path]
+                        continue
                 if events is None:
                     events = board._event_history(top)[1]
                 if board.active_runs(path, name, events.get(name, [])): continue
@@ -322,7 +337,10 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                             or not isinstance(pr.get("body"), str)
                             or not time_records.when(pr.get("mergedAt"))):
                         continue
-                    event_log.clean_test_output(top, name)
+                    confirmed = name
+                    if not any(row.get("event") == "item finished" for row in events.get(name, [])):
+                        repo.record_event(top, name, "item finished", at=pr["mergedAt"],
+                                          round=state_record.get("round"))
                     close._refresh_record(top, name, state_record, pr)
                 receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
                 if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
@@ -344,18 +362,25 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                 continue
             count += 1
             del kept[path]
-            if item:
+            if item and not confirmed:
                 event_log.clean_test_output(top, item[0])
             if repo.git("show-ref", "--hash", "--verify", ref, cwd=main) != head: continue
             deleted = repo.run("git", "branch", "-D", branch, cwd=main)
         except (OSError, ValueError, subprocess.SubprocessError, repo.Refused):
             continue
+        finally:
+            if confirmed:
+                with suppress(OSError, subprocess.SubprocessError, repo.Refused):
+                    event_log.clean_test_output(top, confirmed)
+                    event_log.clean_finished_item(top, confirmed)
         if report is not None:
             if deleted.returncode:
                 report(f"Removed {path}, but its branch {branch} is still here: "
                        f"{_last(deleted).rstrip('.')}.", f"git branch -D {branch}")
             elif state == "in main":
                 print(f"- Fixed: removed {path}. The default branch already has its changes.")
+            elif state == "done":
+                print(f"- Fixed: removed {path}. The story is complete and its commits are saved.")
             else:
                 print(f"- Fixed: removed {path}, whose pull request is {state}.")
     for path in kept:
@@ -633,10 +658,10 @@ def doctor(args: argparse.Namespace) -> int:
             said = _last(done) if done.returncode else "no forge is on PATH after uv installed it"
             add(f"{problem} Installing it failed: {said}", install)
         else: add(problem, REPAIR if repairs and not args.fix else install)
-    antigravity_selected = cfg["workers"] == "antigravity" or cfg.get("reviews") == "antigravity"
-    workers = cfg["workers"] if cfg["tools"] == "both" else cfg["tools"]
-    if cfg["workers"] == "antigravity":
-        workers = "antigravity"
+    if args.fix and pinned == f"v{__version__}":
+        sync.preflight_ui(cfg)
+    workers = cfg["workers"] if cfg["tools"] == "both" else repo.worker_family(cfg, False)
+    antigravity_selected = workers == "antigravity" or cfg.get("reviews") == "antigravity"
     if item := task.branch_item(repo.current_branch(top), top):
         workers = item[1].get("tool") or workers
     if antigravity_selected:
@@ -648,20 +673,19 @@ def doctor(args: argparse.Namespace) -> int:
         on_claude = workers != "codex"
     programs = {"codex": shutil.which(os.environ.get("CODEX_BIN") or "codex"),
                 "claude": shutil.which("claude")}
-    if (cfg["tools"] != "both" and not programs[cfg["tools"]]
+    if (cfg["tools"] in programs and not programs[cfg["tools"]]
             and (not antigravity_selected or cfg["tools"] == "codex" and on_codex
                  or cfg["tools"] == "claude" and on_claude)):
         add(f"{cfg['tools']} is not installed or not on PATH.", INSTALL[cfg["tools"]])
     # Kits supply their own executables; their repair needs no standalone program.
-    needs_sdk = bool(cfg["tools"] == "both" or cfg["tools"] == "codex"
-                     and (cfg["codex_fast"] == "off" or programs["claude"]))
-    if antigravity_selected:
-        needs_sdk = bool(on_codex and needs_sdk)
-    needs_sdk = needs_sdk or cfg.get("reviews") == "codex"
-    sdk_failed = ""
-    if args.fix and needs_sdk and shutil.which("uv") and codex.sdk_problem():
-        try: codex.install()
-        except repo.Refused as refused: sdk_failed = str(refused).partition("\nNext: ")[0]
+    routes = agent_tools.setup_routes(cfg, workers=workers)
+    sdk_routes = [driver for driver in routes if driver.private_sdk]
+    sdk_failed: dict[str, str] = {}
+    if args.fix and shutil.which("uv"):
+        for driver in sdk_routes:
+            if driver.health(reuse=False):
+                try: driver.install_sdk()
+                except repo.Refused as refused: sdk_failed[driver.family] = str(refused).partition("\nNext: ")[0]
     for tool in ("git", "gh", "uv"):
         if not shutil.which(tool): add(f"{tool} is not installed or not on PATH.", INSTALL[tool])
     if shutil.which("gh") and repo.run("gh", "auth", "status", cwd=top).returncode: add("gh is not signed in to GitHub.", "gh auth login")
@@ -670,7 +694,7 @@ def doctor(args: argparse.Namespace) -> int:
     if on_codex and init.signed_in("codex", top) is False:
         add("Codex is not signed in.", "codex login")
     if antigravity_selected:
-        if problem := antigravity.problem():
+        if problem := agent_tools.tool("antigravity", cli=True).health():
             add(problem, antigravity.INSTALL)
         else:
             signed_in, reason = antigravity.signed_in(top)
@@ -686,21 +710,16 @@ def doctor(args: argparse.Namespace) -> int:
                 elif signed_in is None:
                     add(f"Forge could not check Antigravity's sign-in for this checkout: {reason}.",
                         "run agy to check it, then forge doctor")
-    if needs_sdk and (problem := sdk_failed or codex.sdk_problem()): add(problem)
-    needs_claude_sdk = bool(cfg["tools"] == "both" or cfg["tools"] == "claude" and programs["codex"])
-    if antigravity_selected:
-        needs_claude_sdk = bool(on_claude and needs_claude_sdk)
-    needs_claude_sdk = needs_claude_sdk or cfg.get("reviews") == "claude"
-    claude_failed = ""
-    if args.fix and needs_claude_sdk and shutil.which("uv") and claude_sdk.sdk_problem():
-        try: claude_sdk.install()
-        except repo.Refused as refused: claude_failed = str(refused).partition("\nNext: ")[0]
-    if needs_claude_sdk and (problem := claude_failed or claude_sdk.sdk_problem()): add(problem)
+    for driver in sdk_routes:
+        if problem := sdk_failed.get(driver.family) or driver.health(reuse=False):
+            add(problem)
     try:  # the reviewer close runs, at the version Forge pins
         review.helper()
     except repo.Refused as refused: add(str(refused).partition("\nNext: ")[0], INSTALL["autoreview"])
     try:
-        wanted = sync.files(top, cfg)
+        wanted = sync.files(top, cfg, ui_install=False)
+        if cfg.get("repo") == "client" and not sync.ui_candidates(wanted):
+            print("- Note: Skipped UI skill verification. Run forge sync to install the matching UI skills.")
         compared = ("- Note: doctor compared the synced files with the installed Forge " f"v{__version__}")
         compared += "." if pinned == f"v{__version__}" else (
             f", not the pinned {pinned}.\n  To check with {pinned}: {install}, then run forge " "doctor again.")
@@ -782,7 +801,8 @@ def doctor(args: argparse.Namespace) -> int:
     if "python -m forge.fasttest" in cfg["fast_test"]:
         add("fast_test still runs python -m forge.fasttest in the client's environment.",
             'replace it with fast_test = "forge test --pytest {base}" in forge.toml')
-    if not cfg["test"]: add("forge.toml has no test command.", "ask your agent to set test in forge.toml, then run forge sync")
+    if not cfg["test"] and not repo.sample_data(top, cfg):
+        add("forge.toml has no test command.", "ask your agent to set test in forge.toml, then run forge sync")
     elif cfg["test_place"] == "ci" and "tests" in cfg["checks"]:
         workflow = sync.read(top / sync.WORKFLOW_PATH)
         tests_job = re.search(r"^  tests:\n(.*?)(?=^  [\w-]+:\n|\Z)", workflow, re.M | re.S)
@@ -841,7 +861,7 @@ def doctor(args: argparse.Namespace) -> int:
     if rows:
         if compared: print(compared)
     else:
-        print(f"Everything {'checks' if trusted or cfg['tools'] == 'claude' else 'else checks'} out for Forge {cfg['version']}.")
+        print(f"Everything {'checks' if trusted or cfg['tools'] != 'both' else 'else checks'} out for Forge {cfg['version']}.")
         print(compared)
     cores = getattr(os, "process_cpu_count", os.cpu_count)() or 2
     runners = machine.busy_runners()
@@ -896,5 +916,7 @@ def doctor(args: argparse.Namespace) -> int:
             pass
     if not version or tuple(map(int, version.groups())) < (2, 1, 287):
         print("- Warning: Claude Code is missing or older than v2.1.287; upgrade Claude Code to use the Forge pane.")
+    from forge import host_access
+    print(host_access.report(top, cfg, item))
     if rows: repo.refuse(REFUSALS["problems"], count=len(rows))
     return 0

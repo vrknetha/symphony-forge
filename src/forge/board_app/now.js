@@ -10,7 +10,7 @@ const STAGE_OF = {
   reviewing: 'review', 'waiting for checks': 'review', hotspot: 'review',
   ready: 'ready', merged: 'merged', done: 'merged',
 };
-const VERB = { approval: 'Approve', 'worker question': 'Answer', merge: 'Merge', 'failed run': 'Fix', 'checks failed': 'Fix' }; // every other wait: Decide
+const VERB = { approval: 'Approve', 'worker question': 'Answer', 'owner question': 'Answer', merge: 'Merge', 'failed run': 'Fix', 'checks failed': 'Fix' }; // every other wait: Decide
 const KINDS = [['all', 'All'], ['task', 'Story parts'], ['fix', 'Fixes']];
 const RUN = { work: 'Building', worker: 'Building', review: 'Reviewing', read: 'Reading the plan', test: 'Testing', ask: 'Answering a question' };
 const CARDS = 4; // per stage, then "and N more"
@@ -90,7 +90,8 @@ function facts(snapshot) {
   const ids = new Set([...stories.filter(mine), ...cards].map((row) => row.id));
   return {
     viewer, stages, queue, owners, signoff: snapshot.signoff || { line: '', open: [] },
-    asks: snapshot.team.needs_you.filter((ask) => viewer === null || ask.kind === 'run' || ids.has(ask.id)), // a failed run has no owner
+    asks: snapshot.team.needs_you.filter((ask) => viewer === null || ask.kind === 'run'
+      || (ask.question && ask.recipient_login ? same(ask.recipient_login, viewer) : ids.has(ask.id))), // a failed run has no owner
     nightlyFullRun: snapshot.team.nightly_full_run || null,
     merged: viewer === null ? (kind === 'all' ? counted.parts + counted.fixes : counted[kind === 'task' ? 'parts' : 'fixes'])
       : recent.length,
@@ -145,7 +146,9 @@ function ask(entry) {
     onclick: run && entry.url ? () => window.open(entry.url, '_blank', 'noopener') : open(entry) },
     el('span', { class: 'ask-head' }, el('span', { class: 'verb' }, verb), el('span', { class: 'key' }, place)),
     el('span', { class: 'ask-title', title: entry.title }, entry.title),
-    entry.reason === 'checks failed' && el('span', { class: 'ask-why' }, entry.detail));
+    entry.reason === 'checks failed' && el('span', { class: 'ask-why' }, entry.detail),
+    entry.question && el('span', { class: 'ask-why' }, entry.question,
+      entry.question_accepted ? null : ' Desktop notice pending.'));
 }
 
 function nightly(shown) {
@@ -231,7 +234,9 @@ function queueRow(row) {
       el('p', { class: 'queue-meta' }, row.kind === 'Story part' ? 'Part' : row.kind,
         storyKey ? [' · ', el('span', { class: 'key' }, storyKey)] : null),
       row.group && el('p', { class: 'queue-group' }, `Test group ${row.group}`)),
-    el('span', { class: 'queue-state', 'data-tone': stateTone }, row.state),
+    el('div', { class: 'queue-labels' },
+      el('span', { class: 'queue-state', 'data-tone': stateTone }, row.state),
+      row.moved && el('span', { class: 'queue-moved' }, 'Moved by you')),
     el('p', { class: 'queue-action' }, el('strong', {}, actionLabel), ' ', row.action));
 }
 
@@ -240,6 +245,10 @@ function queue(shown) {
     || (kind === 'task' && row.kind === 'Story part') || (kind === 'fix' && row.kind === 'Fix'));
   return el('section', { class: 'queue', 'aria-label': 'Queue', tabindex: '0', 'data-focus': 'queue:rows' },
     el('h2', {}, 'Queue ', el('span', { class: 'count' }, `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`)),
+    el('p', { class: 'queue-instructions' },
+      el('span', { 'aria-hidden': 'true' }, '>_'),
+      el('span', {}, 'Forge starts the first item that can start. To change the order, run ',
+        el('code', {}, 'forge next --move <item> --before <other>'), ' in the terminal. This page only shows the order.')),
     rows.length ? el('div', { class: 'queue-list' },
       el('div', { class: 'queue-columns', 'aria-hidden': 'true' },
         el('span', {}, '#'), el('span', {}, 'Item'), el('span', {}, 'State'), el('span', {}, 'What happens next')),

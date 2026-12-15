@@ -18,9 +18,11 @@ from pathlib import Path
 import pytest
 
 import conftest
+from aws_endpoints import NODE, run_scenario
 from aws_fakes import aws_calls, aws_client, clear_aws_calls, cross_budget, install_fake_aws
 from test_approval import _digest
-from test_close import PIN, body, env, finding, report, run  # noqa: F401 (env is a fixture)
+from test_close import PIN, body, env, finding, pr_section, report, run  # noqa: F401  # env is a pytest fixture
+from test_host_access import without_host_access
 from test_setup import _executable, _hook_commands, _version
 from test_story import DOC, READER, claude_plan, codex_question, ready, setup, worktree
 from test_codex_worker import _codex_repo, sdk_data  # noqa: F401 (sdk_data is a fixture)
@@ -343,6 +345,41 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
         assert ["lambda", "invoke"] in [call[:2] for call in aws_calls(repo.bin)]
         assert "Verified the GitHub App can reach only acme/demo." in done.stdout
         assert ["lambda", "update-function-code"] not in [call[:2] for call in aws_calls(repo.bin)]
+        if NODE:
+            # GitHub's token, repository, job and JIT replies carry extra fields; unsigned, wrong-repo,
+            # public-repo, wrong-label and repeated events start no extra machine.
+            def job_payload(job_id, *, repo_id=42, private=True, label="forge-aws"):
+                return {"action": "queued", "installation": {"id": 70},
+                        "repository": {"id": repo_id, "private": private,
+                                       "full_name": "acme/demo" if repo_id == 42 else "other/repo"},
+                        "workflow_job": {"id": job_id, "labels": [label], "head_branch": "main"}}
+
+            valid = job_payload(91)
+            launched = run_scenario(
+                env.tmp / "aws-jit-contract",
+                repo.bin / "forge-runners-42-webhook.zip",
+                repo.bin / "forge-runners-42-timer.zip",
+                [
+                    {"op": "webhook", "payload": job_payload(88), "signature": False},
+                    {"op": "webhook", "payload": job_payload(89, repo_id=43)},
+                    {"op": "webhook", "payload": job_payload(90, private=False)},
+                    {"op": "webhook", "payload": job_payload(92, label="ubuntu-latest")},
+                    {"op": "tick"},
+                    {"op": "webhook", "payload": valid},
+                    {"op": "webhook", "payload": valid},
+                    {"op": "tick"},
+                ],
+                extra=EXTRA,
+            )
+            assert launched["webhookReplies"] == [
+                {"statusCode": 401}, {"statusCode": 204}, {"statusCode": 204},
+                {"statusCode": 204}, {"statusCode": 204}, {"statusCode": 204},
+            ]
+            assert launched["tickReplies"] == [{"started": 0}, {"started": 1}]
+            assert [launch["ClientToken"] for launch in launched["launches"]] == ["91-1"]
+            assert any(c["pathname"].endswith("/actions/runners/generate-jitconfig") and
+                       c["auth"] == "Bearer repo-42-token" for c in launched["githubCalls"])
+            assert launched["secrets"]["forge-jit/42/91-1"]["SecretString"] == "jit-secret-forge-91-1"
     elif tool == "autoreview":
         # Forge reads only the findings and review_status of Autoreview's report.
         env.reviews({"exit": 1, "report": {**report({**finding("P2", "Simpler: drop the cache"),
@@ -352,13 +389,14 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
         [create] = env.gh_calls("pr", "create")
         assert "- Finding 1 (P2): Simpler: drop the cache (app.py:1): Gain 2, Work 1, Harm 1" in body(create)
         # Its version is pinned: forge doctor reports a helper at any other version.
-        assert "Autoreview" not in repo.forge("doctor").stdout
+        checked = repo.forge("doctor")
+        assert "Autoreview" not in without_host_access(checked.stdout + checked.stderr)
         helper = Path(os.environ["AUTOREVIEW"])
         (helper.parents[1] / ".upstream-sha").write_text("0" * 40, "utf-8")
         assert (f"- The Autoreview helper at {helper} is not the pinned version {PIN} (found: "
                 f"{'0' * 40}).\n  Fix: install skills/autoreview from "
-                f"https://github.com/openclaw/agent-skills at {PIN} into ") in repo.forge(
-                    "doctor").stdout
+                f"https://github.com/openclaw/agent-skills at {PIN} into ") in without_host_access(
+                    repo.forge("doctor").stdout)
     elif tool == "gh":
         # Pull requests, check runs and statuses as gh gives them, with fields Forge doesn't use.
         env.gh.respond("pr", "list", stdout=json.dumps(
@@ -512,10 +550,15 @@ def test_8_plain_english(env, monkeypatch):
     for item, _ in (env.start_task(), env.start_fix()):
         assert env.close(item).returncode == 0
     creates = env.gh_calls("pr", "create")
-    shown = [text for call in creates for text in (call[call.index("--title") + 1],
-                                                   body(call).splitlines()[0])]
-    assert shown == ["Shoppers can save a basket: Save a basket", "Why: Shoppers lose their basket when they leave.",
-                     "Readme greets new readers", "Why: Readme greets new readers"]
+    # Summary now opens the pull request. Why still explains the problem below Verification.
+    shown = []
+    for call in creates:
+        published = body(call)
+        shown.extend([call[call.index("--title") + 1], pr_section(published, "Summary").strip(),
+                      next(line for line in published.splitlines() if line.startswith("Why: "))])
+    assert shown == ["Shoppers can save a basket: Save a basket", "Shoppers can save their basket with one click.",
+                     "Why: Shoppers lose their basket when they leave.",
+                     "Readme greets new readers", "The readme opens with a greeting.", "Why: Readme greets new readers"]
     assert not [(text, _not_plain(text)) for text in shown if _not_plain(text)]
 
     # A story waiting for approval: the question is exactly "Approve this plan?".
@@ -616,7 +659,13 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
 
     repo.forge = checked
     walk(env, claude_payload, monkeypatch)  # a story from story new to story done
-    ready(repo, "ASSIGN")
+    plan = ready(repo, "ASSIGN")
+    approved = repo.forge("hook", "approval", input=json.dumps(claude_plan(claude_payload, DOC, cwd=plan)))
+    assert approved.returncode == 0, approved.stdout + approved.stderr
+    started = repo.forge("task", "start", "ASSIGN/SAVE")
+    assert started.returncode == 0, started.stdout + started.stderr
+    withdrawn = repo.forge("task", "withdraw", "ASSIGN/SAVE")
+    assert withdrawn.returncode == 0, withdrawn.stdout + withdrawn.stderr
     # Include the feature command in this command-wide default-checkout invariant;
     # its own tests cover the non-starter refusal text and successful starter copy.
     for args in (("story", "approve", "ASSIGN"), ("assign", "ASSIGN", "alice"), ("init",), ("sync",),

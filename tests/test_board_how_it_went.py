@@ -68,7 +68,7 @@ def p0_in_normal_use(title):
                                           ("warm-checks-cache", False), ("story-full-runway", False),
                                           ("bad-null-event", False),
                                           ("bad-infinite-seconds", False), ("bad-huge-seconds", False),
-                                          ("bad-deep-nesting", False),
+                                          ("bad-deep-nesting", False), ("bad-run-process", False),
                                           ("story-done-runway", False)],
                          ids=["new-client", "story-runway", "rebuilt-history",
                               "question-wait", "conflict-wait", "item-totals", "approved-runway-known",
@@ -76,7 +76,7 @@ def p0_in_normal_use(title):
                               "refresh-stale-receipt", "refresh-missing-receipt", "resume-published-wait",
                               "warm-checks-cache", "story-full-runway-new",
                               "bad-null-event", "bad-infinite-seconds", "bad-huge-seconds",
-                              "bad-deep-nesting", "story-done-runway"])
+                              "bad-deep-nesting", "bad-run-process", "story-done-runway"])
 def test_5_how_it_went_is_shared_and_story_time_counts_each_instant_once(env, monkeypatch, case, previous):
     if case == "story-full-runway":
         client(env, previous)
@@ -124,7 +124,7 @@ def test_5_how_it_went_is_shared_and_story_time_counts_each_instant_once(env, mo
     github_list_fields(env)
     version = env.repo.forge("--version").stdout.split()[-1]
     env.commit(env.repo.path, "forge.toml", f'version = "{version}"\nstage = "live"\n'
-               'workers = "claude"\ntest = "echo passed"\nchecks = ["tests", "forge-pr-check"]\n'
+               'workers = "claude"\ntest_place = "local"\ntest = "echo passed"\nchecks = ["tests", "forge-pr-check"]\n'
                'models.build = { model = "opus", effort = "high" }\n')
     env.repo.git("push", "-q", "origin", "main")
     started = env.repo.forge("fix", "start", "Keep the basket", "--done", "The basket stays",
@@ -159,6 +159,11 @@ def test_5_how_it_went_is_shared_and_story_time_counts_each_instant_once(env, mo
     chosen = env.close(item, "--resolve", "more", "--reason", "Repair the basket loss")
     assert chosen.returncode == 0, chosen.stdout + chosen.stderr
     published(env, item)
+    # Local tests share blocked drafts. Switch to CI for the cleared change and its retries.
+    config = (machine_b / "forge.toml").read_text("utf-8")
+    env.commit(machine_b, "forge.toml", config.replace('test_place = "local"', 'test_place = "ci"'))
+    env.repo.git("push", "-q", "origin", "main")
+    env.repo.git("merge", "--no-edit", "origin/main", cwd=resumed)
     env.commit(resumed, "app.py", "print('basket stays')\n")
     env.reviews(CLEAN)
     third = env.close(item)
@@ -366,6 +371,7 @@ def warm_checks_cache(env, monkeypatch):
     config = (env.repo.path / "forge.toml").read_text("utf-8")
     env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
     env.repo.git("push", "-q", "origin", "main")
+    env.use_local_tests()
     item, where = env.start_fix(round=1)
     env.reviews(blocked(p0_in_normal_use("Basket disappears")))
     first = env.close(item)
@@ -538,6 +544,7 @@ def conflict_wait(env, monkeypatch):
     env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
     env.commit(env.repo.path, "app.py", "print('old basket')\n")
     env.repo.git("push", "-q", "origin", "main")
+    env.use_local_tests()
     item, where = env.start_fix({"app.py": "print('branch basket')\n"}, round=1)
     env.commit(env.repo.path, "app.py", "print('main basket')\n")
     env.repo.git("push", "-q", "origin", "main")
@@ -594,6 +601,9 @@ def malformed_record(env, case):
         record["rebuilt"] = True  # visible only while the record is read
         if case == "bad-null-event":
             record["events"][0]["event"] = None
+        elif case == "bad-run-process":
+            record["events"].append({"id": "bad-process", "event": "run start", "kind": "read",
+                                     "at": record["events"][-1]["at"], "process": []})
         elif case != "bad-deep-nesting":
             record["timings"][0]["seconds"] = float("inf") if case == "bad-infinite-seconds" else 1e308
         nested = ', "deep": ' + "[" * 100_000 + "]" * 100_000 if case == "bad-deep-nesting" else ""

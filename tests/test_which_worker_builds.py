@@ -45,10 +45,10 @@ def test_1_workers_codex_builds_user_facing_and_plain_tasks_on_codex(repo, monke
     assert calls(claude_log) == []
     # User-facing work on Codex uses the design model's codex entry (its default here).
     assert _sent(codex_log, "thread/start")[-1]["config"] == {
-        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.2-sol", "model_reasoning_effort": "high",
+        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.3-astra", "model_reasoning_effort": "medium",
         "agents.default_subagent_model": "gpt-6-luna",
         "agents.default_subagent_reasoning_effort": "max"}
-    assert ("Building BOARD/PAGE with Codex (gpt-6.2-sol, high) because workers = codex, "
+    assert ("Building BOARD/PAGE with Codex (gpt-6.3-astra, medium) because workers = codex, "
             "with the design model as it is user-facing") in page.stdout
 
     _help(repo, "codex")
@@ -166,7 +166,7 @@ def test_5_a_family_switch_between_rounds_starts_fresh_with_the_brief_and_findin
     assert _sent(codex_log, "thread/resume") == []
     [turn] = _sent(codex_log, "turn/start")
     sent = turn["input"][0]["text"]
-    assert "## Tests first" in sent and "Board misses a story" in sent
+    assert "## Test instructions" in sent and "Board misses a story" in sent
 
     # Codex back to Claude: Claude's earlier session is not resumed; a new one gets it all.
     (folder / "forge.toml").write_text((folder / "forge.toml").read_text("utf-8").replace(
@@ -180,7 +180,7 @@ def test_5_a_family_switch_between_rounds_starts_fresh_with_the_brief_and_findin
             "Codex") in to_claude.stdout
     last = calls(claude_log)[-1]
     assert not last["options"].get("resume") and bool(last["options"].get("session_id"))
-    assert "## Tests first" in last["brief"] and "Board misses a story" in last["brief"]
+    assert "## Test instructions" in last["brief"] and "Board misses a story" in last["brief"]
 
 
 def test_6_workers_claude_never_falls_back_to_codex(repo, monkeypatch, sdk_data):
@@ -218,8 +218,8 @@ def test_7_the_launch_line_names_the_default_models_a_worker_runs_with(repo, mon
     again = repo.forge("work", "BOARD/HELP")
     assert again.returncode == 0, again.stdout + again.stderr
     assert _sent(codex_log, "thread/start")[-1]["config"] == {
-        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.2-sol", "model_reasoning_effort": "low"}
-    assert ("Building BOARD/HELP with Codex (gpt-6.2-sol, low) because workers = codex"
+        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.3-astra", "model_reasoning_effort": "medium"}
+    assert ("Building BOARD/HELP with Codex (gpt-6.3-astra, medium) because workers = codex"
             in again.stdout)
 
 
@@ -256,7 +256,7 @@ def test_8_a_fallback_after_a_claude_round_starts_codex_fresh_with_the_brief_and
     assert _sent(codex_log, "thread/resume") == []
     assert len(_sent(codex_log, "thread/start")) == 2
     sent = _sent(codex_log, "turn/start")[-1]["input"][0]["text"]
-    assert "## Tests first" in sent and "Board misses a story" in sent
+    assert "## Test instructions" in sent and "Board misses a story" in sent
 
 
 @pytest.mark.platform
@@ -292,7 +292,7 @@ def test_10_a_codex_start_cut_short_after_a_claude_round_leaves_the_retry_fresh(
     assert retry.returncode == 0, retry.stdout + retry.stderr
     assert _sent(codex_log, "thread/resume") == []
     assert len(_sent(codex_log, "thread/start")) == 2
-    assert "## Tests first" in _sent(codex_log, "turn/start")[-1]["input"][0]["text"]
+    assert "## Test instructions" in _sent(codex_log, "turn/start")[-1]["input"][0]["text"]
 
 
 def test_9_forge_next_names_the_default_branch_s_worker_for_a_task_after_another_story(

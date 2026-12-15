@@ -12,7 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
+from forge.git.item_records import branch_item as branch_item, merged as _merged, show as show
 from forge.repo import git, refuse, run
+from forge.state.item_records import rows as rows, sections as sections
 
 IDEAS = "plans/ideas.md"  # a carried idea is not work
 COORDINATOR_GUIDES = frozenset({
@@ -70,27 +72,6 @@ REFUSALS = {
 # --- the story doc ---------------------------------------------------------------------
 
 
-def sections(text: str) -> dict[str, str]:
-    """A story doc's `## ` sections by heading; "#" holds the title."""
-    parts = re.split(r"^## +(.+?) *$", text, flags=re.M)
-    found = {parts[i].strip(): parts[i + 1].strip() for i in range(1, len(parts), 2)}
-    title = re.search(r"^# +(.+?) *$", parts[0], re.M)
-    found["#"] = title[1] if title else ""
-    return found
-
-
-def rows(doc: dict[str, str]) -> dict[str, dict[str, str]]:
-    """The Tasks table's rows by ID, each cell under its column name."""
-    # ponytail: a `|` inside a cell splits it; story docs keep cells to plain words and paths.
-    lines = [line.strip().strip("|") for line in doc.get("Tasks", "").splitlines()
-             if line.lstrip().startswith("|")]
-    if len(lines) < 2:
-        return {}
-    header = [cell.strip() for cell in lines[0].split("|")]
-    table = (dict(zip(header, (cell.strip() for cell in line.split("|")))) for line in lines[2:])
-    return {row.get("ID", "").strip("` "): row for row in table}
-
-
 def cell_list(cell: str) -> list[str]:
     """A comma-separated cell (Scope, Tests, After) as a list; "none" and "—" are empty."""
     items = (part.strip().strip("`").strip() for part in cell.split(","))
@@ -104,13 +85,13 @@ def approval_hash(text: str) -> str | None:
     return story.approval_hash(text)
 
 
-def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
+def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple[bool, str]:
     """Publish a task's owner choice in its builder plan and bring it to the worker."""
     from forge import read_notes, score, story
 
     match = repo.ITEM.fullmatch(item)
     if not match or not match["task"]:
-        return False  # fixes already carry their Done-when and choice in their own record
+        return False, ""  # fixes already carry their Done-when and choice in their own record
     key, name = match["key"], match["task"]
     branch, rel = f"story/{key}", f"plans/{key}.md"
     retry = f'forge close {item} --resolve {choice} --reason {repo.quote(reason)}'
@@ -133,29 +114,50 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
         raise repo.Refused("The local and published story plans diverged; reconcile them first.", retry)
     path = folder / rel
     text = path.read_text(encoding="utf-8")
-    row = rows(sections(text))[name]
-    note = f"Owner's {choice} choice for {name}: {' '.join(reason.split())}"
-    # A failed push or task merge can be retried without creating another follow-up.
+    existing = rows(sections(text))
+    row = existing[name]
+    clean_reason = " ".join(reason.split())
+    note = f"Owner's {choice} choice for {name}: {clean_reason}"
+    followup = ""
+    open_findings: list[dict[str, Any]] = []
+    delivers_cell = ""
+    if choice == "split":
+        review = (repo.read_state(item, top) or {}).get("review") or {}
+        open_findings = score.open_findings(review)
+        split_findings = [finding for finding in open_findings
+                          if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
+        delivers = clean_reason
+        if split_findings:
+            details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in split_findings)
+            delivers = f"{clean_reason} — Split findings: {details}"
+        delivers_cell = " ".join(delivers.split()).replace("|", "/")
+        # A failed push or task merge can be retried without creating another follow-up.
+        followup = next(
+            (row_id for row_id, entry in existing.items()
+             if (row_id == f"{name}-FOLLOWUP" or row_id.startswith(f"{name}-FOLLOWUP-"))
+             and entry.get("What it delivers", "") == delivers_cell),
+            "",
+        )
+    changed = False
+    moved_notes = ""
+    notes = folder / f"plans/{key}.read.md"
+    if choice == "split" and not followup:
+        followup, number = f"{name}-FOLLOWUP", 2
+        while followup in existing:
+            followup, number = f"{name}-FOLLOWUP-{number}", number + 1
+        following = {**row, "ID": followup, "Name": f"Follow-up for {row['Name']}",
+                     "What it delivers": delivers_cell, "After": name}
+        lines = text.splitlines(keepends=True)
+        index = next(i for i, line in enumerate(lines)
+                     if line.lstrip().startswith("|") and
+                     line.strip().strip("|").split("|")[0].strip("` ") == name)
+        lines.insert(index + 1, "| " + " | ".join(following.values()) + " |\n")
+        text = "".join(lines)
+        numbers = read_notes.split_numbers(top, item, open_findings)
+        if numbers and notes.is_file():
+            moved_notes = read_notes.split(notes.read_text(encoding="utf-8"), numbers, followup)
+        changed = True
     if note not in text:
-        moved_notes = ""
-        notes = folder / f"plans/{key}.read.md"
-        if choice == "split":
-            existing = rows(sections(text))
-            followup, number = f"{name}-FOLLOWUP", 2
-            while followup in existing:
-                followup, number = f"{name}-FOLLOWUP-{number}", number + 1
-            following = {**row, "ID": followup, "Name": f"Follow-up for {row['Name']}",
-                         "What it delivers": " ".join(reason.split()).replace("|", "/"), "After": name}
-            lines = text.splitlines(keepends=True)
-            index = next(i for i, line in enumerate(lines)
-                         if line.lstrip().startswith("|") and
-                         line.strip().strip("|").split("|")[0].strip("` ") == name)
-            lines.insert(index + 1, "| " + " | ".join(following.values()) + " |\n")
-            text = "".join(lines)
-            review = (repo.read_state(item, top) or {}).get("review") or {}
-            numbers = read_notes.split_numbers(top, item, score.open_findings(review))
-            if numbers and notes.is_file():
-                moved_notes = read_notes.split(notes.read_text(encoding="utf-8"), numbers, followup)
         more = story.details(text)
         for covered in (int(n) for n in re.findall(r"\d+", row["Covers"])):
             more[covered] = (more.get(covered, "") + "\n   " + note).strip()
@@ -167,6 +169,8 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
             if not story.BUILDERS.search(text):
                 text = text.rstrip() + "\n\n## For the builders\n"
             text = text.rstrip() + "\n\n### Done-when details\n\n" + body
+        changed = True
+    if changed:
         story.parse(text, folder, key=key)
         path.write_text(text, encoding="utf-8", newline="\n")
         paths = [rel]
@@ -181,37 +185,22 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> bool:
             git("merge", "--abort", cwd=top)
         raise repo.Refused("The updated story plan conflicts with this task; merge the story branch first.",
                            f"git merge {branch}, resolve and commit, then {retry}")
-    return True
+    return True, f"{key}/{followup}" if choice == "split" and followup else ""
 
 
 # --- branches, checkouts and the default branch ----------------------------------------
 
 
-def branch_item(branch: str, top: Path) -> tuple[str, dict[str, Any]] | None:
-    """The story, task or fix whose state in this checkout marks the branch as Forge's."""
-    kind, _, name = branch.partition("/")
-    if kind == "task":  # task/<KEY>-<TASK>: both may hold hyphens, so try every split
-        items = [f"{name[:i]}/{name[i + 1:]}" for i, char in enumerate(name) if char == "-"]
-    else:  # Older fix records can use forge/<name>.
-        items = [name] if kind in ("story", "fix", "forge") else []
-    for item in items:
-        if (repo.ITEM.fullmatch(item) and (state := repo.read_state(item, top)) is not None
-                and (kind != "task" or state.get("branch") == branch)):
-            return item, state
-    return None
-
-
 def check_settings_change(item: str, top: Path, state: dict[str, Any], default: str) -> None:
     """Refuse unlisted settings changes without editing the branch."""
+    from forge import review_skip
+
     if state.get("kind") == "adopt" or settings_allowed(item, top, state) or not git(
             "diff", f"origin/{default}...HEAD", "--", "forge.toml", cwd=top):
         return
     head = git("show", "HEAD:forge.toml", cwd=top)
-    current = tomllib.loads(head)
-    incoming = tomllib.loads(git("show", f"origin/{default}:forge.toml", cwd=top))
-    current.pop("version", None)
-    incoming.pop("version", None)
-    if current == incoming:
+    text = git("show", f"origin/{default}:forge.toml", cwd=top)
+    if review_skip.generated_settings(item, state, text, head):
         return
     refuse(REFUSALS["task_settings" if repo.ITEM.fullmatch(item)["task"] else "settings"], item=item)
 
@@ -237,12 +226,6 @@ def main_ref() -> str:
     """The default branch as the remote has it, freshly fetched: merged work lives there."""
     repo.fetch_tags(prune=True).check_returncode()
     return f"origin/{repo.default_branch()}"
-
-
-def show(ref: str, rel: str, top: Path | None = None) -> str | None:
-    """A file's text at a commit, or None when it isn't there."""
-    done = run("git", "show", f"{ref}:{rel}", cwd=top)
-    return done.stdout if done.returncode == 0 else None
 
 
 def _folder(name: str) -> Path:
@@ -306,6 +289,22 @@ def pick_up(item: str, branches: list[str], *, allow_size: bool = False,
                                    f"forge work {item}")
         else:
             git("worktree", "add", "-q", "--track", "-b", branch, str(path), remote, cwd=top)
+        if not allow_size:
+            owner_choices.require_size(path, state)
+        return path
+    for branch in branches:
+        if (not git("branch", "--list", branch, cwd=top)
+                or run("git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{branch}", cwd=top).returncode == 0):
+            continue
+        state = story.json_of(show(branch, repo.state_path(item), top))
+        if state.get("branch") != branch:
+            continue
+        if "/" not in item and state.get("status") == "dropped":
+            raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
+        if tool:
+            check_tool(top, item, tool, ref=branch)
+        path = _folder(item.replace("/", "-") if "/" in item else f"fix-{item}")
+        git("worktree", "add", "-q", str(path), branch, cwd=top)
         if not allow_size:
             owner_choices.require_size(path, state)
         return path
@@ -467,7 +466,7 @@ def start(args: argparse.Namespace) -> None:
     if not match or not match["task"]:
         refuse(REFUSALS["bad_task"], item=item)
     key, task = match["key"], match["task"]
-    from forge import design, merge_records, owner_touches, story  # story imports this module's helpers
+    from forge import board, dependency_time, design, merge_records, owner_touches, story
     main = main_ref()
     top, doc_rel, story_branch = repo.root(), f"plans/{key}.md", f"story/{key}"
     published = story.plan_ref(top, key)
@@ -529,9 +528,12 @@ def start(args: argparse.Namespace) -> None:
     waiting = [dep for dep in waits_for(item, spec["after"]) if not _merged(main, dep)]
     scope = spec["scope"]
     stacked, refusal = can_start(item, waiting, scope, started, main, top)
+    blockers = waits_for(item, waiting, scope, started)
+    events = board._event_history(top)[1]
+    changes = dependency_time.before_start(top, item, spec["after"], blockers, (stacked, refusal),
+                                           approval, main, events, record=True)
     if refusal:
         raise refusal
-    blockers = waits_for(item, waiting, scope, started)
     tool = getattr(args, "tool", None)
     if tool:
         check_tool(top, item, tool, ref=stacked or start_base(main, key, spec), allow_native=False)
@@ -579,9 +581,11 @@ def start(args: argparse.Namespace) -> None:
     carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
              ) if source != base else None
     state = owner_touches.begin({"tool": tool} if tool else {})
+    state["steps"] = list(dependency_time.steps([*events.get(item, []), *changes], "pre_start"))
     if stacked:
         state.update(stacked_on=blockers[0], base=git("rev-parse", stacked))
     path = _new_checkout(item, branch, f"{key}-{task}", base, state, f"Start {item}", carry)
+    dependency_time.dependents(top, item, parsed["tasks"], approval, main, started, events)
     on = f" on top of {blockers[0]}" if stacked else ""
     print(f"Started {item}{on} on {branch} in {path}")
     print("Keep this part to about 400 changed lines outside tests and docs; close only warns when it is larger.")
@@ -589,17 +593,16 @@ def start(args: argparse.Namespace) -> None:
 
 
 def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str, list[str]],
-              main: str, top: Path) -> tuple[str | None, repo.Refused | None]:
+              main: str, top: Path, *, for_timing: bool = False) -> tuple[str | None, repo.Refused | None]:
     """The shared waiting-part admission rule, returning its base or refusal."""
     try:
         key = item.split("/", 1)[0]
-        waiting = [dep if "/" in dep else f"{key}/{dep}" for dep in waiting]
         waiting = [dep for dep in waiting if not _merged(main, dep, top)]
         blockers = waits_for(item, waiting, scope, started)
         if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
             raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
                                "Parts of another story must merge first.", "forge next")
-        stacked = stack_base(item, blockers, main, top)
+        stacked = stack_base(item, blockers, main, top) if for_timing or not os.environ.get("FORGE_RUNNER") else None
         if waiting and not stacked:
             refuse(REFUSALS["waiting"], item=item, deps=", ".join(waiting))
         for other, theirs in started.items():
@@ -642,10 +645,10 @@ def forge_merged(main: str, item: str, top: Path | None = None) -> str:
 
 def stack_base(item: str, blockers: list[str], main: str, top: Path | None = None) -> str | None:
     """The single reviewed remote base for a new part; refuse before any start mutation."""
+    from forge import dependency_time
+
     top = top or repo.root()
-    if not blockers or repo.config(top)["stack"] == "off" or os.environ.get("FORGE_RUNNER"):
-        return None
-    if any(base.split("/", 1)[0] != item.split("/", 1)[0] for base in blockers):
+    if not blockers or not all(dependency_time.allows_stack(top, item, base) for base in blockers):
         return None
     if len(blockers) != 1:
         refuse(REFUSALS["two_bases"], item=item, deps=", ".join(blockers))
@@ -680,20 +683,14 @@ def stack_base(item: str, blockers: list[str], main: str, top: Path | None = Non
 
 def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any] | None = None,
                top: Path | None = None) -> str:
-    """Where forge task start branches a task, so the task takes that branch's forge.toml: the
-    default branch once the story doc is there, or when the task comes after another story's
-    task, whose merged code is only there; else the story branch."""
-    if (any("/" in dep for dep in cell_list(row.get("After", "")) + row.get("after", []))
+    """Branch from the default once it has the story plan or the required work from another story."""
+    if (any("/" in dep for dep in cell_list(row.get("After", "")))
+            or any(not dep.startswith(f"{key}/") for dep in row.get("after", []))
             or (history["docs"].get(f"{main}:plans/{key}.md") is not None if history is not None
                 else show(main, f"plans/{key}.md") is not None)):
         return main
     from forge import story
     return story.plan_ref(top or repo.root(), key, history)
-
-
-def _merged(main: str, item: str, top: Path | None = None) -> bool:
-    """An item's state reaches the default branch only with its merged pull request."""
-    return repo.read_blob(top or repo.root(), f"{main}:{repo.state_path(item)}") is not None
 
 
 def _dropped(key: str, top: Path | None, history: dict[str, Any] | None) -> bool:
@@ -739,11 +736,9 @@ def waits_for(part: str, after: list[str], scope: list[str] | None = None,
               busy: dict[str, list[str]] | None = None) -> list[str]:
     """Published prerequisites and started parts whose scopes block the part KEY/TASK; a part
     never waits for itself."""
-    key = part.split("/", 1)[0]
-    waits = [item if "/" in item else f"{key}/{item}" for item in after]
     blockers = [item for item, owned in (busy or {}).items()
                 if any(_overlap(a, b) for a in (scope or []) for b in owned)]
-    return [item for item in dict.fromkeys(waits + blockers) if item != part]
+    return [item for item in dict.fromkeys(after + blockers) if item != part]
 
 
 def _patch_changes(patch: str) -> list[tuple[set[str], set[str]]]:

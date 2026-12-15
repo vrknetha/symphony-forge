@@ -131,7 +131,7 @@ STORY_STATES = ("done", "building", "approved, not started", "waiting for approv
 IN_PROGRESS_STATES = ("building", "in progress", "ready to merge")  # the board page's In progress group
 WORK_STATES = ("done", "ready to merge", "in progress", "to do")
 FIELDS = "headRefName,headRefOid,state,title,body,mergedAt,mergedBy,author,number,url,isDraft,updatedAt,files"
-QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft"
+QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft,isCrossRepository"
 NUMBERS_MERGED = "headRefName,number,state,mergedAt,files"
 
 
@@ -286,12 +286,100 @@ def queue_prs(top: Path, pool: ThreadPoolExecutor, *, numbers: bool) -> tuple[Fu
     open_fields = QUEUE_OPEN + (",number,state" if numbers else "")
     opened = pool.submit(_listing, top, "open", fields=open_fields)
     github = pool.submit(prs, top, fresh=True, open_read=opened,
-                         merged_fields=NUMBERS_MERGED if numbers else "headRefName")
+                         merged_fields=(NUMBERS_MERGED if numbers else "headRefName") + ",isCrossRepository")
 
     def checks() -> list[Item]:
         return [] if opened.result() == [] else machine_prs(top)  # Only a successful empty list can skip checks.
 
     return github, pool.submit(checks)
+
+
+def recovery_pr_history(top: Path, branches: set[str]) -> dict[str, set[str]]:
+    """Check exact heads in batches, beyond recent merges. Omit incomplete answers."""
+    found: dict[str, set[str]] = {}
+    if not branches or not shutil.which("gh"):
+        return found
+    names = sorted(branches)
+    for offset in range(0, len(names), 150):
+        batch = {f"head_{name.encode().hex()}": name for name in names[offset:offset + 150]}
+        fields = " ".join(
+            f"{alias}: pullRequests(first: 25, headRefName: {json.dumps(name)}) "
+            "{ nodes { state isCrossRepository } pageInfo { hasNextPage } }" for alias, name in batch.items())
+        query = ("query FinishedFolders($owner: String!, $name: String!) { "
+                 "repository(owner: $owner, name: $name) { " + fields + " } }")
+        done = repo.run("gh", "api", "graphql", "-F", "query=@-", "-F", "owner={owner}", "-F", "name={repo}",
+                        input=query, cwd=top, timeout=10)
+        try:
+            response = json.loads(done.stdout) if not done.returncode else {}
+            pages = response["data"]["repository"]
+            if response.get("errors") or not isinstance(pages, dict):
+                break
+        except (ValueError, TypeError, KeyError):
+            break
+        for alias, name in batch.items():
+            try:
+                page = pages[alias]
+                rows = page["nodes"]
+                if (page["pageInfo"]["hasNextPage"] is False and isinstance(rows, list)
+                        and all(row["state"] in ("OPEN", "CLOSED", "MERGED")
+                                and type(row["isCrossRepository"]) is bool for row in rows)):
+                    found[name] = {row["state"] for row in rows if not row["isCrossRepository"]}
+            except (TypeError, KeyError):
+                continue
+    return found
+
+
+def queue_listing(top: Path, state: str, fields: str) -> list[Item]:
+    if not shutil.which("gh"):
+        return []
+    return [row for row in _listing(top, state, fields=fields) or [] if isinstance(row.get("headRefName"), str)]
+
+
+def same_repo_branches(rows: list[Item]) -> set[str]:
+    return {row["headRefName"] for row in rows if row.get("isCrossRepository") is not True
+            and isinstance(row.get("headRefName"), str)}
+
+
+def save_open_snapshot(top: Path, opened: list[Item]) -> None:
+    """Keep the last successful open pull request list in the existing PR cache."""
+    from forge import codex
+    cache = repo.forge_dir(top) / "prs-cache.json"
+    with ExitStack() as guard:
+        try:
+            guard.enter_context(codex._one_at_a_time(repo.forge_dir(top) / "prs-cache.lock"))
+        except OSError:
+            pass
+        try:
+            saved = json.loads(cache.read_text(encoding="utf-8"))
+            if not isinstance(saved, dict):
+                saved = {}
+        except (OSError, ValueError):
+            saved = {}
+        saved["open_snapshot"] = opened
+        temp = cache.with_name(f"prs-cache-{os.getpid()}.tmp")
+        try:
+            temp.write_text(json.dumps(saved), encoding="utf-8")
+            os.replace(temp, cache)
+        except OSError:
+            pass
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def cached_open_prs(top: Path) -> list[Item]:
+    """Read the last successful open pull request snapshot without calling GitHub."""
+    cache = repo.forge_dir(top) / "prs-cache.json"
+    try:
+        saved = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(saved, dict):
+        return []
+    rows = saved.get("open_snapshot")
+    if not isinstance(rows, list):
+        data = saved.get("data")
+        rows = data.get("open") if isinstance(data, dict) else None
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
 
 
 def cached_prs(top: Path) -> Item | None:
@@ -395,7 +483,9 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: 
             return (listing(now) if fresh or start == starts[-1] else
                     _cached(top, f"prs-week-{start:%Y-%m-%d}", listing, seconds=86400))
         opened = (open_read.result() if open_read is not None else
-                  _listing(top, "open", fields=FIELDS.removesuffix(",files")))
+                  _listing(top, "open", fields=FIELDS.removesuffix(",files") + ",isCrossRepository"))
+        if opened is not None and fresh:
+            save_open_snapshot(top, opened)
         if opened is None and not fresh:
             return None
         with ThreadPoolExecutor(len(starts) + 2) as pool:
@@ -413,7 +503,8 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: 
             # A capped week need not hold all of its rows, so its counts are unknown.
             weeks.append({"start": start.isoformat(), "prs": found or [],
                           "complete": found is not None and len(found) < 1000})
-        return {"open": opened or [], "open_complete": opened is not None and len(opened) < 1000,
+        open_rows = opened if opened is not None else cached_open_prs(top)
+        return {"open": open_rows, "open_complete": opened is not None and len(opened) < 1000,
                 "weeks": weeks, **({"available": opened is not None and None not in lists} if fresh else {})}
     if fresh:
         return fetch(time_records.when(repo.now()) or datetime.now(timezone.utc))
@@ -816,7 +907,8 @@ def busy(check: Item) -> bool:
 
 
 def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_waits: dict[str, list[Item]],
-              now: datetime, runs: list[Item]) -> list[Item]:
+              best: dict[str, Any], github: Item | None, now: datetime, runs: list[Item],
+              maps: list[Item] | None = None, history: Item | None = None) -> list[Item]:
     """Every item waiting on a person, oldest first, as `nextstep.person_waits` decides it: the
     waits each part's and fix's row worked out, failed checks idle a day or more, each story's plan approval or blocking problem,
     and the failed full test run."""
@@ -837,6 +929,54 @@ def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_wa
                 waits.append({"reason": "checks failed", "since": row["idle_since"],
                               "detail": f"Checks failed, no activity for {time_records.plain(row['idle_seconds'])}"})
         found += [_entry(row, wait["reason"], wait["detail"], wait["since"], now) for wait in waits]
+    from forge import work_queue
+
+    rows_by_id = {row["id"]: row for row in rows}
+    branches = {}
+    for row in rows:
+        state = best.get(repo.state_path(row["id"]), ({}, None))[0]
+        branch = state.get("branch") or (f"task/{row['id'].replace('/', '-')}" if row["kind"] == "task"
+                                         else f"{row['kind']}/{row['id']}")
+        branches[branch] = row["id"]
+    open_prs = github.get("open", []) if github is not None else cached_open_prs(top)
+    visible = work_queue.visible_stops(top, branches, open_prs, history=history)
+    entries_by_id = {entry["id"]: entry for entry in found if entry.get("id") in rows_by_id}
+    part_titles = {part["id"]: part.get("title") or part["id"]
+                   for entry in (maps or []) for part in entry.get("parts", [])}
+    for item, stop in visible.items():
+        row = rows_by_id.get(item)
+        if row is not None and row["state"] == "done":
+            continue
+        if row is None:
+            parent = rows_by_id.get(item.split("/", 1)[0]) if "/" in item else None
+            if parent is not None and parent["state"] == "done":
+                continue
+            row = {"id": item, "kind": "task" if "/" in item else ("story" if story.KEY.fullmatch(item) else "fix"),
+                   "title": part_titles.get(item, item)}
+        entry = entries_by_id.get(item)
+        if entry is None:
+            reason = "owner question" if stop.get("question") else stop.get("kind") or "owner"
+            entry = _entry(row, reason, stop.get("reason"), None, now)
+            if stop.get("next_step"):
+                entry["next_step"] = stop["next_step"]
+            found.append(entry)
+            entries_by_id[item] = entry
+        elif not stop.get("question") and (stop.get("kind") == "manual"
+                                           or "closed without merging" in (stop.get("reason") or "")):
+            entry["reason"] = stop.get("kind") or entry["reason"]
+            if stop.get("reason"):
+                entry["detail"] = stop["reason"]
+            if stop.get("next_step"):
+                entry["next_step"] = stop["next_step"]
+        if question := stop.get("question"):
+            entry["question"] = question["text"]
+            entry["question_accepted"] = question["accepted"]
+            entry["recipient_login"] = stop.get("recipient_login")
+            if stop.get("next_step"):
+                if entry["reason"] in ("owner question", "worker question", "approval", "review loop"):
+                    entry["next_step"] = stop["next_step"]
+                else:
+                    entry["question_next_step"] = stop["next_step"]
     found += runs
     for entry in found:
         entry["waited_seconds"] = entry.pop("seconds")
@@ -884,6 +1024,23 @@ def blocked(top: Path, rows: list[Item], best: dict[str, Any], maps: list[Item],
 
 def _parts(text: str) -> dict[str, dict[str, str]]:
     return {name.strip("` "): spec for name, spec in task.rows(task.sections(text)).items()}
+
+
+def read_history(notes: str, past_notes: dict[str, str]) -> list[Item]:
+    read_rounds, seen = [], set()
+    while notes:
+        record, _ = story._record(notes)
+        try:
+            seconds = float(record["seconds"])
+        except (KeyError, ValueError):
+            seconds = None
+        read_rounds.append({**record, "seconds": seconds})
+        previous = record.get("notes_seen")
+        if not previous or previous in seen:
+            break
+        seen.add(previous)
+        notes = past_notes.get(previous, "")
+    return read_rounds
 
 
 def part_identity(top: Path, key: str, tid: str, plan: str, where: Path | str, history: Item
@@ -1005,7 +1162,8 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
     later, clause = board_trends.facts(top, history, counts, list(items.values()), github, names)
     now = time_records.when(repo.now()) or datetime.now(timezone.utc)
     rows = [row for parent in items.values() for row in (parent, *parent["children"])]
-    waiting = needs_you(top, rows, readiness, person_waits, now, failed_runs(top, items, best, now))
+    waiting = needs_you(top, rows, readiness, person_waits, best, github, now,
+                        failed_runs(top, items, best, now), maps, history)
     slow = blocked(top, rows, best, maps, now)
     work = [counts[kind][state] for state in ("in progress", "ready to merge") for kind in ("parts", "fixes")]
     building = counts["stories"]["building"]

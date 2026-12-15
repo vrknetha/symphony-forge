@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -15,13 +16,16 @@ from test_runner_moves_approved_work_to_merge import (
     _install_multi_gh, _runner_exited, _runner_log, _wait_for, runner_cleanup,  # noqa: F401
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
+from test_runner_wait_for_stop import _owner_stop, _waiting
 from test_worker_runs_wait_for_machine_load import BUSY, stub_load
 
 STORY = "FORGE-RUNNER-3"
 pytestmark = pytest.mark.platform
+MIB = 1024 * 1024
 
 
-def _runner(land, tmp_path, monkeypatch, code, *, clock=False, new_pr=False, install_gh=True):
+def _runner(land, tmp_path, monkeypatch, code, *, clock=False, new_pr=False, install_gh=True,
+            pass_interval="0.5"):
     if install_gh:
         _install_multi_gh(land, tmp_path)
     if new_pr:
@@ -45,7 +49,7 @@ if "--head" in args and args[args.index("--head") + 1] == "fix/recover-fix":
     with shim.open("a", encoding="utf-8") as out:
         out.write("\n" + code + "\n")
     monkeypatch.setenv("FORGE_RUNNER_TICK", "10" if clock else "0.05")
-    monkeypatch.setenv("FORGE_RUNNER_PASS", "30" if clock else "0.5")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "30" if clock else pass_interval)
     monkeypatch.delenv("FORGE_NO_RUNNER")
     result = land.repo.forge("lanes")
     assert result.returncode == 0, result.stderr
@@ -86,7 +90,7 @@ if _s.argv[1:] == ['land', {repair!r}] and _o.environ.get('FORGE_RUNNER'):
     assert stopped in log()
 
 
-def _fail_land(land, message, failures, *, expires=False):
+def _fail_land(land, message, failures):
     return f"""
 if _s.argv[1:] == ['land', 'recover-fix'] and _o.environ.get('FORGE_RUNNER'):
     path = _p.Path({(land.repo.bin / "fault-attempts").as_posix()!r})
@@ -94,8 +98,6 @@ if _s.argv[1:] == ['land', 'recover-fix'] and _o.environ.get('FORGE_RUNNER'):
     with path.open('a', encoding='utf-8') as out:
         out.write(str(_t.monotonic()) + '\\n')
     if len(attempts) < {failures}:
-        if {expires!r} and len(attempts) == 3:
-            _t.sleep(24 * 3600)
         print({message!r}, flush=True)
         _o._exit(1)
 """
@@ -115,7 +117,6 @@ def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(request, tmp_path,
     # Done when 1. The previous release stored the automatic park as a signature and log line.
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
     land = request.getfixturevalue("land")
-    request.getfixturevalue("fake_clock")
     _agent(land)
     monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
     item, name = make_work(land.repo, "Recover fix")
@@ -123,13 +124,20 @@ def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(request, tmp_path,
     manual, _ = make_work(land.repo, "Manual fix")
     saved_path = _legacy_park(land, item, tmp_path / name,
                               "This fix pins Forge v1.2.1, but the default branch pins Forge v1.2.2.")
-    stopped = land.repo.forge("stop", manual)
-    assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+    _owner_stop(land.repo, manual)
+    log = saved_path.with_suffix(".log")
+    with log.open("ab") as out:
+        out.write(b"x" * (5 * MIB) + b"\n")
+    assert land.repo.forge("next", "--offline").returncode == 0
+    assert log.stat().st_size <= 4 * MIB
     land.commit(land.repo.path, "default-update.txt", "An incoming change", "Update the default branch")
     base = land.repo.git("rev-parse", "HEAD")
     land.repo.git("push", "origin", "main")
 
-    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "10")
+    # The fake clock advances during real Git operations, triggering repeated scans
+    # while land removes its checkout. Use real time and scale only the retry delay.
+    retry_wait = 1
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", str(retry_wait))
     attempt_log = land.repo.bin / "fault-attempts"
     fetch_result = land.repo.bin / "recovery-fetch-result"
     # Let land run normally. Only the first fetch in each of its first two runs gets a server error.
@@ -154,7 +162,7 @@ if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
             return result
         return run(command, *args, **kwargs)
     subprocess.run = fetch
-""", clock=True)
+""", pass_interval="30")
     merged = land.repo.bin / f"merged-fix-{item}"
 
     def recovery_saved():
@@ -174,8 +182,9 @@ if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
     _wait_for(lambda: recovery_saved() and _runner_exited(tmp_path), timeout=90, detail=recovery_detail)
     attempts = list(map(float, attempt_log.read_text("utf-8").splitlines()))
     assert "git fetch failed: The requested URL returned error: 503" in _runner_log(land)
-    assert attempts[1] - attempts[0] >= 10
-    assert attempts[2] - attempts[1] >= 30
+    assert fetch_result.read_text("utf-8") == "0"
+    assert attempts[1] - attempts[0] >= retry_wait
+    assert attempts[2] - attempts[1] >= 3 * retry_wait
     assert base in land.repo.git("rev-list", merged.read_text("utf-8")).splitlines()
     saved = json.loads(saved_path.read_text("utf-8"))
     assert item not in saved["told"] and item not in saved["runner_stops"]
@@ -212,8 +221,7 @@ def test_15_runner_saves_stops_without_changing_the_branch_or_index(land, tmp_pa
     if case == "conflicted":
         saved_path = _legacy_park(land, item, tree, "Merging main into the work branch conflicts in conflicting.txt.")
     else:
-        stopped = land.repo.forge("stop", item)
-        assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+        _owner_stop(land.repo, item)
         saved_path = land.repo.path / ".git/forge/runner.json"
 
     _runner(land, tmp_path, monkeypatch, "", install_gh=False)
@@ -241,12 +249,77 @@ def test_15_runner_saves_stops_without_changing_the_branch_or_index(land, tmp_pa
         assert not pr_path.exists()
 
 
+def test_16_oversized_runner_log_keeps_the_latest_stop_and_bounded_memory(land, tmp_path):
+    # Local retention, done when 2. Measure each real command in a fresh interpreter.
+    repo = land.repo
+    item, name = make_work(repo, "Bounded stop")
+    manual, _ = make_work(repo, "Manual stop")
+    state = _legacy_park(land, item, tmp_path / name, "Old reason.")
+    signature = json.loads(state.read_text("utf-8"))["told"][item]
+    _owner_stop(repo, manual)
+    log = state.with_suffix(".log")
+    log.unlink()
+    missing = repo.forge("next", "--offline")
+    assert f"{item} needs you.\nNext: forge next" in missing.stdout
+    assert f"You stopped this item.\nNext: forge land {manual}" in missing.stdout
+
+    selected = f"Resolve the conflict.\nNext: forge land {item}"
+    prefix = f"[stop {item} {signature}] "
+    measured = """
+import atexit, os, runpy, sys, tracemalloc
+sys.argv = sys.argv[1:]
+sys.path.insert(0, os.path.dirname(sys.argv[0]))
+tracemalloc.start()
+atexit.register(lambda: print("FORGE_PEAK=", tracemalloc.get_traced_memory()[1]))
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+    def peak_for(mib):
+        with log.open("w", encoding="utf-8") as out:
+            out.write(prefix + '"Old reason."\n')
+            out.write(prefix + json.dumps(selected) + "\n")
+            out.write(f'[stop {item}-other {signature}] "Wrong item."\n')
+            out.write(f'[stop {item} changed] "Wrong signature."\n')
+            out.write(prefix + '42\n')
+            for _ in range(mib):
+                out.write("x" * MIB)
+            out.write("\n" + prefix + '"broken')
+        result = subprocess.run(
+            [sys.executable, "-c", measured, str(repo.bin / "forge"), "next", "--offline"],
+            cwd=repo.path, capture_output=True, text=True, encoding="utf-8", timeout=120,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert selected in result.stdout, result.stdout
+        return int(result.stdout.split("FORGE_PEAK=")[-1])
+
+    small, large = peak_for(8), peak_for(48)
+    assert large - small <= 4 * MIB, (small, large)
+    assert log.stat().st_size <= 4 * MIB
+    notice = repo.forge("next", "--wait", timeout=20)
+    assert selected in notice.stdout, notice.stdout + notice.stderr
+    with _waiting(repo, tmp_path):
+        pass
+
+
 @pytest.mark.parametrize("expires", [False, True], ids=["published", "expired"])
 def test_6_runner_waits_for_an_unpublished_pin(land, tmp_path, monkeypatch, fake_clock, expires):
     _agent(land)
     item, _ = make_work(land.repo, "Recover fix")
     failure = "Because there is no version of symphony-forge==1.2.99, the requirements cannot be satisfied."
-    code = _fail_land(land, failure, 4 if expires else 2, expires=expires)
+    code = _fail_land(land, failure, 4 if expires else 2)
+    if expires:
+        # Advance between passes. A jump in the fourth child can race the runner's clock read.
+        code += f"""
+if any('forge.runner' in arg for arg in _s.orig_argv):
+    _log = _p.Path({(land.repo.path / ".git/forge/runner.log").as_posix()!r})
+    _sleep = _t.sleep
+    def _expire_pin(seconds):
+        if _log.exists() and _log.read_text('utf-8').count({failure!r}) >= 3:
+            _t.sleep = _sleep
+            seconds = 24 * 3600
+        _sleep(seconds)
+    _t.sleep = _expire_pin
+"""
     notices = _runner(land, tmp_path, monkeypatch, code, clock=True)
 
     def log():
@@ -258,6 +331,7 @@ def test_6_runner_waits_for_an_unpublished_pin(land, tmp_path, monkeypatch, fake
     assert (land.repo.bin / f"merged-fix-{item}").exists() is not expires, log()
     if expires:
         assert len(attempts) == 4
+        assert attempts[3] - attempts[0] >= 24 * 3600, attempts
         assert float((tmp_path / "clock/elapsed").read_text("utf-8")) >= 24 * 3600
         assert f"[stop {item} " in log()
     if os.name != "nt":

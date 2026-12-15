@@ -1,0 +1,131 @@
+{
+  "branch": "task/FORGE-LANDOUTCOME-1-RESULT",
+  "chat": {
+    "approval": "21af66156c11ca0bf887aaa98b7e9338eaa904eea69c9958eda233ac8394b89c",
+    "claude": null,
+    "conversation": "01a263e5-4603-7891-8e0f-087dea3f9281",
+    "head": null,
+    "start": "bc6c2ecacc06cf95aad9c94944a71593a91d18f1"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "land() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 185,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Pre-land refusals and git CalledProcessError failures publish no land outcome",
+      "work": 1
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 804,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Dependency wait keeps the runner polling forever when the base item stops or drops",
+      "work": 1
+    },
+    {
+      "area": "_land_one() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 267,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Publishing cleanup before merge.merge() swallows post-merge cleanup refusals",
+      "work": 1
+    }
+  ],
+  "land": {
+    "conflict": "850a53e7938705d4ed10d7954bcb4544685e3498",
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e0ec2237a8005da0a5fa164271cf01e93295f38f416b9131c96bf91633c5c8e0",
+    "changed": "4effbe1e91bdaaaf8317dc54f4923f2b5e6cda900eb0cbf96e96d683b24015e5",
+    "commit": "ee7f99955bc416eaa2146e2efbe75c520d6a3cee",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "26bccbe9-55df-4bbd-8aef-a3f33c1c8d6a",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T11:50:34.440459+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T06:58:11.226122+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:26:04.635120+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T07:26:43.583415+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:49:09.152794+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T18:20:45.713657+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T19:40:08.164749+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T20:31:28.536995+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T20:53:37.089890+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T21:36:05.801035+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T21:40:37.624449+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f920d7d9-ace6-47b2-bbfc-c4b35fdfb0ca",
+    "head": "05a836c2cafcc7c1a76eef98021961af4377c825",
+    "keys": {},
+    "round": 4
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

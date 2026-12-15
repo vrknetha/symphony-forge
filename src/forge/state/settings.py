@@ -77,7 +77,7 @@ DEFAULTS = {"repo": "client", "stage": "live", "workers": "codex", "tools": "bot
 FAMILIES = ("codex", "claude", "antigravity")
 CHOICES = {"repo": ("client", "forge-source"), "stage": ("live", "prototype"),
            "workers": (*FAMILIES, "split"), "reviews": FAMILIES, "review_backup": FAMILIES,
-           "tools": ("both", "claude", "codex"), "merge": ("agent", "human"),
+           "tools": ("both", "claude", "codex", "antigravity"), "merge": ("agent", "human"),
            "codex_fast": ("needed", "off", "always"), "stop_default": ("narrow", "off"), "stack": ("on", "off"),
            "test_place": ("ci", "local"), "test_select": ("related", "small")}
 # signoff pins the client's sign-off record: a decision directly under docs/decisions whose slug
@@ -93,17 +93,17 @@ KINDS = ("build", "fix", "lite", "explore", "grill", "design", "review", "light_
 SUBAGENTS = ("subagents", "subagent_effort")
 # A worker's models when forge.toml has no entry for its family, so Forge always names them.
 WORKER_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "low"},
-                   "codex": {"model": "gpt-6.2-sol", "effort": "low"},
+                   "codex": {"model": "gpt-6.3-astra", "effort": "medium"},
                    "antigravity": {"model": "default", "effort": "low"}}
 DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "high"},
-                   "codex": {"model": "gpt-6.2-sol", "effort": "high"},
+                   "codex": {"model": "gpt-6.3-astra", "effort": "medium"},
                    "antigravity": {"model": "default", "effort": "high"}}
 EXPLORE_DEFAULTS = {"claude": {"model": "claude-haiku-5-5", "effort": "high"},
                     "codex": {"model": "gpt-6.1-terra", "effort": "medium"},
                     "antigravity": {"model": "gemini-4-neon", "effort": "low"}}
 CLAUDE_GRILL_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
 GRILL_DEFAULTS = {"claude": CLAUDE_GRILL_DEFAULT,
-                  "codex": {"model": "gpt-6.2-sol", "effort": "medium"}}
+                  "codex": {"model": "gpt-6.3-astra", "effort": "high"}}
 CLAUDE_REVIEW_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
 SUBAGENT_DEFAULT = {"model": "claude-haiku-5-5", "effort": "high"}
 
@@ -229,7 +229,7 @@ def worker(cfg: dict[str, Any], kind: str, design: bool,
     chosen = design_models(cfg, family) if design else worker_models(cfg, kind, family)
     why = ("the owner chose it for this item" if tool else f"tools = {family}"
            + (", with the design model as it is user-facing" if design else "")
-           if cfg["tools"] != "both" and family != "antigravity" else
+           if cfg["tools"] == family else
            ("it is user-facing" if design else "it isn't user-facing") + " (workers = split)"
            if cfg["workers"] == "split" else f"workers = {family}"
            + (", with the design model as it is user-facing" if design else ""))
