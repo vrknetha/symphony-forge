@@ -211,7 +211,7 @@
     "last_finding_number": 8,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -266,13 +266,24 @@
     {
       "at": "2026-12-15T07:53:11.796162+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-15T07:54:15.755874+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "73e1663a7981e19b1577d05718fbb7d3cecfb5ef",
-    "keys": {},
-    "round": null
+    "close": "d4ac0ca3-1dc7-4876-816f-5f8d08464dbd",
+    "head": "da9c0820de87507a012173ec7a4c4f443f5c13c3",
+    "keys": {
+      "the open P0 failing checks remain eligible when the current plan rejects the repair in src/forge/land_repair.py": 1,
+      "the open P0 missing-row repair does not establish that the started part retained its approved scope in src/forge/land_repair.py": 1,
+      "the open P0 plan restoration can overwrite an unrelated file through a committed symlink in src/forge/land_repair.py": 1,
+      "the open P0 treating every test reference as approved scope permits unrelated edits in src/forge/land_repair.py": 1,
+      "the open P0 unscoped fixes classify every unrelated working-tree file as approved in src/forge/land_repair.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
