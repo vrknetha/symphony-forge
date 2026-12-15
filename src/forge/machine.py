@@ -274,7 +274,8 @@ def _title(path: Path, item: str | None, state: dict[str, Any], read: bool = Fal
 
 
 def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str | None,
-         read_round: int | None = None, *, remote: dict[str, Any] | None = None) -> dict[str, Any]:
+         read_round: int | None = None, *, remote: dict[str, Any] | None = None,
+         remote_wait: Any = None) -> dict[str, Any]:
     """Join a lane; finishing rounds and prerequisites go first, FIFO within each group.
 
     Reviews and plan reads take no place from anyone else, but every run
@@ -308,7 +309,7 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
         entry["output_path"] = (repository.forge_dir(repo) / f"test-{entry['id']}.log").as_posix()
     if remote:
         entry.update({key: remote[key] for key in ("provider", "host", "round_id")})
-        entry.update(free=True, admitted=True)
+        entry.update(free=True, admitted=True, remote_reserved=kind == "work")
     with _queue() as runs:
         runs.append(entry)
         if kind == "test":
@@ -321,10 +322,10 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
     if remote:
         _lane_event(entry, "lane admitted", at=entry["joined_at"])
         return entry
-    return _wait(entry)
+    return _wait(entry, remote_wait=remote_wait)
 
 
-def _wait(entry: dict[str, Any]) -> dict[str, Any]:
+def _wait(entry: dict[str, Any], *, remote_wait: Any = None) -> dict[str, Any]:
     """Admit a new run or a builder returning from its test command."""
     kind = entry["kind"]
     unblocks = bool(entry.get("unblocks"))
@@ -370,13 +371,22 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                 # once; space admissions by a minute if that burst shows up in queue waits.
                 busy = _load_per_core()
                 busy = busy if busy is not None and busy >= LOAD_LIMIT else None
-                if place <= 0 and busy is None and not low_memory:
+                local_ready = place <= 0 and busy is None and not low_memory
+                remote_admit = (None if local_ready or remote_wait is None
+                                else remote_wait.try_admit(runs, lane, mine, _admitted))
+                if local_ready:
                     # Admission holds the place before the model process is launched.
                     if kind == "test":
                         mine["processes"] = entry["processes"] = min(
                             int(os.environ.get("FORGE_TEST_CPUS") or size), size - occupied)
+                    mine.pop("remote_host", None)
+                    entry.pop("remote_host", None)
                     mine["admitted"] = entry["admitted"] = True
-            if place <= 0 and busy is None and not low_memory:
+                elif remote_admit is not None:
+                    entry.pop("remote_host", None)
+                    mine.update(remote_admit)
+                    entry.update(mine)
+            if local_ready or remote_admit is not None:
                 _lane_event(entry, "lane admitted")
                 if notified:
                     from forge import stops
@@ -428,6 +438,8 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                 waiter.note_self_write(queue_path)
                 for proc in watched:
                     waiter.watch_process(proc["pid"], identity=proc, tag=("pid", proc["pid"]))
+                if remote_wait is not None:
+                    remote_wait.start(lambda: waiter.signal("remote"))
                 continue
             registered = False
             for proc in watched:
@@ -443,6 +455,8 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
         leave(entry)
         raise
     finally:
+        if remote_wait is not None:
+            remote_wait.close()
         if waiter is not None:
             waiter.close()
 
@@ -513,15 +527,40 @@ def entries(*, read_only: bool = False) -> list[dict[str, Any]]:
 @contextlib.contextmanager
 def agent_slot(top: Path, kind: str, item: str | None = None, model: str | None = None,
                effort: str | None = None, read_round: int | None = None, *,
-               remote: dict[str, Any] | None = None) -> Iterator[dict[str, Any]]:
+               remote: dict[str, Any] | None = None, remote_wait: Any = None) -> Iterator[dict[str, Any]]:
     """A single command has one active agent entry, shared by its model launches."""
     global _agent_entry
-    entry = _agent_entry = join(kind, top, item, model, effort, read_round, remote=remote)
+    entry = _agent_entry = join(kind, top, item, model, effort, read_round,
+                                remote=remote, remote_wait=remote_wait)
     try:
         yield entry
-    finally:
+    except BaseException:
         leave(entry)
+        raise
+    else:
+        if not entry.get("native"):
+            leave(entry)
+    finally:
         _agent_entry = None
+
+
+def finish_remote(entry: dict[str, Any]) -> None:
+    with _queue() as runs:
+        if run := next((r for r in runs if r["id"] == entry["id"]), None):
+            run.pop("remote_reserved", None)
+            entry.pop("remote_reserved", None)
+
+
+def adopt_native(entry: dict[str, Any], owner: dict[str, Any], models: dict[str, str]) -> None:
+    """Transfer an admitted local slot in place to a native session without releasing it."""
+    with _queue() as runs:
+        for run in runs:
+            if run["id"] == entry["id"]:
+                run.update(native=True, session=owner["id"], process=owner["process"],
+                           forge=owner["process"], model=models.get("model"), effort=models.get("effort"))
+                entry.update(run)
+                return
+    raise repo.Refused("This run was stopped while waiting; it will not start.", "")
 
 
 def agent_started(pid: int, output_path: Path | None = None) -> None:
@@ -548,7 +587,8 @@ def agent_process(process: Popen[Any], output_path: Path | None = None) -> Itera
 
 def view(*, read_only: bool = False) -> dict[str, Any]:
     # The board needs identity, not command lines containing model prompts or host arguments.
-    runs = [{key: value for key, value in run.items() if key not in ("forge", "agent", "repo", "legacy")}
+    runs = [{key: value for key, value in run.items()
+             if key not in ("forge", "agent", "repo", "legacy", "remote_reserved", "remote_host")}
             for run in entries(read_only=read_only)]
     for run in runs:
         run["process"] = {key: value for key, value in run["process"].items()
