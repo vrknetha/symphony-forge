@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-15T06:29:36.213546+00:00",
+  "branch": "task/FORGE-SLACK-UX-1-REACT-ROUTE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T12:24:02.469831+00:00",
+      "dependency": "FORGE-SLACK-UX-1/FORMAT",
+      "ended_at": "2026-12-15T06:26:10.098101+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "adc25899-3484-44bd-923e-94a8e2898ea7"
+    },
+    {
+      "at": "2026-12-15T01:13:04.437382+00:00",
+      "dependency": "FORGE-SLACK-1/SEND-CLAIM",
+      "ended_at": "2026-12-15T04:48:04Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "df9d1359-cd63-4150-a9d6-2bde5f6e0681"
+    },
+    {
+      "at": "2026-12-15T06:29:36.193530+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
