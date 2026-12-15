@@ -534,6 +534,7 @@ class EventWaiter:
         for stale in list(seen_repos - remembered_set):
             seen_repos.discard(stale)
             remote_checks.pop(stale, None)
+            pass_needed.discard(stale)
             stops_file = self._repo_stops.pop(stale, None)
             toml_file = stale / "forge.toml"
             for kind, file_path in (("stops", stops_file), ("toml", toml_file)):
@@ -559,6 +560,7 @@ class EventWaiter:
                 pass_needed.add(top)
         if pass_needed and self._deferred_dirs and not self._missing:
             self._retry_deferred_dirs()
+        pass_needed.intersection_update(remembered_set)
         return remembered_set
 
 
@@ -616,7 +618,11 @@ def schedule_remote_check(
     elsewhere: bool,
     remote_claim_wait: bool,
     explicit_interval: bool,
+    in_retry: bool = False,
 ) -> None:
+    if in_retry:
+        remote_checks.pop(top, None)
+        return
     has_non_branch = any(k[0] == top and "branch" not in info for k, info in polling.items())
     has_branch = any(k[0] == top and "branch" in info for k, info in polling.items())
     if has_non_branch or elsewhere or remote_claim_wait or (has_branch and explicit_interval):
