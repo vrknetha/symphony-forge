@@ -33,7 +33,7 @@ class FakeWebClient:
     def __init__(self, *, token, logger=None, **kwargs):
         self.token = token
 
-    def chat_postMessage(self, *, channel, text, thread_ts=None, **kwargs):
+    def chat_postMessage(self, *, channel, text, thread_ts=None, blocks=None, **kwargs):
         if _os.environ.get("FORGE_TEST_SLACK_OFFLINE"):
             raise OSError("temporary network outage")
         fail_code = _os.environ.get("FORGE_TEST_SLACK_FAIL")
@@ -54,6 +54,7 @@ class FakeWebClient:
             "bot_id": bot_map.get(self.token, "B1"),
             "channel": channel,
             "text": text,
+            "blocks": blocks,
             "ts": ts,
             "thread_ts": thread_ts,
             "event_id": f"ev-post-{seq}",
@@ -230,7 +231,8 @@ def test_4_send_reply_reply_to_reply_and_broadcast_between_two_apps():
 
             posts = _read_posts(posts_log)
             assert len(posts) == 1
-            assert posts[0]["text"] == "<@U2> ui:\nFrom U1 main\nPlease check the login layout."
+            # FORGE-SLACK-UX-1 adds the default [ask] intent tag to addressed plain-text envelopes.
+            assert posts[0]["text"] == "<@U2> ui:\nFrom U1 main\n[ask] Please check the login layout."
             assert posts[0]["thread_ts"] is None
 
             _deliver_post(posts[0], [listener1, listener2], [ack1, ack2])
@@ -451,7 +453,8 @@ def test_5_assignment_refusal_and_confirmed_remote_claim_notices(env, claude_pay
     posts = _read_posts(posts_log)
     assert len(posts) == 1
     assert posts[0]["channel"] == "C1"
-    assert posts[0]["text"] == "Claimed SHOP/SAVE on task/SHOP-SAVE by First Starter."
+    # FORGE-SLACK-UX-1 emits compact [claimed] notices with one dry-wit line.
+    assert posts[0]["text"] == "[claimed] Claimed SHOP/SAVE on task/SHOP-SAVE by First Starter — dibs locked in Git."
     assert not posts[0]["text"].startswith(("<@", "forge-all"))
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(cfg2))
@@ -499,7 +502,7 @@ def test_5_assignment_refusal_and_confirmed_remote_claim_notices(env, claude_pay
     posts = _read_posts(posts_log)
     assert len(posts) == 2
     assert posts[1]["channel"] == "C1"
-    assert posts[1]["text"] == "Claimed SHOP/SHOW on task/SHOP-SHOW by Original Starter."
+    assert posts[1]["text"] == "[claimed] Claimed SHOP/SHOW on task/SHOP-SHOW by Original Starter — dibs locked in Git."
 
     # Losing local-only checkout hits the diverged remote claim, keeps the winner's head, and stays silent.
     teammate_show = worktree(teammate, "task/SHOP-SHOW")
@@ -578,4 +581,7 @@ def test_5_assignment_refusal_and_confirmed_remote_claim_notices(env, claude_pay
     assert "Git claimed CART/CLEAR on task/CART-CLEAR" in claimed.stderr
     assert "Slack rejected the post (channel_not_found)." in claimed.stderr
     assert "invite your Slack app" in claimed.stderr
-    assert "forge-slack send 'Claimed CART/CLEAR on task/CART-CLEAR by Slack Outage Starter.'" in claimed.stderr
+    assert (
+        "forge-slack send --kind claimed --item CART/CLEAR "
+        "'Claimed CART/CLEAR on task/CART-CLEAR by Slack Outage Starter — dibs locked in Git.'"
+    ) in claimed.stderr
