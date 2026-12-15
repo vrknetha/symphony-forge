@@ -16,7 +16,7 @@
       "gain": 4,
       "harm": 3,
       "line": 640,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -26,32 +26,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f41fcc184e74450a29d831a61b48de32d7972c2e9775e29704846fbee5e09af6",
-    "changed": "39556502843e890e884d98b4d43855d384db181ccf53820e360ba1af9fc9373d",
-    "commit": "eb9f5cbfbc9c1f63c9eb809561cc89d5d4b6890c",
+    "branch_diff": "907291cd93ff86ede5997f9e50e56fa3adec8346b3f20119bd27b8ec2b682d9c",
+    "changed": "88f60bf57f9b08dc9bcabf00a8f7603c810a9589bc8a17c2a529bfef3e6a7411",
+    "commit": "72cc54147a8886029420e3799e6c667bae20d6a4",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - running `forge next --wait` in a fresh checkout whose Git directory is readable but lacks write permission.\nThe new unconditional `path.parent.mkdir(exist_ok=True)` runs outside the `PermissionError` handler. When `.git/forge` does not yet exist, the command fails before it can use the checkout-local receipt or report work from Git refs. The previous implementation handled directory creation inside the fallback. Restore that handling and allow the watcher to start with the available inputs. The read-only Git test currently creates the directory and a saved stop before restricting permissions, so it misses this regression.\nAdds work: preserve the existing fallback for an absent record directory; F 1 x H 2 = 2; 2 x C = 2",
-        "file": "src/forge/stops.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 640,
-        "priority": "P1",
-        "title": "Preserve the wait fallback when Git cannot create .git/forge",
-        "work": 2
-      }
-    ],
-    "id": "1c78dea8-6975-4335-a40d-ebbdc65ae118",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "6f66967b-8fdf-4c28-b0f0-25f2157d87d2",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T16:14:27.649996+00:00",
@@ -70,6 +57,10 @@
       "at": "2026-12-15T16:29:08.776590+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T16:37:27.801765+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
