@@ -249,7 +249,7 @@
     "last_finding_number": 15,
     "status": "blocked"
   },
-  "round": 7,
+  "round": 8,
   "status": "fixing",
   "steps": [
     {
@@ -354,6 +354,11 @@
       "choice": "more",
       "round": 7,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T17:22:58.666526+00:00",
+      "round": 8,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -366,10 +371,13 @@
     "worker_round": 7
   },
   "stuck": {
-    "close": "591e7ab5-af47-4301-a742-5570c6ab896f",
-    "head": "00c298bd2abade2d62d678f3af421624ddd18632",
-    "keys": {},
-    "round": 6
+    "close": "4b1ec9a9-4985-4a84-aa0f-62143e5ab12f",
+    "head": "3efd3fd8fb79caf6d260523633c5e6f13f92e0f0",
+    "keys": {
+      "the open P0 concurrent setup sessions can silently overwrite another project's configuration in src/forge/slack_setup.py": 1,
+      "the open P0 not done: item 1 \u2014 replacing bot credentials can leave a broken bot identity in the merged configuration in src/forge/slack_setup.py": 1
+    },
+    "round": 7
   },
   "touch_ids": [
     "6cae5632e0f53bb12926859d",
