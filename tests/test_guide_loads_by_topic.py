@@ -48,11 +48,18 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
                     "forge-slack bind",
                     "codex resume",
                     "--replace",
-                    "--ack-ts",
-                    "--kind",
+                    "--session <session> --thread <thread_ts> --ack-ts <ts> --kind <kind>",
+                    "`ask` (default when `--to` is set), `handoff`, `blocked`, `decision`, `fyi` (default when `--to` is omitted), `claimed`, or `shipped`",
                     "dry developer wit",
                     "zero puns",
+                    "starting work",
+                    "still running",
+                    "retrying CI",
+                    "thanks / got it",
+                    "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
                     "3 turns",
+                    "--kind decision",
+                    "approval or merge gates",
                 ):
                     assert expected in text, expected
 

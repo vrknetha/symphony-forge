@@ -485,10 +485,15 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 "reactions:write", "reinstall the app to the workspace",
                 "message.groups", "groups:history", "0600", "xapp-", "xoxb-",
                 "coordinator_name", ".names]", "separate Slack app", "main = false",
-                "Antigravity", "T3 Code · Codex",
+                "Antigravity", "T3 Code · Codex", "T3 Code · Antigravity",
                 "forge-slack listen", "forge-slack wait", "forge-slack bind",
-                "codex resume", "--replace", "--ack-ts", "--kind",
-                "dry developer wit", "zero puns", "retrying CI", "3 turns",
+                "codex resume", "--replace",
+                "--session <session> --thread <thread_ts> --ack-ts <ts> --kind <kind>",
+                "`ask` (default when `--to` is set), `handoff`, `blocked`, `decision`, `fyi` (default when `--to` is omitted), `claimed`, or `shipped`",
+                "dry developer wit", "zero puns", "starting work", "still running",
+                "retrying CI", "thanks / got it",
+                "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
+                "3 turns", "--kind decision", "approval or merge gates",
             ):
                 assert token in run_ref, token
         queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))

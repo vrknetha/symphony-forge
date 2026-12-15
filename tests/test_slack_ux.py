@@ -957,8 +957,11 @@ raise SystemExit(0)
 SLACK_GUIDE_TOKENS = (
     "reactions:write", "reinstall the app to the workspace", "coordinator_name", ".names]",
     "separate Slack app", "main = false", "Antigravity", "T3 Code · Codex",
-    "T3 Code · Antigravity", "--ack-ts", "--kind", "dry developer wit", "zero puns",
-    "retrying CI", "3 turns",
+    "T3 Code · Antigravity", "--session <session> --thread <thread_ts> --ack-ts <ts> --kind <kind>",
+    "`ask` (default when `--to` is set), `handoff`, `blocked`, `decision`, `fyi` (default when `--to` is omitted), `claimed`, or `shipped`",
+    "dry developer wit", "zero puns", "starting work", "still running", "retrying CI", "thanks / got it",
+    "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
+    "3 turns", "--kind decision", "approval or merge gates",
 )
 
 
@@ -990,10 +993,23 @@ def test_3_all_hosts_round_trip_and_new_client_skill_delivery(repo, gh, tmp_path
         posts_log, reactions_log, codex_log = root / "posts.jsonl", root / "reactions.jsonl", root / "codex.jsonl"
         codex_script = fake_bin / "codex"
         codex_script.write_text(
-            f"#!{sys.executable}\nimport json, os, sys\nargs = sys.argv[1:]\n"
+            f"#!{sys.executable}\nimport json, os, re, stat, sys\nfrom pathlib import Path\n"
+            'args = sys.argv[1:]\n'
+            'if not (args[:1] == ["queue"] and "--resume" in args and "--thread" in args and "--message" in args and "-C" in args):\n'
+            '    print(f"bad codex args: {args}", file=sys.stderr); raise SystemExit(2)\n'
             'thread = args[args.index("--thread") + 1]\n'
+            'prompt = args[args.index("--message") + 1]\n'
+            'cwd_arg = args[args.index("-C") + 1]\n'
+            'match = re.search(r"in (\\S+\\.json)", prompt)\n'
+            'if not match:\n'
+            '    print(f"missing receipt path: {prompt}", file=sys.stderr); raise SystemExit(2)\n'
+            'rpath = Path(match.group(1))\n'
+            'if stat.S_IMODE(os.lstat(rpath).st_mode) != 0o600:\n'
+            '    print("receipt file not 0600", file=sys.stderr); raise SystemExit(2)\n'
+            'receipt = json.loads(rpath.read_text(encoding="utf-8"))\n'
+            'rpath.unlink()\n'
             'with open(os.environ["FORGE_TEST_CODEX_LOG"], "a", encoding="utf-8") as fh:\n'
-            '    fh.write(json.dumps({"thread": thread}) + "\\n")\n'
+            '    fh.write(json.dumps({"thread": thread, "cwd": cwd_arg, "args": args, "receipt": receipt}) + "\\n")\n'
             'print(f"Resumed session {thread}")\n',
             encoding="utf-8",
         )
@@ -1038,20 +1054,22 @@ def test_3_all_hosts_round_trip_and_new_client_skill_delivery(repo, gh, tmp_path
                                                  "payload": {"team_id": "T1", "event_id": event_id, "event": ev}}) + "\n")
                 listener.stdin.flush()
 
-            def reply_and_check(session: str, host_env: dict[str, str], expected_host: str, root_ts: str, msg_ts: str):
+            def reply_and_check(session: str, host_env: dict[str, str], expected_host: str, receipt: dict):
+                sender_to = f"<@{receipt['sender']}>"
                 reply = subprocess.run(
-                    [sys.executable, "-m", "forge.slack", "send", "--to", "<@U2>", "--session", session,
-                     "--thread", root_ts, "--ack-ts", msg_ts, "--kind", "handoff", f"Ready from {expected_host}."],
+                    [sys.executable, "-m", "forge.slack", "send", "--to", sender_to, "--session", session,
+                     "--thread", receipt["thread_ts"], "--ack-ts", receipt["ts"], "--kind", "handoff",
+                     f"Ready from {expected_host}."],
                     cwd=checkout, env=make_env(host_env), capture_output=True, text=True, timeout=5,
                 )
                 assert reply.returncode == 0, reply.stderr
                 post = _read_posts(posts_log)[-1]
-                assert post["thread_ts"] == root_ts
+                assert post["thread_ts"] == receipt["thread_ts"]
                 _assert_compact_blocks(
-                    post, f"<@U2> · *🤝 Handoff*\nReady from {expected_host}.",
+                    post, f"{sender_to} · *🤝 Handoff*\nReady from {expected_host}.",
                     f"⚒️ Symphony Forge · Atlas (Ravi · {session}) · {expected_host} · dev-box",
                 )
-                assert _active_reactions(reactions_log, msg_ts, bot_id="B1") == {"white_check_mark"}
+                assert _active_reactions(reactions_log, receipt["ts"], bot_id="B1") == {"white_check_mark"}
 
             wait_hosts = [
                 ("agy", {"ANTIGRAVITY_CONVERSATION_ID": "conv-agy"}, "Antigravity"),
@@ -1073,7 +1091,7 @@ def test_3_all_hosts_round_trip_and_new_client_skill_delivery(repo, gh, tmp_path
                 assert receipt["kind"] == "ask" and receipt["ts"] == msg_ts and receipt["thread_ts"] == root_ts
                 _wait_until(lambda t=msg_ts: _active_reactions(reactions_log, t, bot_id="B1") == {"eyes"},
                             message=f"{session} wake did not add eyes")
-                reply_and_check(session, host_env, expected_host, root_ts, msg_ts)
+                reply_and_check(session, host_env, expected_host, receipt)
 
             bind_hosts = [
                 ("t3-codex", "22222222-2222-4222-8222-222222222222", {"T3_CODE_WORKSPACE": "1"}, "T3 Code · Codex"),
@@ -1084,13 +1102,20 @@ def test_3_all_hosts_round_trip_and_new_client_skill_delivery(repo, gh, tmp_path
                 bound = subprocess.run([sys.executable, "-m", "forge.slack", "bind", session],
                                        cwd=checkout, env=make_env(host_env), capture_output=True, text=True, timeout=5)
                 assert bound.returncode == 0, bound.stderr
-                msg_ts = f"170000091{idx}.0001"
-                send_event(f"host-bind-{idx}", session, msg_ts, msg_ts)
+                root_ts, msg_ts = f"170000091{idx}.0001", f"170000091{idx}.0002"
+                send_event(f"host-bind-{idx}", session, msg_ts, root_ts)
                 _wait_until(lambda u=thread_uuid: codex_log.is_file() and u in codex_log.read_text(encoding="utf-8"),
                             message=f"{session} codex bind did not wake thread {thread_uuid}")
+                codex_entries = [json.loads(line) for line in codex_log.read_text(encoding="utf-8").splitlines() if line]
+                entry = next(row for row in codex_entries if row["thread"] == thread_uuid)
+                assert entry["args"][0] == "queue" and "--resume" in entry["args"]
+                assert Path(entry["cwd"]).resolve() == checkout.resolve()
+                receipt = entry["receipt"]
+                assert receipt["kind"] == "ask" and receipt["ts"] == msg_ts and receipt["thread_ts"] == root_ts
+                assert receipt["sender"] == "U2"
                 _wait_until(lambda t=msg_ts: _active_reactions(reactions_log, t, bot_id="B1") == {"eyes"},
                             message=f"{session} codex wake did not add eyes")
-                reply_and_check(session, host_env, expected_host, msg_ts, msg_ts)
+                reply_and_check(session, host_env, expected_host, receipt)
         finally:
             for proc in waiters:
                 if proc.poll() is None:
