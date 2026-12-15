@@ -342,9 +342,11 @@ def _oid(top: Path, ref: str) -> str:
 
 
 def _remote_branch_head(top: Path, branch: str, *, is_story: bool) -> str:
-    extra = () if is_story else (repo.replayed_tags(branch),)
-    if repo.run("git", "fetch", "-q", "origin", branch, *extra, cwd=top, timeout=10).returncode == 0:
-        return _oid(top, f"refs/remotes/origin/{branch}")
+    if repo.run("git", "fetch", "-q", "origin", f"refs/heads/{branch}", cwd=top, timeout=10).returncode == 0:
+        head = _oid(top, "FETCH_HEAD")
+        if not is_story:
+            repo.run("git", "fetch", "-q", "origin", repo.replayed_tags(branch), cwd=top, timeout=10)
+        return head
     cached = _oid(top, f"refs/remotes/origin/{branch}")
     if not cached:
         return ""
@@ -357,17 +359,16 @@ def _remote_branch_head(top: Path, branch: str, *, is_story: bool) -> str:
     return cached
 
 
-def _open_pr_head(top: Path, branch: str, source: Any = None) -> tuple[str, bool]:
-    if isinstance(source, Entry) and source.pr is not None:
-        pr = source.pr if source.pr.get("isCrossRepository") is not True else None
-    elif shutil.which("gh"):
-        prs = repo.command_fact(
-            "recovery open prs", top,
-            lambda: board_facts._listing(top, "open", fields=board_facts.QUEUE_OPEN) or [])
-        pr = next((row for row in prs if row.get("headRefName") == branch
-                   and row.get("isCrossRepository") is not True), None)
-    else:
-        pr = None
+def _open_prs_live(top: Path) -> list[dict[str, Any]]:
+    if not shutil.which("gh"):
+        return []
+    return board_facts._listing(top, "open", fields=board_facts.QUEUE_OPEN) or []
+
+
+def _open_pr_head(top: Path, branch: str, open_prs: list[dict[str, Any]] | None = None) -> tuple[str, bool]:
+    prs = _open_prs_live(top) if open_prs is None else open_prs
+    pr = next((row for row in prs if row.get("headRefName") == branch
+               and row.get("isCrossRepository") is not True), None)
     if pr is None:
         return "", False
     head = pr.get("headRefOid")
@@ -411,19 +412,15 @@ def _start_tag_head(top: Path, item: str, branch: str, *, is_story: bool) -> tup
 
 
 def _resolve_branch(top: Path, item: str, branch: str, *, is_story: bool,
-                    source: Any = None) -> tuple[str, str, str, dict[str, Any]] | None:
+                    source: Any = None, open_prs: list[dict[str, Any]] | None = None
+                    ) -> tuple[str, str, str, dict[str, Any]] | None:
     next_cmd = f"forge read {item}" if is_story else f"forge work {item}"
+    if isinstance(source, Entry) and source.branch and source.branch != branch:
+        return None
     local_head = _oid(top, f"refs/heads/{branch}")
     remote_head = _remote_branch_head(top, branch, is_story=is_story)
-    pr_head, missing_pr_head = _open_pr_head(top, branch, source)
-    source_head = ""
-    if isinstance(source, Entry):
-        if (not source.branch or source.branch == branch) and OID.fullmatch(source.head):
-            source_head = source.head
-    elif isinstance(source, str) and source.strip():
-        raw = source.strip()
-        source_head = raw if OID.fullmatch(raw) else _oid(top, raw)
-    heads = {head for head in (local_head, remote_head, pr_head, source_head) if head}
+    pr_head, missing_pr_head = _open_pr_head(top, branch, open_prs)
+    heads = {head for head in (local_head, remote_head, pr_head) if head}
     if not heads and not missing_pr_head:
         tag_head, wait_reason = _start_tag_head(top, item, branch, is_story=is_story)
         if wait_reason:
@@ -439,6 +436,18 @@ def _resolve_branch(top: Path, item: str, branch: str, *, is_story: bool,
     if missing_pr_head or len(newest) != 1:
         raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.", next_cmd)
     selected = newest[0]
+    hint_head = ""
+    if isinstance(source, Entry) and OID.fullmatch(source.head):
+        hint_head = source.head
+    elif isinstance(source, str) and source.strip():
+        raw = source.strip()
+        hint_head = raw if OID.fullmatch(raw) else _oid(top, raw)
+        if not hint_head:
+            raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.", next_cmd)
+    if hint_head:
+        _fetch_missing(top, {hint_head})
+        if not _oid(top, hint_head) or not _ancestor(top, hint_head, selected):
+            raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.", next_cmd)
     rel = repo.state_path(item)
     def _matches(head: str) -> dict[str, Any]:
         row = story.json_of(story.show(top, head, rel))
@@ -451,8 +460,15 @@ def _resolve_branch(top: Path, item: str, branch: str, *, is_story: bool,
         return None
     if not is_story and "/" not in item and state.get("status") == "dropped":
         raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
-    if is_story and (state.get("status") == "dropped" or story.show(top, selected, f"plans/{item}.md") is None):
-        return None
+    if is_story:
+        landed = story.landed_ref(top)
+        landed_state = story.json_of(story.show(top, landed, rel))
+        roadmap = {row["key"]: row.get("status") for row in repo.roadmap(top)}
+        if (state.get("status") in ("dropped", "done", "merged")
+                or (landed_state or {}).get("status") == "dropped"
+                or roadmap.get(item) == "dropped"
+                or story.show(top, selected, f"plans/{item}.md") is None):
+            return None
     return selected, local_head, remote_head, state
 
 
@@ -469,12 +485,10 @@ def _checkout_branch(top: Path, item: str, branch: str, path: Path, selected: st
             if repo.run("git", "merge", "--ff-only", "--no-overwrite-ignore", selected, cwd=path).returncode:
                 next_cmd = f"forge read {item}" if is_story else f"forge work {item}"
                 raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.", next_cmd)
-    elif (remote_head == selected
-          and repo.run("git", "show-ref", "--verify", "--quiet",
-                       f"refs/remotes/origin/{branch}", cwd=top).returncode == 0):
-        repo.git("worktree", "add", "-q", "--track", "-b", branch, str(path), f"origin/{branch}", cwd=top)
     else:
         repo.git("worktree", "add", "-q", "--no-track", "-b", branch, str(path), selected, cwd=top)
+        if remote_head == selected and _oid(top, f"refs/remotes/origin/{branch}") == selected:
+            repo.run("git", "branch", "--set-upstream-to", f"origin/{branch}", branch, cwd=path)
     return path
 
 
@@ -493,9 +507,10 @@ def pick_up_work(item: str, branches: list[str], *, allow_size: bool = False,
             if not allow_size:
                 owner_choices.require_size(tree, state)
             return tree
+    open_prs = _open_prs_live(top)
     found = []
     for branch in branches:
-        if resolved := _resolve_branch(top, item, branch, is_story=False):
+        if resolved := _resolve_branch(top, item, branch, is_story=False, open_prs=open_prs):
             found.append((branch, *resolved))
     if not found:
         return None
@@ -523,11 +538,11 @@ def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
         raise repo.Refused(
             f"The checkout at {folder} for {branch} is missing its plan or state. Fix or remove it first.",
             f"forge read {key}")
-    if (repo.current_branch(top) != repo.default_branch(top)
-            and repo.read_state(key, top) is not None and (top / "plans" / f"{key}.md").is_file()):
-        return top
     resolved = _resolve_branch(top, key, branch, is_story=True, source=source)
     if resolved is None:
+        if (source is None and repo.current_branch(top) != repo.default_branch(top)
+                and repo.read_state(key, top) is not None and (top / "plans" / f"{key}.md").is_file()):
+            return top
         repo.refuse(story.REFUSALS["no_story"], key=key)
     selected, local_head, remote_head, _ = resolved
     main = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent

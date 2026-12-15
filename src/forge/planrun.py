@@ -227,11 +227,9 @@ def run_read(args: Any) -> int:
     if story.KEY.fullmatch(args.target):
         root = repo.root()
         if not (os.environ.get("FORGE_RUNNER") == "1" and story.stories_here(root).get(args.target)):
-            had_checkout = (story.stories_here(root).get(args.target) is not None
-                            or (repo.current_branch(root) != repo.default_branch(root)
-                                and repo.read_state(args.target, root) is not None))
+            before = story.stories_here(root).get(args.target)
             top = pick_up(root, args.target)
-            picked_up = not had_checkout
+            picked_up = before is None and story.stories_here(root).get(args.target) == top
     top, doc, notes, is_story = story._paths(args.target, top)
     repo._work_branch(top)  # pyright: ignore[reportPrivateUsage] -- shared branch guard moved from story.read
     if not (args.resolve or args.reason):

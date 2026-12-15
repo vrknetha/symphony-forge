@@ -42,17 +42,19 @@ def _add_fix_branch(repo, name, *, edit=True, push=False, start_tag=False, drop_
 
 @pytest.mark.platform
 def test_5_normal_commands_pick_up_recovered_work(repo, gh, claude_payload):
-    setup(repo, keys=("SHOP", "PLAN", "READY", "RUN", "CONFLICT"))
+    setup(repo, keys=("SHOP", "PLAN", "READY", "RUN", "CONFLICT", "STALE"))
     repo.write("plans/SHOP.md", DOC)
     repo.write(".factory/stories/SHOP/story.json", json.dumps({"status": "approved", "title": "Basket story"}))
     repo.git("add", "plans/SHOP.md", ".factory/stories/SHOP/story.json")
     repo.git("commit", "-qm", "Approve SHOP for part pickup")
     repo.git("push", "-q", "origin", "main")
 
-    # 1. Pick up a worktree-less local fix and story part through `forge land` with original edits intact.
+    # 1. Pick up a worktree-less local fix, remote-only single-branch fix, and story part through `forge land`.
     local_branch, local_head = _add_fix_branch(repo, "local-edit", edit=True)
     pull_branch, pull_head = _add_fix_branch(repo, "pull-only", edit=True, drop_local=True)
     start_branch, start_head = _add_fix_branch(repo, "start-only", edit=True, start_tag=True, drop_local=True)
+    single_branch, single_head = _add_fix_branch(repo, "single-branch", edit=True, push=True, drop_local=True)
+    repo.git("update-ref", "-d", f"refs/remotes/origin/{single_branch}")
     part_branch = "task/SHOP-SAVE"
     repo.git("switch", "-qc", part_branch, "main")
     repo.write(".factory/stories/SHOP/tasks/SAVE.json", json.dumps({"status": "started", "branch": part_branch}))
@@ -85,6 +87,7 @@ def test_5_normal_commands_pick_up_recovered_work(repo, gh, claude_payload):
     gh.respond("pr", "list", "--head", local_branch, stdout="[]")
     gh.respond("pr", "list", "--head", pull_branch, stdout="[]")
     gh.respond("pr", "list", "--head", start_branch, stdout="[]")
+    gh.respond("pr", "list", "--head", single_branch, stdout="[]")
     gh.respond("pr", "list", "--head", part_branch, stdout="[]")
     gh.respond("pr", "create", stdout="https://example.test/pr/1\n")
     gh.respond("pr", "edit", stdout="")
@@ -118,6 +121,38 @@ def test_5_normal_commands_pick_up_recovered_work(repo, gh, claude_payload):
     assert part_tree.is_dir(), part_landed.stderr
     assert (part_tree / "part-edit.txt").read_text(encoding="utf-8") == "original part edit\n"
     assert repo.git("merge-base", "--is-ancestor", part_head, "HEAD", cwd=part_tree) == ""
+
+    # Recover a published remote-only branch in a single-branch clone even when its tracking ref is stale.
+    repo.git("update-ref", f"refs/remotes/origin/{single_branch}", "main")
+    repo.git("config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+    try:
+        single_landed = repo.forge("land", "single-branch")
+        single_tree = repo.path.parent / f"{repo.path.name}-fix-single-branch"
+        assert single_tree.is_dir(), single_landed.stderr
+        assert (single_tree / "single-branch.txt").read_text(encoding="utf-8") == "original edit for single-branch\n"
+        assert repo.git("merge-base", "--is-ancestor", single_head, "HEAD", cwd=single_tree) == ""
+    finally:
+        repo.git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+
+    # Running `forge read SHOP` from a task checkout that inherited main's SHOP plan resolves `story/SHOP`.
+    repo.git("switch", "-qc", "story/SHOP", "main")
+    repo.write("plans/SHOP.md", DOC.replace("People can save", "People can always save"))
+    repo.write(".factory/stories/SHOP/story.json",
+               json.dumps({"title": "Basket story", "doc": "plans/SHOP.md", "status": "planning", "touches": 0}))
+    repo.write("story-shop-edit.txt", "recovered shop story\n")
+    repo.git("add", "-A")
+    repo.git("commit", "-qm", "Edit SHOP on its own story branch")
+    shop_head = repo.git("rev-parse", "HEAD")
+    repo.git("switch", "-q", "main")
+    read_shop = repo.forge("read", "SHOP", cwd=part_tree)
+    shop_dir = repo.path.parent / f"{repo.path.name}-story-SHOP"
+    assert read_shop.returncode == 0, read_shop.stderr
+    assert shop_dir.is_dir()
+    assert (shop_dir / "story-shop-edit.txt").read_text(encoding="utf-8") == "recovered shop story\n"
+    assert repo.git("merge-base", "--is-ancestor", shop_head, "HEAD", cwd=shop_dir) == ""
+    assert not (part_tree / "story-shop-edit.txt").exists()
+    repo.git("worktree", "remove", str(shop_dir))
+    repo.git("branch", "-D", "story/SHOP")
 
     # 2. Named `forge read` on a worktree-less local story branch reaches the ordinary approval gate.
     plan_doc = DOC.replace("SHOP", "PLAN") + "\n<!-- keep note -->\n".replace("<!-- keep note -->", "")
@@ -191,7 +226,8 @@ def test_5_normal_commands_pick_up_recovered_work(repo, gh, claude_payload):
     repo.git("push", "-q", "origin", ":story/CONFLICT")
     repo.git("update-ref", "-d", "refs/remotes/origin/story/CONFLICT")
 
-    # 3. Retain an already-valid passing read at pickup through `forge read` and `planrun`.
+    # 3. Retain an already-valid passing read at pickup through `forge read` and `planrun`,
+    #    and prove approval requires a checkout even when the cold read has already passed.
     for key in ("READY", "RUN"):
         doc = DOC.replace("SHOP", key)
         tree = ready(repo, key, doc=doc)
@@ -199,13 +235,19 @@ def test_5_normal_commands_pick_up_recovered_work(repo, gh, claude_payload):
         repo.git("worktree", "remove", str(tree))
         assert not tree.exists()
         if key == "READY":
+            ready_above = doc.split("## For the builders", 1)[0]
+            without_checkout = hook(repo, claude_plan(claude_payload, ready_above))
+            assert without_checkout.returncode != 0
+            assert "matches no story doc waiting for approval" in without_checkout.stderr
             picked = repo.forge("read", key)
             assert picked.returncode == 0, picked.stderr
             assert "already passed" in picked.stdout
             assert tree.is_dir()
             assert (tree / "plans" / f"{key}.read.md").read_text(encoding="utf-8") == notes_before
-            ok = hook(repo, claude_plan(claude_payload, doc.split("## For the builders", 1)[0]))
+            ok = hook(repo, claude_plan(claude_payload, ready_above))
             assert ok.returncode == 0, ok.stderr
+            ready_state = json.loads((tree / ".factory/stories/READY/story.json").read_text(encoding="utf-8"))
+            assert ready_state["status"] == "approved"
         else:
             lock_path = repo.path / ".git/forge" / f"plan-{key}.lock"
             with lock_path.open("a+b") as lock:
@@ -236,3 +278,26 @@ def test_5_normal_commands_pick_up_recovered_work(repo, gh, claude_payload):
             assert "The plan is ready for your approval." in ran.stdout
             assert tree.is_dir()
             assert (tree / "plans" / f"{key}.read.md").read_text(encoding="utf-8") == notes_before
+
+    # 4. A stale supplied plan source from a closed PR must not recreate a finished story branch.
+    repo.git("switch", "-qc", "story/STALE", "main")
+    repo.write("plans/STALE.md", DOC.replace("SHOP", "STALE"))
+    repo.write(".factory/stories/STALE/story.json",
+               json.dumps({"title": "Closed planning PR", "doc": "plans/STALE.md", "status": "planning"}))
+    repo.git("add", "-A")
+    repo.git("commit", "-qm", "Start STALE story")
+    stale_head = repo.git("rev-parse", "HEAD")
+    repo.git("push", "-q", "origin", f"{stale_head}:refs/tags/forge-start/story/STALE")
+    repo.git("switch", "-q", "main")
+    repo.git("branch", "-D", "story/STALE")
+    closed_pr = {"headRefName": "story/STALE", "state": "CLOSED", "isCrossRepository": False}
+    gh.respond("api", "graphql", "-F", "query=@-",
+               stdout=json.dumps(_cleanup_response({}, closed_pr, ("story/STALE",))))
+    env = {**os.environ, "PATH": str(repo.bin) + os.pathsep + os.environ["PATH"], "FORGE_RUNNER": "1"}
+    stale_run = subprocess.run(
+        [sys.executable, "-c", "from forge.planrun import main; raise SystemExit(main())", "STALE", stale_head],
+        cwd=repo.path, env=env, capture_output=True, text=True, encoding="utf-8", timeout=60,
+    )
+    assert stale_run.returncode == 3, stale_run.stderr
+    assert not (repo.path.parent / f"{repo.path.name}-story-STALE").exists()
+    assert not repo.git("branch", "--list", "story/STALE")
