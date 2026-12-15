@@ -118,7 +118,7 @@ def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previ
         "STACK/B builds on STACK/A, which hasn't merged yet.\nNext: forge merge STACK/A\n")
     assert not env.gh_calls("pr", "merge")
 
-    base = repo.git("rev-parse", "origin/main")
+    base = repo.git("rev-parse", "origin/task/STACK-A")
     head = repo.git("rev-parse", "origin/task/STACK-B")
     output = tmp_path / "github-output"
     with monkeypatch.context() as ci:
