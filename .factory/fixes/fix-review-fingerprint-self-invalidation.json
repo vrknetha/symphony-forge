@@ -5,7 +5,7 @@
   "done_when": "review.fingerprint in src/forge/review.py excludes Forge bookkeeping state files (such as .factory/fixes/<slug>.json and .factory/stories/<KEY>/tasks/<PART>.json) from the findings-cited file hash so committing a clean review record never invalidates its own fingerprint (while still hashing the fix contract fields like why/done_when and any non-bookkeeping files cited by findings). Covered by behavior tests.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -49,7 +49,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T20:04:13.326346+00:00",
@@ -68,12 +68,23 @@
       "at": "2026-12-14T20:24:14.580746+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T00:28:50.654998+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-14T20:24:14.580746+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_prcheck_clean_review_citing_state_file.py",
-    "wait_id": "3e5901da-e991-4c5a-b9cc-5d7fad69bf0f"
+    "reason": "Owner chose recommended: one more round to prove cited non-bookkeeping file and why-field invalidation",
+    "wait_id": "3e5901da-e991-4c5a-b9cc-5d7fad69bf0f",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -81,7 +92,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "4ae9a2730b7c1adf92c46de9"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Pull request check calls a clean review out of date when a non-blocking finding cites the item's own .factory state file (GitHub #359)",
   "worker": "antigravity"
 }
