@@ -847,7 +847,11 @@ def monotonic():
     return real()
 
 def sleep(seconds):
-    seconds = poll_seconds if poll_seconds is not None and seconds == poll_interval else seconds
+    if poll_seconds is not None and any(
+        abs(seconds - poll_interval * factor) <= max(0.005, poll_interval * 0.05)
+        for factor in (1, 2, 4)
+    ):
+        seconds = max(seconds, poll_seconds)
     current = 0.0
     for _ in range(20):
         try:
