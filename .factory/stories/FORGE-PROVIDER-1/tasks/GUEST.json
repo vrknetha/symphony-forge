@@ -1,0 +1,217 @@
+{
+  "accounting_since": "2026-12-14T22:27:16.378429+00:00",
+  "branch": "task/FORGE-PROVIDER-1-GUEST",
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "src/forge/templates/aws/guest.sh",
+      "file": "src/forge/templates/aws/guest.sh",
+      "gain": 5,
+      "harm": 3,
+      "line": 115,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: The machine also switches itself off.",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/aws/reap.mjs",
+      "file": "src/forge/templates/aws/reap.mjs",
+      "gain": 4,
+      "harm": 3,
+      "line": 82,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A machine without a mark for 15 minutes, or older than 3 hours even with marks, is marked for termination by AWS.",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/aws/reap.mjs",
+      "file": "src/forge/templates/aws/reap.mjs",
+      "gain": 4,
+      "harm": 3,
+      "line": 88,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "DynamoDB failures prevent termination even at the absolute lifetime limit",
+      "work": 2
+    },
+    {
+      "area": "test_5_a_machine_without_marks_or_past_three_hours_is_stopped() in tests/test_aws_lifetime.py",
+      "file": "tests/test_aws_lifetime.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 176,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The machine also switches itself off.",
+      "work": 2
+    },
+    {
+      "area": "test_5_a_machine_without_marks_or_past_three_hours_is_stopped() in tests/test_aws_lifetime.py",
+      "file": "tests/test_aws_lifetime.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 95,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: A machine without a mark for 15 minutes, or older than 3 hours even with marks, is marked for termination by AWS.",
+      "work": 2
+    },
+    {
+      "area": "test_5_a_machine_without_marks_or_past_three_hours_is_stopped() in tests/test_aws_lifetime.py",
+      "file": "tests/test_aws_lifetime.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 89,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: A place is freed only after AWS confirms that the machine is gone.",
+      "work": 2
+    },
+    {
+      "area": "test_5_a_machine_without_marks_or_past_three_hours_is_stopped() in tests/test_aws_lifetime.py",
+      "file": "tests/test_aws_lifetime.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 119,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Test: Item 5 does not verify that guest heartbeats advance their timestamps",
+      "work": 2
+    },
+    {
+      "area": "test_5_a_machine_without_marks_or_past_three_hours_is_stopped() in tests/test_aws_lifetime.py",
+      "file": "tests/test_aws_lifetime.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 175,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Test: Item 5 does not establish when the guest reaches its absolute shutdown limit",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1921d35b1c3a0b5b1c2603f7c1fc15e2eae6c16a7a11c292f7afcac8c85ba2bb",
+    "changed": "15f882668bcb089f0e48414bc64e6b4859772885c5d1254428bf6ddfcd0f75e1",
+    "commit": "fd05dfbc910c54bc79179b324e3ef7da605605d1",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e6fc7142-d5d5-498c-a353-014f8b240121",
+    "last_finding_number": 8,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T12:24:56.949330+00:00",
+      "dependency": "FORGE-PROVIDER-1/ADMIT",
+      "ended_at": "2026-12-14T21:57:52.397494+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "eff7ac4c-d8fa-4a1c-88ee-ee33e00236d7"
+    },
+    {
+      "at": "2026-12-14T12:13:24.210556+00:00",
+      "dependency": "FORGE-PROVIDER-1/LAUNCH",
+      "ended_at": "2026-12-14T21:38:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "dbd6c6c9-93a5-43e0-ab8e-21a508e2f74a"
+    },
+    {
+      "at": "2026-12-14T22:27:16.365433+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T22:28:07.706208+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T22:42:17.820149+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T22:42:28.545962+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T22:54:12.615241+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T23:30:42.765136+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T23:37:37.889783+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T23:37:37.892251+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T00:28:44.460025+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T00:33:11.397861+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T00:51:55.352555+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-14T23:37:37.892251+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_aws_lifetime.py",
+    "reason": "Owner chose recommended: one more round to strengthen heartbeat and hard-cap tests",
+    "wait_id": "5a305c35-59ca-46e0-bfc2-be41c78d9d85",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "aa4ea78e-02e1-4517-94dc-7e297993ee9f",
+    "head": "6d58762324a48471f6276423b3b576a7bf4a2e5a",
+    "keys": {},
+    "round": 3
+  },
+  "touch_ids": [
+    "73d0a2a6b27fa7a6515d451f"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "antigravity"
+}

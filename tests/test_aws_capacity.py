@@ -361,4 +361,5 @@ def test_4_the_machine_limit_holds(repo, gh, tmp_path, monkeypatch):
     assert any(c[0] == "sha256sum" and c[1].startswith(f"{RUNNER_SHA256}  ") for c in commands)
     assert guest["runner"] == [["--jitconfig", "jit-secret-forge-91-1"]]
     targets = [c["headers"].get("x-amz-target") for c in guest["curl"] if c["headers"].get("x-amz-target")]
-    assert targets == ["secretsmanager.GetSecretValue", "secretsmanager.GetSecretValue", "secretsmanager.DeleteSecret"]
+    assert targets[:3] == ["secretsmanager.GetSecretValue", "secretsmanager.GetSecretValue", "secretsmanager.DeleteSecret"]
+    assert "DynamoDB_20120810.UpdateItem" in targets[3:]
