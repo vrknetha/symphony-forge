@@ -2,8 +2,217 @@
   "accounting_since": "2026-12-15T14:11:57.666120+00:00",
   "branch": "task/FORGE-SLACK-UX-2-SETUP-NAMES",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "main() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 236,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Disputed keep 1: Rejected token arguments are echoed to stderr",
+      "work": 2
+    },
+    {
+      "area": "run_setup() in src/forge/slack_setup.py",
+      "file": "src/forge/slack_setup.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 320,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Disputed keep 3: An absent workspace ID bypasses the workspace safety check",
+      "work": 2
+    },
+    {
+      "area": "run_setup() in src/forge/slack_setup.py",
+      "file": "src/forge/slack_setup.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 327,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Item 1 \u2014 verifies bot and channel access, refuses workspace mismatches or broken merges",
+      "work": 3
+    },
+    {
+      "area": "run_setup() in src/forge/slack_setup.py",
+      "file": "src/forge/slack_setup.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 343,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Setup silently reassigns existing teammate and bot identities",
+      "work": 2
+    },
+    {
+      "area": "run_setup() in src/forge/slack_setup.py",
+      "file": "src/forge/slack_setup.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 355,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Repeating setup discards configured sessions and promotes secondary machines",
+      "work": 3
+    },
+    {
+      "area": "_collect_tokens() in src/forge/slack_setup.py",
+      "file": "src/forge/slack_setup.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 50,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Token collection can fall back to visible terminal input",
+      "work": 2
+    },
+    {
+      "area": "run_setup() in src/forge/slack_setup.py",
+      "file": "src/forge/slack_setup.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 374,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The teammate share snippet is invalid TOML",
+      "work": 2
+    },
+    {
+      "area": "tests/test_slack_ux2.py",
+      "file": "tests/test_slack_ux2.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 48,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Item 1 \u2014 guided setup writes valid credentials and verifies bot and channel access",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c241ddf82f729074ef55ced9855a2de8841a21e3ede83316dbce516c056b3781",
+    "changed": "1d9fdc0c59c019471a91ffbc88cb5ff0f83d7c6d901ca8c081d925b8bbc540ef",
+    "commit": "fa0a524d2f40c32040fcbb386781a9d4f91e84f1",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7,
+      "8": 8
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a coordinator mistakenly supplies a token flag during setup.\nThe new parser rejects the flags, but [Python's argument parser](https://raw.githubusercontent.com/python/cpython/3.11/Lib/argparse.py) includes the unrecognized arguments and their values in its error. The test at tests/test_slack_ux2.py:145\u2013151 exercises this exact path without checking for disclosure. Reject token arguments with a sanitized error before normal argument parsing and assert that neither supplied secret appears in output.\nAdds work: sanitize rejected credential arguments; F 2 x H 3 = 6; 2 x C = 2",
+        "file": "src/forge/slack.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 236,
+        "priority": "P1",
+        "title": "Disputed keep 1: Rejected token arguments are echoed to stderr",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - setup encounters an existing configuration containing trusted bot mappings but no usable team_id.\nThe truthiness check at slack_setup.py:320 accepts a missing or empty workspace ID. Setup then assigns the newly discovered workspace to the existing bots, people and projects without establishing that they belong together. Refuse an existing configuration whose workspace cannot be verified and leave its contents untouched.",
+        "file": "src/forge/slack_setup.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 320,
+        "priority": "P1",
+        "title": "Disputed keep 3: An absent workspace ID bypasses the workspace safety check",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a developer adds a second repository using a different Slack app in the same workspace.\nSetup checks only resolved_channel at line 327, then replaces the global credentials at lines 330\u2013331 while retaining all existing projects. The new bot can access the second channel while lacking membership in the first. [Slack restricts bot history access to channels the bot belongs to](https://docs.slack.dev/reference/methods/conversations.history/). The structural validation at line 229 cannot detect this, so setup can replace a working configuration with one that disconnects existing projects. Verify retained channels when replacing the bot credentials or refuse an incompatible replacement before writing.",
+        "file": "src/forge/slack_setup.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 327,
+        "priority": "P1",
+        "title": "Not done: Item 1 \u2014 verifies bot and channel access, refuses workspace mismatches or broken merges",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - a developer chooses a friendly name that already belongs to a teammate.\nThe assignment at line 343 replaces the existing name-to-user mapping before validation. For example, an existing `alex = \"U2\"` becomes `alex = \"U1\"` when setup runs with `--name alex --user-id U1`. Subsequent addressed messages go to the wrong person. Line 338 similarly overwrites an existing bot owner. Refuse conflicting mappings before modifying the candidate, while allowing identical registrations.",
+        "file": "src/forge/slack_setup.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 343,
+        "priority": "P1",
+        "title": "Setup silently reassigns existing teammate and bot identities",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 4\nRaise: Data loss\nCase: normal use - a developer reruns setup to refresh credentials for an existing checkout.\nOmitting --session defaults to main at lines 267 and 290, and line 355 unconditionally replaces the checkout's session list. Lines 358\u2013359 also change an existing main = false to true whenever --secondary is omitted. A working secondary checkout with named sessions can therefore lose its routing configuration and start receiving bare mentions. Preserve existing settings when the corresponding options are omitted, using defaults for new registrations.",
+        "file": "src/forge/slack_setup.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 355,
+        "priority": "P1",
+        "title": "Repeating setup discards configured sessions and promotes secondary machines",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - setup runs in a terminal environment that cannot disable echo, or --tokens-stdin is invoked with a terminal attached.\n[Python's getpass](https://docs.python.org/3.11/library/getpass.html) warns and falls back to ordinary stdin when hidden input is unavailable. Lines 50\u201351 accept that fallback. The stdin path at line 22 also reads directly from an attached terminal, where typed token JSON is visible. Fail closed on GetPassWarning and require protected redirected input for --tokens-stdin, with guidance for selecting a safe input method.\nAdds work: refuse visible token input; F 1 x H 3 = 3; 2 x C = 2",
+        "file": "src/forge/slack_setup.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 50,
+        "priority": "P1",
+        "title": "Token collection can fall back to visible terminal input",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a teammate copies the printed setup instructions into slack.toml.\nLines 374 and 378 place a table header and an assignment on the same line. The resulting `[bots] B1 = \"U1\"` and `[people] Ravi = \"U1\"` cannot be parsed as [TOML](https://toml.io/en/v1.0.0). The people line also omits quoting for valid names containing dots or other special characters. Print assignments separately with instructions identifying their destination tables, use _toml_key for names, and verify the shared entries can be added to a teammate's configuration.",
+        "file": "src/forge/slack_setup.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 374,
+        "priority": "P1",
+        "title": "The teammate share snippet is invalid TOML",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - setup receives different credentials through stdin or checks the wrong channel.\nThe fake client returns successful authentication for any token by default and its conversations_history method ignores the requested channel. The successful setup assertions at lines 232\u2013238 and 280\u2013289 never check the saved token values, and the stdin merge reuses the original credentials. The proof would pass if setup authenticated with the wrong token, checked a different channel or retained stale credentials. Make the fake enforce the expected token and channel, then verify distinct replacement credentials through the CLI-generated configuration.",
+        "file": "tests/test_slack_ux2.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 48,
+        "priority": "P1",
+        "title": "Test: Item 1 \u2014 guided setup writes valid credentials and verifies bot and channel access",
+        "work": 2
+      }
+    ],
+    "id": "5facb581-9a71-4a70-b3f7-1e4eb753a214",
+    "last_finding_number": 8,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T14:11:57.650237+00:00",
@@ -13,6 +222,10 @@
       "at": "2026-12-15T14:12:49.121712+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T14:29:57.292098+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

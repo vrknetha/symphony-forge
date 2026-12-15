@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack.py\tDisputed keep 1: Rejected token arguments are echoed to stderr\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack.py",
+      "line": 236,
+      "text": "Disputed keep 1: Rejected token arguments are echoed to stderr",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_setup.py\tDisputed keep 3: An absent workspace ID bypasses the workspace safety check\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 320,
+      "text": "Disputed keep 3: An absent workspace ID bypasses the workspace safety check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_setup.py\tNot done: Item 1 \u2014 verifies bot and channel access, refuses workspace mismatches or broken merges\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 327,
+      "text": "Not done: Item 1 \u2014 verifies bot and channel access, refuses workspace mismatches or broken merges",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_setup.py\tRepeating setup discards configured sessions and promotes secondary machines\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 355,
+      "text": "Repeating setup discards configured sessions and promotes secondary machines",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_setup.py\tSetup silently reassigns existing teammate and bot identities\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 343,
+      "text": "Setup silently reassigns existing teammate and bot identities",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_setup.py\tThe teammate share snippet is invalid TOML\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 374,
+      "text": "The teammate share snippet is invalid TOML",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_setup.py\tToken collection can fall back to visible terminal input\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 50,
+      "text": "Token collection can fall back to visible terminal input",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux2.py\tTest: Item 1 \u2014 guided setup writes valid credentials and verifies bot and channel access\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "tests/test_slack_ux2.py",
+      "line": 48,
+      "text": "Test: Item 1 \u2014 guided setup writes valid credentials and verifies bot and channel access",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
