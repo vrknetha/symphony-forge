@@ -401,7 +401,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     lines += [f"{path}: {reason}" for path, reason in refusals.items()]
     build = []
     if ((top / "forge.toml").is_file() and cfg["repo"] == "client"
-            and not any(line.startswith("Next: git worktree remove ") for line in lines)
+            and not any(line.startswith("Next: git worktree remove ") or line.endswith("Its cleanup is still pending.") for line in lines)
             and not repo.is_prototype(top, cfg) and not records.constitution(top)):
         ongoing = next((found for state, found in fixes
                         if found and state.get("status") not in ("merged", "done")

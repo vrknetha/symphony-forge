@@ -48,10 +48,12 @@ If `forge next` names another coordinator, use one chat to coordinate the repo.
 
 Start or resume in Claude Code, Codex or Antigravity.
 
-Forge commands remove finished work folders and report the count, even after a
-squash merge if the branch adds nothing to the default branch. Forge lists
-folders it keeps, including current, busy or changed folders.
-`forge doctor --fix` handles lockfiles changed by tests.
+Forge commands remove finished work folders and report the count. Confirmed merges
+discard known caches and generated hooks, save and verify other local work (including
+`uv.lock`) or commits under `.git/forge/recovery/<item>/`, and remove the folder. Plain
+`forge doctor` reports dirty or advanced merged checkouts in place; closed-without-merge
+keeps its rules (`forge doctor --fix` resets `uv.lock`). See
+[restore steps](run-reference.md#restoring-saved-work-after-merge).
 
 ## Guide a person with little technical experience
 
