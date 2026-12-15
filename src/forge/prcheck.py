@@ -1016,6 +1016,7 @@ def pr_check(args: argparse.Namespace) -> int:
         default = (json.loads(Path(event).read_text(encoding="utf-8"))["repository"]["default_branch"]
                    if event else repo.default_branch(top))
         if not task._merged(f"origin/{default}", parent, top):
+            _mark_review_pending()
             repo.refuse(REFUSALS["stacked"], item=item, parent=parent, default=default)
     changed = repo.git("diff", "--name-only", f"{base}...{head}", cwd=top).splitlines()
     proof_base = base
@@ -1061,9 +1062,8 @@ def pr_check(args: argparse.Namespace) -> int:
     if not (isinstance(result, dict) and isinstance(result.get("findings"), list)
             and isinstance(result.get("dismissals"), list)):
         # Keep the command's refusal, but let the trusted workflow distinguish the first push.
-        if result is None and os.environ.get("GITHUB_OUTPUT"):
-            with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-                output.write("review-pending=true\n")
+        if result is None:
+            _mark_review_pending()
         problem = "missing"
     elif not _on_branch(top, str(result.get("commit", "")), head):
         problem = "for a commit that isn't part of this branch"
@@ -1080,6 +1080,12 @@ def pr_check(args: argparse.Namespace) -> int:
         print(f"forge-pr-check passed for {branch}.")
         return 0
     repo.refuse(REFUSALS["not_reviewed"], branch=branch, problem=problem, item=item)
+
+
+def _mark_review_pending() -> None:
+    if path := os.environ.get("GITHUB_OUTPUT"):
+        with Path(path).open("a", encoding="utf-8") as output:
+            output.write("review-pending=true\n")
 
 
 def pull_request_test_base(top: Path, remote: str) -> str:
