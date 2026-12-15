@@ -274,7 +274,8 @@ def _title(path: Path, item: str | None, state: dict[str, Any], read: bool = Fal
 
 
 def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str | None,
-         read_round: int | None = None, *, remote: dict[str, Any] | None = None) -> dict[str, Any]:
+         read_round: int | None = None, *, remote: dict[str, Any] | None = None,
+         remote_wait: Any = None) -> dict[str, Any]:
     """Join a lane; finishing rounds and prerequisites go first, FIFO within each group.
 
     Reviews and plan reads take no place from anyone else, but every run
@@ -321,10 +322,10 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
     if remote:
         _lane_event(entry, "lane admitted", at=entry["joined_at"])
         return entry
-    return _wait(entry)
+    return _wait(entry, remote_wait=remote_wait)
 
 
-def _wait(entry: dict[str, Any]) -> dict[str, Any]:
+def _wait(entry: dict[str, Any], *, remote_wait: Any = None) -> dict[str, Any]:
     """Admit a new run or a builder returning from its test command."""
     kind = entry["kind"]
     unblocks = bool(entry.get("unblocks"))
@@ -370,13 +371,18 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                 # once; space admissions by a minute if that burst shows up in queue waits.
                 busy = _load_per_core()
                 busy = busy if busy is not None and busy >= LOAD_LIMIT else None
-                if place <= 0 and busy is None and not low_memory:
+                local_ready = place <= 0 and busy is None and not low_memory
+                remote_ready = not local_ready and remote_wait is not None and remote_wait.is_free()
+                if local_ready:
                     # Admission holds the place before the model process is launched.
                     if kind == "test":
                         mine["processes"] = entry["processes"] = min(
                             int(os.environ.get("FORGE_TEST_CPUS") or size), size - occupied)
                     mine["admitted"] = entry["admitted"] = True
-            if place <= 0 and busy is None and not low_memory:
+                elif remote_ready:
+                    mine.update(remote_wait.admission())
+                    entry.update(mine)
+            if local_ready or remote_ready:
                 _lane_event(entry, "lane admitted")
                 if notified:
                     from forge import stops
@@ -428,6 +434,8 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                 waiter.note_self_write(queue_path)
                 for proc in watched:
                     waiter.watch_process(proc["pid"], identity=proc, tag=("pid", proc["pid"]))
+                if remote_wait is not None:
+                    remote_wait.start(lambda: waiter.signal("remote"))
                 continue
             registered = False
             for proc in watched:
@@ -443,6 +451,8 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
         leave(entry)
         raise
     finally:
+        if remote_wait is not None:
+            remote_wait.close()
         if waiter is not None:
             waiter.close()
 
@@ -513,10 +523,11 @@ def entries(*, read_only: bool = False) -> list[dict[str, Any]]:
 @contextlib.contextmanager
 def agent_slot(top: Path, kind: str, item: str | None = None, model: str | None = None,
                effort: str | None = None, read_round: int | None = None, *,
-               remote: dict[str, Any] | None = None) -> Iterator[dict[str, Any]]:
+               remote: dict[str, Any] | None = None, remote_wait: Any = None) -> Iterator[dict[str, Any]]:
     """A single command has one active agent entry, shared by its model launches."""
     global _agent_entry
-    entry = _agent_entry = join(kind, top, item, model, effort, read_round, remote=remote)
+    entry = _agent_entry = join(kind, top, item, model, effort, read_round,
+                                remote=remote, remote_wait=remote_wait)
     try:
         yield entry
     finally:

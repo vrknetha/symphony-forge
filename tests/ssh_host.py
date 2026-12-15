@@ -97,6 +97,9 @@ class Host:
                            '[ "$1" = venv ] && { for last; do :; done; mkdir -p "$(dirname "$last")"; '
                            'case "$last" in */claude-sdk/*) cp -a "$HOME/claude-kit" "$last";; '
                            f'*) cp -a "{kit}" "$last";; esac; }}\nexit 0')
+        self._load = 0.0
+        self._cores = 4
+        self._site: Path | None = None
         self.forge()
         self.cores(4)
         upstream = ROOT / "tests/fixtures" / f"autoreview-{AUTOREVIEW_PIN[:8]}" / "scripts/autoreview"
@@ -118,11 +121,21 @@ class Host:
         if version:
             self.program("forge", f'echo "forge {version}"')
             return
+        self._load, self._cores = load, cores
         text = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")).replace(
             "(0.0, 0.0, 0.0)", repr((load,) * 3)).replace(
             "from forge.cli import main", f"import os\nos.cpu_count = os.process_cpu_count = lambda: {cores}\n"
             "from forge.cli import main")
         _install(target.parent, "forge", text)
+        if self._site is not None:
+            self._write_sitecustomize(self._site)
+
+    def _write_sitecustomize(self, site: Path) -> None:
+        (site / "sitecustomize.py").write_text(
+            f"import os\nos.getloadavg = lambda: {repr((self._load,) * 3)}\n"
+            f"os.cpu_count = os.process_cpu_count = lambda: {self._cores}\n" + IDLE_MACHINE,
+            encoding="utf-8",
+        )
 
     def install_round_runner(self) -> None:
         """Install this checkout's Forge package in the isolated guest Python."""
@@ -134,10 +147,15 @@ class Host:
                                     "import sysconfig; print(sysconfig.get_path('purelib'))"],
                                    check=True, capture_output=True, text=True, timeout=10).stdout.strip())
         shutil.copytree(ROOT / "src/forge", site / "forge", ignore=shutil.ignore_patterns("__pycache__"))
-        (site / "sitecustomize.py").write_text(
-            "import os\nos.getloadavg = lambda: (0.0, 0.0, 0.0)\n" + IDLE_MACHINE,
-            encoding="utf-8",
-        )
+        import watchdog
+        for entry in Path(watchdog.__file__).resolve().parent.parent.glob("*watchdog*"):
+            dest = site / entry.name
+            if entry.is_dir():
+                shutil.copytree(entry, dest, ignore=shutil.ignore_patterns("__pycache__"))
+            else:
+                shutil.copy2(entry, dest)
+        self._site = site
+        self._write_sitecustomize(site)
 
     def install_codex_app_server(self) -> None:
         """Let the remote SDK find the same app-server stand-in through host PATH."""

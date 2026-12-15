@@ -1,8 +1,10 @@
 """SSH scripts, transfers and streamed output for a Linux machine."""
+import contextlib
 import posixpath
 import re
 import shlex
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
@@ -181,3 +183,85 @@ def stream(host: str, script: str, request: str, started: Callable[[int], None],
         finally:
             if process.poll() is None:
                 process.terminate()
+
+
+class CapacityWatch:
+    """Demand-only SSH subscription that signals once when remote capacity opens."""
+
+    def __init__(self, host: str, script: str, admission: dict[str, Any]) -> None:
+        self._host = host
+        self._script = script
+        self._admission = admission
+        self._process: subprocess.Popen[str] | None = None
+        self._thread: threading.Thread | None = None
+        self._free = False
+        self._closed = False
+        self._lock = threading.Lock()
+
+    def start(self, notify: Callable[[], None]) -> None:
+        with self._lock:
+            if self._closed or self._process is not None:
+                return
+            try:
+                process = subprocess.Popen(
+                    [*SSH, self._host, PATH + self._script],
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    text=True, encoding="utf-8", errors="replace",
+                )
+            except OSError:
+                self._closed = True
+                return
+            self._process = process
+
+        def _read() -> None:
+            try:
+                assert process.stdout is not None
+                for line in process.stdout:
+                    if line.strip() == "free":
+                        with self._lock:
+                            if not self._closed:
+                                self._free = True
+                        break
+            except OSError:
+                pass
+            finally:
+                notify()
+
+        self._thread = threading.Thread(target=_read, name=f"forge-ssh-cap-{self._host}", daemon=True)
+        self._thread.start()
+
+    def is_free(self) -> bool:
+        with self._lock:
+            return self._free and not self._closed
+
+    def admission(self) -> dict[str, Any]:
+        return {**self._admission, "free": True, "admitted": True}
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            process = self._process
+            self._process = None
+            thread = self._thread
+            self._thread = None
+        if process is not None:
+            if process.stdin is not None:
+                with contextlib.suppress(OSError):
+                    process.stdin.close()
+            try:
+                process.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                with contextlib.suppress(OSError):
+                    process.terminate()
+                try:
+                    process.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    with contextlib.suppress(OSError):
+                        process.kill()
+                    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                        process.wait(timeout=1.0)
+            if process.stdout is not None:
+                with contextlib.suppress(OSError):
+                    process.stdout.close()
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=1.0)
