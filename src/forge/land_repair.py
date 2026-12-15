@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 from dataclasses import dataclass
 from fnmatch import fnmatch
@@ -14,7 +15,6 @@ from forge import (
 )
 
 BLOCKED_MERGE = "Your local changes to the following files would be overwritten by merge:"
-_TEST_TOKEN = re.compile(r"[A-Za-z0-9_./-]+\.(?:py|ts|tsx|js|jsx|mjs|cjs)")
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,11 @@ def enabled(item: str, *, queued: bool = False) -> bool:
     return bool(land_outcome.requested(item) and not queued)
 
 
+def authorized(top: Path, item: str, state: dict[str, Any]) -> bool:
+    """True when the item is authorized for routine repair (fixes, or verified started tasks)."""
+    return "/" not in item or verified_plan(top, item, state) is not None
+
+
 def can_repair_conflict(top: Path, item: str, default: str, error: repo.Refused,
                         args: argparse.Namespace) -> bool:
     """True when land will send this default-branch conflict to the builder instead of waiting."""
@@ -39,10 +44,12 @@ def can_repair_conflict(top: Path, item: str, default: str, error: repo.Refused,
 
     if getattr(args, "words", None) != "land" or land.conflict_base(top, item, default) is None:
         return False
+    runner_child = enabled(item, queued=hasattr(args, "check_slot"))
+    if runner_child and not authorized(top, item, repo.read_state(item, top) or {}):
+        return False
     if error.entry is close.REFUSALS["conflict"]:
         return True
-    return (error.entry is close.REFUSALS["replay_conflict"]
-            and enabled(item, queued=hasattr(args, "check_slot")))
+    return error.entry is close.REFUSALS["replay_conflict"] and runner_child
 
 
 def blocked_merge_refusal(top: Path, item: str, command: str, stderr: str) -> repo.Refused | None:
@@ -71,7 +78,6 @@ def blocked_merge_note(top: Path, default: str) -> tuple[str, str]:
 def prepare_merge(top: Path, item: str, default: str, command: str,
                   allow_blocked_merge: bool = False) -> tuple[str, str]:
     """Merge default before a worker round, returning conflict or blocked-merge instructions."""
-    import os
     from forge import merge_timings
 
     merged = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
@@ -129,12 +135,18 @@ def _scope_note(spec: dict[str, Any] | None, state: dict[str, Any]) -> str:
     return f"\nApproved scope: {scope}\n" if scope else ""
 
 
-def _matches_scope(path: str, scope: list[str], tests_cell: str = "") -> bool:
-    normalized = path.replace("\\", "/")
+def _normalized_scope(scope: list[str]) -> list[str]:
+    entries = []
     for raw in scope:
-        entry = re.split(r"[`\s]", raw.strip(" `"))[0]
-        if not entry or entry in ("—", "-"):
-            continue
+        entry = re.split(r"[`\s]", raw.strip(" `"))[0].replace("\\", "/")
+        if entry and entry not in ("—", "-"):
+            entries.append(entry)
+    return entries
+
+
+def _matches_scope(path: str, scope: list[str]) -> bool:
+    normalized = path.replace("\\", "/")
+    for entry in _normalized_scope(scope):
         if any(ch in entry for ch in "*?["):
             if fnmatch(normalized, entry):
                 return True
@@ -143,17 +155,37 @@ def _matches_scope(path: str, scope: list[str], tests_cell: str = "") -> bool:
                 return True
         elif normalized == entry or normalized.startswith(entry + "/"):
             return True
-    for token in _TEST_TOKEN.findall(tests_cell or ""):
-        token = token.replace("\\", "/")
-        if normalized == token or normalized.startswith(token.rstrip("/") + "/"):
-            return True
     return False
+
+
+def _path_mentioned(path: str, text: str) -> bool:
+    normalized = path.replace("\\", "/")
+    return bool(re.search(rf"(?<![\w./-]){re.escape(normalized)}(?![\w/-]|\.\w)", text))
 
 
 def _plan_settings_allowed(parsed: dict[str, Any], spec: dict[str, Any]) -> bool:
     covers = set(spec.get("covers") or ())
     done = "\n".join(story.item(parsed, n, True) for n in parsed["done"] if n in covers)
     return "forge.toml" in done
+
+
+def _started_plan(top: Path, item: str, doc_rel: str) -> tuple[str, dict[str, Any]] | None:
+    """Read the story plan and started part row from the task's start commit."""
+    _, part = item.split("/", 1)
+    start = repo.git("log", "-1", "--diff-filter=A", "--format=%H", "--", repo.state_path(item), cwd=top)
+    if not start:
+        return None
+    start_text = story.show(top, start, doc_rel)
+    if start_text is None:
+        return None
+    try:
+        parsed = story.parse(start_text)
+    except ValueError:
+        return None
+    spec = next((row for row in parsed["tasks"] if row["id"] == part), None)
+    if spec is None or not _normalized_scope(spec.get("scope") or []):
+        return None
+    return start_text, spec
 
 
 def verified_plan(top: Path, item: str, state: dict[str, Any]) -> tuple[str, dict[str, Any], str] | None:
@@ -180,7 +212,15 @@ def verified_plan(top: Path, item: str, state: dict[str, Any]) -> tuple[str, dic
     except ValueError:
         return None
     spec = next((row for row in parsed["tasks"] if row["id"] == part), None)
-    if spec is None or not spec.get("scope"):
+    if spec is None or not _normalized_scope(spec.get("scope") or []):
+        return None
+    started = _started_plan(top, item, doc_rel)
+    if started is None:
+        return None
+    start_text, start_spec = started
+    if (task.approval_hash(start_text) != approved
+            or set(_normalized_scope(spec["scope"])) != set(_normalized_scope(start_spec["scope"]))
+            or set(spec.get("covers") or ()) != set(start_spec.get("covers") or ())):
         return None
     assigned = task.developer(spec) or task.owner(text)
     if assigned:
@@ -213,12 +253,28 @@ def _uncommitted_paths(top: Path) -> list[str]:
     return paths
 
 
+def _fix_committed_paths(top: Path) -> set[str]:
+    default = repo.default_branch(top)
+    baseline = repo.git("merge-base", f"origin/{default}", "HEAD", cwd=top)
+    if not baseline:
+        return set()
+    return {
+        path for path in repo.git("diff", "--name-only", "-z", "--no-renames",
+                                  baseline, "HEAD", cwd=top).split("\0")
+        if path and not fix_record(path)
+    }
+
+
 def classify_uncommitted(top: Path, item: str, state: dict[str, Any], *,
                          spec: dict[str, Any] | None = None,
                          parsed_plan: dict[str, Any] | None = None) -> tuple[list[str], list[str]]:
     """Split uncommitted files into approved item work and out-of-scope or unrelated edits."""
     paths = _uncommitted_paths(top)
     if not paths:
+        return [], []
+    owner_recs = review.owner_records(state)
+    visible = [path for path in paths if not (fix_record(path) and path not in owner_recs)]
+    if not visible:
         return [], []
     try:
         settings_ok = task.settings_allowed(item, top, state)
@@ -230,12 +286,12 @@ def classify_uncommitted(top: Path, item: str, state: dict[str, Any], *,
     try:
         started = task._started(story.landed_ref(top))
     except Exception:
-        started = {}
+        return [], visible
     other_scopes = [owned for other, scopes in started.items() if other != item for owned in scopes]
+    fix_committed = _fix_committed_paths(top) if "/" not in item and not state.get("scope") else set()
+    fix_text = f"{state.get('why', '')}\n{state.get('done_when', '')}" if "/" not in item else ""
     approved, unrelated = [], []
-    for path in paths:
-        if path.startswith((".factory/", "plans/spotted")):
-            continue
+    for path in visible:
         if path == "forge.toml" and not settings_ok:
             unrelated.append(path)
             continue
@@ -243,7 +299,7 @@ def classify_uncommitted(top: Path, item: str, state: dict[str, Any], *,
             unrelated.append(path)
             continue
         if "/" in item:
-            if spec and _matches_scope(path, spec.get("scope") or [], spec.get("tests", "")):
+            if spec and _matches_scope(path, spec.get("scope") or []):
                 approved.append(path)
             else:
                 unrelated.append(path)
@@ -252,9 +308,45 @@ def classify_uncommitted(top: Path, item: str, state: dict[str, Any], *,
                 approved.append(path)
             else:
                 unrelated.append(path)
-        else:
+        elif path in fix_committed or _path_mentioned(path, fix_text) or path in owner_recs:
             approved.append(path)
+        else:
+            unrelated.append(path)
     return approved, unrelated
+
+
+def _safe_plan_path(top: Path, doc_rel: str) -> bool:
+    """Reject symlinked plan paths in git HEAD or on disk (including parent directories)."""
+    ls = repo.run("git", "ls-tree", "HEAD", "--", doc_rel, cwd=top).stdout.strip()
+    if ls and ls.split()[0] == "120000":
+        return False
+    current = top
+    for part in Path(doc_rel).parts:
+        current = current / part
+        if current.is_symlink():
+            return False
+    try:
+        (top / doc_rel).resolve().relative_to(top.resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def _strip_part_row(text: str, part: str) -> str:
+    pattern = re.compile(rf"(?m)^\|\s*`?{re.escape(part)}`?\s*\|.*(?:\n|\Z)")
+    return pattern.sub("", text.replace("\r\n", "\n"))
+
+
+def _plan_has_unrelated_branch_edits(start_text: str, source_text: str,
+                                     head_text: str | None, part: str) -> bool:
+    """True when HEAD's plan contains committed changes outside this started part's row."""
+    if head_text is None:
+        return False
+    normalized_head = head_text.replace("\r\n", "\n")
+    if normalized_head == start_text.replace("\r\n", "\n"):
+        return False
+    stripped_head = _strip_part_row(normalized_head, part)
+    return stripped_head not in (_strip_part_row(start_text, part), _strip_part_row(source_text, part))
 
 
 def _checkout_plan_damaged(top: Path, item: str, doc_rel: str, approved_hash: str) -> bool:
@@ -270,7 +362,7 @@ def _checkout_plan_damaged(top: Path, item: str, doc_rel: str, approved_hash: st
             parsed = story.parse(copy)
         except ValueError:
             return True
-        if not any(row["id"] == part and row.get("scope") for row in parsed["tasks"]):
+        if not any(row["id"] == part and _normalized_scope(row.get("scope") or []) for row in parsed["tasks"]):
             return True
         if task.approval_hash(copy) != approved_hash:
             return True
@@ -281,15 +373,21 @@ def check_missing_row(top: Path, item: str, state: dict[str, Any]) -> Repair | N
     """Verify whether a missing or damaged checkout Tasks row can be repaired from the plan."""
     if "/" not in item or repo.merge_open(top):
         return None
-    key, _ = item.split("/", 1)
+    key, part = item.split("/", 1)
     doc_rel = f"plans/{key}.md"
-    if repo.git("status", "--porcelain", "--", doc_rel, cwd=top):
+    if not _safe_plan_path(top, doc_rel) or repo.git("status", "--porcelain", "--", doc_rel, cwd=top):
         return None
     verified = verified_plan(top, item, state)
     if verified is None:
         return None
     text, spec, doc_rel = verified
     if not _checkout_plan_damaged(top, item, doc_rel, task.approval_hash(text)):
+        return None
+    started = _started_plan(top, item, doc_rel)
+    if started is None:
+        return None
+    head_text = story.show(top, "HEAD", doc_rel)
+    if _plan_has_unrelated_branch_edits(started[0], text, head_text, part):
         return None
     parsed = story.parse(text)
     approved, unrelated = classify_uncommitted(top, item, state, spec=spec, parsed_plan=parsed)
@@ -305,9 +403,15 @@ def check_missing_row(top: Path, item: str, state: dict[str, Any]) -> Repair | N
 
 def apply_plan_repair(top: Path, item: str, repair: Repair) -> None:
     """Restore only the verified story plan file, preserving all other worktree changes."""
+    if not _safe_plan_path(top, repair.plan_doc):
+        raise repo.Refused(f"Forge refused to overwrite symlinked story plan {repair.plan_doc}.",
+                           f"check {repair.plan_doc}, then forge close {item}")
     path = top / repair.plan_doc
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(repair.plan_text, encoding="utf-8", newline="\n")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o644)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(repair.plan_text)
     repo.commit_state(f"Restore approved plan for {item}", repair.plan_doc, top=top)
 
 
@@ -368,7 +472,9 @@ def check_failing_checks(top: Path, item: str, state: dict[str, Any],
     spec = None
     if "/" in item:
         verified = verified_plan(top, item, state)
-        spec = verified[1] if verified else None
+        if verified is None:
+            return None
+        spec = verified[1]
     names = ", ".join(name for name, _ in failing) if failing else ""
     parts = ["## Routine repair: failing checks\n"]
     if names:
@@ -386,6 +492,8 @@ def from_refusal(top: Path, item: str, state: dict[str, Any], error: repo.Refuse
     from forge import land, merge, worker
 
     if error.entry in (close.REFUSALS["conflict"], close.REFUSALS["replay_conflict"]):
+        if not authorized(top, item, state):
+            return None
         base = land.conflict_base(top, item, default or repo.default_branch(top))
         return Repair("conflict", "the merge conflict", "", conflict_base=base) if base else None
     if error.entry is checks.REFUSALS["red"]:
@@ -427,7 +535,8 @@ def eligible(top: Path, item: str, state: dict[str, Any] | None = None) -> Repai
         return repair
     default = repo.default_branch(top)
     target = f"origin/{default}"
-    if repo.run("git", "merge-base", "--is-ancestor", target, "HEAD", cwd=top).returncode:
+    if (authorized(top, item, state)
+            and repo.run("git", "merge-base", "--is-ancestor", target, "HEAD", cwd=top).returncode):
         trial = repo.run("git", "merge-tree", "--write-tree", "--no-messages", "HEAD", target, cwd=top)
         if trial.returncode == 1 and (base := land.conflict_base(top, item, default)):
             return Repair("conflict", "the merge conflict", "", conflict_base=base)

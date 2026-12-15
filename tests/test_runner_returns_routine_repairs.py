@@ -2,20 +2,25 @@
 
 Audit:
 1. Protects Done-when item 2: inside a single-item runner land child with its per-run result
-   request, failing branch checks, default-branch replay conflicts, empty/records-only branches,
-   approved uncommitted builder edits, and repairable missing Tasks rows return to the builder
-   and finish through normal close, while preserving out-of-scope edits, respecting exhausted
-   repair limits, keeping removed Tasks rows stopped, and recording no owner conflict wait when
-   the builder can repair the conflict.
+   request, failing branch checks, default-branch replay conflicts, clean empty/records-only
+   branches, approved uncommitted builder edits, and repairable missing Tasks rows return to the
+   builder and finish through normal close, while preserving out-of-scope edits, rejecting
+   symlinks/scope-mismatched/unrelated-plan-edit/unapproved/non-scope-test/unscoped-scratch
+   cases, respecting exhausted repair limits, and recording no owner conflict wait when the
+   builder can repair the conflict.
 2. Credible regressions: dropping runner-result gating, parking any of the five routine stops as
-   an owner choice, recording an owner merge-conflict wait before builder repair, cleaning or
-   committing out-of-scope edits, ignoring the repair limit, or inventing a removed Tasks row.
+   an owner choice, overwriting a symlink target or unrelated committed plan edits, accepting a
+   reused task ID with a different scope or an unapproved failing-check task, treating Tests-cell
+   files or unscoped scratch files as approved work, losing uncommitted builder modifications, or
+   bypassing the empty-branch close refusal.
 3. New; closest tests/test_runner_uses_land_outcomes.py::test_1_runner_uses_land_outcomes_with_different_command_output;
-   proves the five background repair routes and their limits through real runner land children.
+   proves the five background repair routes and their authorization/safety limits through real
+   runner land children.
 4. No production seam is needed: runs real `forge land <item>` with runner result env and
    existing GitHub/review/worker test stubs.
 """
 import json
+import os
 import re
 from pathlib import Path
 
@@ -47,7 +52,8 @@ WORKER_SCRIPT = '''if options.permission_mode != "plan" and not int(os.environ.g
         path.parent.mkdir(parents=True, exist_ok=True)
         existing = path.read_text(encoding="utf-8") if path.is_file() else ""
         if not existing or "repaired" not in existing:
-            path.write_text((existing + "\\n" if existing else "") + "repaired = True\\n", encoding="utf-8")
+            path.write_text((existing if existing.endswith("\\n") or not existing else existing + "\\n")
+                            + "repaired = True\\n", encoding="utf-8")
         subprocess.run(["git", "add", "--", target], check=True, stdin=subprocess.DEVNULL, timeout=60)
         if subprocess.run(["git", "diff", "--cached", "--quiet", "--", target],
                           stdin=subprocess.DEVNULL, timeout=60).returncode:
@@ -99,29 +105,51 @@ def _start_task(land, tmp_path: Path, key: str = "SHOP", part: str = "T1",
 
 @pytest.mark.parametrize("case", [
     "failing_check",
+    "failing_check_unapproved_task",
     "replay_conflict",
     "empty_branch",
     "uncommitted_edits",
     "uncommitted_out_of_scope_only",
+    "tests_cell_edit_not_approved",
+    "unscoped_fix_scratch_only",
     "missing_row_repaired",
     "missing_row_removed",
+    "missing_row_scope_changed",
+    "missing_row_unrelated_plan_edit",
+    "missing_row_symlink",
     "repair_limit_exhausted",
 ])
 def test_2_runner_land_child_routes_routine_stops_to_builder(case, land, tmp_path, monkeypatch):
     _install_scoped_worker(land)
-    local_mode = case == "uncommitted_out_of_scope_only"
+    local_mode = case in {
+        "uncommitted_out_of_scope_only",
+        "tests_cell_edit_not_approved",
+        "unscoped_fix_scratch_only",
+    }
     settings = ('merge = "agent"\ntest_place = "local"\ntest = "true"\nfast_test = "true"\n'
                 if local_mode else
                 'merge = "agent"\ntest_place = "ci"\ntest = "true"\nfast_test = "true"\n')
     _agent(land, settings)
     item = ITEM
     tree = None
-    out_of_scope = None
+    preserved = None
+    expected_preserved = "keep this unrelated note\n"
 
     if case == "failing_check":
         tree = _fix(land, "working", worked=True, changes={"app.py": "value = 1\n"})
         _queue(land, RUNS, *_runs(RED, GREEN))
         _failing(land, ("tests", LINK.format(9), 'File "app.py", line 1: AssertionError\n'))
+    elif case == "failing_check_unapproved_task":
+        item, tree = _start_task(land, tmp_path, publish_plan=True)
+        land.commit(tree, "src/app.py", "value = 1\n",
+                    "Initial part commit\n\nProof list:\n- 1: check: initial")
+        # Remove the task row on origin/main after the part already closed once / failed CI.
+        main_doc = (land.repo.path / "plans" / "SHOP.md").read_text("utf-8")
+        land.commit(land.repo.path, "plans/SHOP.md",
+                    re.sub(r"(?m)^\| T1 \|.*\n", "", main_doc), "Remove T1 row on main")
+        land.repo.git("push", "-q", "origin", "main")
+        _queue(land, RUNS, *_runs(RED, GREEN))
+        _failing(land, ("tests", LINK.format(9), 'File "src/app.py", line 1: AssertionError\n'))
     elif case == "replay_conflict":
         parent = "parent-fix"
         assert land.repo.forge("fix", "start", "Parent change", "--done", "Parent done",
@@ -145,35 +173,78 @@ def test_2_runner_land_child_routes_routine_stops_to_builder(case, land, tmp_pat
         land.repo.git("fetch", "-q", "origin")
         _queue(land, RUNS, *_runs(GREEN))
     elif case == "empty_branch":
+        # Genuine clean records-only branch (no approved uncommitted product file).
         tree = _fix(land, "working", changes={
             ".factory/threads/fix/tidy-readme.json": '{"thread": "interrupted"}\n',
             "plans/spotted/tidy-readme.json": '{"items": []}\n',
         })
-        (tree / "app.py").write_text("# unfinished approved work\n", encoding="utf-8")
+        preserved = tree / "notes" / "scratch.txt"
+        preserved.parent.mkdir(parents=True, exist_ok=True)
+        preserved.write_text(expected_preserved, encoding="utf-8")
         _queue(land, RUNS, *_runs(GREEN))
     elif case in {"uncommitted_edits", "uncommitted_out_of_scope_only"}:
         item, tree = _start_task(land, tmp_path)
         land.commit(tree, "src/app.py", "base = 1\n",
                     "Initial part commit\n\nProof list:\n- 1: check: initial")
-        out_of_scope = tree / "notes" / "scratch.txt"
-        out_of_scope.parent.mkdir(parents=True, exist_ok=True)
-        out_of_scope.write_text("keep this unrelated note\n", encoding="utf-8")
+        preserved = tree / "notes" / "scratch.txt"
+        preserved.parent.mkdir(parents=True, exist_ok=True)
+        preserved.write_text(expected_preserved, encoding="utf-8")
         if case == "uncommitted_edits":
             (tree / "src" / "app.py").write_text("base = 2\n", encoding="utf-8")
         _queue(land, RUNS, *_runs(GREEN))
-    elif case in {"missing_row_repaired", "missing_row_removed"}:
+    elif case == "tests_cell_edit_not_approved":
+        item, tree = _start_task(land, tmp_path)
+        land.commit(tree, "src/app.py", "base = 1\n",
+                    "Initial part commit\n\nProof list:\n- 1: check: initial")
+        # T1's Tests cell names tests/test_app.py, but Scope is only src/app.py.
+        preserved = tree / "tests" / "test_app.py"
+        preserved.parent.mkdir(parents=True, exist_ok=True)
+        expected_preserved = "# unrelated local test edit\n"
+        preserved.write_text(expected_preserved, encoding="utf-8")
+        _queue(land, RUNS, *_runs(GREEN))
+    elif case == "unscoped_fix_scratch_only":
+        tree = _fix(land, "working", worked=True, changes={"app.py": "value = 1\n"})
+        preserved = tree / "notes" / "scratch.txt"
+        preserved.parent.mkdir(parents=True, exist_ok=True)
+        preserved.write_text(expected_preserved, encoding="utf-8")
+        _queue(land, RUNS, *_runs(GREEN))
+    elif case in {
+        "missing_row_repaired", "missing_row_removed", "missing_row_scope_changed",
+        "missing_row_unrelated_plan_edit", "missing_row_symlink",
+    }:
         item, tree = _start_task(land, tmp_path, publish_plan=True)
         land.commit(tree, "src/app.py", "base = 1\n",
                     "Initial part commit\n\nProof list:\n- 1: check: initial")
         doc = tree / "plans" / "SHOP.md"
-        damaged = re.sub(r"(?m)^\| T1 \|.*\n", "", doc.read_text("utf-8"))
-        land.commit(tree, "plans/SHOP.md", damaged, "Damage checkout Tasks row")
-        out_of_scope = tree / "notes" / "scratch.txt"
-        out_of_scope.parent.mkdir(parents=True, exist_ok=True)
-        out_of_scope.write_text("keep this unrelated note\n", encoding="utf-8")
-        if case == "missing_row_removed":
-            land.commit(land.repo.path, "plans/SHOP.md", damaged, "Remove T1 row on main")
-            land.repo.git("push", "-q", "origin", "main")
+        original = doc.read_text("utf-8")
+        damaged = re.sub(r"(?m)^\| T1 \|.*\n", "", original)
+        if case == "missing_row_symlink":
+            if os.name == "nt":
+                pytest.skip("symlinks require developer privileges on Windows")  # reason: Windows symlink privilege requirement
+            preserved = tmp_path / "outside-target.txt"
+            expected_preserved = "secret outside checkout\n"
+            preserved.write_text(expected_preserved, encoding="utf-8")
+            doc.unlink()
+            doc.symlink_to(preserved)
+            land.repo.git("add", "plans/SHOP.md", cwd=tree)
+            land.repo.git("commit", "-q", "-m", "Commit symlinked story plan", cwd=tree)
+        elif case == "missing_row_unrelated_plan_edit":
+            with_unrelated = damaged.replace("Risks: none", "Risks: unrelated branch edit")
+            land.commit(tree, "plans/SHOP.md", with_unrelated, "Damage row and edit Risks")
+            preserved = doc
+            expected_preserved = with_unrelated
+        else:
+            land.commit(tree, "plans/SHOP.md", damaged, "Damage checkout Tasks row")
+            preserved = tree / "notes" / "scratch.txt"
+            preserved.parent.mkdir(parents=True, exist_ok=True)
+            preserved.write_text(expected_preserved, encoding="utf-8")
+            if case == "missing_row_removed":
+                land.commit(land.repo.path, "plans/SHOP.md", damaged, "Remove T1 row on main")
+                land.repo.git("push", "-q", "origin", "main")
+            elif case == "missing_row_scope_changed":
+                widened = original.replace("`src/app.py`", "`src/other.py`")
+                land.commit(land.repo.path, "plans/SHOP.md", widened, "Change T1 scope on main")
+                land.repo.git("push", "-q", "origin", "main")
         _queue(land, RUNS, *_runs(GREEN))
     elif case == "repair_limit_exhausted":
         tree = _fix(land, "working", changes={
@@ -202,21 +273,29 @@ def test_2_runner_land_child_routes_routine_stops_to_builder(case, land, tmp_pat
             events = [json.loads(line) for line in events_path.read_text("utf-8").splitlines() if line]
             assert not any(e.get("item") == item and e.get("event") == "owner wait start"
                            and e.get("reason") == "merge conflict" for e in events), events
+        elif case == "empty_branch":
+            close_pos = output.find(f"Closing {item}.")
+            fix_pos = output.find("Fix round 1 of 1: the worker fixes the unfinished branch.")
+            assert 0 <= close_pos < fix_pos, output
+            assert "No approved work is committed on this branch yet." in brief, brief
+            assert "notes/scratch.txt" in brief, brief
+            assert "repaired = True" in land.repo.git("show", "origin/main:app.py")
         elif case == "uncommitted_edits":
             assert "src/app.py" in brief and "notes/scratch.txt" in brief, brief
+            merged_src = land.repo.git("show", "origin/main:src/app.py")
+            assert merged_src.splitlines() == ["base = 2", "repaired = True"], merged_src
         elif case == "missing_row_repaired":
             assert "plans/SHOP.md" in brief and "src/app.py" in brief, brief
             assert "| T1 |" in land.repo.git("show", "origin/main:plans/SHOP.md")
-        if out_of_scope is not None:
-            assert out_of_scope.is_file()
-            if out_of_scope.name == "scratch.txt":
-                assert out_of_scope.read_text("utf-8") == "keep this unrelated note\n"
-                assert "notes/scratch.txt" not in land.repo.git("ls-tree", "-r", "--name-only", "origin/main")
+        if preserved is not None:
+            assert preserved.is_file()
+            assert preserved.read_text("utf-8") == expected_preserved
+            assert "notes/scratch.txt" not in land.repo.git("ls-tree", "-r", "--name-only", "origin/main")
     else:
         assert done.returncode != 0, output
         assert outcome is not None and outcome[2:4] == ["owner", "refusal"], (outcome, output)
         assert not _workers(land), output
         if case == "repair_limit_exhausted":
             assert "Stopped after one fix round" in output, output
-        if out_of_scope is not None:
-            assert out_of_scope.read_text("utf-8") == "keep this unrelated note\n"
+        if preserved is not None:
+            assert preserved.read_text("utf-8") == expected_preserved

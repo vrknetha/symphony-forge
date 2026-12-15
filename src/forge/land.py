@@ -393,6 +393,8 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                 raise
             except repo.Refused as error:
                 if error.entry is close.REFUSALS["conflict"] or (report and error.entry is close.REFUSALS["replay_conflict"]):
+                    if report and not land_repair.authorized(top, item, repo.read_state(item, top) or state):
+                        raise
                     if _repair_conflict(step, top, error, allow_replay=report):
                         return land_outcome.publish(item, "wait", "progress")
                     continue
@@ -420,16 +422,21 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                         if mainred.hold(top, item, failing):
                             repair = (repo.read_state(item, top) or {}).get(mainred.FIELD, "")
                             return land_outcome.publish(item, "wait", "repair", repair)
-                repair = (land_repair.from_refusal(top, item, repo.read_state(item, top) or state,
-                                                   error, failing=failing) if report else None)
-                if report and error.entry is close.REFUSALS["tests_failed"] and repair is None and land_repair.proof.uncommitted(top):
+                current_state = repo.read_state(item, top) or state
+                repair = land_repair.from_refusal(top, item, current_state, error, failing=failing) if report else None
+                if report and (
+                    (red and repair is None)
+                    or (error.entry is close.REFUSALS["tests_failed"]
+                        and (repair is None and land_repair.proof.uncommitted(top)
+                             or not land_repair.authorized(top, item, current_state)))
+                ):
                     raise
                 what = (repair.what if repair
                         else "the review's serious findings" if error.entry is close.REFUSALS["blocked"]
                         else "the failing tests" if error.entry is close.REFUSALS["tests_failed"]
                         # In a queue run, close's own check gate decides (a skipped required check
                         # fails there too); one change's fix rounds still use the worker's reading.
-                        else "the failing checks" if red and (queued or failing) else "")
+                        else "the failing checks" if red and not report and (queued or failing) else "")
                 if not what:
                     raise
                 policy = (not red and owner_choices.policy_pending(repo.read_state(item, top) or {}))
@@ -486,6 +493,8 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                 return land_outcome.publish(item, "wait", "progress", "batch")
             except repo.Refused as error:
                 if error.entry is close.REFUSALS["conflict"] or (report and error.entry is close.REFUSALS["replay_conflict"]):
+                    if report and not land_repair.authorized(top, item, repo.read_state(item, top) or state):
+                        raise
                     if _repair_conflict(step, top, error, allow_replay=report):
                         return land_outcome.publish(item, "wait", "progress")
                     continue
