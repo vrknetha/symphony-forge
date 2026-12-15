@@ -297,3 +297,126 @@ else:
                     else:
                         os.kill(pid, 9)
         finish(repo, processes)
+
+
+def test_6_released_place_admits_highest_priority_waiter_without_polling(env, tmp_path):
+    """A released place admits the highest-priority waiter immediately without polling or double admission."""
+    import shlex
+    import time
+
+    env.repo.enable_claude_sdk()
+    repo = env.repo
+    machine_cores(repo, 2)  # 1 agent place and 1 test place
+    test_started = tmp_path / "handoff-test-started"
+    test_go = tmp_path / "handoff-test-go"
+    helper = tmp_path / "handoff_test.py"
+    helper.write_text(
+        "import pathlib, time\n"
+        f"pathlib.Path({test_started.as_posix()!r}).touch()\n"
+        f"while not pathlib.Path({test_go.as_posix()!r}).exists():\n"
+        "    time.sleep(0.05)\n",
+        encoding="utf-8",
+    )
+    argv = [sys.executable, helper.as_posix()]
+    command = subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
+    cfg = (repo.path / "forge.toml").read_text("utf-8")
+    cfg = "\n".join(line for line in cfg.splitlines()
+                    if line.partition("=")[0].strip() not in ("test", "fast_test"))
+    env.commit(repo.path, "forge.toml", "test = " + json.dumps(command) + "\n" + cfg, "Configure handoff test")
+    repo.git("push", "-q", "origin", "main")
+
+    first, first_name = make_work(repo, "First priority")
+    second, second_name = make_work(repo, "Second priority")
+    third, third_name = make_work(repo, "Third priority")
+    first_folder = worktree(repo, "fix/" + first)
+    hold_agents(env)
+
+    reads_log = tmp_path / "agent-queue-reads.log"
+    sleep_log = tmp_path / "agent-wait-sleeps.log"
+    launcher = repo.bin / "forge"
+    launcher.write_text(launcher.read_text("utf-8").replace("from forge.cli import main",
+        "import inspect, os, pathlib, time\n"
+        "if hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0,) * 3\n"
+        f"if sys.argv[1:] in (['work', {second!r}], ['work', {third!r}], ['test']):\n"
+        "    _real_read_text = pathlib.Path.read_text\n"
+        "    _real_sleep = time.sleep\n"
+        "    def _counted_read(self, *a, **kw):\n"
+        "        if self.name == 'agent-runs.json':\n"
+        f"            with pathlib.Path({reads_log.as_posix()!r}).open('a', encoding='utf-8') as out:\n"
+        "                out.write('read\\n')\n"
+        "        return _real_read_text(self, *a, **kw)\n"
+        "    def _checked_sleep(secs):\n"
+        "        frame = inspect.currentframe().f_back\n"
+        "        if frame and frame.f_code.co_name == '_wait' and frame.f_code.co_filename.endswith('machine.py'):\n"
+        f"            with pathlib.Path({sleep_log.as_posix()!r}).open('a', encoding='utf-8') as out:\n"
+        "                out.write(f'{secs}\\n')\n"
+        "        return _real_sleep(secs)\n"
+        "    pathlib.Path.read_text = _counted_read\n"
+        "    time.sleep = _checked_sleep\n"
+        "from forge.cli import main"), "utf-8")
+
+    started = lambda name: (repo.bin / f"started-{name}").exists()
+    processes = []
+    try:
+        p1, _ = start(repo.path, tmp_path / "p1", repo, "work", first)
+        processes.append(p1)
+        _until(lambda: started(first_name), "first work agent to start")
+
+        p2, out2 = start(repo.path, tmp_path / "p2", repo, "work", second)
+        processes.append(p2)
+        _until(lambda: "number 1 in line." in out2.read_text("utf-8"), "second work to queue #1")
+
+        p3, out3 = start(repo.path, tmp_path / "p3", repo, "work", third)
+        processes.append(p3)
+        _until(lambda: "number 2 in line." in out3.read_text("utf-8"), "third work to queue #2")
+        assert not started(second_name) and not started(third_name)
+
+        # Prove queued competitors stay quiet (no timer polling) while first holds the place.
+        _until(lambda: reads_log.exists() and reads_log.stat().st_size > 0, "waiters to read queue")
+        quiet_deadline = time.monotonic() + 10.0
+        last_size = reads_log.stat().st_size
+        quiet_since = time.monotonic()
+        while time.monotonic() < quiet_deadline:
+            current_size = reads_log.stat().st_size
+            if current_size != last_size:
+                last_size = current_size
+                quiet_since = time.monotonic()
+            elif time.monotonic() - quiet_since >= 1.5:
+                break
+            time.sleep(0.05)
+        else:
+            raise AssertionError("Queued agents kept polling agent-runs.json while holder ran")
+        assert not sleep_log.exists(), f"machine._wait polled with time.sleep: {sleep_log.read_text('utf-8')}"
+
+        # Test handoff suspends first and immediately frees the agent place for second (never third).
+        pt, outt = start(first_folder, tmp_path / "pt", repo, "test")
+        processes.append(pt)
+        _until(lambda: test_started.exists() or pt.poll() is not None, "handoff test to start")
+        assert pt.poll() is None, outt.read_text("utf-8")
+        assert test_started.exists(), outt.read_text("utf-8")
+        _until(lambda: started(second_name), "second agent to take suspended place")
+        assert not started(third_name)
+
+        # Ending the test returns first at near_end priority ahead of third while second holds the place.
+        test_go.touch()
+        _until(lambda: "number 1 in line." in outt.read_text("utf-8"), "returning builder to queue #1")
+        _until(lambda: "number 2 in line." in out3.read_text("utf-8"), "ordinary waiter to stay #2")
+        assert pt.poll() is None and not started(third_name)
+
+        # Releasing second must admit the returning builder (first) before third, with no double admission.
+        (repo.bin / f"go-{second_name}").touch()
+        assert p2.wait(timeout=30) == 0
+        assert pt.wait(timeout=30) == 0, outt.read_text("utf-8")
+        assert not started(third_name)
+
+        # Releasing first admits third immediately.
+        (repo.bin / f"go-{first_name}").touch()
+        assert p1.wait(timeout=30) == 0
+        _until(lambda: started(third_name), "third agent to take released place")
+        (repo.bin / f"go-{third_name}").touch()
+        assert p3.wait(timeout=30) == 0
+        assert not sleep_log.exists(), f"machine._wait polled with time.sleep: {sleep_log.read_text('utf-8')}"
+    finally:
+        test_go.touch()
+        finish(repo, processes)

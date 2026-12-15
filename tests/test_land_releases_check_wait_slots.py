@@ -88,10 +88,24 @@ def test_1_a_check_wait_admits_independent_close_but_keeps_order_and_backpressur
     gh.write_text(text.replace('if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:',
                                HELD_CHECKS + 'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:',
                                1), encoding="utf-8")
+    land_sleeps = env.tmp / "land-queue-sleeps.log"
+    shim = env.repo.bin / "forge"
+    shim.write_text(shim.read_text("utf-8").replace("from forge.cli import main",
+        "import inspect, pathlib, time\n"
+        "_real_sleep = time.sleep\n"
+        "def _check_land_sleep(secs):\n"
+        "    frame = inspect.currentframe().f_back\n"
+        "    if frame and frame.f_code.co_name == '_queue' and frame.f_code.co_filename.endswith('land.py'):\n"
+        f"        with pathlib.Path({land_sleeps.as_posix()!r}).open('a', encoding='utf-8') as out:\n"
+        "            out.write(f'{secs}\\n')\n"
+        "    return _real_sleep(secs)\n"
+        "time.sleep = _check_land_sleep\n"
+        "from forge.cli import main"), encoding="utf-8")
 
     done = env.repo.forge("land", "--all", timeout=240)
 
     assert done.returncode == 0, done.stdout + done.stderr
+    assert not land_sleeps.exists(), f"land._queue polled with time.sleep: {land_sleeps.read_text('utf-8')}"
     lines = done.stdout.splitlines()
     assert any("main moved; Forge is merging it into this branch" in line for line in lines), done.stdout
     attempts = env.gh_calls("pr", "merge", _number("fix/base"))

@@ -207,10 +207,31 @@ def check_killing_forge_keeps_the_lane_until_the_test_command_ends(env, tmp_path
     _, folder = env.start_fix()
     # Kill the Forge interpreter, including when a venv redirector starts it.
     parent_pid = tmp_path / "forge-parent-pid"
+    reads_log = tmp_path / "orphan-queue-reads.log"
+    sleep_log = tmp_path / "orphan-wait-sleeps.log"
     launcher = repo.bin / "forge"
     launcher.write_text(launcher.read_text("utf-8").replace("from forge.cli import main",
-        "import os, pathlib\n"
-        f"pathlib.Path({json.dumps(str(parent_pid))}).write_text(str(os.getpid()))\n"
+        "import inspect, os, pathlib, time\n"
+        "if hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0,) * 3\n"
+        f"if not pathlib.Path({json.dumps(str(parent_pid))}).exists():\n"
+        f"    pathlib.Path({json.dumps(str(parent_pid))}).write_text(str(os.getpid()))\n"
+        "elif sys.argv[1:] == ['test']:\n"
+        "    _real_read_text = pathlib.Path.read_text\n"
+        "    _real_sleep = time.sleep\n"
+        "    def _counted_read(self, *a, **kw):\n"
+        "        if self.name == 'agent-runs.json':\n"
+        f"            with pathlib.Path({json.dumps(str(reads_log))}).open('a', encoding='utf-8') as out:\n"
+        "                out.write('read\\n')\n"
+        "        return _real_read_text(self, *a, **kw)\n"
+        "    def _checked_sleep(secs):\n"
+        "        frame = inspect.currentframe().f_back\n"
+        "        if frame and frame.f_code.co_name == '_wait' and frame.f_code.co_filename.endswith('machine.py'):\n"
+        f"            with pathlib.Path({json.dumps(str(sleep_log))}).open('a', encoding='utf-8') as out:\n"
+        "                out.write(f'{secs}\\n')\n"
+        "        return _real_sleep(secs)\n"
+        "    pathlib.Path.read_text = _counted_read\n"
+        "    time.sleep = _checked_sleep\n"
         "from forge.cli import main"), "utf-8")
     redirector = tmp_path / "redirector.py"
     redirector.write_text("import subprocess, sys\n"
@@ -240,10 +261,29 @@ def check_killing_forge_keeps_the_lane_until_the_test_command_ends(env, tmp_path
         processes.append(second)
         _until(lambda: "in line." in waiting.read_text("utf-8"), "the orphan's lane to remain taken")
         assert len(rows(repo)) == 2
+        # Prove the waiting test stays quiet (no timer polling of agent-runs.json) while the orphan lives.
+        _until(lambda: reads_log.exists() and reads_log.stat().st_size > 0, "waiter to read the queue")
+        quiet_deadline = time.monotonic() + 10.0
+        last_size = reads_log.stat().st_size
+        quiet_since = time.monotonic()
+        while time.monotonic() < quiet_deadline:
+            current_size = reads_log.stat().st_size
+            if current_size != last_size:
+                last_size = current_size
+                quiet_since = time.monotonic()
+            elif time.monotonic() - quiet_since >= 1.5:
+                break
+            time.sleep(0.05)
+        else:
+            raise AssertionError("Waiting test kept polling agent-runs.json while the orphan still ran")
+        assert not sleep_log.exists(), f"machine._wait polled with time.sleep: {sleep_log.read_text('utf-8')}"
+        assert alive(child_pid)
+        # Release the orphaned child without writing agent-runs.json; the OS exit watch must admit second immediately.
         connection.sendall(b"x")
         _until(lambda: not alive(child_pid), "the orphaned client test to finish")
         _until(lambda: json.loads((folder / "test-started.json").read_text("utf-8"))["pid"] != child_pid,
                "the next client test to start")
+        assert not sleep_log.exists(), f"machine._wait polled with time.sleep: {sleep_log.read_text('utf-8')}"
         connection, _ = accepted(server, connections, folder, second, waiting)
         connection.sendall(b"x")
         assert second.wait(timeout=30) == 0, waiting.read_text("utf-8")
