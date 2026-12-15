@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-15T10:04:27.584507+00:00
-seconds: 235.604
-read_hash: 19a369bd645aad2661914fe5837f6d70768e2317
-round: 1
-passed: no
-doc_seen: 19a369bd645aad2661914fe5837f6d70768e2317
+read_at: 2026-12-15T10:15:45.008319+00:00
+seconds: 83.215
+read_hash: 38a7f2544b63a539da23cfb0a6efc21a0bf680cc
+round: 2
+passed: yes
+doc_seen: 38a7f2544b63a539da23cfb0a6efc21a0bf680cc
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: bee253c16f760800260572f55639e208b1e377b4
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a27925-8b97-7ca2-a633-1492aec00296
 session:
 loop_choice:
 loop_reason:
 read_bar: narrow
-run_started_at: 2026-12-15T10:00:31.500714+00:00
-run_ended_at: 2026-12-15T10:04:27.072449+00:00
+run_started_at: 2026-12-15T10:14:21.266638+00:00
+run_ended_at: 2026-12-15T10:15:44.185859+00:00
 ---
 # Cold read notes
 
@@ -104,4 +104,21 @@ Only a genuine trade-off goes to the human, as a question with options.
 10. Advisory: Unproven: item 3: The delivered guides can omit the new instructions.
    Raise: Test
    `plans/FORGE-ESCAPES-1.md:44,58,62` proves command and board behavior without checking that coordinators and builders receive the new guidance. `tests/test_short_guide.py:111–143` already reads both installed guides and an actual worker brief. `tests/test_upgrade_to_installed_release.py:505–534` checks upgraded guides. Extend those checks to cover the regression options and their use on confirmed regressions.
+   Gain 3, Work 2, Harm 3
+
+## Round 2
+
+11. Advisory: A standard Git revert of a merge commit is misclassified as unattributed.
+   Raise: Functional
+   `plans/FORGE-ESCAPES-1.md:52–54` requires a period immediately after the reverted commit hash. Git uses a comma followed by `reversing changes made to` when reverting a merge. `tests/test_task_branch_isolation.py:47–54` already exercises this Git operation. Accept both standard message forms and prove that a verified merge revert counts as confirmed.
+   Gain 3, Work 2, Harm 3
+
+12. Advisory: Reverting a linked fix removes its earlier regression from the all-history report.
+   Raise: Functional
+   `plans/FORGE-ESCAPES-1.md:48–51` reads fix records from the current default-branch tree. A full revert of a squash-merged fix removes the record added with that fix. `src/forge/board.py:971–990` excludes deleted records, while `src/forge/board_facts.py:36–48` already identifies historical additions. Read the original landed record for a subsequently reverted fix and prove that both confirmed events remain visible.
+   Gain 3, Work 3, Harm 3
+
+13. Advisory: Two unverified signals can count the same landing twice.
+   Raise: Plan gap
+   `plans/FORGE-ESCAPES-1.md:53–54` adds an unverifiable Git revert and an unlinked revert-worded fix independently. When both describe the same landing, neither has verified attribution to trigger the exclusion. `src/forge/board_facts.py:36–48` supplies the landing commit needed to identify duplicates. Count distinct unattributed landing commits and test that overlap.
    Gain 3, Work 2, Harm 3

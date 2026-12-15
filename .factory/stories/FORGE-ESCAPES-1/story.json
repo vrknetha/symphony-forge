@@ -2,11 +2,19 @@
   "accounting_since": "2026-12-15T09:57:39.839854+00:00",
   "doc": "plans/FORGE-ESCAPES-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-15T09:57:39.816883+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T10:04:27.610185+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-15T10:15:45.052939+00:00",
+      "step": "read"
     }
   ],
   "title": "Connect confirmed regressions to their originating changes",
