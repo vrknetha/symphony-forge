@@ -2,8 +2,217 @@
   "accounting_since": "2026-12-15T07:04:18.840496+00:00",
   "branch": "task/FORGE-LANDOUTCOME-1-REPAIR",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "apply_plan_repair() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 310,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Plan restoration can overwrite an unrelated file through a committed symlink",
+      "work": 2
+    },
+    {
+      "area": "check_failing_checks() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 371,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Failing checks remain eligible when the current plan rejects the repair",
+      "work": 2
+    },
+    {
+      "area": "_matches_scope() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 146,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Treating every test reference as approved scope permits unrelated edits",
+      "work": 2
+    },
+    {
+      "area": "classify_uncommitted() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 256,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Unscoped fixes classify every unrelated working-tree file as approved",
+      "work": 2
+    },
+    {
+      "area": "verified_plan() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 183,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Missing-row repair does not establish that the started part retained its approved scope",
+      "work": 3
+    },
+    {
+      "area": "apply_plan_repair() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 310,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Restoring a missing Tasks row also removes unrelated committed plan edits",
+      "work": 2
+    },
+    {
+      "area": "test_2_runner_land_child_routes_routine_stops_to_builder() in tests/test_runner_returns_routine_repairs.py",
+      "file": "tests/test_runner_returns_routine_repairs.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 152,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2. Empty branches go back to the builder",
+      "work": 2
+    },
+    {
+      "area": "test_2_runner_land_child_routes_routine_stops_to_builder() in tests/test_runner_returns_routine_repairs.py",
+      "file": "tests/test_runner_returns_routine_repairs.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 206,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2. Uncommitted builder edits survive the repair and reach the merged change",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "df75fa78eb2cdcf8449c3c8b4491a3534c187844817925db26c6db601adf8a01",
+    "changed": "2521f50bf7a58c363e22ed4a0903cb5154bafe5c34b85c1092ca46f2d9e176f5",
+    "commit": "a4874fb94590eee63684baba4019ade240ccf01f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7,
+      "8": 8
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - an item checkout contains a committed symbolic link at the story document path.\nThe clean-status check at line 286 accepts a committed symlink. `_checkout_plan_damaged` treats its Git contents as a damaged plan, and `path.write_text` follows the link when restoring the document. This overwrites the target with the approved plan, potentially outside the checkout, while leaving the link itself unchanged. Reject symlinked paths and parents before restoring the document.\nRaise: Security",
+        "file": "src/forge/land_repair.py",
+        "gain": 5,
+        "harm": 5,
+        "line": 310,
+        "priority": "P1",
+        "title": "Plan restoration can overwrite an unrelated file through a committed symlink",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a branch has failing checks after its task was removed, reassigned or lost approval.\n`verified_plan` rejects these cases, but `check_failing_checks` converts that rejection into a missing scope and still returns a repair. The merge refusal handler in land.py sends that repair to `_handed_out`, and `eligible` also returns it for resumed work. The conflict classification at lines 388\u2013390 and 430\u2013433 similarly bypasses task verification. Require successful task authorization before classifying these repairs, and preserve the refusal when authorization fails.",
+        "file": "src/forge/land_repair.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 371,
+        "priority": "P1",
+        "title": "Failing checks remain eligible when the current plan rejects the repair",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a plan names existing tests to run unchanged, and one has unrelated local edits.\n`_matches_scope` accepts every filename found in the Tests cell, even when the file is absent from the approved scope. This task itself distinguishes tests to add from existing tests to run unchanged. The classifier would tell the builder that edits to those existing tests are approved and could initiate a repair solely because of them. The token regex also matches `.ts` before `.tsx` and `.js` before `.jsx`, authorizing a different filename. Use actual edit permissions when classifying files and match complete paths.",
+        "file": "src/forge/land_repair.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 146,
+        "priority": "P1",
+        "title": "Treating every test reference as approved scope permits unrelated edits",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - an interrupted fix has an untracked scratch file alongside its product edits.\nFor a fix without `state.scope`, the final branch adds every remaining path to `approved`, including unrelated notes and `plans/ideas.md`, which `fix_record` explicitly treats as bookkeeping. The repair brief then identifies those files as approved work to commit. The ownership check also silently disables itself when `_started` raises at lines 230\u2013233. Preserve files whose ownership cannot be established and avoid handing them to the builder as approved changes.",
+        "file": "src/forge/land_repair.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 256,
+        "priority": "P1",
+        "title": "Unscoped fixes classify every unrelated working-tree file as approved",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - an approved story revision reuses a started task ID with a different scope.\n`verified_plan` checks that the current plan has a row with that ID and some scope. It never compares that scope with the started part's scope or establishes continuity with its original approval. The repair can consequently replace the checkout plan and resume an old branch against a different assignment. Verify the started part and scope against the current approval, keeping the stop when that correspondence cannot be established.",
+        "file": "src/forge/land_repair.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 183,
+        "priority": "P1",
+        "title": "Missing-row repair does not establish that the started part retained its approved scope",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a task branch contains another committed change to its story document alongside the damaged row.\nThe status check at line 286 establishes only that the document has no uncommitted changes. The repair then replaces the entire document with the source plan and commits it. An unrelated committed change in that document is removed from the branch result. Establish that replacing the document preserves unrelated branch changes, or keep the refusal when that cannot be verified.",
+        "file": "src/forge/land_repair.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 310,
+        "priority": "P1",
+        "title": "Restoring a missing Tasks row also removes unrelated committed plan edits",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a builder leaves only Forge record commits and no uncommitted product work.\nThe positive `empty_branch` case creates an untracked `app.py`. That makes it eligible for the uncommitted-work preflight in land.py before close can issue the empty-branch refusal. The test has no assertion distinguishing the routes, so it can pass while genuine empty branches never receive a builder round. Exercise a clean records-only branch with a repair round available and verify that the builder produces the product change and normal close merges it.",
+        "file": "tests/test_runner_returns_routine_repairs.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 152,
+        "priority": "P1",
+        "title": "Test: 2. Empty branches go back to the builder",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a builder leaves an approved modification to an existing file.\nThe fixture changes `base = 1` to `base = 2`, but the assertions check only the filenames in the brief and preservation of the unrelated scratch file. The worker stub can append its own repair to the original file and still satisfy every assertion if Forge loses the builder's modification. Assert that the merged `src/app.py` retains `base = 2` as well as the builder's repair.",
+        "file": "tests/test_runner_returns_routine_repairs.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 206,
+        "priority": "P1",
+        "title": "Test: 2. Uncommitted builder edits survive the repair and reach the merged change",
+        "work": 2
+      }
+    ],
+    "id": "6f8d412f-587e-412a-88c4-db8b69e44523",
+    "last_finding_number": 8,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T03:24:06.033756+00:00",
@@ -53,6 +262,10 @@
       "at": "2026-12-15T07:06:14.321225+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T07:53:11.796162+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

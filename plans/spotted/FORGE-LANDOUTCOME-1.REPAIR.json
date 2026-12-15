@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/land_repair.py\tFailing checks remain eligible when the current plan rejects the repair\tFORGE-LANDOUTCOME-1/REPAIR",
+      "kind": "bug",
+      "path": "src/forge/land_repair.py",
+      "line": 371,
+      "text": "Failing checks remain eligible when the current plan rejects the repair",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/REPAIR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land_repair.py\tMissing-row repair does not establish that the started part retained its approved scope\tFORGE-LANDOUTCOME-1/REPAIR",
+      "kind": "bug",
+      "path": "src/forge/land_repair.py",
+      "line": 183,
+      "text": "Missing-row repair does not establish that the started part retained its approved scope",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/REPAIR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land_repair.py\tPlan restoration can overwrite an unrelated file through a committed symlink\tFORGE-LANDOUTCOME-1/REPAIR",
+      "kind": "bug",
+      "path": "src/forge/land_repair.py",
+      "line": 310,
+      "text": "Plan restoration can overwrite an unrelated file through a committed symlink",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/REPAIR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land_repair.py\tRestoring a missing Tasks row also removes unrelated committed plan edits\tFORGE-LANDOUTCOME-1/REPAIR",
+      "kind": "bug",
+      "path": "src/forge/land_repair.py",
+      "line": 310,
+      "text": "Restoring a missing Tasks row also removes unrelated committed plan edits",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/REPAIR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land_repair.py\tTreating every test reference as approved scope permits unrelated edits\tFORGE-LANDOUTCOME-1/REPAIR",
+      "kind": "bug",
+      "path": "src/forge/land_repair.py",
+      "line": 146,
+      "text": "Treating every test reference as approved scope permits unrelated edits",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/REPAIR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land_repair.py\tUnscoped fixes classify every unrelated working-tree file as approved\tFORGE-LANDOUTCOME-1/REPAIR",
+      "kind": "bug",
+      "path": "src/forge/land_repair.py",
+      "line": 256,
+      "text": "Unscoped fixes classify every unrelated working-tree file as approved",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/REPAIR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_returns_routine_repairs.py\tTest: 2. Empty branches go back to the builder\tFORGE-LANDOUTCOME-1/REPAIR",
+      "kind": "bug",
+      "path": "tests/test_runner_returns_routine_repairs.py",
+      "line": 152,
+      "text": "Test: 2. Empty branches go back to the builder",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/REPAIR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_returns_routine_repairs.py\tTest: 2. Uncommitted builder edits survive the repair and reach the merged change\tFORGE-LANDOUTCOME-1/REPAIR",
+      "kind": "bug",
+      "path": "tests/test_runner_returns_routine_repairs.py",
+      "line": 206,
+      "text": "Test: 2. Uncommitted builder edits survive the repair and reach the merged change",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/REPAIR",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
