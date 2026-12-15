@@ -381,9 +381,16 @@ class Subscription:
                             entries[name]["body"], entries[name]["error"]) != (row["body"], row["error"])
                            for name, row in self.readings.items()):
                         return
-                    due = min((entered + row["delay"] if target in self.fetched_keys else row["due"]
-                               for target, row in entries.items() if row and row["due"] > 0),
-                              default=fallback)
+                    last_fetched = max(
+                        (entries[target]["at"] for target in self.fetched_keys if entries.get(target)),
+                        default=entered,
+                    )
+                    due = min((
+                        entered + row["delay"]
+                        if target in self.fetched_keys and entered - last_fetched < max(row["delay"], 1.0)
+                        else row["due"]
+                        for target, row in entries.items() if row and row["due"] > 0
+                    ), default=fallback)
                 until = min(deadline, due)
                 if now >= until:
                     return
