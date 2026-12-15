@@ -56,11 +56,55 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/runner.py\tA completed repository pass can suppress another process\u2019s stop-file change",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 1155,
+      "text": "A completed repository pass can suppress another process\u2019s stop-file change",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tRemote-only recovery work loses its retry when another runner holds the claim",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 1125,
+      "text": "Remote-only recovery work loses its retry when another runner holds the claim",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/runner_events.py\tWindows file reads can wake the runner and rescan quiet repositories",
       "kind": "edge",
       "path": "src/forge/runner_events.py",
       "line": 146,
       "text": "Windows file reads can wake the runner and rescan quiet repositories",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_events.py\tGate: functional check",
+      "kind": "edge",
+      "path": "tests/test_runner_events.py",
+      "line": 72,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_upgrade_pauses_the_runner.py\tGate: sleeping upgrade test can pass without the installation wake",
+      "kind": "edge",
+      "path": "tests/test_upgrade_pauses_the_runner.py",
+      "line": 80,
+      "text": "Gate: sleeping upgrade test can pass without the installation wake",
       "from": "review",
       "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
       "status": "open",

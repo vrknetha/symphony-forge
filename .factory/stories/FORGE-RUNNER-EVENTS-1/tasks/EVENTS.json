@@ -80,37 +80,125 @@
       "security": false,
       "title": "Windows file reads can wake the runner and rescan quiet repositories",
       "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1125,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "Remote-only recovery work loses its retry when another runner holds the claim",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1155,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "A completed repository pass can suppress another process\u2019s stop-file change",
+      "work": 2
+    },
+    {
+      "area": "test_1_upgrade_waits_and_then_releases_ready_work() in tests/test_upgrade_pauses_the_runner.py",
+      "file": "tests/test_upgrade_pauses_the_runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 80,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "Gate: sleeping upgrade test can pass without the installation wake",
+      "work": 2
+    },
+    {
+      "area": "test_1_runner_wakes_on_either_event() in tests/test_runner_events.py",
+      "file": "tests/test_runner_events.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 72,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "399bb89dd3ce0af0534b1900a99a7f28e460a496fc5fe2028098679137b56a3f",
-    "changed": "4553683f0fc5da168428e504f85e4d40aa99a0431711c1c614c0e248b58d9dd6",
-    "commit": "84ca317ccf6aad5a4e1f5eb11dad48c20e2d2d95",
+    "branch_diff": "906e50e605d43be21eb20d9bb0d7032bb11f2ee8f353f282b8d1491625d2cb55",
+    "changed": "81f10a97c71c57e9cdbd5c2ed848cbaeca6cbb0e0aa65a0e8a7fd777e91e1f46",
+    "commit": "1a0f98e16a352d6bb613c1c5865dc81486d46ccb",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 6
+      "1": 7,
+      "2": 8,
+      "3": 9,
+      "4": 10
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a Windows developer or tool reads a watched file on an NTFS volume with last-access updates enabled.\nThe default Observer includes FILE_NOTIFY_CHANGE_LAST_ACCESS. [Watchdog 7.1.1 documents this behavior](https://github.com/gorakhargosh/watchdog/blob/v7.1.1/src/watchdog/observers/read_directory_changes.py#L140-L149). These notifications arrive as modification or attribute events, both accepted by _CHANGE_EVENTS. Reading forge.toml can therefore schedule a repository pass, and reading repos can schedule every remembered repository. The Linux read-event fix does not address this Windows notification mask. Exclude FILE_NOTIFY_CHANGE_LAST_ACCESS when constructing the Windows observer. The quiet-window test at tests/test_runner_events.py:60\u201362 also resets its baseline after activity but never repeats its read, allowing a read-triggered pass to go undetected.",
-        "file": "src/forge/runner_events.py",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - two authorized checkouts compete to recover a published fix that has no local worktree.\nThe local-item path sets remote_claim_wait when claim acquisition fails. The published-only path at line 1125 simply continues. With no other remote work in that repository, schedule_remote_check removes its deadline. If the other checkout relinquishes the claim without completing recovery, the runner has no local notification or scheduled check to reconsider the fix. Preserve the remote wait for an eligible candidate whose claim is unavailable.",
+        "file": "src/forge/runner.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 1125,
+        "priority": "P1",
+        "title": "Remote-only recovery work loses its retry when another runner holds the claim",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a worker updates the stop file while the runner is processing multiple items and filesystem subscriptions are unavailable.\nLine 1155 records the current file signature as the runner\u2019s own after clear_failure, even when there was no repo_retry failure to clear. note_self_write also replaces the missing subscription\u2019s comparison signature. Consequently, a worker change made after stops.maintain read the file can become the fallback baseline without ever scheduling a pass. Delayed native notifications are discarded by the same signature comparison. Restrict suppression to writes the runner actually performed and retain intervening external changes.",
+        "file": "src/forge/runner.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 1155,
+        "priority": "P1",
+        "title": "A completed repository pass can suppress another process\u2019s stop-file change",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - upgrading while the runner is asleep on an unchanged land lock.\nThe sleeping case treats runner.json as proof that the runner is waiting, although runner.py writes it before scanning repositories. It then invokes another successful forge lanes command immediately before upgrade, which itself wakes the runner. An in-flight pass or that extra wake can observe install.lock even if the new signal at upgrade.py:96 is removed. Establish that the runner has settled on the held lock after the last command, then start upgrade without another runner wake.",
+        "file": "tests/test_upgrade_pauses_the_runner.py",
         "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 146,
+        "line": 80,
         "priority": "P1",
-        "title": "Windows file reads can wake the runner and rescan quiet repositories",
+        "title": "Gate: sleeping upgrade test can pass without the installation wake",
         "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - a runner remains quiet with a child held open and wakes independently on a watched-file replacement or child exit.\nThe recorded functional check reports disk recovery, retries, merge handling and restart results. It gives no observation of the quiet interval or an independent file-triggered wake, and reports a delayed second wake on macOS. The platform test added here exercises the covered behavior, but the functional-check paragraph does not record walking that behavior or its outcome. Record the actual quiet-window and independent wake results when exercised.",
+        "file": "tests/test_runner_events.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 72,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 1
       }
     ],
-    "id": "dee2673f-ede0-4683-b239-8efdb24c7ac7",
-    "last_finding_number": 6,
+    "id": "57a36f73-2ee2-4bd8-815b-24a9e19bf332",
+    "last_finding_number": 10,
     "status": "clean"
   },
   "round": 7,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -234,6 +322,10 @@
       "at": "2026-12-15T05:22:26.544588+00:00",
       "round": 7,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T06:11:16.738445+00:00",
+      "step": "review"
     }
   ],
   "stop": {
