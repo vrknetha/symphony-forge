@@ -331,9 +331,13 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
     waiting_since = time.monotonic()
     pressure_since: float | None = None
     notified = False
+    queue_path = _repos_file().parent / "agent-runs.json"
+    waiter: Any = None
     try:
         said: int | str | tuple = 0
         while True:
+            if waiter is not None:
+                waiter.begin_pass()
             runners = busy_runners()
             size = test_slots(runners) if kind == "test" else half_cores(runners)
             reading = memory()
@@ -349,10 +353,18 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                 if kind == "work":
                     _order_work_waiters(Path(entry["repo_root"]), lane)
                 place = _place(mine, lane, size)
+                unconstrained = test_slots(0) if kind == "test" else half_cores(0)
+                runner_blocked = runners > 0 and place > 0 and _place(mine, lane, unconstrained) <= 0
                 holders = [run for run in lane if _admitted(run)]
                 occupied = test_allocation(holders) if kind == "test" else len(holders)
                 backlog = bool(mine.get("test_backlog") and kind == "work" and not mine.get("near_end"))
                 waiting = (place, tuple(run["id"] for run in holders), backlog)
+                watched = [
+                    proc for run in runs if run["id"] != entry["id"]
+                    and ((run["kind"] == "test") == (kind == "test") or backlog)
+                    and (run["kind"] == "test" or not run.get("free"))
+                    if (proc := run.get("process")) and isinstance(proc.get("pid"), int)
+                ]
                 # External jobs also drive load, even when no Forge run has started.
                 # ponytail: the one-minute average lags, so a dip can admit up to half the cores at
                 # once; space admissions by a minute if that burst shows up in queue waits.
@@ -408,10 +420,31 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                 if lines:
                     print("\n".join(lines), flush=True)
                 said = waiting
-            time.sleep(1 if time.monotonic() - waiting_since < 60 else 2)
+            if waiter is None:
+                from forge.runner_events import EventWaiter
+
+                waiter = EventWaiter(prefer_kqueue=True)
+                waiter._ensure_watch(("queue",), queue_path, tag="queue")
+                waiter.note_self_write(queue_path)
+                for proc in watched:
+                    waiter.watch_process(proc["pid"], identity=proc, tag=("pid", proc["pid"]))
+                continue
+            registered = False
+            for proc in watched:
+                if waiter.watch_process(proc["pid"], identity=proc, tag=("pid", proc["pid"])):
+                    registered = True
+            if registered:
+                continue
+            pressure_blocked = low_memory or busy is not None or runner_blocked or waiter.degraded
+            deadline = (time.monotonic() + (1.0 if time.monotonic() - waiting_since < 60 else 2.0)
+                        if pressure_blocked else None)
+            waiter.wait(deadline=deadline)
     except BaseException:
         leave(entry)
         raise
+    finally:
+        if waiter is not None:
+            waiter.close()
 
 
 def started(entry: dict[str, Any] | int, pid: int | None = None) -> None:
