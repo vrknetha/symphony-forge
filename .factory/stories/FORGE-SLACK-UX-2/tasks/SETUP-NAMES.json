@@ -121,6 +121,19 @@
       "work": 1
     }
   ],
+  "land": {
+    "conflict": "4fb1c4ea00b9da15bb836e94aed02d32248eb7c4",
+    "rounds": 0,
+    "stop": {
+      "at": "2026-12-15T14:37:56.006152+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "src/forge/slack.py",
+      "reason": "Continue with recommended: fix the 2 small Round 2 findings (do not echo rejected token argument values to stderr in src/forge/slack.py, and skip Windows collection cleanly before unix-only imports in tests/test_slack_ux2.py).",
+      "wait_id": "1ca2dfa9-b8fa-471a-b045-f1dcd1b910ff",
+      "worker_round": 2
+    }
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "a351f01c133040b64bce1c2bb39367fab361d1751cc836cbde91b98c948ac3a7",
@@ -134,8 +147,8 @@
     "last_finding_number": 9,
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T14:11:57.650237+00:00",
@@ -179,6 +192,11 @@
     {
       "at": "2026-12-15T14:46:21.684238+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-15T15:05:09.173456+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -191,12 +209,10 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "e48b0d3c-1662-4b26-ac4e-6ef16b3e35f1",
-    "head": "2e48fb41bb7e8bb9e91a63315b4f9bd65ac1d152",
-    "keys": {
-      "the open P0 disputed keep 1: rejected token arguments are echoed to stderr in src/forge/slack.py": 2
-    },
-    "round": 2
+    "close": "c9c8bc7f-d7be-4334-8d8e-7828aa93d350",
+    "head": "e354b8718501902804f8292a98c407d076c826a9",
+    "keys": {},
+    "round": 3
   },
   "touch_ids": [
     "6cae5632e0f53bb12926859d"
