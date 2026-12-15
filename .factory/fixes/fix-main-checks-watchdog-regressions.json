@@ -73,8 +73,8 @@
     "last_finding_number": 2,
     "status": "clean"
   },
-  "round": 2,
-  "status": "waiting for checks",
+  "round": 3,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T18:46:55.574658+00:00",
@@ -97,13 +97,18 @@
     {
       "at": "2026-12-15T20:45:40.020597+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-15T21:23:25.711579+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "96e4cf36-f205-4004-a3b1-940d45dc0979",
-    "head": "ea2c1373100c9b542c725b4f1c3e71f95c0b9a37",
+    "close": "9cfbd4de-14f2-438f-9071-e15b665fc16d",
+    "head": "4896be5d1263e1b8bf4ef35f3cb298917d3e2d81",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "why": "Fix main-branch regressions from CHECKS and SLOTS: lazy watchdog import and check-wait compatibility",
