@@ -577,9 +577,6 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
     timing_item = timing_item or item
     note_head = "HEAD" if os.environ.get("GITHUB_ACTIONS") == "true" else None
     js_note_proof = closing and proof.js_note_tests(top, item, note_head)
-    # Group 1 runs the complete selected JavaScript tests when a plan check names one.
-    sharded = bool(js_note_proof and int(os.environ.get("FORGE_GROUPS", "1")) > 1
-                   and os.environ.get("FORGE_GROUP", "1") != "1")
     proof_base = base
     if closing:
         _, recorded_base = proof._proof(top, item, "HEAD")
@@ -628,7 +625,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
             results.write_text(passed.read_text("utf-8"), "utf-8")
             if closing:
                 valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
-                                           head=note_head, sharded=sharded)
+                                           head=note_head)
                 if valid:
                     valid, lines = proof.replay(top, item, proof_base)
                 if not valid:
@@ -643,7 +640,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 results.write_text(passed.read_text("utf-8"), "utf-8")
                 if closing:
                     valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
-                                               head=note_head, sharded=sharded)
+                                               head=note_head)
                     if valid:
                         machine.leave(entry)  # the old-code run asks for a place of its own
                         valid, lines = proof.replay(top, item, proof_base)
@@ -721,7 +718,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 if closing:
                     valid, lines = proof.check(top, item, proof_base,
                                               results.read_text("utf-8") if results.is_file() else "",
-                                              head=note_head, sharded=sharded)
+                                              head=note_head)
                     done = subprocess.CompletedProcess(command, done.returncode or int(not valid),
                                                        done.stdout + "\n" + "\n".join(lines))
                 outcome = ran["outcome"] = "passed" if done.returncode == 0 else "failed"
