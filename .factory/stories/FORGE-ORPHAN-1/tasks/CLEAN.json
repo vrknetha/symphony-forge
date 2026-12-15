@@ -211,7 +211,7 @@
     "last_finding_number": 8,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -274,13 +274,24 @@
     {
       "at": "2026-12-15T04:05:53.773300+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-15T04:11:07.761125+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "5f43c5a50b519cd3f50c6f5f519b10c65606c6ff",
-    "keys": {},
-    "round": null
+    "close": "9053b974-f6be-4172-b6db-491dc44ea932",
+    "head": "cf63fbbe5c36d53ae484ac63a96aac8c4de24054",
+    "keys": {
+      "the open P0 cleanup can delete files outside the worktree through a restored symlink in src/forge/worktree_recovery.py": 1,
+      "the open P0 documented restore can change bytes that passed recovery verification in src/forge/worktree_recovery.py": 1,
+      "the open P0 not done: a merged item stays in the queue until forge verifies that any saved work can be recovered and the worktree folder is gone. in src/forge/worktree_recovery.py": 1,
+      "the open P0 saving ignored private files exposes their contents through shared git storage in src/forge/worktree_recovery.py": 1,
+      "the open P0 the clean-checkout shortcut can discard tracked edits hidden from git status in src/forge/worktree_recovery.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
