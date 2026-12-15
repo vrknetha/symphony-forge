@@ -368,7 +368,7 @@ def save_open_snapshot(top: Path, opened: list[Item]) -> None:
 
 def cached_open_prs(top: Path) -> list[Item]:
     """Read the last successful open pull request snapshot without calling GitHub."""
-    cache = repo.forge_dir(top) / "prs-cache.json"
+    cache = repo._common_path(top) / "forge" / "prs-cache.json"
     try:
         saved = json.loads(cache.read_text(encoding="utf-8"))
     except (OSError, ValueError):

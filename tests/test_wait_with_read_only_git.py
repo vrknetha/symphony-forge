@@ -43,3 +43,30 @@ def test_1_wait_delivers_a_saved_stop_with_read_only_git(repo, tmp_path):
         "You stopped this item.",
         "Next: forge land next-fix",
     ]
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name == "nt" or getattr(os, "geteuid", lambda: 0)() == 0,
+                    reason="Requires POSIX directory permissions")
+def test_2_wait_follows_git_refs_in_a_fresh_read_only_checkout(repo, tmp_path):
+    _start_fix(repo, "pending-fix")
+    listener = repo.at(tmp_path / "listener")
+    repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), str(listener.path))
+    git_dir = listener.path / ".git"
+    assert not (git_dir / "forge").exists()
+    merged = listener.git("rev-parse", "origin/fix/pending-fix")
+    git_dir.chmod(0o500)
+    try:
+        first = listener.forge("next", "--wait", timeout=15)
+        assert first.returncode == 0, first.stderr
+        assert "pending-fix needs you:" in first.stdout
+        with _waiting(listener, tmp_path) as (wait, output):
+            listener.git("update-ref", "refs/remotes/origin/main", merged)
+            assert wait.wait(timeout=15) == 0, output.read_text(encoding="utf-8")
+        assert output.read_text(encoding="utf-8") == "Merged pending-fix.\n"
+        drained = listener.forge("next", "--wait", timeout=15)
+        assert drained.returncode == 0, drained.stderr
+        assert drained.stdout == "No work is left.\n"
+        assert not (git_dir / "forge").exists()
+    finally:
+        git_dir.chmod(0o700)

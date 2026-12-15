@@ -637,13 +637,21 @@ def wait_for_stop(top: Path) -> int:
 
     common = repo._common_path(top)
     path = common / "forge" / "runner.json"
-    path.parent.mkdir(exist_ok=True)
+    local_receipt = top / ".forge" / "wait" / "runner.json"
     receipt = None
+    try:
+        path.parent.mkdir(exist_ok=True)
+    except PermissionError:
+        local_receipt.parent.mkdir(parents=True, exist_ok=True)
+        receipt = local_receipt
     with EventWaiter() as events:
         # Subscribe before reading or claiming anything. Watch the parent of each
         # record so changes made by atomic replacement are visible, too.
-        for changed in (path, path.with_name("prs-cache.json"), common / "HEAD", common / "packed-refs"):
+        for changed in (common / "HEAD", common / "packed-refs"):
             events.watch_path(changed)
+        if path.parent.is_dir():
+            events.watch_path(path)
+            events.watch_path(path.with_name("prs-cache.json"))
         refs = common / "refs"
         events.watch_path(refs, is_dir=True, recursive=True,
                           match=lambda ref: not ref.name.endswith(".lock"))
@@ -657,8 +665,8 @@ def wait_for_stop(top: Path) -> int:
                 except PermissionError:
                     if receipt is not None:
                         raise
-                    receipt = top / ".forge" / "wait" / "runner.json"
-                    receipt.parent.mkdir(parents=True, exist_ok=True)
+                    local_receipt.parent.mkdir(parents=True, exist_ok=True)
+                    receipt = local_receipt
                     count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
             if rows or notices:
                 for item, reason, step in rows:
