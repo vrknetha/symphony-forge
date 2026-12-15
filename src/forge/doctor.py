@@ -163,10 +163,44 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
         with suppress(AttributeError, KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError):
             by_head = _cleanup_prs(gh, top, branches)
     open_branches = {branch for branch, pr in by_head if pr["state"] == "OPEN"}
-    merged_rows = {(branch, pr["headRefOid"]): pr for branch, pr in by_head if pr["state"] == "MERGED"}
-    merged = {branch: merged_rows[branch, head] for branch, (_, head) in trees.items()
-              if (branch, head) in merged_rows}
     closed = {branch for branch, pr in by_head if pr["state"] == "CLOSED"}
+    closed_by_branch: dict[str, set[str]] = {}
+    merged_by_branch: dict[str, list[dict[str, Any]]] = {}
+    for branch, pr in by_head:
+        if pr["state"] == "MERGED":
+            merged_by_branch.setdefault(branch, []).append(pr)
+        elif pr["state"] == "CLOSED":
+            closed_by_branch.setdefault(branch, set()).add(pr["headRefOid"])
+    merged: dict[str, dict[str, Any]] = {}
+    for branch, (folder, head) in trees.items():
+        prs_for_branch = merged_by_branch.get(branch, [])
+        exact = next((pr for pr in prs_for_branch if pr["headRefOid"] == head), None)
+        if exact is not None:
+            merged[branch] = exact
+            continue
+        if not prs_for_branch:
+            continue
+        # Resolve an exact closed-head match before falling back to an ancestral merge.
+        closed_heads = closed_by_branch.get(branch, set())
+        if head in closed_heads:
+            continue
+        item = task.branch_item(branch, Path(folder))
+        ordered = sorted(prs_for_branch, key=lambda row: (row.get("mergedAt") or "", row.get("number") or 0), reverse=True)
+        for pr in ordered:
+            pr_head = pr["headRefOid"]
+            if repo.run("git", "merge-base", "--is-ancestor", pr_head, head, cwd=top).returncode:
+                continue
+            if item and story.show(top, pr_head, repo.state_path(item[0])) is None:
+                continue
+            if any(
+                closed_head != pr_head
+                and repo.run("git", "merge-base", "--is-ancestor", pr_head, closed_head, cwd=top).returncode == 0
+                and repo.run("git", "merge-base", "--is-ancestor", closed_head, head, cwd=top).returncode == 0
+                for closed_head in closed_heads
+            ):
+                continue
+            merged[branch] = pr
+            break
     matching_closed = [f"refs/heads/{branch}" for branch in closed - merged.keys() - open_branches
                        if any(pr_branch == branch and pr["headRefOid"] == trees[branch][1]
                               and pr["state"] == "CLOSED" for pr_branch, pr in by_head)]
@@ -232,21 +266,83 @@ def _story_done(top: Path, name: str) -> bool:
             and story.completed(top, name, landed).get("status") == "done")
 
 
-def _checkout_in_use(path: Path) -> bool:
+def _ancestor_pids() -> set[int]:
+    """Return this process and its direct ancestor PIDs (e.g. a pin-handoff parent waiting on merge)."""
+    pids = {os.getpid()}
+    pid = os.getppid()
+    for _ in range(32):
+        if pid <= 1 or pid in pids:
+            break
+        pids.add(pid)
+        if sys.platform == "linux":
+            try:
+                stat_text = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+                pid = int(stat_text.rsplit(")", 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                break
+        elif sys.platform == "darwin":
+            done = subprocess.run(["/bin/ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True)
+            if done.returncode or not done.stdout.strip().isdigit():
+                break
+            pid = int(done.stdout.strip())
+        else:
+            break
+    return pids
+
+
+def _is_ancestor_cat_file(pid: int, ancestors: set[int]) -> bool:
+    """A parent forge process waiting on a pin handoff keeps a read-only git cat-file --batch open."""
+    if not ancestors:
+        return False
+    if sys.platform == "linux":
+        try:
+            stat_text = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+            ppid = int(stat_text.rsplit(")", 1)[1].split()[1])
+            if ppid not in ancestors:
+                return False
+            argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+            return len(argv) >= 3 and Path(os.fsdecode(argv[0])).name == "git" and argv[1:3] == [b"cat-file", b"--batch"]
+        except (OSError, ValueError, IndexError):
+            return False
+    if sys.platform == "darwin":
+        done = subprocess.run(["/bin/ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True)
+        parts = done.stdout.strip().split(None, 1)
+        if done.returncode or len(parts) < 2 or not parts[0].isdigit() or int(parts[0]) not in ancestors:
+            return False
+        argv = parts[1].split()
+        return len(argv) >= 3 and Path(argv[0]).name == "git" and argv[1:3] == ["cat-file", "--batch"]
+    return False
+
+
+def _checkout_in_use(path: Path, *, ignore_ancestors: bool = False) -> bool:
     """A process with this working directory can still write after the worktree moves."""
     folder = path.resolve()
+    ignored = _ancestor_pids() if ignore_ancestors else set()
     if sys.platform == "darwin":
-        cwd = subprocess.run(["/usr/sbin/lsof", "-a", "-u", str(os.getuid()), "-d", "cwd", "-Fn0"],
+        cwd = subprocess.run(["/usr/sbin/lsof", "-a", "-u", str(os.getuid()), "-d", "cwd", "-Fpn0"],
                              capture_output=True, timeout=5, check=True)
-        return any(Path(os.fsdecode(field[1:])).is_relative_to(folder)
-                   for field in cwd.stdout.split(b"\0") if field.startswith(b"n/"))
+        current_pid = -1
+        for raw_field in cwd.stdout.split(b"\0"):
+            field = raw_field.lstrip(b"\r\n")
+            if field.startswith(b"p") and field[1:].isdigit():
+                current_pid = int(field[1:])
+            elif field.startswith(b"n/"):
+                if (current_pid not in ignored
+                        and Path(os.fsdecode(field[1:])).is_relative_to(folder)
+                        and not _is_ancestor_cat_file(current_pid, ignored)):
+                    return True
+        return False
     if sys.platform == "linux":
         proc = Path("/proc")
         if not (proc / "self/cwd").is_symlink(): return True
         for process in proc.iterdir():
             if not process.name.isdecimal(): continue
+            pid = int(process.name)
+            if pid in ignored: continue
             with suppress(OSError):
-                if (process / "cwd").readlink().is_relative_to(folder): return True
+                if ((process / "cwd").readlink().is_relative_to(folder)
+                        and not _is_ancestor_cat_file(pid, ignored)):
+                    return True
         return False
     # Windows holds a process's current directory open so Git cannot move it.
     return os.name != "nt"
@@ -292,14 +388,36 @@ def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
 def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool = False, report=None,
                   requested: Iterable[str] = (), all_prs: bool = True) -> int:
     """Remove finished worktrees whose committed changes are already saved."""
-    from forge import board, event_log, land, time_records
+    from forge import board, event_log, land, recovery, time_records, worktree_recovery
 
     try:
         if repo._pin(sync.read(top / "forge.toml")) != __version__: return 0
         common = repo._common_path(top)
         event_log.clean_test_output(top)
-        finished = _finished(top, common, requested, all_prs)
-        if not finished: return 0
+        count = 0
+        pending_records = recovery.pending_cleanups(top)
+        if inspect_lock:
+            if report is not None:
+                for p_item, p_record in pending_records.items():
+                    moved, original = Path(p_record["moved_path"]), Path(p_record["original_path"])
+                    location = moved if moved.exists() else original if original.exists() else None
+                    if location is not None:
+                        report(f"Cleanup for {p_item} is still pending at {location}.")
+                    else:
+                        report(f"Cleanup record for {p_item} is still pending.")
+        else:
+            for p_item, p_record in list(pending_records.items()):
+                try:
+                    if worktree_recovery.finish_pending(top, p_record, report=report):
+                        count += 1
+                        if report is not None:
+                            print(f"- Fixed: finished pending cleanup for {p_item}.")
+                finally:
+                    with suppress(OSError, subprocess.SubprocessError, repo.Refused):
+                        event_log.clean_finished_item(top, p_item)
+        skip_items = set(requested) | recovery.cleanup_record_items(top)
+        finished = _finished(top, common, skip_items, all_prs)
+        if not finished: return count
         # Old lane entries recorded the checkout as "repo", including while they waited for a place.
         live = {Path(folder).resolve() for run in machine.entries()
                 if (folder := run.get("checkout_root") or run.get("repo"))}
@@ -308,7 +426,6 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
     except (AttributeError, KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError, repo.Refused):
         return 0
 
-    count = 0
     clean = []
     kept = dict.fromkeys(path for path, *_ in finished)
     for path, branch, head, state, held, pr in finished:
@@ -332,7 +449,11 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                     events = board._event_history(top)[1]
                 if board.active_runs(path, name, events.get(name, [])): continue
                 if state == "merged" and branch.startswith(("task/", "fix/")):
-                    if (not pr or pr.get("headRefOid") != head
+                    pr_head = (pr or {}).get("headRefOid")
+                    head_matches = bool(pr_head and (
+                        pr_head == head
+                        or repo.run("git", "merge-base", "--is-ancestor", pr_head, head, cwd=top).returncode == 0))
+                    if (not pr or not head_matches
                             or type(pr.get("number")) is not int
                             or not isinstance(pr.get("body"), str)
                             or not time_records.when(pr.get("mergedAt"))):
@@ -345,6 +466,44 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                 receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
                 if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
                     continue
+            if state == "merged":
+                if (path / ".gitmodules").exists():
+                    continue
+                _, _, local_changes = worktree_recovery.inspect_worktree(path)
+                advanced = bool(pr and pr.get("headRefOid") != head)
+                if inspect_lock and (local_changes or advanced):
+                    clean.append(str(path))
+                    del kept[path]
+                    continue
+                item_key = item[0] if item else worktree_recovery.item_for_branch(branch, path)
+                result = worktree_recovery.cleanup_merged_worktree(
+                    top, item_key, branch, path, merged_head=(pr or {}).get("headRefOid"),
+                )
+                if not result.removed:
+                    if report is not None and result.message:
+                        msg = result.message
+                        if result.saved_copy and str(result.saved_copy) not in msg:
+                            msg = f"{msg} Saved local work to {result.saved_copy}."
+                        report(msg, result.fix or REPAIR)
+                        del kept[path]
+                    elif result.saved_copy:
+                        print(f"Saved local work for {item_key or branch} to {result.saved_copy}.", file=sys.stderr)
+                    continue
+                count += 1
+                del kept[path]
+                if item and not confirmed:
+                    event_log.clean_test_output(top, item[0])
+                if report is not None:
+                    if not result.branch_deleted and result.branch_error:
+                        report(f"Removed {path}, but its branch {branch} is still here: "
+                               f"{result.branch_error.rstrip('.')}.", f"git branch -D {branch}")
+                    else:
+                        print(f"- Fixed: removed {path}, whose pull request is {state}.")
+                    if result.saved_copy:
+                        print(f"  Saved local work to {result.saved_copy}.")
+                elif result.saved_copy:
+                    print(f"Saved local work for {item_key or branch} to {result.saved_copy}.", file=sys.stderr)
+                continue
             if not _removable(path, ref, head): continue
             if inspect_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
                 clean.append(str(path))

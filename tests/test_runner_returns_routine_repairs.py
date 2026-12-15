@@ -321,8 +321,12 @@ def test_2_runner_land_child_routes_routine_stops_to_builder(case, land, tmp_pat
             assert "plans/SHOP.md" in brief and "src/app.py" in brief, brief
             assert "| T1 |" in land.repo.git("show", "origin/main:plans/SHOP.md")
         if preserved is not None:
-            assert preserved.is_file()
-            assert preserved.read_text("utf-8") == expected_preserved
+            rel = preserved.relative_to(tree).as_posix()
+            assert not tree.exists(), output
+            copies = list((land.repo.path / ".git/forge/recovery" / item).glob("saved-*"))
+            assert len(copies) == 1, output
+            land.repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+            assert land.repo.git("show", f"FETCH_HEAD:{rel}") == expected_preserved.rstrip("\n")
             assert "notes/scratch.txt" not in land.repo.git("ls-tree", "-r", "--name-only", "origin/main")
     else:
         assert done.returncode != 0, output

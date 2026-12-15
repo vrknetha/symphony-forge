@@ -47,9 +47,13 @@ def test_1_commands_remove_finished_folders(repo, gh, tmp_path, monkeypatch, com
         done = repo.forge(*args, cwd=current)
         output = done.stdout
 
-    assert "Removed 1 finished folders." in output, done.stdout + done.stderr
+    assert "Removed 2 finished folders." in output, done.stdout + done.stderr
     assert _gone(repo, clean, "fix/clean")
-    assert _kept(repo, dirty, "fix/dirty")
+    assert _gone(repo, dirty, "fix/dirty")
+    copies = list((repo.path / ".git" / "forge" / "recovery" / "dirty").glob("saved-*"))
+    assert len(copies) == 1, done.stdout + done.stderr
+    repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+    assert repo.git("show", "FETCH_HEAD:notes.txt") == "Keep these notes."
     assert _kept(repo, current, "fix/current")
     assert len(gh.calls(*FINISHED_PR_QUERY)) == 1
 
@@ -85,10 +89,18 @@ def test_3_cleanup_preserves_an_edit_during_the_sweep(repo, gh, tmp_path, case):
         (first / "uv.lock").write_text("version = 2\n", encoding="utf-8")
     _prs(gh, ("fix/a-first", first_head, "MERGED"), ("fix/b-second", second_head, "MERGED"))
     if case == "lockfile":
+        # Plain doctor reports the dirty merged checkout in place; automatic next saves uv.lock and removes it.
+        inspected = repo.forge("doctor")
+        assert f"1 folders hold finished work: {first}." in inspected.stdout, inspected.stdout
+        assert _kept(repo, first, "fix/a-first")
+        assert _gone(repo, second, "fix/b-second")
+        assert not (repo.path / ".git" / "forge" / "recovery" / "a-first").exists()
         done = repo.forge("next")
-        assert _gone(repo, second, "fix/b-second"), done.stdout + done.stderr
-        assert _kept(repo, first, "fix/a-first"), done.stdout + done.stderr
-        assert (first / "uv.lock").read_text(encoding="utf-8") == "version = 2\n"
+        assert _gone(repo, first, "fix/a-first"), done.stdout + done.stderr
+        copies = list((repo.path / ".git" / "forge" / "recovery" / "a-first").glob("saved-*"))
+        assert len(copies) == 1, done.stdout + done.stderr
+        repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+        assert repo.git("show", "FETCH_HEAD:uv.lock") == "version = 2"
         return
 
     late_file = ".env" if case == "ignored" else "notes.txt"
