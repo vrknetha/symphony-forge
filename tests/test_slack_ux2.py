@@ -12,7 +12,7 @@ import tomllib
 
 import pytest
 
-from test_slack_wake import SOURCE
+from test_slack_wake import SOURCE, _wait_until
 
 STORY = "FORGE-SLACK-UX-2"
 
@@ -39,6 +39,13 @@ class FakeSetupWebClient:
         self._log_call("auth_test")
         if _os.environ.get("FORGE_TEST_AUTH_VALUE_ERROR"):
             raise ValueError(f"Invalid header value b'Bearer {self.token}'")
+        hold_ready = _os.environ.get("FORGE_TEST_HOLD_READY")
+        hold_release = _os.environ.get("FORGE_TEST_HOLD_RELEASE")
+        if hold_ready and hold_release:
+            _Path(hold_ready).write_text("ready", encoding="utf-8")
+            deadline = __import__("time").monotonic() + 10.0
+            while not _Path(hold_release).exists() and __import__("time").monotonic() < deadline:
+                __import__("time").sleep(0.02)
         auth_map = _json.loads(_os.environ.get("FORGE_TEST_AUTH_MAP", "{}"))
         entry = auth_map.get(self.token)
         if not entry:
@@ -122,6 +129,7 @@ def test_1_guided_setup_and_people_name_addressing():
         bot_1 = "xoxb-first-secret"
         app_2 = "xapp-2-replacement-secret"
         bot_2 = "xoxb-replacement-secret"
+        bot_no_user = "xoxb-replacement-no-bot-user"
         bot_partial = "xoxb-partial-channels-secret"
         bot_missing_scope = "xoxb-missing-scope-secret"
         bot_other_team = "xoxb-other-workspace-secret"
@@ -129,6 +137,7 @@ def test_1_guided_setup_and_people_name_addressing():
         auth_map = {
             bot_1: {"ok": True, "team_id": "T1", "bot_id": "B1", "user_id": "UBOT1", "user": "ravi-bot"},
             bot_2: {"ok": True, "team_id": "T1", "bot_id": "B2", "user_id": "UBOT2", "user": "ravi-vm-bot"},
+            bot_no_user: {"ok": True, "team_id": "T1", "bot_id": "B5", "user": "no-uid-bot"},
             bot_partial: {"ok": True, "team_id": "T1", "bot_id": "B3", "user_id": "UBOT3", "user": "partial-bot"},
             bot_missing_scope: {"ok": True, "team_id": "T1", "bot_id": "B4", "user_id": "UBOT4", "user": "scope-bot"},
             bot_other_team: {"ok": True, "team_id": "T_OTHER", "bot_id": "B_OTHER", "user_id": "UBOTO", "user": "other-bot"},
@@ -136,9 +145,10 @@ def test_1_guided_setup_and_people_name_addressing():
         channel_access = {
             bot_1: {"C1": "ok"},
             bot_2: {"C1": "ok", "C2": "ok"},
+            bot_no_user: {"C1": "ok", "C2": "ok"},
             bot_partial: {"C2": "ok"},
             bot_missing_scope: {"C1": {"error": "missing_scope", "needed": "channels:history"}},
-            bot_other_team: {"C2": "ok"},
+            bot_other_team: {"C1": "ok", "C2": "ok"},
         }
 
         base_env = {
@@ -494,8 +504,13 @@ def test_1_guided_setup_and_people_name_addressing():
         assert config_path.read_bytes() == original_bytes
 
         # 12. Valid second-project merge via --tokens-stdin with DISTINCT replacement credentials
-        #     verifies both C2 and retained C1, writes new tokens, preserves existing entries,
-        #     and sets main = false with --secondary and alias.
+        #     verifies both C2 and retained C1, updates explicit bot_user_id from UBOT1 -> UBOT2,
+        #     writes new tokens, preserves existing entries, and sets main = false with --secondary and alias.
+        with_explicit_bot_uid = config_path.read_text(encoding="utf-8").replace(
+            'user_id = "U1"\n', 'user_id = "U1"\nbot_user_id = "UBOT1"\n', 1,
+        )
+        config_path.write_text(with_explicit_bot_uid, encoding="utf-8")
+        config_path.chmod(0o600)
         calls_log.unlink(missing_ok=True)
         merged_ok = run_slack(
             "setup", "--non-interactive", "--tokens-stdin",
@@ -517,6 +532,7 @@ def test_1_guided_setup_and_people_name_addressing():
         merged = tomllib.loads(config_path.read_text(encoding="utf-8"))
         assert merged["app_token"] == app_2
         assert merged["bot_token"] == bot_2
+        assert merged["bot_user_id"] == "UBOT2"
         assert merged["bots"] == {"B1": "U1", "B2": "U1"}
         assert merged["people"] == {"ravi.k": "U1"}
         assert merged["projects"][str(repo_a)] == {"channel": "C1", "sessions": ["main", "ui"]}
@@ -526,6 +542,114 @@ def test_1_guided_setup_and_people_name_addressing():
             "alias": "mainline",
             "main": False,
         }
+
+        # Replacing with a bot whose auth.test omits user_id removes the stale bot_user_id override.
+        no_uid_replace = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U1", "--channel", "C2",
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_no_user}),
+        )
+        assert no_uid_replace.returncode == 0, no_uid_replace.stderr
+        assert "bot_user_id" not in tomllib.loads(config_path.read_text(encoding="utf-8"))
+
+        # 12b. Concurrent setup sessions serialize final read/merge/validation/write so neither clobbers
+        #      the other and a concurrent different-workspace setup is refused cleanly.
+        conc_xdg = root / "concurrent-config"
+        hold_ready = root / "hold-ready"
+        hold_release = root / "hold-release"
+        proc_a = subprocess.Popen(
+            [
+                sys.executable, "-m", "forge.slack",
+                "setup", "--non-interactive",
+                "--user-id", "U1", "--channel", "C1", "--session", "main", "--name", "Ravi",
+            ],
+            cwd=repo_a,
+            env={
+                **base_env,
+                "XDG_CONFIG_HOME": str(conc_xdg),
+                "FORGE_SLACK_APP_TOKEN": app_2,
+                "FORGE_SLACK_BOT_TOKEN": bot_2,
+                "FORGE_TEST_HOLD_READY": str(hold_ready),
+                "FORGE_TEST_HOLD_RELEASE": str(hold_release),
+            },
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            _wait_until(hold_ready.exists, message="concurrent setup A did not reach auth_test pause")
+            # While setup A is paused (having initially seen no slack.toml), setup B writes repo_b.
+            proc_b = run_slack(
+                "setup", "--non-interactive",
+                "--user-id", "U1", "--channel", "C2", "--session", "ops",
+                cwd=repo_b,
+                extra_env={
+                    "XDG_CONFIG_HOME": str(conc_xdg),
+                    "FORGE_SLACK_APP_TOKEN": app_2,
+                    "FORGE_SLACK_BOT_TOKEN": bot_2,
+                },
+            )
+            assert proc_b.returncode == 0, proc_b.stderr
+            hold_release.write_text("go", encoding="utf-8")
+            out_a, err_a = proc_a.communicate(timeout=15)
+            assert proc_a.returncode == 0, err_a
+            assert app_2 not in out_a + err_a and bot_2 not in out_a + err_a
+        finally:
+            if proc_a.poll() is None:
+                proc_a.kill()
+                proc_a.wait(timeout=5)
+        conc_cfg = tomllib.loads((conc_xdg / "forge" / "slack.toml").read_text(encoding="utf-8"))
+        assert set(conc_cfg["projects"]) == {str(repo_a), str(repo_b)}
+        assert conc_cfg["projects"][str(repo_a)] == {"channel": "C1", "sessions": ["main"]}
+        assert conc_cfg["projects"][str(repo_b)] == {"channel": "C2", "sessions": ["ops"]}
+
+        # Concurrent different-workspace setup starting from no file must refuse after re-reading under lock.
+        ws_xdg = root / "concurrent-ws-config"
+        ws_ready = root / "ws-ready"
+        ws_release = root / "ws-release"
+        ws_proc_other = subprocess.Popen(
+            [
+                sys.executable, "-m", "forge.slack",
+                "setup", "--non-interactive",
+                "--user-id", "U1", "--channel", "C1",
+            ],
+            cwd=repo_a,
+            env={
+                **base_env,
+                "XDG_CONFIG_HOME": str(ws_xdg),
+                "FORGE_SLACK_APP_TOKEN": "xapp-other-ws",
+                "FORGE_SLACK_BOT_TOKEN": bot_other_team,
+                "FORGE_TEST_HOLD_READY": str(ws_ready),
+                "FORGE_TEST_HOLD_RELEASE": str(ws_release),
+            },
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            _wait_until(ws_ready.exists, message="concurrent other-workspace setup did not pause")
+            ws_proc_t1 = run_slack(
+                "setup", "--non-interactive",
+                "--user-id", "U1", "--channel", "C2",
+                cwd=repo_b,
+                extra_env={
+                    "XDG_CONFIG_HOME": str(ws_xdg),
+                    "FORGE_SLACK_APP_TOKEN": app_2,
+                    "FORGE_SLACK_BOT_TOKEN": bot_2,
+                },
+            )
+            assert ws_proc_t1.returncode == 0, ws_proc_t1.stderr
+            t1_bytes = (ws_xdg / "forge" / "slack.toml").read_bytes()
+            ws_release.write_text("go", encoding="utf-8")
+            _, ws_err = ws_proc_other.communicate(timeout=15)
+            assert ws_proc_other.returncode == 1
+            assert "Workspace mismatch" in ws_err
+            assert (ws_xdg / "forge" / "slack.toml").read_bytes() == t1_bytes
+        finally:
+            if ws_proc_other.poll() is None:
+                ws_proc_other.kill()
+                ws_proc_other.wait(timeout=5)
 
         # 13. Repeating setup on existing secondary checkout repo_b without --session or --secondary
         #     preserves configured sessions, alias, main = false, AND any unknown TOML tables/sub-tables.

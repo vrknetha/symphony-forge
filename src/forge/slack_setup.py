@@ -1,6 +1,7 @@
 """Guided, credential-safe setup for ~/.config/forge/slack.toml."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import copy
 import datetime
 import getpass
@@ -316,6 +317,25 @@ def _render_toml(data: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+@contextmanager
+def _setup_lock(directory: Path):
+    import fcntl
+
+    existed = directory.exists()
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not existed:
+        directory.chmod(0o700)
+    lock_path = directory / "slack.toml.lock"
+    fd = os.open(lock_path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as handle:
+        slack_inbox.private(lock_path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
 def _write_validated(directory: Path, candidate: dict[str, Any]) -> Path:
     rendered = _render_toml(candidate)
     existed = directory.exists()
@@ -333,6 +353,23 @@ def _write_validated(directory: Path, candidate: dict[str, Any]) -> Path:
         slack.config(tmp_root)
         os.replace(candidate_path, target)
     return target
+
+
+def _check_workspace(existing: dict[str, Any] | None, team_id: str) -> None:
+    if existing is None:
+        return
+    existing_team = existing.get("team_id")
+    if not isinstance(existing_team, str) or not existing_team.startswith("T"):
+        raise ValueError(
+            "Existing slack.toml is missing a valid team_id, so its workspace cannot be verified. "
+            "Fix or remove it before running forge-slack setup; existing slack.toml was left untouched."
+        )
+    if existing_team != team_id:
+        raise ValueError(
+            f"Workspace mismatch: existing slack.toml belongs to team {existing_team}, "
+            f"but this bot token belongs to team {team_id}. "
+            "Existing slack.toml was left untouched."
+        )
 
 
 def run_setup(
@@ -447,87 +484,98 @@ def run_setup(
 
     client = slack_post._web_client(bot_token)
     team_id, bot_id, bot_user_id, bot_name = _auth_test(client)
-
-    if existing is not None:
-        existing_team = existing.get("team_id")
-        if not isinstance(existing_team, str) or not existing_team.startswith("T"):
-            raise ValueError(
-                "Existing slack.toml is missing a valid team_id, so its workspace cannot be verified. "
-                "Fix or remove it before running forge-slack setup; existing slack.toml was left untouched."
-            )
-        if existing_team != team_id:
-            raise ValueError(
-                f"Workspace mismatch: existing slack.toml belongs to team {existing_team}, "
-                f"but this bot token belongs to team {team_id}. "
-                "Existing slack.toml was left untouched."
-            )
-
+    _check_workspace(existing, team_id)
     _verify_channel(client, resolved_channel, bot_name)
-    if existing is not None and existing.get("bot_token") != bot_token and isinstance(existing_projects, dict):
-        verified_channels = {resolved_channel}
-        for proj_path, proj in existing_projects.items():
-            if proj_path == checkout_key or not isinstance(proj, dict):
-                continue
-            retained_channel = proj.get("channel")
-            if isinstance(retained_channel, str) and retained_channel and retained_channel not in verified_channels:
-                _verify_channel(client, retained_channel, bot_name)
-                verified_channels.add(retained_channel)
+    verified_channels = {resolved_channel}
 
-    candidate: dict[str, Any] = copy.deepcopy(existing) if existing is not None else {}
-    candidate["app_token"] = app_token
-    candidate["bot_token"] = bot_token
-    candidate["team_id"] = team_id
-    candidate["user_id"] = resolved_user_id
-    if resolved_machine:
-        candidate["machine"] = resolved_machine
-
-    bots = dict(candidate.get("bots") or {}) if isinstance(candidate.get("bots"), dict) else {}
-    existing_bot_owner = bots.get(bot_id)
-    if existing_bot_owner is not None and existing_bot_owner != resolved_user_id:
-        raise ValueError(
-            f"Bot {bot_id} is already mapped to {existing_bot_owner} in [bots] "
-            f"(refusing to reassign it to {resolved_user_id}). Existing slack.toml was left untouched."
+    with _setup_lock(directory):
+        latest = _load_existing(existing_path)
+        latest_projects = latest.get("projects") if isinstance(latest, dict) else None
+        latest_project = (
+            latest_projects.get(checkout_key)
+            if isinstance(latest_projects, dict) and isinstance(latest_projects.get(checkout_key), dict)
+            else None
         )
-    bots[bot_id] = resolved_user_id
-    candidate["bots"] = bots
+        _check_workspace(latest, team_id)
+        if latest is not None and latest.get("bot_token") != bot_token and isinstance(latest_projects, dict):
+            for proj_path, proj in latest_projects.items():
+                if proj_path == checkout_key or not isinstance(proj, dict):
+                    continue
+                retained_channel = proj.get("channel")
+                if (isinstance(retained_channel, str) and retained_channel
+                        and retained_channel not in verified_channels):
+                    _verify_channel(client, retained_channel, bot_name)
+                    verified_channels.add(retained_channel)
 
-    canonical_name: str | None = None
-    if resolved_name:
-        people = dict(candidate.get("people") or {}) if isinstance(candidate.get("people"), dict) else {}
-        matched_key = next(
-            (key for key in people if isinstance(key, str) and key.lower() == resolved_name.lower()),
-            None,
+        if non_interactive and sessions is None and latest_project is not None:
+            latest_sessions = (
+                [item for item in latest_project["sessions"] if isinstance(item, str) and item]
+                if isinstance(latest_project.get("sessions"), list) and latest_project.get("sessions")
+                else None
+            )
+            if latest_sessions:
+                resolved_sessions = list(latest_sessions)
+
+        candidate: dict[str, Any] = copy.deepcopy(latest) if latest is not None else {}
+        candidate["app_token"] = app_token
+        candidate["bot_token"] = bot_token
+        candidate["team_id"] = team_id
+        candidate["user_id"] = resolved_user_id
+        if "bot_user_id" in candidate:
+            if bot_user_id:
+                candidate["bot_user_id"] = bot_user_id
+            else:
+                candidate.pop("bot_user_id", None)
+        if resolved_machine:
+            candidate["machine"] = resolved_machine
+
+        bots = dict(candidate.get("bots") or {}) if isinstance(candidate.get("bots"), dict) else {}
+        existing_bot_owner = bots.get(bot_id)
+        if existing_bot_owner is not None and existing_bot_owner != resolved_user_id:
+            raise ValueError(
+                f"Bot {bot_id} is already mapped to {existing_bot_owner} in [bots] "
+                f"(refusing to reassign it to {resolved_user_id}). Existing slack.toml was left untouched."
+            )
+        bots[bot_id] = resolved_user_id
+        candidate["bots"] = bots
+
+        canonical_name: str | None = None
+        if resolved_name:
+            people = dict(candidate.get("people") or {}) if isinstance(candidate.get("people"), dict) else {}
+            matched_key = next(
+                (key for key in people if isinstance(key, str) and key.lower() == resolved_name.lower()),
+                None,
+            )
+            if matched_key is not None:
+                if people[matched_key] != resolved_user_id:
+                    raise ValueError(
+                        f"Teammate name '{matched_key}' is already mapped to {people[matched_key]} in [people] "
+                        f"(refusing to reassign it to {resolved_user_id}). Existing slack.toml was left untouched."
+                    )
+                canonical_name = matched_key
+            else:
+                people[resolved_name] = resolved_user_id
+                canonical_name = resolved_name
+            candidate["people"] = people
+
+        projects = (
+            dict(candidate.get("projects") or {})
+            if isinstance(candidate.get("projects"), dict)
+            else {}
         )
-        if matched_key is not None:
-            if people[matched_key] != resolved_user_id:
-                raise ValueError(
-                    f"Teammate name '{matched_key}' is already mapped to {people[matched_key]} in [people] "
-                    f"(refusing to reassign it to {resolved_user_id}). Existing slack.toml was left untouched."
-                )
-            canonical_name = matched_key
-        else:
-            people[resolved_name] = resolved_user_id
-            canonical_name = resolved_name
-        candidate["people"] = people
+        project_entry = dict(latest_project) if latest_project is not None else {}
+        project_entry["channel"] = resolved_channel
+        project_entry["sessions"] = resolved_sessions
+        if resolved_secondary is True:
+            project_entry["main"] = False
+        elif resolved_secondary is False and "main" in project_entry:
+            project_entry["main"] = True
+        if resolved_alias:
+            project_entry["alias"] = resolved_alias
+        projects[checkout_key] = project_entry
+        candidate["projects"] = projects
 
-    projects = (
-        dict(candidate.get("projects") or {})
-        if isinstance(candidate.get("projects"), dict)
-        else {}
-    )
-    project_entry = dict(existing_project) if existing_project is not None else {}
-    project_entry["channel"] = resolved_channel
-    project_entry["sessions"] = resolved_sessions
-    if resolved_secondary is True:
-        project_entry["main"] = False
-    elif resolved_secondary is False and "main" in project_entry:
-        project_entry["main"] = True
-    if resolved_alias:
-        project_entry["alias"] = resolved_alias
-    projects[checkout_key] = project_entry
-    candidate["projects"] = projects
-
-    saved = _write_validated(directory, candidate)
+        saved = _write_validated(directory, candidate)
 
     bot_user_note = f", bot_user_id {bot_user_id}" if bot_user_id else ""
     output = [
