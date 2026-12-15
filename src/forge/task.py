@@ -263,57 +263,10 @@ def check_tool(top: Path, item: str, family: str, *, ref: str = "HEAD",
 
 def pick_up(item: str, branches: list[str], *, allow_size: bool = False,
             tool: str | None = None) -> Path | None:
-    """Find the item's checkout, or make one from its published state."""
-    from forge import owner_choices, story
+    """Find the item's checkout, or make one from its verified Git or pull-request source."""
+    from forge import recovery
 
-    top = repo.root()
-    for branch, tree in story.worktrees(top).items():
-        state = repo.read_state(item, tree)
-        if state and state.get("branch") == branch:
-            if tool:
-                check_tool(tree, item, tool)
-            if not allow_size:
-                owner_choices.require_size(tree, state)
-            return tree
-    for branch in branches:
-        if run("git", "fetch", "-q", "origin", branch, repo.replayed_tags(branch), cwd=top).returncode:
-            continue
-        remote = f"origin/{branch}"
-        state = story.json_of(show(remote, repo.state_path(item), top))
-        if state.get("branch") != branch:
-            continue
-        if "/" not in item and state.get("status") == "dropped":
-            raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
-        if tool:
-            check_tool(top, item, tool, ref=remote)
-        path = _folder(item.replace("/", "-") if "/" in item else f"fix-{item}")
-        if git("branch", "--list", branch, cwd=top):
-            git("worktree", "add", "-q", str(path), branch, cwd=top)
-            if run("git", "merge", "--ff-only", "--no-overwrite-ignore", remote, cwd=path).returncode:
-                raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.",
-                                   f"forge work {item}")
-        else:
-            git("worktree", "add", "-q", "--track", "-b", branch, str(path), remote, cwd=top)
-        if not allow_size:
-            owner_choices.require_size(path, state)
-        return path
-    for branch in branches:
-        if (not git("branch", "--list", branch, cwd=top)
-                or run("git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{branch}", cwd=top).returncode == 0):
-            continue
-        state = story.json_of(show(branch, repo.state_path(item), top))
-        if state.get("branch") != branch:
-            continue
-        if "/" not in item and state.get("status") == "dropped":
-            raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
-        if tool:
-            check_tool(top, item, tool, ref=branch)
-        path = _folder(item.replace("/", "-") if "/" in item else f"fix-{item}")
-        git("worktree", "add", "-q", str(path), branch, cwd=top)
-        if not allow_size:
-            owner_choices.require_size(path, state)
-        return path
-    return None
+    return recovery.pick_up_work(item, branches, allow_size=allow_size, tool=tool)
 
 
 def _new_checkout(item: str, branch: str, folder: str, base: str, state: dict[str, Any],
