@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -31,11 +33,14 @@ NPM_VALUE_OPTIONS = ("--package", "-p", "--workspace", "-w", "--cache", "--prefi
 
 
 def _npm_runner_index(words: list[str]) -> int:
-    index = 2
+    return _runner_index(words, 2, NPM_VALUE_OPTIONS)
+
+
+def _runner_index(words: list[str], index: int, value_options: tuple[str, ...]) -> int:
     while index < len(words) and words[index].startswith("-"):
         if words[index] == "--":
             return index + 1
-        index += 2 if words[index] in NPM_VALUE_OPTIONS else 1
+        index += 2 if words[index] in value_options else 1
     return index
 
 
@@ -100,6 +105,55 @@ def _steps(command: str, operators: set[str]) -> list[str]:
     return [*parts, command[start:]]
 
 
+def lint_steps(top: Path, cfg: dict, base: str) -> list[str]:
+    """Keep standalone lint invocations and the directory changes that lead to them."""
+    command = repo.grouped(top, group_command(cfg)).replace("{base}", base)
+    if "\n" in command.strip() or any(match["operator"] != "&&" for match in _operators(command)):
+        return []
+    steps = []
+    directories = []
+    for part in _steps(command, {"&&"}):
+        try:
+            words = shlex.split(part)
+        except ValueError:
+            return []
+        if words[:1] == ["cd"]:
+            if len(words) != 2:
+                return []
+            directories.append(part.strip())
+            top = top / words[1]
+            continue
+        if words[:2] == ["node", "scripts/test.mjs"] and (top / "package.json").is_file():
+            package = json.loads((top / "package.json").read_text("utf-8"))
+            manager = package.get("packageManager", "").partition("@")[0]
+            if manager not in ("pnpm", "yarn", "npm") or not package.get("scripts", {}).get("lint"):
+                continue
+            part = f"corepack {manager} run lint"
+            words = part.split()
+        if words[:1] == ["corepack"]:
+            words = words[1:]
+        package_run = words[:1] in (["npm"], ["pnpm"], ["yarn"], ["bun"])
+        if package_run or words[:1] in (["npx"], ["uv"], ["poetry"]):
+            options = (("--directory", "-C", "--project", "--python", "-p", "--with", "--group", "--package")
+                       if words[0] in ("uv", "poetry") else
+                       NPM_VALUE_OPTIONS + ("--cwd", "--dir", "-C", "--filter", "-F"))
+            index = _runner_index(words, 1, options)
+            if index < len(words) and words[index] in ("run", "run-script", "exec"):
+                index = _runner_index(words, index + 1, options)
+            words = words[index:]
+        if package_run and words[:1] == ["lint"]:
+            scripts = _scripts(top)
+            if any(re.search(r"\b(?:test|pytest|vitest|jest|playwright|cypress)\b", scripts.get(name, ""))
+                   for name in ("prelint", "lint", "postlint")):
+                continue
+        if words and re.fullmatch(r"(?:node|python(?:3(?:\.\d+)?)?)(?:\.exe)?", Path(words[0]).name):
+            words = words[2:] if words[1:2] == ["-m"] else words[1:]
+        if words and (Path(words[0]).stem in {"lint", "eslint", "oxlint", "flake8", "pylint"}
+                      or words[:2] == ["ruff", "check"]):
+            steps.append(" && ".join([*directories, part.strip()]))
+    return steps
+
+
 def _browser_step(part: str, scripts: dict[str, str]) -> bool:
     """Is this step one Playwright or Cypress run, direct or as the only command of a package script?
 
@@ -137,7 +191,8 @@ def _browser_step(part: str, scripts: dict[str, str]) -> bool:
     return False
 
 
-def test_parts(top: Path, command: str, *, classify_browser: bool = True) -> list[tuple[str, str, str]]:
+def test_parts(top: Path, command: str, *, classify_browser: bool = True,
+               follow_directories: bool = False) -> list[tuple[str, str, str]]:
     """Classify the same runner and setup parts for advice and Python-only execution."""
     scripts = _scripts(top)
     parts = []
@@ -150,6 +205,11 @@ def test_parts(top: Path, command: str, *, classify_browser: bool = True) -> lis
             words = shlex.split(part)
         except ValueError:
             return []
+        if follow_directories and words[:1] == ["cd"] and len(words) == 2:
+            top = top / words[1]
+            if not top.is_dir():
+                return []
+            scripts = _scripts(top)
         names = [word.replace("\\", "/").rsplit("/", 1)[-1] for word in words]
         runner_words = words
         passthrough = ""
@@ -174,6 +234,72 @@ def test_parts(top: Path, command: str, *, classify_browser: bool = True) -> lis
             kind = "browser"
         parts.append((kind, part, passthrough))
     return parts
+
+
+def round_js_commands(top: Path, setup: list[str], kind: str, part: str,
+                      passthrough: str, base: str) -> tuple[str, str] | None:
+    """Build a list-only invocation without running the standalone setup steps."""
+    cwd = top
+    context = []
+    for step in setup:
+        words = shlex.split(step)
+        if words[:1] == ["cd"]:
+            if len(words) != 2 or not (cwd / words[1]).is_dir():
+                return None
+            cwd = (cwd / words[1]).resolve()
+        if words[:1] in (["cd"], ["export"], ["set"]):
+            context.append(step)
+    words = shlex.split(part)
+    script_index = 2 if words[1:2] in (["run"], ["run-script"]) else 1
+    manager = words[0]
+    scripts = _scripts(cwd)
+    if (manager in {"npm", "pnpm", "yarn", "bun"} and len(words) > script_index
+            and (script := words[script_index]) in scripts):
+        body = scripts[script]
+        if next(_operators(body), None) or "pre" + script in scripts or "post" + script in scripts:
+            return None
+        launcher = ["npm", "exec", "--yes=false", "--"] if manager == "npm" else [manager, "exec"]
+        words = launcher + shlex.split(body) + [word for word in words[script_index + 1:] if word != "--"]
+    elif words[:2] == ["npm", "exec"] and "--" not in words:
+        index = _npm_runner_index(words)
+        words.insert(index, "--")
+        quote = subprocess.list2cmdline if os.name == "nt" else shlex.join
+        part = quote(words)
+    runner = next((index for index, word in enumerate(words)
+                   if word.replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".cmd") == kind), None)
+    if runner is None:
+        return None
+    if runner and words[0] not in LAUNCHERS:
+        return None
+    args = words[runner + 1:]
+    if any(word.split("=", 1)[0] in {"--onlyChanged", "-o", "--lastCommit", "--findRelatedTests",
+                                   "--watch", "--watchAll", "--related", "--listTests", "--json"} for word in args):
+        return None
+    flag = "--changed" if kind == "vitest" else "--changedSince"
+    selectors = [(word.split("=", 1)[0], word.partition("=")[2] or next(iter(args[i + 1:]), ""))
+                 for i, word in enumerate(args) if word.split("=", 1)[0] in {"--changed", "--changedSince"}]
+    if selectors and selectors != [(flag, base)]:
+        return None
+    quote = subprocess.list2cmdline if os.name == "nt" else shlex.join
+    changed = ([] if selectors else [flag, base]) + ([] if "--passWithNoTests" in args else ["--passWithNoTests"])
+    discovery = words[:]
+    if kind == "vitest":
+        if discovery[runner + 1:runner + 2] == ["run"]:
+            discovery.pop(runner + 1)
+        discovery.insert(runner + 1, "list")
+        discover_args = ["--filesOnly", "--json"]
+        if "--run" not in args:
+            changed.append("--run")
+    else:
+        discover_args = ["--listTests", "--json"]
+        if "--ci" not in args:
+            changed.append("--ci")
+    if discovery[:1] == ["npx"] and "--no-install" not in discovery[:runner]:
+        discovery.insert(1, "--no-install")
+    elif discovery[:2] == ["npm", "exec"] and "--yes=false" not in discovery[:runner]:
+        discovery.insert(2, "--yes=false")
+    return " && ".join([*context, quote(discovery + changed + discover_args)]), (
+        part + passthrough + " " + quote(changed))
 
 
 def _combined_script(top: Path, command: str) -> str:

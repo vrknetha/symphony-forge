@@ -12,6 +12,7 @@ from test_antigravity_build import install_agy
 from test_close import env as close_env, finding
 from test_fix_agent_runs_wait_in_line import _until
 from test_lanes_agents import alive
+from test_proto_signoff import _client, _decision
 from test_run_records import records
 from test_story import DOC, approved_constitution, new_story
 from test_worker import calls
@@ -57,7 +58,7 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     repo.git("config", "core.hooksPath", "checkout-hooks", cwd=remote_shop)
     close.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n')
     repo.git("push", "-q", "origin", "main")
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
+    fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
     monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "agent-data"))
     (repo.bin / "claude_agent_sdk.py").unlink(missing_ok=True)
@@ -114,6 +115,10 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
                       if event["sid"] == fetch and event.get("param") == "core.hookspath"]
         assert hook_paths and Path(hook_paths[-1]).is_absolute()
         assert not Path(hook_paths[-1]).is_relative_to(remote_shop)
+    close.commit(repo.path, "forge.toml", settings + 'tools = "antigravity"\n')
+    repo.git("push", "-q", "origin", "main")
+    close.commit(shop, "forge.toml", settings + 'tools = "antigravity"\n')
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     refused = repo.forge("read", "BASKET", cwd=shop)
     assert refused.stderr.rstrip().endswith("then forge read BASKET"), refused.stderr
     monkeypatch.delenv("STUB_AGY_SIGNED_OUT")
@@ -127,6 +132,8 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     trace = tmp_path / "read-git.jsonl"
     monkeypatch.setenv("GIT_TRACE2_EVENT", str(trace))
     monkeypatch.setenv("GIT_TRACE2_CONFIG_PARAMS", "core.hooksPath")
+    read_at = "2026-09-26T11:00:00+00:00"
+    monkeypatch.setenv("FORGE_NOW", read_at)
     read = repo.forge("read", "BASKET", cwd=shop)
     assert read.returncode == 0, read.stdout + read.stderr
     git_events = calls(trace)
@@ -158,7 +165,24 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
                  if str(line.get("id", "")).startswith("read-") and "result" in line}
     assert decisions == {"read-outside": "yes", "read-unknown": "yes", "read-fetch": "no",
                          "read-inside": "yes"}
-    assert "See /plans/BASKET.md" in (shop / "plans/BASKET.read.md").read_text("utf-8")
+    notes_text = (shop / "plans/BASKET.read.md").read_text("utf-8")
+    assert "See /plans/BASKET.md" in notes_text
+    read_hash = next(line.partition(": ")[2] for line in notes_text.splitlines()
+                     if line.startswith("read_hash: "))
+    assert read_hash == repo.git("hash-object", "--", "plans/BASKET.md", cwd=shop)
+    round_number = int(next(line.partition(": ")[2] for line in notes_text.splitlines()
+                           if line.startswith("round: ")))
+    events = [json.loads(line) for line in
+              (repo.path / ".git/forge/events.jsonl").read_text("utf-8").splitlines()]
+    end = next(e for e in reversed(events) if e.get("item") == "BASKET" and e["event"] == "run end"
+               and e.get("kind") == "read" and e.get("outcome") == "completed")
+    start = next(e for e in events if e.get("id") == end["run_id"])
+    assert start["event"] == "run start" and start["kind"] == "read"
+    assert start["round"] == end["round"] == round_number
+    assert start["plan_hash"] == read_hash
+    assert start["at"] == end["at"] == read_at
+    assert f"run_started_at: {start['at']}" in notes_text
+    assert f"run_ended_at: {end['at']}" in notes_text
     doc.write_text(doc.read_text("utf-8").replace("A working-tree amendment.", "A second amendment."),
                    encoding="utf-8")
     rerun = repo.forge("read", "BASKET", cwd=shop)
@@ -180,7 +204,7 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     for name in ("STUB_AGY_SHOW", "STUB_AGY_TOUCH", "STUB_AGY_ESCAPE", "STUB_AGY_PEEK", "STUB_AGY_FETCH"):
         monkeypatch.delenv(name)
     monkeypatch.setenv("AGY_BIN", "agy.cmd" if os.name == "nt" else "agy")
-    close.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n'
+    close.commit(repo.path, "forge.toml", settings + 'tools = "antigravity"\n'
                  '[models.review.antigravity]\nmodel = "gemini-4-neon"\n')
     close.commit(repo.path, "obsolete.txt", "Old output.\n")
     repo.git("push", "-q", "origin", "main")
@@ -320,3 +344,34 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     assert f"Antigravity built {item}, so Forge will not let Antigravity review it." in refused.stderr
     assert repo.git("rev-parse", "HEAD", cwd=fix) == head
     assert len(calls(log)) == before
+
+
+@pytest.mark.platform
+def test_9_direct_antigravity_signoff_uses_the_isolated_snapshot(repo, tmp_path, monkeypatch):
+    """Direct Antigravity sign-off must review the isolated product snapshot."""
+    fix, answers, _ = _client(repo, tmp_path, monkeypatch)
+    log = install_agy(repo, monkeypatch)
+    fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
+    monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
+    config = fix / "forge.toml"
+    config.write_text(config.read_text("utf-8") + 'tools = "antigravity"\n', encoding="utf-8")
+    repo.git("add", "forge.toml", cwd=fix)
+    repo.git("commit", "-qm", "Choose Antigravity for sign-off", cwd=fix)
+    page = _decision(fix, answers)
+    monkeypatch.setenv("STUB_AGY_REVIEW", json.dumps({
+        "review_completion": "complete", "overall_correctness": "patch is correct",
+        "overall_explanation": "The product is ready.", "overall_confidence": 1,
+        "findings": [],
+    }))
+
+    accepted = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
+
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    assert "status: accepted" in page.read_text("utf-8")
+    launch = next(row for row in calls(log) if "argv" in row)
+    snapshot = Path(launch["cwd"])
+    assert launch["argv"][:2] == ["acp", "--gemini-dir"]
+    assert (snapshot / "PRODUCT.md").is_file()
+    assert (snapshot / "DESIGN.md").is_file()
+    assert not any((snapshot / path).exists() for path in (
+        ".factory", "plans", "docs/decisions"))

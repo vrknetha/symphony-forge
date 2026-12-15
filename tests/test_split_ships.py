@@ -19,7 +19,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {
     **{f"{host}/{rel}": source for host in (".claude", ".codex") for rel, source in {
         "skills/forge/standards.md": "src/forge/standards.md",
-        "skills/forge/migrate-skill.md": "src/forge/templates/migrate-skill.md",
         "skills/forge/plan-reference.md": "src/forge/templates/plan-reference.md",
         "skills/forge/run-reference.md": "src/forge/templates/run-reference.md",
         "skills/forge/close-reference.md": "src/forge/templates/close-reference.md",
@@ -53,7 +52,9 @@ SOURCES.update({f"{host}/skills/{path.relative_to(ROOT / 'src/forge/templates/sk
 # Built from code rather than copied: keep their output paths in the sync contract.
 GENERATED = {"plain": {".gitattributes", ".gitignore", ".forge/hooks.sh", ".forge/review-tests.py", ".claude/settings.json", ".codex/hooks.json",
                        ".codex/config.toml", ".agents/skills.json", ".agents/hooks.json",
-                       ".github/workflows/forge.yml", ".github/workflows/forge-review.yml", "git-hook/pre-commit",
+                       ".github/workflows/forge.yml", ".github/workflows/forge-nightly-fallback.yml",
+                       ".github/workflows/forge-review.yml",
+                       ".github/actions/forge-setup/action.yml", "git-hook/pre-commit",
                        "git-hook/pre-push", *ROLE_FILES}}
 GENERATED["claude_node"] = GENERATED["plain"] | {"CLAUDE.md"}
 

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tThe merge-order check omitted c-ready from the merges expected before the last one, after the same assertion omitted b-ready on the earlier Doctor pull request.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 576,
+      "text": "The merge-order check omitted c-ready from the merges expected before the last one, after the same assertion omitted b-ready on the earlier Doctor pull request.",
+      "from": "worker",
+      "item": "when-a-restarted-story-part-moves-a-tag",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tThe second CI failure showed neither ready change in the expected portion of the merge order. The same case passed locally after the default branch merge.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 576,
+      "text": "The second CI failure showed neither ready change in the expected portion of the merge order. The same case passed locally after the default branch merge.",
+      "from": "worker",
+      "item": "when-a-restarted-story-part-moves-a-tag",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/repo.py\tfetch_tags turns non-tag branch fetch failures (exit 1) into success",
+      "kind": "edge",
+      "path": "src/forge/repo.py",
+      "line": 376,
+      "text": "fetch_tags turns non-tag branch fetch failures (exit 1) into success",
+      "from": "review",
+      "item": "when-a-restarted-story-part-moves-a-tag",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

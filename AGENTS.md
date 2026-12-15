@@ -27,13 +27,15 @@ Plan choice cards may group questions.
 - Recommend one option first and say why. A list alone hands the work back.
 - Evidence contradicts the owner? Disagree once with the reason. Follow their decision to keep work moving.
 - Name a simpler approach before building to avoid needless work.
-- Name plausible readings and ask which applies to avoid hidden assumptions.
+- As coordinator, stay within scope. Test your assumptions, find the cause of failures and try another approach if the first fails.
+- Ask only when the answer changes the approved outcome, authority, risk or a one-way step. Otherwise decide, record `Ruling: <what> - <why>` and continue.
+- In Claude Code, Codex and Antigravity, Forge records a worker's final `Question:` and pauses work and close until you answer.
 - Get owner agreement before guarding rare races or security cases. Explain failure, likelihood and cost to prevent scope creep.
 - Require an explicit deployment request before Mainline Deploy setup or use, so the owner controls releases. Check installation. Install via the organization's catalog and host flow if needed. Follow its skill and wait for OAuth sign-in. Deploy only the requested app to the requested environment.
-- Speak only when something merges, a failure or finding needs the human, or a decision is theirs. Save attention. Start with three lines in plain sentences. Say what changed, what failed and what comes next. Add detail only if it changes the next action.
+- Speak only when something merges, a failure or finding needs the human, or a decision is theirs. Lead with the essentials. Say what changed, what failed and what comes next. Add detail only if it changes the next action.
 - Write replies, summaries and questions in plain English a non-native speaker understands on first read. Use everyday words like merge. Explain technical terms on first use. Agent notes and prompts are exempt. Keep numbers, uncertainty and status exact. A correlation stays a correlation, and a plan stays a plan.
 - Use no IDs, hashes or jargon in questions, pull request summaries or the board, except story keys shown small beside titles on the board.
-- For Forge faults, file a bug on Forge's GitHub with the Forge bug template's sections, fill every one and leave out the repo's code, names, paths and secrets.
+- For Forge faults, tell the person. Only after they agree, file a bug on Forge's GitHub with the Forge bug template's sections, fill every one and leave out the repo's code, names, paths and secrets.
 - Put shared review rules under `## Review rules` outside Forge's block. Review reads the default branch.
 <!-- forge:end -->
 
@@ -75,6 +77,8 @@ Each version bump adds `src/forge/release-notes/v<version>.md` for changes since
 ### Tests for Forge
 
 - Every round, including CI test mode, run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`. Fix failures, rerun and commit. Checks catch duplicate or missing rule labels and files over 1,200 lines.
-- Run the Forge command in tests and never import Forge. Use the new-repo and upgrade coverage rules above.
+- Keep at least one subprocess test for each CLI command, hook and refusal message.
+  Pure logic tests can use `from forge.score import …` for deterministic inputs and return values.
+  Use the new-repo and upgrade coverage rules above.
 - Real Codex calls require `FORGE_LIVE_CODEX=1` from codex-smoke. Leave it unset locally.
 - P1 for reusable process rules added only to this repo; ship them in templates or commands.

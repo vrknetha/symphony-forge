@@ -72,10 +72,14 @@ def test_1_docs_only_pr_keeps_the_test_runner_free(
 
     for command in (None, "sync"):
         if command:
-            # An existing repo must replace its old workflow, not keep init's output.
+            # Make one Forge-owned setting stale without adding a client step.
             path = client / ".github/workflows/forge.yml"
-            path.write_text("name: stale\non: pull_request\njobs:\n  tests:\n"
-                            "    runs-on: fast-tests\n    steps:\n      - run: echo stale\n", "utf-8")
+            workflow = path.read_text("utf-8")
+            jobs = _jobs(workflow)
+            stale_gate = jobs["tests-passed"].replace(
+                f"    runs-on: {json.dumps(runner)}", "    runs-on: ubuntu-20.04", 1)
+            assert stale_gate != jobs["tests-passed"]
+            path.write_text(workflow.replace(jobs["tests-passed"], stale_gate, 1), "utf-8")
             synced = repo.forge(command, cwd=client)
             assert synced.returncode == 0, synced.stdout + synced.stderr
         jobs = _jobs((client / ".github/workflows/forge.yml").read_text("utf-8"))

@@ -1,0 +1,136 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board_app/insights.js\tKeep readable range results visible when a background refresh fails\tFORGE-ITEMTIME-1/RANGE-UI",
+      "kind": "bug",
+      "path": "src/forge/board_app/insights.js",
+      "line": 210,
+      "text": "Keep readable range results visible when a background refresh fails",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_app/insights.js\tPrevent live refreshes from indefinitely postponing range totals\tFORGE-ITEMTIME-1/RANGE-UI",
+      "kind": "bug",
+      "path": "src/forge/board_app/insights.js",
+      "line": 374,
+      "text": "Prevent live refreshes from indefinitely postponing range totals",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_app/releases.js\tFrequent SSE board refreshes on a busy repo cancel and drop slow in-flight page=insights responses before draw() runs.",
+      "kind": "bug",
+      "path": "src/forge/board_app/releases.js",
+      "line": 73,
+      "text": "Frequent SSE board refreshes on a busy repo cancel and drop slow in-flight page=insights responses before draw() runs.",
+      "from": "worker",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tSync the updated board instructions into both Forge skill copies\tFORGE-ITEMTIME-1/RANGE-UI",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 520,
+      "text": "Sync the updated board instructions into both Forge skill copies",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_releases_insights.py\tGate: functional check\tFORGE-ITEMTIME-1/RANGE-UI",
+      "kind": "bug",
+      "path": "tests/test_board_releases_insights.py",
+      "line": 421,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_releases_insights.py\tTest: Reporting works in Forge, new and newly adopted clients, and existing clients after upgrade\tFORGE-ITEMTIME-1/RANGE-UI",
+      "kind": "bug",
+      "path": "tests/test_board_releases_insights.py",
+      "line": 447,
+      "text": "Test: Reporting works in Forge, new and newly adopted clients, and existing clients after upgrade",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_releases_insights.py\tTest: The board shows durations and percentages for each item and for a selected date range\tFORGE-ITEMTIME-1/RANGE-UI",
+      "kind": "bug",
+      "path": "tests/test_board_releases_insights.py",
+      "line": 269,
+      "text": "Test: The board shows durations and percentages for each item and for a selected date range",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_app/insights.js\tFollow-up: Avoid rebuilding every collapsed breakdown on each Insights refresh",
+      "kind": "edge",
+      "path": "src/forge/board_app/insights.js",
+      "line": 149,
+      "text": "Follow-up: Avoid rebuilding every collapsed breakdown on each Insights refresh",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_app/insights.js\tFollow-up: Clear the previous date range while loading a new selection",
+      "kind": "edge",
+      "path": "src/forge/board_app/insights.js",
+      "line": 220,
+      "text": "Follow-up: Clear the previous date range while loading a new selection",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_app/insights.js\tShow the unreadable state when an empty range refresh loses coverage",
+      "kind": "edge",
+      "path": "src/forge/board_app/insights.js",
+      "line": 132,
+      "text": "Show the unreadable state when an empty range refresh loses coverage",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_app/pages.css\tFollow-up: Keep item durations in the phone grid's duration column",
+      "kind": "edge",
+      "path": "src/forge/board_app/pages.css",
+      "line": 402,
+      "text": "Follow-up: Keep item durations in the phone grid's duration column",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tSync the updated board instructions into both Forge skill copies",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 520,
+      "text": "Sync the updated board instructions into both Forge skill copies",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/RANGE-UI",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

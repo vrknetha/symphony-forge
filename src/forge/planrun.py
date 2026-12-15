@@ -10,6 +10,8 @@ from typing import BinaryIO
 from forge import agent_tools, antigravity, approval, box_rounds, codex, design, machine, nextstep, repo, roles, routing, runner, story, task, worker
 
 QUESTION = "### Question for the owner"
+APPROVAL = "The plan is ready for your approval."
+DESIGN_QUESTION = "Can you add the screen design and link it in the plan?"
 EVIDENCE = "<Evidence, edge cases and the tests that prove item 1.>"
 
 
@@ -25,8 +27,10 @@ def eligible(key: str, folder: Path, lock_path: Path) -> bool:
     return approval.waiting_digest(key, folder) is not None
 
 
-def _needs_owner(key: str, question: str) -> int:
+def _needs_owner(key: str, question: str, step: str = "") -> int:
     print(f"The plan for {key} needs you.\n{question}")
+    if step:
+        print(step)
     return 1
 
 
@@ -134,10 +138,10 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
         elif any(line.startswith("Next: give finding ") and line.endswith(f", then forge read {key}")
                  for line in lines):
             step = "answer"
-        elif any(line.startswith(f"Next: forge read {key} --resolve ") for line in lines):
-            return _needs_owner(key, story.read_question(text, (folder / notes).read_text(encoding="utf-8")))
+        elif choice := next((line for line in lines if line.startswith(f"Next: forge read {key} --resolve ")), ""):
+            return _needs_owner(key, story.read_question(text, (folder / notes).read_text(encoding="utf-8")), choice)
         elif any(" is waiting for approval" in line for line in lines):
-            return _needs_owner(key, "The plan is ready for your approval.")
+            return _needs_owner(key, APPROVAL)
         else:
             return 3
 
@@ -147,7 +151,7 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
         try:
             design.check(folder, text)
         except repo.Refused:
-            return _needs_owner(key, "Can you add the screen design and link it in the plan?")
+            return _needs_owner(key, DESIGN_QUESTION)
         result = subprocess.run(
             runner._child_cmd(["read", key]), cwd=folder,
             env=runner._runner_env({"FORGE_RUNNER": "1", "FORGE_RUNNER_AS": family}),

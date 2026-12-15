@@ -1,0 +1,99 @@
+{
+  "allow_large": "Owner approved cutting v1.2.62 and delegated overnight continuation; version bump requires updating all matching v1.2.62 version pins and release notes together.",
+  "base": "2508525882a991bd2e5b4cd228c6aca548df8a5a",
+  "branch": "fix/forge-reports-v1-2-61-and-has-no-v1-2-62",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a27197-1663-79f2-9314-896c68dbebfd",
+    "head": null,
+    "start": "142358cf98d5172ad9944d4754057ce2a0afa841"
+  },
+  "done_when": "The cut commit reports v1.2.62 across the package, installers, plugin and CI, and .github/release-notes-check.py passes with notes covering all client-visible changes since v1.2.61, preserving unresolved entries verbatim and repeating resolved titles verbatim under Fixed known issues.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.62.md",
+      "file": "src/forge/release-notes/v1.2.62.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 18,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: v1.2.62 notes say interface rules instead of UI rules for forge test --handback",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9858ce1b237362fddd2103372c0c85e329e1b94ff5e37606ecc87e236b4903d1",
+    "changed": "984bd61738e3a4abed42db3b3efc4506f4ccbc5fe531a59f1f1c59410cc66657",
+    "commit": "ffec1b2b91f7339c38e38285feb91ed75382ce7a",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f3a75ece-1310-4bbd-bfb4-87e5fabb5e4e",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 3,
+  "scope": [
+    ".claude-plugin/marketplace.json",
+    "forge.toml",
+    "scripts/install-mac.sh",
+    "scripts/install-windows.ps1",
+    "src/forge/__init__.py",
+    "src/forge/mod/.claude-plugin/plugin.json",
+    "tests/test_release_version.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T22:46:57.720324+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T22:47:34.854684+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T22:52:29.187566+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T23:01:17.011217+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T00:40:00.431590+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T00:52:10.939624+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e9ede940-7cc5-4b04-86a9-c0b35a9fe07b",
+    "head": "adbb588da8a062d6ccaea98f11b0e42f3ad368ac",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "355581e920ad56429ed5d15b",
+    "d4b8c0c3fefbc89e89bbd329"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Forge reports v1.2.61 and has no v1.2.62 notes explaining the client-visible changes already merged since that release.",
+  "worker": "codex"
+}

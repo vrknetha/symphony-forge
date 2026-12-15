@@ -14,6 +14,7 @@ STORY = "FORGE-REVIEWPROOF-1"
                                               ("P0", "Gain 1, Work 5, Harm 1")])
 def test_3_close_shows_reviewer_severity_and_merge_status(env, tmp_path, priority, scores):
     _prepare_client(env, tmp_path, "new-client")
+    env.use_local_tests()
     title = "Saving drops the basket"
     item, where = env.start_fix(steps=[])
     env.reviews(blocked(_scored(priority, title, scores)))
@@ -92,7 +93,7 @@ def test_5_close_rechecks_an_old_migration_floor_and_shows_saved_severity(env, t
     current = config.split('"')[1]
     old = "migrations/0001_preferences.sql"
     env.commit(env.repo.path, old, "-- Create preferences\n")
-    _on_release(env.repo, tmp_path, "v1.2.49")
+    current_launcher = _on_release(env.repo, tmp_path, "v1.2.49")
     _move_to(env.repo, tmp_path, config, "v1.2.49", "fix/earlier")
     env.repo.git("config", "core.hooksPath", (tmp_path / "fixture-hooks").as_posix())
     item, where = env.start_fix(steps=[])
@@ -106,7 +107,7 @@ def test_5_close_rechecks_an_old_migration_floor_and_shows_saved_severity(env, t
     env.open_pr(published)
 
     # Use the new executable on the same branch and the same published review.
-    _on_release(env.repo, tmp_path, None)
+    (env.repo.bin / "forge").write_text(current_launcher, "utf-8")
     _move_to(env.repo, tmp_path, config, current, "fix/upgrade")
     env.repo.git("merge", "-q", "--no-edit", "origin/main", cwd=where)
     after = env.close(item)

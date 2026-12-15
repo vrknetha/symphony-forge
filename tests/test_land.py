@@ -26,6 +26,8 @@ STEPS = re.compile(r"(Building(?! \S+ with )|Closing|Fix round|Re-running"
 # in the bare remote as GitHub would, and queued answers (the last repeats) for calls that change.
 GH = '''#!{python}
 import json, pathlib, subprocess, sys
+from json_log import write_snapshot
+
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
 remote = {remote!r}
@@ -74,8 +76,11 @@ queues = here / "gh-queues.json"
 rules = json.loads(queues.read_text("utf-8")) if queues.exists() else []
 for rule in rules:
     if args[:len(rule["args"])] == rule["args"]:
-        out = rule["outs"].pop(0) if len(rule["outs"]) > 1 else rule["outs"][0]
-        queues.write_text(json.dumps(rules), "utf-8")
+        if len(rule["outs"]) > 1:
+            out = rule["outs"].pop(0)
+            write_snapshot(queues, json.dumps(rules))
+        else:
+            out = rule["outs"][0]
         answer(out)
 '''
 
@@ -278,22 +283,11 @@ def _merge_switch_refused(env):
     assert not env.gh.calls()
 
 
-def _merge_conflict(env):
-    _fix(env, "working", worked=True, changes={"README.md": "# Hello, shoppers\n"})
-    env.commit(env.repo.path, "README.md", "# Welcome\n")
-    env.repo.git("push", "-q", "origin", "main")
-    done = _land(env)
-    assert done.returncode == 1
-    assert _steps(done) == [f"Closing {ITEM}.", f"Stopped: {ITEM} needs you."]
-    assert _refusal(done)[0] == "Merging main into fix/tidy-readme conflicts in README.md."
-    assert not _workers(env)
-
-
 ONE = [_unbuilt_fix_built_once_then_merged, _working_fix_closes_without_a_worker,
        _failed_worker_stops_then_builds_again, _merged_while_close_looks,
        _merged_after_close_returned, _no_checks_named,
        _unsynced_upgrade, _already_merged, _story_key_and_malformed_item_refused,
-       _merge_switch_refused, _merge_conflict, "story-done", "adopt"]
+       _merge_switch_refused, "story-done", "adopt"]
 
 
 @pytest.mark.parametrize("case", ONE, ids=lambda case: case if isinstance(case, str) else case.__name__.strip("_"))

@@ -88,6 +88,7 @@ def test_2_merge_dispatches_full_suite_or_gives_manual_command(repo, gh, github,
         "head": {"ref": "fix/repair", "repo": {"id": 7}},
         "base": {"ref": "main", "repo": {"id": 7}}}]
     endpoint = f"{api}/actions/workflows/nightly.yml/dispatches"
+    answers[f"{api}/actions/workflows/nightly.yml/runs"] = {"workflow_runs": [{"conclusion": "failure"}]}
     link = "https://github.com/acme/shop/actions/runs/99"
     answers[endpoint] = {"workflow_run_id": 99, "html_url": link} if available else HTTPStatus.FORBIDDEN
     event = tmp_path / "event.json"

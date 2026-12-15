@@ -1,4 +1,4 @@
-"""Antigravity has no verified source for a typed plan approval."""
+"""Only verified Antigravity submissions can replace terminal approval."""
 
 import re
 
@@ -36,7 +36,7 @@ def test_4_antigravity_approval_follows_verified_submission(
 def test_5_unverified_antigravity_prompts_leave_approval_pending_and_name_the_fallback(
     repo, monkeypatch,
 ):
-    """Rule: An Antigravity chat sends approval to the owner's terminal."""
+    """Rule: Offer both verified actions before the former terminal-only fallback."""
     setup(repo, kind="client")
     ready(repo, "SHOP")
     digest = re.search(r"approve_plan_([0-9a-f]{64})", repo.forge("next").stdout)[1]
@@ -57,7 +57,12 @@ def test_5_unverified_antigravity_prompts_leave_approval_pending_and_name_the_fa
     shown = repo.forge("next").stdout
     assert "is waiting for approval" in shown
     assert "Ask the owner to type in their terminal: forge story approve SHOP" in shown
-    assert f"approve SHOP {digest[:6]}" not in shown
+    assert f"approve SHOP {digest[:6]}" in shown
+    assert 'ask_question' in shown and '"Approve this plan?"' in shown
+    assert '"Approve plan", "Request changes", "Stop"' in shown
+    assert "unchanged" in shown and "Recorded the approval" in shown
+    assert "forge next" in shown and "new code" in shown
+    assert "approve_plan_" not in shown and "ExitPlanMode" not in shown
     refused = repo.forge("story", "approve", "SHOP", input="y\n")
     assert refused.returncode != 0
     assert "Only a person can approve, in their own terminal. Nothing changed." in refused.stderr

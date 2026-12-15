@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from functools import cache
 from pathlib import Path
 from typing import Any
 
-from forge import board, board_facts, codex, githooks, machine, mainred, native, nextstep, owner_choices, repo, review, stops, story, task
+from forge import board, board_facts, codex, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task
 
 Item = dict[str, Any]
 CHECK_WAIT = "Wait for the checks to finish."
@@ -17,7 +17,52 @@ NEXT_ITEM = re.compile(r"Next: forge (task start|work|close|merge|land) (\S+)")
 PART_KEY = re.compile(r"(?<![\w/-])[A-Z][A-Z0-9-]*/[A-Z0-9][A-Z0-9-]*(?![\w/-])")
 
 
-def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full_run_failed: bool) -> list[Item]:
+def _saved(top: Path) -> dict[str, bool]:
+    value = repo.git("config", "--local", "--default", "", "--get", "forge.queueOrder", cwd=top)
+    return {token.removeprefix("*"): token.startswith("*") for token in value.split()}
+
+
+def _ordered(saved: dict[str, bool], ids: Iterable[str]) -> list[str]:
+    visible = set(ids)
+    return [key for key in saved if key in visible] + sorted(visible - saved.keys())
+
+
+def ordered_ids(top: Path, ids: Iterable[str]) -> list[str]:
+    return _ordered(_saved(top), ids)
+
+
+def move(top: Path, queue: list[Item], item: str, target: str, after: bool) -> int:
+    visible = {row["key"]: row for row in queue}
+    for key in (item, target):
+        if key not in visible:
+            raise repo.Refused(f'No item in the queue has the key "{key}". Choose a key from the list.', "forge next --queue")
+    if item == target:
+        raise repo.Refused("Choose two different items from the queue.", "forge next --queue")
+    saved = _saved(top)
+    order = list(dict.fromkeys([*saved, *visible]))
+    order.remove(item)
+    order.insert(order.index(target) + int(after), item)
+    saved[item] = True
+    value = " ".join(("*" if saved.get(key) else "") + key for key in order)
+    repo.git("config", "--local", "forge.queueOrder", value, cwd=top)
+    keys = [key for key in order if key in visible]
+    row = visible[item]
+    print(f'Moved "{row["title"]}" from {row["place"]} to {keys.index(item) + 1}.')
+    if row["state"] != "Can start now":
+        print(row["state"] + ". " + row["action"])
+    for place, key in enumerate(keys, 1):
+        if visible[key]["state"] == "Can start now":
+            print(f'Item {place} is next: "{visible[key]["title"]}".')
+            break
+    else:
+        print("No item can start now.")
+    return 0
+
+
+def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full_run_failed: bool,
+         entries: Item | None = None) -> list[Item]:
+    from forge import recovery
+
     trees = history["worktrees"]
     pr_checks = {pr["headRefName"]: pr for pr in checks if pr.get("headRefName")}
     opened = {pr["headRefName"]: pr for pr in (github or {}).get("open", []) if pr.get("headRefName")}
@@ -45,8 +90,8 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
     roadmap = {entry["key"]: entry.get("status") for entry in repo.roadmap(main_checkout)}
     planned = {}
     names = {}
-    for key in dict.fromkeys([*roadmap, *sorted(plans)]):
-        if key not in plans or roadmap.get(key) in ("dropped", "superseded"):
+    for key in plans:
+        if roadmap.get(key) in ("dropped", "superseded"):
             continue
         path, state, plan = plans[key]
         done = state.get("status") == "done"
@@ -126,7 +171,7 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             elif pr:
                 status, action = "Waiting", CHECK_WAIT
             elif current_approval:
-                status, action = owner_stops.get(item) or plan_wait() or _unstarted(top, item, spec, history, busy(), title)
+                status, action = owner_stops.get(item) or plan_wait() or _unstarted(top, item, spec, parts, history, busy(), title)
             else:
                 continue
             add(item, "Story part", title(item), status, action)
@@ -161,7 +206,18 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         add(item, "Fix", state.get("title") or state.get("why") or title(item), status, action)
 
     _mark_groups(result, pr_checks, prs)
-    return result
+    if entries:
+        result = recovery.queue_rows(result, entries)
+    saved = _saved(top)
+    visible = {row["key"]: row for row in result}
+    queue = []
+    for place, key in enumerate(_ordered(saved, visible), 1):
+        row = visible[key]
+        row["place"] = place
+        if saved.get(key):
+            row["moved"] = True
+        queue.append(row)
+    return queue
 
 
 def _plan_wait(top: Path, key: str, record: Item, plan: str, path: Path | None, history: Item) -> tuple[str, str] | None:
@@ -178,10 +234,11 @@ def _plan_wait(top: Path, key: str, record: Item, plan: str, path: Path | None, 
     return None
 
 
-def _unstarted(top: Path, item: str, spec: Item, history: Item, busy: dict[str, list[str]],
+def _unstarted(top: Path, item: str, spec: Item, parts: Item, history: Item, busy: dict[str, list[str]],
                title: Callable[[str], str]) -> tuple[str, str]:
     main = history["landed"]
-    after, scope = task.cell_list(spec.get("After", "")), task.cell_list(spec.get("Scope", ""))
+    after = plan_scope.after_parts(top, item.split("/", 1)[0], spec, parts, history)
+    scope = task.cell_list(spec.get("Scope", ""))
     _, error = repo.command_fact(("can start", item, tuple(after), tuple(scope), main), top,
                                  lambda: task.can_start(item, after, scope, busy, main, top))
     pending = [dep for dep in task.waits_for(item, after, scope, busy) if not task._merged(main, dep, top)]
@@ -335,7 +392,7 @@ def runner_advice(report: list[str], queue: list[Item] | None) -> list[str]:
             rest = line[match.end():].split("  #", 1)[0].split()
             if verb == "land" and rest:
                 if item in merges and all(key in merges for key in rest):
-                    candidates.append((merges[item], line))
+                    candidates.append((min(merges[key] for key in (item, *rest)), line))
             elif item in places:
                 candidates.append((places[item], line))
     return runner.next_action([line for _, line in sorted(candidates)])
