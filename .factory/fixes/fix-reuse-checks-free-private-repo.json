@@ -21,8 +21,8 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T10:31:40.324572+00:00",
@@ -36,13 +36,18 @@
     {
       "at": "2026-12-15T10:53:30.603023+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-15T10:59:43.027566+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "4b4014f193480f762d63dec8502950afbdfd20e4",
+    "close": "68adbd53-608b-4f87-8df1-32b17cf17ab8",
+    "head": "32372656df9d5335d7bed71b3da6b2f6416960ba",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Allow disjoint check reuse on private GitHub Free repos where branch rules API returns 403",
