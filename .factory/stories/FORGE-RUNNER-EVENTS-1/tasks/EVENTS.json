@@ -58,9 +58,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "18b7eda7c57459e830822f908139bce6deea9f5f6e8bc0d9e4719af8136f6209",
-    "changed": "94e3541384edd1c67cdf437d26ffc5ccc0e2fa993074debeaa30c3910ad0a29d",
-    "commit": "05eb4dc46cbe2843961749c3e46fbfcc0a8d0fc2",
+    "branch_diff": "b089236958227f00b80f4c9d17066da910e0826f1e0a83825e3fd8395091b7b3",
+    "changed": "59e4be99394b0185fb6e2a822ef8e31913fd62e0315e63fff214620b00f9c008",
+    "commit": "ae21fd904174621969ce1a6f3a4ea9caadcf9bc1",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
@@ -69,33 +69,33 @@
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a developer has exhausted the available filesystem watches while a child is running.\nThe previous read-only event loop is fixed, but the subscription repair introduces another periodic scan. Line 462 schedules every remembered repository whenever any global watch is missing, and wait_deadline caps the next wait at one second. This continues for the entire outage, even when only the source-code watch failed and repository subscriptions remain healthy. The ruling explicitly prohibits timer-driven local work scans. Retry failed registrations separately and compare affected watched inputs across the outage so only actual changes schedule work.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - filesystem watches are exhausted while a child remains active.\nThe repair stops scheduling Git work for unchanged repositories, but every failed source subscription still calls `_source_dir_sig`, which recursively walks the entire source tree and stats every Python file. The one-second retry deadline at lines 518\u2013524 also returns through `runner.py:574`, rebuilding the remembered-repository inventory even when only the source watch failed. These periodic local scans continue throughout the outage. Retry missing registrations independently of the repository pass and defer recursive source inspection until recovery or a genuine work event.",
         "file": "src/forge/runner_events.py",
         "gain": 4,
         "harm": 3,
-        "line": 462,
+        "line": 444,
         "priority": "P1",
         "required_done_when": true,
         "title": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - the runner encounters the watch exhaustion simulated by the new platform test.\nThe healthy-observer phase now verifies a nonempty trace across short former scan intervals. However, the watch_limit branch creates another fix with explicit runner wakes disabled and waits for admission without checking Git activity while the first child is held. The periodic repository scans at runner_events.py:462 therefore satisfy this test. Verify a quiet trace during subscription retries, then trigger a watched input change and verify recovery. This would catch the remaining violation of the same Done-when item.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - the platform test encounters its simulated watch exhaustion and subscriptions subsequently become available.\nThe new quiet windows detect repeated Git commands, but the recursive source scans at `runner_events.py:444` leave that trace unchanged. The test also enables registration at line 140 and immediately releases the children, so their exit can complete the work even if native subscriptions never recover. Check that unchanged inputs cause no repeated local inventory scans and establish successful registration while the child is still held before verifying a subsequent file-triggered wake.",
         "file": "tests/test_runner_events.py",
         "gain": 3,
         "harm": 3,
-        "line": 104,
+        "line": 140,
         "priority": "P1",
         "title": "Test: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
         "work": 2
       }
     ],
-    "id": "37553ea5-270f-433b-99ff-aed5702564fe",
+    "id": "dd5b4789-8387-429d-ada7-f597ae8983ee",
     "last_finding_number": 4,
     "status": "blocked"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -159,16 +159,21 @@
       "at": "2026-12-15T02:30:10.613899+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T03:24:28.612714+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T03:24:28.613958+00:00",
+      "round": 3,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-15T02:27:09.168780+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-15T03:24:28.613958+00:00",
     "file": "src/forge/runner_events.py",
-    "reason": "Continue with recommended: one more round to fix watch-exhaustion subscription retry without periodic local repo scans.",
-    "wait_id": "7e543577-736d-43ea-805d-0166f645112f",
-    "worker_round": 2
+    "wait_id": "d8ca8176-b533-4b9c-b87c-4438bd40b5d9"
   },
   "stuck": {
     "close": "c6240691-6d09-4b06-ad08-bff2e59e0ba3",
