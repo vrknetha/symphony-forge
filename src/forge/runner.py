@@ -410,7 +410,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     disk_key: tuple[Path, str] | None = None
     repos_file = machine._repos_file()
     events = runner_events.EventWaiter()
-    events.arm_runner(wake_path, repos_file, Path(__file__).parent)
+    events.arm_runner(wake_path, repos_file, Path(__file__).parent,
+                      on_error=lambda msg: _log_append(disk_top, msg))
 
     def start_child(key: tuple[Path, str], proc: subprocess.Popen[bytes], out_path: Path, branch: str) -> None:
         running[key] = (proc, out_path, branch)
@@ -572,7 +573,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         repos_before = runner_events._stat_sig(repos_file)
         remembered = [top for top in machine.remembered() if _allowed_repo(top)]
         events.note_if_changed(repos_file, repos_before)
-        remembered_set = events.sync_repos(seen_repos, remembered, remote_checks, woken, pass_needed, stops._path)
+        remembered_set = events.sync_repos(
+            seen_repos, remembered, remote_checks, woken, pass_needed, stops._path,
+            on_error=_log_append, recheck_degraded=not arrived and bool(running or polling or pending_repos),
+        )
         pending_repos.intersection_update(remembered_set)
         pass_needed.intersection_update(remembered_set)
         current_wake = _wake_mtime(wake_path)
@@ -1188,7 +1192,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 continue
             if result is not None:
                 return result
-            events.wait(None if "paused" in runner_info else runner_events.next_deadline(
-                retries, repo_retries, stop_retries, remote_checks, polling, epoch))
+            deadline = runner_events.next_deadline(
+                retries, repo_retries, stop_retries, remote_checks, polling, epoch)
+            events.wait(events.wait_deadline(deadline, paused="paused" in runner_info, now=time.monotonic()))
     finally:
         events.close()

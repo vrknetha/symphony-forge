@@ -7,15 +7,35 @@ import os
 import subprocess
 import threading
 import time
-import types
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from watchdog.events import FileSystemEvent, FileSystemEventHandler
+from watchdog.events import (
+    EventsLostEvent,
+    FileAttribEvent,
+    FileClosedEvent,
+    FileCreatedEvent,
+    FileDeletedEvent,
+    FileModifiedEvent,
+    FileMovedEvent,
+    FileSystemEvent,
+    FileSystemEventHandler,
+)
 from watchdog.observers import Observer
 from watchdog.observers.polling import PollingObserver
+
+_CHANGE_EVENTS: tuple[type[FileSystemEvent], ...] = (
+    FileCreatedEvent,
+    FileModifiedEvent,
+    FileDeletedEvent,
+    FileMovedEvent,
+    FileAttribEvent,
+    FileClosedEvent,
+    EventsLostEvent,
+)
+_WATCH_RETRY = 1.0
 
 if os.name == "nt":
     import msvcrt
@@ -98,7 +118,10 @@ class _DispatchHandler(FileSystemEventHandler):
         self._dir_key = dir_key
 
     def on_any_event(self, event: FileSystemEvent) -> None:
-        if event.is_directory:
+        if isinstance(event, EventsLostEvent):
+            self._waiter._handle_events_lost(self._dir_key)
+            return
+        if event.is_directory or not isinstance(event, _CHANGE_EVENTS):
             return
         candidates = [event.src_path]
         dest = getattr(event, "dest_path", "")
@@ -126,6 +149,12 @@ class EventWaiter:
         self._self_writes: dict[str, tuple[int, int, int] | None] = {}
         self._child_waiters: set[int] = set()
         self._lock_waiters: set[str] = set()
+        self._watched_global: set[str] = set()
+        self._watched_repos: set[Path] = set()
+        self._missing_global: set[str] = set()
+        self._missing_repos: set[Path] = set()
+        self._reported_errors: set[tuple[str, str]] = set()
+        self._global_args: tuple[Path, Path, Path] | None = None
         self._observer = _native_observer()
         self._observer.start()
 
@@ -154,13 +183,12 @@ class EventWaiter:
             entry = self._watches.get(dir_key)
             if entry is None:
                 if not directory.is_dir():
-                    return
+                    raise FileNotFoundError(directory)
                 entry = _DirWatch(directory=directory, recursive=recursive)
                 handler = _DispatchHandler(self, dir_key)
-                try:
-                    entry.handle = self._observer.schedule(handler, str(directory), recursive=recursive)
-                except OSError:
-                    return
+                entry.handle = self._observer.schedule(
+                    handler, str(directory), recursive=recursive, event_filter=list(_CHANGE_EVENTS),
+                )
                 self._watches[dir_key] = entry
             if is_dir:
                 entry.predicates[tag] = match
@@ -268,22 +296,14 @@ class EventWaiter:
     def wait(self, deadline: float | None = None) -> set[Any]:
         """Block until a change is signaled or `deadline` (monotonic) is reached."""
         with self._cond:
-            if self._dirty or self._closed:
-                return set(self._pending)
-            if deadline is None:
-                self._cond.wait()
-                return set(self._pending)
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                return set(self._pending)
-            if not isinstance(time.sleep, types.BuiltinFunctionType):
-                self._cond.release()
-                try:
-                    time.sleep(remaining)
-                finally:
-                    self._cond.acquire()
-                return set(self._pending)
-            self._cond.wait(timeout=remaining)
+            while not self._dirty and not self._closed:
+                if deadline is None:
+                    self._cond.wait()
+                    continue
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                self._cond.wait(timeout=remaining)
             return set(self._pending)
 
     def close(self) -> None:
@@ -329,18 +349,63 @@ class EventWaiter:
         for tag in matched_tags:
             self.signal(tag)
 
+    def _handle_events_lost(self, dir_key: tuple[str, bool]) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            entry = self._watches.get(dir_key)
+            if entry is None:
+                return
+            tags = [*entry.files.values(), *entry.predicates.keys()]
+        for tag in tags:
+            self.signal(tag)
+
+    @property
+    def degraded(self) -> bool:
+        return bool(self._missing_global or self._missing_repos)
+
+    def _report_watch_error(
+        self,
+        key: str,
+        exc: OSError,
+        on_error: Callable[[str], None] | None,
+    ) -> None:
+        marker = (key, str(exc))
+        if marker not in self._reported_errors:
+            self._reported_errors.add(marker)
+            if on_error is not None:
+                on_error(f"[runner] Could not watch {key}: {exc}\n")
+
     def note_if_changed(self, path: Path, before: tuple[int, int, int] | None) -> None:
         if _stat_sig(path) != before:
             self.note_self_write(path)
 
-    def arm_runner(self, wake_path: Path, repos_file: Path, source_dir: Path) -> None:
-        self.watch_path(wake_path, tag=("wake",))
-        self.watch_path(repos_file, tag=("repos",))
-        self.watch_path(wake_path.parent / "agent-runs.json", tag=("lanes",))
-        self.watch_path(
-            source_dir, recursive=True, tag=("code",), is_dir=True,
-            match=lambda p: p.suffix == ".py" and "__pycache__" not in p.parts,
-        )
+    def arm_runner(
+        self,
+        wake_path: Path,
+        repos_file: Path,
+        source_dir: Path,
+        *,
+        on_error: Callable[[str], None] | None = None,
+    ) -> None:
+        self._global_args = (wake_path, repos_file, source_dir)
+        targets: list[tuple[str, Path, bool, Any, Callable[[Path], bool] | None, bool]] = [
+            ("wake", wake_path, False, ("wake",), None, False),
+            ("repos", repos_file, False, ("repos",), None, False),
+            ("lanes", wake_path.parent / "agent-runs.json", False, ("lanes",), None, False),
+            ("code", source_dir, True, ("code",), lambda p: p.suffix == ".py" and "__pycache__" not in p.parts, True),
+        ]
+        for name, path, recursive, tag, match, is_dir in targets:
+            if name in self._watched_global:
+                continue
+            try:
+                self.watch_path(path, recursive=recursive, tag=tag, match=match, is_dir=is_dir)
+            except OSError as exc:
+                self._missing_global.add(name)
+                self._report_watch_error(str(path), exc, on_error)
+            else:
+                self._watched_global.add(name)
+                self._missing_global.discard(name)
 
     def sync_repos(
         self,
@@ -350,21 +415,60 @@ class EventWaiter:
         woken: set[Path],
         pass_needed: set[Path],
         stop_path: Callable[[Path], Path],
+        *,
+        on_error: Callable[[Path, str], None] | None = None,
+        recheck_degraded: bool = False,
     ) -> set[Path]:
+        if self._missing_global and self._global_args is not None:
+            log_top = remembered[0] if remembered else None
+            self.arm_runner(
+                *self._global_args,
+                on_error=(lambda msg: on_error(log_top, msg)) if on_error and log_top else None,
+            )
         remembered_set = set(remembered)
         for stale in list(seen_repos - remembered_set):
             seen_repos.discard(stale)
+            self._watched_repos.discard(stale)
+            self._missing_repos.discard(stale)
             remote_checks.pop(stale, None)
             self.unwatch_path(stop_path(stale))
             self.unwatch_path(stale / "forge.toml")
+        self._missing_repos.intersection_update(remembered_set)
         for top in remembered:
+            if top not in self._watched_repos:
+                stops_file = stop_path(top)
+                toml_file = top / "forge.toml"
+                try:
+                    self.watch_path(stops_file, tag=("repo", top))
+                    try:
+                        self.watch_path(toml_file, tag=("repo", top))
+                    except OSError:
+                        self.unwatch_path(stops_file)
+                        raise
+                except OSError as exc:
+                    self._missing_repos.add(top)
+                    self._report_watch_error(
+                        str(top), exc,
+                        (lambda msg, repo_top=top: on_error(repo_top, msg)) if on_error else None,
+                    )
+                else:
+                    self._watched_repos.add(top)
+                    self._missing_repos.discard(top)
             if top not in seen_repos:
                 seen_repos.add(top)
-                self.watch_path(stop_path(top), tag=("repo", top))
-                self.watch_path(top / "forge.toml", tag=("repo", top))
                 woken.add(top)
                 pass_needed.add(top)
+        if recheck_degraded and self.degraded:
+            pass_needed.update(remembered if self._missing_global else self._missing_repos)
         return remembered_set
+
+    def wait_deadline(self, deadline: float | None, *, paused: bool, now: float) -> float | None:
+        """Bound waits while required subscriptions are missing so the runner never sleeps forever."""
+        effective = None if paused else deadline
+        if not self.degraded:
+            return effective
+        cap = now + _WATCH_RETRY
+        return cap if effective is None else min(effective, cap)
 
 
 def apply_arrived(
