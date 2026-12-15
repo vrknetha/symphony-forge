@@ -134,7 +134,7 @@
     "last_finding_number": 8,
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "status": "fixing",
   "steps": [
     {
@@ -231,6 +231,11 @@
       "choice": "more",
       "round": 3,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T08:39:41.901805+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -243,12 +248,12 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "0d09fade-1c88-42df-8da6-2f960ef6df3d",
-    "head": "f2bd47922c6f6c1e8b76a87a6e2fe4f945cb0e1f",
+    "close": "87e7393b-d1d1-4a97-bab8-ef39862ca820",
+    "head": "f12bcf107332e62ab98775d8c048c2a399acd7a4",
     "keys": {
-      "the open P0 unscoped fixes classify every unrelated working-tree file as approved in src/forge/land_repair.py": 2
+      "the open P0 unscoped fixes classify every unrelated working-tree file as approved in src/forge/land_repair.py": 3
     },
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "17e19c7b79575942beedfa42",
