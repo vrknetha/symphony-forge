@@ -5,6 +5,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 from test_close import CLEAN, GREEN
 from test_story import DOC, claude_plan, hook, ready, setup
 from test_work_queue import _cleanup_response
@@ -38,6 +40,7 @@ def _add_fix_branch(repo, name, *, edit=True, push=False, start_tag=False, drop_
     return branch, head
 
 
+@pytest.mark.platform
 def test_5_normal_commands_pick_up_recovered_work(repo, gh, claude_payload):
     setup(repo, keys=("SHOP", "PLAN", "READY", "RUN", "CONFLICT"))
     repo.write("plans/SHOP.md", DOC)
