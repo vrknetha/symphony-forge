@@ -69,7 +69,8 @@ def _retarget_manual_child(env):
 
 @pytest.mark.parametrize("previous", [False], ids=["new"])
 @pytest.mark.parametrize("main_advanced", [False, True], ids=["same-main", "worker-merged-main"])
-def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previous, main_advanced):
+def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previous, main_advanced,
+                                                                    monkeypatch, tmp_path):
     repo = configured(env, previous)
     base_work, _ = start(repo, "A")
     env.commit(base_work, "app.py", "A_VALUE = 1\n" * 300,
@@ -119,13 +120,18 @@ def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previ
 
     base = repo.git("rev-parse", "origin/main")
     head = repo.git("rev-parse", "origin/task/STACK-B")
-    check = repo.forge("hook", "pr-check", "--base", base, "--head", head,
-                       "--branch", "task/STACK-B")
+    output = tmp_path / "github-output"
+    with monkeypatch.context() as ci:
+        ci.setenv("GITHUB_OUTPUT", str(output))
+        check = repo.forge("hook", "pr-check", "--base", base, "--head", head,
+                           "--branch", "task/STACK-B")
     assert check.returncode == 1
     assert check.stderr.splitlines()[-2:] == [
         "STACK/B builds on STACK/A; Forge checks its pull request once it targets main.",
         "Next: forge close STACK/B",
     ]
+    assert output.is_file()
+    assert "review-pending=true" in output.read_text(encoding="utf-8").splitlines()
 
     before_merge_calls = len(env.gh_calls("pr", "merge"))
     landed = repo.forge("land", "STACK/B")
