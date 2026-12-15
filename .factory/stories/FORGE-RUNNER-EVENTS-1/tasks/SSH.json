@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-15T18:33:27.107304+00:00",
+  "branch": "task/FORGE-RUNNER-EVENTS-1-SSH",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "ended_at": "2026-12-15T17:45:02.980895+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7c3749d0-b0b3-4f95-bfd1-8f77bea98a08"
+    },
+    {
+      "at": "2026-12-15T07:05:49.893220+00:00",
+      "dependency": "FORGE-LANDOUTCOME-1/REPAIR",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "83e0a4b7-1141-47b8-98aa-d6d2f7645401"
+    },
+    {
+      "at": "2026-12-15T18:33:27.094063+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
