@@ -98,9 +98,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         **{f"{host}/skills/forge/standards.md":
            (TEMPLATES.parent / "standards.md").read_text(encoding="utf-8")
            for host in (".claude", ".codex")},
-        **{f"{host}/skills/forge/migrate-skill.md":
-           (TEMPLATES / "migrate-skill.md").read_text(encoding="utf-8")
-           for host in (".claude", ".codex")},
+        **{rel: "" for host in (".claude", ".codex")
+           if (path := top / (rel := f"{host}/skills/forge/migrate-skill.md")).is_file() or path.is_symlink()},
         **{f"{host}/skills/forge/{name}-reference.md":
            (TEMPLATES / f"{name}-reference.md").read_text(encoding="utf-8")
            for host in (".claude", ".codex")

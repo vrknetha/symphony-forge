@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import shutil
-from typing import Literal
+from typing import Any, Literal
 
 from forge import antigravity, claude_sdk, codex, native
 
@@ -28,7 +28,7 @@ class AgentTool:
         if operation not in self.operations:
             raise ValueError(f"{self.family}'s {self.route} route does not support {operation}.")
 
-    def health(self) -> str:
+    def health(self, *, reuse: bool = True) -> str:
         """Return the selected route's installation problem, or an empty string."""
         self._require("health")
         if self.route == "native":
@@ -40,7 +40,13 @@ class AgentTool:
             if not shutil.which(executable):
                 return f"{'Codex' if self.family == 'codex' else 'Claude Code'} is not installed."
             return ""
-        return codex.sdk_problem(reuse=True) if self.family == "codex" else claude_sdk.sdk_problem()
+        return codex.sdk_problem(reuse=reuse) if self.family == "codex" else claude_sdk.sdk_problem()
+
+    def install_sdk(self) -> None:
+        """Install this route's private SDK when the route requires one."""
+        if not self.private_sdk:
+            return
+        (codex if self.family == "codex" else claude_sdk).install()
 
     def start(self, top: Path, item: str, prompt: str, **options):
         self._require("start")
@@ -102,6 +108,44 @@ def tool(family: str, *, native: bool = False, cli: bool = False) -> AgentTool:
         raise ValueError("Choose either the native or cli route.")
     route = "native" if native else "cli" if cli or family == "antigravity" else "sdk"
     return TOOLS[family, route]
+
+
+def setup_routes(
+    cfg: dict[str, Any],
+    *,
+    workers: str | None = None,
+    coordinator: str | None = None,
+    background: bool | None = None,
+) -> tuple[AgentTool, ...]:
+    """Return the unique agent routes whose health setup and doctor must check."""
+    from forge import repo
+
+    tools = cfg["tools"]
+    if workers is None:
+        workers = cfg["workers"] if tools == "both" else repo.worker_family(cfg, False)
+    if coordinator is None:
+        coordinator = repo.coordinator()
+    if background is None:
+        background = os.environ.get("FORGE_RUNNER") == "1" or not os.environ.get("FORGE_NO_RUNNER")
+    reviews = cfg.get("reviews")
+    antigravity_selected = workers == "antigravity" or reviews == "antigravity"
+
+    def can_be_native(family: str) -> bool:
+        if background or (coordinator is not None and coordinator != family):
+            return False
+        return cfg.get("codex_fast", "off") != "off" if family == "codex" else family == "claude"
+
+    routes: list[AgentTool] = []
+    if tools == "both" and not antigravity_selected:
+        routes.extend((tool("codex"), tool("claude")))
+    else:
+        builder_families = ("claude", "codex") if workers == "split" else (workers,)
+        for family in builder_families:
+            routes.append(tool(family, native=tools != "both" and can_be_native(family)))
+        reader = reviews or ("codex" if tools == "both" else tools if tools == "antigravity" else None)
+        if reader:
+            routes.append(tool(reader))
+    return tuple(dict.fromkeys(routes))
 
 
 def access(family: str, *, build: bool) -> str:
