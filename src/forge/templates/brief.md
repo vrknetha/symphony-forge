@@ -59,7 +59,7 @@ $delegation
   covered by the task (including its Done-when details) names `forge.toml`.
   It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
   passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
-  unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
+  unchanged. Initial adoption keeps its new settings until its first pull request merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
 - Antigravity reviews, cold reads and asks run in a throwaway clone with a full shell.
@@ -100,6 +100,8 @@ $delegation
   `forge work <item> --note "<answer>"`. A recorded allowance or amendment clears the question
   that names its command. Other blocks stay open.
   A recorded allowance or amendment also clears a second question in the same paragraph.
+
+The coordinator can send a note during your turn. Follow it within the item's Scope.
 
 <!-- if coordinator -->
 ## From the coordinator
@@ -249,6 +251,7 @@ For Vitest filters, the `--test-name-pattern` spelling is not seen, so use `--te
 In CI-test repos, local `forge test --change` runs separate lint and type checks.
 Pull request CI runs tests and sends failures to the next build round.
 Keep the full nightly suite in `test` and change selection in `fast_test`.
+Run `forge test --full` only on the default branch after merge, never on a worker branch (it refuses worker branches and commits that differ from the default branch). To prove the full suite on a worker branch, run `forge.toml`'s configured `test` command directly alongside your normal test step.
 
 During adoption review, name cheap whole-repo checks that read shared files without imports,
 such as rule checks, file inventories and configuration checks. Changed-only selection can miss
@@ -676,6 +679,7 @@ lines that name its ID in the same change.
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
+Eligible in-place edits to ordinary `docs/` Markdown or client-facing release-note bullets pass a mechanical review check without calling a model; the accuracy and completeness of the prose remain the author's responsibility, and required tests and pull-request checks still run.
 
 Before close, put a `Proof list:` paragraph in your last commit message (close reads commit messages only, not your report; `forge handback` copies a Proof list from your report into a commit only when you wrote none): each covered item has a numbered line `- <n>: <test> (<decision>)` (a fix uses `- Done when:`, and `- 1, 3:` covers two items), naming a pytest node ID or file, or a Vitest or Playwright file with an optional title in backticks, such as `path.test.ts::title` or `path.spec.ts::suite > title`; the decision is `reuse`, `extend <closest test>`, or `new; closest <test or none>; proves <outcome>`, and `check:` replaces the test only for an item that changes only settings, docs or tests, or whose proof can exist only after the merge (naming the check).
 Write no test results: close refuses an item with no test, a named test that is not on the branch, and a named pytest test that did not run, failed or was skipped. Name any other check with its result. Every commit's `Proof list:` carries

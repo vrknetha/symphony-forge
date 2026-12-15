@@ -1153,6 +1153,16 @@
       "key": "FORGE-RUNNER-EVENTS-1",
       "title": "Keep Forge work moving without polling",
       "order": 143
+    },
+    {
+      "key": "FORGE-RUNAGE-1",
+      "title": "Keep older approved work moving",
+      "order": 137
+    },
+    {
+      "key": "FORGE-CI-BUILD-1",
+      "title": "Build Forge once per CI run",
+      "order": 137
     }
   ],
   "epics": [

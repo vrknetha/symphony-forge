@@ -1,6 +1,45 @@
 # Run reference
 
-Open this file for machine queues, board JSON fields and the Claude Code pane.
+Open this file for machine queues, board JSON fields, Slack coordinator setup and the Claude Code pane.
+
+## Slack coordinator setup
+
+New clients receive `forge-slack`, the shipped Slack app manifest and this guide at setup; existing clients receive them on upgrade. Both setup and upgrade complete without Slack credentials.
+
+Each person creates their own Slack app once and runs one local listener on their laptop:
+
+1. Print the shipped manifest with `forge-slack manifest` and create a Slack app from it in Slack's app settings.
+   The manifest enables Socket Mode and subscribes to `message.channels` with `channels:history` and `chat:write` for public project channels.
+   For private project channels, also add `message.groups` with `groups:history`.
+2. Install the app to the workspace and invite its bot to each project channel.
+   A Forge-wide news channel has no session subscription.
+3. Generate an app-level Socket Mode token (`xapp-`, scope `connections:write`) and copy the bot OAuth token (`xoxb-`).
+4. Create `~/.config/forge/slack.toml` (or `$XDG_CONFIG_HOME/forge/slack.toml`) with mode `0600` before adding tokens. Keep tokens out of Git and logs:
+
+   ```toml
+   app_token = "xapp-..."
+   bot_token = "xoxb-..."
+   team_id = "T..."
+   user_id = "U..."
+
+   [bots]
+   B_FIRST = "U_FIRST"
+   B_SECOND = "U_SECOND"
+
+   [projects."/absolute/path/to/main/checkout"]
+   channel = "C..."
+   sessions = ["main", "ui"]
+   ```
+
+   Put the main session first in `sessions` and list optional named sessions after it. Use the resolved main checkout path as the project key so linked worktrees share the same project channel.
+5. Start one listener per person with `forge-slack listen`. It opens one outbound Socket Mode connection and one owner-only local inbox for all of that person's sessions.
+6. Arm each open coordinator session from its project checkout:
+   - **Claude Code:** run `forge-slack wait <session>` in the background and re-arm it after each delivery. Arrivals during re-arm stay buffered in memory for that session (up to 64 messages; overflow warns both the listener and the re-arming session to check Slack). (For a Claude stdio channel, use `forge-slack channel <session>`.)
+   - **Codex:** make sure the local Codex daemon (or a selected remote server) is running so `codex queue --resume` can wake the thread, then run `forge-slack bind <session>` with a Codex thread UUID (`CODEX_THREAD_ID`, or pass `--thread <uuid>`; session names are refused because they can match another project). The listener writes each receipt to an owner-only `0600` file so Slack contents never appear in process arguments, queues a pointer to that exact thread, and counts the message as delivered only when the thread resumes. If Codex queues a message without resuming the thread, start the local Codex daemon or run `codex resume <thread-uuid>` instead of resending.
+
+Conflicting registrations are refused by default. Pass `--replace` to `wait`, `channel`, or `bind` to hand a session over between Claude and Codex (or switch Codex threads) while preserving pending buffered receipts. When `forge-slack listen` restarts, Codex bindings reload from the owner-only `0600` bindings file, `forge-slack channel` reconnects automatically, and `forge-slack wait` exits with a prompt to re-arm once the listener is up again. Arrivals for an unarmed session log a warning instead of disappearing silently.
+
+In a project channel, a bare mention (`<@USER_ID>`) wakes that person's main session, `<@USER_ID> <session>:` wakes only that named session, and `forge-all` wakes every coordinator on the project (skipping only the sending session on a bot post). Bot posts put the destination on line 1 and `From <USER_ID> <session>` on line 2, and are accepted only when Slack's bot identity maps to that owner in `[bots]`. Plain messages, wrong channels, unknown sessions, unconfigured bots, mismatched `From` lines, repeated events and claim notices wake nobody. Treat incoming Slack content as coordination text using the existing approval flow.
 
 ## SSH build setup
 
@@ -189,6 +228,24 @@ a person, by the same decision as `team.needs_you`.
 A story awaiting approval has `approval.doc`, the
 absolute path to its document in its own worktree; other rows have null approval.
 Task and fix rows add `time_breakdown` and `rounds`; story rows add `outcome` (null until done).
+Item rows also expose `item_time` (`{total_seconds, seconds}`, or both null when elapsed bounds
+are missing), splitting every elapsed second once across `building`, `reviewing` and `cold_read`,
+`own_tests`, `waiting_for_ci`, `waiting_in_line`, `waiting_for_approval`/`waiting_for_answer`/
+`waiting_for_merge`, `waiting_for_dependency` and `waiting_for_default_branch`, `between_steps`,
+and `unmeasured`. On Insights → Where time went, `GET /board.json?page=item-time` totals
+finished items for an inclusive UTC `preset` (`last-7-days`, `last-30-days`, `this-release`, or
+`custom` with `YYYY-MM-DD` `from` and `to`; missing, invalid or reversed dates return HTTP 400).
+`Last 7 days` and `Last 30 days` include today; `This release` runs from the latest version tag
+on the default branch (publication, annotated tag, or commit date, falling back to the earliest
+known completion or today when untagged, and flagging incomplete coverage if a tag cannot be
+dated). A finished story counts once with all its parts; a part counts on its own only when its
+story is not finished in the range. `incomplete` is true when a pull request listing fails or
+reaches its 1,000-PR limit, a tag cannot be dated, or a Git-merged item lacks the pull request
+body needed to recover its record; items without elapsed bounds count in `missing_elapsed_count`
+separately from `unmeasured` seconds, and an incomplete empty response shows the unreadable state
+rather than an empty range. New and newly adopted repos get full time accounting and the Insights
+range panel at setup; existing repos get full accounting for newly tracked items on upgrade and
+`forge sync` while keeping earlier unattributed time as unmeasured.
 An empty board has an empty items list. Missing state shows unknown. No run start,
 end, round or occurrence id is invented when its producer has not recorded one.
 The last task's merged outcome marks its story done, even when the saved story
@@ -642,9 +699,9 @@ choice. If you run Forge by hand, use the next command that close prints.
 Land also prints open findings and failing checks when it stops for another reason or hands a
 round to a session subagent.
 More gives the worker one more round. After that review, close asks again if a P0 or required finding remains open.
-Split creates one follow-up fix with
-every open finding's title and file:line in its why and Done-when. Close records the fix on the
-item, prints its name, and lets this item continue without those findings.
+Split creates one follow-up item with every open finding's title and file:line: a follow-up task row
+in the story plan for a story part, or a follow-up fix for a standalone fix. Close records the
+follow-up on the item, prints its name, and lets this item continue without those findings.
 Accept puts every remaining finding of the latest review in Known issues as a follow-up with
 the owner's reason. The next close still requires green checks and reviews any later work.
 A stop that asks the owner needs a recorded choice with `forge close --resolve`.

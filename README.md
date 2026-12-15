@@ -28,16 +28,16 @@ Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github
 
 ## Results so far
 
-Forge's own repository, 2026-11-25 to 2026-12-03 (UTC).
+Forge's own repository, 2026-12-04 to 2026-12-12 (UTC).
 The counts include fixes and story parts that merged in these nine days.
 
 | Work | Merged | Median start to merge | Merged in one round | Merged within two rounds |
 | --- | ---: | ---: | ---: | ---: |
-| Fixes | 116 | 32 min (116 of 116) | 50% (54 of 108) | 78% (84 of 108) |
-| Story parts | 67 | 154 min (67 of 67) | 13% (8 of 62) | 48% (30 of 62) |
-| Total | 183 | — | 36% (62 of 170) | 67% (114 of 170) |
+| Fixes | 128 | 146 min (128 of 128) | 39% (48 of 123) | 68% (84 of 123) |
+| Story parts | 96 | 223 min (96 of 96) | 33% (31 of 94) | 64% (60 of 94) |
+| Total | 224 | — | 36% (79 of 217) | 66% (144 of 217) |
 
-Median human touches per story: — (0 of 25 stories).
+Median human touches per story: 1 (12 of 29 stories).
 A story counts when its last approved part merges in these nine days.
 The median uses stories with complete touch counts.
 
@@ -104,7 +104,6 @@ Choose the entrance that matches your repository:
 
 - **Empty GitHub repo:** Clone the empty repo and run `forge init --actions yes` or `forge init --actions no` (according to whether the repo uses GitHub Actions). Forge creates `forge.toml`, starter docs, and agent instructions, makes the first commit, and turns on branch protection for the main branch where the GitHub plan offers it.
 - **Live app repo:** Ask your agent to adopt Forge. Forge opens a setup pull request so you can inspect the proposed rules, hooks, and checks before merging, while keeping your app code intact (see the [live-app adoption guide](src/forge/templates/adopt-reference.md)).
-- **Older copied-in Forge:** Run `forge migrate` to move over in one pull request.
 
 Every Forge repository pins its exact version in `forge.toml`, and Forge prints the matching install command if your installed version differs. On each new clone, run `forge sync` and `forge doctor` to install Git hooks and check your setup.
 
@@ -116,9 +115,11 @@ Run `forge board` to open a local status page in your browser showing every stor
 
 Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-only answer from Codex, Claude or Gemini. Use `--effort` to set the thinking level for that question only. Gemini asks default to high.
 
+Use `forge note <item> "<text>"` to reach a local Codex builder, fixer or plan reader during its turn. For a question in this checkout, use `forge note ask "<text>"`. If Forge refuses the note, it shows the next step and leaves the text with you.
+
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
-See the [v1.2.61 release notes](src/forge/release-notes/v1.2.61.md) for the latest changes.
+See the [v1.2.63 release notes](src/forge/release-notes/v1.2.63.md) for the latest changes.
 
 ## Inspect a real change
 

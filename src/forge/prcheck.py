@@ -105,7 +105,7 @@ jobs:
 
   tests:
     needs: docs-check
-    if: always() && (<batch> || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
+    if: cancelled() == false && (<batch> || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
     name: test group ${{ matrix.group }} of ${{ <use-full-groups> && <shared-groups> || needs.docs-check.outputs.one-group == 'true' && 1 || <groups> }}
     strategy:
       fail-fast: false
@@ -236,6 +236,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - if: steps.pull.outputs.number != ''
+        run: git remote set-head origin --auto
       - uses: astral-sh/setup-uv@v6
         if: steps.pull.outputs.number != ''
         with:
@@ -320,6 +322,7 @@ QUEUE_REVIEW = """\
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - run: git remote set-head origin --auto
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -757,7 +760,6 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "      FORGE_GROUP: ${{ matrix.group }}\n"
                   "      FORGE_GROUPS: '<groups>'\n"
                   "<containers>      GH_TOKEN: ${{ github.token }}\n"
-                  "    timeout-minutes: 60\n"
                   "    steps:\n"
                   "<cpu-sample>"
                   "      - uses: actions/checkout@v7\n"
@@ -1045,6 +1047,8 @@ def pr_check(args: argparse.Namespace) -> int:
                     and not docskip.names_plan_test(review.commit_paragraph(
                         top, proof_base, "Proof list:", head))):
                 print(f"Done-when proof: {proof.CI_DOCS_ONLY}", flush=True)
+    from forge import review_skip
+
     result = state.get("review")
     if isinstance(result, dict) and isinstance(result.get("findings"), list):
         review.bound_review(top, item, state, result, head)
@@ -1062,6 +1066,8 @@ def pr_check(args: argparse.Namespace) -> int:
         problem = "out of date: the product files or what the change must do changed after it"
     elif review.blocking(result):
         problem = "blocked by serious findings no one fixed or dismissed"
+    elif mech_problem := review_skip.mechanical_problem(top, item, state, cfg, base, head, result):
+        problem = mech_problem
     elif state.get("tests"):  # upgrade PRs run the previous release's check; CI's tests check covers them
         problem = "blocked by local tests that failed"
     else:

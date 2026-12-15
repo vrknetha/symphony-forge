@@ -9,7 +9,7 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, checks, close, codex, fasttest, github, githooks, prcheck, quicktest, repo, review, story, task, time_records
+from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, githooks, prcheck, quicktest, repo, review, review_skip, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -31,6 +31,7 @@ REFUSALS = {
     "taken": ("The fix let-the-agent-merge holds other work, so Forge left it alone.", "finish or remove that fix, then forge merge enable"),
     "owner_merges": ("{item} changes the merge setting in forge.toml, so only the repo owner merges its pull request.", "the repo owner merges its pull request, then forge next"),
     "not_ready": ("Forge has no clean ready record for {item}.", "forge close {item}"),
+    "docs_stale": ("The mechanical review for {item} is no longer valid: {problem}", "forge close {item}"),
     "changed": ("The pull request's head changed since Forge recorded {item} ready.", "forge close {item}"),
     "retest_failed": ("The combined change failed its tests.\n{tests}", "forge work {item}"),
     "dirty_retest": ("The worktree has uncommitted changes:\n{files}",
@@ -39,6 +40,8 @@ REFUSALS = {
            "open or correct its pull request, then forge close {item}"),
     "draft": ("The pull request for {item} is a draft, so GitHub cannot merge it.",
               "mark the pull request ready for review, then forge merge {item}"),
+    "queue_removed": ("GitHub removed the pull request after its queue checks failed: {url}.",
+                      "open the pull request timeline, fix the failure, then run forge close {item}"),
     "merge_failed": ("GitHub did not merge the pull request for {item}: {reason}.", "check the pull request, then forge merge {item}"),
     "pending": ("GitHub has not finished merging the pull request for {item}.", "check the pull request, then forge merge {item}"),
     "stacked": ("{item} builds on {base}, which hasn't merged yet.", "forge merge {base}"),
@@ -88,9 +91,7 @@ def _queue_pr(top: Path, item: str, pr: dict) -> dict | None:
         return current
     if (submitted and submitted[1] == head and submitted[2] != removal.get("id")
             and removal.get("reason") in ("failed_checks", "checks_timed_out")):
-        repo.refuse(("GitHub removed the pull request after its queue checks failed: {url}.",
-                     "open the pull request timeline, fix the failure, then run forge close {item}"),
-                    url=current["url"], item=item)
+        repo.refuse(REFUSALS["queue_removed"], url=current["url"], item=item)
     current["last_removal"] = removal.get("id", "-")
     return current
 
@@ -307,6 +308,11 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                                          publish=False)
                     checked_default = repo.git("merge-base", "HEAD", f"origin/{default}", cwd=worktree)
                     config = repo.config(worktree)
+                    combined = repo.git("rev-parse", "HEAD", cwd=worktree)
+                    state = story.json_of(story.show(worktree, combined, repo.state_path(item)))
+                    if (review_record := state.get("review")) and (problem := review_skip.mechanical_problem(
+                            worktree, item, state, config, checked_default, combined, review_record)):
+                        repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
                     if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
                         command = (config["fast_test"] or config["test"]).replace("{base}", head)
                         failed, tested = review.test_run(worktree, command, head, always=True)
@@ -317,8 +323,6 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     else:
                         print(f"Pull request CI runs the combined change's tests. "
                               f"If the wait ends, run forge merge {item} after the checks pass.", flush=True)
-                    combined = repo.git("rev-parse", "HEAD", cwd=worktree)
-                    state = story.json_of(story.show(worktree, combined, repo.state_path(item)))
                     state["review"].update(
                         changed=review.fingerprint(combined, item, worktree, state, checked_default),
                         branch_diff=review.fingerprint(combined, item, worktree, state, checked_default, branch_diff=True))
@@ -327,6 +331,10 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     checks.push_after_checks(worktree, branch, slot=getattr(args, "check_slot", None))
                     receipt["commit"] = head
                     _save_ready(path, receipt)
+            checked_state = story.json_of(story.show(top, head, repo.state_path(item)))
+            if (review_record := checked_state.get("review")) and (problem := review_skip.mechanical_problem(
+                    top, item, checked_state, config, checked_default, head, review_record)):
+                repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
             try:
                 if (checks.required(worktree if worktree.exists() else top, default, head) is not None
                         or queued_pr or repo.test_place(config) == "ci"):
@@ -381,9 +389,13 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                 if stops.stopped(top, item):
                     raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
                 if queued_pr or repo.git("rev-parse", f"origin/{default}", cwd=top) == checked_default:
+                    from forge import runner_batch
                     if "/" in item:
                         task.require_active(item, top)
                     if not queued_pr:
+                        from forge import runner_claim
+                        runner_batch.require_current(top, item, head, default)
+                        runner_claim.require_valid(branch, top)
                         done = repo.run("gh", "pr", "merge", str(pr["number"]), "--squash",
                                         "--subject", pr["title"], "--body-file", "-", "--match-head-commit", head,
                                         cwd=top, input=body, timeout=60)
@@ -392,6 +404,9 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             body_path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
             body_path.write_bytes(body.encode("utf-8"))
             close._gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_path))
+            from forge import runner_claim
+            runner_batch.require_current(top, item, head, default)
+            runner_claim.require_valid(branch, top)
             done = repo.run("gh", "api", "graphql", "-f", f"id={queued_pr['id']}", "-f", f"head={head}",
                             "-f", "query=mutation($id:ID!, $head:GitObjectID!) { "
                                   "enqueuePullRequest(input:{pullRequestId:$id, expectedHeadOid:$head}) "
@@ -500,6 +515,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
         repo.refuse(REFUSALS["remote_branch"], item=item)
     repo.git("fetch", "-q", "origin", default, cwd=top)
     ended_at = story.merged_at(top, f"origin/{default}", repo.state_path(item))
+    dependency_time.released(top, item, f"origin/{default}", merged_at=(finished or {}).get("mergedAt") or ended_at)
     print(time_records.merge_line(top, item, local,
                                   body if pr["state"] == "OPEN" else pr.get("body") or "", ended_at))
     from forge import event_log, land

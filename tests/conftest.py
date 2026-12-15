@@ -15,6 +15,7 @@ import signal
 import stat
 import subprocess
 import sys
+import textwrap
 import threading
 import time
 import uuid
@@ -222,10 +223,13 @@ REPO_FORGE_SHIM = FORGE_SHIM.format(python=sys.executable, src=str(ROOT / "src")
 
 
 def idle_land_children(repo):
-    """Multi-item land starts Python directly, bypassing the Forge shim's idle load reading."""
+    """Multi-item land starts Python directly, bypassing the Forge shim's idle machine."""
     (repo.bin / "sitecustomize.py").write_text(
-        "import os\nif hasattr(os, 'getloadavg'):\n"
-        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8")
+        "import os, sys\nif hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
+        "if sys.argv[:2] == ['-c', 'land']:\n"
+        f"    sys.path.insert(0, {(ROOT / 'src').as_posix()!r})\n"
+        + textwrap.indent(IDLE_MACHINE, "    "), encoding="utf-8")
 
 
 def machine_cores(repo, count, system_count=None):
@@ -759,7 +763,8 @@ def isolated_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     # Private _FORGE_MAP_* settings carry release coverage across the child launcher.
     for name in list(os.environ):
         if name.startswith(("GIT_", "FORGE_")) and name not in ("FORGE_LIVE_CODEX", "FORGE_TEST_ROOT") or name in (
-                "CLAUDECODE", "CODEX_BIN", "CLAUDE_BIN", "AUTOREVIEW", "ANTIGRAVITY_CONVERSATION_ID"):
+                "CLAUDECODE", "CODEX_BIN", "CLAUDE_BIN", "AUTOREVIEW", "ANTIGRAVITY_CONVERSATION_ID",
+                "ANTIGRAVITY_APP_DATA_DIR"):
             monkeypatch.delenv(name)
     # Set this after isolation, which would remove a session-level FORGE_ default.
     # Autouse covers commands in tests that do not use the repo fixture too.

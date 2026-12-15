@@ -24,7 +24,8 @@ pytestmark = pytest.mark.platform
 MIB = 1024 * 1024
 
 
-def _runner(land, tmp_path, monkeypatch, code, *, clock=False, new_pr=False, install_gh=True):
+def _runner(land, tmp_path, monkeypatch, code, *, clock=False, new_pr=False, install_gh=True,
+            pass_interval="0.5"):
     if install_gh:
         _install_multi_gh(land, tmp_path)
     if new_pr:
@@ -48,7 +49,7 @@ if "--head" in args and args[args.index("--head") + 1] == "fix/recover-fix":
     with shim.open("a", encoding="utf-8") as out:
         out.write("\n" + code + "\n")
     monkeypatch.setenv("FORGE_RUNNER_TICK", "10" if clock else "0.05")
-    monkeypatch.setenv("FORGE_RUNNER_PASS", "30" if clock else "0.5")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "30" if clock else pass_interval)
     monkeypatch.delenv("FORGE_NO_RUNNER")
     result = land.repo.forge("lanes")
     assert result.returncode == 0, result.stderr
@@ -116,7 +117,6 @@ def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(request, tmp_path,
     # Done when 1. The previous release stored the automatic park as a signature and log line.
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
     land = request.getfixturevalue("land")
-    request.getfixturevalue("fake_clock")
     _agent(land)
     monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
     item, name = make_work(land.repo, "Recover fix")
@@ -134,7 +134,10 @@ def test_14_runner_recovers_legacy_park_and_keeps_manual_stop(request, tmp_path,
     base = land.repo.git("rev-parse", "HEAD")
     land.repo.git("push", "origin", "main")
 
-    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "10")
+    # The fake clock advances during real Git operations, triggering repeated scans
+    # while land removes its checkout. Use real time and scale only the retry delay.
+    retry_wait = 1
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", str(retry_wait))
     attempt_log = land.repo.bin / "fault-attempts"
     fetch_result = land.repo.bin / "recovery-fetch-result"
     # Let land run normally. Only the first fetch in each of its first two runs gets a server error.
@@ -159,7 +162,7 @@ if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
             return result
         return run(command, *args, **kwargs)
     subprocess.run = fetch
-""", clock=True)
+""", pass_interval="30")
     merged = land.repo.bin / f"merged-fix-{item}"
 
     def recovery_saved():
@@ -179,8 +182,9 @@ if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
     _wait_for(lambda: recovery_saved() and _runner_exited(tmp_path), timeout=90, detail=recovery_detail)
     attempts = list(map(float, attempt_log.read_text("utf-8").splitlines()))
     assert "git fetch failed: The requested URL returned error: 503" in _runner_log(land)
-    assert attempts[1] - attempts[0] >= 10
-    assert attempts[2] - attempts[1] >= 30
+    assert fetch_result.read_text("utf-8") == "0"
+    assert attempts[1] - attempts[0] >= retry_wait
+    assert attempts[2] - attempts[1] >= 3 * retry_wait
     assert base in land.repo.git("rev-list", merged.read_text("utf-8")).splitlines()
     saved = json.loads(saved_path.read_text("utf-8"))
     assert item not in saved["told"] and item not in saved["runner_stops"]

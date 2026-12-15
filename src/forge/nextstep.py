@@ -19,10 +19,10 @@ from typing import Any
 
 from forge import (agychat, approval, board, board_facts, close, codex, contextsize, gaps, ideas, machine, migration_warnings,
                    intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
-from forge import recovery
+from forge import dependency_time, recovery
 from forge.board_facts import queue_listing as _prs
 from forge.read_notes import read_loop as _read_loop
-from forge.task import _merged, _started, can_start, developer, github_login, owner, sections, start_base, unbuilt_fix, waits_for
+from forge.task import developer, github_login, owner, sections, start_base, unbuilt_fix
 from forge.task import rows as task_rows
 
 COMMANDS = [
@@ -196,7 +196,7 @@ def next_step(args: Any) -> int:
         return 0
     offered: dict[str, str] = {}
     lines = warnings + stops.full_report(top, _report(top, history, schedules=True, numbers=True, facts=facts,
-                                                     offered=offered))
+                                                     offered=offered), github.get("open", []), history=history)
     lines += intake.missing_plan_lines(top, history) + machine.removed_part_lines(top, history)
     step = ([journey.step_line(top, _report_config(top, {}), history, idle=_idle(top)[0] in lines)]
             if (top / "forge.toml").is_file() else [])
@@ -300,7 +300,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     # Bulk Git history is independent of the machine view's minute-long GitHub cache.
     github = (facts["github"] if facts is not None else board_facts.prs(top)) if history is not None else None
     if github is None and history is not None:  # the board's one try failed: unknown, no live call per item
-        merged_prs, opened = set(), []
+        merged_prs, opened = set(), board_facts.cached_open_prs(top)
     elif github is None:
         merged_prs = board_facts.same_repo_branches(_prs(
             top, "merged", "headRefName,isCrossRepository")) if trees else set()
@@ -714,6 +714,10 @@ def _story(top: Path, key: str, path: Path | None, text: str,
                 pr = prs.get(state["branch"], {})
                 built = workqueue.stacked_built(top, item, state, part_statuses.get(item), pr)
                 if base_state.get("status") == "merged":
+                    local = board._event_history(top)[1].get(item, [])
+                    _, start = dependency_time.stacked_events(item, base, pr, local)
+                    if readiness is not None and (stop := dependency_time.stacked_end(top, story.landed_ref(top), start)):
+                        readiness.setdefault("dependency_events", {})[item] = [*local, stop]
                     # A squash commit need not become an ancestor after a clean
                     # close. The successful receipt records the base it checked.
                     _, receipt = _item_readiness(item, state, top, pr=pr)
@@ -740,14 +744,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
             readiness["stage"] = "planning"
         return lines + [behind], list(states.values())
     main = story.landed_ref(top)
-    busy = _started(main, top, history)
-    waits = {row["id"]: waits_for(f"{key}/{row['id']}", [dep for dep in row["after"]
-             if not _merged(main, dep, top)], row["scope"], busy)
-             for row in doc["tasks"] if not states[row["id"]]}
-    admission = {row["id"]: repo.command_fact(
-        ("can start", f"{key}/{row['id']}", tuple(row["after"]), tuple(row["scope"]), main), top,
-        lambda: can_start(f"{key}/{row['id']}", row["after"], row["scope"], busy, main, top))
-        for row in doc["tasks"] if row["id"] in waits}
+    waits, admission = dependency_time.admissions(top, key, doc["tasks"], states, main, history)
     stacked = {name: base for name, (base, error) in admission.items() if base and not error}
     ready = [name for name, (_, error) in admission.items() if not error]
     waiting = [line for _, error in admission.values() if error for line in str(error).splitlines()
@@ -769,6 +766,9 @@ def _story(top: Path, key: str, path: Path | None, text: str,
             readiness["stage"] = "planning"
         return lines + reread, list(states.values())
     if readiness is not None:
+        readiness.setdefault("dependency_events", {}).update(dependency_time.observe(
+            top, key, text, story.json_of(saved), doc["tasks"], main, waits, admission,
+            board._event_history(top)[1], record=offered is not None or automatic))
         readiness["parts"].update({name: "Can start now" if not admission[name][1] else "Waiting"
                                    for name, deps in waits.items()})
         remaining = [f"{key}/{name}" for name in states if name not in merged]

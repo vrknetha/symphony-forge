@@ -16,7 +16,7 @@ from string import Template
 from typing import Any
 
 from forge import agent_tools, antigravity, box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
-from forge import fasttest, round_notes
+from forge import fasttest, fullrun, round_notes
 from forge.repo import git, refuse
 
 HERE = Path(__file__).parent
@@ -270,7 +270,7 @@ def _work(args: argparse.Namespace) -> bool:
     else:
         claude = _ready(top, config, kind, family, design, is_native)
     review.bound_review(top, item, state, state.get("review") or {})
-    findings, failing = _fix_round(state)
+    findings, failing = _fix_round(top, item, state)
     failed = not design and bool(findings or state.get("tests") or
                                  any(name == required or name.startswith(required + " (")
                                      for name, _ in failing for required in config.get("checks", [])))
@@ -426,7 +426,7 @@ def _work(args: argparse.Namespace) -> bool:
         base: str
 
         def with_tests(prompt: str) -> str:
-            return prefix + prompt.replace("{forge-test-step}", roles.worker_test_step(place, base, incoming))
+            return prefix + fullrun.prepare_worker_brief(top, prompt, roles.worker_test_step(place, base, incoming), is_fix=not match["task"])
 
         repo.record_event(top, item, "work phase", lane_id=admission["id"],
                           phase="fixing_findings" if findings or failing else "building")
@@ -733,17 +733,17 @@ def _changes(top: Path, start: str) -> tuple[str, set[str]]:
             f"```text\n{files}```\n"), paths
 
 
-def _fix_round(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
-    """The open findings at the bar and the failing checks, close's own test run among them, once
-    close has run."""
-    tests = [("Tests on the close run", state["tests"])] if state.get("tests") else []
-    result = state.get("review")
-    if not result:  # no review yet: no pull request to read checks from
-        return [], tests
-    from forge import review
+def _fix_round(top: Path, item: str, state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+    """A published screen change can fail CI before its first review."""
+    from forge import review, time_records
 
-    findings = [finding for _, finding in review.blocking(result)]
-    return findings, tests + _failing(state.get("branch", ""))
+    tests = [("Tests on the close run", state["tests"])] if state.get("tests") else []
+    result = state.get("review") or {}
+    last_ci = next((e for e in reversed(time_records.read(top, "events"))
+                    if e.get("item") == item and e.get("event") == "CI result"), {})
+    if result or last_ci.get("outcome") == "failed":
+        tests.extend(_failing(state["branch"]))
+    return [finding for _, finding in review.blocking(result)], tests
 
 
 def _failing(branch: str) -> list[tuple[str, str]]:

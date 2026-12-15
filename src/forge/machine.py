@@ -15,6 +15,7 @@ from subprocess import CalledProcessError, Popen
 from typing import Any
 
 from forge import __version__, repo
+from forge.state.locks import _one_at_a_time
 
 # The Forge work rounds one machine runs at once, whatever
 # the repo, so several repos' agents can't run it out of memory.
@@ -122,26 +123,36 @@ def main_checkout(path: Path) -> Path:
                          cwd=path)).resolve().parent
 
 
-def remembered() -> list[Path]:
-    """Read each existing Forge main checkout once."""
-    try:
-        lines = _repos_file().read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return []
-    return list(dict.fromkeys(path for line in lines
-                              if line and ((path := Path(line).resolve()) / "forge.toml").is_file()))
+def remembered(*, add: Path | None = None) -> list[Path]:
+    """Prune and register under the same lock so a cleanup cannot lose a new repo."""
+    registry = _repos_file()
+    paths: dict[Path, str] = {}
+    with contextlib.suppress(OSError):
+        with _one_at_a_time(registry):
+            try:
+                lines = registry.read_text(encoding="utf-8").splitlines()
+            except FileNotFoundError:
+                lines = []
+            for line in lines:
+                if line and ((path := Path(line).resolve()) / "forge.toml").is_file():
+                    paths.setdefault(path, line)
+            if add is not None:
+                paths.setdefault(add, str(add))
+            if list(paths.values()) != lines:
+                temp = registry.with_suffix(".new")
+                temp.write_text("".join(f"{line}\n" for line in paths.values()), encoding="utf-8")
+                temp.replace(registry)
+    return list(paths)
 
 
 def remember(top: Path) -> None:
     """Best-effort registration after a successful Forge command."""
     try:
         path = main_checkout(top)
-        if not (path / "forge.toml").is_file() or path in remembered():
+        if not (path / "forge.toml").is_file():
             return
-        registry = _repos_file()
-        registry.parent.mkdir(parents=True, exist_ok=True)
-        with registry.open("a", encoding="utf-8") as out:
-            out.write(f"{path}\n")
+        _repos_file().parent.mkdir(parents=True, exist_ok=True)
+        remembered(add=path)
     except Exception:
         pass
 
