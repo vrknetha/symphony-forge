@@ -171,6 +171,14 @@ if args[:2] == ["pr", "edit"] and "--body-file" in args and len(args) > 2 and ar
             path.write_text(json.dumps(data), "utf-8")
             answer("")
 
+if args[:2] == ["pr", "close"] and len(args) > 2 and args[2].isdigit():
+    for path in here.glob("pr-*.json"):
+        data = json.loads(path.read_text("utf-8"))
+        if data.get("number") == int(args[2]):
+            data["state"] = "CLOSED"
+            path.write_text(json.dumps(data), "utf-8")
+            answer("")
+
 if args[:2] == ["pr", "list"] and "--head" in args:
     branch = args[args.index("--head") + 1]
     data = saved_pr(branch)
@@ -973,7 +981,7 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
     monkeypatch.setenv("FORGE_RUNNER_PASS", "30" if case == "agent" else "0.5")
     if case != "agent":
         land.commit(land.repo.path, ".github/workflows/forge.yml", BATCH_WORKFLOW)
-    _agent(land, 'merge = "human"\n' if case == "human" else 'merge = "agent"\n')
+    _agent(land, 'merge = "human"\n' if case in ("human", "outside_current_items") else 'merge = "agent"\n')
     repo = land.repo
 
     older = "a-unready"
@@ -984,25 +992,44 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
         file = f"{slug}/conftest.py" if case == "agent" and slug != older else f"{slug}.md"
         _start_runner_fix(land, slug, file)
 
-    # An older ready fix still has its close receipt but is outside the runner's work window.
+    def log():
+        return _runner_log(land)
+
+    # A stopped ready fix still has its close receipt but must not block other runner work.
     ready = ("b-ready",) if case == "outside_current_items" else ("b-ready", "c-ready")
-    fix(older)
-    with monkeypatch.context() as dated:
-        if case == "outside_current_items":
-            dated.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
+    if case == "outside_current_items":
+        fix("b-ready")
+        land.reviews(CLEAN)
+        closed = land.close("b-ready")
+        assert closed.returncode == 0 and "Ready: b-ready " in closed.stdout, closed.stdout + closed.stderr
+        with monkeypatch.context() as stop_run:
+            stop_run.delenv("FORGE_NO_RUNNER")
+            assert repo.forge("lanes").returncode == 0
+            _wait_for(lambda: "[stop b-ready " in log(), timeout=90, detail=log)
+            stopped = repo.forge("stop", "b-ready")
+            assert stopped.returncode == 0 and "Stopped the run." in stopped.stdout, (
+                stopped.stdout + stopped.stderr)
+            _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=log)
+        config = (repo.path / "forge.toml").read_text("utf-8").replace('merge = "human"', 'merge = "agent"')
+        land.commit(repo.path, "forge.toml", config, "Switch to agent merge")
+        repo.git("push", "-q", "origin", "main")
+        fix(older)
+        spawns = tmp_path / "runner-spawns.jsonl"
+        started_spawns = len(calls(spawns))
+    else:
+        fix(older)
         for slug in ready:
             fix(slug)
             land.reviews(CLEAN)
             closed = land.close(slug)
             assert closed.returncode == 0 and f"Ready: {slug} " in closed.stdout, closed.stdout + closed.stderr
+        spawns = None
+        started_spawns = 0
     if case == "agent":
         _pause_ready_push(land, tmp_path, ready, older)
     land.reviews(*([CLEAN] * 6))
     monkeypatch.delenv("FORGE_NO_RUNNER")
     assert repo.forge("lanes").returncode == 0
-
-    def log():
-        return _runner_log(land)
 
     if case == "human":
         _wait_for(lambda: all(f"{slug} is ready; a human merges" in log()
@@ -1023,7 +1050,12 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
             finally:
                 (repo.bin / "resume-catch-up").touch()
         # The lock file can exist before the runner acquires the lock.
-        _wait_for(lambda: log() and _runner_exited(tmp_path), timeout=90, detail=log)
+        if spawns is not None:
+            _wait_for(lambda: len(calls(spawns)) > started_spawns, timeout=90, detail=log)
+            pid = calls(spawns)[started_spawns]["pid"]
+            _wait_for(lambda: not alive(pid) and _runner_exited(tmp_path), timeout=90, detail=log)
+        else:
+            _wait_for(lambda: log() and _runner_exited(tmp_path), timeout=90, detail=log)
         order = (repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()
         branches = [json.loads(line) for line in order]
         if case == "agent":
@@ -1043,13 +1075,14 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
 @pytest.mark.parametrize("case", [
     "two_part_agent_merge",
     "two_part_human_merge",
-    "human_merge_stops_after_24h",
+    "human_merge_after_24h_resumes_dependent_work",
+    "local_branch_without_worktree_resumes",
     "overlapping_scope",
     "coordinator_task_start",
     "one_tool_no_session",
     "ci_skips_runner",
     "worker_env_skips_runner",
-    "older_started_fix_left_alone",
+    "older_started_fix_merges",
     "never_acts_outside_temp_folder",
     "other_pin_skipped",
     "land_lock_refuses_second_run",
@@ -1057,13 +1090,13 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
     "failed_land_no_restart_loop",
 ])
 def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch, claude_payload, request):
-    if case in ("two_part_human_merge", "human_merge_stops_after_24h"):
+    if case in ("two_part_human_merge", "human_merge_after_24h_resumes_dependent_work"):
         request.getfixturevalue("fake_clock")
         # Keep the runner's fake_clock tick advances from timing out checks.wait inside a child land run.
         monkeypatch.setenv("FORGE_CHECKS_WAIT", "999999999")
     _install_multi_gh(land, tmp_path)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "30" if case == "two_part_human_merge"
-                       else "1800" if case == "human_merge_stops_after_24h" else "0.05")
+                       else "7200" if case == "human_merge_after_24h_resumes_dependent_work" else "0.05")
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
 
     if case == "never_acts_outside_temp_folder":
@@ -1091,18 +1124,17 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         assert not (land.repo.bin / "merged-fix-outside-fix").exists()
         return
 
-    if case == "older_started_fix_left_alone":
-        # A fix with no recorded activity for more than seven days is left alone.
+    if case == "older_started_fix_merges":
+        # A started fix moves forward and merges even after eight idle days.
         _agent(land)
         monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
-        assert land.repo.forge("fix", "start", "Old fix", "--done", "Stays untouched", "--slug", "old-fix").returncode == 0
+        assert land.repo.forge("fix", "start", "Old fix", "--done", "Moves after eight idle days", "--slug", "old-fix").returncode == 0
         monkeypatch.delenv("FORGE_NOW", raising=False)
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
         assert land.repo.forge("lanes").returncode == 0
-        _wait_for(lambda: _runner_exited(tmp_path))
-        assert not calls(land.repo.bin / "claude-sdk-calls.jsonl")
-        assert (tmp_path / "repo-fix-old-fix").exists()
-        assert not (land.repo.bin / "merged-fix-old-fix").exists()
+        _wait_for(lambda: (land.repo.bin / "merged-fix-old-fix").exists() and _runner_exited(tmp_path),
+                  timeout=90, detail=lambda: _runner_log(land))
+        assert not (tmp_path / "repo-fix-old-fix").exists()
         return
 
     if case == "worker_env_skips_runner":
@@ -1268,30 +1300,62 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         assert log.index(f"Merged {first}") < log.index(f"Started {second}"), log
         return
 
-    if case == "human_merge_stops_after_24h":
-        # Default merge = "human": even after recovering from a transient 503 failure, an unmerged PR
-        # stops polling after 24h, clears its retry entry, never re-lands, and exits cleanly.
-        (land.repo.bin / "gh-fail-pr-list").write_text("1|The requested URL returned error: 503", "utf-8")
+    if case == "local_branch_without_worktree_resumes":
+        # Already 8-day-old local-only started branch with no worktree: runner reopens via task.pick_up and merges.
+        _agent(land)
+        monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
+        assert land.repo.forge("fix", "start", "Local branch", "--done", "Resumes without worktree",
+                               "--slug", "local-only").returncode == 0
+        monkeypatch.delenv("FORGE_NOW", raising=False)
+        branch = "fix/local-only"
+        land.repo.git("worktree", "remove", str(tmp_path / "repo-fix-local-only"))
+        # Remove the remote ref so the branch exists only locally.
+        land.repo.git("push", "-q", "origin", "--delete", branch)
+        assert not (tmp_path / "repo-fix-local-only").exists()
+        assert land.repo.git("branch", "--list", branch)
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
-        done = land.repo.forge("fix", "start", "Stale PR", "--done", "Stops after 24h", "--slug", "retry-fix")
-        assert done.returncode == 0, done.stderr
-        _wait_for(lambda: _runner_exited(tmp_path), timeout=60.0, detail=lambda: _runner_log(land))
+        assert land.repo.forge("lanes").returncode == 0
+        _wait_for(lambda: (land.repo.bin / "merged-fix-local-only").exists() and _runner_exited(tmp_path),
+                  timeout=60.0, detail=lambda: _runner_log(land))
+        assert not (tmp_path / "repo-fix-local-only").exists()
+        return
+
+    if case == "human_merge_after_24h_resumes_dependent_work":
+        # Default merge = "human": polling continues past 24 hours with no age cutoff; a merge after
+        # 24 hours still removes ONE's folder and resumes dependent part TWO, and closing TWO's PR ends
+        # the poll with a concrete stop and next step for the remaining branch.
+        _agent(land, 'merge = "human"\n')
+        folder = _setup_two_part_story(land)
+        monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
+        _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
         poll_file = land.repo.bin / "poll-reads.jsonl"
-        assert poll_file.exists(), _runner_log(land)
-        poll_times = [json.loads(line)["elapsed"] for line in poll_file.read_text("utf-8").splitlines()
-                      if json.loads(line)["branch"] == "fix/retry-fix"]
-        tick = 1800.0
-        assert 46 <= len(poll_times) <= 48, len(poll_times)
-        exit_elapsed = float((tmp_path / "clock" / "elapsed").read_text("utf-8").strip())
-        # Polling begins one tick before the first poll read and stops at the 24h (86400s) deadline.
-        polling_elapsed = exit_elapsed - (poll_times[0] - tick)
-        assert 86400.0 <= polling_elapsed <= 86400.0 + tick, polling_elapsed
-        assert 86400.0 - 2 * tick <= poll_times[-1] - poll_times[0] <= 86400.0, (poll_times[0], poll_times[-1])
-        log = _runner_log(land)
-        assert "The requested URL returned error: 503" in log, log
-        # Count finished land runs. The chat notice quotes the same message.
-        assert sum(line.startswith("[retry-fix] retry-fix is ready; a human merges")
-                   for line in log.splitlines()) == 1, log
+        def polled_past_24h():
+            if not poll_file.exists():
+                return False
+            times = [json.loads(line)["elapsed"] for line in poll_file.read_text("utf-8").splitlines()
+                     if json.loads(line)["branch"] == "task/SHOP-1-ONE"]
+            return len(times) >= 2 and times[-1] - times[0] >= 86400.0 + 1800.0
+
+        _wait_for(polled_past_24h, timeout=60.0, detail=lambda: _runner_log(land))
+        assert not _runner_exited(tmp_path), _runner_log(land)
+        assert not (tmp_path / "repo-SHOP-1-TWO").exists()
+        _human_merge(land, tmp_path, "task/SHOP-1-ONE")
+        _wait_for(lambda: "SHOP-1/TWO is ready; a human merges" in _runner_log(land),
+                  timeout=60.0, detail=lambda: _runner_log(land))
+        assert not (tmp_path / "repo-SHOP-1-ONE").exists()
+        # Closing TWO's PR confirms closure, ends the poll, and records a stop with a concrete next step.
+        pr_path = land.repo.bin / "pr-task-SHOP-1-TWO.json"
+        pr_data = json.loads(pr_path.read_text("utf-8"))
+        pr_data["state"] = "CLOSED"
+        pr_path.write_text(json.dumps(pr_data), "utf-8")
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=60.0, detail=lambda: _runner_log(land))
+        saved = json.loads((land.repo.path / ".git/forge/runner.json").read_text("utf-8"))
+        stop = saved.get("runner_stops", {}).get("SHOP-1/TWO", {})
+        assert "closed without merging" in stop.get("reason", ""), saved
+        assert "forge land SHOP-1/TWO" in stop.get("next_step", ""), saved
+        offline = land.repo.forge("next", "--offline")
+        assert offline.returncode == 0 and "closed without merging" in offline.stdout, offline.stdout
+        assert "Next: forge land SHOP-1/TWO" in offline.stdout, offline.stdout
         return
 
     if case == "two_part_human_merge":

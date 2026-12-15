@@ -96,9 +96,10 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "What now?" | `forge next` |
 | "Show me progress" | `forge board` |
 | "Show me the heaviest merges" | Open `forge board`. Direct the owner to Insights → Heaviest merges. |
+| "Show me where time went" | Open `forge board`. Direct the owner to Insights → Where time went. |
 | "I have an idea", "Fix this" or "Plan this" | `forge start "<their words>"` |
 | "Start this task" | `forge task start <KEY>/<TASK>` |
-| Hold or resume a story | `forge story drop <KEY> --later` to hold or `forge story drop <KEY> --undo` to resume |
+| Hold or resume a story | `forge story drop <KEY> --later` / `--undo` |
 | "Assign work" | `forge assign <KEY/TASK> <login>` or use a story key |
 | "Build it" | Let the runner build and check the started item |
 | "Merge this ready item" | `forge merge <item>` when the default branch allows agent merges |
@@ -108,8 +109,9 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "CI is over 10 minutes" | [Slow CI](slow-ci-reference.md) |
 | "Name this fix" or "Make it a fix" | [Fix recipes](settings-reference.md#choose-a-command-for-the-work), with `--kind <kind>` in a prototype repo |
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
-| "Set up or fix my setup" | [Setup and repair recipes](settings-reference.md#set-up-or-repair-forge) |
-| "Change tests, tools or reviewers" | [Settings recipes](settings-reference.md#change-tests-tools-or-reviewers) |
+| "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
+| "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
+| "Connect on Slack" | [Slack setup](run-reference.md#slack-coordinator-setup) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
@@ -119,6 +121,7 @@ Use `--new` or switch model families to start fresh. Each turn is read-only.
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
+Eligible in-place `docs/` Markdown and release-note bullet edits pass mechanical review without a model; code, generated files, and prior blocks keep model review, and required tests and checks still run.
 
 Merge and each item in land print the start time, merge time, elapsed hours and minutes,
 and largest wait from How it went. The board shows the median start-to-merge time for
@@ -146,8 +149,8 @@ shown. Forge keeps evidence for the same revision.
 When Forge prints `<item> waits for <fix>`, let the runner resume after the default branch
 repair merges. Answer any owner stop. For an unpublished release, full disk, heavy load or
 low memory, wait for the runner to retry. If it stops, follow the notice.
-The runner takes work with recorded activity in the last seven days. Approving or restoring
-a story or acting on a part counts. A Forge command wakes the runner.
+The runner takes eligible approved parts and started fixes at any age, while respecting
+explicit holds and drops. A Forge command wakes the runner.
 The runner can answer up to two builder questions per item. It uses the repository, the approved
 plan, or recorded decisions. It checks the cited file and sends the answer with
 `forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
@@ -220,12 +223,12 @@ publish only after review clears, then wait for CI. Merge waits too. Workers get
 Unchanged code keeps its review. CI excludes queue time, streams output, reports progress at
 most every five minutes and retries uv setup once.
 
-Before handback, commit and run in the foreground from a clean checkout. Local builders run
-`forge test` across the change. CI builders run `forge test --round <base>` from the round's
-starting commit. CI selection gets 120 seconds after admission. Empty selections start nothing.
-CI covers timeouts and unsafe selections. Both then run `forge test --handback` for proof list
-entries, applicable UI rules and standalone lint. Bundled lint stays on its usual path.
-Fix failures, commit and rerun the failed command with the same base this round.
+Before handback, commit and run in the foreground on a clean checkout: `forge test` locally, or
+`forge test --round <base>` from the round start in CI (120s after admission; empty selections skip;
+CI covers timeouts and unsafe picks). Both then run `forge test --handback` for proof list, UI rules
+and standalone lint (bundled lint keeps its path). Fix, commit and rerun with the same base.
+Use `forge test --full` only on the default branch after merge; use `forge.toml`'s `test` command
+for branch proof.
 
 ## GitHub merge protection
 
@@ -317,9 +320,8 @@ Ask one question at a time, recommendation first. Save each answer before the ne
   When you, a planner or a worker think of something useful that nothing needs, add one line
   `- <YYYY-MM-DD>: <the idea>` to `plans/ideas.md` in the branch in hand and build nothing for it.
   Remove a saved-for-later entry when the owner says to do it now, as the command table explains.
-- `forge hook context` and `forge next` show the open idea list. A stale item shows a question
-  with start, hold or drop choices. Ask the owner. Do not hold or drop the item yourself. A daily
-  notice gives the same choices.
+- `forge hook context` and `forge next` show open ideas; `forge next` shows how long pending work
+  has been idle. Stale items and the daily notice offer start, hold or drop: ask the owner first.
 
 ## Switch to a production branch
 
@@ -467,6 +469,7 @@ the other tool from the session that runs it.
 If neither tool is signed in, it asks you to sign in. Existing repos keep their settings.
 `forge doctor` says when the repo needs Codex but Codex is not signed in, and gives `codex login`.
 Doctor's SDK, project trust and UI skill checks follow the selected tool.
+`forge sync` and `forge doctor --fix` install a private Codex or Claude SDK only for configured routes that use it (background, cross-family, `tools = "both"`, explicit SDK `reviews`, or `codex_fast = "off"`). Native chats (with `FORGE_NO_RUNNER=1`), CLI Autoreview, and Antigravity need neither; `forge ask` prepares on demand. New repos get these changes at `forge init`; existing repos get them on `forge upgrade <release>`.
 
 If you use Claude, open Claude Code in the repo once and accept the trust question before running headless Claude commands.
 
@@ -484,12 +487,6 @@ Follow Doctor's repair steps before starting work.
 
 Doctor warns about committed edits to the Playwright skill. `forge doctor --fix` can
 install Git hooks and keep those edits. `forge sync` can overwrite them.
-
-## Migrate copied-in Forge
-
-Read the [migration playbook](migrate-skill.md) before running `forge migrate --dry-run`
-or `forge migrate`. It ships beside this skill and covers the human's agreement,
-preservation review, merge, cleanup and rollback. Follow it in order.
 
 ## Waiting or stopped runs
 
@@ -530,17 +527,7 @@ If SSH drops during a plan turn, run `forge read <story>`.
 
 ## The Forge pane
 
-`/forge` opens a small live pane in Claude Code, in the terminal and in the desktop app, from
-Forge's Claude Code plugin `symphony-forge`; `forge sync` installs it (see "Installing the mod"
-in [the run reference](run-reference.md#installing-the-mod)). It shows
-the builds, tests and reviews that run on this laptop, with the round and the time of each, and
-one line at the top that says if anything needs the person. When the pane cannot show, `/forge`
-answers with the same lines as text. The pane starts no agent turn and shows no next command: use
-`forge next` for the next step. It reads `forge lanes --json` every 3 seconds while it is open
-and nothing while it is closed. The person chooses when it opens in Claude Code's settings (`/config`,
-"When the Forge pane opens"): "typed" (the default) opens it when they type `/forge`; "always" also
-opens it when a session starts in a Forge repo, in a wide window. This guide stays a skill, and you
-still load it yourself whenever you need it.
+`/forge` opens a live pane in Claude Code (terminal and desktop) from plugin `symphony-forge`, installed by `forge sync` ([run reference](run-reference.md#installing-the-mod)). It shows active builds, tests and reviews with round and elapsed time, plus one top line if anything needs the person, falling back to text when needed. It reads `forge lanes --json` every 3 seconds while open, starts no turn and shows no next command (`forge next` does). In `/config` ("When the Forge pane opens"), `"typed"` (default) opens on `/forge` and `"always"` opens in wide windows. This guide remains a separate skill.
 
 ## Handoff
 
@@ -666,7 +653,7 @@ shares its cache across worktrees, and stays silent when GitHub cannot be reache
 
 Upgrade and sync move client CI setup steps once to `.github/actions/forge-setup/action.yml`.
 Add setup there. Forge calls the action before tests and leaves it alone.
-The new release's sync installs missing required Codex and Claude Agent SDKs before the next turn.
+The new release's sync installs missing private SDKs only for configured routes that use them.
 Upgrade replaces `gpt-6.1-terra` with `gpt-6.3-astra` at high effort for normal and
 working-prototype Codex reviews. The upgrade notice explains how to set the model and effort
 for other Codex roles.
@@ -710,27 +697,11 @@ also stay in place; only recognized cache directories may be discarded.
    release, has that release refresh Forge's files in the fix, commits them and closes the fix.
    Its commit includes the upgrade's proof list; close reports tests and review results together.
    It changes only the version in `forge.toml`.
-   After the install, it also updates Claude Code (`claude update`) and the Codex CLI, with the
-   installer that owns the binary on PATH, found from its real path: npm (updated with
-   `--prefix` for that copy, also the Windows `codex.cmd` shim), Homebrew, or OpenAI's standalone
-   installer (`codex update`). It prints `Installed <tool> <version>.` for each. A tool that is not
-   installed is skipped. If an update fails, it prints the command for the person to run, with
-   `sudo env PATH="$PATH"` in front when the failure was a permission error (an administrator
-   terminal on Windows), and the upgrade goes on.
+   After install, it updates Claude Code (`claude update`) and Codex CLI via the installer owning its real path (npm `--prefix`, Homebrew, or standalone `codex update`), printing `Installed <tool> <version>.` and skipping missing tools. Failed updates print the manual command (`sudo env PATH="$PATH"` or admin terminal on permission errors) and continue.
 4. When it refuses, follow its `Next:` line. Running it again picks up where it stopped.
 5. Close's last line says who merges: the human, or `forge merge <fix>` when the repo allows it.
 
-Close runs the time-story backfill as part of the upgrade, with nothing extra to type. It
-rebuilds open items and at most the 20 most recently merged items that need it within
-the last six weeks from git and GitHub, marks them
-"rebuilt from history", and leaves spans without evidence unknown. If GitHub cannot be reached,
-the next close on this machine retries the backfill. The agent then opens the board and reports
-what is still missing.
-
-The same bound applies to start-time repairs and missing histories on a fresh checkout.
-Unaffected items use no places in the batch. Merged items keep shared check evidence
-without old check-run requests. Retries keep the same batch and never take another 20.
-Older items keep their text or show unmeasured time.
+Close runs the time-story backfill as part of the upgrade, with nothing extra to type: it rebuilds open items and up to 20 recently merged items from the last six weeks from git and GitHub (marked "rebuilt from history", unknown spans left unknown). If GitHub is unreachable, the next close retries the same batch; the agent then opens the board and reports what is still missing. Start-time repairs and fresh checkouts share this bound, keeping unaffected items untouched and older text intact.
 
 A repo pinned to a release unavailable from PyPI can install a newer release and then upgrade.
 Use a published release that includes the switch to PyPI. Run
@@ -810,14 +781,20 @@ recording traps from the story's review rounds.
 
 ## Steering a Codex worker
 
-Use `forge work <item> --note "<text>"` or `forge land <item> --note "<text>"` to guide a
-starting or running builder from any checkout of the same repo on this machine. A queued
-note stays in that round. If handback prints a note, send it to the same subagent,
-then hand back its reply.
+From any checkout, use `forge note <item> "<text>"` during a local Codex build, fix or
+plan read. Use `forge note ask "<text>"` in the checkout where you asked.
+A receipt confirms delivery. Notes stay within Scope.
 
-Open [worker steering and session recovery](run-reference.md#steering-a-codex-worker) when a worker asks a question, needs a note,
-or cannot start or resume. For tool choices, model and effort settings, and
-helpers, see [worker models and routing](settings-reference.md#worker-models-and-routing).
+Claude, Gemini, code reviews, runs between attempts and runs started before the
+upgrade cannot take live notes.
+Forge never queues refused notes. Use `forge ask "<text>"` for questions or `forge next`
+for reviews and plan reads. For a starting or running builder or fixer, use
+`forge work <item> --note "<text>"` or `forge land <item> --note "<text>"`.
+Queued notes stay in that round. Send handback notes to the same subagent and
+hand back its reply.
+
+See [questions and recovery](run-reference.md#steering-a-codex-worker)
+and [tools, models and effort](settings-reference.md#worker-models-and-routing).
 
 ## Build simple
 

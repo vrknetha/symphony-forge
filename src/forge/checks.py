@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import citime, repo
 from forge.git import github
 from forge.process_control import identity
 from forge.state import locks
@@ -84,7 +84,7 @@ def track_close(top: Path, item: str):
 
 def publish_on_exit(top: Path, item: str, run: Callable[[], int]) -> int:
     """Flush newly saved records when close stops before its normal push."""
-    from forge import close, review, story
+    from forge import close, review, runner_claim, story
     # Picking up the item already read this command's worktree snapshot.
     trees = story.worktree_entries(top)
     current = next(tree for tree in trees if Path(tree["worktree"]).resolve() == top.resolve())
@@ -95,6 +95,9 @@ def publish_on_exit(top: Path, item: str, run: Callable[[], int]) -> int:
         result = run()
         flush = result != 0
         return result
+    except runner_claim.ClaimLost:
+        flush = False
+        raise
     except subprocess.CalledProcessError as error:
         # The push already exhausted its bounded retries; keep the records local.
         command = error.cmd[:2]
@@ -225,7 +228,6 @@ def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
             raise
         finally:
             if report_time:
-                from forge import citime
                 citime.report(top, branch, current=failed)
             repo.record_event(top, item, "CI result", commit=sha, start=start, **result)
             repo.record_timing(top, item, "CI wait", start, clock, result["outcome"], worker_round=worker_round)

@@ -599,7 +599,9 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
               ".codex/config.toml", ".gitattributes", ".gitignore", "package.json", ".nvmrc",
               ".node-version", "pnpm-lock.yaml", "package-lock.json", "pyproject.toml"}
     inputs.update({githooks.ANTIGRAVITY_SKILLS, githooks.ANTIGRAVITY_HOOKS}.intersection(paths))
-    inputs.update({prcheck.CI_SETUP_PATH, fullrun.FALLBACK_PATH}.intersection(paths))
+    inputs.update({prcheck.CI_SETUP_PATH, fullrun.FALLBACK_PATH,
+                   ".claude/skills/forge/migrate-skill.md",
+                   ".codex/skills/forge/migrate-skill.md"}.intersection(paths))
     hooks = githooks.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
@@ -1018,7 +1020,7 @@ def _set_review_value(text: str, expected: dict, entry: dict, key: str, value: s
 
 
 def sync(args: argparse.Namespace) -> None:
-    from forge import claude_sdk, codex, quicktest, release_notes
+    from forge import agent_tools, codex, quicktest, release_notes
     top = repo.root()
     cfg = repo.config(top)
     from forge import upgrade
@@ -1038,14 +1040,9 @@ def sync(args: argparse.Namespace) -> None:
         if migrated:
             settings.write_bytes(edited.encode("utf-8"))
             cfg = repo.config(top)
-    if (cfg.get("reviews") == "codex" or cfg["tools"] == "both"
-            or cfg["tools"] == "codex" and (cfg["codex_fast"] == "off" or shutil.which("claude"))):
-        if codex.sdk_problem():
-            codex.install()
-    if (cfg.get("reviews") == "claude" or cfg["tools"] == "both"
-            or cfg["tools"] == "claude" and shutil.which("codex")):
-        if claude_sdk.sdk_problem():
-            claude_sdk.install()
+    for driver in agent_tools.setup_routes(cfg):
+        if driver.private_sdk and driver.health(reuse=False):
+            driver.install_sdk()
     if upgrading and tomllib.loads(repo.git("show", "HEAD:forge.toml", cwd=top)).get("version") != cfg["version"]:
         migrated_note = " Forge changed the Terra review settings to Astra at high effort." if migrated else ""
         print("New repos use GPT-6.3 Astra for Codex work." + migrated_note +
