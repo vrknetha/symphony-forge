@@ -14,6 +14,7 @@ STORY = "FIX-RECORDS-CANCEL-CI"
 @pytest.mark.parametrize("fake_clock,polls,override,conclusion", [
     (150, 3, None, "success"), (150, 3, None, "failure"), (150, 3, "0", "success"),
     (150, 3, None, "code"),
+    pytest.param(60, 2, "120", "deadline-final", id="refresh-at-deadline"),
     (150, 3, None, "queued"), (150, 3, None, "net-empty"),
     (150, 3, None, "earlier-running"), (150, 3, None, "earlier-queued"),
     pytest.param(150, 3, None, "interrupt", marks=pytest.mark.skipif(
@@ -78,7 +79,10 @@ def test_1_record_push_waits_until_the_running_code_ci_run_ends(env, tmp_path, m
     env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", stdout="")
     rules = json.loads(env.gh.responses.read_text("utf-8"))
     final = [run("tests", "failure"), run("forge-pr-check")] if conclusion == "failure" else GREEN
-    rules[-1]["then"] = [running] * 2 + [lines(final)] if override is None else [lines(GREEN)]
+    if conclusion == "deadline-final":
+        rules[-1]["then"] = [running] * polls + [lines(GREEN)]
+    else:
+        rules[-1]["then"] = [running] * 2 + [lines(final)] if override is None else [lines(GREEN)]
     env.gh.responses.write_text(json.dumps(rules), "utf-8")
     if conclusion in ("queued", "net-empty"):
         env.gh.respond("api", "--jq", ".workflow_runs[]", stdout="")
@@ -130,6 +134,15 @@ def test_1_record_push_waits_until_the_running_code_ci_run_ends(env, tmp_path, m
         assert (tmp_path / "interrupted").exists()
         assert closed.returncode != 0, closed.stdout + closed.stderr
         assert [push for push in pushes if push[1] == parent], pushes
+        return
+    if conclusion == "deadline-final":
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        assert "no check progress" not in closed.stderr
+        [record] = [push for push in pushes if push[1] == parent]
+        reads = [call for call in env.gh_calls("api", path="/check-runs?")
+                 if f"/commits/{parent}/check-runs?" in " ".join(call)]
+        assert len(reads) >= 3, reads
+        assert record[3] >= 3, "Close pushed the record before the deadline refresh returned green."
         return
     if override is not None:
         assert closed.returncode == 1, closed.stdout + closed.stderr

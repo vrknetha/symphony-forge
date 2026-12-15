@@ -56,6 +56,9 @@ time.sleep = wait_for_clock
 
     script = r'''
 import re
+if args[:2] == ["pr", "view"] and args[-1] == "mergeable,headRefOid,number,headRefName":
+    found = pr(args[2])
+    answer(json.dumps({name: found[name] for name in args[-1].split(",")}))
 if args[:2] == ["api", "graphql"]:
     numbers = re.findall(r"pullRequest\(number:(\d+)\)", field("query") or "")
     if numbers:
@@ -63,7 +66,13 @@ if args[:2] == ["api", "graphql"]:
 if args[0] == "api" and "/check-runs?" in args[-1]:
     sha = args[-1].split("/commits/")[1].split("/")[0]
     first = sha == heads().get("refs/heads/fix/build-0")
-    rows = GREEN if time.monotonic() >= (60 if first else 240) else PENDING
+    at = time.monotonic()
+    if at >= (60 if first else 120):
+        rows = GREEN
+    elif at >= 60:
+        rows = [{**PENDING[0], "started_at": "2026-12-15T00:00:00Z"}, *PENDING[1:]]
+    else:
+        rows = PENDING
     answer("".join(json.dumps(row) + "\n" for row in rows))
 '''
     pending = [run("tests", None, "in_progress"), *GREEN[1:]]
@@ -94,6 +103,9 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
                     stderr=files.enter_context(errors[n].open("wb"))))
             until(lambda: all("Waiting: tests is still running" in p.read_text(encoding="utf-8")
                               for p in outputs))
+            final_head = env.repo.git("rev-parse", "HEAD", cwd=places[1])
+            statuses = f"/commits/{final_head}/status?"
+            status_reads = len(env.gh_calls("api", path=statuses))
             advance(65)
             processes[0].wait(timeout=45)
             assert processes[0].returncode == 0, errors[0].read_text(encoding="utf-8")
@@ -106,21 +118,20 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
             assert len(pulls) == 2
             assert len(calls) == 1 and all(f"pullRequest(number:{number})" in " ".join(calls[0])
                                            for number in pulls)
+            until(lambda: len(env.gh_calls("api", path=statuses)) > status_reads)
+            status_reads = len(env.gh_calls("api", path=statuses))
 
-            # A second push changes only the waiting pull request. Old green checks cannot
-            # complete its close, even once the other waiter has left the shared reader.
+            # Only the job changed at 65, so its next read is due before the PR's.
+            # A new push in that interval must prevent green on the old head.
             remote = Path(env.repo.git("remote", "get-url", "origin"))
             new_head = env.repo.git("rev-parse", "main")
             env.repo.git("update-ref", "refs/heads/fix/build-1", new_head, cwd=remote)
-            reads = len(env.gh_calls("pr", "view", "fix/build-1", "--json",
-                                     "mergeable,headRefOid,number,headRefName"))
-            advance(300)
-            until(lambda: len(env.gh_calls("pr", "view", "fix/build-1", "--json",
-                                          "mergeable,headRefOid,number,headRefName")) > reads)
+            advance(130)
             processes[1].wait(timeout=45)
             assert processes[1].returncode == 1, outputs[1].read_text(encoding="utf-8")
             error = errors[1].read_text(encoding="utf-8")
             assert "The pull request has a new commit" in error and "forge close build-1" in error
+            assert len(env.gh_calls("api", path=statuses)) > status_reads
             assert len(env.gh_calls("pr", "ready")) == 1
             assert env.gh_calls("api", "graphql", query="pullRequest(number:") == calls
         finally:

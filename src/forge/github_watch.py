@@ -22,6 +22,18 @@ class ReadError(Exception):
         self.retry_at = retry_at
 
 
+def _limit_due(limit, now):
+    # The wall deadline survives a reboot. Within one clock epoch, either clock
+    # can expire the delay, including after a suspend or a wall-clock adjustment.
+    until = limit.get("until")
+    if until is None:
+        return 0
+    due = now + (until - time.time())
+    if limit.get("at", float("inf")) <= now:
+        due = min(due, limit["due"])
+    return due
+
+
 @contextmanager
 def subscribe(top: Path, branch: str, head: str, poll: float, *, number: int | None = None,
               pull: bool = True):
@@ -60,8 +72,17 @@ class Subscription:
         self.commit_key = json.dumps([head])
         self.poll = max(0.01, min(poll, 60))
         self.started = time.monotonic()
+        self.fresh_since = None
         self.readings = {}
         self.fetched = False
+
+    def begin_pass(self, *, fresh_since=None):
+        """Use only the answers read in this pass to schedule the next wake."""
+        self.fresh_since = fresh_since
+        self.readings.clear()
+
+    def used_answers_before(self, since):
+        return any(row["at"] < since for row in self.readings.values())
 
     @contextmanager
     def _reader(self):
@@ -97,11 +118,12 @@ class Subscription:
         old = state.get("limit", {})
         if retry is not None:
             delay = min(300, max(60, old.get("delay", 30) * 2))
-            due = now + (retry if retry > 0 else delay)
-            state["limit"] = {"due": due, "delay": delay}
+            duration = retry if retry > 0 else delay
+            due = now + duration
+            state["limit"] = {"at": now, "due": due, "until": time.time() + duration, "delay": delay}
             self._save(state)
         else:
-            due = old.get("due", 0)
+            due = _limit_due(old, now)
         if due > now:
             raise ReadError("GitHub has limited requests. Forge will try again.", retry_at=due)
 
@@ -118,7 +140,8 @@ class Subscription:
             targets = state.setdefault("targets", {})
             entries = targets.setdefault(key, {})
             row = entries.get(name, {})
-            self.fetched = not self._current(row, time.monotonic())
+            self.fetched = (not self._current(row, time.monotonic())
+                            or self.fresh_since is not None and row["at"] < self.fresh_since)
             if self.fetched:
                 self._limit(state, None)
                 previous = row
@@ -266,7 +289,7 @@ class Subscription:
                 targets = state.get("targets", {})
                 entries = {(key, name): targets.get(key, {}).get(name) for key, name in self.readings}
                 now = time.monotonic()
-                limited = max(retry_at, state.get("limit", {}).get("due", 0))
+                limited = _limit_due(state.get("limit", {}), now)
                 if limited > now:
                     due = limited
                 elif retry_at:

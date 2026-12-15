@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import zipfile
 
@@ -182,6 +183,66 @@ if args[0] == "api" and args[-1].endswith("/zip"):
         assert closed.returncode == 1 and "forge-pr-check" in output and "Ready:" not in output, output
     else:
         assert closed.returncode == 0 and "Ready:" in output, output
+
+
+def test_5_close_drops_obsolete_attempt_reads_from_wait_schedule(env, tmp_path, fake_clock, monkeypatch):
+    # Test audit:
+    # 1. Protects the command-level contract that waiting for a new workflow attempt sleeps until
+    #    current evidence is due instead of repeatedly revisiting an expired old attempt.
+    # 2. Regression: attempt 1's jobs endpoint becomes due when close selects attempt 2; if its
+    #    old deadline stays in the schedule, the real close command spins and never reaches the
+    #    attempt 2 result.
+    # 3. New; closest is this file's test_1_close_reviews_screens_from_required_ci, which selects
+    #    one attempt but does not change attempts during a wait. This adds the missing lifecycle.
+    # 4. No production seam is needed; the real close command sees scripted GitHub replies and a
+    #    controllable clock.
+    _client(env, tmp_path)
+    monkeypatch.setenv("FORGE_CHECKS_WAIT", "240")
+    env.checks(GREEN)
+    page = "web/src/pages/orders.tsx"
+    item, where = env.start_fix({page: "export default () => <h1>Orders</h1>;\n"}, fix_kind="ui")
+    head = env.repo.git("rev-parse", "HEAD", cwd=where)
+    _ci_run(env, head, [])
+
+    def response(args, answers):
+        path = env.gh.responses
+        rules = json.loads(path.read_text("utf-8"))
+        rules.append({"args": args, "stdout": answers[-1], "stderr": "", "exit": 0,
+                      "then": answers})
+        path.write_text(json.dumps(rules), encoding="utf-8")
+
+    def workflow(attempt):
+        return json.dumps([_workflow(123, 111, head, 7, path=".github/workflows/forge.yml",
+                                     attempt=attempt)])
+
+    workflow_query = ["api", "--paginate", "--jq", ".workflow_runs[]", "--method", "GET",
+                      "--raw-field", "per_page=100", "--raw-field", f"head_sha={head}"]
+    response(workflow_query, [workflow(1), workflow(2)])
+
+    def jobs(status):
+        group = _job("test group 1 of 2", 12, 111)
+        group["status"] = status
+        group["conclusion"] = "success" if status == "completed" else None
+        return json.dumps([group])
+
+    response(["api", "--paginate", "--jq", ".jobs[]", "--include",
+              "repos/{owner}/{repo}/actions/runs/123/attempts/1/jobs?per_page=100"],
+             [jobs("in_progress")])
+    response(["api", "--paginate", "--jq", ".jobs[]", "--include",
+              "repos/{owner}/{repo}/actions/runs/123/attempts/2/jobs?per_page=100"],
+             [jobs("in_progress"), jobs("completed")])
+
+    try:
+        closed = env.repo.forge("close", item, timeout=90 if os.name == "nt" else 30)
+    except subprocess.TimeoutExpired as error:
+        pytest.fail(f"close did not finish after the workflow changed attempts: {error.stdout!r}",
+                    pytrace=False)
+    output = closed.stdout + closed.stderr
+    assert closed.returncode == 0 and "Ready:" in output, output
+    old_attempt = env.gh_calls("api", path="/attempts/1/jobs?")
+    current_attempt = env.gh_calls("api", path="/attempts/2/jobs?")
+    assert old_attempt
+    assert len(current_attempt) >= 2
 
 
 @pytest.mark.platform

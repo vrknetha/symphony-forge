@@ -263,6 +263,9 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
                 admit()
             retry_at = 0.0
             started = time.monotonic()
+            if watch is not None:
+                final_read = explicit and timeout > 0 and started >= deadline
+                watch.begin_pass(fresh_since=deadline if final_read else None)
             try:
                 seen, _, runs, _ = _seen(top, item, sha, names, watch=watch)
             except github_watch.ReadError as error:
@@ -367,10 +370,13 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
     connection_delays = iter((1, 2, 4))
     rate_notice = 0.0
     retry_at = 0.0
+    confirm_since = None
     while True:
-        if not retry_at:
-            admit()  # A throttled read retries with its existing admission.
+        if not retry_at and confirm_since is None:
+            admit()  # Retries and confirmation use the same admission.
         started = time.monotonic()
+        final_read = timeout > 0 and started >= deadline
+        watch.begin_pass(fresh_since=deadline if final_read else confirm_since)
         queued = False
         running = False
         retry_at = 0.0
@@ -456,9 +462,14 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
         else:
             connection_delays = iter((1, 2, 4))
             if not reason:
+                # A check can pass before the PR head and the other checks are due again.
+                if not final_read and confirm_since is None and watch.used_answers_before(started):
+                    confirm_since = started
+                    continue
                 watch.revalidate()  # The next gate must check green answers again.
                 result["outcome"] = "passed"
                 return tests_run
+        confirm_since = None
         if queued:
             now = time.monotonic()
             if queued_since is None:
