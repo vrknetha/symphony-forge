@@ -61,6 +61,73 @@ def bindings_file(directory: Path, user: str) -> Path:
     return _slack_dir(directory) / f"bindings-{key}.json"
 
 
+def log_file(directory: Path) -> Path:
+    return _slack_dir(directory) / "listener.log"
+
+
+def pid_file(directory: Path, user: str) -> Path:
+    if not user or "/" in user or "\\" in user or ".." in user or "\x00" in user:
+        raise ValueError("Set a valid user_id in slack.toml.")
+    return _slack_dir(directory) / f"listener-{user}.pid"
+
+
+def write_pid_file(path: Path, pid: int) -> None:
+    temp_path = path.parent / f".pid-{uuid.uuid4().hex}.tmp"
+    fd = os.open(temp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            private(temp_path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
+            handle.write(f"{pid}\n")
+        os.replace(temp_path, path)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+
+def read_pid_file(path: Path) -> int | None:
+    if not path.exists():
+        return None
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "r", encoding="utf-8") as stream:
+        private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+        raw = stream.read().strip()
+    try:
+        pid = int(raw)
+    except ValueError:
+        return None
+    return pid if pid > 0 else None
+
+
+def remove_pid_file(path: Path, expected_pid: int | None = None) -> None:
+    if not path.exists():
+        return
+    if expected_pid is not None:
+        try:
+            current = read_pid_file(path)
+        except (OSError, ValueError):
+            return
+        if current != expected_pid:
+            return
+    path.unlink(missing_ok=True)
+
+
+def is_lock_held(inbox_path: Path) -> bool:
+    import fcntl
+
+    lock_path = inbox_path.with_suffix(".lock")
+    if not lock_path.exists():
+        return False
+    fd = os.open(lock_path, os.O_WRONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd, "wb") as lock:
+        private(lock_path, os.fstat(lock.fileno()), stat.S_IFREG, 0o600)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        return False
+
+
 @contextmanager
 def exclusive(path: Path):
     import fcntl
@@ -151,9 +218,14 @@ class LocalInbox:
     """Route incoming Slack receipts to open Claude sessions and Codex threads."""
 
     def __init__(self, directory: Path, user: str, allowed_sessions: dict[str, list[str]],
-                 *, on_delivered=None, on_failed=None) -> None:
+                 *, on_delivered=None, on_failed=None, pid: int | None = None,
+                 is_connected=None) -> None:
         self._directory = directory
         self._bindings_path = bindings_file(directory, user)
+        self._allowed_sessions = {ch: list(names) for ch, names in allowed_sessions.items()}
+        self._pid = os.getpid() if pid is None else pid
+        self._connected = False
+        self._is_connected = is_connected
         self._lock = Lock()
         self._logger = logging.getLogger("forge.slack")
         self._on_delivered = on_delivered
@@ -165,6 +237,82 @@ class LocalInbox:
         self._codex: dict[tuple[str, str], tuple[str, str]] = {}
         self._stop = Event()
         self._load_bindings(allowed_sessions)
+
+    def set_connected(self, value: bool) -> None:
+        with self._lock:
+            self._connected = bool(value)
+
+    def set_is_connected(self, probe) -> None:
+        with self._lock:
+            self._is_connected = probe
+
+    def _session_status_locked(self, channel: str, session: str) -> dict:
+        key = (channel, session)
+        queued = len(self._queues.get(key, ()))
+        waiter = self._waiters.get(key)
+        if waiter is not None:
+            return {
+                "channel": channel,
+                "session": session,
+                "mode": waiter["mode"],
+                "armed": True,
+                "queued": queued,
+            }
+        codex = self._codex.get(key)
+        if codex is not None:
+            return {
+                "channel": channel,
+                "session": session,
+                "mode": "codex",
+                "armed": True,
+                "thread": codex[0],
+                "checkout": codex[1],
+                "queued": queued,
+            }
+        if key in self._rearming:
+            return {
+                "channel": channel,
+                "session": session,
+                "mode": "rearming",
+                "armed": False,
+                "queued": queued,
+            }
+        return {
+            "channel": channel,
+            "session": session,
+            "mode": "unarmed",
+            "armed": False,
+            "queued": queued,
+        }
+
+    def status_snapshot(self) -> dict:
+        with self._lock:
+            connected_flag = self._connected
+            probe = self._is_connected
+            sessions: list[dict] = []
+            seen_keys: set[tuple[str, str]] = set()
+            for channel, names in self._allowed_sessions.items():
+                for name in names:
+                    seen_keys.add((channel, name))
+                    sessions.append(self._session_status_locked(channel, name))
+            for key in sorted(
+                set(self._waiters) | set(self._codex) | set(self._rearming) | set(self._queues)
+            ):
+                if key not in seen_keys:
+                    sessions.append(self._session_status_locked(key[0], key[1]))
+        connected = connected_flag
+        if connected and probe is not None:
+            try:
+                connected = bool(probe())
+            except Exception:
+                connected = False
+        return {
+            "ok": True,
+            "running": True,
+            "connected": connected,
+            "pid": self._pid,
+            "sessions": sessions,
+        }
 
     def _notify(self, callback, message: dict) -> None:
         if callback is None:
@@ -403,6 +551,9 @@ class LocalInbox:
                 return
             request = json.loads(line)
             action = request.get("action")
+            if action == "status":
+                _send_bounded(connection, self.status_snapshot())
+                return
             channel = request.get("channel")
             session = request.get("session")
             replace = bool(request.get("replace"))
@@ -655,5 +806,28 @@ def open_channel(path: Path, channel: str, session: str, *, replace: bool = Fals
     try:
         with stream:
             yield stream, int(reply.get("dropped_before") or 0)
+    finally:
+        connection.close()
+
+
+def query_status(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    private(path, path.lstat(), stat.S_IFSOCK, 0o600)
+    connection = socket.socket(socket.AF_UNIX)
+    try:
+        connection.settimeout(WRITE_TIMEOUT)
+        connection.connect(str(path))
+        connection.sendall(_encode({"action": "status"}))
+        with connection.makefile("rb") as stream:
+            reply_line = stream.readline()
+        if not reply_line:
+            return None
+        reply = json.loads(reply_line)
+        if not isinstance(reply, dict) or not reply.get("ok"):
+            return None
+        return reply
+    except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError, TimeoutError):
+        return None
     finally:
         connection.close()

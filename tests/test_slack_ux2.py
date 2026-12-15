@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import signal
 import stat
 import subprocess
 import sys
@@ -12,7 +13,7 @@ import tomllib
 
 import pytest
 
-from test_slack_wake import SOURCE, _wait_until
+from test_slack_wake import SOURCE, UUID_API, _wait_until
 
 STORY = "FORGE-SLACK-UX-2"
 
@@ -753,3 +754,375 @@ def test_1_guided_setup_and_people_name_addressing():
             repo_root / ".codex/skills/forge/run-reference.md",
         ):
             assert synced.read_text(encoding="utf-8") == ref_text
+
+
+FAKE_LIFECYCLE_CLIENT = '''
+import json as _json
+import os as _os
+from pathlib import Path as _Path
+import threading as _threading
+import time as _time
+from types import SimpleNamespace as _SimpleNamespace
+import slack_sdk as _slack_sdk
+import slack_sdk.socket_mode as _socket_mode
+
+
+class _StubWebClient:
+    def __init__(self, *, token, logger=None, **kwargs):
+        self.token = token
+
+    def auth_test(self, **kwargs):
+        return {"ok": True, "user_id": "UBOT1", "bot_id": "B1", "team_id": "T1"}
+
+    def reactions_add(self, *, channel, timestamp, name, **kwargs):
+        return {"ok": True}
+
+    def reactions_remove(self, *, channel, timestamp, name, **kwargs):
+        return {"ok": True}
+
+
+class FakeLifecycleSocketModeClient:
+    def __init__(self, *, app_token, web_client, logger, auto_reconnect_enabled=False):
+        assert auto_reconnect_enabled is True
+        self.app_token = app_token
+        self.socket_mode_request_listeners = []
+        self._connected = False
+        self._closed = False
+
+    def is_connected(self):
+        return self._connected
+
+    def connect(self):
+        fail_flag = _os.environ.get("FORGE_TEST_FAIL_CONNECT_FILE")
+        if fail_flag and _Path(fail_flag).exists():
+            raise RuntimeError(f"invalid_auth for {self.app_token}")
+        self._connected = True
+        _threading.Thread(target=self._watch_events, daemon=True).start()
+
+    def _watch_events(self):
+        events_file = _Path(_os.environ["FORGE_TEST_EVENTS"])
+        offset = 0
+        while not self._closed:
+            if events_file.exists():
+                data = events_file.read_text(encoding="utf-8")
+                if len(data) > offset:
+                    chunk = data[offset:]
+                    offset = len(data)
+                    for line in chunk.splitlines():
+                        if not line.strip():
+                            continue
+                        item = _json.loads(line)
+                        kind = item.get("type")
+                        if kind == "disconnect":
+                            self._connected = False
+                        elif kind == "reconnect":
+                            self._connected = True
+                        elif kind == "event":
+                            req = _SimpleNamespace(
+                                type="events_api",
+                                envelope_id=item["envelope_id"],
+                                payload=item["payload"],
+                            )
+                            self.socket_mode_request_listeners[0](self, req)
+            _time.sleep(0.02)
+
+    def send_socket_mode_response(self, response):
+        acks = _os.environ.get("FORGE_TEST_ACKS")
+        if acks:
+            with _Path(acks).open("a", encoding="utf-8") as handle:
+                handle.write(response.envelope_id + "\\n")
+
+    def close(self):
+        self._connected = False
+        self._closed = True
+        closed_file = _os.environ.get("FORGE_TEST_CLOSED")
+        if closed_file:
+            with _Path(closed_file).open("a", encoding="utf-8") as handle:
+                handle.write("closed\\n")
+
+
+_socket_mode.SocketModeClient = FakeLifecycleSocketModeClient
+_slack_sdk.WebClient = _StubWebClient
+'''
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_2_status_and_background_listener_lifecycle():
+    with tempfile.TemporaryDirectory(prefix="sux2-life-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        home = root / "home"
+        home.mkdir()
+        xdg = root / "config"
+        stub = root / "stub"
+        stub.mkdir()
+        (stub / "sitecustomize.py").write_text(FAKE_LIFECYCLE_CLIENT, encoding="utf-8")
+
+        events_file = root / "events.jsonl"
+        acks_file = root / "acks.log"
+        closed_file = root / "closed.log"
+        fail_flag = root / "fail_connect"
+
+        repo_a = _init_git_repo(root / "repo-a")
+        app_secret = "xapp-life-secret-token"
+        bot_secret = "xoxb-life-secret-token"
+
+        forge_dir = xdg / "forge"
+        forge_dir.mkdir(mode=0o700, parents=True)
+        config_path = forge_dir / "slack.toml"
+        config_path.write_text(
+            f'app_token = "{app_secret}"\n'
+            f'bot_token = "{bot_secret}"\n'
+            'team_id = "T1"\n'
+            'user_id = "U1"\n\n'
+            "[bots]\n"
+            'B1 = "U1"\n\n'
+            f"[projects.{json.dumps(str(repo_a))}]\n"
+            'channel = "C1"\n'
+            'sessions = ["main", "ui", "api"]\n',
+            encoding="utf-8",
+        )
+        config_path.chmod(0o600)
+
+        env = {
+            **{
+                k: v for k, v in os.environ.items()
+                if k not in ("CODEX_THREAD_ID", "CLAUDECODE")
+            },
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(xdg),
+            "PYTHONPATH": os.pathsep.join([str(stub), str(SOURCE)]),
+            "FORGE_TEST_EVENTS": str(events_file),
+            "FORGE_TEST_ACKS": str(acks_file),
+            "FORGE_TEST_CLOSED": str(closed_file),
+            "FORGE_TEST_FAIL_CONNECT_FILE": str(fail_flag),
+        }
+
+        def run_slack(*args: str, cwd: Path = repo_a) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [sys.executable, "-m", "forge.slack", *args],
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+
+        def status_json() -> dict:
+            res = run_slack("status", "--json", cwd=root)
+            assert res.returncode == 0, res.stderr
+            assert app_secret not in res.stdout and bot_secret not in res.stdout
+            return json.loads(res.stdout)
+
+        def push_event(item: dict) -> None:
+            with events_file.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(item) + "\n")
+
+        def make_msg(event_id: str, ts: str, text: str) -> dict:
+            return {
+                "type": "event",
+                "envelope_id": f"env-{event_id}",
+                "payload": {
+                    "team_id": "T1",
+                    "event_id": event_id,
+                    "event": {
+                        "type": "message",
+                        "channel": "C1",
+                        "user": "U1",
+                        "text": text,
+                        "ts": ts,
+                    },
+                },
+            }
+
+        pid_path = forge_dir / "slack" / "listener-U1.pid"
+        log_path = forge_dir / "slack" / "listener.log"
+        started_pids: list[int] = []
+        child_procs: list[subprocess.Popen] = []
+
+        try:
+            # 1. Stopped status reports running: false cleanly with exit 0.
+            stopped_initial = status_json()
+            assert stopped_initial["running"] is False
+            assert stopped_initial["connected"] is False
+            assert stopped_initial["pid"] is None
+            assert stopped_initial["projects"] == [{
+                "path": str(repo_a),
+                "channel": "C1",
+                "main": True,
+                "sessions": ["main", "ui", "api"],
+            }]
+            stopped_human = run_slack("status", cwd=root)
+            assert stopped_human.returncode == 0
+            assert "stopped" in stopped_human.stdout
+
+            # 2. Failed Slack connect reports non-zero startup failure (never false success)
+            #    and never leaks tokens in stderr or listener.log.
+            fail_flag.write_text("fail", encoding="utf-8")
+            failed_start = run_slack("listen", "--background")
+            assert failed_start.returncode == 1
+            assert "failed to start" in failed_start.stderr
+            assert str(log_path) in failed_start.stderr
+            assert app_secret not in failed_start.stdout + failed_start.stderr
+            assert bot_secret not in failed_start.stdout + failed_start.stderr
+            assert log_path.is_file()
+            assert stat.S_IMODE(log_path.stat().st_mode) == 0o600
+            log_text = log_path.read_text(encoding="utf-8")
+            assert app_secret not in log_text and bot_secret not in log_text
+            assert not pid_path.exists()
+            assert status_json()["running"] is False
+            fail_flag.unlink()
+
+            # 3. Successful background start waits until Slack connects, writes 0600 PID/log,
+            #    and status --json shows running: true, connected: true, pid.
+            started = run_slack("listen", "--background")
+            assert started.returncode == 0, started.stderr
+            assert pid_path.is_file()
+            assert stat.S_IMODE(pid_path.stat().st_mode) == 0o600
+            pid1 = int(pid_path.read_text(encoding="utf-8").strip())
+            started_pids.append(pid1)
+
+            st = status_json()
+            assert st["running"] is True
+            assert st["connected"] is True
+            assert st["pid"] == pid1
+
+            # 4. Duplicate background start is refused loudly.
+            dup = run_slack("listen", "--background")
+            assert dup.returncode == 1
+            assert "already running" in dup.stderr
+
+            # 5. Slack disconnect and reconnect toggle connected: false -> true.
+            push_event({"type": "disconnect"})
+            _wait_until(
+                lambda: status_json()["connected"] is False,
+                message="status did not report connected=false after disconnect",
+            )
+            push_event({"type": "reconnect"})
+            _wait_until(
+                lambda: status_json()["connected"] is True,
+                message="status did not report connected=true after reconnect",
+            )
+
+            # 6. Arm wait (main), channel (ui), and Codex bind (api), then queue 2 unread
+            #    messages on main while re-arming and verify status reports all modes and queued counts.
+            wait_proc = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            child_procs.append(wait_proc)
+
+            chan_proc = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "channel", "ui"],
+                cwd=repo_a, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            child_procs.append(chan_proc)
+            assert chan_proc.stdin is not None and chan_proc.stdout is not None
+            chan_proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize"}) + "\n")
+            chan_proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+            chan_proc.stdin.flush()
+            init_reply = json.loads(chan_proc.stdout.readline())
+            assert init_reply["id"] == 1
+
+            bind_res = run_slack("bind", "api", "--thread", UUID_API)
+            assert bind_res.returncode == 0, bind_res.stderr
+
+            def sessions_map() -> dict[str, dict]:
+                return {item["session"]: item for item in status_json()["sessions"]}
+
+            _wait_until(
+                lambda: (
+                    sessions_map()["main"]["mode"] == "wait"
+                    and sessions_map()["ui"]["mode"] == "channel"
+                    and sessions_map()["api"]["mode"] == "codex"
+                ),
+                message="status did not report wait, channel, and codex sessions",
+            )
+
+            # Trigger wait delivery so main enters re-arming, then queue 2 unread messages.
+            push_event(make_msg("ev-1", "1700000001.000100", "<@U1> First wake"))
+            wait_out, wait_err = wait_proc.communicate(timeout=10)
+            assert wait_proc.returncode == 0, wait_err
+            assert json.loads(wait_out)["event_id"] == "ev-1"
+
+            push_event(make_msg("ev-2", "1700000002.000100", "<@U1> Queued one"))
+            push_event(make_msg("ev-3", "1700000003.000100", "<@U1> Queued two"))
+            _wait_until(
+                lambda: sessions_map()["main"]["queued"] == 2,
+                message="status did not report 2 queued unread messages for main",
+            )
+
+            smap = sessions_map()
+            assert smap["main"]["mode"] == "rearming"
+            assert smap["main"]["queued"] == 2
+            assert smap["ui"]["mode"] == "channel"
+            assert smap["ui"]["armed"] is True
+            assert smap["api"]["mode"] == "codex"
+            assert smap["api"]["thread"] == UUID_API
+
+            human_running = run_slack("status", cwd=root)
+            assert human_running.returncode == 0
+            assert f"running (pid {pid1})" in human_running.stdout
+            assert "connected" in human_running.stdout
+            assert "2 queued" in human_running.stdout
+            assert "armed (channel)" in human_running.stdout
+            assert "bound (codex)" in human_running.stdout
+
+            # Close channel client before stopping listener.
+            chan_proc.stdin.close()
+            chan_proc.wait(timeout=5)
+
+            # 7. forge-slack stop cleanly stops listener via SIGTERM and removes socket + PID file.
+            stopped = run_slack("stop")
+            assert stopped.returncode == 0, stopped.stderr
+            assert f"Stopped Slack listener (pid {pid1})" in stopped.stdout
+            assert not pid_path.exists()
+            assert not any(p.suffix == ".sock" for p in (forge_dir / "slack").iterdir())
+            assert closed_file.exists() and "closed" in closed_file.read_text(encoding="utf-8")
+
+            # Stopped status reports running: false, and second stop reports already stopped.
+            assert status_json()["running"] is False
+            already = run_slack("stop")
+            assert already.returncode == 0
+            assert "already stopped" in already.stdout
+
+            # Stale PID file pointing at a non-listener live process is cleaned without killing it.
+            decoy = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+            child_procs.append(decoy)
+            pid_path.write_text(f"{decoy.pid}\n", encoding="utf-8")
+            pid_path.chmod(0o600)
+            stale_stop = run_slack("stop")
+            assert stale_stop.returncode == 0
+            assert "stale PID file" in stale_stop.stdout
+            assert not pid_path.exists()
+            assert decoy.poll() is None, "forge-slack stop must never kill a non-listener PID"
+            decoy.terminate()
+            decoy.wait(timeout=5)
+
+            # 8. Clean restart after stop succeeds with a fresh PID and stops cleanly again.
+            restarted = run_slack("listen", "--background")
+            assert restarted.returncode == 0, restarted.stderr
+            pid2 = int(pid_path.read_text(encoding="utf-8").strip())
+            started_pids.append(pid2)
+            assert pid2 != pid1
+            st2 = status_json()
+            assert st2["running"] is True and st2["connected"] is True and st2["pid"] == pid2
+
+            final_stop = run_slack("stop")
+            assert final_stop.returncode == 0, final_stop.stderr
+            assert status_json()["running"] is False
+            assert not pid_path.exists()
+        finally:
+            for proc in child_procs:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=3)
+            for pid in started_pids:
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
