@@ -28,7 +28,8 @@ from typing import Any
 from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, review_retry, score, spotted
 from forge.review_history import (
     _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
-    _open_blocking, _previous as _previous, _reworded_dismissal, _rulings as _rulings, _settled as _settled,
+    _open_blocking, _previous as _previous, _reworded_dismissal, _rulings as _rulings,
+    _settled as _settled, _with_declines,
 )
 from forge.task import branch_item, sections
 
@@ -442,7 +443,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     blocks = {parts[i]: string.Template(parts[i + 1].strip()) for i in range(1, len(parts), 2)}
     changed = repo.git("diff", "--name-only", f"{base}...HEAD", cwd=top).splitlines()
     changed = [path for path in changed if not path.startswith(BOOKKEEPING)]
-    history = _history(top, item, base, previous, state=state)
+    history = _with_declines(top, base, _history(top, item, base, previous, state=state))
     settled = _settled(history)
     values = {"why": state.get("why", ""), "done_when": state.get("done_when", ""),
               "screenshots": ", ".join(f"forge-screens/{path.name}" for path in screenshots) or "none",
@@ -529,7 +530,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
         conflict = merge_review.base(top, item, state, base, previous)
         prompt += "\n\n" + blocks["conflict-review" if conflict else "repair-review"].substitute(
             reviewed=previous["commit"],
-            findings=_previous(previous) if conflict else _open_blocking(top, base, previous))
+            findings=_previous(previous) if conflict else _open_blocking(_with_declines(top, base, [previous])[0]))
     return prompt
 
 
