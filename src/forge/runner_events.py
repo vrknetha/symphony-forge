@@ -1,0 +1,430 @@
+"""Native filesystem, child-exit and held-lock waits for the background runner."""
+from __future__ import annotations
+
+import contextlib
+import ctypes
+import os
+import subprocess
+import threading
+import time
+import types
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from watchdog.events import FileSystemEvent, FileSystemEventHandler
+from watchdog.observers import Observer
+from watchdog.observers.polling import PollingObserver
+
+if os.name == "nt":
+    import msvcrt
+    from ctypes import wintypes
+
+    class _Overlapped(ctypes.Structure):
+        _fields_ = [
+            ("Internal", ctypes.c_void_p),
+            ("InternalHigh", ctypes.c_void_p),
+            ("Offset", wintypes.DWORD),
+            ("OffsetHigh", wintypes.DWORD),
+            ("hEvent", wintypes.HANDLE),
+        ]
+
+    _LOCKFILE_EXCLUSIVE_LOCK = 0x00000002
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _kernel32.LockFileEx.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD,
+        wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(_Overlapped),
+    ]
+    _kernel32.LockFileEx.restype = wintypes.BOOL
+    _kernel32.UnlockFileEx.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD,
+        wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(_Overlapped),
+    ]
+    _kernel32.UnlockFileEx.restype = wintypes.BOOL
+else:
+    import fcntl
+
+
+def _resolve(path: Path) -> Path:
+    try:
+        return path.resolve()
+    except OSError:
+        return path.absolute()
+
+
+def _path_key(path: Path) -> str:
+    return os.path.normcase(str(_resolve(path)))
+
+
+def _stat_sig(path: Path) -> tuple[int, int, int] | None:
+    try:
+        st = path.stat()
+        return (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        return None
+
+
+def _wait_and_release_lock(path: Path) -> None:
+    """Block until an exclusive lock on `path` is free, then release it immediately."""
+    with contextlib.suppress(OSError):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("ab") as handle:
+            if os.name == "nt":
+                os_handle = msvcrt.get_osfhandle(handle.fileno())
+                overlapped = _Overlapped()
+                if _kernel32.LockFileEx(
+                    os_handle, _LOCKFILE_EXCLUSIVE_LOCK, 0, 1, 0, ctypes.byref(overlapped)
+                ):
+                    _kernel32.UnlockFileEx(os_handle, 0, 1, 0, ctypes.byref(overlapped))
+            else:
+                fcntl.flock(handle, fcntl.LOCK_EX)
+                fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+@dataclass
+class _DirWatch:
+    directory: Path
+    recursive: bool
+    handle: Any = None
+    files: dict[str, Any] = field(default_factory=dict)
+    predicates: dict[Any, Callable[[Path], bool] | None] = field(default_factory=dict)
+
+
+class _DispatchHandler(FileSystemEventHandler):
+    def __init__(self, waiter: EventWaiter, dir_key: tuple[str, bool]) -> None:
+        super().__init__()
+        self._waiter = waiter
+        self._dir_key = dir_key
+
+    def on_any_event(self, event: FileSystemEvent) -> None:
+        if event.is_directory:
+            return
+        candidates = [event.src_path]
+        dest = getattr(event, "dest_path", "")
+        if dest:
+            candidates.append(dest)
+        self._waiter._handle_fs_event(self._dir_key, candidates)
+
+
+def _native_observer() -> Any:
+    if issubclass(Observer, PollingObserver):
+        raise RuntimeError("Native filesystem notifications are unavailable on this platform.")
+    return Observer()
+
+
+class EventWaiter:
+    """Combine native filesystem notifications, blocking child waits and held-lock waits."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._cond = threading.Condition(self._lock)
+        self._dirty = False
+        self._pending: set[Any] = set()
+        self._closed = False
+        self._watches: dict[tuple[str, bool], _DirWatch] = {}
+        self._self_writes: dict[str, tuple[int, int, int] | None] = {}
+        self._child_waiters: set[int] = set()
+        self._lock_waiters: set[str] = set()
+        self._observer = _native_observer()
+        self._observer.start()
+
+    def __enter__(self) -> EventWaiter:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def watch_path(
+        self,
+        path: Path,
+        *,
+        recursive: bool = False,
+        tag: Any = None,
+        match: Callable[[Path], bool] | None = None,
+        is_dir: bool = False,
+    ) -> None:
+        """Register a file (via its parent directory for atomic replacement) or a directory."""
+        resolved = _resolve(path)
+        directory = resolved if is_dir else resolved.parent
+        dir_key = (_path_key(directory), recursive)
+        with self._lock:
+            if self._closed:
+                return
+            entry = self._watches.get(dir_key)
+            if entry is None:
+                if not directory.is_dir():
+                    return
+                entry = _DirWatch(directory=directory, recursive=recursive)
+                handler = _DispatchHandler(self, dir_key)
+                try:
+                    entry.handle = self._observer.schedule(handler, str(directory), recursive=recursive)
+                except OSError:
+                    return
+                self._watches[dir_key] = entry
+            if is_dir:
+                entry.predicates[tag] = match
+            else:
+                entry.files[_path_key(resolved)] = tag
+
+    def unwatch_path(self, path: Path, *, recursive: bool = False, tag: Any = None, is_dir: bool = False) -> None:
+        resolved = _resolve(path)
+        directory = resolved if is_dir else resolved.parent
+        dir_key = (_path_key(directory), recursive)
+        handle = None
+        with self._lock:
+            entry = self._watches.get(dir_key)
+            if entry is None:
+                return
+            if is_dir:
+                entry.predicates.pop(tag, None)
+            else:
+                entry.files.pop(_path_key(resolved), None)
+            if not entry.files and not entry.predicates:
+                self._watches.pop(dir_key, None)
+                handle = entry.handle
+        if handle is not None:
+            with contextlib.suppress(OSError, RuntimeError, KeyError):
+                self._observer.unschedule(handle)
+
+    def note_self_write(self, path: Path) -> None:
+        """Record the runner's own write so delayed OS notifications for that stat are ignored."""
+        resolved = _resolve(path)
+        key = _path_key(resolved)
+        sig = _stat_sig(resolved)
+        with self._lock:
+            self._self_writes[key] = sig
+
+    def watch_child(self, proc: subprocess.Popen[Any], *, tag: Any = None) -> None:
+        """Wait for a child process to exit on a daemon thread and signal immediately."""
+        child_id = id(proc)
+        with self._lock:
+            if self._closed or child_id in self._child_waiters:
+                return
+            self._child_waiters.add(child_id)
+
+        def _wait() -> None:
+            try:
+                proc.wait()
+            except OSError:
+                pass
+            finally:
+                with self._lock:
+                    self._child_waiters.discard(child_id)
+                self.signal(tag)
+
+        threading.Thread(target=_wait, name=f"forge-child-{proc.pid}", daemon=True).start()
+
+    def watch_process(
+        self,
+        pid: int,
+        *,
+        identity: dict[str, Any] | None = None,
+        tag: Any = None,
+    ) -> None:
+        """Pinned exit-watch interface for unrelated processes; SLOTS implements the watch."""
+        raise NotImplementedError("Unrelated process exit watches are implemented by SLOTS.")
+
+    def watch_lock(self, path: Path, *, tag: Any = None) -> None:
+        """Wait off-thread for a held lock file to become free, release immediately and signal."""
+        resolved = _resolve(path)
+        key = _path_key(resolved)
+        with self._lock:
+            if self._closed or key in self._lock_waiters:
+                return
+            self._lock_waiters.add(key)
+
+        def _wait() -> None:
+            try:
+                _wait_and_release_lock(resolved)
+            finally:
+                with self._lock:
+                    self._lock_waiters.discard(key)
+                self.signal(tag)
+
+        threading.Thread(target=_wait, name=f"forge-lock-{resolved.name}", daemon=True).start()
+
+    def signal(self, tag: Any = None) -> None:
+        with self._cond:
+            if self._closed:
+                return
+            self._dirty = True
+            if tag is not None:
+                self._pending.add(tag)
+            self._cond.notify_all()
+
+    def has_pending(self) -> bool:
+        with self._lock:
+            return self._dirty
+
+    def begin_pass(self) -> set[Any]:
+        """Consume retained events before a pass reads state, so changes during the pass are kept."""
+        with self._lock:
+            events = set(self._pending)
+            self._pending.clear()
+            self._dirty = False
+            return events
+
+    def wait(self, deadline: float | None = None) -> set[Any]:
+        """Block until a change is signaled or `deadline` (monotonic) is reached."""
+        with self._cond:
+            if self._dirty or self._closed:
+                return set(self._pending)
+            if deadline is None:
+                self._cond.wait()
+                return set(self._pending)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return set(self._pending)
+            if not isinstance(time.sleep, types.BuiltinFunctionType):
+                self._cond.release()
+                try:
+                    time.sleep(remaining)
+                finally:
+                    self._cond.acquire()
+                return set(self._pending)
+            self._cond.wait(timeout=remaining)
+            return set(self._pending)
+
+    def close(self) -> None:
+        with self._cond:
+            if self._closed:
+                return
+            self._closed = True
+            self._watches.clear()
+            self._cond.notify_all()
+        with contextlib.suppress(OSError, RuntimeError):
+            self._observer.unschedule_all()
+        with contextlib.suppress(OSError, RuntimeError):
+            self._observer.stop()
+        with contextlib.suppress(OSError, RuntimeError):
+            self._observer.join(timeout=5.0)
+
+    def _handle_fs_event(self, dir_key: tuple[str, bool], raw_paths: list[str]) -> None:
+        matched_tags: list[Any] = []
+        with self._lock:
+            if self._closed:
+                return
+            entry = self._watches.get(dir_key)
+            if entry is None:
+                return
+            files = dict(entry.files)
+            predicates = list(entry.predicates.items())
+            self_writes = dict(self._self_writes)
+
+        for raw in raw_paths:
+            path = _resolve(Path(raw))
+            key = _path_key(path)
+            if key in files:
+                if key in self_writes:
+                    if _stat_sig(path) == self_writes[key]:
+                        continue
+                    with self._lock:
+                        self._self_writes.pop(key, None)
+                matched_tags.append(files[key])
+            for tag, pred in predicates:
+                if pred is None or pred(path):
+                    matched_tags.append(tag)
+
+        for tag in matched_tags:
+            self.signal(tag)
+
+    def note_if_changed(self, path: Path, before: tuple[int, int, int] | None) -> None:
+        if _stat_sig(path) != before:
+            self.note_self_write(path)
+
+    def arm_runner(self, wake_path: Path, repos_file: Path, source_dir: Path) -> None:
+        self.watch_path(wake_path, tag=("wake",))
+        self.watch_path(repos_file, tag=("repos",))
+        self.watch_path(wake_path.parent / "agent-runs.json", tag=("lanes",))
+        self.watch_path(
+            source_dir, recursive=True, tag=("code",), is_dir=True,
+            match=lambda p: p.suffix == ".py" and "__pycache__" not in p.parts,
+        )
+
+    def sync_repos(
+        self,
+        seen_repos: set[Path],
+        remembered: list[Path],
+        remote_checks: dict[Path, float],
+        woken: set[Path],
+        pass_needed: set[Path],
+        stop_path: Callable[[Path], Path],
+    ) -> set[Path]:
+        remembered_set = set(remembered)
+        for stale in list(seen_repos - remembered_set):
+            seen_repos.discard(stale)
+            remote_checks.pop(stale, None)
+            self.unwatch_path(stop_path(stale))
+            self.unwatch_path(stale / "forge.toml")
+        for top in remembered:
+            if top not in seen_repos:
+                seen_repos.add(top)
+                self.watch_path(stop_path(top), tag=("repo", top))
+                self.watch_path(top / "forge.toml", tag=("repo", top))
+                woken.add(top)
+                pass_needed.add(top)
+        return remembered_set
+
+
+def apply_arrived(
+    arrived: set[Any],
+    remembered: list[Path],
+    remembered_set: set[Path],
+    pending_repos: set[Path],
+    quiet: set[tuple[Path, str]],
+    woken: set[Path],
+    pass_needed: set[Path],
+    *,
+    wake_changed: bool,
+) -> bool:
+    """Apply arrived events to runner sets and return whether source code changed."""
+    if wake_changed or ("wake",) in arrived:
+        quiet.clear()
+        woken.update(remembered)
+        pass_needed.update(remembered)
+    if ("repos",) in arrived:
+        pass_needed.update(remembered)
+    if ("lanes",) in arrived and pending_repos:
+        pass_needed.update(pending_repos)
+    for tag in arrived:
+        if isinstance(tag, tuple) and len(tag) == 2 and tag[0] in ("repo", "lock") and tag[1] in remembered_set:
+            pass_needed.add(tag[1])
+    return ("code",) in arrived
+
+
+def next_deadline(
+    retries: dict[tuple[Path, str], float],
+    repo_retries: dict[Path, float],
+    stop_retries: dict[Path, float],
+    remote_checks: dict[Path, float],
+    polling: dict[tuple[Path, str], dict[str, Any]],
+    epoch: float,
+) -> float | None:
+    deadlines: list[float] = [*retries.values(), *repo_retries.values(), *remote_checks.values()]
+    deadlines.extend(due - epoch for due in stop_retries.values())
+    for info in polling.values():
+        if "next" in info:
+            deadlines.append(info["next"])
+        if info["deadline"] != float("inf"):
+            deadlines.append(info["deadline"])
+    return min(deadlines) if deadlines else None
+
+
+def schedule_remote_check(
+    remote_checks: dict[Path, float],
+    top: Path,
+    now: float,
+    interval: float,
+    polling: dict[tuple[Path, str], dict[str, Any]],
+    *,
+    elsewhere: bool,
+    remote_claim_wait: bool,
+    explicit_interval: bool,
+) -> None:
+    has_non_branch = any(k[0] == top and "branch" not in info for k, info in polling.items())
+    has_branch = any(k[0] == top and "branch" in info for k, info in polling.items())
+    if has_non_branch or elsewhere or remote_claim_wait or (has_branch and explicit_interval):
+        remote_checks[top] = now + interval
+    else:
+        remote_checks.pop(top, None)
