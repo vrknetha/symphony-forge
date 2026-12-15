@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-15T01:00:13.488978+00:00",
+  "base": "4326d1cf272d48b09af3351a0dfc3405c74cc45c",
+  "branch": "fix/cut-forge-v1-2-64",
+  "done_when": "src/forge/__init__.py sets __version__ to 1.2.64, release pins and README results are refreshed via scripts/refresh-release-pins.py, forge sync, and scripts/refresh_readme_results.py, src/forge/release-notes/v1.2.64.md covers all client-visible changes since v1.2.63 without internal work/tests/client names, and .github/release-notes-check.py v1.2.64 HEAD passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T01:00:13.475602+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Cut Forge v1.2.64 with release notes covering all client-visible changes since v1.2.63 (including #577 group-1 JS shard fix, #561 remote story keys, #359 review fingerprint fix, #261/#575 non-main default branch review checks, #264 Design: none trailing period, selective SDK setup, and migration guide retirement)"
+}
