@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-15T18:33:27.107304+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-SSH",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "_wait() in src/forge/machine.py",
@@ -132,7 +132,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -176,12 +176,23 @@
       "at": "2026-12-15T19:42:14.077668+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T19:42:40.275195+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T19:42:14.077668+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/machine.py",
-    "wait_id": "3110a8d5-9b38-4b30-af7e-3e7d277ebd7b"
+    "reason": "Continue with recommended: fix #1 (keep outstanding remote slot reservations accounted for across queue file updates until reflected remotely or cancelled), #4 (verify watcher initial read before asserting quietness), and the idle relay boundary assertion.",
+    "wait_id": "3110a8d5-9b38-4b30-af7e-3e7d277ebd7b",
+    "worker_round": 2
   },
   "stuck": {
     "close": "fb66454b-a562-4f3e-99ee-02b3dee183fa",
@@ -191,6 +202,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "f88af75ca8a1cb0a5a94e42a"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
