@@ -1,6 +1,7 @@
 """Post project updates, threaded replies and confirmed Git claim notices to Slack."""
 from __future__ import annotations
 
+import http.client
 import logging
 import os
 from pathlib import Path
@@ -55,15 +56,125 @@ def _rejection_message(code: Any) -> str:
     return f"Slack rejected the post{detail}. {action}"
 
 
-def post_message(bot_token: str, channel: str, text: str, *,
-                 thread_ts: str | None = None,
-                 blocks: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+REACTION_TIMEOUT = 3
+
+
+def _web_client(bot_token: str, *, timeout: int | None = None) -> Any:
     from slack_sdk import WebClient
-    from slack_sdk.errors import SlackApiError, SlackClientError
 
     sdk_log = logging.Logger("forge.slack.sdk")
     sdk_log.disabled = True
-    client = WebClient(token=bot_token, logger=sdk_log)
+    kwargs: dict[str, Any] = {"token": bot_token, "logger": sdk_log}
+    if timeout is not None:
+        kwargs["timeout"] = timeout
+    return WebClient(**kwargs)
+
+
+def reaction_client(bot_token: str) -> Any:
+    return _web_client(bot_token, timeout=REACTION_TIMEOUT)
+
+
+def _error_code(error: Any) -> str | None:
+    response = getattr(error, "response", None)
+    code = response.get("error") if hasattr(response, "get") else None
+    return code if isinstance(code, str) and code else None
+
+
+def add_reaction(
+    client: Any,
+    channel: str,
+    timestamp: str,
+    name: str,
+    logger: logging.Logger | None = None,
+) -> bool:
+    from slack_sdk.errors import SlackApiError, SlackClientError
+
+    log = logger or logging.getLogger("forge.slack")
+    try:
+        response = client.reactions_add(channel=channel, timestamp=timestamp, name=name)
+    except SlackApiError as error:
+        code = _error_code(error)
+        if code != "already_reacted":
+            detail = f" ({code})" if code else ""
+            log.warning("Slack reaction add (%s) failed%s.", name, detail)
+        return False
+    except (SlackClientError, OSError, http.client.HTTPException, ValueError):
+        log.warning("Slack reaction add (%s) failed.", name)
+        return False
+    if hasattr(response, "get") and response.get("ok"):
+        return True
+    code = response.get("error") if hasattr(response, "get") else None
+    if code != "already_reacted":
+        detail = f" ({code})" if isinstance(code, str) and code else ""
+        log.warning("Slack reaction add (%s) failed%s.", name, detail)
+    return False
+
+
+def _try_remove_reaction(
+    client: Any,
+    channel: str,
+    timestamp: str,
+    name: str,
+    logger: logging.Logger | None = None,
+) -> str:
+    from slack_sdk.errors import SlackApiError, SlackClientError
+
+    log = logger or logging.getLogger("forge.slack")
+    try:
+        response = client.reactions_remove(channel=channel, timestamp=timestamp, name=name)
+    except SlackApiError as error:
+        code = _error_code(error)
+        if code == "no_reaction":
+            return "absent"
+        detail = f" ({code})" if code else ""
+        log.warning("Slack reaction remove (%s) failed%s.", name, detail)
+        return "error"
+    except (SlackClientError, OSError, http.client.HTTPException, ValueError):
+        log.warning("Slack reaction remove (%s) failed.", name)
+        return "error"
+    if hasattr(response, "get") and response.get("ok"):
+        return "removed"
+    code = response.get("error") if hasattr(response, "get") else None
+    if code == "no_reaction":
+        return "absent"
+    detail = f" ({code})" if isinstance(code, str) and code else ""
+    log.warning("Slack reaction remove (%s) failed%s.", name, detail)
+    return "error"
+
+
+def remove_reaction(
+    client: Any,
+    channel: str,
+    timestamp: str,
+    name: str,
+    logger: logging.Logger | None = None,
+) -> bool:
+    return _try_remove_reaction(client, channel, timestamp, name, logger) == "removed"
+
+
+def acknowledge_reply(
+    bot_token: str,
+    channel: str,
+    ack_ts: str,
+    logger: logging.Logger | None = None,
+) -> bool:
+    log = logger or logging.getLogger("forge.slack")
+    client = reaction_client(bot_token)
+    eyes_status = _try_remove_reaction(client, channel, ack_ts, "eyes", log)
+    if eyes_status == "error":
+        return False
+    warning_status = _try_remove_reaction(client, channel, ack_ts, "warning", log)
+    if eyes_status == "removed" or warning_status == "removed":
+        return add_reaction(client, channel, ack_ts, "white_check_mark", log)
+    return False
+
+
+def post_message(bot_token: str, channel: str, text: str, *,
+                 thread_ts: str | None = None,
+                 blocks: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    from slack_sdk.errors import SlackApiError, SlackClientError
+
+    client = _web_client(bot_token)
     kwargs: dict[str, Any] = {"channel": channel, "text": text}
     if thread_ts is not None:
         kwargs["thread_ts"] = thread_ts
@@ -160,6 +271,7 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
     result["kind"] = normalized_kind
     if clean_ack is not None:
         result["ack_ts"] = clean_ack
+        acknowledge_reply(data["bot_token"], project["channel"], clean_ack)
     return result
 
 

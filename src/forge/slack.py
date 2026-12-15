@@ -51,6 +51,9 @@ def config(directory: Path) -> dict:
                 not isinstance(names, dict)
                 or not all(isinstance(k, str) and isinstance(v, str) for k, v in names.items())):
             raise ValueError("Set [projects.<path>.names] to a session-to-name map in slack.toml.")
+        is_main = project.get("main", True)
+        if not isinstance(is_main, bool):
+            raise ValueError("Set main to true or false in [projects] in slack.toml.")
         channels.add(channel)
     return data
 

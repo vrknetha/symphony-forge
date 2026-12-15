@@ -99,7 +99,8 @@ def _child_cmd(args: list[str], module: str = "cli", *, tree: Path | None = None
             source = tree / "src"
         elif (tree / "forge.toml").is_file():
             pin = repo._pin((tree / "forge.toml").read_text(encoding="utf-8"))
-            if repo.VERSION.fullmatch(pin) and pin != __version__:
+            default_pin = repo._pin(story.show(tree, story.landed_ref(tree), "forge.toml") or "")
+            if repo.VERSION.fullmatch(pin) and pin != __version__ and not repo._older(pin, default_pin):
                 python = ["uv", "run", "--no-project", "--with", f"symphony-forge=={pin}", "python", "-E"]
                 source = None
     # Keep uv out of the worktree so it can be removed after a merge on Windows.

@@ -66,6 +66,11 @@ REFUSALS = {
                       "The branch keeps its change.",
                       "In this task checkout, name forge.toml in the plan's covered Done-when details "
                       "and commit the plan, then forge close {item}"),
+    "empty_fix_unverified": ("After merging the default branch, this fix has no change left. "
+                             "Forge could not verify the changes on the default branch.{detail}",
+                             "forge work {item}"),
+    "records_only_fix": ("The build round did not finish. This fix changes only Forge's records.{detail}",
+                         "forge work {item}"),
 }
 
 
@@ -902,26 +907,22 @@ def allow_large(args: argparse.Namespace) -> None:
 def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
                         decisions: set[str]) -> None:
     """Close and land cannot publish an interrupted fix's bookkeeping as its result."""
-    def record(path: str) -> bool:
-        return path == IDEAS or path.startswith((".factory/", "plans/spotted"))
-
-    if state.get("kind") != "fix" or decisions or any(path and not record(path) for path in files):
+    from forge import land_repair
+    if state.get("kind") != "fix" or decisions or any(path and not land_repair.fix_record(path) for path in files):
         return
     untracked = repo.git("ls-files", "--others", "--exclude-standard", cwd=top)
     detail = f"\nUntracked files in the worktree: {untracked}" if untracked else ""
     from forge.close_remote import fix_change_sources
     default = f"origin/{repo.default_branch(top)}"
-    sources = fix_change_sources(top, state, default, record)
+    sources = fix_change_sources(top, state, default, land_repair.fix_record)
     if sources:
         empty = "After merging the default branch, this fix has no change left. "
         if not any(repo.run("git", "--literal-pathspecs", "diff", "--quiet", commit, default,
                             "--", path, cwd=top).returncode for path, commit in sources.items()):
             raise repo.Refused(empty + f"Forge verified its changes on the default branch.{detail}",
                                f'forge fix drop {item} --because "<why>"')
-        raise repo.Refused(empty + f"Forge could not verify the changes on the default branch.{detail}",
-                           f"forge work {item}")
-    raise repo.Refused(f"The build round did not finish. This fix changes only Forge's records.{detail}",
-                       f"forge work {item}")
+        refuse(REFUSALS["empty_fix_unverified"], detail=detail, item=item)
+    refuse(REFUSALS["records_only_fix"], detail=detail, item=item)
 
 
 def unbuilt_fix(item: str, state: dict, top: Path) -> bool:
