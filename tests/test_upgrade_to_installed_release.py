@@ -375,7 +375,43 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     }
     for path, content in preserved_old_files.items():
         upgrade.on_main(path, content)
-    pre_upgrade_main = upgrade.repo.git("rev-parse", "main")
+    # Seed an old parked item with a legacy automatic park and stale v1.0.0 pin before upgrading
+    # so the upgrade itself must preserve the parked work until the installed runner recovers it.
+    parked_item = "parked-old"
+    parked_branch = f"fix/{parked_item}"
+    parked_tree = tmp_path / f"repo-fix-{parked_item}"
+    upgrade.repo.git("worktree", "add", "-q", "-b", parked_branch, str(parked_tree), "main")
+    parked_state = json.dumps({
+        "branch": parked_branch,
+        "status": "started",
+        "why": "Recover a parked fix after upgrade",
+        "done_when": "The parked fix refreshes its pin and reaches ready",
+        "kind": "mechanical",
+        "steps": [{"step": "start", "at": "2026-11-10T00:00:00+00:00"}],
+    })
+    upgrade.env.commit(parked_tree, f".factory/fixes/{parked_item}.json", parked_state)
+    upgrade.env.commit(
+        parked_tree,
+        "parked-old.txt",
+        "Old parked work\n",
+        "Old parked work\n\nProof list:\n- Done when: check: The parked fix refreshes its pin and reaches ready",
+    )
+    upgrade.repo.git("push", "-q", "-u", "origin", parked_branch, cwd=parked_tree)
+    parked_head = upgrade.repo.git("rev-parse", "HEAD", cwd=parked_tree)
+    parked_sig = hashlib.sha256(
+        json.dumps([parked_head, (parked_tree / f".factory/fixes/{parked_item}.json").read_text("utf-8"), ""],
+                   sort_keys=True).encode()
+    ).hexdigest()
+    runner_dir = upgrade.repo.path / ".git/forge"
+    runner_dir.mkdir(parents=True, exist_ok=True)
+    (runner_dir / "runner.json").write_text(
+        json.dumps({"stopped": ["SHOP/T1"], "told": {parked_item: parked_sig}}),
+        encoding="utf-8",
+    )
+    (runner_dir / "runner.log").write_text(
+        f'[stop {parked_item} {parked_sig}] "This fix pins Forge v1.0.0, but the default branch pins Forge {release}."\n',
+        encoding="utf-8",
+    )
     other = _other_repo(tmp_path, upgrade.repo.bin)
     hold_agents(upgrade.env)
     # Hold only the other repo's reader, not this upgrade's review service.
@@ -419,7 +455,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
 
         name = "upgrade-forge-to-" + release.replace(".", "-")
         assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),
-                     release=release, name=name)
+                     release=release, name=name, extra_fixes=(parked_item,))
         installed = json.loads(upgrade.show(hooks, f"fix/{name}"))
         [kept, approval] = installed["forge-chat"]["PreInvocation"]
         assert kept == client_hook and "forge hook approval" in approval["command"]
@@ -557,43 +593,10 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert "Human touches: 0\n" in body(upgrade.env.gh_calls("pr", "edit")[-1])
 
-    # After upgrade, seed an old parked item from the pre-upgrade v1.0.0 default branch with a
-    # legacy automatic park and observe the installed runner reclassify and recover it cleanly.
-    parked_item = "parked-old"
-    parked_branch = f"fix/{parked_item}"
-    parked_tree = tmp_path / f"repo-fix-{parked_item}"
-    upgrade.repo.git("worktree", "add", "-q", "-b", parked_branch, str(parked_tree), pre_upgrade_main)
-    parked_state = json.dumps({
-        "branch": parked_branch,
-        "status": "started",
-        "why": "Recover a parked fix after upgrade",
-        "done_when": "The parked fix refreshes its pin and reaches ready",
-        "kind": "mechanical",
-        "steps": [{"step": "start", "at": "2026-11-10T00:00:00+00:00"}],
-    })
-    upgrade.env.commit(parked_tree, f".factory/fixes/{parked_item}.json", parked_state)
-    upgrade.env.commit(
-        parked_tree,
-        "parked-old.txt",
-        "Old parked work\n",
-        "Old parked work\n\nProof list:\n- Done when: check: The parked fix refreshes its pin and reaches ready",
-    )
-    upgrade.repo.git("push", "-q", "-u", "origin", parked_branch, cwd=parked_tree)
-    parked_head = upgrade.repo.git("rev-parse", "HEAD", cwd=parked_tree)
-    parked_sig = hashlib.sha256(
-        json.dumps([parked_head, (parked_tree / f".factory/fixes/{parked_item}.json").read_text("utf-8"), ""],
-                   sort_keys=True).encode()
-    ).hexdigest()
-    runner_dir = upgrade.repo.path / ".git/forge"
-    runner_dir.mkdir(parents=True, exist_ok=True)
-    (runner_dir / "runner.json").write_text(
-        json.dumps({"stopped": ["SHOP/T1", item], "told": {parked_item: parked_sig}}),
-        encoding="utf-8",
-    )
-    (runner_dir / "runner.log").write_text(
-        f'[stop {parked_item} {parked_sig}] "This fix pins Forge v1.0.0, but the default branch pins Forge {release}."\n',
-        encoding="utf-8",
-    )
+    # After upgrade, pause the unrelated after-upgrade fix through the CLI without recreating the
+    # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old.
+    stopped_after = installed_repo.forge("stop", item)
+    assert stopped_after.returncode == 0, stopped_after.stdout + stopped_after.stderr
     upgrade.env.open_pr("")
     upgrade.env.gh.respond("pr", "view", stdout=json.dumps({"url": "https://github.com/acme/shop/pull/7"}))
     upgrade.env.reviews(CLEAN, CLEAN)
@@ -632,13 +635,15 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         _wait_for(
             lambda: (runner_dir / "runner.log").exists()
             and f"Ready: {parked_item} has a clean review and green checks." in (runner_dir / "runner.log").read_text("utf-8")
-            and json.loads((runner_dir / "runner.json").read_text("utf-8"))["told"].get(parked_item) != parked_sig,
+            and f"{parked_item} is ready; a human merges its pull request" in installed_repo.forge("next", "--offline").stdout,
             timeout=60,
             detail=_upgrade_runner_detail,
         )
         assert f'version = "{release}"' in (parked_tree / "forge.toml").read_text(encoding="utf-8")
-        saved_after = json.loads((runner_dir / "runner.json").read_text(encoding="utf-8"))
-        assert saved_after["told"].get(parked_item) != parked_sig
+        offline_after = installed_repo.forge("next", "--offline")
+        assert offline_after.returncode == 0, offline_after.stderr
+        assert f"{parked_item} is ready; a human merges its pull request" in offline_after.stdout, offline_after.stdout
+        assert "This fix pins Forge v1.0.0" not in offline_after.stdout, offline_after.stdout
     finally:
         if state_file.is_file():
             pid = json.loads(state_file.read_text(encoding="utf-8")).get("pid")

@@ -4,7 +4,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import signal
+import subprocess
 import sys
 from pathlib import Path
 
@@ -43,11 +45,10 @@ pytestmark = pytest.mark.platform
 
 def _install_commit_only_claim_hook(remote: Path, log_path: Path) -> None:
     """Reject non-commit objects pushed to refs/forge-recovery/* (mimics GitHub commit_refs_rules)."""
-    hook = remote / "hooks" / "pre-receive"
-    hook.write_text(
-        f"#!{sys.executable}\n"
+    script = remote / "hooks" / "pre-receive.py"
+    script.write_text(
         "import json, pathlib, subprocess, sys\n"
-        f"log = pathlib.Path({log_path.as_posix()!r})\n"
+        f"log = pathlib.Path({json.dumps(log_path.as_posix())})\n"
         "for line in sys.stdin:\n"
         "    old, new, ref = line.strip().split()\n"
         "    if not ref.startswith('refs/forge-recovery/'):\n"
@@ -60,6 +61,12 @@ def _install_commit_only_claim_hook(remote: Path, log_path: Path) -> None:
         "    if kind != 'commit':\n"
         "        sys.stderr.write(f'remote: fatal error in commit_refs_rules: {ref} points to {kind}\\n')\n"
         "        sys.exit(1)\n",
+        encoding="utf-8",
+    )
+    hook = remote / "hooks" / "pre-receive"
+    hook.write_text(
+        "#!/bin/sh\n"
+        f"exec {shlex.quote(Path(sys.executable).as_posix())} {shlex.quote(script.as_posix())}\n",
         encoding="utf-8",
     )
     hook.chmod(0o755)
@@ -106,7 +113,7 @@ def test_4_runner_restarts_without_waiter_and_recovers_every_seeded_item(land, t
         startup.write(f"""
 import pathlib as _clk_p, time as _clk_t
 _clk_orig_time = _clk_t.time
-_clk_offset_file = _clk_p.Path({offset_file.as_posix()!r})
+_clk_offset_file = _clk_p.Path({json.dumps(offset_file.as_posix())})
 def _clk_time():
     try:
         delta = float(_clk_offset_file.read_text(encoding="utf-8").strip() or "0")
@@ -218,7 +225,7 @@ passed: no
         original_notifier = notifier_path.read_text(encoding="utf-8")
         notifier_path.write_text(
             original_notifier + (
-                f"\nflag = pathlib.Path({fail_once_flag.as_posix()!r})\n"
+                f"\nflag = pathlib.Path({json.dumps(fail_once_flag.as_posix())})\n"
                 f"if flag.exists() and {question!r} in ' '.join(sys.argv[1:]):\n"
                 "    flag.unlink()\n"
                 "    sys.exit(1)\n"
@@ -283,19 +290,33 @@ passed: no
             if question in entry.get("question", "")
         ]
 
+    def peer_ask_board_status() -> list[bool]:
+        subprocess.run(["git", "fetch", "-q", "origin"], cwd=peer_path, env=peer_env, check=True)
+        board = _run_forge(land.repo.bin, peer_path, peer_env, "board", "--json")
+        assert board.returncode == 0, board.stderr
+        return [
+            entry["question_accepted"]
+            for entry in json.loads(board.stdout)["team"]["needs_you"]
+            if question in entry.get("question", "")
+        ]
+
     if os.name == "nt":
         assert ask_board_status() == [False]
+        assert peer_ask_board_status() == [False]
         return
 
-    # Before restart, the failed first notice leaves the question visible and pending.
+    # Before restart, the failed first notice leaves the question visible and pending for owner and teammate.
+    peer_env["FORGE_NOW"] = "2026-11-10T00:00:00+00:00"
     report_before = land.repo.forge("next")
     assert report_before.returncode == 0, report_before.stderr
     assert question in report_before.stdout and "Desktop notice pending." in report_before.stdout, report_before.stdout
     assert ask_board_status() == [False]
+    assert peer_ask_board_status() == [False]
 
     # Restart the runner without any forge next --wait process after advancing the controllable clock.
     _stop_runner(tmp_path)
     offset_file.write_text("65", encoding="utf-8")
+    peer_env["FORGE_NOW"] = "2026-11-10T00:02:00+00:00"
     with monkeypatch.context() as run2:
         run2.delenv("FORGE_NO_RUNNER")
         assert land.repo.forge("lanes").returncode == 0
@@ -307,14 +328,9 @@ passed: no
         detail=lambda: _runner_log(land),
     )
 
-    # After restart, the owner question is delivered and no longer pending.
+    # After restart, the owner question is delivered and teammates see published acceptance through the board.
     assert ask_board_status() == [True]
-    published = json.loads(
-        json.loads(ask_pr.read_text("utf-8"))["body"]
-        .partition("<!-- forge:runner-stop ")[2]
-        .partition(" -->")[0]
-    )
-    assert published["question"]["accepted"] is True
+    assert peer_ask_board_status() == [True]
     report_after = land.repo.forge("next")
     assert report_after.returncode == 0, report_after.stderr
     assert question in report_after.stdout and "Desktop notice pending." not in report_after.stdout, report_after.stdout
