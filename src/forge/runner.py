@@ -575,7 +575,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         events.note_if_changed(repos_file, repos_before)
         remembered_set = events.sync_repos(
             seen_repos, remembered, remote_checks, woken, pass_needed, stops._path,
-            on_error=_log_append, recheck_degraded=not arrived and bool(running or polling or pending_repos),
+            arrived=arrived, on_error=_log_append,
         )
         pending_repos.intersection_update(remembered_set)
         pass_needed.intersection_update(remembered_set)

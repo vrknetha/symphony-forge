@@ -85,6 +85,16 @@ def _stat_sig(path: Path) -> tuple[int, int, int] | None:
         return None
 
 
+def _source_dir_sig(source_dir: Path) -> int:
+    try:
+        return max(
+            (p.stat().st_mtime_ns for p in source_dir.rglob("*.py") if "__pycache__" not in p.parts),
+            default=0,
+        )
+    except OSError:
+        return 0
+
+
 def _wait_and_release_lock(path: Path) -> None:
     """Block until an exclusive lock on `path` is free, then release it immediately."""
     with contextlib.suppress(OSError):
@@ -150,9 +160,10 @@ class EventWaiter:
         self._child_waiters: set[int] = set()
         self._lock_waiters: set[str] = set()
         self._watched_global: set[str] = set()
-        self._watched_repos: set[Path] = set()
-        self._missing_global: set[str] = set()
-        self._missing_repos: set[Path] = set()
+        self._watched_repo_files: set[tuple[Path, str]] = set()
+        self._repo_stops: dict[Path, Path] = {}
+        self._missing_sigs: dict[tuple[str, Any], Any] = {}
+        self._missing_paths: dict[str, tuple[str, Any]] = {}
         self._reported_errors: set[tuple[str, str]] = set()
         self._global_args: tuple[Path, Path, Path] | None = None
         self._observer = _native_observer()
@@ -222,6 +233,8 @@ class EventWaiter:
         sig = _stat_sig(resolved)
         with self._lock:
             self._self_writes[key] = sig
+            if (miss_key := self._missing_paths.get(key)) is not None:
+                self._missing_sigs[miss_key] = sig
 
     def watch_child(self, proc: subprocess.Popen[Any], *, tag: Any = None) -> None:
         """Wait for a child process to exit on a daemon thread and signal immediately."""
@@ -362,7 +375,7 @@ class EventWaiter:
 
     @property
     def degraded(self) -> bool:
-        return bool(self._missing_global or self._missing_repos)
+        return bool(self._missing_sigs)
 
     def _report_watch_error(
         self,
@@ -376,6 +389,30 @@ class EventWaiter:
             if on_error is not None:
                 on_error(f"[runner] Could not watch {key}: {exc}\n")
 
+    def _compare_missing(
+        self,
+        miss_key: tuple[str, Any],
+        current_sig: Any,
+        tag: Any,
+        arrived: set[Any] | None,
+        *,
+        path: Path | None = None,
+        recovered: bool = False,
+    ) -> None:
+        with self._lock:
+            had_baseline = miss_key in self._missing_sigs
+            previous = self._missing_sigs.get(miss_key)
+            if recovered:
+                self._missing_sigs.pop(miss_key, None)
+                if path is not None:
+                    self._missing_paths.pop(_path_key(path), None)
+            else:
+                self._missing_sigs[miss_key] = current_sig
+                if path is not None:
+                    self._missing_paths[_path_key(path)] = miss_key
+        if had_baseline and current_sig != previous and arrived is not None:
+            arrived.add(tag)
+
     def note_if_changed(self, path: Path, before: tuple[int, int, int] | None) -> None:
         if _stat_sig(path) != before:
             self.note_self_write(path)
@@ -386,6 +423,7 @@ class EventWaiter:
         repos_file: Path,
         source_dir: Path,
         *,
+        arrived: set[Any] | None = None,
         on_error: Callable[[str], None] | None = None,
     ) -> None:
         self._global_args = (wake_path, repos_file, source_dir)
@@ -398,14 +436,20 @@ class EventWaiter:
         for name, path, recursive, tag, match, is_dir in targets:
             if name in self._watched_global:
                 continue
+            miss_key = ("global", name)
             try:
                 self.watch_path(path, recursive=recursive, tag=tag, match=match, is_dir=is_dir)
             except OSError as exc:
-                self._missing_global.add(name)
+                sig = _source_dir_sig(path) if is_dir else _stat_sig(path)
+                self._compare_missing(miss_key, sig, tag, arrived, path=None if is_dir else path)
                 self._report_watch_error(str(path), exc, on_error)
             else:
                 self._watched_global.add(name)
-                self._missing_global.discard(name)
+                if miss_key in self._missing_sigs:
+                    sig = _source_dir_sig(path) if is_dir else _stat_sig(path)
+                    self._compare_missing(
+                        miss_key, sig, tag, arrived, path=None if is_dir else path, recovered=True,
+                    )
 
     def sync_repos(
         self,
@@ -416,50 +460,59 @@ class EventWaiter:
         pass_needed: set[Path],
         stop_path: Callable[[Path], Path],
         *,
+        arrived: set[Any] | None = None,
         on_error: Callable[[Path, str], None] | None = None,
-        recheck_degraded: bool = False,
     ) -> set[Path]:
-        if self._missing_global and self._global_args is not None:
+        if self._global_args is not None and any(kind == "global" for kind, _ in self._missing_sigs):
             log_top = remembered[0] if remembered else None
             self.arm_runner(
-                *self._global_args,
+                *self._global_args, arrived=arrived,
                 on_error=(lambda msg: on_error(log_top, msg)) if on_error and log_top else None,
             )
         remembered_set = set(remembered)
         for stale in list(seen_repos - remembered_set):
             seen_repos.discard(stale)
-            self._watched_repos.discard(stale)
-            self._missing_repos.discard(stale)
             remote_checks.pop(stale, None)
-            self.unwatch_path(stop_path(stale))
-            self.unwatch_path(stale / "forge.toml")
-        self._missing_repos.intersection_update(remembered_set)
+            stops_file = self._repo_stops.pop(stale, None)
+            toml_file = stale / "forge.toml"
+            for kind, file_path in (("stops", stops_file), ("toml", toml_file)):
+                self._watched_repo_files.discard((stale, kind))
+                miss_key = ("repo", (stale, kind))
+                with self._lock:
+                    self._missing_sigs.pop(miss_key, None)
+                    if file_path is not None:
+                        self._missing_paths.pop(_path_key(file_path), None)
+                if file_path is not None:
+                    self.unwatch_path(file_path)
         for top in remembered:
-            if top not in self._watched_repos:
+            stops_file = self._repo_stops.get(top)
+            if stops_file is None:
                 stops_file = stop_path(top)
-                toml_file = top / "forge.toml"
+                self._repo_stops[top] = stops_file
+            for kind, file_path in (("stops", stops_file), ("toml", top / "forge.toml")):
+                repo_target = (top, kind)
+                if repo_target in self._watched_repo_files:
+                    continue
+                miss_key = ("repo", repo_target)
+                tag = ("repo", top)
                 try:
-                    self.watch_path(stops_file, tag=("repo", top))
-                    try:
-                        self.watch_path(toml_file, tag=("repo", top))
-                    except OSError:
-                        self.unwatch_path(stops_file)
-                        raise
+                    self.watch_path(file_path, tag=tag)
                 except OSError as exc:
-                    self._missing_repos.add(top)
+                    self._compare_missing(miss_key, _stat_sig(file_path), tag, arrived, path=file_path)
                     self._report_watch_error(
-                        str(top), exc,
+                        str(file_path), exc,
                         (lambda msg, repo_top=top: on_error(repo_top, msg)) if on_error else None,
                     )
                 else:
-                    self._watched_repos.add(top)
-                    self._missing_repos.discard(top)
+                    self._watched_repo_files.add(repo_target)
+                    if miss_key in self._missing_sigs:
+                        self._compare_missing(
+                            miss_key, _stat_sig(file_path), tag, arrived, path=file_path, recovered=True,
+                        )
             if top not in seen_repos:
                 seen_repos.add(top)
                 woken.add(top)
                 pass_needed.add(top)
-        if recheck_degraded and self.degraded:
-            pass_needed.update(remembered if self._missing_global else self._missing_repos)
         return remembered_set
 
     def wait_deadline(self, deadline: float | None, *, paused: bool, now: float) -> float | None:

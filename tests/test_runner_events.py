@@ -75,20 +75,27 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
 
     if mode == "watch_limit":
         # Simulate Linux inotify watch exhaustion (ENOSPC) on schedule(): the runner must surface
-        # the failure and stay responsive instead of entering an indefinite wait.
+        # the failure, keep Git quiet during subscription retries (no periodic repo scans), and
+        # still wake when a watched input actually changes, then recover once watches free up.
         hook_dir = tmp_path / "watch-fail"
         hook_dir.mkdir()
+        watch_ok = tmp_path / "watch-ok"
         (hook_dir / "sitecustomize.py").write_text(
-            "import errno, os, sys\n"
+            "import errno, os, pathlib, sys\n"
             "if hasattr(os, 'getloadavg'):\n"
             "    os.getloadavg = lambda: (0.0,) * 3\n"
             "if any('forge.runner' in arg for arg in sys.orig_argv):\n"
             "    from watchdog.observers import Observer\n"
+            "    _real_schedule = Observer.schedule\n"
+            f"    _ok = pathlib.Path({watch_ok.as_posix()!r})\n"
             "    def _fail_schedule(self, *args, **kwargs):\n"
-            "        raise OSError(errno.ENOSPC, 'inotify watch limit reached')\n"
+            "        if not _ok.exists():\n"
+            "            raise OSError(errno.ENOSPC, 'inotify watch limit reached')\n"
+            "        return _real_schedule(self, *args, **kwargs)\n"
             "    Observer.schedule = _fail_schedule\n",
             encoding="utf-8",
         )
+        git_trace = tmp_path / "watch-limit-git-trace.log"
         monkeypatch.setenv("PYTHONPATH", str(hook_dir) + os.pathsep + os.environ.get("PYTHONPATH", ""))
         monkeypatch.setenv("FORGE_RUNNER_TICK", "3600")
         monkeypatch.setenv("FORGE_RUNNER_PASS", "3600")
@@ -96,25 +103,46 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
         started = land.repo.forge("fix", "start", "Watch limit", "--done", "Still wakes",
                                   "--slug", "limit-one")
         assert started.returncode == 0, started.stdout + started.stderr
+        monkeypatch.setenv("GIT_TRACE", git_trace.as_posix())
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
+        toml = land.repo.path / "forge.toml"
         try:
             assert land.repo.forge("lanes").returncode == 0
             _wait_for((bin_dir / "started-repo-fix-limit-one").exists, timeout=60, detail=log)
             _wait_for(lambda: "Could not watch" in log(), timeout=30, detail=log)
+
+            # Subscription retries run every 1s while watches are exhausted; Git must stay quiet
+            # across multiple retry intervals (no periodic local repo scans).
+            _quiet_window(git_trace, quiet_seconds=2.5, timeout=15.0)
+
+            # Start a second fix without touching any watched file; it must stay unstarted while
+            # watched inputs remain unchanged across subscription retries.
             monkeypatch.setenv("FORGE_NO_RUNNER", "1")
+            monkeypatch.delenv("GIT_TRACE", raising=False)
             second = land.repo.forge("fix", "start", "Watch limit two", "--done", "Recovered",
                                      "--slug", "limit-two")
             assert second.returncode == 0, second.stdout + second.stderr
+            second_started = bin_dir / "started-repo-fix-limit-two"
             second_lock = land.repo.path / ".git" / "forge" / "land-limit-two.lock"
+            _quiet_window(git_trace, quiet_seconds=1.5, timeout=15.0)
+            assert not second_started.exists() and not second_lock.exists(), log()
+
+            # Trigger an actual watched input change (atomic forge.toml replace) while watches are
+            # still failing; comparing the affected input must wake the runner and start limit-two.
+            replacement = land.repo.path / "forge.toml.tmp"
+            replacement.write_text(toml.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            os.replace(replacement, toml)
             _wait_for(
-                lambda: (bin_dir / "started-repo-fix-limit-two").exists()
-                or (second_lock.exists() and not _lock_is_free(second_lock)),
+                lambda: second_started.exists() or (second_lock.exists() and not _lock_is_free(second_lock)),
                 timeout=60, detail=log,
             )
+            # Allow watch registration to recover before finishing.
+            watch_ok.touch()
             (bin_dir / "go-all").touch()
             _wait_for(lambda: (bin_dir / "merged-fix-limit-two").exists() and _runner_exited(tmp_path),
                       timeout=90, detail=log)
         finally:
+            watch_ok.touch()
             (bin_dir / "go-all").touch()
         assert "Could not watch" in log()
         assert (bin_dir / "merged-fix-limit-one").exists(), log()
