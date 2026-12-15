@@ -152,14 +152,14 @@ Only a genuine trade-off goes to the human, as a question with options.
     Case: normal use - the first setup task reaches review.
     `plans/FORGE-SLACK-UX-2.md:27,110–114` assigns item 5 to all five tasks, but only the last task delivers pull request links and verified unblocked parts. `src/forge/review.py:477–486` passes every covered item to review, and `src/forge/templates/review.md:23–28` requires a P1 for each unmet item. Separate guide delivery from card enrichment and assign each outcome to the task that proves it.
     Gain 5, Work 2, Harm 4
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: keep - split Done when #5 (guide updates) from #6 (item-card enrichment); each part only covers the items it delivers and proves
 
 18. Blocking: P1: `Design: none` covers a new guided setup flow.
     Raise: Gate
     Case: normal use - a developer follows the new interactive setup for the first time.
     `plans/FORGE-SLACK-UX-2.md:15,38–46` introduces prompts, verification, refusal paths and a teammate-sharing step. The existing command describes manual setup at `src/forge/slack.py:172–194`. This changes the user flow. `src/forge/templates/story.md:14–21` limits the design exemption to small changes that add no screen and change no flow. Supply the required design evidence before approval.
     Gain 4, Work 3, Harm 4
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: keep - terminal CLI only (no web UI, page, or visual screen; matches FORGE-SLACK-1 and FORGE-SLACK-UX-1); clarified the Design line and exact CLI prompt/output contract in the plan
 
 19. Blocking: A saved Codex binding can deliver another project's messages to the wrong checkout.
     Raise: Security
@@ -167,28 +167,28 @@ Only a genuine trade-off goes to the human, as a question with options.
     `plans/FORGE-SLACK-UX-2.md:69–76,112` checks uniqueness in the new configuration but leaves persisted bindings unchanged. `src/forge/slack_inbox.py:198–211` restores bindings by channel and session without checking their saved checkout against the current project. `src/forge/slack_inbox.py:123–125` resumes the saved thread in that old checkout. Reject a restored binding whose checkout no longer owns the session and prove this through restart.
     Adds work: verify saved binding ownership against the current project; F 2 x H 3 = 6; 2 x C = 4
     Gain 5, Work 3, Harm 4
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: keep - verify saved binding checkout matches the session's configured project on restore and prove through listener restart in SHARED-CHANNEL
 
 20. Disputed keep 5: An outgoing handoff can restore the subscription that the receiving event clears.
     Raise: Plan gap
     Case: normal use - a coordinator sends an addressed handoff to another person through `forge-slack send`.
     `plans/FORGE-SLACK-UX-2.md:85,88` requires the sender to register every non-broadcast send and also clear its subscription when its bot addresses another person. `src/forge/slack_post.py:268–275` and `src/forge/slack_transport.py:67–99` handle these through independent paths. The result depends on which arrives last. Pin one ownership rule for outgoing handoffs and test both event orders. The proposed human-only handoff test misses this conflict.
     Gain 4, Work 3, Harm 3
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: keep - outgoing handoff clears via untrack_thread instead of tracking, eliminating any send-vs-event race; prove both event orders in THREAD-FOLLOW
 
 21. Disputed keep 6: A broadcast inside an already tracked thread can leave the old subscription active.
     Raise: Plan gap
     Case: normal use - a coordinator invites everyone into an ongoing discussion using `forge-all`.
     `plans/FORGE-SLACK-UX-2.md:86–88` leaves clearing undecided and places `forge-all` behind `target is not None`. Both address patterns at `src/forge/slack_transport.py:14–15,110–124` produce a null target for broadcasts. Require unconditional clearing on a verified broadcast and test a previously tracked thread followed by a broadcast and an untagged reply.
     Gain 4, Work 2, Harm 3
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: keep - clear tracked thread unconditionally on any verified broadcast (forge-all or @everyone) and test tracked thread -> broadcast -> untagged reply
 
 22. Disputed keep 10: The shipped item itself can remain unmerged when its dependents are announced.
     Raise: Not done
     Case: normal use - a coordinator sends a shipped notice before the local default branch contains the final prerequisite.
     `plans/FORGE-SLACK-UX-2.md:99–104` checks every *other* prerequisite but promises proof that both have merged. `src/forge/git/item_records.py:27–32` can check the shipped item too. Require every prerequisite, including the named item, to be verified merged before listing the dependent. Test the case where only the other prerequisite has merged.
     Gain 4, Work 2, Harm 3
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: keep - require every prerequisite including the shipped item itself to be verified merged before announcing Unblocks:, and test when only the other prerequisite is merged
 
 23. Advisory: Unproven: item 2: status after a Slack disconnect and while messages are queued.
     Raise: Test
