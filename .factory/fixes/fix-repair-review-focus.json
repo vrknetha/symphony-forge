@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-15T04:36:49.049393+00:00",
+  "base": "8e11fc30de2ca5599e24b5af2d9f545927d91b28",
+  "branch": "fix/fix-repair-review-focus",
+  "done_when": "Repair-review prompts pass only open blocking findings from the previous round as items to recheck (keeping settled and dismissed findings in settled context) and no longer ask reviewers to re-evaluate already-fixed or settled findings, while still catching P0 regressions and unmet mandatory or plan checks; new client repos get the updated prompt at setup and existing repos get it on upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T04:36:49.034481+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Focus repair reviews on open blocking findings instead of re-checking already-settled findings"
+}
