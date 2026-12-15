@@ -171,7 +171,7 @@
     "last_finding_number": 6,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -186,13 +186,20 @@
     {
       "at": "2026-12-15T17:09:54.525941+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-15T17:09:59.699649+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "8479934a6f6c83b067b89ca901242c41ed078808",
-    "keys": {},
-    "round": null
+    "close": "c784fb55-e935-4950-bf81-1e0882ca07d5",
+    "head": "1632a546a45cf8a1110f8008bccc924bb008ec71",
+    "keys": {
+      "the open P0 recheck the pull request and other check results before accepting green in src/forge/checks.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "codex"
