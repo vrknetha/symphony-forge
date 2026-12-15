@@ -89,6 +89,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/runner_events.py\tUnrelated lane changes rescan repositories waiting on held locks",
+      "kind": "edge",
+      "path": "src/forge/runner_events.py",
+      "line": 586,
+      "text": "Unrelated lane changes rescan repositories waiting on held locks",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/runner_events.py\tWindows file reads can wake the runner and rescan quiet repositories",
       "kind": "edge",
       "path": "src/forge/runner_events.py",
