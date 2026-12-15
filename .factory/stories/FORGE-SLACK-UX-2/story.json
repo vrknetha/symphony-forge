@@ -1,8 +1,20 @@
 {
   "accounting_since": "2026-12-15T13:40:32.163175+00:00",
+  "approval": {
+    "at": "2026-12-15T14:04:17.777431+00:00",
+    "by": "human-via-Terminal",
+    "event": "0fece3d10e8c473d943f775c40f9d5ec",
+    "hash": "0eafe7252936b48544b78a12e567528b6ea6317cb24e25f4480d9c5e93229fe9",
+    "login": "vrknetha",
+    "plan_hash": "3982b5292d00a88d42edd2ce4ac60b19a810cff5",
+    "read_at": "2026-12-15T13:57:54.179041+00:00",
+    "round": 3,
+    "runtime": "terminal",
+    "session": "0fece3d10e8c473d943f775c40f9d5ec"
+  },
   "doc": "plans/FORGE-SLACK-UX-2.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-15T13:40:32.140874+00:00",
@@ -19,9 +31,16 @@
     {
       "at": "2026-12-15T13:57:54.206436+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-15T14:04:19.979804+00:00",
+      "step": "approved"
     }
   ],
   "title": "Make Slack setup, threads, shared channels, status, and merge cards effortless",
+  "touch_ids": [
+    "75b932952f4cded09bad24fe"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
