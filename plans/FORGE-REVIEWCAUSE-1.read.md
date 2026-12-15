@@ -98,6 +98,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Case: normal use - A clean AI review runs before upgrade and a product edit triggers another review immediately afterward.
    `src/forge/review.py:1084–1089` writes no `mechanical` field on earlier model reviews. Plan line 52 therefore sets `after_clean` to false, and line 65 requires the board to trust it. The timing evidence accepted at line 66 is never consulted for this transition. Apply the same legacy confirmation rule when close reads its predecessor and test this upgrade boundary.
    Gain 4, Work 2, Harm 3
+   Disposition: keep Amended the plan so close applies the same legacy `timings.jsonl` `model` confirmation rule when reading a pre-upgrade predecessor without `mechanical`, and added a test for this upgrade boundary.
    Disposition: keep - must prove all: add a test that proves it
 
 10. Disputed keep 1: The merge command refreshes review fingerprints outside the planned scope.
@@ -105,6 +106,7 @@ Only a genuine trade-off goes to the human, as a question with options.
    Case: normal use - Main absorbs a reviewed product change, Forge merges main into the branch, checks fail, and the worker changes only the proof before closing again.
    `src/forge/merge.py:330–335` saves updated fingerprints before waiting for checks at lines 342–347. Neither task at plan lines 82–83 includes this file. The newly saved comparison inputs can therefore remain stale despite the requirement to refresh them every time. Include this refresh path in RECORD and prove that the subsequent proof edit receives the correct cause.
    Gain 3, Work 3, Harm 3
+   Disposition: keep Added `src/forge/merge.py` to `RECORD` Scope, required `merge.py:330–335` to refresh `review_inputs` alongside saved fingerprints, and added a test proving a subsequent proof edit reports the right cause.
    Disposition: keep - must prove all: add a test that proves it
 
 11. Advisory: The prescribed close output omits the review type promised by item 1.
