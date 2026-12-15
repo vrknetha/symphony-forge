@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T14:43:47.539844+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T14:44:18.028872+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "d87113236fb27155bf7be952cd85105af7b9361e",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Record Antigravity ask_question approvals when background system messages arrive"
+  "why": "Record Antigravity ask_question approvals when background system messages arrive",
+  "worker": "antigravity"
 }
