@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-15T02:03:25.786533+00:00",
   "branch": "task/FORGE-NOMISS-1-SHIP",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-10T00:20:24.289221+00:00",
@@ -15,7 +16,19 @@
     {
       "at": "2026-12-15T02:03:25.771770+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T02:06:37.951565+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "0c341d8a57bb6d63f5489f550ba446d19858dd14",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
