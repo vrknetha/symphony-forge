@@ -136,9 +136,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "313e3bad508171ce3f311a93ea6b53a73d42f5d56461720139be810fd404eeb0",
-    "changed": "06540bc598bdaff44c8b4d8b2a61648c93f9b8ca5c0ab341001ffe70413f737f",
-    "commit": "96a34e2bf24ce32dfd6007f3151fb0c687beb36f",
+    "branch_diff": "6939f3d63d245900aef0da4ec7567407881796f54022586ab4b6381ce65b11a3",
+    "changed": "56feb07f165704f4987e9cffb9c2ad328ca0a1b7bd16a15e88877581796dce31",
+    "commit": "df66a3785dcede192e73895e5e0adac9a4d1f852",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
@@ -148,7 +148,7 @@
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - the originating checkout resumes while the winning teammate has advanced the branch and is still running checks.\nThe cached shared stop can still select the item at runner_claim.py:371 after the published tip changes. If inspect_candidate then returns None, runner.py:1038 skips dispatch only when a candidate exists and acquisition failed. The local path consequently reaches _spawn without a claim, allowing ordinary recovery and reconciliation while the teammate still owns the advanced tip. Defer local dispatch when verification of a published recovery candidate fails, or establish that no active recovery owns the branch before allowing ordinary dispatch.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - the originating checkout resumes while a teammate has advanced the branch and is still running checks.\nThe cached routine stop at runner_claim.py:371 can still select the item after its published tip changes. When inspect_candidate returns None because the tip no longer matches, runner.py:1038 skips dispatch only if a candidate exists and acquisition failed. The local runner therefore reaches _spawn without a claim and can perform ordinary recovery and reconciliation while the teammate owns the advanced tip. Defer local dispatch when verification fails until the runner establishes that no active recovery owns the branch.",
         "file": "src/forge/runner_claim.py",
         "gain": 5,
         "harm": 4,
@@ -158,7 +158,7 @@
         "work": 3
       },
       {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a teammate already has a local checkout of published work whose original recipient login is unknown.\nThe local dispatch records originating=True for every claimed local item. runner_claim.is_recipient returns that flag when the login is unknown, so the teammate's runner can try to answer the new question or record and notify the owner stop locally at runner.py:647\u2013655. Having a local checkout does not establish that it originated the work. Preserve the originating checkout's identity using its existing stop evidence and keep unknown-recipient decisions off other claimants. The unknown-recipient test seeds an existing question on Alice's checkout and never exercises this recovery path.",
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a teammate already has a local checkout of published work whose original recipient login is unknown.\nLocal dispatch still records originating=True for every claimed item. With an unknown recipient, runner_claim.is_recipient returns that flag, allowing the teammate's runner at runner.py:647\u2013655 to attempt an answer or record and notify the owner stop locally. A local checkout alone does not establish who originated the work. Derive origin from the checkout's existing stop evidence and keep unknown-recipient decisions with the originating checkout.",
         "file": "src/forge/runner.py",
         "gain": 5,
         "harm": 3,
@@ -168,7 +168,7 @@
         "work": 3
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - one contender scans the pull request twice before the originating runner processes it.\nThe contention test waits for two additional pull-request lookups in a single log shared by all clones. The expiry scenario itself demonstrates that one runner can produce both lookups. The test can therefore release the winner without the originating runner ever encountering the live claim, and a pull-request lookup precedes claim acquisition anyway. Establish separately for each contender that it reached the live claim check before asserting the unchanged refs and releasing the winner.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - one contender scans the pull request twice before the originating runner processes it.\nThe contention test still waits for two additional pull-request lookups in a log shared by all clones. The expiry scenario demonstrates that a single runner can produce both lookups, and inspect_candidate performs that lookup before acquisition. Consequently the test can release the winner without establishing that the originating runner encountered the live claim. Observe each contender's claim check separately before asserting unchanged refs and releasing the winner.",
         "file": "tests/test_runner_teammate_recovery.py",
         "gain": 4,
         "harm": 3,
@@ -178,12 +178,12 @@
         "work": 2
       }
     ],
-    "id": "fe215cd9-ab88-45c4-a7b9-3bd2ada64fa3",
+    "id": "67b33077-1879-4fc7-a915-09709dbcfdad",
     "last_finding_number": 10,
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-10T00:20:24.289221+00:00",
@@ -250,16 +250,21 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T00:36:27.665333+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T00:36:27.667635+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-14T19:22:38.125214+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-15T00:36:27.667635+00:00",
     "file": "src/forge/runner_claim.py",
-    "reason": "Owner chose recommended: one more round to fix the claim race, owner routing, and contention test",
-    "wait_id": "bb2c0e41-e87d-42ad-ac9d-10eec692e393",
-    "worker_round": 2
+    "wait_id": "deb6c372-7c81-4f0a-bb38-2804368a25b1"
   },
   "stuck": {
     "close": "cd3f655d-2ebe-4269-afb2-57967a5acd96",
