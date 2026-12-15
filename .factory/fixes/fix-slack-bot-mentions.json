@@ -14,7 +14,7 @@
       "gain": 3,
       "harm": 3,
       "line": 1421,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -63,68 +63,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0ee196b291894b8470608f767364a30442c0a0aecfd349ef5c83745d149a0ecc",
-    "changed": "46be4ec2891984c24434e44ad9ccdca948b72671d87e40b7a2701115d5e76e2f",
-    "commit": "d7fc6f39fa529d2a773a2288b665e316200996d9",
+    "branch_diff": "16b1ecdd9068a6b7a43bfea1ff6f20b81d5377863371548e8b8edadcdcb018d7",
+    "changed": "c49df4447cbb1903c5fe518700b562c3e972869cbf85ab7da008e4bbebea8eda",
+    "commit": "56ba7207ace8486c7caeca9cc6e4cc6adb8bb04d",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Multiple coordinators share a project channel.\nThe routing test sends the secondary bot's mention to the primary only with `vm-main:`, a session the primary does not have. It would pass if the listener accepted every bot mention for a configured session. The only successful person-addressed wake in the new test also occurs after auth.test fails, so dropping the person's ID after successful resolution would pass. Send the primary a bare mention of the secondary bot followed by a valid person mention while auth.test succeeds, and assert that only the latter reaches main.",
-        "file": "tests/test_slack_ux.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 1421,
-        "priority": "P1",
-        "title": "Test: Prove both recipient IDs work together and unrelated bot mentions are ignored",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - A coordinator configures Slack after installing or upgrading Forge.\nThe branch adds the `bot_user_id` setting and documents it in run-reference.md, but changes neither src/forge/templates/skill.md nor src/forge/templates/brief.md. The supplied repository rule explicitly requires a matching update in one of those templates for changed coordinator settings. Add a short reference to the optional override and automatic discovery in the owning template.",
-        "file": "src/forge/slack.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 30,
-        "priority": "P1",
-        "title": "Gate: Update the coordinator skill for the new bot_user_id setting",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - A new user copies the Slack configuration example and fills in only the required credentials and IDs.\nThe example assigns `bot_user_id = \"U...\"` as an active setting. That placeholder passes the prefix validation in slack.py and prevents slack_transport.py from calling auth.test. The listener then silently ignores real bot mentions. Comment out the optional assignment in the template and regenerate both host copies so automatic discovery works by default.",
-        "file": "src/forge/templates/run-reference.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 25,
-        "priority": "P1",
-        "title": "Comment out the optional bot_user_id placeholder so copied configurations use discovery",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - A developer has separate Slack apps for a laptop and a VM.\nThe guide says a bare bot mention wakes the primary and a bot mention with `vm-main:` wakes the secondary. Each listener accepts only its own bot user ID. A bare mention of the VM bot therefore wakes neither machine, and addressing the laptop bot with `vm-main:` also wakes neither. Distinguish the primary and secondary bot IDs in the examples at lines 43 and 53 and sync both host copies.",
-        "file": "src/forge/templates/run-reference.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 43,
-        "priority": "P1",
-        "title": "Clarify which machine's bot must be mentioned in multi-machine setups",
-        "work": 1
-      }
-    ],
-    "id": "ad9dca8e-a40c-408a-8978-26822ad88c49",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "aa809cd7-6ed0-4768-9ed8-34c409d64694",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T13:17:27.149932+00:00",
@@ -155,6 +106,10 @@
       "at": "2026-12-15T13:31:20.892586+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T13:47:30.083884+00:00",
+      "step": "review"
     }
   ],
   "stop": {
