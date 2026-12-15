@@ -427,6 +427,9 @@ def test_1_views_share_the_work_queue(client, mixed_queue):
     assert machine.returncode == 0, machine.stdout + machine.stderr
     assert json.loads(machine.stdout)["queue"] == expected
 
+    # Lock the merged worktree so preview keeps it in the queue until cleanup is unlocked.
+    folder = worktrees[merged_branch]
+    client.git("worktree", "lock", str(folder))
     preview = client.forge("next")
     assert preview.returncode == 0, preview.stdout + preview.stderr
     assert any(line.startswith(f"Next: forge task start {STORY}/DEPENDENT ") and f"on top of {STORY}/PARENT" in line
@@ -443,10 +446,9 @@ def test_1_views_share_the_work_queue(client, mixed_queue):
         assert board["viewer"] == "queue-user"
         _browser(_BROWSER, url, json.dumps(expected), fallback_key)
 
-        # The queue leaves even a now-clean merged worktree for the ordinary cleanup path.
-        folder = worktrees[merged_branch]
+        # The queue leaves even an unlocked merged worktree for the ordinary cleanup path.
         assert (folder / "keep-until-cleanup.txt").exists()
-        (folder / "keep-until-cleanup.txt").unlink()
+        client.git("worktree", "unlock", str(folder))
         retained = client.forge("next", "--queue")
         assert retained.returncode == 0, retained.stdout + retained.stderr
         assert merged_key in retained.stdout

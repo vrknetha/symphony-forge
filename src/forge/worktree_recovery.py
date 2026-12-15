@@ -777,7 +777,7 @@ def cleanup_merged_worktree(
     head = repo.run("git", "show-ref", "--hash", "--verify", "HEAD", cwd=resolved_worktree).stdout.strip()
     if not recovery.OID.fullmatch(head):
         return CleanupResult(removed=False, message=f"Forge could not read HEAD for {resolved_worktree}.")
-    if doctor._checkout_in_use(resolved_worktree):
+    if doctor._checkout_in_use(resolved_worktree, ignore_ancestors=own_merge):
         return CleanupResult(removed=False, message=f"Forge kept {resolved_worktree} while a program uses it.")
 
     hooks, _, local = inspect_worktree(resolved_worktree)
@@ -830,7 +830,7 @@ def cleanup_merged_worktree(
                 fix="unlock it or close programs using it, then forge doctor --fix",
             )
 
-        in_use = doctor._checkout_in_use(moved)
+        in_use = doctor._checkout_in_use(moved, ignore_ancestors=own_merge)
         head_ok = (
             not (moved / ".gitmodules").exists()
             and repo.run("git", "rev-parse", "--symbolic-full-name", "HEAD", cwd=moved).stdout.strip() == ref

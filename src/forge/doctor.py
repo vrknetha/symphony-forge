@@ -266,21 +266,83 @@ def _story_done(top: Path, name: str) -> bool:
             and story.completed(top, name, landed).get("status") == "done")
 
 
-def _checkout_in_use(path: Path) -> bool:
+def _ancestor_pids() -> set[int]:
+    """Return this process and its direct ancestor PIDs (e.g. a pin-handoff parent waiting on merge)."""
+    pids = {os.getpid()}
+    pid = os.getppid()
+    for _ in range(32):
+        if pid <= 1 or pid in pids:
+            break
+        pids.add(pid)
+        if sys.platform == "linux":
+            try:
+                stat_text = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+                pid = int(stat_text.rsplit(")", 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                break
+        elif sys.platform == "darwin":
+            done = subprocess.run(["/bin/ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True)
+            if done.returncode or not done.stdout.strip().isdigit():
+                break
+            pid = int(done.stdout.strip())
+        else:
+            break
+    return pids
+
+
+def _is_ancestor_cat_file(pid: int, ancestors: set[int]) -> bool:
+    """A parent forge process waiting on a pin handoff keeps a read-only git cat-file --batch open."""
+    if not ancestors:
+        return False
+    if sys.platform == "linux":
+        try:
+            stat_text = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+            ppid = int(stat_text.rsplit(")", 1)[1].split()[1])
+            if ppid not in ancestors:
+                return False
+            argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+            return len(argv) >= 3 and Path(os.fsdecode(argv[0])).name == "git" and argv[1:3] == [b"cat-file", b"--batch"]
+        except (OSError, ValueError, IndexError):
+            return False
+    if sys.platform == "darwin":
+        done = subprocess.run(["/bin/ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True)
+        parts = done.stdout.strip().split(None, 1)
+        if done.returncode or len(parts) < 2 or not parts[0].isdigit() or int(parts[0]) not in ancestors:
+            return False
+        argv = parts[1].split()
+        return len(argv) >= 3 and Path(argv[0]).name == "git" and argv[1:3] == ["cat-file", "--batch"]
+    return False
+
+
+def _checkout_in_use(path: Path, *, ignore_ancestors: bool = False) -> bool:
     """A process with this working directory can still write after the worktree moves."""
     folder = path.resolve()
+    ignored = _ancestor_pids() if ignore_ancestors else set()
     if sys.platform == "darwin":
-        cwd = subprocess.run(["/usr/sbin/lsof", "-a", "-u", str(os.getuid()), "-d", "cwd", "-Fn0"],
+        cwd = subprocess.run(["/usr/sbin/lsof", "-a", "-u", str(os.getuid()), "-d", "cwd", "-Fpn0"],
                              capture_output=True, timeout=5, check=True)
-        return any(Path(os.fsdecode(field[1:])).is_relative_to(folder)
-                   for field in cwd.stdout.split(b"\0") if field.startswith(b"n/"))
+        current_pid = -1
+        for raw_field in cwd.stdout.split(b"\0"):
+            field = raw_field.lstrip(b"\r\n")
+            if field.startswith(b"p") and field[1:].isdigit():
+                current_pid = int(field[1:])
+            elif field.startswith(b"n/"):
+                if (current_pid not in ignored
+                        and Path(os.fsdecode(field[1:])).is_relative_to(folder)
+                        and not _is_ancestor_cat_file(current_pid, ignored)):
+                    return True
+        return False
     if sys.platform == "linux":
         proc = Path("/proc")
         if not (proc / "self/cwd").is_symlink(): return True
         for process in proc.iterdir():
             if not process.name.isdecimal(): continue
+            pid = int(process.name)
+            if pid in ignored: continue
             with suppress(OSError):
-                if (process / "cwd").readlink().is_relative_to(folder): return True
+                if ((process / "cwd").readlink().is_relative_to(folder)
+                        and not _is_ancestor_cat_file(pid, ignored)):
+                    return True
         return False
     # Windows holds a process's current directory open so Git cannot move it.
     return os.name != "nt"
@@ -345,10 +407,14 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                         report(f"Cleanup record for {p_item} is still pending.")
         else:
             for p_item, p_record in list(pending_records.items()):
-                if worktree_recovery.finish_pending(top, p_record, report=report):
-                    count += 1
-                    if report is not None:
-                        print(f"- Fixed: finished pending cleanup for {p_item}.")
+                try:
+                    if worktree_recovery.finish_pending(top, p_record, report=report):
+                        count += 1
+                        if report is not None:
+                            print(f"- Fixed: finished pending cleanup for {p_item}.")
+                finally:
+                    with suppress(OSError, subprocess.SubprocessError, repo.Refused):
+                        event_log.clean_finished_item(top, p_item)
         skip_items = set(requested) | recovery.cleanup_record_items(top)
         finished = _finished(top, common, skip_items, all_prs)
         if not finished: return count

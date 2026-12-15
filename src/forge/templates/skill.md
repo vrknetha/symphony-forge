@@ -48,14 +48,12 @@ If `forge next` names another coordinator, use one chat to coordinate the repo.
 
 Start or resume in Claude Code, Codex or Antigravity.
 
-After a confirmed merge, `forge merge`, `forge next`, the runner and `forge doctor --fix`
-discard only known build and test caches and exact generated hooks, save and verify any other
-local files (including staged or unstaged `uv.lock`, untracked files and ignored reports) or
-unique local commits under `.git/forge/recovery/<item>/`, and remove the worktree and local
-branch. Plain `forge doctor` reports dirty or locally advanced merged checkouts in place
-without saving, moving or removing them, and removes only clean finished folders.
-Closed-without-merge pull requests keep their existing rules (where `forge doctor --fix`
-resets an unstaged `uv.lock`). See [Restoring saved work after merge](#restoring-saved-work-after-merge).
+Forge commands remove finished work folders and report the count. Confirmed merges
+discard known caches and generated hooks, save and verify other local work (including
+`uv.lock`) or commits under `.git/forge/recovery/<item>/`, and remove the folder. Plain
+`forge doctor` reports dirty or advanced merged checkouts in place; closed-without-merge
+keeps its rules (`forge doctor --fix` resets `uv.lock`). See
+[restore steps](run-reference.md#restoring-saved-work-after-merge).
 
 ## Guide a person with little technical experience
 
@@ -841,43 +839,6 @@ has the fix's changes. Land saves local commits before replaying a fix.
 Run `forge fix drop <fix> --undo` to restore it. Forge restores or fast-forwards the worktree,
 records the restore and reopens any pull request it closed. Run `forge close` again if the fix was ready.
 Teammates see the change after they fetch.
-
-## Restoring saved work after merge
-
-When Forge cleans up a confirmed-merged worktree that has local files (including tracked
-`uv.lock` edits, untracked files or ignored reports) or local commits ahead of the merged pull
-request, it writes a verified copy under `.git/forge/recovery/<item>/<saved-dir>/`
-(`snapshot.bundle` and `manifest.json`) and prints that path. Known build and test caches and
-exact generated hooks are discarded; all other files, executable bits, symlinks, staged index
-entries and commits stay in the bundle even after the local branch is deleted.
-
-To restore that checkout, its commits, staged index and working files into a newly created
-private isolated clone, run this chained command from the repository using a new `<restore-dir>`
-outside the repository (the chain stops immediately if `<restore-dir>` already exists, and
-`--git-dir` prevents Git from falling back to the shared repository):
-
-```sh
-mkdir -m 700 <restore-dir> \
-  && git clone -q --shared --no-checkout . <restore-dir> \
-  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/head:refs/heads/<restore-branch> \
-  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> -c core.autocrlf=false -c core.eol=lf checkout -q <restore-branch> \
-  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/worktree \
-  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> -c core.autocrlf=false -c core.eol=lf read-tree --reset -u FETCH_HEAD \
-  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/index \
-  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> read-tree --reset FETCH_HEAD
-```
-
-On Windows, choose `<restore-dir>` under `%USERPROFILE%`, replace `mkdir -m 700 <restore-dir>`
-with `mkdir <restore-dir> && icacls <restore-dir> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`,
-and keep the entire chain on one `&&`-joined line so a failed `mkdir` or `icacls` stops before
-cloning or fetching.
-
-If cleanup is interrupted, `.git/forge/recovery/<item>/pending.json` keeps the item in the
-queue until both recorded paths are gone and the saved copy still verifies. Retrying through
-`forge next`, the runner or `forge doctor --fix` removes a still-registered checkout whose
-state matches the verified copy or clean head. If Git already unregistered the checkout and
-left a folder behind, Forge keeps that folder, its pending row naming the location, and the
-verified copy so the owner can inspect and remove the leftover folder manually.
 
 ## Closing
 
