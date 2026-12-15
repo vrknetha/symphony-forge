@@ -48,7 +48,7 @@
       "gain": 5,
       "harm": 4,
       "line": 256,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": true,
@@ -110,32 +110,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7d0aa648bf2876ec1c7d133577753b2c1ee12ce0765374bba79a9563831549f2",
-    "changed": "13c296481b28c92bc4c64a5b96761150f3d07690291c6829e5e7855653483aaf",
-    "commit": "86bf186950bc3e6ee1c00e4944769a85fa4bad13",
+    "branch_diff": "dd5d0a2e86f32ab760e5ac273291f78c8b34c0c763dcd12745dcd1a7f3dcf85a",
+    "changed": "1d05f7040cb5507445b753e19c09fd858ea487cf8e377f2d0ca2382316416c11",
+    "commit": "f0ad7a9fe60c1c3df58c92688da37f4b2f168dc0",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - an unscoped fix removes a tracked `.env` from Git while retaining the local copy.\n`_fix_committed_paths` includes deleted paths because its diff uses `--name-only` without excluding deletions. After committing `git rm --cached .env`, an unignored local `.env` therefore qualifies as approved at line 305. The repair brief instructs the builder to commit approved files, risking exposure of local secrets. The new tests cover an `.env` absent from the branch diff, so they miss this case. Exclude committed deletions from ownership evidence and verify that retained local copies stay unrelated.",
-        "file": "src/forge/land_repair.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 257,
-        "priority": "P1",
-        "title": "Unscoped fixes classify every unrelated working-tree file as approved",
-        "work": 2
-      }
-    ],
-    "id": "e0a7c57a-afdd-45f0-a5af-b4076fc7793c",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b62c0d9d-6dfa-40f1-9dc4-a9ce36377fdf",
     "last_finding_number": 8,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T03:24:06.033756+00:00",
@@ -236,6 +223,10 @@
       "at": "2026-12-15T08:39:41.901805+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T08:49:13.653167+00:00",
+      "step": "review"
     }
   ],
   "stop": {
