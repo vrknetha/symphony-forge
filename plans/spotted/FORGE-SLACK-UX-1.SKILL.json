@@ -54,6 +54,17 @@
       "item": "FORGE-SLACK-UX-1/SKILL",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tdocs/slack-pilot.md\tGate: functional check",
+      "kind": "edge",
+      "path": "docs/slack-pilot.md",
+      "line": 79,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
