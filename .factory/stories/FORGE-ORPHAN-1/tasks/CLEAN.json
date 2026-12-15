@@ -266,54 +266,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ee6027a598ccbeffa51682043224345ae034b62c811a32bdad007af450c508e8",
-    "changed": "c0a45873b3acc32d82e48545bec1e1e98bbeac8c3274231312d426dd247dd713",
-    "commit": "f77a8168633d3c3b6700f4deebb993df895d337a",
-    "dismissals": [
-      {
-        "accepted": true,
-        "because": "Human accepted the remaining finding: Owner accepted the two remaining rare edge cases (.GIT uppercase on case-insensitive filesystems and owner-only execute bit under core.fileMode=false) into Known issues so CLEAN merges after green CI and unblocks RESUME and MERGEWAIT.",
-        "finding": 1
-      },
-      {
-        "accepted": true,
-        "because": "Human accepted the remaining finding: Owner accepted the two remaining rare edge cases (.GIT uppercase on case-insensitive filesystems and owner-only execute bit under core.fileMode=false) into Known issues so CLEAN merges after green CI and unblocks RESUME and MERGEWAIT.",
-        "finding": 2
-      }
-    ],
+    "branch_diff": "54286a8ee0787e8e6ebc0229486d570a6d545c1008206656b9986fd08b48d0fc",
+    "changed": "d7beb5865d1ef8adbf23c33591d554f54ffeb1d0ce411c2e65ab1e817b0675b6",
+    "commit": "006302fc08c494872db10232682812e4a764d9da",
+    "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 16,
-      "2": 17
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A case-insensitive checkout contains a nested repository whose metadata directory is named `.GIT`.\nThe new guard at line 208 compares the directory name case-sensitively. Git's [directory traversal](https://github.com/git/git/blob/v2.48.0/dir.c#L2256-L2257) excludes metadata using a [case-aware comparison](https://github.com/git/git/blob/v2.48.0/dir.c#L94-L97). With core.ignoreCase enabled, the outer checkout can therefore appear clean while both Forge inspections miss the nested repository. Normal worktree removal then deletes its unique commits without a backup. Apply Git-equivalent name matching in the guard and the snapshot scanner at lines 435 and 451.\nAdds work: Recognize nested Git metadata on case-insensitive filesystems; F 1 x H 3 = 3; 2 x C = 2",
-        "file": "src/forge/worktree_recovery.py",
-        "gain": 5,
-        "harm": 5,
-        "line": 208,
-        "priority": "P1",
-        "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: nested Git history is deleted",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - A developer removes owner execution permission from a tracked executable with core.fileMode=false.\nThe new comparison at line 396 treats any execute bit as executable. Changing a script from 0755 to 0655 leaves the group and other bits set, so Forge accepts it as unchanged and removes it without saving. [Git uses the owner execute bit](https://github.com/git/git/blob/v2.48.0/read-cache.c#L293-L301). Lines 302, 311 and 457 repeat the same mistake during comparison and snapshot creation.\nThe built-in conversion repair also remains incomplete. Lines 281\u2013283 allow core.eol=crlf to override core.autocrlf=input for text files, although [Git ignores core.eol in that configuration](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreeol). Line 317 consequently accepts a local CRLF edit as clean even when checkout produces LF. The attribute query at line 245 also omits Git's [supported crlf=input attribute](https://git-scm.com/docs/gitattributes#_backwards_compatibility_with_crlf_attribute). Use Git's executable-bit semantics consistently and compare converted paths against Git's actual checkout representation.\nAdds work: Correct executable-mode and built-in conversion comparisons; F 2 x H 3 = 6; 2 x C = 4",
-        "file": "src/forge/worktree_recovery.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 396,
-        "priority": "P1",
-        "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: executable changes are lost",
-        "work": 2
-      }
-    ],
-    "id": "017abbb2-372b-44ae-a46c-4fdac3aaeea0",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "94f70044-6b0b-4b2e-a32e-03d393d4f5a7",
     "last_finding_number": 20,
     "status": "clean"
   },
   "round": 9,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:52:54.154305+00:00",
@@ -503,6 +468,10 @@
       "at": "2026-12-15T12:44:05.166547+00:00",
       "round": 9,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T12:49:17.259815+00:00",
+      "step": "review"
     }
   ],
   "stop": {

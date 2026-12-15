@@ -133,6 +133,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_slack_wake.py\tListener restart test intermittently times out with queue.Empty waiting for the reconnected channel event on origin/main.",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 628,
+      "text": "Listener restart test intermittently times out with queue.Empty waiting for the reconnected channel event on origin/main.",
+      "from": "worker",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/doctor.py\tMerge cleanup ignores live shells and agents throughout its process ancestry",
       "kind": "edge",
       "path": "src/forge/doctor.py",
