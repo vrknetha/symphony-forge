@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-15T01:11:03.259336+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-EVENTS",
-  "human_touches": 1,
+  "human_touches": 2,
   "known": [
     {
       "area": "_DispatchHandler.on_any_event() in src/forge/runner_events.py",
@@ -95,7 +95,7 @@
     "status": "blocked"
   },
   "round": 3,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -168,12 +168,23 @@
       "at": "2026-12-15T03:24:28.613958+00:00",
       "round": 3,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T03:24:49.221014+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T03:24:28.613958+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/runner_events.py",
-    "wait_id": "d8ca8176-b533-4b9c-b87c-4438bd40b5d9"
+    "reason": "Continue with recommended: one more round to retry missing watches inside wait without recursive source scans or rebuilding repo inventory.",
+    "wait_id": "d8ca8176-b533-4b9c-b87c-4438bd40b5d9",
+    "worker_round": 3
   },
   "stuck": {
     "close": "c6240691-6d09-4b06-ad08-bff2e59e0ba3",
@@ -182,9 +193,10 @@
     "round": 2
   },
   "touch_ids": [
-    "376be80858ae366aea0316b1"
+    "376be80858ae366aea0316b1",
+    "5987a2c19ca6c1caa5a4318c"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "worker": "antigravity"
 }
