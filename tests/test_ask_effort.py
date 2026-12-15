@@ -113,14 +113,17 @@ def test_4_guide_and_listing_show_effort_and_old_settings_still_work(repo, gh, t
     gh.respond("api", stdout="{}")
     result = repo.forge("init", "--actions", "yes", cwd=client)
     assert result.returncode == 0, result.stdout + result.stderr
-    usage = 'forge ask "<question>" [--model <model>] [--effort <level>]'
-    listed_usage = f"{usage} [--new]"
+    usage = 'forge ask "<question>" [--model <model>] [--effort <level>] [--new]'
     for rel in (".claude/skills/forge/settings-reference.md", ".codex/skills/forge/settings-reference.md"):
         guide = " ".join((client / rel).read_text("utf-8").split())
         assert usage in guide and "for that question only" in guide, rel
     assert "--effort" in repo.forge("ask", "--help", cwd=client).stdout
     assert "--new" in repo.forge("ask", "--help", cwd=client).stdout
-    assert f"| `{listed_usage}` |" in (ROOT / "docs/commands.md").read_text("utf-8")
+    listing = (ROOT / "docs/commands.md").read_text("utf-8")
+    ask_row = next((row for row in listing.splitlines() if row.startswith(f"| `{usage}` |")), "")
+    assert "same checkout and model family" in ask_row
+    assert "`--new` or switch families to start fresh" in ask_row
+    assert "Every turn is read-only" in ask_row
 
     settings = (repo.path / "forge.toml").read_text("utf-8")
     repo.write("forge.toml", settings + '\n[models.ask]\nmodel = "gpt-6.2-sol"\neffort = "high"\n')

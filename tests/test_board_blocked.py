@@ -4,6 +4,7 @@ Real Forge commands and git build every item; only GitHub, the reviewer and the 
 Board output is all the test reads.
 """
 import json
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
@@ -14,6 +15,7 @@ from test_board_counts import board, configure
 from test_close import STORY_DOC, approve_story, env  # noqa: F401
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_story import READER
+from test_worker_liveness_controls_next_step import live_identity, record_live_lane
 
 STORY = "FORGE-BOARD-2"
 FIX = {"kind": "fix", "done_when": "It works"}
@@ -62,15 +64,41 @@ def test_3_blocked_or_slow_names_each_reason_and_how_long(env, monkeypatch, prev
     # A fix started 30 hours ago whose tests are running has no idle time, so it is never slow.
     at(monkeypatch, now - timedelta(hours=30))
     env.start("busy", "fix/busy", ".factory/fixes/busy.json", {**FIX, "why": "Busy"}, {"busy.py": "x\n"})
-    with (env.repo.path / ".git/forge/events.jsonl").open("a", encoding="utf-8") as log:
-        log.write(json.dumps({"id": "busy-tests", "event": "run start", "kind": "test", "item": "busy",
-                              "at": (now - timedelta(hours=30)).isoformat()}) + "\n")
+    runner = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"],
+                              stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL)
+    try:
+        parent = live_identity()
+        child = live_identity(runner.pid)
+        assert child["pid"] != parent["pid"]
+        with (env.repo.path / ".git/forge/events.jsonl").open("a", encoding="utf-8") as log:
+            log.write(json.dumps({"id": "busy-tests", "event": "run start", "kind": "test", "item": "busy",
+                                  "round": 1, "process": {key: parent[key] for key in ("pid", "started")},
+                                  "at": (now - timedelta(hours=30)).isoformat()}) + "\n")
+        record_live_lane(env.repo, "busy", "test", child, parent, round_number=1,
+                         started_at=(now - timedelta(hours=30)).isoformat())
 
-    at(monkeypatch, now)
-    shown = board(env.repo)
-    busy = next(row for row in shown["items"] if row["id"] == "busy")
-    assert busy["state"] == "in progress" and busy["idle_since"] is None
-    assert "busy" not in {row["id"] for row in shown["team"]["blocked"]}
+        at(monkeypatch, now)
+        shown = board(env.repo)
+        busy = next(row for row in shown["items"] if row["id"] == "busy")
+        assert busy["state"] == "in progress" and busy["idle_since"] is None
+        assert busy["activity"] == {"status": "running", "action": "test"}
+        assert busy["item_time"]["seconds"]["own_tests"] == 30 * 3600
+        assert "busy" not in {row["id"] for row in shown["team"]["blocked"]}
+
+        runner.stdin.close()
+        runner.wait(timeout=10)
+        stopped = board(env.repo)
+        busy = next(row for row in stopped["items"] if row["id"] == "busy")
+        assert busy["activity"].get("action") != "test"
+        assert busy["item_time"]["seconds"]["own_tests"] == 0
+
+    finally:
+        if runner.poll() is None:
+            runner.kill()
+            runner.wait(timeout=10)
+        runner.stdin.close()
+
     rows = blocked_rows(env.repo)
     assert rows[("SHOP/T1", "stalled")]["seconds"] == pytest.approx(25 * 3600, abs=60)
     assert rows[("CART/T1", "blocks the most")]["seconds"] == 40 * 3600

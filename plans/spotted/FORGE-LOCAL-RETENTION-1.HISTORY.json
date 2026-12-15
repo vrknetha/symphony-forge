@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/event_log.py\tReal inactive thread logs are never trimmed because sibling .json records always keep conversation or claude\tFORGE-LOCAL-RETENTION-1/HISTORY",
+      "kind": "bug",
+      "path": "src/forge/event_log.py",
+      "line": 254,
+      "text": "Real inactive thread logs are never trimmed because sibling .json records always keep conversation or claude",
+      "from": "blocking",
+      "item": "FORGE-LOCAL-RETENTION-1/HISTORY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/state/event_log.py\tcompact() ignores pending and required bytes and never retires finished merge waits, causing >16 MiB thrashing\tFORGE-LOCAL-RETENTION-1/HISTORY",
+      "kind": "bug",
+      "path": "src/forge/state/event_log.py",
+      "line": 90,
+      "text": "compact() ignores pending and required bytes and never retires finished merge waits, causing >16 MiB thrashing",
+      "from": "blocking",
+      "item": "FORGE-LOCAL-RETENTION-1/HISTORY",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

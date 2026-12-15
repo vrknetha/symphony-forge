@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/function_selection.py\tTimeout retry of a function-selected test drops the timed-out test and can falsely pass\tFORGE-PRTESTS-1/SELECT",
+      "kind": "bug",
+      "path": "src/forge/function_selection.py",
+      "line": 24,
+      "text": "Timeout retry of a function-selected test drops the timed-out test and can falsely pass",
+      "from": "blocking",
+      "item": "FORGE-PRTESTS-1/SELECT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
