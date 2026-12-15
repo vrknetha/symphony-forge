@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import tempfile
 from contextlib import nullcontext, suppress
@@ -93,7 +94,11 @@ def _git_bytes(args: list[str], *, cwd: Path, data: bytes | None = None,
     )
 
 
-RESTORE_GIT_CFG = ("-c", "core.autocrlf=false", "-c", "core.eol=lf")
+RESTORE_GIT_CFG = (
+    ("-c", "core.autocrlf=false", "-c", "core.eol=lf")
+    if os.name == "nt"
+    else ("-c", "core.autocrlf=false", "-c", "core.eol=lf", "-c", "core.symlinks=true")
+)
 
 
 def restore_commands(copy_dir: Path, branch: str, target_dir: str = "<restore-dir>") -> list[str]:
@@ -165,19 +170,116 @@ def _is_known_path(rel: str, hooks: set[str], caches: set[str]) -> bool:
     return any(rel == prefix or rel.startswith(prefix + "/") for prefix in caches)
 
 
+def _is_junction(path: Path) -> bool:
+    """Return True for a Windows directory junction (reparse mount point), False on POSIX."""
+    if os.name != "nt":
+        return False
+    isjunction = getattr(os.path, "isjunction", None)
+    if callable(isjunction):
+        with suppress(OSError):
+            return bool(isjunction(path))
+        return False
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+    if not (getattr(st, "st_file_attributes", 0) & reparse):
+        return False
+    mount_point = getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xA0000003)
+    tag = getattr(st, "st_reparse_tag", 0)
+    if tag:
+        return tag == mount_point
+    return not path.is_symlink() and stat.S_ISDIR(st.st_mode)
+
+
+def _has_junction(worktree: Path) -> bool:
+    """Return True if worktree or any descendant outside .git is a Windows directory junction."""
+    if os.name != "nt":
+        return False
+    if _is_junction(worktree):
+        return True
+    stack = [worktree]
+    while stack:
+        current = stack.pop()
+        try:
+            with os.scandir(current) as entries:
+                for entry in entries:
+                    if current == worktree and entry.name == ".git":
+                        continue
+                    full = Path(entry.path)
+                    if _is_junction(full):
+                        return True
+                    if entry.is_dir(follow_symlinks=False):
+                        stack.append(full)
+        except OSError:
+            return True
+    return False
+
+
+def _list_index_flags(worktree: Path) -> tuple[list[str], list[str]]:
+    """Return (all_tracked_paths, assume_unchanged_or_skip_worktree_paths)."""
+    listed = repo.run("git", "ls-files", "-v", "-z", cwd=worktree)
+    listed.check_returncode()
+    all_paths: list[str] = []
+    hidden: list[str] = []
+    for entry in listed.stdout.split("\0"):
+        if len(entry) > 2:
+            rel = entry[2:]
+            all_paths.append(rel)
+            if entry[0] != "H":
+                hidden.append(rel)
+    return all_paths, hidden
+
+
 def _hidden_index_paths(worktree: Path) -> list[str]:
     """Return tracked paths flagged assume-unchanged or skip-worktree that git status skips."""
-    listed = repo.run("git", "ls-files", "-v", "-z", cwd=worktree)
-    if listed.returncode:
+    try:
+        return _list_index_flags(worktree)[1]
+    except subprocess.SubprocessError:
         return []
-    return [entry[2:] for entry in listed.stdout.split("\0") if len(entry) > 2 and entry[0] != "H"]
 
 
-def _path_matches_index(worktree: Path, rel: str, mode: str, oid: str) -> bool:
+def _filtered_index_paths(worktree: Path, tracked: list[str]) -> list[str]:
+    """Return tracked paths with a configured Git clean or process filter."""
+    if not tracked:
+        return []
+    done = repo.run(
+        "git", "check-attr", "filter", "-z", "--stdin",
+        cwd=worktree, input="\0".join(tracked) + "\0",
+    )
+    if done.returncode:
+        return list(tracked)
+    parts = done.stdout.split("\0")
+    by_filter: list[tuple[str, str]] = []
+    for i in range(0, len(parts) - 2, 3):
+        rel, _, value = parts[i], parts[i + 1], parts[i + 2]
+        if value not in ("unspecified", "unset", "set", ""):
+            by_filter.append((rel, value))
+    if not by_filter:
+        return []
+    configured: dict[str, bool] = {}
+    filtered: list[str] = []
+    for rel, name in by_filter:
+        active = configured.get(name)
+        if active is None:
+            active = any(
+                (cfg := repo.run("git", "config", "--get", f"filter.{name}.{kind}", cwd=worktree)).returncode == 0
+                and bool(cfg.stdout.strip())
+                for kind in ("clean", "process")
+            )
+            configured[name] = active
+        if active:
+            filtered.append(rel)
+    return filtered
+
+
+def _path_matches_index(worktree: Path, rel: str, mode: str, oid: str, *, apply_filters: bool = False) -> bool:
     path = worktree / rel
     if not path.exists() and not path.is_symlink():
         return False
-    blob = _git_bytes(["cat-file", "blob", oid], cwd=worktree)
+    cmd = ["cat-file", "--filters", f"--path={rel}", oid] if apply_filters and mode != "120000" else ["cat-file", "blob", oid]
+    blob = _git_bytes(cmd, cwd=worktree)
     if blob.returncode:
         return False
     if mode == "120000":
@@ -216,15 +318,27 @@ def inspect_worktree(worktree: Path) -> tuple[set[str], set[str], list[str]]:
         else:
             local.append(rel)
             seen.add(rel)
-    hidden = [rel for rel in _hidden_index_paths(worktree) if rel not in seen]
-    if hidden:
+    all_tracked, hidden_all = _list_index_flags(worktree)
+    hidden = [rel for rel in hidden_all if rel not in seen]
+    hidden_set = set(hidden)
+    filtered = _filtered_index_paths(
+        worktree, [rel for rel in dict.fromkeys(all_tracked) if rel not in seen and rel not in hidden_set],
+    )
+    if hidden or filtered:
         index = _read_index(worktree)
         if index is None:
             local.extend(hidden)
+            local.extend(filtered)
         else:
             for rel in hidden:
                 entry_info = index.get(rel)
                 if entry_info is None or not _path_matches_index(worktree, rel, entry_info[0], entry_info[1]):
+                    local.append(rel)
+            for rel in filtered:
+                entry_info = index.get(rel)
+                if entry_info is None or not _path_matches_index(
+                    worktree, rel, entry_info[0], entry_info[1], apply_filters=True,
+                ):
                     local.append(rel)
     return hooks, caches, local
 
@@ -248,6 +362,8 @@ def _read_index(worktree: Path) -> dict[str, tuple[str, str]] | None:
 
 def _scan_worktree(worktree: Path, hooks: set[str], caches: set[str]) -> dict[str, tuple[str, bytes]]:
     """Collect every non-generated file and symlink in worktree as {rel: (mode, bytes_or_target)}."""
+    if _is_junction(worktree):
+        raise ValueError("Directory junction at worktree root")
     found: dict[str, tuple[str, bytes]] = {}
     for dirpath, dirnames, filenames in os.walk(worktree, followlinks=False):
         current = Path(dirpath)
@@ -257,6 +373,8 @@ def _scan_worktree(worktree: Path, hooks: set[str], caches: set[str]) -> dict[st
             if current == worktree and name == ".git":
                 continue
             rel = full.relative_to(worktree).as_posix()
+            if _is_junction(full):
+                raise ValueError(f"Directory junction at {rel}")
             if _is_known_path(rel, hooks, caches):
                 continue
             if name == ".git":
@@ -271,6 +389,8 @@ def _scan_worktree(worktree: Path, hooks: set[str], caches: set[str]) -> dict[st
             if current == worktree and name == ".git":
                 continue
             rel = full.relative_to(worktree).as_posix()
+            if _is_junction(full):
+                raise ValueError(f"Directory junction at {rel}")
             if _is_known_path(rel, hooks, caches):
                 continue
             if name == ".git":
@@ -549,9 +669,7 @@ def _reconstruct_to(main: Path, copy_dir: Path, target: Path) -> tuple[dict[str,
     if not needed_oids <= pack_oids:
         return None
 
-    git_cfg = [*RESTORE_GIT_CFG]
-    if os.name != "nt":
-        git_cfg += ["-c", "core.symlinks=true"]
+    git_cfg = list(RESTORE_GIT_CFG)
     steps = [
         ["git", "update-ref", "refs/heads/recovered", head],
         ["git", *git_cfg, "checkout", "-q", "refs/heads/recovered"],
@@ -683,9 +801,11 @@ def _write_pending(main: Path, item: str, branch: str, head: str,
 
 
 def _has_symlink_ancestor(root: Path, path: Path) -> bool:
+    if _is_junction(root):
+        return True
     parent = path.parent
     while parent != root and parent.is_relative_to(root):
-        if parent.is_symlink():
+        if parent.is_symlink() or _is_junction(parent):
             return True
         parent = parent.parent
     return False
@@ -695,7 +815,7 @@ def _clear_verified(target: Path, head: str, hooks: set[str], verified_extra: se
                     *, reset_tracked: bool) -> bool:
     for rel in sorted(hooks):
         path = target / rel
-        if _has_symlink_ancestor(target, path):
+        if _has_symlink_ancestor(target, path) or _is_junction(path):
             return False
         if path.is_file() and not path.is_symlink():
             path.unlink(missing_ok=True)
@@ -703,13 +823,13 @@ def _clear_verified(target: Path, head: str, hooks: set[str], verified_extra: se
     # symlink can never cause subsequent unlinks to follow it outside the worktree.
     for rel in sorted(verified_extra, key=lambda name: (-len(Path(name).parts), name)):
         path = target / rel
-        if _has_symlink_ancestor(target, path):
+        if _has_symlink_ancestor(target, path) or _is_junction(path):
             return False
         if path.is_symlink() or path.is_file():
             path.unlink(missing_ok=True)
         parent = path.parent
         while parent != target and parent.is_relative_to(target):
-            if parent.is_symlink():
+            if parent.is_symlink() or _is_junction(parent):
                 break
             try:
                 parent.rmdir()
@@ -771,6 +891,8 @@ def cleanup_merged_worktree(
         return CleanupResult(removed=False, message=f"Forge kept the active checkout at {resolved_worktree}.")
     if (resolved_worktree / ".gitmodules").exists():
         return CleanupResult(removed=False, message=f"Forge kept {resolved_worktree} because it has submodules.")
+    if _has_junction(resolved_worktree):
+        return CleanupResult(removed=False, message=f"Forge kept {resolved_worktree} because it contains a directory junction.")
     ref = f"refs/heads/{branch}"
     if repo.run("git", "rev-parse", "--symbolic-full-name", "HEAD", cwd=resolved_worktree).stdout.strip() != ref:
         return CleanupResult(removed=False, message=f"Forge kept {resolved_worktree} because HEAD moved off {branch}.")
@@ -833,6 +955,7 @@ def cleanup_merged_worktree(
         in_use = doctor._checkout_in_use(moved, ignore_ancestors=own_merge)
         head_ok = (
             not (moved / ".gitmodules").exists()
+            and not _has_junction(moved)
             and repo.run("git", "rev-parse", "--symbolic-full-name", "HEAD", cwd=moved).stdout.strip() == ref
             and repo.run("git", "show-ref", "--hash", "--verify", "HEAD", cwd=moved).stdout.strip() == head
         )
@@ -997,7 +1120,7 @@ def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
             entry = entries[target.resolve()]
             if entry.get("branch") != ref or entry.get("HEAD") != head:
                 return False
-            if (target / ".gitmodules").exists() or doctor._checkout_in_use(target):
+            if (target / ".gitmodules").exists() or _has_junction(target) or doctor._checkout_in_use(target):
                 return False
             ok, hooks, verified_extra = _matches_verified_or_head(main, target, head, copy_dir)
             if not ok:
@@ -1012,7 +1135,7 @@ def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
                         report(f"Forge couldn't remove {original}: {_last(mv)}.{saved_note}",
                                "unlock it or close programs using it, then forge doctor --fix")
                     return False
-                if doctor._checkout_in_use(moved):
+                if _has_junction(moved) or doctor._checkout_in_use(moved):
                     repo.run("git", "worktree", "move", str(moved), str(original), cwd=main)
                     _invalidate_cache(main)
                     return False

@@ -782,17 +782,17 @@ outside the repository (the chain stops immediately if `<restore-dir>` already e
 mkdir -m 700 <restore-dir> \
   && git clone -q --shared --no-checkout . <restore-dir> \
   && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/head:refs/heads/<restore-branch> \
-  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> -c core.autocrlf=false -c core.eol=lf checkout -q <restore-branch> \
+  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> -c core.autocrlf=false -c core.eol=lf -c core.symlinks=true checkout -q <restore-branch> \
   && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/worktree \
-  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> -c core.autocrlf=false -c core.eol=lf read-tree --reset -u FETCH_HEAD \
+  && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> -c core.autocrlf=false -c core.eol=lf -c core.symlinks=true read-tree --reset -u FETCH_HEAD \
   && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/index \
   && git --git-dir=<restore-dir>/.git --work-tree=<restore-dir> read-tree --reset FETCH_HEAD
 ```
 
 On Windows, choose `<restore-dir>` under `%USERPROFILE%`, replace `mkdir -m 700 <restore-dir>`
 with `mkdir <restore-dir> && icacls <restore-dir> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`,
-and keep the entire chain on one `&&`-joined line so a failed `mkdir` or `icacls` stops before
-cloning or fetching.
+omit `-c core.symlinks=true`, and keep the entire chain on one `&&`-joined line so a failed
+`mkdir` or `icacls` stops before cloning or fetching.
 
 If cleanup is interrupted, `.git/forge/recovery/<item>/pending.json` keeps the item in the
 queue until both recorded paths are gone and the saved copy still verifies. Retrying through

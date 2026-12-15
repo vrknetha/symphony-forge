@@ -91,9 +91,75 @@ def _setup_dirty_advanced(repo, tmp_path: Path, branch: str = "fix/recover-me",
     "git_remove_failure_and_retry_registered",
     "unregistered_leftover_keeps_pending_and_copy",
     "replaced_symlink_and_assume_unchanged",
+    "clean_filter_and_windows_junction",
     "older_merged_pr_does_not_override_newer_closed_pr",
 ])
 def test_3_merged_cleanup_saves_verifies_and_retries(repo, gh, tmp_path, case):
+    if case == "clean_filter_and_windows_junction":
+        _client(repo)
+        flt = (tmp_path / "nbstrip.py").resolve()
+        flt.write_text(
+            "import sys\n"
+            "for line in sys.stdin:\n"
+            "    if not line.startswith('OUTPUT:'):\n"
+            "        sys.stdout.write(line)\n",
+            encoding="utf-8",
+        )
+        py = Path(sys.executable).as_posix()
+        repo.git("config", "filter.nbstrip.clean", f'"{py}" "{flt.as_posix()}"')
+        repo.write(".gitattributes", "*.nb filter=nbstrip\n")
+        repo.write("work.nb", "CELL: 1+1\n")
+        repo.git("add", ".gitattributes", "work.nb")
+        repo.git("commit", "--allow-empty", "-qm", "Track clean-filtered notebook")
+        repo.git("push", "-q", "origin", "main")
+
+        # 1) Clean-filtered notebook with local unstripped output while git status reports clean.
+        dirty_nb, dirty_head = _work(repo, tmp_path, "fix/nb-results")
+        (dirty_nb / "work.nb").write_text("CELL: 1+1\nOUTPUT: 42\n", encoding="utf-8")
+        repo.git("add", "work.nb", cwd=dirty_nb)
+        assert repo.git("status", "--porcelain", cwd=dirty_nb) == ""
+
+        # 2) Clean-filtered notebook with no local output stays clean and needs no recovery copy.
+        clean_nb, clean_head = _work(repo, tmp_path, "fix/nb-clean")
+        assert repo.git("status", "--porcelain", cwd=clean_nb) == ""
+
+        prs = [("fix/nb-results", dirty_head, "MERGED"), ("fix/nb-clean", clean_head, "MERGED")]
+        outside = tmp_path / "outside-junc"
+        outside.mkdir()
+        precious = outside / "precious.txt"
+        precious.write_text("outside data\n", encoding="utf-8")
+        junc_dir: Path | None = None
+        if os.name == "nt":
+            junc_dir, junc_head = _work(repo, tmp_path, "fix/junc-work")
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(junc_dir / "ext_junc"), str(outside)],
+                           check=True, capture_output=True, text=True)
+            prs.append(("fix/junc-work", junc_head, "MERGED"))
+
+        _prs(gh, *prs)
+        inspected = repo.forge("doctor")
+        assert str(dirty_nb) in inspected.stdout, inspected.stdout
+        assert _kept(repo, dirty_nb, "fix/nb-results")
+        assert _gone(repo, clean_nb, "fix/nb-clean"), inspected.stdout + inspected.stderr
+        assert not list((repo.path / ".git" / "forge" / "recovery" / "nb-clean").glob("saved-*"))
+        assert not (repo.path / ".git" / "forge" / "recovery" / "nb-clean" / "pending.json").exists()
+
+        done = repo.forge("doctor", "--fix")
+        assert _gone(repo, dirty_nb, "fix/nb-results"), done.stdout + done.stderr
+        nb_copy = next((repo.path / ".git" / "forge" / "recovery" / "nb-results").glob("saved-*"))
+        repo.git("fetch", "-q", str(nb_copy / "snapshot.bundle"), "refs/recovery/worktree")
+        assert repo.git("show", "FETCH_HEAD:work.nb") == "CELL: 1+1\nOUTPUT: 42"
+
+        if os.name == "nt" and junc_dir is not None:
+            assert _kept(repo, junc_dir, "fix/junc-work"), done.stdout + done.stderr
+            assert precious.read_text(encoding="utf-8") == "outside data\n"
+            assert not (repo.path / ".git" / "forge" / "recovery" / "junc-work").exists()
+            nxt = repo.forge("next")
+            assert nxt.returncode == 0, nxt.stdout + nxt.stderr
+            assert _kept(repo, junc_dir, "fix/junc-work")
+            assert precious.read_text(encoding="utf-8") == "outside data\n"
+            subprocess.run(["cmd", "/c", "rmdir", str(junc_dir / "ext_junc")], check=True, capture_output=True)
+        return
+
     if case == "replaced_symlink_and_assume_unchanged":
         _client(repo)
         outside = tmp_path / "outside-dir"
@@ -196,7 +262,9 @@ def test_3_merged_cleanup_saves_verifies_and_retries(repo, gh, tmp_path, case):
             gd = f'"{target / ".git"}"' if os.name == "nt" else f"'{target / '.git'}'"
             b = f'"{bundle}"' if os.name == "nt" else f"'{bundle}'"
             git_target = f"git --git-dir={gd} --work-tree={t}"
-            cfg = "-c core.autocrlf=false -c core.eol=lf"
+            cfg = ("-c core.autocrlf=false -c core.eol=lf"
+                   if os.name == "nt"
+                   else "-c core.autocrlf=false -c core.eol=lf -c core.symlinks=true")
             setup = ([f"mkdir {t}", f'icacls {t} /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"']
                      if os.name == "nt" else [f"mkdir -m 700 {t}"])
             steps = [
@@ -212,13 +280,16 @@ def test_3_merged_cleanup_saves_verifies_and_retries(repo, gh, tmp_path, case):
             return " && ".join(steps) if os.name == "nt" else " \\\n  && ".join(steps)
 
         shell_cmd = (lambda script: ["cmd", "/c", script]) if os.name == "nt" else (lambda script: ["sh", "-c", script])
+        global_cfg = tmp_path / "global.gitconfig"
+        global_cfg.write_text("[core]\n\tsymlinks = false\n\tautocrlf = true\n\teol = crlf\n", encoding="utf-8")
+        restore_env = {**os.environ, "GIT_CONFIG_GLOBAL": str(global_cfg)}
         existing = repo.path / "existing-subdir"
         existing.mkdir()
         (existing / "keep.txt").write_text("keep subdir\n", encoding="utf-8")
         orig_app = (repo.path / "app.py").read_bytes()
         (repo.path / "app.py").write_text("unrelated main edit\n", encoding="utf-8")
         failed_restore = subprocess.run(shell_cmd(_documented_restore(existing)), cwd=repo.path,
-                                        text=True, capture_output=True)
+                                        env=restore_env, text=True, capture_output=True)
         assert failed_restore.returncode != 0, failed_restore.stdout + failed_restore.stderr
         assert subprocess.run(["git", "cat-file", "-e", secret_oid], cwd=repo.path).returncode != 0
         assert (existing / "keep.txt").read_text(encoding="utf-8") == "keep subdir\n"
@@ -229,7 +300,7 @@ def test_3_merged_cleanup_saves_verifies_and_retries(repo, gh, tmp_path, case):
         # Run the exact documented chained restore commands into a fresh destination outside the repo.
         restored = tmp_path / "restored-checkout"
         restored_run = subprocess.run(shell_cmd(_documented_restore(restored)), cwd=repo.path,
-                                      text=True, capture_output=True)
+                                      env=restore_env, text=True, capture_output=True)
         assert restored_run.returncode == 0, restored_run.stdout + restored_run.stderr
 
         # Restoring into the private isolated clone must still keep private blobs out of main's store.
@@ -328,8 +399,20 @@ sys.exit(subprocess.call([{real_git!r}, *args]))
         assert active_dir.exists() and pending_file.is_file()
         assert (active_dir / "unfamiliar.txt").read_text(encoding="utf-8") == "new work after save\n"
 
-        # Once unfamiliar state is gone, retry removes the checkout, clears pending.json, and removes the queue row.
+        # Once unfamiliar state is gone, retry still refuses a Windows directory junction on retry.
         (active_dir / "unfamiliar.txt").unlink()
+        if os.name == "nt":
+            outside_retry = tmp_path / "outside-retry-junc"
+            outside_retry.mkdir()
+            precious_retry = outside_retry / "precious.txt"
+            precious_retry.write_text("outside retry data\n", encoding="utf-8")
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(active_dir / "ext_junc"), str(outside_retry)],
+                           check=True, capture_output=True, text=True)
+            junc_blocked = repo.forge("next")
+            assert junc_blocked.returncode == 0, junc_blocked.stdout + junc_blocked.stderr
+            assert active_dir.exists() and pending_file.is_file()
+            assert precious_retry.read_text(encoding="utf-8") == "outside retry data\n"
+            subprocess.run(["cmd", "/c", "rmdir", str(active_dir / "ext_junc")], check=True, capture_output=True)
         retried = repo.forge("next")
         assert retried.returncode == 0, retried.stdout + retried.stderr
         assert _gone(repo, folder, "fix/recover-me") and not active_dir.exists(), retried.stdout + retried.stderr

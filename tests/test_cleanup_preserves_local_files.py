@@ -106,6 +106,8 @@ def test_1_cleanup_keeps_and_names_local_files(env, tmp_path, previous, command,
             printed_script = "\n".join(restore_lines)
             if os.name == "nt":
                 assert "icacls" in printed_script and "/inheritance:r /grant:r" in printed_script
+            else:
+                assert "-c core.symlinks=true" in printed_script
             shell = (lambda s: ["cmd", "/c", s]) if os.name == "nt" else (lambda s: ["sh", "-c", s])
             existing = env.repo.path / "existing-sub"
             existing.mkdir()
