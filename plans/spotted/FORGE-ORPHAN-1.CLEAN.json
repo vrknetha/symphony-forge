@@ -45,6 +45,28 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tDisputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: executable changes are lost\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 327,
+      "text": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: executable changes are lost",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tDisputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: nested Git history is deleted\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 973,
+      "text": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: nested Git history is deleted",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/worktree_recovery.py\tDocumented restore can change bytes that passed recovery verification\tFORGE-ORPHAN-1/CLEAN",
       "kind": "bug",
       "path": "src/forge/worktree_recovery.py",
@@ -122,6 +144,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/nextstep.py\tGate: functional check",
+      "kind": "edge",
+      "path": "src/forge/nextstep.py",
+      "line": 404,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/worktree_recovery.py\tA file deletion error during retry silently stops cleanup for every other item",
       "kind": "edge",
       "path": "src/forge/worktree_recovery.py",
@@ -133,11 +166,33 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/worktree_recovery.py\tFollow-up: Batch filtered-file checks during merged-worktree inspection",
+      "kind": "edge",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 282,
+      "text": "Follow-up: Batch filtered-file checks during merged-worktree inspection",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/worktree_recovery.py\tFollow-up: Restore can turn a verified symbolic link into a regular file",
       "kind": "edge",
       "path": "src/forge/worktree_recovery.py",
       "line": 554,
       "text": "Follow-up: Restore can turn a verified symbolic link into a regular file",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worktree_recovery.py\tPending cleanup gives no explanation when a registered checkout contains new work",
+      "kind": "edge",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 1127,
+      "text": "Pending cleanup gives no explanation when a registered checkout contains new work",
       "from": "review",
       "item": "FORGE-ORPHAN-1/CLEAN",
       "status": "open",
