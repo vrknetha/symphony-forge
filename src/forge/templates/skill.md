@@ -151,6 +151,26 @@ repair merges. Answer any owner stop. For an unpublished release, full disk, hea
 low memory, wait for the runner to retry. If it stops, follow the notice.
 The runner takes eligible approved parts and started fixes at any age, while respecting
 explicit holds and drops. A Forge command wakes the runner.
+Forge saves why each unfinished item stopped locally and shares it on the item's existing open
+Forge pull request without changing the branch or Ready receipt, so teammates see the stop,
+reason, and next step in `forge next`, offline `forge next --wait`, and `forge board`. Stops
+before a pull request exists stay visible on the original checkout.
+The runner reclassifies already parked items on upgrade and recovers routine stops itself
+(clean default-branch merges, stale Forge pins, and temporary failures retried at increasing
+intervals). When an open Forge pull request has a verified routine stop while its original
+laptop is offline, a teammate's runner can claim that exact branch tip for five minutes
+(renewed each minute), run the normal checks, and abort while keeping local changes if the
+branch or claim moves.
+For each stop that needs an owner answer, Forge saves one question for the assigned developer
+or recorded starter login (or the originating checkout when unknown); teammate recovery leaves
+owner decisions with the original owner. Failed desktop notices retry without `forge next --wait`
+after one minute, doubling up to 30 minutes for 24 hours, then on the next Forge wake; Windows
+and machines without a notifier keep the question visible as pending and let the runner exit.
+After delivery, Forge sends at most one reminder per 24 hours on an existing runner pass and
+stops once the owner answers or approves.
+Ready pull requests under `merge = "human"` still need a person to merge them, and the runner
+keeps polling past 24 hours so a late human merge still resumes dependent work; `merge = "agent"`
+and unsigned client prototypes merge automatically once checks pass.
 The runner can answer up to two builder questions per item. It uses the repository, the approved
 plan, or recorded decisions. It checks the cited file and sends the answer with
 `forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if

@@ -126,7 +126,7 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
         trees = story.worktrees(top)
         for branch in branches:
             if (folder := trees.get(branch)) is not None:
-                if os.environ.get("FORGE_RUNNER") and folder != top and (folder / "forge.toml").is_file():
+                if os.environ.get("FORGE_RUNNER") and repo.current_branch(folder) == branch and (folder / "forge.toml").is_file():
                     from forge import runner_recovery
 
                     saved = stops.recovery(top, item)

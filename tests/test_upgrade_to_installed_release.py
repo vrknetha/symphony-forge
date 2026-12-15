@@ -18,12 +18,22 @@ Queue delivery audit:
 3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; its current assertions cover
    release history and guide sync, not the live queue.
 4. No production seam is needed; use the real upgraded command and GitHub test edge.
+
+Unfinished-work recovery audit:
+1. Protect reclassification and recovery of an existing parked item with a stale Forge pin after
+   upgrading to the installed release, and verify the updated stops/questions/teammate-recovery guide.
+2. A release could ship the new guide without reclassifying legacy runner.json parks on upgrade.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
+   upgrade journey while fresh-repo tests own setup and adoption.
+4. No production seam is needed; use the real installed binary and Git/GitHub test edge.
 """
 
+import hashlib
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 from datetime import timedelta
@@ -47,6 +57,13 @@ from test_first_start_survives_history_changes import (
 )
 from test_lanes_agents import finish, hold_agents, start
 from test_recorded_wait_and_resume_times import start_tracked_fix
+from test_runner_moves_approved_work_to_merge import (  # noqa: F401 -- pytest fixture import
+    _lock_is_free,
+    _runner_lock,
+    _wait_for,
+    runner_cleanup,
+)
+from test_runner_wait_for_stop import assert_unfinished_work_guide
 from test_story import worktree
 from test_subagent_roles import _settings
 from test_board_server import (
@@ -352,6 +369,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     }
     for path, content in preserved_old_files.items():
         upgrade.on_main(path, content)
+    pre_upgrade_main = upgrade.repo.git("rev-parse", "main")
     other = _other_repo(tmp_path, upgrade.repo.bin)
     hold_agents(upgrade.env)
     # Hold only the other repo's reader, not this upgrade's review service.
@@ -459,6 +477,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "](run-reference.md#slack-coordinator-setup)" in guide
             assert "forge migrate" not in guide
             assert "migrate-skill.md" not in guide
+            assert_unfinished_work_guide(guide)
             settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
             assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref
             assert "Initial migration" not in settings_ref
@@ -525,3 +544,99 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     closed = installed_repo.forge("close", item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert "Human touches: 0\n" in body(upgrade.env.gh_calls("pr", "edit")[-1])
+
+    # After upgrade, seed an old parked item from the pre-upgrade v1.0.0 default branch with a
+    # legacy automatic park and observe the installed runner reclassify and recover it cleanly.
+    parked_item = "parked-old"
+    parked_branch = f"fix/{parked_item}"
+    parked_tree = tmp_path / f"repo-fix-{parked_item}"
+    upgrade.repo.git("worktree", "add", "-q", "-b", parked_branch, str(parked_tree), pre_upgrade_main)
+    parked_state = json.dumps({
+        "branch": parked_branch,
+        "status": "started",
+        "why": "Recover a parked fix after upgrade",
+        "done_when": "The parked fix refreshes its pin and reaches ready",
+        "kind": "mechanical",
+        "steps": [{"step": "start", "at": "2026-11-10T00:00:00+00:00"}],
+    })
+    upgrade.env.commit(parked_tree, f".factory/fixes/{parked_item}.json", parked_state)
+    upgrade.env.commit(
+        parked_tree,
+        "parked-old.txt",
+        "Old parked work\n",
+        "Old parked work\n\nProof list:\n- Done when: check: The parked fix refreshes its pin and reaches ready",
+    )
+    upgrade.repo.git("push", "-q", "-u", "origin", parked_branch, cwd=parked_tree)
+    parked_head = upgrade.repo.git("rev-parse", "HEAD", cwd=parked_tree)
+    parked_sig = hashlib.sha256(
+        json.dumps([parked_head, (parked_tree / f".factory/fixes/{parked_item}.json").read_text("utf-8"), ""],
+                   sort_keys=True).encode()
+    ).hexdigest()
+    runner_dir = upgrade.repo.path / ".git/forge"
+    runner_dir.mkdir(parents=True, exist_ok=True)
+    (runner_dir / "runner.json").write_text(
+        json.dumps({"stopped": ["SHOP/T1", item], "told": {parked_item: parked_sig}}),
+        encoding="utf-8",
+    )
+    (runner_dir / "runner.log").write_text(
+        f'[stop {parked_item} {parked_sig}] "This fix pins Forge v1.0.0, but the default branch pins Forge {release}."\n',
+        encoding="utf-8",
+    )
+    upgrade.env.open_pr("")
+    upgrade.env.gh.respond("pr", "view", stdout=json.dumps({"url": "https://github.com/acme/shop/pull/7"}))
+    upgrade.env.reviews(CLEAN, CLEAN)
+    state_file = tmp_path / "config" / "forge" / "runner.json"
+
+    def _upgrade_runner_detail() -> str:
+        log = (runner_dir / "runner.log").read_text("utf-8") if (runner_dir / "runner.log").exists() else ""
+        outs = [f"--- {p.name} ---\n{p.read_text('utf-8', errors='replace')}"
+                for p in sorted(runner_dir.glob("land-*.log"))]
+        return f"LOG:\n{log}\nOUTS:\n" + "\n".join(outs)
+
+    idle_site = tmp_path / "idle-site"
+    idle_site.mkdir(exist_ok=True)
+    (idle_site / "sitecustomize.py").write_text(
+        "import os\n"
+        "if hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
+        "try:\n"
+        "    from forge import machine\n"
+        "    machine.memory = lambda: dict(total_bytes=16_000_000_000, available_bytes=8_000_000_000)\n"
+        "    machine.busy_runners = lambda: 0\n"
+        "except Exception:\n"
+        "    pass\n",
+        encoding="utf-8",
+    )
+    try:
+        with monkeypatch.context() as run_installed:
+            run_installed.delenv("FORGE_NO_RUNNER", raising=False)
+            run_installed.setenv("PYTHONPATH", os.pathsep.join(
+                filter(None, (str(idle_site), os.environ.get("PYTHONPATH")))))
+            run_installed.setenv("FORGE_RUNNER_TICK", "0.05")
+            run_installed.setenv("FORGE_RUNNER_PASS", "0.2")
+            run_installed.setenv("FORGE_NETWORK_RETRY_WAIT", "0.05")
+            started_runner = installed_repo.forge("lanes")
+            assert started_runner.returncode == 0, started_runner.stdout + started_runner.stderr
+        _wait_for(
+            lambda: (runner_dir / "runner.log").exists()
+            and f"Ready: {parked_item} has a clean review and green checks." in (runner_dir / "runner.log").read_text("utf-8")
+            and json.loads((runner_dir / "runner.json").read_text("utf-8"))["told"].get(parked_item) != parked_sig,
+            timeout=60,
+            detail=_upgrade_runner_detail,
+        )
+        assert f'version = "{release}"' in (parked_tree / "forge.toml").read_text(encoding="utf-8")
+        saved_after = json.loads((runner_dir / "runner.json").read_text(encoding="utf-8"))
+        assert saved_after["told"].get(parked_item) != parked_sig
+    finally:
+        if state_file.is_file():
+            pid = json.loads(state_file.read_text(encoding="utf-8")).get("pid")
+            if isinstance(pid, int):
+                try:
+                    if os.name != "nt":
+                        os.killpg(pid, signal.SIGTERM)
+                    else:
+                        os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+        _wait_for(lambda: _lock_is_free(_runner_lock(tmp_path)), timeout=30)
+        state_file.unlink(missing_ok=True)
