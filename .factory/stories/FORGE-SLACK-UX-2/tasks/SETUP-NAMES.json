@@ -126,7 +126,7 @@
       "gain": 5,
       "harm": 4,
       "line": 272,
-      "outcome": "open",
+      "outcome": "fixed in round 6",
       "reason": "",
       "round": 5,
       "security": true,
@@ -139,7 +139,7 @@
       "gain": 4,
       "harm": 4,
       "line": 199,
-      "outcome": "open",
+      "outcome": "fixed in round 6",
       "reason": "",
       "round": 5,
       "security": false,
@@ -188,66 +188,19 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "38c30659987bee52d1c815f960483d4e42fb1e12f7d1e16be5f5c547c781ed2c",
-    "changed": "7386d9cd836cbfb017bf046feeaaa21689271adc2c0b3582b19a6c481e283302",
-    "commit": "c348d496345c57d756fcf49663f94a517dab2171",
+    "branch_diff": "39cf8f52ce38207a8a96b4be191c17c738ff0892ae385224a0ee3a4e91af8db3",
+    "changed": "5a70c36a8946e97f2703b7c0b41b3b3fcb8b57d8ff6e06ebb975334caf7228a8",
+    "commit": "9db8261b3a70a4cad7f3d29540b2db24c0f1c145",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 10,
-      "2": 11,
-      "3": 12,
-      "4": 13
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - automation supplies a bot token containing an embedded newline from a multiline secret.\nThe prefix check at line 272 accepts this value. The [Slack SDK](https://raw.githubusercontent.com/slackapi/python-slack-sdk/main/slack_sdk/web/internal_utils.py) places it in the Authorization header, and [Python's HTTP client](https://raw.githubusercontent.com/python/cpython/3.11/Lib/http/client.py) raises a ValueError containing the complete invalid header. The [SDK propagates that exception](https://raw.githubusercontent.com/slackapi/python-slack-sdk/main/slack_sdk/web/base_client.py), which `_auth_test` does not sanitize. Reject embedded whitespace and control characters before constructing the client, and exercise this refusal with protected input and captured output.\nAdds work: validate credential characters before SDK use; F 1 x H 3 = 3; 2 x C = 2",
-        "file": "src/forge/slack_setup.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 272,
-        "priority": "P1",
-        "title": "Malformed bot tokens can leak through Slack SDK errors",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - a developer refreshes credentials in a manually maintained slack.toml containing additional configuration tables.\nThe writer skips dictionary-valued settings at lines 199 and 220 unless they belong to its hard-coded tables. For example, an existing project metadata table disappears from the rendered candidate. Validation runs on that reduced file, so the atomic replacement permanently removes the original settings without warning. Preserve those tables or refuse the rewrite before replacement when a value cannot be serialized safely.\nAdds work: refuse unsupported table values instead of silently dropping them; F 1 x H 3 = 3; 2 x C = 2",
-        "file": "src/forge/slack_setup.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 199,
-        "priority": "P1",
-        "title": "Setup silently deletes existing TOML tables it does not recognize",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 2\nRaise: Gate\nCase: normal use - Forge scans worktrees while the runner cleans up an unrelated item.\nThe changes in board.py:1002\u20131032, board_facts.py:1182\u20131192 and story.py:859 alter repository-wide worktree discovery and cleanup handling. The functional check identifies a concurrent runner-cleanup failure, but the supplied evidence establishes no dependency between that repair and guided Slack setup, addressing or their tests. Separate the worktree repair from this branch so it receives its own scope and regression review.",
-        "file": "src/forge/board.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 1002,
-        "priority": "P1",
-        "title": "Gate: Worktree cleanup changes are outside the Slack setup scope",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe CLI exposes --tokens-stdin independently of --non-interactive. Running setup with piped token JSON and only --user-id and --channel consumes stdin completely at line 29, then enters the interactive branch at line 312 and attempts to read session names from EOF. Make --tokens-stdin imply non-interactive mode or reject the combination upfront with guidance to add --non-interactive.\nAdds work: enforce a consistent stdin input mode; F 1 x H 2 = 2; 2 x C = 2",
-        "file": "src/forge/slack_setup.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 289,
-        "priority": "P2",
-        "title": "Follow-up: --tokens-stdin consumes the input needed by subsequent interactive prompts",
-        "work": 1
-      }
-    ],
-    "id": "70db5a60-3a23-4b61-9939-030001ca8640",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ae632cfb-cdb4-4d9b-9364-796ca2f201fe",
     "last_finding_number": 13,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 6,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T14:11:57.650237+00:00",
@@ -326,6 +279,10 @@
       "at": "2026-12-15T16:20:09.213311+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T16:29:11.544550+00:00",
+      "step": "review"
     }
   ],
   "stop": {
