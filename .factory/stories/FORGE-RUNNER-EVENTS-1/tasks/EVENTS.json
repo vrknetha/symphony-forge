@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-15T01:11:03.259336+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-EVENTS",
-  "human_touches": 3,
+  "human_touches": 4,
   "known": [
     {
       "area": "_DispatchHandler.on_any_event() in src/forge/runner_events.py",
@@ -139,8 +139,8 @@
       "gain": 4,
       "harm": 3,
       "line": 779,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted finding #11 into Known issues so EVENTS merges after green CI and unlocks the rest of FORGE-RUNNER-EVENTS-1 (including MERGES, which replaces remote-check polling with the shared GitHub watcher), FILEQUEUE, and MERGEWAIT.",
       "round": 8,
       "security": false,
       "title": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
@@ -165,7 +165,13 @@
     "branch_diff": "33365adec7dc38ff009b4d28127956702adaecd7b86238f13dc0c1e437e59d91",
     "changed": "dce6c69bf1a6995c2f7cc6d4c0ae202bc467c636cc75ec1fe6d08b667df869e2",
     "commit": "738f68fc90af743d7b9b4699f0d8afe5cd8916a5",
-    "dismissals": [],
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted finding #11 into Known issues so EVENTS merges after green CI and unlocks the rest of FORGE-RUNNER-EVENTS-1 (including MERGES, which replaces remote-check polling with the shared GitHub watcher), FILEQUEUE, and MERGEWAIT.",
+        "finding": 1
+      }
+    ],
     "family": "codex",
     "finding_numbers": {
       "1": 11,
@@ -197,10 +203,10 @@
     ],
     "id": "5937b791-3808-4920-9a4c-3be3c67ba692",
     "last_finding_number": 12,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 9,
-  "status": "hotspot",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -347,12 +353,23 @@
       "at": "2026-12-15T11:23:54.663689+00:00",
       "round": 9,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T11:43:45.071896+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 9,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T11:23:54.663689+00:00",
+    "by": "owner",
+    "choice": "accept",
     "file": "src/forge/runner.py",
-    "wait_id": "fd5c0b46-5225-41cd-96c5-b0342952087e"
+    "reason": "Owner accepted finding #11 into Known issues so EVENTS merges after green CI and unlocks the rest of FORGE-RUNNER-EVENTS-1 (including MERGES, which replaces remote-check polling with the shared GitHub watcher), FILEQUEUE, and MERGEWAIT.",
+    "wait_id": "fd5c0b46-5225-41cd-96c5-b0342952087e",
+    "worker_round": 9
   },
   "stuck": {
     "close": "9a2d12cf-c826-408a-bcd7-b4ab11cbac03",
@@ -363,9 +380,10 @@
   "touch_ids": [
     "376be80858ae366aea0316b1",
     "5987a2c19ca6c1caa5a4318c",
-    "ad5667197bcedadc627c7998"
+    "ad5667197bcedadc627c7998",
+    "e0d6662fee89767b4898d9fe"
   ],
   "touch_tracking": true,
-  "touches": 3,
+  "touches": 4,
   "worker": "antigravity"
 }
