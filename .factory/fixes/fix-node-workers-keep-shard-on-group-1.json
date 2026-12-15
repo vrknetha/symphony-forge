@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T00:35:20.744256+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T00:39:10.966711+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "fcc989688d53a367c4de82691a2304ff9f76d426",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "node_workers.cjs strips --shard=1/N on CI group 1 whenever a story plan names a JavaScript test, causing group 1 to run all shards and time out"
+  "why": "node_workers.cjs strips --shard=1/N on CI group 1 whenever a story plan names a JavaScript test, causing group 1 to run all shards and time out",
+  "worker": "antigravity"
 }
