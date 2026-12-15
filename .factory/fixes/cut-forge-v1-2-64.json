@@ -8,11 +8,29 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6fcf4f8b346e1ef6ffdff6dc0941d9cf6def527cae1eacfdf07b3e5a2b3e84b5",
+    "changed": "92344e4a1128f430e507de3068467c2b7c9ed93e17ec234896ccc2f067cf7afa",
+    "commit": "5fb06b074eb1037b274081900fdd300fe901366d",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2b44e6bf-953e-4d96-b155-67160be6c182",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T01:00:13.475602+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T01:03:36.213260+00:00",
+      "step": "review"
     }
   ],
   "touch_tracking": true,
