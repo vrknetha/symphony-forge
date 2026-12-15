@@ -19,8 +19,8 @@
       "text": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
       "from": "blocking",
       "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\tsrc/forge/runner_events.py\tFailed filesystem subscriptions leave the runner asleep indefinitely\tFORGE-RUNNER-EVENTS-1/EVENTS",
