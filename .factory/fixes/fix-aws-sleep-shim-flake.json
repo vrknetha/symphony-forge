@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T09:32:40.628251+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T09:33:35.899722+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "82ab0088b692ccb67169a0ea61372cd3bf55e6bd",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Fix flaky test_4_the_machine_limit_holds sleep shim race in tests/aws_endpoints.py"
+  "why": "Fix flaky test_4_the_machine_limit_holds sleep shim race in tests/aws_endpoints.py",
+  "worker": "antigravity"
 }
