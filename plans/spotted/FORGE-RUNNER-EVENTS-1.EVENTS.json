@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/runner.py\tNot done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 779,
+      "text": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/runner_events.py\tFailed filesystem subscriptions leave the runner asleep indefinitely\tFORGE-RUNNER-EVENTS-1/EVENTS",
       "kind": "bug",
       "path": "src/forge/runner_events.py",
@@ -94,6 +105,17 @@
       "path": "tests/test_runner_events.py",
       "line": 72,
       "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_moves_approved_work_to_merge.py\tGate: catch-up test counts condition waits as completed repository passes",
+      "kind": "edge",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 520,
+      "text": "Gate: catch-up test counts condition waits as completed repository passes",
       "from": "review",
       "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
       "status": "open",

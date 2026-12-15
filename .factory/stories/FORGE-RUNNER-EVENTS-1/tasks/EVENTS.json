@@ -132,73 +132,75 @@
       "security": false,
       "title": "Gate: functional check",
       "work": 1
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 779,
+      "outcome": "open",
+      "reason": "",
+      "round": 8,
+      "security": false,
+      "title": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
+      "work": 2
+    },
+    {
+      "area": "_pause_ready_push() in tests/test_runner_moves_approved_work_to_merge.py",
+      "file": "tests/test_runner_moves_approved_work_to_merge.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 520,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Gate: catch-up test counts condition waits as completed repository passes",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "697703255f753514e0714f63fd8d4585d05c3ffad774bbc12da623d68a588f1a",
-    "changed": "952d4aceded2800fea3822d146e2e03552647a7ac5badbd88a9e540eb1bcb42a",
-    "commit": "1a0f98e16a352d6bb613c1c5865dc81486d46ccb",
+    "branch_diff": "33365adec7dc38ff009b4d28127956702adaecd7b86238f13dc0c1e437e59d91",
+    "changed": "dce6c69bf1a6995c2f7cc6d4c0ae202bc467c636cc75ec1fe6d08b667df869e2",
+    "commit": "738f68fc90af743d7b9b4699f0d8afe5cd8916a5",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 7,
-      "2": 8,
-      "3": 9,
-      "4": 10
+      "1": 11,
+      "2": 12
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - two authorized checkouts compete to recover a published fix that has no local worktree.\nThe local-item path sets remote_claim_wait when claim acquisition fails. The published-only path at line 1125 simply continues. With no other remote work in that repository, schedule_remote_check removes its deadline. If the other checkout relinquishes the claim without completing recovery, the runner has no local notification or scheduled check to reconsider the fix. Preserve the remote wait for an eligible candidate whose claim is unavailable.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a local fix is waiting for another checkout's active recovery claim to expire.\nThe remote deadline adds the repository directly to pass_needed. Every 30 seconds this repeats the local source walk, stop maintenance, worktree discovery and unfinished-work inventory before checking whether the remote claim changed. The same happens for other waits scheduled by schedule_remote_check. Earlier reviews addressed repeated scans during watch exhaustion. This path repeats them with healthy subscriptions and unchanged remote state. Check the outstanding remote condition first and schedule a local pass only when it changes.",
         "file": "src/forge/runner.py",
-        "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 1125,
+        "line": 779,
         "priority": "P1",
-        "title": "Remote-only recovery work loses its retry when another runner holds the claim",
+        "required_done_when": true,
+        "title": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
         "work": 2
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a worker updates the stop file while the runner is processing multiple items and filesystem subscriptions are unavailable.\nLine 1155 records the current file signature as the runner\u2019s own after clear_failure, even when there was no repo_retry failure to clear. note_self_write also replaces the missing subscription\u2019s comparison signature. Consequently, a worker change made after stops.maintain read the file can become the fallback baseline without ever scheduling a pass. Delayed native notifications are discarded by the same signature comparison. Restrict suppression to writes the runner actually performed and retain intervening external changes.",
-        "file": "src/forge/runner.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 1155,
-        "priority": "P1",
-        "title": "A completed repository pass can suppress another process\u2019s stop-file change",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - upgrading while the runner is asleep on an unchanged land lock.\nThe sleeping case treats runner.json as proof that the runner is waiting, although runner.py writes it before scanning repositories. It then invokes another successful forge lanes command immediately before upgrade, which itself wakes the runner. An in-flight pass or that extra wake can observe install.lock even if the new signal at upgrade.py:96 is removed. Establish that the runner has settled on the held lock after the last command, then start upgrade without another runner wake.",
-        "file": "tests/test_upgrade_pauses_the_runner.py",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the runner is holding a catch-up merge while filesystem subscriptions need registration retries.\nThe replacement report_pass hook increments catch-up-passes every time runner_events.py calls Condition.wait. EventWaiter.wait can call that method repeatedly during subscription retries without returning to run_pass. The assertions at lines 1046\u20131051 can therefore release the catch-up pause without establishing that the runner inspected the ready work after either wake. The hook also fails if an equivalent blocking primitive replaces Condition.wait. Observe the repository inspection through the existing Git trace or another observable operation that establishes a completed pass before releasing the pause.",
+        "file": "tests/test_runner_moves_approved_work_to_merge.py",
         "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 80,
+        "line": 520,
         "priority": "P1",
-        "title": "Gate: sleeping upgrade test can pass without the installation wake",
+        "title": "Gate: catch-up test counts condition waits as completed repository passes",
         "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - a runner remains quiet with a child held open and wakes independently on a watched-file replacement or child exit.\nThe recorded functional check reports disk recovery, retries, merge handling and restart results. It gives no observation of the quiet interval or an independent file-triggered wake, and reports a delayed second wake on macOS. The platform test added here exercises the covered behavior, but the functional-check paragraph does not record walking that behavior or its outcome. Record the actual quiet-window and independent wake results when exercised.",
-        "file": "tests/test_runner_events.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 72,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 1
       }
     ],
-    "id": "57a36f73-2ee2-4bd8-815b-24a9e19bf332",
-    "last_finding_number": 10,
-    "status": "clean"
+    "id": "5937b791-3808-4920-9a4c-3be3c67ba692",
+    "last_finding_number": 12,
+    "status": "blocked"
   },
   "round": 9,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -336,16 +338,21 @@
       "at": "2026-12-15T11:06:47.446622+00:00",
       "round": 9,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T11:23:54.662208+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T11:23:54.663689+00:00",
+      "round": 9,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-15T03:39:51.035053+00:00",
-    "by": "owner",
-    "choice": "more",
-    "file": "pyproject.toml",
-    "reason": "Continue with recommended: fix watchdog>=7.1.1 requirement and defer recursive source watch retries without repeated os.walk.",
-    "wait_id": "a7980153-0147-449a-a3ad-bc472a161fe3",
-    "worker_round": 4
+    "at": "2026-12-15T11:23:54.663689+00:00",
+    "file": "src/forge/runner.py",
+    "wait_id": "fd5c0b46-5225-41cd-96c5-b0342952087e"
   },
   "stuck": {
     "close": "9a2d12cf-c826-408a-bcd7-b4ab11cbac03",
