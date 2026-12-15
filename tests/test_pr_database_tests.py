@@ -132,7 +132,7 @@ def _run_workflow(
         "needs.tests.result": tests_result,
         "steps.database.outputs.selected": step_outputs.get("selected", ""),
         "steps.database.outputs.groups": step_outputs.get("groups", ""),
-        "needs.docs-check.outputs.docs-only": docs_only,
+        "needs.docs-check.outputs.docs-only": "" if event == "merge_group" else docs_only,
     }
     docs_job = jobs["docs-check"]
     assert bool(_eval_expr(docs_job["if"], ctx)) is True
@@ -243,11 +243,12 @@ def test_1_related_database_failures_block_the_required_check(repo, db_client, t
     (client / "apps/api/src/conversations/delete.sql").write_text(
         "DELETE FROM conversations WHERE tenant_id = 1;\n", encoding="utf-8")
     source_head = _commit(repo, client, tmp_path, "Widen delete scope")
-    res, out = _select(client, tmp_path, "pull_request", base, source_head)
-    assert res.returncode == 0 and out == {"selected": "true", "groups": '["conversations"]'}, res.stderr
-    ran, proc, gate = _run_workflow(parsed, client, receipt, event="pull_request", step_outputs=out, pg_container=pg_container)
-    assert ran is True and proc is not None and proc.returncode == 0 and gate == 0, (proc and proc.stderr)
-    assert receipt.read_text("utf-8").splitlines() == ["conversations"]
+    for event in ("pull_request", "merge_group"):
+        res, out = _select(client, tmp_path, event, base, source_head)
+        assert res.returncode == 0 and out == {"selected": "true", "groups": '["conversations"]'}, (event, res.stderr)
+        ran, proc, gate = _run_workflow(parsed, client, receipt, event=event, step_outputs=out, pg_container=pg_container)
+        assert ran is True and proc is not None and proc.returncode == 0 and gate == 0, (event, proc and proc.stderr)
+        assert receipt.read_text("utf-8").splitlines() == ["conversations"]
 
     # Branch B: test-only change asserts archived row survives (passes alone against base source).
     repo.git("checkout", "-q", "-b", "pr-test", base, cwd=client)
