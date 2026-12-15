@@ -560,6 +560,7 @@ def run_guest_userdata(
     clock_path.write_text(str(int(start_time)), encoding="utf-8")
     started_marker = folder / "runner-started"
     done_marker = folder / "runner-done"
+    shutdown_marker = folder / "shutdown-now"
 
     # Build a real runner tarball whose ./run.sh logs its arguments and waits when requested.
     tarball = folder / "fake-runner.tar.gz"
@@ -600,12 +601,14 @@ def run_guest_userdata(
                      f'with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:\n'
                      f'    out.write(json.dumps([{json.dumps(cmd)}, *sys.argv[1:]]) + "\\n")\n')
 
-    install("shutdown", f'''#!/bin/sh
-if [ "$#" -eq 2 ]; then
-  printf '["shutdown","%s","%s"]\\n' "$1" "$2" >> {json.dumps(str(log_path))}
-else
-  exec {json.dumps(sys.executable)} -c 'import json, sys; open(sys.argv[1], "a", encoding="utf-8").write(json.dumps(["shutdown", *sys.argv[2:]]) + "\\n")' {json.dumps(str(log_path))} "$@"
-fi
+    install("shutdown", f'''#!{sys.executable}
+import fcntl, json, pathlib, sys
+with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:
+    fcntl.flock(out.fileno(), fcntl.LOCK_EX)
+    out.write(json.dumps(["shutdown", *sys.argv[1:]]) + "\\n")
+    out.flush()
+    if "now" in sys.argv[1:]:
+        pathlib.Path({json.dumps(str(shutdown_marker))}).write_text("ok", encoding="utf-8")
 ''')
 
     install("date", f'''#!/bin/sh
@@ -618,14 +621,19 @@ fi
 ''')
 
     install("sleep", f'''#!{sys.executable}
-import json, pathlib, sys, time
+import fcntl, json, pathlib, sys, time
+shutdown_now = pathlib.Path({json.dumps(str(shutdown_marker))})
 if sys.argv[1:] == ["300"] and ({repr(bool(runner_stays_alive))} or {int(heartbeats)} > 0):
     started = pathlib.Path({json.dumps(str(started_marker))})
     deadline = time.monotonic() + 5
-    while not started.exists() and time.monotonic() < deadline:
+    while not started.exists() and not shutdown_now.exists() and time.monotonic() < deadline:
         time.sleep(0.01)
 with open({json.dumps(str(log_path))}, "a", encoding="utf-8") as out:
+    fcntl.flock(out.fileno(), fcntl.LOCK_EX)
+    if shutdown_now.exists():
+        sys.exit(0)
     out.write(json.dumps(["sleep", *sys.argv[1:]]) + "\\n")
+    out.flush()
 clock_file = pathlib.Path({json.dumps(str(clock_path))})
 now = int(clock_file.read_text(encoding="utf-8").strip())
 if sys.argv[1:]:
