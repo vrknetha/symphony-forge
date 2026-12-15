@@ -212,8 +212,8 @@
     "last_finding_number": 15,
     "status": "clean"
   },
-  "round": 6,
-  "status": "waiting for checks",
+  "round": 7,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:52:54.154305+00:00",
@@ -356,6 +356,11 @@
     {
       "at": "2026-12-15T08:35:54.706157+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-15T10:14:23.891348+00:00",
+      "round": 7,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -368,13 +373,10 @@
     "worker_round": 5
   },
   "stuck": {
-    "close": "1dbde721-2e43-4bda-bac3-13426edd47b3",
-    "head": "83625f05e557ff887980272a065777fdb3e9ffac",
-    "keys": {
-      "the open P0 disputed keep the clean-checkout shortcut can discard tracked edits hidden from git status: clean filters hide local results in src/forge/worktree_recovery.py": 1,
-      "the open P0 windows directory junctions let cleanup delete files outside the worktree in src/forge/worktree_recovery.py": 1
-    },
-    "round": 5
+    "close": "48b2a339-e024-4607-bde8-759bdcfda3be",
+    "head": "9f1831dedf4c90a099b65d7702e321cdd7dd9984",
+    "keys": {},
+    "round": 6
   },
   "touch_ids": [
     "8e72c8a7811fad1c4c5b2719",
