@@ -7,8 +7,49 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base() in tests/test_stack_close.py",
+      "file": "tests/test_stack_close.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 126,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify pending status with the stacked parent as the PR base",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3efe307a4e6bb7c3e01a5245d59142d9132d38e7ca2160e4a82c74e0695f01de",
+    "changed": "d2a3655410cbe8e781777c4bb9aa8cd6268e34a74ec393d2fb5fa6dab3106ed1",
+    "commit": "cf798ccc6644c3e190c9ae025b3f3a156b2f70e4",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - STACK/B targets its unmerged parent STACK/A.\nThe check passes `--base` the SHA of `origin/main` selected at line 121. This exercises the stacked refusal with the default branch as the supplied base, so the assertions would still pass if pending status worked only for that base. Use the parent branch's SHA for this invocation and retain the assertions for the pending output, exit code and refusal message.",
+        "file": "tests/test_stack_close.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 126,
+        "priority": "P1",
+        "title": "Test: Verify pending status with the stacked parent as the PR base",
+        "work": 2
+      }
+    ],
+    "id": "7d9c6163-02f8-4582-b850-ca03a401d879",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-15T13:27:50.410947+00:00",
@@ -18,8 +59,22 @@
       "at": "2026-12-15T13:28:51.618451+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T13:37:49.482501+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T13:37:49.503160+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-15T13:37:49.503160+00:00",
+    "file": "tests/test_stack_close.py",
+    "wait_id": "51c32e4f-09a5-4678-a2e7-19a26658955c"
+  },
   "stuck": {
     "close": null,
     "head": "b0f48865e519c33142444d41afb760762c309f25",
