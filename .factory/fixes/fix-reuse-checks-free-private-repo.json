@@ -1,0 +1,59 @@
+{
+  "accounting_since": "2026-12-15T10:31:40.339569+00:00",
+  "base": "530fcca6def1280c8c4578f3150f1d9d00324970",
+  "branch": "fix/fix-reuse-checks-free-private-repo",
+  "done_when": "In src/forge/merge.py:_reuse_checks, when gh api repos/{owner}/{repo}/rules/branches/<branch> returns HTTP 403 with GitHub's plan-unavailable message ('Upgrade to GitHub Pro or make this repository public'), Forge treats branch rulesets as empty while still requiring mergeStateStatus == 'CLEAN' and still refusing other 403 or API errors. Proved by behavior tests in tests/test_merge_skips_ci_without_overlap.py covering the 403 plan-unavailable reuse path and a generic 403 permission refusal; new and existing clients receive this through the installed forge merge command on setup or upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5937cc673d799aeeb6aff7a22a0329257a3ee54a2e9381224c17beabf90c3d22",
+    "changed": "8cab1208937384841da37d5548d68a338ee02d9a8d975725fe05cf3d3eea11ea",
+    "commit": "6d1b87f11d34b0073cad4a14113ac1ba099a634c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e33e58ff-fc42-4858-8960-840d8f3da9bc",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-15T10:31:40.324572+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T10:37:44.957026+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T10:53:30.603023+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T10:59:43.027566+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T11:02:46.935131+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "68adbd53-608b-4f87-8df1-32b17cf17ab8",
+    "head": "32372656df9d5335d7bed71b3da6b2f6416960ba",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Allow disjoint check reuse on private GitHub Free repos where branch rules API returns 403",
+  "worker": "antigravity"
+}

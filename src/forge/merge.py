@@ -9,7 +9,7 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, pr_database, prcheck, quicktest, repo, review, review_skip, story, task, time_records
+from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, init, pr_database, prcheck, quicktest, repo, review, review_skip, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -156,7 +156,14 @@ def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dic
             # The pull request status also covers classic branch protection.
             branch = quote(pr["baseRefName"], safe="")
             response = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/rules/branches/{branch}")
-            rules = json.loads(response.stdout) if not response.returncode else None
+            if not response.returncode:
+                rules = json.loads(response.stdout)
+            elif init.no_protection_plan(response) and re.search(
+                r'\bHTTP\s+403\b|"status"\s*:\s*"?403\b', response.stdout + response.stderr, re.I
+            ):
+                rules = []
+            else:
+                rules = None
             if not isinstance(rules, list) or any(
                 rule["type"] == "required_status_checks"
                 and rule["parameters"]["strict_required_status_checks_policy"] is not False
