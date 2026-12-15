@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-15T17:54:51.415688+00:00",
+  "base": "da3f4b0c28b26d1f821ae7bed470d9307ab23deb",
+  "branch": "fix/fix-ci-no-windows-macos-on-prs",
+  "done_when": "In .github/workflows/forge-next.yml, remove runner.py, runner_events.py, and test_runner_events.py from pull_request.paths (keeping plugin-only paths for PRs) and set installed-forge if condition so macOS, Windows, and Ubuntu installed-forge matrix runs only on schedule, workflow_dispatch, and release tag pushes (never on pull_request); update tests/test_ci_skips_unneeded_pull_request_jobs.py to verify this contract",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T17:54:51.394701+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Run macOS and Windows installed-forge checks only on nightly, release tags, and manual runs"
+}
