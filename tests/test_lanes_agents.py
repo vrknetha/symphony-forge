@@ -348,7 +348,7 @@ else:
 
     activity_log = tmp_path / "agent-wait-activity.log"
     launcher = repo.bin / "forge"
-    launcher.write_text(launcher.read_text("utf-8").replace("from forge.cli import main",
+    launcher.write_text(launcher.read_text("utf-8").replace("machine.busy_runners = lambda: 0\n", "").replace("from forge.cli import main",
         "import builtins, io, os, pathlib, threading, time\n"
         "if hasattr(os, 'getloadavg'):\n"
         "    os.getloadavg = lambda: (0.0,) * 3\n"
@@ -416,6 +416,8 @@ else:
         # Prove queued competitors stay quiet across a 2.5s window (longer than old 1s/2s timers and
         # KqueueObserver's 1s snapshots) even with a busy external runner that does not constrain admission.
         _until(lambda: activity_log.exists() and activity_log.stat().st_size > 0, "waiters to enter queue")
+        if os.name != "nt":
+            _until(lambda: runner_polls.exists() and runner_polls.stat().st_size > 0, "waiters to query busy_runners")
         quiet_deadline = time.monotonic() + 10.0
         def _sizes():
             return (

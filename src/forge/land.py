@@ -1116,7 +1116,8 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                     needs[item] = _stop(item, age, lines, child.returncode)
                     say(f"{item} stopped: {needs[item][1]}")
             if len(finished) < len(changes) and len(finished) == before:
-                waiter.wait(time.monotonic() + 1.0 if slot_blocked and limit < machine.half_cores(0) else None)
+                waiter.wait(time.monotonic() + 1.0 if slot_blocked and sum(
+                    value == "active" for value in slots.values()) < machine.half_cores(0) else None)
     stopped = sorted(needs, key=lambda item: needs[item][0])
     ready_prs = [line for _, line in sorted(ready_prs)]  # queue order: bases before stacked fixes
     summary = (f"Merged ({len(merged)}): {', '.join(merged) or 'none'} · Ready to merge ({len(ready_prs)}): "

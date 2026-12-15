@@ -9,13 +9,16 @@ retry in src/forge/merge.py, which must preserve the queue's check-slot handoff.
 import json
 import os
 import shutil
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 from conftest import _install, machine_cores
 from test_close import env  # noqa: F401
+from test_fix_agent_runs_wait_in_line import _until
 from test_queue_land_all import _edit, _fix, _number, client  # noqa: F401
 from test_runner_moves_approved_work_to_merge import _idle_macos_memory
 
@@ -111,7 +114,7 @@ else:
     land_waits = env.tmp / "land-queue-waits.log"
     handoff_log = env.tmp / "land-handoff-times.jsonl"
     shim = env.repo.bin / "forge"
-    shim.write_text(shim.read_text("utf-8").replace("from forge.cli import main",
+    shim.write_text(shim.read_text("utf-8").replace("machine.busy_runners = lambda: 0\n", "").replace("from forge.cli import main",
         "import json, os, pathlib, threading, time\n"
         f"_handoff = pathlib.Path({handoff_log.as_posix()!r})\n"
         "def _record_handoff(event):\n"
@@ -177,8 +180,8 @@ else:
         f"land --all used timed waits despite no constraining pressure: {land_waits.read_text('utf-8')}")
     if os.name != "nt":
         polls = len(runner_polls.read_text("utf-8").splitlines()) if runner_polls.exists() else 0
-        # The run spans a 60s+ check wait; a 1s timer would poll busy_runners() 60+ times.
-        assert polls <= 40, f"land --all polled busy_runners() {polls} times while external runner did not constrain admission"
+        # Prove busy_runners() actually ran, without 1s timer polling across the 60s+ check wait.
+        assert 0 < polls <= 40, f"land --all polled busy_runners() {polls} times while external runner did not constrain admission"
     lines = done.stdout.splitlines()
     assert any("main moved; Forge is merging it into this branch" in line for line in lines), done.stdout
     attempts = env.gh_calls("pr", "merge", _number("fix/base"))
@@ -208,3 +211,158 @@ else:
     assert 0 <= lend_delay < (2.0 if os.name == "nt" else 1.0), f"lent-slot handoff took {lend_delay:.3f}s ({handoffs})"
     assert 0 <= resume_delay < (1.0 if os.name == "nt" else 0.45), f"resume handoff took {resume_delay:.3f}s ({handoffs})"
     assert "Merged (4):" in done.stdout, done.stdout
+
+
+@pytest.mark.timeout(180)
+def test_2_reduced_limit_retries_only_when_unrestricted_slots_are_free(client, monkeypatch):
+    """A reduced external-runner limit polls only once active closes drop below the unrestricted limit."""
+    env = client
+    _idle_macos_memory(env.repo)
+    machine_cores(env.repo, 4)  # 2 unrestricted places; 1 busy external runner reduces limit to 1
+    _fix(env, monkeypatch, "one", 1, {"one.py": "ONE = True\n"})
+    _fix(env, monkeypatch, "two", 2, {"two.py": "TWO = True\n"})
+    _fix(env, monkeypatch, "three", 3, {"three.py": "THREE = True\n"})
+
+    go_one = env.tmp / "go-one"
+    go_two = env.tmp / "go-two"
+    (env.tmp / "wait-one").write_text(go_one.as_posix(), encoding="utf-8")
+    (env.tmp / "wait-two").write_text(go_two.as_posix(), encoding="utf-8")
+
+    runner_busy = env.tmp / "runner-busy"
+    runner_polls = env.tmp / "reduced-runner-polls.log"
+    land_pid = env.tmp / "reduced-land.pid"
+    if os.name == "nt":
+        real_tasklist = shutil.which("tasklist")
+        _install(env.repo.bin, "tasklist", f'''#!{sys.executable}
+import os, pathlib, subprocess, sys
+if sys.argv[1:] == ["/FO", "CSV", "/NH"]:
+    pid_file = pathlib.Path({land_pid.as_posix()!r})
+    if pid_file.exists() and str(os.getppid()) == pid_file.read_text("utf-8").strip():
+        with pathlib.Path({runner_polls.as_posix()!r}).open("a", encoding="utf-8") as out:
+            out.write("tasklist\\n")
+    if pathlib.Path({runner_busy.as_posix()!r}).exists():
+        print('"Runner.Worker.exe","1","Console","1","1 K"')
+else:
+    sys.exit(subprocess.call([{real_tasklist!r}, *sys.argv[1:]]))
+''')
+    else:
+        real_ps = shutil.which("ps")
+        _install(env.repo.bin, "ps", f'''#!{sys.executable}
+import os, pathlib, subprocess, sys
+if sys.argv[1:] == ["-axo", "comm="]:
+    pid_file = pathlib.Path({land_pid.as_posix()!r})
+    if pid_file.exists() and str(os.getppid()) == pid_file.read_text("utf-8").strip():
+        with pathlib.Path({runner_polls.as_posix()!r}).open("a", encoding="utf-8") as out:
+            out.write("ps\\n")
+    if pathlib.Path({runner_busy.as_posix()!r}).exists():
+        print("Runner.Worker")
+else:
+    sys.exit(subprocess.call([{real_ps!r}, *sys.argv[1:]]))
+''')
+
+    land_waits = env.tmp / "reduced-land-waits.log"
+    shim = env.repo.bin / "forge"
+    shim.write_text(shim.read_text("utf-8").replace("machine.busy_runners = lambda: 0\n", "").replace("from forge.cli import main",
+        "import os, pathlib, threading, time\n"
+        "if sys.argv[1:] == ['land', '--all']:\n"
+        f"    pathlib.Path({land_pid.as_posix()!r}).write_text(str(os.getpid()), encoding='utf-8')\n"
+        f"    _waits = pathlib.Path({land_waits.as_posix()!r})\n"
+        f"    _busy = pathlib.Path({runner_busy.as_posix()!r})\n"
+        "    _real_sleep = time.sleep\n"
+        "    _real_cond_wait = threading.Condition.wait\n"
+        "    _real_write = sys.stdout.write\n"
+        "    def _check_sleep(secs):\n"
+        "        if threading.current_thread() is threading.main_thread():\n"
+        "            with _waits.open('a', encoding='utf-8') as out:\n"
+        "                out.write(f'sleep:{secs}\\n')\n"
+        "        return _real_sleep(secs)\n"
+        "    def _check_cond_wait(self, timeout=None):\n"
+        "        if timeout is not None and threading.current_thread() is threading.main_thread():\n"
+        "            with _waits.open('a', encoding='utf-8') as out:\n"
+        "                out.write(f'cond_wait:{timeout}\\n')\n"
+        "        return _real_cond_wait(self, timeout=timeout)\n"
+        "    def _watch_stdout(text):\n"
+        "        if 'Starting two.' in text:\n"
+        "            _busy.touch()\n"
+        "        return _real_write(text)\n"
+        "    time.sleep = _check_sleep\n"
+        "    threading.Condition.wait = _check_cond_wait\n"
+        "    sys.stdout.write = _watch_stdout\n"
+        "from forge.cli import main"), encoding="utf-8")
+
+    output_file = env.tmp / "reduced-land.out"
+    reviews_file = env.tmp / "review-starts.jsonl"
+
+    def started_reviews() -> set[str]:
+        if not reviews_file.exists():
+            return set()
+        return {json.loads(line)["fix"] for line in reviews_file.read_text("utf-8").splitlines() if line.strip()}
+
+    with output_file.open("w", encoding="utf-8") as sink:
+        proc = subprocess.Popen(
+            [sys.executable, str(shim), "land", "--all"],
+            cwd=env.repo.path, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT,
+        )
+    try:
+        # Both active closes enter review and the external runner reduces the limit from 2 to 1.
+        _until(lambda: {"one", "two"} <= started_reviews() or proc.poll() is not None,
+               "one and two to enter review")
+        assert proc.poll() is None, output_file.read_text("utf-8")
+        assert runner_busy.exists()
+        assert "Starting three." not in output_file.read_text("utf-8")
+
+        # While both unrestricted places are occupied, ending the external runner cannot admit three;
+        # land --all must stay in an untimed wait with zero timed waits and flat busy_runners() polls.
+        _until(lambda: runner_polls.exists() and runner_polls.stat().st_size > 0, "land --all to query busy_runners")
+        quiet_deadline = time.monotonic() + 10.0
+        def _sizes() -> tuple[int, int]:
+            return (
+                land_waits.stat().st_size if land_waits.exists() else 0,
+                runner_polls.stat().st_size if runner_polls.exists() else 0,
+            )
+        last_sizes = _sizes()
+        quiet_since = time.monotonic()
+        while time.monotonic() < quiet_deadline:
+            current_sizes = _sizes()
+            if current_sizes != last_sizes:
+                last_sizes = current_sizes
+                quiet_since = time.monotonic()
+            elif time.monotonic() - quiet_since >= 2.5:
+                break
+            time.sleep(0.05)
+        else:
+            raise AssertionError(
+                "land --all kept polling under a reduced limit while both unrestricted places were full:\n"
+                f"waits={land_waits.read_text('utf-8') if land_waits.exists() else ''}\n"
+                f"polls={runner_polls.read_text('utf-8') if runner_polls.exists() else ''}")
+        assert not land_waits.exists(), (
+            f"land --all used timed waits while unrestricted places were full: {land_waits.read_text('utf-8')}")
+        assert "Starting three." not in output_file.read_text("utf-8")
+
+        # Release one while the external runner is still busy: now active (1) < unrestricted (2) and
+        # limit == 1, so three stays blocked by the external runner until the runner finishes.
+        go_one.touch()
+        _until(lambda: "one merged." in output_file.read_text("utf-8") or proc.poll() is not None,
+               "one to merge")
+        assert proc.poll() is None, output_file.read_text("utf-8")
+        _until(lambda: land_waits.exists() and land_waits.stat().st_size > 0,
+               "capacity retry once active drops below unrestricted limit")
+        assert "Starting three." not in output_file.read_text("utf-8")
+
+        # Ending the external runner restores limit to 2 and admits three while two is still held.
+        runner_busy.unlink()
+        _until(lambda: "three" in started_reviews() or proc.poll() is not None,
+               "three to start once external runner finishes")
+        assert proc.poll() is None, output_file.read_text("utf-8")
+        assert not go_two.exists()
+
+        go_two.touch()
+        assert proc.wait(timeout=60) == 0, output_file.read_text("utf-8")
+        assert "Merged (3):" in output_file.read_text("utf-8"), output_file.read_text("utf-8")
+    finally:
+        runner_busy.unlink(missing_ok=True)
+        go_one.touch()
+        go_two.touch()
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait(timeout=30)
