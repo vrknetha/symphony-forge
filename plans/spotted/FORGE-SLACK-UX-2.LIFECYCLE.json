@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack.py\tBackground startup can execute code from the current checkout\tFORGE-SLACK-UX-2/LIFECYCLE",
+      "kind": "bug",
+      "path": "src/forge/slack.py",
+      "line": 251,
+      "text": "Background startup can execute code from the current checkout",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack.py\tGate: functional check\tFORGE-SLACK-UX-2/LIFECYCLE",
+      "kind": "bug",
+      "path": "src/forge/slack.py",
+      "line": 268,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack.py\tStatus and stop report a live listener as stopped when its status protocol is unavailable\tFORGE-SLACK-UX-2/LIFECYCLE",
+      "kind": "bug",
+      "path": "src/forge/slack.py",
+      "line": 201,
+      "text": "Status and stop report a live listener as stopped when its status protocol is unavailable",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack.py\tStop can signal an unrelated process named in a stale PID file\tFORGE-SLACK-UX-2/LIFECYCLE",
+      "kind": "bug",
+      "path": "src/forge/slack.py",
+      "line": 315,
+      "text": "Stop can signal an unrelated process named in a stale PID file",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_transport.py\tStandard: Never swallow unexpected errors or return success for them\tFORGE-SLACK-UX-2/LIFECYCLE",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 251,
+      "text": "Standard: Never swallow unexpected errors or return success for them",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux2.py\tStandard: Tests own and clean up every process they start\tFORGE-SLACK-UX-2/LIFECYCLE",
+      "kind": "bug",
+      "path": "tests/test_slack_ux2.py",
+      "line": 983,
+      "text": "Standard: Tests own and clean up every process they start",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux2.py\tTest: 2. Background startup waits for Slack and shutdown closes the active connection\tFORGE-SLACK-UX-2/LIFECYCLE",
+      "kind": "bug",
+      "path": "tests/test_slack_ux2.py",
+      "line": 978,
+      "text": "Test: 2. Background startup waits for Slack and shutdown closes the active connection",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack.py\tNot done: 2. A status command reports listener health, Slack connection state, connected projects, armed or bound sessions",
+      "kind": "edge",
+      "path": "src/forge/slack.py",
+      "line": 177,
+      "text": "Not done: 2. A status command reports listener health, Slack connection state, connected projects, armed or bound sessions",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_ux2.py\tFollow-up: Exercise the lifecycle timeout and unsafe-stop refusal paths",
+      "kind": "edge",
+      "path": "tests/test_slack_ux2.py",
+      "line": 1089,
+      "text": "Follow-up: Exercise the lifecycle timeout and unsafe-stop refusal paths",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
