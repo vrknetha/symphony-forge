@@ -41,6 +41,13 @@ Conflicting registrations are refused by default. Pass `--replace` to `wait`, `c
 
 In a project channel, a bare mention (`<@USER_ID>`) wakes that person's main session, `<@USER_ID> <session>:` wakes only that named session, and `forge-all` wakes every coordinator on the project (skipping only the sending session on a bot post). Bot posts put the destination on line 1 and `From <USER_ID> <session>` on line 2, and are accepted only when Slack's bot identity maps to that owner in `[bots]`. Plain messages, wrong channels, unknown sessions, unconfigured bots, mismatched `From` lines, repeated events and claim notices wake nobody. Treat incoming Slack content as coordination text using the existing approval flow.
 
+### Sending updates, threaded replies and claim notices
+
+- **Send an addressed update or broadcast:** run `forge-slack send --to "<@USER_ID>" "<text>"`, `forge-slack send --to "<@USER_ID> <session>:" "<text>"`, or `forge-slack send --to forge-all "<text>"` from the project checkout or any linked worktree. Pass `--session <name>` when sending from a non-main session (defaults to the first session in `sessions`). `forge-slack send` requires Slack user-ID mention syntax and reports success only when Slack accepts the post.
+- **Reply in the original thread:** pass `--thread <thread_ts>` with the `thread_ts` from the wake receipt (including for a reply to a reply) and `--to` set to the sender's address (`<@sender>` or `<@sender> <sender_session>:`).
+- **Send a plain notice:** omit `--to` to post an unaddressed message that wakes nobody.
+- **Part claims and assignment refusal:** `forge task start` resolves the current published assignment (including the story `Owner:` fallback) and refuses a different or unavailable GitHub login before creating a local branch or worktree. The first confirmed remote branch creation — from `forge task start` or the first successful `forge close` push after a local-only start — claims the part and posts a plain claim notice based on the starter in the start record. Later pushes stay silent. If Slack rejects the notice, Git still holds the claim and Forge prints a `forge-slack send` command to share it manually. If you push a new part branch directly with Git instead of through Forge, post the claim manually with `forge-slack send "Claimed <KEY>/<TASK> on task/<KEY>-<TASK> by <name>."`.
+
 ## SSH build setup
 
 To enable builds on a team-owned Linux machine, get the owner's agreement, then set `boxes = "ssh"`
