@@ -118,7 +118,7 @@
     "last_finding_number": 5,
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "status": "fixing",
   "steps": [
     {
@@ -220,6 +220,11 @@
       "choice": "more",
       "round": 4,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T03:41:10.762548+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -232,10 +237,12 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "824a13b2-b254-43d5-9810-69c9d38e44eb",
-    "head": "bd3340c83962a6a7f269b307380078b3767dca90",
-    "keys": {},
-    "round": 3
+    "close": "6a8b9349-9212-49cd-b9aa-e814200c49fa",
+    "head": "ea5d92d0954516d88d32ceece55b381518bfd81f",
+    "keys": {
+      "the open P0 require watchdog 7.1.1 for the runner's event imports in pyproject.toml": 1
+    },
+    "round": 4
   },
   "touch_ids": [
     "376be80858ae366aea0316b1",
