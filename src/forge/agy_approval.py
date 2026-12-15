@@ -65,23 +65,26 @@ def read(payload: dict[str, Any], choices: list[str]) -> Action | None:
     if not isinstance(prompt, str) or not isinstance(content, str):
         return None
     request = f"<USER_REQUEST>\n{prompt}\n</USER_REQUEST>"
+    prefix, found, suffix = content.partition(request)
     if (content.count("<USER_REQUEST>") != 1 or content.count("</USER_REQUEST>") != 1
-            or not (content == request or content.startswith(request + "\n<ADDITIONAL_METADATA>"))):
+            or not found or (prefix and not prefix.endswith("\n"))
+            or not (suffix == "" or suffix.startswith("\n<ADDITIONAL_METADATA>"))):
         return None
     if invocation:
         return _question(turn, session, choices)
-    return Action(session, str(previous), prompt=prompt) if len(turn) == 1 else None
+    steps = [row for row in turn if row.get("type") != "SYSTEM_MESSAGE"]
+    return Action(session, str(turn[0]["step_index"]), prompt=prompt) if len(steps) == 1 else None
 
 
 def _exchange(
-    planner: dict[str, Any], result: dict[str, Any],
+    planner: dict[str, Any], result: dict[str, Any], gap: int = 1,
 ) -> tuple[str, list[dict[str, Any]], list[str]] | None:
     # PostToolUse runs before the answer reaches disk. The next PreInvocation sees both
     # steps, but 1.5.30 omits tool IDs, so only a single call at this index is identifiable.
     calls = planner.get("tool_calls")
     content = result.get("content")
     if (planner.get("type") != "PLANNER_RESPONSE" or result.get("type") != "GENERIC"
-            or planner["step_index"] + 1 != result["step_index"]
+            or planner["step_index"] + gap != result["step_index"]
             or any(row.get("source") != "MODEL" or row.get("status") != "DONE"
                    or row.get("cancelled") or row.get("error")
                    for row in (planner, result))
@@ -116,10 +119,11 @@ def _exchange(
 
 
 def _question(turn: list[dict[str, Any]], session: str, choices: list[str]) -> Action | None:
-    if len(turn) < 3:
+    steps = [(pos, row) for pos, row in enumerate(turn) if row.get("type") != "SYSTEM_MESSAGE"]
+    if len(steps) < 3:
         return None
-    planner, result = turn[-2:]
-    exchange = _exchange(planner, result)
+    (planner_pos, planner), (result_pos, result) = steps[-2:]
+    exchange = _exchange(planner, result, result_pos - planner_pos)
     if not exchange:
         return None
     event, questions, answers = exchange
@@ -133,13 +137,13 @@ def _question(turn: list[dict[str, Any]], session: str, choices: list[str]) -> A
     if (len(questions) != 1 or question.get("options") != choices
             or (multi is not None and multi is not False)):
         return None
-    shown_index = len(turn) - 2
+    shown_index = len(steps) - 2
     shown = planner.get("content")
-    if not shown and len(turn) > 3:
-        prior = turn[-3]
+    if not shown and len(steps) > 3:
+        prior_pos, prior = steps[-3]
         if (prior.get("type") == "PLANNER_RESPONSE" and prior.get("source") == "MODEL"
                 and prior.get("status") == "DONE" and not prior.get("tool_calls")
-                and prior["step_index"] + 1 == planner["step_index"]):
+                and prior["step_index"] + (planner_pos - prior_pos) == planner["step_index"]):
             shown_index -= 1
             shown = prior.get("content")
     if not isinstance(shown, str) or not shown.startswith("# "):
@@ -150,8 +154,9 @@ def _question(turn: list[dict[str, Any]], session: str, choices: list[str]) -> A
         return None
     # An answered question ends its presentation even when the same user turn continues.
     for i in range(shown_index - 1, 0, -1):
-        row = turn[i]
-        if _exchange(turn[i - 1], row):
+        row_pos, row = steps[i]
+        prev_pos, prev = steps[i - 1]
+        if _exchange(prev, row, row_pos - prev_pos):
             break
         if row.get("type") == "PLANNER_RESPONSE" and any(
                 line in ("## What changes for you", "## Done when")
