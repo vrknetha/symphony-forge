@@ -107,7 +107,7 @@ def load_groups(top: Path) -> list[dict[str, Any]]:
         groups.append({
             "name": name,
             "tests": _string_list(entry, "tests", name, required=True),
-            "source": _string_list(entry, "source", name),
+            "source": _string_list(entry, "source", name, required=True),
             "shared": _string_list(entry, "shared", name),
             "command": command.strip(),
         })
@@ -245,12 +245,13 @@ def apply_workflow(template: str) -> str:
         "          DOCS_ONLY: ${{ needs.docs-check.outputs.docs-only }}\n"
         "        shell: bash\n"
         "        run: test \"$DOCS_CHECK\" = success && { test \"$TEST_GROUP_RESULT\" = success || { test \"$DOCS_ONLY\" = true && test \"$TEST_GROUP_RESULT\" = skipped; }; }\n",
-        "          DOCS_CHECK: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.docs-check.result || 'success' }}\n"
+        "          EVENT_NAME: ${{ github.event_name }}\n"
+        "          DOCS_CHECK: ${{ needs.docs-check.result }}\n"
         "          DOCS_ONLY: ${{ needs.docs-check.outputs.docs-only }}\n"
-        "          DATABASE_SELECTED: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.docs-check.outputs.database-selected || 'false' }}\n"
-        "          DATABASE_RESULT: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.database-tests.result || 'skipped' }}\n"
+        "          DATABASE_SELECTED: ${{ needs.docs-check.outputs.database-selected }}\n"
+        "          DATABASE_RESULT: ${{ needs.database-tests.result }}\n"
         "        shell: bash\n"
-        "        run: test \"$DOCS_CHECK\" = success && { test \"$TEST_GROUP_RESULT\" = success || { test \"$DOCS_ONLY\" = true && test \"$TEST_GROUP_RESULT\" = skipped; }; } && { { test \"$DATABASE_SELECTED\" = false && test \"$DATABASE_RESULT\" = skipped; } || { test \"$DATABASE_SELECTED\" = true && test \"$DATABASE_RESULT\" = success; }; }\n",
+        "        run: if [ \"$EVENT_NAME\" = pull_request ] || [ \"$EVENT_NAME\" = merge_group ]; then test \"$DOCS_CHECK\" = success && { test \"$TEST_GROUP_RESULT\" = success || { test \"$DOCS_ONLY\" = true && test \"$TEST_GROUP_RESULT\" = skipped; }; } && { { test \"$DATABASE_SELECTED\" = false && test \"$DATABASE_RESULT\" = skipped; } || { test \"$DATABASE_SELECTED\" = true && test \"$DATABASE_RESULT\" = success; }; }; else test \"$TEST_GROUP_RESULT\" = success; fi\n",
         1,
     )
     return template
@@ -272,7 +273,12 @@ def run_groups(top: Path, raw_groups: str) -> int:
     for name in ordered:
         command = groups[name]["command"]
         print(f"Running database test group {name}: {command}", flush=True)
-        result = subprocess.run(command, shell=True, cwd=top)
+        if os.name == "nt":
+            result = subprocess.run(command, shell=True, cwd=top)
+        else:
+            bash = shutil.which("bash")
+            args = [bash, "-e", "-o", "pipefail", "-c", command] if bash else ["sh", "-e", "-c", command]
+            result = subprocess.run(args, cwd=top)
         if result.returncode != 0:
             print(f"Database test group {name} failed with exit code {result.returncode}.",
                   file=sys.stderr, flush=True)

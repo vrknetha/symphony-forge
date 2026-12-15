@@ -209,8 +209,8 @@ that the branch and default branch share. Added checks keep their usual checks.
 
 When a client's pull request command skips database tests, declare the database test groups in
 `.forge/database-tests.toml` and run `forge sync`. Each `[[groups]]` entry names a unique `name`,
-its `tests` paths, `source` paths, optional `shared` paths (schema, migrations or fixtures), and
-the `command` that prepares its temporary database and runs only that group:
+non-empty `tests` and `source` path lists, optional `shared` paths (schema, migrations or fixtures),
+and the `command` that prepares its temporary database and runs only that group:
 
 ```toml
 [[groups]]
@@ -220,6 +220,11 @@ source = ["apps/api/src/conversations/**"]
 shared = ["prisma/schema.prisma", "prisma/migrations/**"]
 command = "devtools/scripts/test-db.sh --workspace api apps/api/test/conversations.db.test.ts"
 ```
+
+On Linux runners Forge executes each group's `command` with `bash -e -o pipefail`. If a command
+starts and stops a temporary database inline, register cleanup with `trap '<cleanup>' EXIT` (or use
+a launcher script with `set -euo pipefail` and an `EXIT` trap) so cleanup always runs without hiding
+a failing test's exit status.
 
 Forge syncs `.forge/pr-database.py` and adds a conditional `database-tests` job to
 `.github/workflows/forge.yml` using the configured test runner (never moved by docs-test routing)
