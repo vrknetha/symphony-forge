@@ -92,9 +92,92 @@ def _setup_dirty_advanced(repo, tmp_path: Path, branch: str = "fix/recover-me",
     "unregistered_leftover_keeps_pending_and_copy",
     "replaced_symlink_and_assume_unchanged",
     "clean_filter_and_windows_junction",
+    "nested_git_filemode_and_builtin_conversions",
     "older_merged_pr_does_not_override_newer_closed_pr",
 ])
 def test_3_merged_cleanup_saves_verifies_and_retries(repo, gh, tmp_path, case):
+    if case == "nested_git_filemode_and_builtin_conversions":
+        _client(repo)
+        repo.write(".gitignore", "node_modules/\n")
+        repo.write(".gitattributes", "*.txt text eol=lf\n*.id ident\n")
+        repo.write("pkg/mod.py", "x = 1\n")
+        repo.write("doc.txt", "hello\nworld\n")
+        repo.write("ver.id", "$Id$\n")
+        repo.write("tool.sh", "#!/bin/sh\necho hi\n")
+        repo.git("add", ".gitignore", ".gitattributes", "pkg/mod.py", "doc.txt", "ver.id", "tool.sh")
+        repo.git("commit", "--allow-empty", "-qm", "Track files with built-in attributes")
+        repo.git("push", "-q", "origin", "main")
+
+        # 1) Clean outer checkout containing a nested Git repo inside a tracked folder.
+        nested_dir, nested_head = _work(repo, tmp_path, "fix/nested-repo")
+        nested_pkg = nested_dir / "pkg"
+        repo.git("init", "-q", cwd=nested_pkg)
+        repo.git("config", "user.name", "Dev", cwd=nested_pkg)
+        repo.git("config", "user.email", "dev@example.com", cwd=nested_pkg)
+        repo.git("add", "mod.py", cwd=nested_pkg)
+        repo.git("commit", "-qm", "Nested local commit", cwd=nested_pkg)
+        nested_commit = repo.git("rev-parse", "HEAD", cwd=nested_pkg)
+        assert repo.git("status", "--porcelain", cwd=nested_dir) == ""
+
+        # 2) Clean checkout with .git only inside disposable node_modules still cleans up without saving.
+        cache_git_dir, cache_git_head = _work(repo, tmp_path, "fix/cache-git")
+        cache_dep = cache_git_dir / "node_modules" / "dep"
+        cache_dep.mkdir(parents=True)
+        (cache_dep / ".git").mkdir()
+        (cache_dep / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+        assert repo.git("status", "--porcelain", cwd=cache_git_dir) == ""
+
+        # 3) Built-in text + ident edits hidden from git status.
+        attr_dir, attr_head = _work(repo, tmp_path, "fix/builtin-attr")
+        (attr_dir / "doc.txt").write_bytes(b"hello\r\nworld\r\n")
+        (attr_dir / "ver.id").write_bytes(b"$Id: local build note$\n")
+        repo.git("add", "doc.txt", "ver.id", cwd=attr_dir)
+        assert repo.git("status", "--porcelain", cwd=attr_dir) == ""
+
+        prs = [
+            ("fix/nested-repo", nested_head, "MERGED"),
+            ("fix/cache-git", cache_git_head, "MERGED"),
+            ("fix/builtin-attr", attr_head, "MERGED"),
+        ]
+        # 4) POSIX executable-bit edit hidden by core.fileMode=false.
+        mode_dir: Path | None = None
+        if os.name != "nt":
+            mode_dir, mode_head = _work(repo, tmp_path, "fix/filemode-edit")
+            repo.git("config", "core.fileMode", "false", cwd=mode_dir)
+            (mode_dir / "tool.sh").chmod(0o755)
+            assert repo.git("status", "--porcelain", cwd=mode_dir) == ""
+            prs.append(("fix/filemode-edit", mode_head, "MERGED"))
+
+        _prs(gh, *prs)
+        inspected = repo.forge("doctor")
+        assert _kept(repo, nested_dir, "fix/nested-repo"), inspected.stdout + inspected.stderr
+        assert repo.git("rev-parse", "HEAD", cwd=nested_pkg) == nested_commit
+        assert _gone(repo, cache_git_dir, "fix/cache-git"), inspected.stdout + inspected.stderr
+        assert not list((repo.path / ".git" / "forge" / "recovery" / "cache-git").glob("saved-*"))
+        assert str(attr_dir) in inspected.stdout and _kept(repo, attr_dir, "fix/builtin-attr"), inspected.stdout
+        if mode_dir is not None:
+            assert str(mode_dir) in inspected.stdout and _kept(repo, mode_dir, "fix/filemode-edit"), inspected.stdout
+
+        done = repo.forge("doctor", "--fix")
+        assert _kept(repo, nested_dir, "fix/nested-repo"), done.stdout + done.stderr
+        assert "nested Git repository" in done.stdout, done.stdout
+        assert repo.git("rev-parse", "HEAD", cwd=nested_pkg) == nested_commit
+        nxt = repo.forge("next")
+        assert nxt.returncode == 0 and _kept(repo, nested_dir, "fix/nested-repo")
+
+        assert _gone(repo, attr_dir, "fix/builtin-attr"), done.stdout + done.stderr
+        attr_copy = next((repo.path / ".git" / "forge" / "recovery" / "builtin-attr").glob("saved-*"))
+        repo.git("fetch", "-q", str(attr_copy / "snapshot.bundle"), "refs/recovery/worktree")
+        assert subprocess.check_output(["git", "show", "FETCH_HEAD:doc.txt"], cwd=repo.path) == b"hello\r\nworld\r\n"
+        assert subprocess.check_output(["git", "show", "FETCH_HEAD:ver.id"], cwd=repo.path) == b"$Id: local build note$\n"
+
+        if mode_dir is not None:
+            assert _gone(repo, mode_dir, "fix/filemode-edit"), done.stdout + done.stderr
+            mode_copy = next((repo.path / ".git" / "forge" / "recovery" / "filemode-edit").glob("saved-*"))
+            repo.git("fetch", "-q", str(mode_copy / "snapshot.bundle"), "refs/recovery/worktree")
+            assert repo.git("ls-tree", "FETCH_HEAD", "tool.sh").startswith("100755 ")
+        return
+
     if case == "clean_filter_and_windows_junction":
         _client(repo)
         flt = (tmp_path / "nbstrip.py").resolve()
