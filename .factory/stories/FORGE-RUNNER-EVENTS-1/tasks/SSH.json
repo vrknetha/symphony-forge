@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 310,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,8 +61,8 @@
       "gain": 3,
       "harm": 3,
       "line": 67,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "Standard: Tests check behaviour at the boundary the user touches",
@@ -84,88 +84,55 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7755e6bd07b4145863822ba6600b2820993e522696b2526dc1bf6e1d071ed023",
-    "changed": "c6d368813ce33beeeaa23762df2f0a157ff5ba6218fbeb332cf5377ec4614893",
-    "commit": "f4958e3cfc1e92d4941af2e9f69ebfeb090828ba",
+    "branch_diff": "f69c1f4d9820751db81bcb6e57c0b05f8811a23a140d8fb45a13469258cee57a",
+    "changed": "779746dfc26f6102e2ae5d09a08cb897a207e3704f1d48b637c28c3b27ffe0e4",
+    "commit": "b547b966927fd760fb1c0e9b76489b37188a3c05",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6
+      "2": 4,
+      "3": 5
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Functional\nCase: normal use - two builds are queued behind a full laptop and a remote host with one slot. Each capacity watcher independently observes the same free slot and exits. At machine.py:375\u2013384, every notified waiter can mark itself remotely admitted, regardless of queue position. The local lock serializes those updates but no update consumes the remote opening. Both builds abandon local admission before either launches remotely, so a subsequently available laptop can sit idle while the second build waits remotely. Reserve the opening for one eligible waiter and keep the others eligible for either host.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Functional\nCase: normal use - multiple builds wait for a busy remote host while another remote checkout is being prepared.\nThe admission at machine.py:376 relies on `try_admit`, which counts reservations only when their token exactly matches the current queue file version (adapters/box_ssh.py:268\u2013271). Every queue replacement changes that token (box_ssh_rounds.py:147\u2013150). For example, if two remote slots open in succession before the first admitted build registers remotely, the second snapshot advertises two places and ignores the first outstanding reservation. Three builds can then abandon local admission for two places. Keep outstanding reservations accounted for across queue changes until the remote host reflects them or the launch is cancelled.",
         "file": "src/forge/machine.py",
         "gain": 5,
         "harm": 4,
-        "line": 375,
+        "line": 376,
         "priority": "P1",
         "title": "One remote opening admits every eligible waiter",
         "work": 3
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a remote build occupies the last slot and keeps CPU load above the limit. The one-second deadline at box_ssh_rounds.py:136\u2013138 repeatedly returns to machine.lane_snapshot() at line 111, even when the queue and all holder processes are unchanged. This repeatedly requests the run list inside the SSH session. The same happens under memory pressure. Keep the capacity snapshot until a queue or process event invalidates it, and refresh only the pressure readings when a pressure deadline expires.",
-        "file": "src/forge/box_ssh_rounds.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 137,
-        "priority": "P1",
-        "title": "Not done: Forge listens for free remote capacity only while eligible work waits, without repeatedly asking for the list of runs",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a native-capable builder waits for a busy SSH host alongside another queued builder, and the laptop opens first. The call to switch_local(False) at worker.py:334 still closes the entire ExitStack when is_native is true. This releases the newly admitted machine slot and the item hold before native.hold obtains its admission. The next queued builder can take that place, leaving the original builder waiting again after its SSH subscription has already closed. Preserve the winning admission across the native handoff.",
-        "file": "src/forge/worker.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 310,
-        "priority": "P1",
-        "title": "Native fallback releases the local slot that just won admission",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - sustained load or memory pressure on the remote host. The proof counts SSH command strings containing `forge lanes --json` and `agent-runs.json`. A single SSH command can repeatedly enumerate the runs, as the current CAPACITY loop does at box_ssh_rounds.py:111 and 136\u2013138, without increasing either count. The fixture also keeps the host idle. Exercise sustained pressure with an unchanged occupied queue and verify that the remote run list is not repeatedly read before the release event.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - the remote host stays under load while an eligible build waits.\nThe new pressure check at line 188 accepts a missing or empty queue log as evidence of quietness. The fixture intercepts only `Path.read_text` for `agent-runs.json`, and the test never establishes that it observed the capacity watcher's initial snapshot. A watcher repeatedly reading the queue through `open` and `json.load` would pass both quietness checks and the SSH command counts. Establish that the watcher is being observed before asserting that its reads stop, and measure reads at a boundary that covers the queue access.",
         "file": "tests/test_ssh_capacity.py",
         "gain": 3,
         "harm": 3,
-        "line": 165,
+        "line": 188,
         "priority": "P1",
         "title": "Test: Forge listens for free remote capacity without repeatedly asking for the list of runs",
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the relay is refactored or periodic waits are reintroduced through EventWaiter. The rule says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d Lines 66\u201368 split production source at two constant declarations and search for spelling choices. Lines 83\u201390 then execute RELAY in a separately assembled launcher. Moving the constants breaks this proof without changing behaviour, while a 100 ms timed waiter would pass it. Exercise the production launch path and observe whether the idle relay actually waits for output or exit without periodic wakeups.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a remote build remains silent while its child is running.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d The test now launches production commands, but its idle assertion still observes only selected Python calls through tests/ssh_host.py. A relay using a blocking waitpid thread and a 100 ms timed EventWaiter loop to reread output would produce no repeated traced calls if it checks `.done` only on exit. The quietness assertion would pass despite periodic wakeups. Line 119 also requires the private completion marker to contain exactly `0`. Observe idle relay activity independently of those implementation choices and verify completion through the command result.",
         "file": "tests/test_ssh_capacity.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 67,
+        "line": 164,
         "priority": "P1",
         "title": "Standard: Tests check behaviour at the boundary the user touches",
         "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 2\nRaise: Gate\nCase: normal use - every execution of the new SSH capacity test. The rule says \u201cTests build their own data with factories, own that data, don't depend on order, and never sleep.\u201d The shared wait helper sleeps for 50 ms between probes, including repeated `forge lanes` subprocess launches, and the relay child polls its gate every 20 ms at line 78. Use blocking fixture signals for the gate and observable state changes, with bounded timeouts for failures.",
-        "file": "tests/test_ssh_capacity.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 46,
-        "priority": "P1",
-        "title": "Standard: Tests build their own data and never sleep",
-        "work": 2
       }
     ],
-    "id": "e633ce01-3099-40cc-a3e4-93846aa0fc0d",
+    "id": "12f93421-4bb9-44dd-8272-e7f94c7a0f20",
     "last_finding_number": 6,
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -200,8 +167,22 @@
       "at": "2026-12-15T19:19:23.716219+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T19:42:14.066958+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T19:42:14.077668+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-15T19:42:14.077668+00:00",
+    "file": "src/forge/machine.py",
+    "wait_id": "3110a8d5-9b38-4b30-af7e-3e7d277ebd7b"
+  },
   "stuck": {
     "close": "fb66454b-a562-4f3e-99ee-02b3dee183fa",
     "head": "f3f63d41a3a082aeb6182a362564b59b39cd99b0",
