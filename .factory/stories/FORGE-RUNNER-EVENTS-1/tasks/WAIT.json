@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-15T16:14:27.662880+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-WAIT",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T16:14:27.649996+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T16:14:44.591944+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "c842dc06d228d55d2651fab216593f43405bdea3",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
