@@ -58,7 +58,7 @@ def test_1_record_push_waits_until_the_running_code_ci_run_ends(env, tmp_path, m
     rules[-1]["then"] = [running] * 2 + [lines(GREEN)] if override is None else [lines(GREEN)]
     env.gh.responses.write_text(json.dumps(rules), "utf-8")
     endpoint = f"repos/{{owner}}/{{repo}}/commits/{parent}/check-runs?per_page=100"
-    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", endpoint, stdout="")
+    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", "--include", endpoint, stdout="")
     rules = json.loads(env.gh.responses.read_text("utf-8"))
     rules[-1]["then"] = [running] * polls + [lines(GREEN)]
     env.gh.responses.write_text(json.dumps(rules), "utf-8")
