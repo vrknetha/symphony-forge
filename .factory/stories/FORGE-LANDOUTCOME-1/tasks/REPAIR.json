@@ -1,0 +1,53 @@
+{
+  "accounting_since": "2026-12-15T07:04:18.840496+00:00",
+  "branch": "task/FORGE-LANDOUTCOME-1-REPAIR",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T03:24:06.033756+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T12:53:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "bb9ff00d-cd37-45ee-949e-81418318b21f"
+    },
+    {
+      "at": "2026-12-14T11:04:53.438657+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "24a94bd6-a0ca-4b18-ab17-b19e2023c9e6"
+    },
+    {
+      "at": "2026-12-14T13:01:41.281719+00:00",
+      "dependency": "FORGE-AGENTEFF-1/READ",
+      "ended_at": "2026-12-14T14:41:03Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "4c083516-ceb1-4ce2-9498-db61fbc4f757"
+    },
+    {
+      "at": "2026-12-14T16:50:01.938074+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a6d62356-5f25-4852-ae80-69140b5a7c02"
+    },
+    {
+      "at": "2026-12-15T01:13:04.180844+00:00",
+      "dependency": "FORGE-SLACK-1/SEND-CLAIM",
+      "ended_at": "2026-12-15T04:48:04Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3d408785-2a67-438f-957a-670c1b84693b"
+    },
+    {
+      "at": "2026-12-15T07:04:18.822748+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
