@@ -196,7 +196,7 @@ class CapacityWatch:
         self._process: subprocess.Popen[str] | None = None
         self._thread: threading.Thread | None = None
         self._available = 0
-        self._token = ""
+        self._active: frozenset[str] = frozenset()
         self._ended = False
         self._closed = False
         self._lock = threading.Lock()
@@ -226,13 +226,13 @@ class CapacityWatch:
                         continue
                     if not isinstance(event, dict):
                         continue
-                    available = int(event.get("available") or 0)
-                    token = str(event.get("token") or "")
+                    available = max(0, int(event.get("available") or 0))
+                    active = frozenset(str(round_id) for round_id in (event.get("active") or ()))
                     with self._lock:
                         if self._closed:
                             break
-                        self._available = max(0, available)
-                        self._token = token
+                        self._available = available
+                        self._active = active
                     notify()
             except OSError:
                 pass
@@ -249,28 +249,30 @@ class CapacityWatch:
         with self._lock:
             return not self._closed and not self._ended
 
-    def offer(self) -> tuple[str, int, str] | None:
+    def offer(self) -> tuple[str, int, frozenset[str]] | None:
         with self._lock:
             if self._closed or self._ended or self._available <= 0:
                 return None
-            return self.host, self._available, self._token
+            return self.host, self._available, self._active
 
-    def admission(self, token: str) -> dict[str, Any]:
-        return {**self._admission, "free": True, "admitted": True,
-                "remote_claim": {"host": self.host, "token": token}}
+    def admission(self) -> dict[str, Any]:
+        return {**self._admission, "free": True, "admitted": True, "remote_reserved": True}
 
     def try_admit(self, runs: list[dict[str, Any]], lane: list[dict[str, Any]],
                   mine: dict[str, Any], admitted: Callable[[dict[str, Any]], bool]) -> dict[str, Any] | None:
-        """Reserve a remote opening for one eligible waiter in queue order; keep others eligible."""
+        """Reserve a remote opening for one eligible waiter while tracking unreflected reservations."""
         offer = self.offer()
         if offer is not None:
-            host, available, token = offer
-            claim = {"host": host, "token": token}
-            claimed = sum(admitted(run) and run.get("remote_claim") == claim for run in runs)
+            host, available, active = offer
+            outstanding = sum(
+                1 for run in runs
+                if admitted(run) and run.get("provider") == "ssh" and run.get("host") == host
+                and run.get("remote_reserved") and run.get("round_id") not in active
+            )
             ahead = sum(not admitted(run) and run.get("remote_host") == host for run in lane[:lane.index(mine)])
-            if claimed + ahead < available:
+            if outstanding + ahead < available:
                 mine.pop("remote_host", None)
-                return self.admission(token)
+                return self.admission()
         if self.active():
             mine["remote_host"] = self.host
         else:

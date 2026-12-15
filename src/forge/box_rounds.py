@@ -227,6 +227,7 @@ def launch(top: Path, request: Request, saved: dict[str, Any], admission: dict[s
         reason = error.message if isinstance(error, box.ProviderError) else str(error)
         label = "build" if request.operation == "work" else TURN_NAMES[request.operation]
         raise repo.Refused(f"Forge lost contact with the {label} on {saved['host']}: {reason}.", retry) from error
+    machine.finish_remote(admission)
 
 
 def _file_bytes(top: Path, name: str) -> str | None:

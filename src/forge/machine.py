@@ -309,7 +309,7 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
         entry["output_path"] = (repository.forge_dir(repo) / f"test-{entry['id']}.log").as_posix()
     if remote:
         entry.update({key: remote[key] for key in ("provider", "host", "round_id")})
-        entry.update(free=True, admitted=True)
+        entry.update(free=True, admitted=True, remote_reserved=kind == "work")
     with _queue() as runs:
         runs.append(entry)
         if kind == "test":
@@ -544,6 +544,13 @@ def agent_slot(top: Path, kind: str, item: str | None = None, model: str | None 
         _agent_entry = None
 
 
+def finish_remote(entry: dict[str, Any]) -> None:
+    with _queue() as runs:
+        if run := next((r for r in runs if r["id"] == entry["id"]), None):
+            run.pop("remote_reserved", None)
+            entry.pop("remote_reserved", None)
+
+
 def adopt_native(entry: dict[str, Any], owner: dict[str, Any], models: dict[str, str]) -> None:
     """Transfer an admitted local slot in place to a native session without releasing it."""
     with _queue() as runs:
@@ -581,7 +588,7 @@ def agent_process(process: Popen[Any], output_path: Path | None = None) -> Itera
 def view(*, read_only: bool = False) -> dict[str, Any]:
     # The board needs identity, not command lines containing model prompts or host arguments.
     runs = [{key: value for key, value in run.items()
-             if key not in ("forge", "agent", "repo", "legacy", "remote_claim", "remote_host")}
+             if key not in ("forge", "agent", "repo", "legacy", "remote_reserved", "remote_host")}
             for run in entries(read_only=read_only)]
     for run in runs:
         run["process"] = {key: value for key, value in run["process"].items()

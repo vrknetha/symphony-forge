@@ -3,19 +3,23 @@
 Test audit:
 1. Protects that production `forge work` and `forge read` rounds stream output before exit,
    drain trailing bytes, complete for a 0-byte silent child, and keep the idle relay quiet
-   without periodic wakeups; that demand-only SSH capacity subscriptions do not repeatedly read
-   the remote run list under sustained load pressure; that one remote opening admits only one
-   eligible waiter while keeping others eligible for either host; that native fallback preserves
-   the winning local slot without yielding it to a queued build behind it; and that ineligible
-   work, cancellation, and disconnects leave no subscriptions behind.
+   without periodic wakeups (after verifying initial relay activity); that demand-only SSH
+   capacity subscriptions record their initial queue read via `io.open`/`os.open` and then do
+   not repeatedly read the remote run list under sustained load pressure; that outstanding
+   remote slot reservations stay accounted for across successive queue updates until reflected
+   remotely or cancelled so N openings admit at most N waiters while keeping others eligible for
+   either host; that native fallback preserves the winning local slot in place; and that
+   ineligible work, cancellation, and disconnects leave no subscriptions behind.
 2. Credible regressions: periodic relay wakeups (sleep, WNOHANG, or timed EventWaiter waits),
-   missed silent child exit or trailing output, repeated remote queue reads under sustained load,
-   admitting multiple waiters for one remote slot, releasing a newly won local slot during native
-   fallback, subscribing for ineligible work, or leaking remote capacity watchers.
+   missed silent child exit or trailing output, repeated remote queue reads under sustained load
+   via any file open path, over-admitting waiters across successive remote openings before a
+   preparing build registers remotely, releasing a newly won local slot during native fallback,
+   subscribing for ineligible work, or leaking remote capacity watchers.
 3. Closest existing test: `tests/test_ssh_round_lanes.py::test_4_remote_run_names_the_host_keeps_a_laptop_slot_free_and_stops`.
    New test (`new`): existing lane tests never queue multiple builds behind full local and remote
-   hosts, never check idle relay quietness or silent-child completion, never test sustained remote
-   load pressure, and never exercise native handoff from a queued SSH wait.
+   hosts, never verify idle relay quietness or silent-child completion, never test sustained
+   remote load pressure or successive remote openings during prepare, and never exercise native
+   handoff from a queued SSH wait.
 4. No production seam is needed; tests run `forge work`, `forge read`, `forge stop`, and
    `forge lanes` against `tests/ssh_host.py` and `tests/test_tools_session_hold.Session`.
 """
@@ -49,26 +53,35 @@ def _wait_until(predicate, timeout: float = 45.0, message: str = "condition time
     assert predicate(), message() if callable(message) else message
 
 
-def _assert_quiet(log: Path, seconds: float = 1.3, timeout: float = 10.0) -> None:
-    """Wait until `log` settles, then confirm no new lines arrive for `seconds`."""
-    def _count() -> int:
-        return len(log.read_text(encoding="utf-8").splitlines()) if log.exists() else 0
+def _read_lines(log: Path) -> list[str]:
+    return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+
+def _assert_quiet(log: Path, *, seconds: float = 1.3, timeout: float = 10.0,
+                  require, filter_fn=None) -> list[str]:
+    """First prove `log` observed expected activity (`require`), then confirm it stays flat."""
+    _wait_until(lambda: require(_read_lines(log)), timeout=timeout,
+                message=lambda: f"{log.name} never observed expected initial activity: {_read_lines(log)}")
+
+    def _matching() -> list[str]:
+        lines = _read_lines(log)
+        return [line for line in lines if filter_fn(line)] if filter_fn else lines
 
     deadline = time.monotonic() + timeout
-    last = _count()
+    last = len(_matching())
     quiet_since = time.monotonic()
     while time.monotonic() < deadline:
-        current = _count()
+        current = len(_matching())
         if current != last:
             last = current
             quiet_since = time.monotonic()
         elif time.monotonic() - quiet_since >= seconds:
-            return
+            return _matching()
         time.sleep(0.05)
-    raise AssertionError(f"{log.name} kept growing during idle window ({_count()} lines)")
+    raise AssertionError(f"{log.name} kept growing during idle window ({_matching()})")
 
 
-def _live_capacity_watchers(host) -> list[str]:
+def _live_capacity_watchers(host) -> list[tuple[int, str]]:
     done = subprocess.run(["ps", "-ww", "-axo", "pid=,stat=,command="],
                           capture_output=True, text=True, timeout=10)
     assert done.returncode == 0, done.stderr
@@ -79,7 +92,7 @@ def _live_capacity_watchers(host) -> list[str]:
         if len(parts) < 3 or parts[1].startswith("Z"):
             continue
         if marker in parts[2] and "agent-runs.json" in parts[2]:
-            live.append(parts[2])
+            live.append((int(parts[0]), parts[2]))
     return live
 
 
@@ -117,9 +130,13 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
     silent_run, = list((clone.parent / "runs").iterdir())
     assert (silent_run / "output.log").stat().st_size == 0
     assert (silent_run / ".done").read_text(encoding="utf-8") == "0"
+    # Confirm relay activity was observed for the silent read too, with blocking waitpid and no sleeps.
+    silent_events = _read_lines(relay_log)
+    assert any(line.endswith(":waitpid:0") for line in silent_events), silent_events
+    assert not any(":sleep:" in line or f":waitpid:{os.WNOHANG}" in line for line in silent_events)
 
     fixes = [
-        "local-hold", "queued-remote", "waiter-1", "waiter-2",
+        "local-hold", "queued-remote", "remote-two", "slot-1", "slot-2", "slot-3",
         "dirty-work", "cancel-work", "disconnect-work", "native-wait", "behind-native",
     ]
     for name in fixes:
@@ -129,14 +146,13 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
     gates: list[Path] = []
     processes: list[subprocess.Popen[str]] = []
 
-    def start_work(target: str, gate: Path, log: Path, *, env_extra: dict[str, str] | None = None,
-                   cwd: Path | None = None) -> subprocess.Popen[str]:
+    def start_work(target: str, gate: Path, log: Path) -> subprocess.Popen[str]:
         gates.append(gate)
-        env = {**os.environ, "STUB_CODEX_WAIT_FOR": str(gate), **(env_extra or {})}
         with log.open("w", encoding="utf-8") as out:
             proc = subprocess.Popen(
                 [sys.executable, str(repo.bin / "forge"), "work", target],
-                cwd=cwd or repo.path, env=env, stdout=out, stderr=subprocess.STDOUT, text=True,
+                cwd=repo.path, env={**os.environ, "STUB_CODEX_WAIT_FOR": str(gate)},
+                stdout=out, stderr=subprocess.STDOUT, text=True,
             )
         processes.append(proc)
         return proc
@@ -152,7 +168,8 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
 
     session: Session | None = None
     try:
-        # 2. Production relay streaming before exit, idle quietness (no periodic wakeups), and trailing drain.
+        # 2. Production relay streaming before exit, verified initial activity + idle quietness, and drain.
+        relay_log.unlink(missing_ok=True)
         before_all = len(host.calls())
         remote_gate = host.home / "gate-remote-1"
         remote_log = repo.path.parent / "remote-1.log"
@@ -161,8 +178,12 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
                     message=lambda: remote_log.read_text("utf-8"))
         assert remote_proc.poll() is None
         assert "Codex ended the turn: completed" not in remote_log.read_text("utf-8")
-        _assert_quiet(relay_log, seconds=1.2)
-        assert "sleep:" not in relay_log.read_text("utf-8")
+        relay_events = _assert_quiet(
+            relay_log, seconds=1.2,
+            require=lambda lines: (any(line.endswith(":check_done") for line in lines)
+                                   and any(line.endswith(":waitpid:0") for line in lines)),
+        )
+        assert not any(":sleep:" in line or f":waitpid:{os.WNOHANG}" in line for line in relay_events)
 
         # Immediate local fallback when remote is busy and laptop is free: zero capacity subscription.
         before_local = len(host.calls())
@@ -175,24 +196,30 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
         assert "Forge will build on this laptop because devbox is busy." in local_hold_log.read_text("utf-8")
         assert count_calls(before_local) == (1, 0)
 
-        # 3. Sustained high load with unchanged occupied queue must not repeatedly read remote run list.
+        # 3. Sustained high load: prove watcher's initial queue read is observed, then stays quiet.
         host.forge(load=8.0, cores=2)
         before_qremote = len(host.calls())
         qremote_gate = host.home / "gate-qremote"
         qremote_log = repo.path.parent / "qremote.log"
         qremote = start_work("queued-remote", qremote_gate, qremote_log)
         _wait_until(lambda: any(e["item"] == "queued-remote" and e["waiting"] for e in lanes_entries())
-                    and count_calls(before_qremote)[1] == 1,
+                    and len(_live_capacity_watchers(host)) == 1,
                     message=lambda: qremote_log.read_text("utf-8"))
         assert count_calls(before_qremote) == (1, 1)
-        _assert_quiet(queue_log, seconds=1.5)
+        watcher_pid = str(_live_capacity_watchers(host)[0][0])
+        _assert_quiet(queue_log, seconds=1.5,
+                      require=lambda lines: watcher_pid in lines,
+                      filter_fn=lambda line: line == watcher_pid)
 
-        # Release remote slot while load stays high: still blocked on load, still no repeated queue reads.
+        # Release remote slot while load stays high: watcher reads once on queue change, then stays quiet.
+        reads_before_release = sum(line == watcher_pid for line in _read_lines(queue_log))
         remote_gate.touch()
         remote_proc.wait(timeout=30)
         assert remote_proc.returncode == 0, remote_log.read_text("utf-8")
         assert "Codex ended the turn: completed" in remote_log.read_text("utf-8")
-        _assert_quiet(queue_log, seconds=1.5)
+        _assert_quiet(queue_log, seconds=1.5,
+                      require=lambda lines: sum(line == watcher_pid for line in lines) > reads_before_release,
+                      filter_fn=lambda line: line == watcher_pid)
         assert any(e["item"] == "queued-remote" and e["waiting"] for e in lanes_entries())
 
         # Drop remote load -> queued-remote immediately wakes and starts on devbox once.
@@ -205,44 +232,67 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
         assert count_calls(before_qremote) == (1, 1)
         _wait_until(lambda: not _live_capacity_watchers(host), 10.0, "capacity watcher leaked after remote admission")
 
-        # 4. Two eligible waiters behind 1-slot remote + 1-slot laptop: one remote opening admits ONLY one.
-        before_two = len(host.calls())
-        w1_gate = host.home / "gate-w1"
-        w2_gate = repo.path.parent / "gate-w2"
-        w1_log = repo.path.parent / "w1.log"
-        w2_log = repo.path.parent / "w2.log"
-        w1 = start_work("waiter-1", w1_gate, w1_log)
-        _wait_until(lambda: any(e["item"] == "waiter-1" and e["waiting"] for e in lanes_entries())
-                    and count_calls(before_two)[1] == 1,
-                    message=lambda: w1_log.read_text("utf-8"))
-        w2 = start_work("waiter-2", w2_gate, w2_log)
-        _wait_until(lambda: any(e["item"] == "waiter-2" and e["waiting"] for e in lanes_entries())
-                    and count_calls(before_two)[1] == 2,
-                    message=lambda: w2_log.read_text("utf-8"))
-        assert count_calls(before_two) == (2, 2)
+        # 4. Two remote slots open in succession while the first admitted build is still preparing:
+        #    3 queued waiters must admit ONLY 2 to devbox, leaving the 3rd queued to win the laptop.
+        host.forge(load=0.0, cores=4)
+        remote2_gate = host.home / "gate-remote-2"
+        remote2_log = repo.path.parent / "remote-2.log"
+        remote2 = start_work("remote-two", remote2_gate, remote2_log)
+        _wait_until(lambda: "$ true (completed)" in remote2_log.read_text("utf-8") or remote2.poll() is not None,
+                    message=lambda: remote2_log.read_text("utf-8"))
+        assert remote2.poll() is None
 
-        # Free remote first: waiter-1 takes devbox; waiter-2 stays queued (not remotely admitted).
+        before_three = len(host.calls())
+        s1_gate, s2_gate, s3_gate = (host.home / "gate-s1", host.home / "gate-s2", repo.path.parent / "gate-s3")
+        s1_log, s2_log, s3_log = (repo.path.parent / "s1.log", repo.path.parent / "s2.log", repo.path.parent / "s3.log")
+        s1 = start_work("slot-1", s1_gate, s1_log)
+        _wait_until(lambda: any(e["item"] == "slot-1" and e["waiting"] for e in lanes_entries())
+                    and count_calls(before_three)[1] == 1, message=lambda: s1_log.read_text("utf-8"))
+        s2 = start_work("slot-2", s2_gate, s2_log)
+        _wait_until(lambda: any(e["item"] == "slot-2" and e["waiting"] for e in lanes_entries())
+                    and count_calls(before_three)[1] == 2, message=lambda: s2_log.read_text("utf-8"))
+        s3 = start_work("slot-3", s3_gate, s3_log)
+        _wait_until(lambda: any(e["item"] == "slot-3" and e["waiting"] for e in lanes_entries())
+                    and count_calls(before_three)[1] == 3, message=lambda: s3_log.read_text("utf-8"))
+        assert count_calls(before_three) == (3, 3)
+
+        # Hold prepare transfer so slot-1 has NOT registered on devbox when slot 2 opens.
+        host.hold("input.bundle", True)
         qremote_gate.touch()
         qremote.wait(timeout=30)
         assert qremote.returncode == 0, qremote_log.read_text("utf-8")
-        _wait_until(lambda: "$ true (completed)" in w1_log.read_text("utf-8") or w1.poll() is not None,
-                    message=lambda: w1_log.read_text("utf-8"))
-        entries = lanes_entries()
-        w1_row, = [e for e in entries if e["item"] == "waiter-1"]
-        w2_row, = [e for e in entries if e["item"] == "waiter-2"]
-        assert w1_row.get("host") == "devbox" and not w1_row["waiting"]
-        assert w2_row["waiting"] and not w2_row.get("host")
+        _wait_until(lambda: any(e["item"] == "slot-1" and e.get("host") == "devbox" and not e["waiting"]
+                                for e in lanes_entries()),
+                    message=lambda: s1_log.read_text("utf-8"))
+        assert all(e["waiting"] and not e.get("host")
+                   for e in lanes_entries() if e["item"] in ("slot-2", "slot-3"))
 
-        # Now free laptop while waiter-1 still occupies devbox: waiter-2 immediately wins local slot!
-        local_before_w2 = len([c for c in _stub(local_log) if "pid" in c])
+        # Free the 2nd remote slot while slot-1 is still held in prepare -> devbox advertises 2 free slots,
+        # but slot-1's unreflected reservation must still be counted so ONLY slot-2 claims the 2nd place.
+        remote2_gate.touch()
+        remote2.wait(timeout=30)
+        assert remote2.returncode == 0, remote2_log.read_text("utf-8")
+        _wait_until(lambda: any(e["item"] == "slot-2" and e.get("host") == "devbox" and not e["waiting"]
+                                for e in lanes_entries()),
+                    message=lambda: s2_log.read_text("utf-8"))
+        # Release prepare so slot-1 and slot-2 register on devbox; slot-3 must stay queued locally.
+        host.hold("input.bundle", False)
+        _wait_until(lambda: "$ true (completed)" in s1_log.read_text("utf-8")
+                    and "$ true (completed)" in s2_log.read_text("utf-8"),
+                    message=lambda: s1_log.read_text("utf-8") + "\n---\n" + s2_log.read_text("utf-8"))
+        s3_row, = [e for e in lanes_entries() if e["item"] == "slot-3"]
+        assert s3_row["waiting"] and not s3_row.get("host")
+
+        # Free laptop while slot-1 and slot-2 occupy both devbox places: slot-3 wins locally once.
+        local_before_s3 = len([c for c in _stub(local_log) if "pid" in c])
         local_gate.touch()
         local_proc.wait(timeout=30)
         assert local_proc.returncode == 0, local_hold_log.read_text("utf-8")
-        _wait_until(lambda: "$ true (completed)" in w2_log.read_text("utf-8") or w2.poll() is not None,
-                    message=lambda: w2_log.read_text("utf-8"))
-        assert w2.poll() is None and w1.poll() is None
-        assert "Forge will build on this laptop because devbox is busy." in w2_log.read_text("utf-8")
-        assert count_calls(before_two) == (2, 2)
+        _wait_until(lambda: "$ true (completed)" in s3_log.read_text("utf-8") or s3.poll() is not None,
+                    message=lambda: s3_log.read_text("utf-8"))
+        assert s3.poll() is None and s1.poll() is None and s2.poll() is None
+        assert "Forge will build on this laptop because devbox is busy." in s3_log.read_text("utf-8")
+        assert count_calls(before_three) == (3, 3)
         _wait_until(lambda: not _live_capacity_watchers(host), 10.0, "capacity watcher leaked after local win")
 
         # 5. Ineligible work (dirty checkout) never subscribes; stop cancels eligible subscription cleanly.
@@ -280,9 +330,9 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
         _wait_until(lambda: not _live_capacity_watchers(host), 10.0, "capacity watcher leaked after disconnect")
         assert count_calls(before_disc) == (1, 1)
 
-        w2_gate.touch()
-        w2.wait(timeout=30)
-        assert w2.returncode == 0, w2_log.read_text("utf-8")
+        s3_gate.touch()
+        s3.wait(timeout=30)
+        assert s3.returncode == 0, s3_log.read_text("utf-8")
         _wait_until(lambda: "$ true (completed)" in disc_log.read_text("utf-8") or disc_proc.poll() is not None,
                     message=lambda: disc_log.read_text("utf-8"))
         assert disc_proc.poll() is None
@@ -296,7 +346,6 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
             'codex_fast = "off"', 'codex_fast = "always"'))
         repo.git("commit", "-qam", "Enable native Codex fallback")
         repo.git("push", "-q", "origin", "main")
-        # Advance native-wait and behind-native onto main so they stay clean and SSH-eligible.
         for slug in ("native-wait", "behind-native"):
             tree = repo.path.parent / f"{repo.path.name}-fix-{slug}"
             repo.git("merge", "-q", "--no-edit", "origin/main", cwd=tree)
@@ -316,8 +365,6 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
         _wait_until(lambda: any(e["item"] == "behind-native" and e["waiting"] for e in lanes_entries()),
                     message=lambda: behind_log.read_text("utf-8"))
 
-        # Free laptop (disconnect-work): native-wait MUST keep the winning slot and hand out native,
-        # while behind-native remains waiting (cannot steal the slot during native handoff).
         disc_gate.touch()
         disc_proc.wait(timeout=30)
         assert disc_proc.returncode == 0, disc_log.read_text("utf-8")
@@ -333,13 +380,17 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
         behind_proc.wait(timeout=20)
         assert repo.forge("stop", "native-wait").returncode == 0
 
-        w1_gate.touch()
-        w1.wait(timeout=30)
-        assert w1.returncode == 0, w1_log.read_text("utf-8")
-        assert sum("nohup" in call for call in host.calls()[before_all:]) == 3
-        assert len([c for c in _stub(local_log) if "pid" in c]) == local_before_w2 + 2
+        s1_gate.touch()
+        s2_gate.touch()
+        s1.wait(timeout=30)
+        s2.wait(timeout=30)
+        assert s1.returncode == 0, s1_log.read_text("utf-8")
+        assert s2.returncode == 0, s2_log.read_text("utf-8")
+        assert sum("nohup" in call for call in host.calls()[before_all:]) == 5
+        assert len([c for c in _stub(local_log) if "pid" in c]) == local_before_s3 + 2
         assert not _live_capacity_watchers(host)
     finally:
+        host.hold("input.bundle", False)
         for gate in gates:
             gate.touch()
         if session is not None:

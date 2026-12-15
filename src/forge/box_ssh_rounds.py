@@ -86,15 +86,9 @@ with (run / 'output.log').open('rb') as log, EventWaiter(prefer_kqueue=True) as 
 """
 
 CAPACITY = """import json, sys, threading, time
+from pathlib import Path
 from forge import machine
 from forge.runner_events import EventWaiter
-
-def _token(path):
-    try:
-        st = path.stat()
-        return f'{st.st_mtime_ns}:{st.st_ino}:{st.st_size}'
-    except OSError:
-        return 'missing'
 
 closed = threading.Event()
 queue_path = machine._repos_file().parent / 'agent-runs.json'
@@ -125,8 +119,14 @@ with EventWaiter(prefer_kqueue=True) as waiter:
             entries = agents['entries']
             occupied = sum(not run['free'] and not run['waiting'] for run in entries)
             waiting = any(run['waiting'] and not run.get('suspended_by') for run in entries)
-            snapshot = (agents['size'], occupied, waiting, entries)
-        size, occupied, waiting, entries = snapshot
+            active = sorted({
+                Path(run['checkout_root']).parent.name
+                for run in entries
+                if not run['free'] and not run['waiting']
+                and run.get('checkout_root') and Path(run['checkout_root']).name == 'worktree'
+            })
+            snapshot = (agents['size'], occupied, waiting, active, entries)
+        size, occupied, waiting, active, entries = snapshot
         reading = machine.memory()
         free_mem = reading['available_bytes']
         low_mem = free_mem is not None and free_mem < machine.memory_floor(reading)
@@ -140,17 +140,22 @@ with EventWaiter(prefer_kqueue=True) as waiter:
             entries = agents['entries']
             occupied = sum(not run['free'] and not run['waiting'] for run in entries)
             waiting = any(run['waiting'] and not run.get('suspended_by') for run in entries)
+            active = sorted({
+                Path(run['checkout_root']).parent.name
+                for run in entries
+                if not run['free'] and not run['waiting']
+                and run.get('checkout_root') and Path(run['checkout_root']).name == 'worktree'
+            })
             size = agents['size']
-            snapshot = (size, occupied, waiting, entries)
+            snapshot = (size, occupied, waiting, active, entries)
             slots_blocked = waiting or occupied >= size
         available = 0 if (slots_blocked or low_mem or high_load) else max(0, size - occupied)
-        token = _token(queue_path)
-        state = (available > 0, available, token)
+        state = (available, tuple(active))
         if available > 0 and state != last_sent:
-            print(json.dumps({'available': available, 'token': token}), flush=True)
+            print(json.dumps({'available': available, 'active': active}), flush=True)
             last_sent = state
-        elif available == 0 and last_sent and last_sent[0]:
-            print(json.dumps({'available': 0, 'token': token}), flush=True)
+        elif available == 0 and last_sent and last_sent[0] > 0:
+            print(json.dumps({'available': 0, 'active': active}), flush=True)
             last_sent = state
         watched = [
             proc for run in entries

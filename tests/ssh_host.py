@@ -18,7 +18,7 @@ from conftest import FORGE_SHIM, IDLE_MACHINE, ROOT, _install, _install_claude_s
 AUTOREVIEW_PIN = "cde3fcb2cbc032eeed269f975979f09ed023d8fe"
 
 SSH = '''#!{python}
-import json, os, shutil, subprocess, sys, threading
+import json, os, shutil, subprocess, sys, threading, time
 hosts = {hosts!r}
 args, host, command, i = sys.argv[1:], None, "", 0
 while i < len(args):
@@ -41,6 +41,10 @@ for name in os.listdir(os.path.join(hosts, host)):
     if name.startswith("fail-") and name[5:] in command:
         os.remove(os.path.join(hosts, host, name))
         cut("ssh: connect to host " + host + " failed")
+    if name.startswith("hold-") and name[5:] in command:
+        gate = os.path.join(hosts, host, name)
+        while os.path.exists(gate):
+            time.sleep(0.05)
 env = {{k: v for k, v in os.environ.items() if not k.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_", "FORGE_", "PYTEST_", "AUTOREVIEW"))
        and k not in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}}
 path = [folder for folder in env["PATH"].split(os.pathsep)
@@ -161,33 +165,51 @@ class Host:
         if self._relay_log is not None:
             parts.append(
                 f"if len(sys.argv) >= 3 and sys.argv[2].isdigit() and (Path(sys.argv[1]) / 'output.log').exists():\n"
+                f"    import io as _io\n"
                 f"    _relay_log = Path({str(self._relay_log)!r})\n"
-                f"    _real_exists, _real_sleep, _real_waitpid = Path.exists, time.sleep, os.waitpid\n"
+                f"    _relay_open = _io.open\n"
+                f"    _real_stat, _real_lstat, _real_sleep, _real_waitpid = os.stat, os.lstat, time.sleep, os.waitpid\n"
                 f"    def _note(event):\n"
-                f"        with _relay_log.open('a', encoding='utf-8') as out:\n"
-                f"            out.write(event + '\\n')\n"
-                f"    def _traced_exists(self):\n"
-                f"        if self.name == '.done':\n"
+                f"        with _relay_open(_relay_log, 'a', encoding='utf-8') as out:\n"
+                f"            out.write(f'{{os.getpid()}}:{{event}}\\n')\n"
+                f"    def _traced_stat(path, *args, **kwargs):\n"
+                f"        if isinstance(path, (str, bytes, os.PathLike)) and os.path.basename(os.fsdecode(path)) == '.done':\n"
                 f"            _note('check_done')\n"
-                f"        return _real_exists(self)\n"
+                f"        return _real_stat(path, *args, **kwargs)\n"
+                f"    def _traced_lstat(path, *args, **kwargs):\n"
+                f"        if isinstance(path, (str, bytes, os.PathLike)) and os.path.basename(os.fsdecode(path)) == '.done':\n"
+                f"            _note('check_done')\n"
+                f"        return _real_lstat(path, *args, **kwargs)\n"
                 f"    def _traced_sleep(secs):\n"
                 f"        _note(f'sleep:{{secs}}')\n"
                 f"        return _real_sleep(secs)\n"
                 f"    def _traced_waitpid(pid, opts):\n"
                 f"        _note(f'waitpid:{{opts}}')\n"
                 f"        return _real_waitpid(pid, opts)\n"
-                f"    Path.exists, time.sleep, os.waitpid = _traced_exists, _traced_sleep, _traced_waitpid\n"
+                f"    os.stat, os.lstat, time.sleep, os.waitpid = _traced_stat, _traced_lstat, _traced_sleep, _traced_waitpid\n"
             )
         if self._queue_log is not None:
             parts.append(
+                f"import builtins as _builtins, io as _io\n"
                 f"_queue_log = Path({str(self._queue_log)!r})\n"
-                f"_real_read_text = Path.read_text\n"
-                f"def _traced_read_text(self, *args, **kwargs):\n"
-                f"    if self.name == 'agent-runs.json':\n"
-                f"        with _queue_log.open('a', encoding='utf-8') as out:\n"
-                f"            out.write(f'{{os.getpid()}}\\n')\n"
-                f"    return _real_read_text(self, *args, **kwargs)\n"
-                f"Path.read_text = _traced_read_text\n"
+                f"_real_io_open, _real_os_open = _io.open, os.open\n"
+                f"_evtonly = getattr(os, 'O_EVTONLY', 0)\n"
+                f"def _note_queue_read():\n"
+                f"    with _real_io_open(_queue_log, 'a', encoding='utf-8') as out:\n"
+                f"        out.write(f'{{os.getpid()}}\\n')\n"
+                f"def _traced_open(file, mode='r', *args, **kwargs):\n"
+                f"    if (isinstance(file, (str, bytes, os.PathLike)) and 'r' in str(mode)\n"
+                f"            and os.path.basename(os.fsdecode(file)) == 'agent-runs.json'):\n"
+                f"        _note_queue_read()\n"
+                f"    return _real_io_open(file, mode, *args, **kwargs)\n"
+                f"def _traced_os_open(path, flags, *args, **kwargs):\n"
+                f"    if (isinstance(path, (str, bytes, os.PathLike)) and not (flags & _evtonly)\n"
+                f"            and (flags & (os.O_WRONLY | os.O_RDWR)) == 0\n"
+                f"            and os.path.basename(os.fsdecode(path)) == 'agent-runs.json'):\n"
+                f"        _note_queue_read()\n"
+                f"    return _real_os_open(path, flags, *args, **kwargs)\n"
+                f"_io.open = _builtins.open = _traced_open\n"
+                f"os.open = _traced_os_open\n"
             )
         (site / "sitecustomize.py").write_text("\n".join(parts) + "\n", encoding="utf-8")
 
@@ -264,6 +286,10 @@ os.execv({json.dumps(str(original))}, [{json.dumps(str(original))}, *sys.argv[1:
 
     def fail(self, word: str) -> None:
         (self.folder / f"fail-{word}").touch()
+
+    def hold(self, word: str, on: bool = True) -> None:
+        gate = self.folder / f"hold-{word}"
+        gate.touch() if on else gate.unlink(missing_ok=True)
 
     def disconnect_round(self) -> None:
         (self.folder / "disconnect-round").touch()
