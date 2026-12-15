@@ -67,6 +67,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/github_watch.py\tRetry transient GitHub errors on the final deadline read",
+      "kind": "edge",
+      "path": "src/forge/github_watch.py",
+      "line": 152,
+      "text": "Retry transient GitHub errors on the final deadline read",
+      "from": "review",
+      "item": "fix-main-checks-watchdog-regressions",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/runner_events.py\tUnrelated lane changes rescan repositories waiting on held locks",
       "kind": "edge",
       "path": "src/forge/runner_events.py",
@@ -87,6 +98,17 @@
       "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
       "status": "done",
       "closed_by": "fix-main-checks-watchdog-regressions"
+    },
+    {
+      "key": "edge\ttests/test_machine_shared_test_budget.py\tFollow-up: Decouple the budget wait test from the runner's source filename",
+      "kind": "edge",
+      "path": "tests/test_machine_shared_test_budget.py",
+      "line": 157,
+      "text": "Follow-up: Decouple the budget wait test from the runner's source filename",
+      "from": "review",
+      "item": "fix-main-checks-watchdog-regressions",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
