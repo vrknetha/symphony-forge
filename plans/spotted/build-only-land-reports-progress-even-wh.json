@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_build_only_stops.py\tTest: A build-only run surfaces a recorded worker question immediately and stops after an empty round without starting another worker.\tbuild-only-land-reports-progress-even-wh",
+      "kind": "bug",
+      "path": "tests/test_build_only_stops.py",
+      "line": 12,
+      "text": "Test: A build-only run surfaces a recorded worker question immediately and stops after an empty round without starting another worker.",
+      "from": "blocking",
+      "item": "build-only-land-reports-progress-even-wh",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tCross-repository fork PR guard is bypassed on forge board\tFORGE-NOMISS-1/QUESTIONS",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 899,
+      "text": "Cross-repository fork PR guard is bypassed on forge board",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/QUESTIONS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_questions.py\tStale local questions remain in board Needs you after approval, answer, or merge\tFORGE-NOMISS-1/QUESTIONS",
+      "kind": "bug",
+      "path": "src/forge/runner_questions.py",
+      "line": 105,
+      "text": "Stale local questions remain in board Needs you after approval, answer, or merge",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/QUESTIONS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_questions.py\tUnpaced delivery retries and full-record share comparison churn GitHub and runner.json every pass\tFORGE-NOMISS-1/QUESTIONS",
+      "kind": "bug",
+      "path": "src/forge/runner_questions.py",
+      "line": 91,
+      "text": "Unpaced delivery retries and full-record share comparison churn GitHub and runner.json every pass",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/QUESTIONS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

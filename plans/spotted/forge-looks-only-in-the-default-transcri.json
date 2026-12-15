@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_agy_session_transcript.py\tStandard: Isolate host-side configuration for ANTIGRAVITY_APP_DATA_DIR",
+      "kind": "edge",
+      "path": "tests/test_agy_session_transcript.py",
+      "line": 14,
+      "text": "Standard: Isolate host-side configuration for ANTIGRAVITY_APP_DATA_DIR",
+      "from": "review",
+      "item": "forge-looks-only-in-the-default-transcri",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

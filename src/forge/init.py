@@ -7,10 +7,13 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any, NoReturn
+from urllib.parse import quote
 
-from forge import __version__, antigravity, githooks, owner_touches, repo, story, sync
+from forge import __version__, antigravity, githooks, owner_touches, pr_database, repo, story, sync
 
 COMMANDS = [{
     # False: init checks the pin itself, after adoption lists a forge.toml Forge didn't write.
@@ -23,8 +26,7 @@ COMMANDS = [{
              (("--actions",), {"choices": ["yes", "no"],
                                "help": "whether this repo runs GitHub Actions"}),
              (("--test",), {"help": "a repo with history: its test command"}),
-             (("--runner",), {"default": "ubuntu-24.04",
-                              "help": "GitHub Actions runner label (default: ubuntu-24.04)"}),
+             (("--runner",), {"help": "GitHub Actions runner label (default: ubuntu-24.04)"}),
              (("--checks",), {"action": "append", "metavar": "CHECK",
                               "help": "a repo with history: a check branch protection requires"}),
              (("--interfaces",), {"action": "append", "metavar": "GLOB",
@@ -34,7 +36,7 @@ COMMANDS = [{
              (("--never-touch",), {"action": "append", "metavar": "PATH",
                                    "help": "a repo with history: a path agents never change"})],
     "position": 10,
-    "listing": "| `forge init` | Sets up a new repo or adopts an existing one. Use `--tools antigravity` to select Antigravity. |",
+    "listing": "| `forge init` | Sets up a new repo. In an existing repo, run it without flags in a terminal to review defaults before adoption. Use `--tools antigravity` to select Antigravity. |",
 }]
 
 REFUSALS = {
@@ -183,6 +185,14 @@ def signed_in(tool: str, top: Path | None = None, *, executable: str | None = No
     return None
 
 
+def _signed_tools(claude: bool | None, codex: bool | None) -> str:
+    if claude is True and codex is False:
+        return "claude"
+    if claude is False and codex is True:
+        return "codex"
+    return "both"
+
+
 def _tool_settings(tools: str | None) -> str:
     if tools:
         worker = "claude" if tools == "both" else tools
@@ -193,10 +203,11 @@ def _tool_settings(tools: str | None) -> str:
         print(f"Antigravity {installed} is installed. Ask your agent if you want it to "
               "build or review; forge doctor checks its sign-in.")
     workers = 'workers = "claude"\n'  # Claude builds; reviews and cold reads go to Codex when it is there
-    if claude is True and codex is False:
+    tools = _signed_tools(claude, codex)
+    if tools == "claude":
         workers = 'tools = "claude"\nworkers = "claude"\n'
         print("Only Claude is signed in. Forge uses Claude for all work.")
-    elif claude is False and codex is True:
+    elif tools == "codex":
         workers = 'tools = "codex"\nworkers = "codex"\n'
         print("Only Codex is signed in. Forge uses Codex for all work.")
     elif claude is False and codex is False:
@@ -270,15 +281,21 @@ def _scaffold(top: Path, actions: str, runner: str = "ubuntu-24.04",
     }
 
 
-def _protection_endpoint(top: Path, branch: str) -> str:
+def _github_repo(top: Path) -> str | None:
     origin = repo.git("remote", "get-url", "origin", cwd=top)
     # Local bare remotes are used by Forge's command tests; gh resolves their placeholders.
     match = re.fullmatch(r"(?:https?://github\.com/|ssh://git@(?:ssh\.)?github\.com(?::443)?/|"
                          r"git@github\.com:)([^/]+)/([^/]+?)(?:\.git)?", origin)
-    if not match and not Path(origin).is_absolute():
+    if match:
+        return f"repos/{match[1]}/{match[2]}"
+    return "repos/{owner}/{repo}" if Path(origin).is_absolute() else None
+
+
+def _protection_endpoint(top: Path, branch: str) -> str:
+    project = _github_repo(top)
+    if not project:
         repo.refuse(REFUSALS["origin_repo"])
-    return f"repos/{match[1]}/{match[2]}/branches/{branch}/protection" if match else (
-        f"repos/{{owner}}/{{repo}}/branches/{branch}/protection")
+    return f"{project}/branches/{branch}/protection"
 
 
 def protect(top: Path, branch: str, checks: list[str]) -> None:
@@ -428,7 +445,7 @@ def init(args: argparse.Namespace) -> None:
     for rel in sources:
         if (top / rel).exists():
             repo.refuse(REFUSALS["starter_app"], path=rel)
-    scaffold = _scaffold(top, args.actions, args.runner, args.starter, sources, args.tools)
+    scaffold = _scaffold(top, args.actions, args.runner or "ubuntu-24.04", args.starter, sources, args.tools)
     sync.preflight_ui(repo._config_text(scaffold["forge.toml"]))  # pyright: ignore[reportPrivateUsage]
     if (top / "Dockerfile").exists():
         scaffold.pop("services.toml", None)
@@ -438,7 +455,8 @@ def init(args: argparse.Namespace) -> None:
     cfg = repo.config(top)
     written = sync.write(top, cfg)
     # The one first commit holds the scaffold and the sync output. The git hooks go in after it.
-    repo.commit_state("Set up Forge", *dict.fromkeys([*scaffold, *sync.files(top, cfg), *written]), top=top)
+    extra = [pr_database.CONFIG_PATH] if (top / pr_database.CONFIG_PATH).is_file() else []
+    repo.commit_state("Set up Forge", *dict.fromkeys([*scaffold, *extra, *sync.files(top, cfg), *written]), top=top)
     repo.git("push", "-q", "-u", "origin", branch, cwd=top)
     repo.git("remote", "set-head", "origin", branch, cwd=top)
     sync.install_shims(top, cfg)
@@ -454,11 +472,215 @@ def init(args: argparse.Namespace) -> None:
     print("Next: forge next")
 
 
+def _declared_test(top: Path, files: set[str]) -> str | None:
+    if "package.json" not in files:
+        return None
+    try:
+        package = json.loads((top / "package.json").read_text("utf-8"))
+        script = package["scripts"]["test"]
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+    if not isinstance(script, str) or not script.strip() or "Error: no test specified" in script:
+        return None
+    locks = {"pnpm-lock.yaml": "pnpm", "yarn.lock": "yarn", "package-lock.json": "npm",
+             "npm-shrinkwrap.json": "npm", "bun.lockb": "bun", "bun.lock": "bun"}
+    manager = package.get("packageManager")
+    if manager is not None:
+        manager = str(manager).partition("@")[0]
+        if manager not in locks.values():
+            return None
+    else:
+        managers = {locks[name] for name in files & locks.keys()}
+        if len(managers) > 1:
+            return None
+        manager = next(iter(managers), "npm")
+    return "bun run test" if manager == "bun" else f"{manager} test"
+
+
+def _interface_paths(files: set[str]) -> list[str]:
+    paths: set[str] = set()
+    patterns = [pattern.removeprefix("**/") for pattern in INTERFACES if not pattern.endswith("/**")]
+    for name in files:
+        folder = re.match(r"((?:.*/)?(?:routes|migrations))/.", name)
+        if folder:
+            paths.add(folder[1] + "/**")
+        elif any(fnmatchcase(name.rpartition("/")[2], pattern) for pattern in patterns):
+            paths.add(name)
+    return sorted(paths)
+
+
+def _github_settings(top: Path, endpoint: str) -> dict[str, Any]:
+    done = repo.run("gh", "api", endpoint, cwd=top, timeout=15, retry_github=False)
+    if not done.returncode:
+        try:
+            data = json.loads(done.stdout)
+            if isinstance(data, dict):
+                return data
+        except ValueError:
+            pass
+    return {}
+
+
+def _required_checks(protection: dict[str, Any]) -> list[str] | None:
+    status = protection.get("required_status_checks")
+    if not isinstance(status, dict):
+        return None
+    names: list[str] = []
+    if "checks" not in status and "contexts" not in status:
+        return None
+    for key in ("contexts", "checks"):
+        entries = status.get(key, [])
+        if not isinstance(entries, list):
+            return None
+        for entry in entries:
+            name = entry
+            if key == "checks":
+                name = entry.get("context") if isinstance(entry, dict) else None
+            if not isinstance(name, str) or not name.strip():
+                return None
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def _ask(prompt: str, choices: tuple[str, ...] = ()) -> str:
+    while True:
+        answer = input(prompt + " ").strip()
+        if answer.lower() in ("c", "cancel") or (answer.lower() in ("n", "no") and "no" not in choices):
+            raise EOFError
+        if choices:
+            if answer.lower() in choices:
+                return answer.lower()
+            print("Choose one of the listed options or type c to cancel.")
+        elif answer:
+            return answer
+        else:
+            print("Enter a value or type c to cancel.")
+
+
+def _ask_list(label: str) -> list[str]:
+    while True:
+        answer = _ask(f"{label} (separate with commas, or type none):")
+        if answer.lower() == "none":
+            return []
+        values = [value.strip() for value in answer.split(",")]
+        if all(values):
+            return values
+        print("Enter a value between each pair of commas.")
+
+
+def _review_adoption(top: Path, args: argparse.Namespace, default: str) -> None:
+    files = set(repo.git("ls-files", "-z", cwd=top).split("\0"))
+    args.test = _declared_test(top, files)
+    args.interfaces = _interface_paths(files) or None
+    claude, codex = signed_in("claude"), signed_in("codex")
+    args.tools = _signed_tools(claude, codex)
+    sources = {"Tests": 'from package.json "test"', "Interfaces": "from files in Git",
+               "Agent tools": "signed in on this machine" if args.tools != "both" or (claude and codex)
+               else "Forge default, sign-in not confirmed",
+               "GitHub Actions": "from GitHub permissions", "Required checks": "from GitHub branch protection"}
+    project = _github_repo(top)
+    if project:
+        enabled = _github_settings(top, f"{project}/actions/permissions").get("enabled")
+        if isinstance(enabled, bool):
+            args.actions = "yes" if enabled else "no"
+        if args.actions != "no":
+            endpoint = f"{project}/branches/{quote(default, safe='')}/protection"
+            args.checks = _required_checks(_github_settings(top, endpoint))
+
+    def rows() -> dict[str, str]:
+        tools = {"claude": "Claude Code", "codex": "Codex", "both": "Claude Code and Codex",
+                 "antigravity": "Antigravity"}
+        values = {}
+        if args.test:
+            values["Tests"] = args.test
+        values["Agent tools"] = tools[args.tools]
+        if args.interfaces is not None:
+            values["Interfaces"] = ", ".join(args.interfaces) or "none"
+        if args.actions:
+            values["GitHub Actions"] = args.actions
+        if args.actions != "no" and args.checks is not None:
+            values["Required checks"] = ", ".join(args.checks) or "none"
+        return values
+
+    def actions() -> str:
+        choice = _ask("Does this repo run GitHub Actions? [yes/no]", ("yes", "no", "y", "n"))
+        return "yes" if choice.startswith("y") else "no"
+
+    while True:
+        print("Forge read this repo and suggests:")
+        values = rows()
+        for label, value in values.items():
+            print(f"  {label:<17} {value:<22} {sources[label]}")
+            if label == "Agent tools":
+                builder = "Claude" if args.tools in ("both", "claude") else value
+                print(f"  {'Builders':<17} {builder:<22} from agent tools")
+        print(f"  {'Merge':<17} {'by a person':<22} fixed for adoption")
+        print(f"  {'Main branch':<17} {default:<22} from Git, fixed for adoption")
+        choice = _ask("Keep these? [Y]es / [e]dit one / [c]ancel", ("", "y", "yes", "e", "edit"))
+        if choice not in ("e", "edit"):
+            break
+        options = {str(i): name for i, name in enumerate(values, 1)}
+        for number, name in options.items():
+            print(f"  {number} {name}  {values[name]}")
+        label = options[_ask("Which number?", tuple(options))]
+        if label == "Tests":
+            args.test = _ask("Test command:")
+        elif label == "Agent tools":
+            args.tools = _ask("Agent tools [claude/codex/both/antigravity]:",
+                              ("claude", "codex", "both", "antigravity"))
+        elif label == "Interfaces":
+            args.interfaces = _ask_list("Interface paths")
+        elif label == "GitHub Actions":
+            args.actions = actions()
+        else:
+            args.checks = _ask_list("Required checks")
+        sources[label] = "your choice"
+
+    print("Forge needs these answers. Type c to cancel.")
+    if not args.actions:
+        args.actions = actions()
+    if args.actions == "yes" and args.checks is None:
+        args.checks = _ask_list("Required checks")
+    if not args.test:
+        args.test = _ask("Test command:")
+    if args.interfaces is None:
+        args.interfaces = _ask_list("Interface paths for routes or migrations")
+    args.approver = _ask("Who approves plans?")
+    args.merger = _ask("Who merges pull requests?")
+
+
 def _adopt(top: Path, args: argparse.Namespace) -> None:
-    """Adopt a repo with history: everything is checked against the default branch as last
-    fetched, which the checkout must be at, before anything changes; then one commit on
-    fix/adopt-forge in its own worktree. The default branch changes only when its pull request
-    merges."""
+    flags = (args.tools, args.actions, args.runner, args.test, args.checks, args.interfaces,
+             args.approver, args.merger, args.never_touch)
+    interactive = sys.stdin.isatty() and sys.stdout.isatty() and all(value is None for value in flags)
+    if not interactive:
+        _require_answers(args)
+    ref, default = story.landed_ref(top), repo.default_branch(top)
+    heads = repo.run("git", "rev-parse", "HEAD", f"{ref}^{{commit}}", cwd=top).stdout.split()
+    if len(heads) != 2 or heads[0] != heads[1] or repo.git("status", "--porcelain", cwd=top):
+        repo.refuse(REFUSALS["not_current"], ref=ref, default=default)
+    if repo.run("git", "rev-parse", "-q", "--verify", f"refs/heads/{ADOPT_BRANCH}",
+                cwd=top).returncode == 0:
+        repo.refuse(REFUSALS["adopting"])
+    if (top / "forge.toml").exists():
+        repo.refuse(REFUSALS["taken"], paths="forge.toml")
+    if interactive:
+        try:
+            _review_adoption(top, args, default)
+            if args.actions == "yes":
+                print("Forge includes tests and forge-pr-check in the required checks.")
+            print(f"Forge makes one local commit on {ADOPT_BRANCH} and does not push it.")
+            print(f"Run forge close {ADOPT_ITEM} next for pull request review.")
+            print(f"Nothing changes on {default} until you merge the pull request.")
+            _ask("Continue? [Y/n]", ("", "y", "yes"))
+        except (EOFError, KeyboardInterrupt):
+            print("\nCancelled. Forge changed nothing in this repo.")
+            raise SystemExit(1) from None
+    _commit_adoption(top, args, ref, default)
+
+
+def _require_answers(args: argparse.Namespace) -> None:
     missing = []
     if not args.actions:
         missing.append("--actions")
@@ -470,13 +692,13 @@ def _adopt(top: Path, args: argparse.Namespace) -> None:
                    if not getattr(args, name))
     if missing:
         repo.refuse(REFUSALS["answers"], missing=", ".join(missing))
-    ref, default = story.landed_ref(top), repo.default_branch(top)
-    heads = repo.run("git", "rev-parse", "HEAD", f"{ref}^{{commit}}", cwd=top).stdout.split()
-    if len(heads) != 2 or heads[0] != heads[1] or repo.git("status", "--porcelain", cwd=top):
-        repo.refuse(REFUSALS["not_current"], ref=ref, default=default)
-    if repo.run("git", "rev-parse", "-q", "--verify", f"refs/heads/{ADOPT_BRANCH}",
-                cwd=top).returncode == 0:
-        repo.refuse(REFUSALS["adopting"])
+
+
+def _commit_adoption(top: Path, args: argparse.Namespace, ref: str, default: str) -> None:
+    """Adopt a repo with history: everything is checked against the default branch as last
+    fetched, which the checkout must be at, before anything changes; then one commit on
+    fix/adopt-forge in its own worktree. The default branch changes only when its pull request
+    merges."""
     # Forge's own check gates each pull request once Forge is on the default branch.
     checks = [] if args.actions == "no" else [*(args.checks or [])]
     if args.actions != "no":
@@ -484,7 +706,7 @@ def _adopt(top: Path, args: argparse.Namespace) -> None:
             if check not in checks:
                 checks.append(check)
     toml = _settings("live", "ci" if args.actions == "yes" else "local", args.test,
-                     checks, args.interfaces, merge="human", runner=args.runner, tools=args.tools)
+                     checks, args.interfaces, merge="human", runner=args.runner or "ubuntu-24.04", tools=args.tools)
     cfg = repo._config_text(toml)  # pyright: ignore[reportPrivateUsage]
     # Files sync merges into keep the team's lines; any other file Forge writes whole, so one
     # already there with other text is the team's, and adoption stops before changing anything.

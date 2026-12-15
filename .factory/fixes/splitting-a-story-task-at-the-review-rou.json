@@ -1,0 +1,99 @@
+{
+  "accounting_since": "2026-12-14T06:29:28.789695+00:00",
+  "base": "fe556aa9b97d74df77883f6ce99a4f3aeb465acd",
+  "branch": "fix/splitting-a-story-task-at-the-review-rou",
+  "done_when": "Choosing split on a story task at the review round limit creates only one follow-up item owning the split findings (never both a follow-up fix and a duplicate FOLLOWUP task row), with a regression test.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "apply_review_choice() in src/forge/task.py",
+      "file": "src/forge/task.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 167,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Choosing split on a story task at the review round limit creates only one follow-up item owning the split findings",
+      "work": 2
+    },
+    {
+      "area": "test_1_story_task_split_creates_only_one_followup_task() in tests/test_story_task_split_creates_one_followup.py",
+      "file": "tests/test_story_task_split_creates_one_followup.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 45,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches, never markup, internal record formats or private calls",
+      "work": 1
+    },
+    {
+      "area": "test_1_story_task_split_creates_only_one_followup_task() in tests/test_story_task_split_creates_one_followup.py",
+      "file": "tests/test_story_task_split_creates_one_followup.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 9,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: duplicate test",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "555129f16244269c03db0741a4ddd15e7f701ac0eb94f4a1235213f177547e4a",
+    "changed": "882f7e3214ffd5dc7544273f3ba50d825a0fedef21003d6f1874e61da4f8cc01",
+    "commit": "cc208de8ef95cda56b281378d70bb49427d05a8e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "71a16a2a-237c-4a97-b74a-c4abff92d2b7",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T06:29:28.775851+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T06:30:13.735157+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T08:13:45.797440+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T08:31:20.271039+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T08:43:33.553782+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "89ee899e-8912-4dac-8ff8-c1f96c316a45",
+    "head": "a59432ef5c407deb29b73e3bbd3bfba65030eaa8",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Splitting a story task at the review round limit creates both a follow-up fix and a duplicate FOLLOWUP task row for the same findings (GitHub #373)",
+  "worker": "antigravity"
+}

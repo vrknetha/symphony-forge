@@ -59,8 +59,12 @@ def session() -> dict[str, Any]:
         seen.add(pid)
         candidate = codex.identity(pid)
         command = (candidate or {}).get("command", "").replace("\\", "/")
-        name = Path(command if os.name == "nt" else command.split()[0]).name.lower() if command else ""
-        if name.startswith("agy" if tool == "antigravity" else tool):
+        executable = Path((command if os.name == "nt" else command.split()[0]).lower()) if command else None
+        name = executable.name if executable else ""
+        if name.startswith("agy" if tool == "antigravity" else tool) or (
+            tool == "claude" and executable is not None
+            and ".claude" in executable.parts[:-1] and bool(re.match(r"v?\d+\.\d+", name))
+        ):
             owner = candidate
             break
         if tool != "antigravity" and node is None and name in ("node", "node.exe"):
@@ -272,8 +276,10 @@ def offer(top: Path, target: str, result: dict[str, Any], prompt: str, fresh_pro
         with codex._one_at_a_time(lock):
             run_id = None
             if "intake" not in result:
+                result["run_started_at"] = repo.now()
                 run_id = repo.record_event(
                     top, target, "run start", kind="read", round=round_number, family=result["reader"],
+                    at=result["run_started_at"], plan_hash=result["read_hash"],
                     model=models.get("model"), effort=models.get("effort"), requested=True,
                     process={key: owner["process"][key] for key in ("pid", "started")
                              if key in owner["process"]},
@@ -527,6 +533,7 @@ def handback(args: Any) -> int:
                                         "native_run": held.get("native_run")})
             checkout = Path(pending["checkout"])
             outcome = "failed"
+            pending["result"]["run_ended_at"] = repo.now()
             try:
                 result = story.read_result(checkout, args.item, pending["result"], said)
                 outcome = "completed" if result == 0 else "failed"
@@ -534,7 +541,7 @@ def handback(args: Any) -> int:
             finally:
                 if run_id := pending.get("run_id"):
                     repo.record_event(checkout, args.item, "run end", kind="read", round=args.round,
-                                      run_id=run_id, outcome=outcome, **UNKNOWN_USAGE)
+                                      run_id=run_id, at=pending["result"]["run_ended_at"], outcome=outcome, **UNKNOWN_USAGE)
         finally:
             if not kept:
                 codex._record(path, pending=None)

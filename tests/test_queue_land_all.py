@@ -683,10 +683,12 @@ def test_7_batches_leave_merged_worktrees_with_local_files_alone(client, monkeyp
     assert closed.returncode == 0, closed.stdout + closed.stderr
     note = where / "local.txt"
     note.write_text("Keep my work\n", encoding="utf-8")
+    # Lock the worktree so it stays on disk after merge (which now saves verified local work).
+    env.repo.git("worktree", "lock", str(where))
     if merger == "agent":
         merged = env.repo.forge("merge", "kept")
         assert merged.returncode == 0, merged.stdout + merged.stderr
-        assert "uncommitted local files" in merged.stdout
+        assert "Saved local work to " in merged.stdout
     else:
         head = env.repo.git("rev-parse", "HEAD", cwd=where)
         _confirm_github_merge(env, _number("fix/kept"), head)

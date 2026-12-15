@@ -12,7 +12,6 @@ from forge import board, board_facts, codex, githooks, machine, mainred, native,
 
 Item = dict[str, Any]
 CHECK_WAIT = "Wait for the checks to finish."
-WINDOW_WAIT = "This work is outside the runner’s seven-day window."
 TRAIN = re.compile(r"Forge merge train: (.+) \(do not merge\)")
 NEXT_ITEM = re.compile(r"Next: forge (task start|work|close|merge|land) (\S+)")
 PART_KEY = re.compile(r"(?<![\w/-])[A-Z][A-Z0-9-]*/[A-Z0-9][A-Z0-9-]*(?![\w/-])")
@@ -62,9 +61,8 @@ def move(top: Path, queue: list[Item], item: str, target: str, after: bool) -> i
 
 def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full_run_failed: bool,
          entries: Item | None = None) -> list[Item]:
-    from forge import recovery, runner
+    from forge import recovery
 
-    cutoff = runner.cutoff_time()
     trees = history["worktrees"]
     pr_checks = {pr["headRefName"]: pr for pr in checks if pr.get("headRefName")}
     opened = {pr["headRefName"]: pr for pr in (github or {}).get("open", []) if pr.get("headRefName")}
@@ -149,8 +147,6 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
     for key, (path, record, plan, parts) in planned.items():
         approved = (record.get("approval") or {}).get("hash")
         current_approval = not approved or approved == story.approval_hash(plan)
-        recent = runner.current_story(cutoff, record, (history["best"].get(repo.state_path(f"{key}/{part}"), {})
-                                                       for part in parts))
 
         @cache
         def plan_wait() -> tuple[str, str] | None:
@@ -178,8 +174,6 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
                 status, action = owner_stops.get(item) or plan_wait() or _unstarted(top, item, spec, parts, history, busy(), title)
             else:
                 continue
-            if approved and not recent and status == "Can start now" and stops.recovery(top, item).get("kind") != "routine":
-                status, action = "Waiting", WINDOW_WAIT
             add(item, "Story part", title(item), status, action)
 
     promoted = {state["from_fix"] for _, state, _ in history["copies"] if state.get("from_fix")}
@@ -209,9 +203,6 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             continue
         fixes.add(item)
         status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
-        if (status == "Can start now" and not runner._current(cutoff, state)
-                and stops.recovery(top, item).get("kind") != "routine"):
-            status, action = "Waiting", WINDOW_WAIT
         add(item, "Fix", state.get("title") or state.get("why") or title(item), status, action)
 
     _mark_groups(result, pr_checks, prs)

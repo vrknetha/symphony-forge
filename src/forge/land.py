@@ -22,7 +22,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 
 from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
-from forge import land_outcome, mainred, round_notes
+from forge import land_outcome, land_repair, mainred, round_notes
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -36,6 +36,7 @@ REFUSALS = {
 }
 # A child of forge land --all: lend its queue place while close waits for CI.
 QUEUED = "FORGE_LAND_QUEUED"
+BUILD_ONLY = "_FORGE_LAND_BUILD_ONLY"
 SLOT_WAIT, SLOT_RESUME = "::forge-land-wait::", "::forge-land-resume::"
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
 say = partial(print, flush=True)
@@ -116,12 +117,16 @@ def checkout_command(top: Path) -> list[str] | None:
 
 def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     """Use the item checkout for a named land run, or the current source project for its pin."""
+    from forge import runner_batch, runner_claim
+
+    if os.environ.get(runner_batch.PIN) or os.environ.get(runner_claim.ENV) or stops.in_batch(top, item):
+        return None  # The runner's release owns the final shared check or claimed recovery.
     if repo.ITEM.fullmatch(item):
         branches = (f"task/{item.replace('/', '-')}",) if "/" in item else (f"fix/{item}", f"forge/{item}")
         trees = story.worktrees(top)
         for branch in branches:
             if (folder := trees.get(branch)) is not None:
-                if os.environ.get("FORGE_RUNNER") and folder != top and (folder / "forge.toml").is_file():
+                if os.environ.get("FORGE_RUNNER") and repo.current_branch(folder) == branch and (folder / "forge.toml").is_file():
                     from forge import runner_recovery
 
                     saved = stops.recovery(top, item)
@@ -236,12 +241,39 @@ def _land(args: argparse.Namespace) -> int:
                     repo.refuse(close.REFUSALS["not_started"], item=item)
             if not queued and not os.environ.get("FORGE_RUNNER"):
                 stops.lift(main_root, item)
+            from forge import runner_claim
+            claim = runner_claim.from_env()
+            if claim is not None:
+                try:
+                    with runner_claim.activate(main_root, claim):
+                        if not tool:
+                            top = close._worktree(item)
+                        runner_claim.verify_checkout(top, claim)
+                        with stops.track_refusal(main_root, item, top):
+                            return _land_one(args, item, top, queued)
+                except runner_claim.ClaimLost as error:
+                    say(str(error))
+                    return land_outcome.publish(item, "wait", "progress", "claim_aborted", message=str(error))
             if not tool:
                 top = close._worktree(item)
             with stops.track_refusal(main_root, item, top):
                 return _land_one(args, item, top, queued)
     finally:
         _release_lock()
+
+
+def needs_build(top: Path, item: str, state: dict) -> bool:
+    """Would land start a worker before closing this checkout?"""
+    if state.get("kind") in ("story-done", "adopt") or (state.get("land") or {}).get("conflict"):
+        return False
+    head = repo.git("rev-parse", "HEAD", cwd=top)
+    if _completed_handback(top, item, head):
+        return False
+    status = state.get("status", "started")
+    return (task.unbuilt_fix(item, state, top)
+            or status == "started" and head == repo.git(
+                "log", "-1", "--diff-filter=A", "--format=%H", "--", repo.state_path(item), cwd=top)
+            or status == "working" and repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working")
 
 
 def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> int:
@@ -257,6 +289,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
     review_retry = False
     released = False
     report = land_outcome.requested(item) and not queued
+    build_only = report and os.environ.pop(BUILD_ONLY, None) == item
     try:
         if report and (task._merged(story.landed_ref(repo.root()), item, repo.root()) or _merged(top, branch)):
             if _needs_merge_cleanup(top, item, state):
@@ -265,6 +298,9 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
         if merge.queue_status(repo.root(), top, item):
             return land_outcome.publish(item, "wait", "queue")
         close.check_stop(item, state, top)
+        from forge import runner_claim, runner_recovery
+        if active_claim := runner_claim.active_for(branch):
+            runner_recovery.update_branch(top, item, branch, active_claim.head)
         fix = state.get(mainred.FIELD)
         if fix and fix != mainred.RELEASED:
             default = repo.default_branch(top)
@@ -296,23 +332,15 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             saved.get("rounds", 0) if state.get("status") != "ready" and saved.get("stop") == state.get("stop")
             else 0)
         merged = not report and _merged(top, branch)
-        status = state.get("status", "started")
-        start = repo.git("log", "-1", "--diff-filter=A", "--format=%H", "--",
-                         repo.state_path(item), cwd=top)
         if _pending(top, item):  # a round is out with the session's subagent, whatever the status
             _save_tool(top, item, state, tool)
             _problems(top, item)
             say(f"Next: run the subagent, forge handback {item}, then forge land {item}")
             return land_outcome.publish(item, "wait", "progress")
-        head = repo.git("rev-parse", "HEAD", cwd=top)
         from forge import box_rounds
         remote_round = (box_rounds.pending(top, item) or {}).get("operation") not in (None, "review")
-        if remote_round or not merged and (released or (state.get("kind") not in ("story-done", "adopt") and (
-                step.note is not None or not saved.get("conflict") and (task.unbuilt_fix(item, state, top) or
-                status == "started" and head == start or
-                status == "working" and
-                repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working") and
-                not _completed_handback(top, item, head)))):
+        noted = step.note is not None and state.get("kind") not in ("story-done", "adopt")
+        if remote_round or not merged and (released or noted or needs_build(top, item, state)):
             if released and not remote_round:
                 # Closing first would publish records over the CI run that has the failed test logs.
                 rounds = 1
@@ -326,15 +354,48 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             del step.tool
         else:
             _save_tool(top, item, state, tool)
+        if build_only:
+            if question := codex.record(top, item).get("question"):
+                repo.refuse(worker.REFUSALS["question"], item=item, question=question)
+            if needs_build(top, item, repo.read_state(item, top) or state):
+                raise repo.Refused("The build round did not finish. The worker left no committed work.",
+                                   f"forge work {item}")
+            return land_outcome.publish(item, "wait", "progress", "built")
         while True:
             repo.resume_pin(top, pin, rounds)
             step.land_rounds = rounds
+            if report and not merged and rounds < 1:
+                current_state = repo.read_state(item, top) or state
+                if (not land_repair.check_missing_row(top, item, current_state)
+                        and (uncommitted := land_repair.check_uncommitted(top, item, current_state))):
+                    rounds += 1
+                    step.land_rounds = rounds
+                    step.repair_note = uncommitted.brief
+                    if _handed_out(step, top, f"Fix round {rounds} of 1: the worker fixes {uncommitted.what}."):
+                        return land_outcome.publish(item, "wait", "progress")
+                    step.repair_note = ""
+                    continue
             say(f"Closing {item}.")
             try:
                 close.close(step)
+            except subprocess.CalledProcessError as error:
+                if (report and rounds < 1 and error.cmd == ["git", "merge"]
+                        and land_repair.BLOCKED_MERGE in (error.stderr or "")
+                        and (repair := land_repair.check_uncommitted(
+                            top, item, repo.read_state(item, top) or state, blocked_merge=True))):
+                    rounds += 1
+                    step.land_rounds = rounds
+                    step.repair_note = repair.brief
+                    if _handed_out(step, top, f"Fix round {rounds} of 1: the worker fixes {repair.what}."):
+                        return land_outcome.publish(item, "wait", "progress")
+                    step.repair_note = ""
+                    continue
+                raise
             except repo.Refused as error:
-                if error.entry is close.REFUSALS["conflict"]:
-                    if _repair_conflict(step, top, error):
+                if error.entry is close.REFUSALS["conflict"] or (report and error.entry is close.REFUSALS["replay_conflict"]):
+                    if report and not land_repair.authorized(top, item, repo.read_state(item, top) or state):
+                        raise
+                    if _repair_conflict(step, top, error, allow_replay=report):
                         return land_outcome.publish(item, "wait", "progress")
                     continue
                 if error.entry is checks.REFUSALS["conflict"] and not conflict_retry:
@@ -361,11 +422,21 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                         if mainred.hold(top, item, failing):
                             repair = (repo.read_state(item, top) or {}).get(mainred.FIELD, "")
                             return land_outcome.publish(item, "wait", "repair", repair)
-                what = ("the review's serious findings" if error.entry is close.REFUSALS["blocked"]
+                current_state = repo.read_state(item, top) or state
+                repair = land_repair.from_refusal(top, item, current_state, error, failing=failing) if report else None
+                if report and (
+                    (red and repair is None)
+                    or (error.entry is close.REFUSALS["tests_failed"]
+                        and (repair is None and land_repair.proof.uncommitted(top)
+                             or not land_repair.authorized(top, item, current_state)))
+                ):
+                    raise
+                what = (repair.what if repair
+                        else "the review's serious findings" if error.entry is close.REFUSALS["blocked"]
                         else "the failing tests" if error.entry is close.REFUSALS["tests_failed"]
                         # In a queue run, close's own check gate decides (a skipped required check
                         # fails there too); one change's fix rounds still use the worker's reading.
-                        else "the failing checks" if red and (queued or failing) else "")
+                        else "the failing checks" if red and not report and (queued or failing) else "")
                 if not what:
                     raise
                 policy = (not red and owner_choices.policy_pending(repo.read_state(item, top) or {}))
@@ -376,12 +447,16 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     rounds += 1  # this stop says why itself, so no stop line
                     say(f"Stopped after one fix round: {item} still has {what}.")
                     raise
+                if repair and repair.kind == "missing_row":
+                    land_repair.apply_plan_repair(top, item, repair)
                 rounds += 1
                 announcement = ("The owner's policy permits this repair round." if policy else
                                 f"Fix round {rounds} of 1: the worker fixes {what}.")
                 step.land_rounds = rounds
+                step.repair_note = repair.brief if repair else ""
                 if _handed_out(step, top, announcement):
                     return land_outcome.publish(item, "wait", "progress")
+                step.repair_note = ""
                 continue
             stacked_on = (repo.read_state(item, top) or {}).get("stacked_on")
             if stacked_on and not task._merged(
@@ -402,20 +477,56 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     repo.refuse(merge.REFUSALS["red_default"], run=nightly)
                 say(f"{item} is ready; a human merges its pull request: {url}")
                 return land_outcome.publish(item, "wait", "human", url)
+            from forge import runner_batch
+            if not merged and not os.environ.get(runner_batch.PIN) and stops.in_batch(top, item):
+                if not queued and not os.environ.get("FORGE_RUNNER") and stops.retry_batch(top, item, ready_items(top, "")):
+                    say("The runner will check these pull requests together again.")
+                say(f"{item} waits for the shared check.")
+                return land_outcome.publish(item, "wait", "progress", "batch")
             say(f"Merging {item}.")
             try:
                 code = merge.merge(step)
                 if report and (merged or _merged(repo.root(), branch)):
                     return land_outcome.publish(item, "merged", "verified", code=code)
                 return land_outcome.publish(item, "wait", "queue", code=code)
+            except runner_batch.Changed:
+                return land_outcome.publish(item, "wait", "progress", "batch")
             except repo.Refused as error:
-                if error.entry is close.REFUSALS["conflict"]:
-                    if _repair_conflict(step, top, error):
+                if error.entry is close.REFUSALS["conflict"] or (report and error.entry is close.REFUSALS["replay_conflict"]):
+                    if report and not land_repair.authorized(top, item, repo.read_state(item, top) or state):
+                        raise
+                    if _repair_conflict(step, top, error, allow_replay=report):
                         return land_outcome.publish(item, "wait", "progress")
                     continue
-                if error.entry is not checks.REFUSALS["conflict"] or conflict_retry:
-                    raise
-                conflict_retry = True
+                if error.entry is checks.REFUSALS["conflict"] and not conflict_retry:
+                    conflict_retry = True
+                    continue
+                if report:
+                    failing = []
+                    if error.entry is checks.REFUSALS["red"]:
+                        with checks.phase(top, item, "check_recovery"):
+                            failing = worker._failing(branch)
+                            if _rerun(top, item, branch):
+                                continue
+                            if mainred.hold(top, item, failing):
+                                held = (repo.read_state(item, top) or {}).get(mainred.FIELD, "")
+                                return land_outcome.publish(item, "wait", "repair", held)
+                    if repair := land_repair.from_refusal(top, item, repo.read_state(item, top) or state,
+                                                          error, failing=failing):
+                        if rounds >= 1:
+                            rounds += 1
+                            say(f"Stopped after one fix round: {item} still has {repair.what}.")
+                            raise
+                        if repair.kind == "missing_row":
+                            land_repair.apply_plan_repair(top, item, repair)
+                        rounds += 1
+                        step.land_rounds = rounds
+                        step.repair_note = repair.brief
+                        if _handed_out(step, top, f"Fix round {rounds} of 1: the worker fixes {repair.what}."):
+                            return land_outcome.publish(item, "wait", "progress")
+                        step.repair_note = ""
+                        continue
+                raise
     except subprocess.CalledProcessError as error:
         if error.cmd == ["git", "merge"]:
             worker.refuse_blocked_merge(top, item, "land", error.stderr or "")
@@ -453,8 +564,10 @@ def conflict_base(top: Path, item: str, default: str) -> str | None:
     return base if base != attempted else None
 
 
-def _repair_conflict(step: argparse.Namespace, top: Path, error: repo.Refused) -> bool:
-    if error.entry is not close.REFUSALS["conflict"]:
+def _repair_conflict(step: argparse.Namespace, top: Path, error: repo.Refused, *,
+                     allow_replay: bool = False) -> bool:
+    allowed = (close.REFUSALS["conflict"], close.REFUSALS["replay_conflict"]) if allow_replay else (close.REFUSALS["conflict"],)
+    if error.entry not in allowed:
         raise error
     close.check_stop(step.item, repo.read_state(step.item, top) or {}, top)
     base = conflict_base(top, step.item, repo.default_branch(top))
@@ -494,7 +607,7 @@ def _problems(top: Path, item: str) -> None:
     """Show the coordinator the evidence that also goes into the worker's brief."""
     state = repo.read_state(item, top) or {}
     findings = score.open_findings(state.get("review") or {})
-    _, failing = worker._fix_round(state)
+    _, failing = worker._fix_round(top, item, state)
     if findings:
         say("Open findings:")
         for finding in findings:
@@ -661,13 +774,17 @@ def _job_log(top: Path, job: str, run: str = "", conclusion: str = "") -> str | 
     return text if not log.returncode or conclusion == "cancelled" else None
 
 
-def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None) -> bool:
+def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None,
+                  tests_only: bool = False) -> bool:
     attempt = ("--attempt", str(exhausted_attempt)) if exhausted_attempt is not None else ()
     shown = repo.run("gh", "run", "view", run, "--json", "jobs", *attempt, cwd=top)
     try:
         jobs = json.loads(shown.stdout)["jobs"] if not shown.returncode else []
     except (ValueError, KeyError, TypeError):
         jobs = []
+    if tests_only:
+        jobs = [job for job in jobs if job.get("name") == "tests"
+                or re.fullmatch(r"test group \d+ of \d+", job.get("name", ""))]
     failed = [job for job in jobs if job.get("conclusion") in
               ("failure", "cancelled", "timed_out", "startup_failure")]
     if not failed:
@@ -684,13 +801,15 @@ def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None) 
     return True
 
 
-def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False) -> str:
+def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False,
+             tests_only: bool = False) -> str:
     """Return the run that is still waiting, or gh for a refusal."""
     from forge.close_remote import write
 
     folder = repo.forge_dir(top) / "reruns"
     receipts = {run: folder / f"{run}-{attempt}" for run in runs}
-    if not confirmed and not all(receipts[run].is_file() or _interruption(top, run) for run in runs):
+    if not confirmed and not all(receipts[run].is_file() or _interruption(top, run, tests_only=tests_only)
+                                 for run in runs):
         return "gh"
     for run in runs:
         def observed():
@@ -792,6 +911,11 @@ def ready_items(top: Path, current: str) -> set[str]:
     return found
 
 
+def land_order(tree: Path, item: str) -> tuple[int, str]:
+    return (int(repo.git("log", "-1", "--diff-filter=A", "--format=%ct", "--",
+                         repo.state_path(item), cwd=tree) or 0), item)
+
+
 def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     """Close and merge every change in close, bases before stacked fixes, otherwise oldest first.
     Run up to the agent places at once. An unready change waits for a ready agent merge or
@@ -813,8 +937,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         state = nextstep.at_ref(top, item, state, prs.get(branch))
         if state.get("status") == "dropped":
             continue
-        age = (int(repo.git("log", "-1", "--diff-filter=A", "--format=%ct", "--",
-                            repo.state_path(item), cwd=tree) or 0), item)
+        age = land_order(tree, item)
         try:
             task.require_active(item, tree)
         except repo.Refused as error:
@@ -912,6 +1035,10 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
             if hold and parent in queued:
                 if parent not in finished:
                     continue
+                if main_waits.get(parent) == "the shared check":
+                    main_waits[item] = main_waits[parent]
+                    finished.add(item)
+                    continue
                 if parent in needs or parent in pending_evidence:
                     results = needs if parent in needs else pending_evidence
                     results[item] = (age, *results[parent][1:])
@@ -966,8 +1093,10 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
             wait_prefix = f"{item} waits for "
             fix = next((line.removeprefix(wait_prefix).partition(":")[0] for line in lines
                         if line.startswith(wait_prefix)), None)
-            if child.returncode == 0 and fix:
-                main_waits[item] = fix
+            if child.returncode == 0 and f"{item} waits for the shared check." in lines:
+                main_waits[item] = "the shared check"
+            elif child.returncode == 0 and fix:
+                main_waits[item] = f"the fix {fix}"
             elif child.returncode == 0 and (queued_url := next((line.removeprefix(
                     f"{item} is queued on GitHub: ") for line in lines
                     if line.startswith(f"{item} is queued on GitHub: ")), None)) is not None:
@@ -1002,8 +1131,8 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         + (f" · Waiting ({len(main_waits) + len(pending_evidence)}): "
            + ", ".join([*main_waits, *pending_evidence]) if main_waits or pending_evidence else "")
         + (f" · Left out ({len(left_out)}): {', '.join(sorted(left_out))}" if left_out else ""))
-    for item, fix in main_waits.items():
-        say(f"- {item}: it waits for the fix {fix}.")
+    for item, reason in main_waits.items():
+        say(f"- {item}: it waits for {reason}.")
     for item in stopped:
         say(f"- {item}: {needs[item][1]}\n  Next: {needs[item][2]}")
     for item, (_, reason, command) in pending_evidence.items():

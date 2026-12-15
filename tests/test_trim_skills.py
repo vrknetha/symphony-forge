@@ -10,6 +10,7 @@ import pytest
 
 import conftest
 from guide_text import client_guide
+from installed_release import uv_no_index_config
 from test_design_skill_selection import BASE, WEB
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,7 +73,7 @@ def test_2_sync_ships_one_source_copy_in_wheel_sdist_and_editable(repo, tmp_path
     subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist), str(ROOT / "companions/ui")],
                    check=True, capture_output=True, text=True)
     feed = {**os.environ, "XDG_DATA_HOME": str(tmp_path / "data"), "LOCALAPPDATA": str(tmp_path / "data"),
-            "UV_NO_INDEX": "1", "UV_FIND_LINKS": str(dist),
+            "UV_CONFIG_FILE": uv_no_index_config(tmp_path), "UV_FIND_LINKS": str(dist),
             "PATH": str(Path(conftest.REAL_UV).parent) + os.pathsep + os.environ["PATH"]}
 
     repo.git("checkout", "-q", "-b", "fix/skills")

@@ -9,6 +9,8 @@ The old root-file cases exercise neither ignored lockfiles nor Git's collapsed
 hook directories. Extend this command owner with real hooks and lockfiles.
 """
 import json
+import os
+import subprocess
 
 import pytest
 
@@ -27,9 +29,11 @@ pytestmark = pytest.mark.platform
     (False, "drop", "cache"),
     (False, "merge", "lockfile"), (False, "drop", "lockfile"),
     (False, "merge", "hooks"), (False, "merge", "hooks-with-report"),
+    (False, "merge", "locked-report"),
 ], ids=["new-ignored-report", "drop-untracked",
         "merge-cache-only", "drop-cache-only", "merge-ignored-lockfile",
-        "drop-ignored-lockfile", "merge-generated-hooks", "merge-hooks-with-report"])
+        "drop-ignored-lockfile", "merge-generated-hooks", "merge-hooks-with-report",
+        "merge-locked-report"])
 def test_1_cleanup_keeps_and_names_local_files(env, tmp_path, previous, command, local):
     _client(env, tmp_path, previous)
     ignored = (env.repo.path / ".gitignore").read_text("utf-8")
@@ -50,7 +54,8 @@ def test_1_cleanup_keeps_and_names_local_files(env, tmp_path, previous, command,
     env.gh.respond("pr", "close", "7", "--comment", "This change is no longer needed")
     name = {"report": "report.txt", "untracked": "notes.txt",
             "cache": "node_modules/cache.txt", "lockfile": "uv.lock",
-            "hooks": "node_modules/cache.txt", "hooks-with-report": ".githooks/report.txt"}[local]
+            "hooks": "node_modules/cache.txt", "hooks-with-report": ".githooks/report.txt",
+            "locked-report": "report.txt"}[local]
     saved = where / name
     saved.parent.mkdir(parents=True, exist_ok=True)
     if local == "untracked":
@@ -64,13 +69,61 @@ def test_1_cleanup_keeps_and_names_local_files(env, tmp_path, previous, command,
         _install(env.repo.bin, "gh", stub)
     else:
         saved.write_text("Three hours of test results\n", encoding="utf-8")
+    if local == "locked-report":
+        env.repo.git("worktree", "lock", str(where))
 
     result = (env.repo.forge("merge", item) if command == "merge" else
               env.repo.forge("fix", "drop", item, "--because", "This change is no longer needed"))
 
     assert result.returncode == 0, result.stdout + result.stderr
-    if local in ("cache", "hooks"):
+    recovery_root = env.repo.path / ".git" / "forge" / "recovery" / item
+    if local == "locked-report":
+        assert where.exists(), result.stdout
+        copies = list(recovery_root.glob("saved-*"))
+        assert len(copies) == 1, result.stdout
+        assert str(copies[0]) in result.stdout, result.stdout
+        assert "Restore commands:" in result.stdout, result.stdout
+        assert "Next: unlock it or close programs using it, then forge doctor --fix" in result.stdout, result.stdout
+        assert (recovery_root / "pending.json").is_file()
+        env.repo.git("worktree", "unlock", str(where))
+    elif local in ("cache", "hooks"):
         assert not where.exists(), result.stdout
+        assert not list(recovery_root.glob("saved-*")), result.stdout
+    elif command == "merge":
+        # Confirmed merges now save and verify local files under .git/forge/recovery/ before removing the worktree.
+        assert not where.exists(), result.stdout
+        assert not env.repo.git("branch", "--list", "fix/" + item)
+        copies = list(recovery_root.glob("saved-*"))
+        assert len(copies) == 1, result.stdout
+        assert str(copies[0]) in result.stdout, result.stdout
+        bundle = copies[0] / "snapshot.bundle"
+        assert bundle.is_file()
+        if local == "report":
+            # Execute the exact chained commands printed by forge merge against both an existing
+            # subdirectory inside the shared repo (must fail) and a fresh restore directory.
+            restore_lines = [line.strip() for line in result.stdout.split("Restore commands:\n", 1)[1].splitlines()
+                             if line.startswith("  ")]
+            printed_script = "\n".join(restore_lines)
+            if os.name == "nt":
+                assert "icacls" in printed_script and "/inheritance:r /grant:r" in printed_script
+            else:
+                assert "-c core.symlinks=true" in printed_script
+            shell = (lambda s: ["cmd", "/c", s]) if os.name == "nt" else (lambda s: ["sh", "-c", s])
+            existing = env.repo.path / "existing-sub"
+            existing.mkdir()
+            (existing / "keep.txt").write_text("keep\n", encoding="utf-8")
+            bad = subprocess.run(shell(printed_script.replace("<restore-dir>", str(existing))),
+                                 cwd=env.repo.path, text=True, capture_output=True)
+            assert bad.returncode != 0, bad.stdout + bad.stderr
+            assert (existing / "keep.txt").read_text(encoding="utf-8") == "keep\n"
+            restored = tmp_path / "restored-from-merge"
+            ok = subprocess.run(shell(printed_script.replace("<restore-dir>", str(restored))),
+                                cwd=env.repo.path, text=True, capture_output=True)
+            assert ok.returncode == 0, ok.stdout + ok.stderr
+            assert (restored / name).read_text(encoding="utf-8") == "Three hours of test results\n"
+        else:
+            env.repo.git("fetch", "-q", str(bundle), "refs/recovery/worktree")
+            assert env.repo.git("show", f"FETCH_HEAD:{name}") == "Three hours of test results"
     else:
         assert saved.is_file(), result.stdout
         assert saved.read_text("utf-8") == "Three hours of test results\n"
