@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-14T16:47:49.885540+00:00",
   "branch": "task/FORGE-NOMISS-1-TEAM",
-  "human_touches": 1,
+  "human_touches": 2,
   "known": [
     {
       "area": "remote_candidates() in src/forge/runner_claim.py",
@@ -183,7 +183,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T00:20:24.289221+00:00",
@@ -259,12 +259,23 @@
       "at": "2026-12-15T00:36:27.667635+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T00:37:05.564833+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T00:36:27.667635+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/runner_claim.py",
-    "wait_id": "deb6c372-7c81-4f0a-bb38-2804368a25b1"
+    "reason": "Owner chose recommended one more round; previous round re-reviewed a main merge commit before work ran",
+    "wait_id": "deb6c372-7c81-4f0a-bb38-2804368a25b1",
+    "worker_round": 2
   },
   "stuck": {
     "close": "cd3f655d-2ebe-4269-afb2-57967a5acd96",
@@ -278,9 +289,10 @@
     "round": 1
   },
   "touch_ids": [
+    "0916231f3c09feb2003c6d00",
     "c99da2d6ef3cebecf0acc48a"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "worker": "antigravity"
 }
