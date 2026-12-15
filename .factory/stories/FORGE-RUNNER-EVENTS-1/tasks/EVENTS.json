@@ -162,51 +162,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "33365adec7dc38ff009b4d28127956702adaecd7b86238f13dc0c1e437e59d91",
-    "changed": "dce6c69bf1a6995c2f7cc6d4c0ae202bc467c636cc75ec1fe6d08b667df869e2",
-    "commit": "738f68fc90af743d7b9b4699f0d8afe5cd8916a5",
-    "dismissals": [
-      {
-        "accepted": true,
-        "because": "Human accepted the remaining finding: Owner accepted finding #11 into Known issues so EVENTS merges after green CI and unlocks the rest of FORGE-RUNNER-EVENTS-1 (including MERGES, which replaces remote-check polling with the shared GitHub watcher), FILEQUEUE, and MERGEWAIT.",
-        "finding": 1
-      }
-    ],
+    "branch_diff": "c7db9ae5597cb3daaa87ab149ddb2a6365577c670d800f674ff174b558743ac3",
+    "changed": "075e0906f0c70efe639aa7ef41ce855a100a69c148da02713c04b913a68651a4",
+    "commit": "a508eb5cda218205afcbb8266afffd1d169f9744",
+    "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 11,
-      "2": 12
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a local fix is waiting for another checkout's active recovery claim to expire.\nThe remote deadline adds the repository directly to pass_needed. Every 30 seconds this repeats the local source walk, stop maintenance, worktree discovery and unfinished-work inventory before checking whether the remote claim changed. The same happens for other waits scheduled by schedule_remote_check. Earlier reviews addressed repeated scans during watch exhaustion. This path repeats them with healthy subscriptions and unchanged remote state. Check the outstanding remote condition first and schedule a local pass only when it changes.",
-        "file": "src/forge/runner.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 779,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the runner is holding a catch-up merge while filesystem subscriptions need registration retries.\nThe replacement report_pass hook increments catch-up-passes every time runner_events.py calls Condition.wait. EventWaiter.wait can call that method repeatedly during subscription retries without returning to run_pass. The assertions at lines 1046\u20131051 can therefore release the catch-up pause without establishing that the runner inspected the ready work after either wake. The hook also fails if an equivalent blocking primitive replaces Condition.wait. Observe the repository inspection through the existing Git trace or another observable operation that establishes a completed pass before releasing the pause.",
-        "file": "tests/test_runner_moves_approved_work_to_merge.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 520,
-        "priority": "P1",
-        "title": "Gate: catch-up test counts condition waits as completed repository passes",
-        "work": 2
-      }
-    ],
-    "id": "5937b791-3808-4920-9a4c-3be3c67ba692",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "82515173-cb8b-4f1a-9215-73a1427eeff4",
     "last_finding_number": 12,
     "status": "clean"
   },
   "round": 12,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -375,6 +343,10 @@
       "at": "2026-12-15T13:56:48.941597+00:00",
       "round": 12,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T14:08:59.161526+00:00",
+      "step": "review"
     }
   ],
   "stop": {
