@@ -855,8 +855,8 @@ To restore that checkout, its commits, staged index and working files:
 
 ```sh
 git fetch <saved-dir>/snapshot.bundle refs/recovery/head:refs/heads/<restore-branch>
-git worktree add <restore-dir> <restore-branch>
-git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/worktree && git -C <restore-dir> read-tree --reset -u FETCH_HEAD
+git -c core.autocrlf=false worktree add <restore-dir> <restore-branch>
+git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/worktree && git -C <restore-dir> -c core.autocrlf=false read-tree --reset -u FETCH_HEAD
 git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/index && git -C <restore-dir> read-tree --reset FETCH_HEAD
 ```
 

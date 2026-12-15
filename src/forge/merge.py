@@ -566,6 +566,11 @@ def _tidy_worktree(top: Path, item: str, branch: str, worktree: Path, head: str,
     extra = f" Saved local work to {result.saved_copy}." if result.saved_copy else ""
     detail = result.message or f"Forge could not remove {worktree}."
     print(f"Merged {item}. {detail}{extra}")
+    if result.saved_copy:
+        print("Restore commands:\n" + "\n".join(
+            f"  {cmd}" for cmd in worktree_recovery.restore_commands(result.saved_copy, branch)))
+    if result.fix:
+        print(f"Next: {result.fix}")
     receipt["tidied"] = True
     _save_ready(path, receipt)
 

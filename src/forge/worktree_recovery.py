@@ -50,6 +50,38 @@ def _last(done: subprocess.CompletedProcess[str] | Exception) -> str:
             or f"exit code {done.returncode}").splitlines()[-1]
 
 
+def _chmod_private(path: Path, mode: int) -> None:
+    if os.name != "nt":
+        os.chmod(path, mode)
+
+
+def _mkdir_private(path: Path, *, stop_at: Path) -> None:
+    chain: list[Path] = []
+    cur = path
+    while cur != stop_at and cur.is_relative_to(stop_at):
+        chain.append(cur)
+        cur = cur.parent
+    for folder in reversed(chain):
+        folder.mkdir(mode=0o700, exist_ok=True)
+        _chmod_private(folder, 0o700)
+
+
+def _write_private(path: Path, text: str) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    fd = os.open(tmp, flags, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(text.encode("utf-8"))
+    except Exception:
+        with suppress(OSError):
+            tmp.unlink()
+        raise
+    _chmod_private(tmp, 0o600)
+    os.replace(tmp, path)
+    _chmod_private(path, 0o600)
+
+
 def _git_bytes(args: list[str], *, cwd: Path, data: bytes | None = None,
                env: dict[str, str] | None = None) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
@@ -68,9 +100,9 @@ def restore_commands(copy_dir: Path, branch: str, target_dir: str = "<restore-di
     quoted_dir = target_dir if target_dir.startswith("<") else repo.quote(target_dir)
     return [
         f"git fetch {bundle} refs/recovery/head:refs/heads/{restore_branch}",
-        f"git worktree add {quoted_dir} {restore_branch}",
+        f"git -c core.autocrlf=false worktree add {quoted_dir} {restore_branch}",
         f"git -C {quoted_dir} fetch {bundle} refs/recovery/worktree && "
-        f"git -C {quoted_dir} read-tree --reset -u FETCH_HEAD",
+        f"git -C {quoted_dir} -c core.autocrlf=false read-tree --reset -u FETCH_HEAD",
         f"git -C {quoted_dir} fetch {bundle} refs/recovery/index && "
         f"git -C {quoted_dir} read-tree --reset FETCH_HEAD",
     ]
@@ -112,6 +144,32 @@ def _is_known_path(rel: str, hooks: set[str], caches: set[str]) -> bool:
     return any(rel == prefix or rel.startswith(prefix + "/") for prefix in caches)
 
 
+def _hidden_index_paths(worktree: Path) -> list[str]:
+    """Return tracked paths flagged assume-unchanged or skip-worktree that git status skips."""
+    listed = repo.run("git", "ls-files", "-v", "-z", cwd=worktree)
+    if listed.returncode:
+        return []
+    return [entry[2:] for entry in listed.stdout.split("\0") if len(entry) > 2 and entry[0] != "H"]
+
+
+def _path_matches_index(worktree: Path, rel: str, mode: str, oid: str) -> bool:
+    path = worktree / rel
+    if not path.exists() and not path.is_symlink():
+        return False
+    blob = _git_bytes(["cat-file", "blob", oid], cwd=worktree)
+    if blob.returncode:
+        return False
+    if mode == "120000":
+        return path.is_symlink() and os.fsencode(os.readlink(path)) == blob.stdout
+    if path.is_symlink() or not path.is_file():
+        return False
+    if os.name != "nt":
+        is_exec = bool(path.lstat().st_mode & 0o111)
+        if is_exec != (mode == "100755"):
+            return False
+    return path.read_bytes() == blob.stdout
+
+
 def inspect_worktree(worktree: Path) -> tuple[set[str], set[str], list[str]]:
     """Return (generated_hooks, cache_prefixes, local_change_paths) without exempting tracked lockfiles."""
     status = repo.run(
@@ -123,6 +181,7 @@ def inspect_worktree(worktree: Path) -> tuple[set[str], set[str], list[str]]:
     hooks: set[str] = set()
     caches: set[str] = set()
     local: list[str] = []
+    seen: set[str] = set()
     for entry in status.stdout.split("\0"):
         if not entry:
             continue
@@ -135,6 +194,17 @@ def inspect_worktree(worktree: Path) -> tuple[set[str], set[str], list[str]]:
             caches.add(rel)
         else:
             local.append(rel)
+            seen.add(rel)
+    hidden = [rel for rel in _hidden_index_paths(worktree) if rel not in seen]
+    if hidden:
+        index = _read_index(worktree)
+        if index is None:
+            local.extend(hidden)
+        else:
+            for rel in hidden:
+                entry_info = index.get(rel)
+                if entry_info is None or not _path_matches_index(worktree, rel, entry_info[0], entry_info[1]):
+                    local.append(rel)
     return hooks, caches, local
 
 
@@ -195,8 +265,8 @@ def _scan_worktree(worktree: Path, hooks: set[str], caches: set[str]) -> dict[st
     return found
 
 
-def _blob_oid(main: Path, data: bytes) -> str:
-    done = _git_bytes(["hash-object", "-w", "--no-filters", "--stdin"], cwd=main, data=data)
+def _blob_oid(stage: Path, data: bytes) -> str:
+    done = _git_bytes(["hash-object", "-w", "--no-filters", "--stdin"], cwd=stage, data=data)
     if done.returncode:
         raise ValueError(done.stderr.decode("utf-8", errors="replace").strip() or "git hash-object failed")
     return done.stdout.decode("ascii").strip()
@@ -206,15 +276,15 @@ def _fast_sha1(data: bytes) -> str:
     return hashlib.sha1(f"blob {len(data)}\0".encode("ascii") + data).hexdigest()
 
 
-def _write_worktree_tree(main: Path, head: str, entries: dict[str, tuple[str, bytes]],
+def _write_worktree_tree(stage: Path, head: str, entries: dict[str, tuple[str, bytes]],
                          index_modes: dict[str, str]) -> str:
     with tempfile.TemporaryDirectory(prefix="forge-idx-") as td:
         tmp_index = Path(td) / "index"
         env = {**os.environ, "GIT_INDEX_FILE": str(tmp_index)}
-        read = repo.run("git", "read-tree", head, cwd=main, env=env)
+        read = repo.run("git", "read-tree", head, cwd=stage, env=env)
         if read.returncode:
             raise ValueError(_last(read))
-        listed = repo.run("git", "ls-files", "--stage", "-z", cwd=main, env=env)
+        listed = repo.run("git", "ls-files", "--stage", "-z", cwd=stage, env=env)
         if listed.returncode:
             raise ValueError(_last(listed))
         head_entries: dict[str, tuple[str, str]] = {}
@@ -233,28 +303,30 @@ def _write_worktree_tree(main: Path, head: str, entries: dict[str, tuple[str, by
             existing = head_entries.get(rel)
             if use_sha1 and existing and existing == (effective_mode, _fast_sha1(data)):
                 continue
-            oid = _blob_oid(main, data)
+            oid = _blob_oid(stage, data)
             if existing == (effective_mode, oid):
                 continue
             updates.append(f"{effective_mode} {oid}\t{rel}\0".encode("utf-8"))
         if updates:
-            upd = _git_bytes(["update-index", "-z", "--index-info"], cwd=main, data=b"".join(updates), env=env)
+            upd = _git_bytes(["update-index", "-z", "--index-info"], cwd=stage, data=b"".join(updates), env=env)
             if upd.returncode:
                 raise ValueError(upd.stderr.decode("utf-8", errors="replace").strip() or "git update-index failed")
-        tree = repo.run("git", "write-tree", cwd=main, env=env)
+        tree = repo.run("git", "write-tree", cwd=stage, env=env)
         if tree.returncode:
             raise ValueError(_last(tree))
         return tree.stdout.strip()
 
 
 def _next_copy_dir(main: Path, item: str) -> Path:
+    forge_dir = repo.forge_dir(main)
     base = recovery.pending_path(main, item).parent
-    base.mkdir(parents=True, exist_ok=True)
+    _mkdir_private(base, stop_at=forge_dir)
     stamp = repo.now()[:19].replace("-", "").replace(":", "").replace("T", "-")
     for suffix in ("", *(f"-{n}" for n in range(2, 1000))):
         candidate = base / f"saved-{stamp}{suffix}"
         if not candidate.exists():
-            candidate.mkdir(parents=True, exist_ok=False)
+            candidate.mkdir(mode=0o700, parents=False, exist_ok=False)
+            _chmod_private(candidate, 0o700)
             return candidate
     raise OSError(f"Could not allocate recovery directory under {base}")
 
@@ -266,37 +338,52 @@ def _save_copy(main: Path, item: str, branch: str, head: str, worktree: Path,
     if real_index is None:
         raise ValueError("Worktree has unmerged or unreadable index entries.")
     wt_entries = _scan_worktree(worktree, hooks, caches)
-    idx_tree_run = repo.run("git", "write-tree", cwd=worktree)
-    if idx_tree_run.returncode:
-        raise ValueError(_last(idx_tree_run))
-    index_tree = idx_tree_run.stdout.strip()
-    wt_tree = _write_worktree_tree(main, head, wt_entries, {k: v[0] for k, v in real_index.items()})
 
-    commit_env = {**os.environ, **GIT_IDENTITY}
-    idx_commit_run = repo.run("git", "commit-tree", index_tree, "-p", head,
-                              "-m", f"Saved staged index for {item}", cwd=main, env=commit_env)
-    if idx_commit_run.returncode:
-        raise ValueError(_last(idx_commit_run))
-    index_commit = idx_commit_run.stdout.strip()
-    wt_commit_run = repo.run("git", "commit-tree", wt_tree, "-p", index_commit,
-                             "-m", f"Saved working tree for {item}", cwd=main, env=commit_env)
-    if wt_commit_run.returncode:
-        raise ValueError(_last(wt_commit_run))
-    worktree_commit = wt_commit_run.stdout.strip()
+    common = repo._common_path(main)
+    common_objects = (common / "objects").resolve()
+    wt_git_dir = repo.git("rev-parse", "--path-format=absolute", "--git-dir", cwd=worktree)
 
     copy_dir = _next_copy_dir(main, item)
     bundle = copy_dir / "snapshot.bundle"
     try:
-        common = repo._common_path(main)
+        # Build all new recovery blobs, trees and commits in an isolated 0700 bare repo so
+        # private files never enter the shared Git object database.
         with tempfile.TemporaryDirectory(prefix="forge-bundle-") as td:
-            bare = Path(td)
-            repo.git("init", "--bare", "-q", cwd=bare)
-            alt = bare / "objects" / "info" / "alternates"
+            stage = Path(td) / "stage"
+            stage.mkdir(mode=0o700)
+            repo.git("init", "--bare", "-q", cwd=stage)
+            alt = stage / "objects" / "info" / "alternates"
             alt.parent.mkdir(parents=True, exist_ok=True)
-            alt.write_text((common / "objects").resolve().as_posix() + "\n", encoding="utf-8")
-            repo.git("update-ref", "refs/recovery/head", head, cwd=bare)
-            repo.git("update-ref", "refs/recovery/index", index_commit, cwd=bare)
-            repo.git("update-ref", "refs/recovery/worktree", worktree_commit, cwd=bare)
+            alt.write_text(common_objects.as_posix() + "\n", encoding="utf-8")
+
+            idx_env = {
+                **os.environ,
+                "GIT_DIR": wt_git_dir,
+                "GIT_WORK_TREE": str(worktree),
+                "GIT_OBJECT_DIRECTORY": str(stage / "objects"),
+                "GIT_ALTERNATE_OBJECT_DIRECTORIES": str(common_objects),
+            }
+            idx_tree_run = repo.run("git", "write-tree", cwd=worktree, env=idx_env)
+            if idx_tree_run.returncode:
+                raise ValueError(_last(idx_tree_run))
+            index_tree = idx_tree_run.stdout.strip()
+            wt_tree = _write_worktree_tree(stage, head, wt_entries, {k: v[0] for k, v in real_index.items()})
+
+            commit_env = {**os.environ, **GIT_IDENTITY}
+            idx_commit_run = repo.run("git", "commit-tree", index_tree, "-p", head,
+                                      "-m", f"Saved staged index for {item}", cwd=stage, env=commit_env)
+            if idx_commit_run.returncode:
+                raise ValueError(_last(idx_commit_run))
+            index_commit = idx_commit_run.stdout.strip()
+            wt_commit_run = repo.run("git", "commit-tree", wt_tree, "-p", index_commit,
+                                     "-m", f"Saved working tree for {item}", cwd=stage, env=commit_env)
+            if wt_commit_run.returncode:
+                raise ValueError(_last(wt_commit_run))
+            worktree_commit = wt_commit_run.stdout.strip()
+
+            repo.git("update-ref", "refs/recovery/head", head, cwd=stage)
+            repo.git("update-ref", "refs/recovery/index", index_commit, cwd=stage)
+            repo.git("update-ref", "refs/recovery/worktree", worktree_commit, cwd=stage)
 
             prereqs: list[str] = []
             landed = story.landed_ref(main)
@@ -308,13 +395,17 @@ def _save_copy(main: Path, item: str, branch: str, head: str, worktree: Path,
                 if parent.returncode == 0 and parent.stdout.strip():
                     prereqs = [f"^{parent.stdout.strip()}"]
 
+            staged_bundle = Path(td) / "snapshot.bundle"
             bundled = repo.run(
-                "git", "bundle", "create", str(bundle),
+                "git", "bundle", "create", str(staged_bundle),
                 "refs/recovery/head", "refs/recovery/index", "refs/recovery/worktree",
-                *prereqs, cwd=bare,
+                *prereqs, cwd=stage,
             )
             if bundled.returncode:
                 raise ValueError(_last(bundled))
+            _chmod_private(staged_bundle, 0o600)
+            shutil.move(str(staged_bundle), str(bundle))
+            _chmod_private(bundle, 0o600)
 
         manifest = {
             "item": item,
@@ -327,15 +418,60 @@ def _save_copy(main: Path, item: str, branch: str, head: str, worktree: Path,
             "original_path": worktree.resolve().as_posix(),
             "bundle": "snapshot.bundle",
         }
-        (copy_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        _write_private(copy_dir / "manifest.json", json.dumps(manifest, indent=2) + "\n")
     except Exception:
         shutil.rmtree(copy_dir, ignore_errors=True)
         raise
     return copy_dir
 
 
+def _bundle_prereqs(bundle: Path) -> list[str] | None:
+    """Parse prerequisite commit OIDs from a v2/v3 Git bundle header."""
+    prereqs: list[str] = []
+    try:
+        with bundle.open("rb") as handle:
+            first = handle.readline()
+            if first not in (b"# v2 git bundle\n", b"# v3 git bundle\n"):
+                return None
+            while True:
+                line = handle.readline()
+                if not line:
+                    return None
+                if line == b"\n":
+                    break
+                if line.startswith(b"-"):
+                    oid = line[1:].split(None, 1)[0].decode("ascii")
+                    if not recovery.OID.fullmatch(oid):
+                        return None
+                    prereqs.append(oid)
+    except (OSError, UnicodeDecodeError):
+        return None
+    return prereqs
+
+
+def _pack_oids(target: Path) -> set[str] | None:
+    """Return every object OID physically stored in the packfiles unpacked into target."""
+    idxs = list((target / ".git" / "objects" / "pack").glob("*.idx"))
+    if not idxs:
+        return None
+    oids: set[str] = set()
+    for idx in idxs:
+        with idx.open("rb") as handle:
+            shown = subprocess.run(
+                [shutil.which("git") or "git", "show-index"],
+                cwd=target, stdin=handle, capture_output=True, text=True,
+            )
+        if shown.returncode:
+            return None
+        for line in shown.stdout.splitlines():
+            parts = line.split()
+            if len(parts) >= 2:
+                oids.add(parts[1])
+    return oids
+
+
 def _reconstruct_to(main: Path, copy_dir: Path, target: Path) -> tuple[dict[str, Any], dict[str, tuple[str, str]], dict[str, tuple[str, bytes]]] | None:
-    """Reconstruct a saved copy into target using the documented restore steps."""
+    """Verify the bundle's pack and prerequisites, then reconstruct into target with documented settings."""
     manifest_path = copy_dir / "manifest.json"
     if not manifest_path.is_file():
         return None
@@ -350,16 +486,14 @@ def _reconstruct_to(main: Path, copy_dir: Path, target: Path) -> tuple[dict[str,
     if not bundle.is_file() or not all(isinstance(v, str) and recovery.OID.fullmatch(v)
                                        for v in (head, index_commit, worktree_commit)):
         return None
+    prereqs = _bundle_prereqs(bundle)
+    if prereqs is None:
+        return None
+    landed = story.landed_ref(main)
+    for prereq in prereqs:
+        if repo.run("git", "merge-base", "--is-ancestor", prereq, landed, cwd=main).returncode:
+            return None
     if repo.run("git", "bundle", "verify", str(bundle), cwd=main).returncode:
-        return None
-    listed = repo.run("git", "bundle", "list-heads", str(bundle), cwd=main)
-    if listed.returncode:
-        return None
-    heads = {ref: oid for line in listed.stdout.splitlines() if len(pair := line.split()) == 2
-             for oid, ref in [pair]}
-    if (heads.get("refs/recovery/head") != head
-            or heads.get("refs/recovery/index") != index_commit
-            or heads.get("refs/recovery/worktree") != worktree_commit):
         return None
 
     common = repo._common_path(main)
@@ -368,16 +502,40 @@ def _reconstruct_to(main: Path, copy_dir: Path, target: Path) -> tuple[dict[str,
     alt = target / ".git" / "objects" / "info" / "alternates"
     alt.parent.mkdir(parents=True, exist_ok=True)
     alt.write_text((common / "objects").resolve().as_posix() + "\n", encoding="utf-8")
+
+    # Unbundle runs index-pack --fix-thin so a damaged or truncated pack always fails even when
+    # the bundle header is intact or main still holds some objects.
+    unbundled = repo.run("git", "bundle", "unbundle", str(bundle), cwd=target)
+    if unbundled.returncode:
+        return None
+    heads = {ref: oid for line in unbundled.stdout.splitlines() if len(pair := line.split()) == 2
+             for oid, ref in [pair]}
+    if (heads.get("refs/recovery/head") != head
+            or heads.get("refs/recovery/index") != index_commit
+            or heads.get("refs/recovery/worktree") != worktree_commit):
+        return None
+
+    pack_oids = _pack_oids(target)
+    if pack_oids is None:
+        return None
+    needed_run = repo.run(
+        "git", "rev-list", "--objects", head, index_commit, worktree_commit,
+        *(f"^{oid}" for oid in prereqs), cwd=target,
+    )
+    if needed_run.returncode:
+        return None
+    needed_oids = {line.split()[0] for line in needed_run.stdout.splitlines() if line}
+    if not needed_oids <= pack_oids:
+        return None
+
     git_cfg = ["-c", "core.autocrlf=false"]
     if os.name != "nt":
         git_cfg += ["-c", "core.symlinks=true"]
     steps = [
-        ["git", "fetch", "-q", str(bundle), "refs/recovery/head:refs/heads/recovered"],
+        ["git", "update-ref", "refs/heads/recovered", head],
         ["git", *git_cfg, "checkout", "-q", "refs/heads/recovered"],
-        ["git", "fetch", "-q", str(bundle), "refs/recovery/worktree"],
-        ["git", *git_cfg, "read-tree", "--reset", "-u", "FETCH_HEAD"],
-        ["git", "fetch", "-q", str(bundle), "refs/recovery/index"],
-        ["git", *git_cfg, "read-tree", "--reset", "FETCH_HEAD"],
+        ["git", *git_cfg, "read-tree", "--reset", "-u", worktree_commit],
+        ["git", "read-tree", "--reset", index_commit],
     ]
     for cmd in steps:
         if repo.run(*cmd, cwd=target).returncode:
@@ -417,6 +575,16 @@ def verify_saved_copy(main: Path, copy_dir: Path, *, source: Path | None = None,
         return False
 
 
+def _checkout_config_args(main: Path) -> list[str]:
+    """Match main's effective checkout settings so clean-head comparison agrees with git reset."""
+    args: list[str] = []
+    for key in ("core.autocrlf", "core.eol", "core.symlinks", "core.filemode"):
+        val = repo.run("git", "config", "--get", key, cwd=main)
+        if val.returncode == 0 and val.stdout.strip():
+            args.extend(["-c", f"{key}={val.stdout.strip()}"])
+    return args
+
+
 def _head_snapshot(main: Path, head: str) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, bytes]]] | None:
     """Reconstruct the clean checkout at head into a temp dir for exact per-path comparison."""
     common = repo._common_path(main)
@@ -427,9 +595,7 @@ def _head_snapshot(main: Path, head: str) -> tuple[dict[str, tuple[str, str]], d
         alt = target / ".git" / "objects" / "info" / "alternates"
         alt.parent.mkdir(parents=True, exist_ok=True)
         alt.write_text((common / "objects").resolve().as_posix() + "\n", encoding="utf-8")
-        git_cfg = ["-c", "core.autocrlf=false"]
-        if os.name != "nt":
-            git_cfg += ["-c", "core.symlinks=true"]
+        git_cfg = _checkout_config_args(main)
         if repo.run("git", *git_cfg, "read-tree", "--reset", "-u", head, cwd=target).returncode:
             return None
         idx = _read_index(target)
@@ -479,8 +645,9 @@ def _matches_verified_or_head(main: Path, target: Path, head: str,
 
 def _write_pending(main: Path, item: str, branch: str, head: str,
                    original: Path, moved: Path, copy_dir: Path | None) -> Path:
+    forge_dir = repo.forge_dir(main)
     pending = recovery.pending_path(main, item)
-    pending.parent.mkdir(parents=True, exist_ok=True)
+    _mkdir_private(pending.parent, stop_at=forge_dir)
     record = {
         "item": item,
         "branch": branch,
@@ -489,34 +656,55 @@ def _write_pending(main: Path, item: str, branch: str, head: str,
         "moved_path": moved.resolve().as_posix(),
         "saved_copy": copy_dir.relative_to(pending.parent).as_posix() if copy_dir is not None else None,
     }
-    tmp = pending.with_suffix(".tmp")
-    tmp.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, pending)
+    _write_private(pending, json.dumps(record, indent=2) + "\n")
     _invalidate_cache(main)
     return pending
+
+
+def _has_symlink_ancestor(root: Path, path: Path) -> bool:
+    parent = path.parent
+    while parent != root and parent.is_relative_to(root):
+        if parent.is_symlink():
+            return True
+        parent = parent.parent
+    return False
 
 
 def _clear_verified(target: Path, head: str, hooks: set[str], verified_extra: set[str],
                     *, reset_tracked: bool) -> bool:
     for rel in sorted(hooks):
         path = target / rel
+        if _has_symlink_ancestor(target, path):
+            return False
         if path.is_file() and not path.is_symlink():
             path.unlink(missing_ok=True)
-    if reset_tracked:
-        reset = repo.run("git", "reset", "--hard", "-q", head, cwd=target)
-        if reset.returncode:
-            return False
-    for rel in sorted(verified_extra):
+    # Remove verified extra files BEFORE git reset --hard so restoring a tracked directory
+    # symlink can never cause subsequent unlinks to follow it outside the worktree.
+    for rel in sorted(verified_extra, key=lambda name: (-len(Path(name).parts), name)):
         path = target / rel
+        if _has_symlink_ancestor(target, path):
+            return False
         if path.is_symlink() or path.is_file():
             path.unlink(missing_ok=True)
         parent = path.parent
         while parent != target and parent.is_relative_to(target):
+            if parent.is_symlink():
+                break
             try:
                 parent.rmdir()
             except OSError:
                 break
             parent = parent.parent
+    if reset_tracked:
+        hidden = _hidden_index_paths(target)
+        if hidden:
+            unflag = repo.run("git", "update-index", "--no-assume-unchanged", "--no-skip-worktree",
+                              "--", *hidden, cwd=target)
+            if unflag.returncode:
+                return False
+        reset = repo.run("git", "reset", "--hard", "-q", head, cwd=target)
+        if reset.returncode:
+            return False
     return True
 
 
@@ -749,6 +937,7 @@ def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
     moved = Path(record["moved_path"])
     saved_rel = record["saved_copy"]
     copy_dir = (pending.parent / saved_rel) if saved_rel is not None else None
+    saved_note = f" Saved local work is at {copy_dir}." if copy_dir is not None else ""
     protected = {main.resolve(), top.resolve()}
 
     with land.worktree_cleanup(main, item) as allowed:
@@ -778,7 +967,7 @@ def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
         if unregistered:
             leftover = unregistered[0]
             if report is not None:
-                report(f"Forge kept an unregistered leftover folder for {item} at {leftover}.",
+                report(f"Forge kept an unregistered leftover folder for {item} at {leftover}.{saved_note}",
                        f"check the saved copy and remove {leftover} when ready")
             return False
 
@@ -799,7 +988,7 @@ def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
                 _invalidate_cache(main)
                 if mv.returncode:
                     if report is not None:
-                        report(f"Forge couldn't remove {original}: {_last(mv)}",
+                        report(f"Forge couldn't remove {original}: {_last(mv)}.{saved_note}",
                                "unlock it or close programs using it, then forge doctor --fix")
                     return False
                 if doctor._checkout_in_use(moved):
@@ -820,7 +1009,7 @@ def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
             _invalidate_cache(main)
             if removed.returncode:
                 if report is not None:
-                    report(f"Forge couldn't remove {remove_at}: {_last(removed)}",
+                    report(f"Forge couldn't remove {remove_at}: {_last(removed)}.{saved_note}",
                            f"close any program using {remove_at}, then forge doctor --fix")
                 return False
             if remove_at.parent.name.startswith(".forge-tidy-"):

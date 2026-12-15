@@ -163,10 +163,14 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
         with suppress(AttributeError, KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError):
             by_head = _cleanup_prs(gh, top, branches)
     open_branches = {branch for branch, pr in by_head if pr["state"] == "OPEN"}
+    closed = {branch for branch, pr in by_head if pr["state"] == "CLOSED"}
+    closed_by_branch: dict[str, set[str]] = {}
     merged_by_branch: dict[str, list[dict[str, Any]]] = {}
     for branch, pr in by_head:
         if pr["state"] == "MERGED":
             merged_by_branch.setdefault(branch, []).append(pr)
+        elif pr["state"] == "CLOSED":
+            closed_by_branch.setdefault(branch, set()).add(pr["headRefOid"])
     merged: dict[str, dict[str, Any]] = {}
     for branch, (folder, head) in trees.items():
         prs_for_branch = merged_by_branch.get(branch, [])
@@ -176,6 +180,10 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
             continue
         if not prs_for_branch:
             continue
+        # Resolve an exact closed-head match before falling back to an ancestral merge.
+        closed_heads = closed_by_branch.get(branch, set())
+        if head in closed_heads:
+            continue
         item = task.branch_item(branch, Path(folder))
         ordered = sorted(prs_for_branch, key=lambda row: (row.get("mergedAt") or "", row.get("number") or 0), reverse=True)
         for pr in ordered:
@@ -184,9 +192,15 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
                 continue
             if item and story.show(top, pr_head, repo.state_path(item[0])) is None:
                 continue
+            if any(
+                closed_head != pr_head
+                and repo.run("git", "merge-base", "--is-ancestor", pr_head, closed_head, cwd=top).returncode == 0
+                and repo.run("git", "merge-base", "--is-ancestor", closed_head, head, cwd=top).returncode == 0
+                for closed_head in closed_heads
+            ):
+                continue
             merged[branch] = pr
             break
-    closed = {branch for branch, pr in by_head if pr["state"] == "CLOSED"}
     matching_closed = [f"refs/heads/{branch}" for branch in closed - merged.keys() - open_branches
                        if any(pr_branch == branch and pr["headRefOid"] == trees[branch][1]
                               and pr["state"] == "CLOSED" for pr_branch, pr in by_head)]
@@ -401,8 +415,13 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                 )
                 if not result.removed:
                     if report is not None and result.message:
-                        report(result.message, result.fix or REPAIR)
+                        msg = result.message
+                        if result.saved_copy and str(result.saved_copy) not in msg:
+                            msg = f"{msg} Saved local work to {result.saved_copy}."
+                        report(msg, result.fix or REPAIR)
                         del kept[path]
+                    elif result.saved_copy:
+                        print(f"Saved local work for {item_key or branch} to {result.saved_copy}.", file=sys.stderr)
                     continue
                 count += 1
                 del kept[path]
