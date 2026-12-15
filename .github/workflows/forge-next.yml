@@ -1,6 +1,6 @@
 name: forge-next
 
-# Pull requests run related Linux tests in forge.yml; plugin and runner-event changes also run here. Nightly and manual runs also check installed-forge.
+# Pull requests run related Linux tests in forge.yml; plugin changes also run here. Nightly, release tag and manual runs also check installed-forge.
 
 on:
   pull_request:
@@ -8,9 +8,6 @@ on:
       - 'src/forge/mod/**'
       - '.claude-plugin/marketplace.json'
       - '.github/workflows/forge-next.yml'
-      - 'src/forge/runner.py'
-      - 'src/forge/runner_events.py'
-      - 'tests/test_runner_events.py'
   push:
     tags: ['v*']
   schedule:
@@ -48,7 +45,7 @@ jobs:
         run: uv run --frozen --python 3.11 pytest tests/test_pane_decision_and_test_output.py -q -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
 
   installed-forge:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     strategy:
       fail-fast: false
       matrix:
