@@ -278,6 +278,10 @@ the Proof list instead of the Tests column.
 List required pytest files or node IDs in `.forge/always-tests.txt`, one per line.
 They join `always_test` even for broad selections and docs-only changes.
 
+In a client repo with `.forge/database-tests.toml`, pull request and merge queue CI runs only the
+database test groups whose `tests`, `source` or `shared` paths changed, in sequence against a
+temporary database, skips the job on unrelated changes, and still runs the full suite on main.
+
 You may update tests when Done-when deliberately changes behaviour: explain the old and new contract in
 the test and handoff, and never weaken a test to hide a defect. Call a test failure
 unrelated only with a matching failure on the default branch; otherwise treat it as unresolved.
