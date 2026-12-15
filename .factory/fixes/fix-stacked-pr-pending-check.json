@@ -5,7 +5,7 @@
   "done_when": "In src/forge/prcheck.py, when forge hook pr-check refuses with REFUSALS['stacked'] because a stacked pull request still targets its parent branch rather than the default branch, it writes review-pending=true to GITHUB_OUTPUT (matching the existing pending-review mechanism at prcheck.py:277-295) so GitHub shows forge-pr-check as pending rather than a red failure while still refusing merge until retargeted. Proved by tests/test_stack_close.py verifying GITHUB_OUTPUT receives review-pending=true for a stacked PR targeting its parent while still exiting 1 with the stacked message; new and existing clients get this via the installed forge hook pr-check command on setup or upgrade without needing a workflow edit.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -49,7 +49,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T13:27:50.410947+00:00",
@@ -68,12 +68,23 @@
       "at": "2026-12-15T13:37:49.503160+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T13:38:13.119185+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T13:37:49.503160+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_stack_close.py",
-    "wait_id": "51c32e4f-09a5-4678-a2e7-19a26658955c"
+    "reason": "Continue with recommended: pass the stacked parent branch SHA as --base in test_stack_close.py to prove pending status with the real parent base.",
+    "wait_id": "51c32e4f-09a5-4678-a2e7-19a26658955c",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -81,7 +92,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "86ead641b59f97ce9811c2dd"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Report forge-pr-check as pending instead of failure for stacked pull requests targeting a parent branch",
   "worker": "antigravity"
 }
