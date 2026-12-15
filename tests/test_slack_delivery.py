@@ -104,7 +104,18 @@ import sys
 import threading
 from types import SimpleNamespace
 from pathlib import Path
+import slack_sdk
 import slack_sdk.socket_mode as socket_mode
+
+class _StubWebClient:
+    def __init__(self, *, token, logger=None, **kwargs):
+        self.token = token
+
+    def reactions_add(self, *, channel, timestamp, name, **kwargs):
+        return {"ok": True}
+
+    def reactions_remove(self, *, channel, timestamp, name, **kwargs):
+        return {"ok": True}
 
 class FakeSocketModeClient:
     def __init__(self, *, app_token, web_client, logger, auto_reconnect_enabled=True):
@@ -130,6 +141,7 @@ class FakeSocketModeClient:
         Path(os.environ["FORGE_TEST_CLOSED"]).touch()
 
 socket_mode.SocketModeClient = FakeSocketModeClient
+slack_sdk.WebClient = _StubWebClient
 ''',
             encoding="utf-8",
         )
@@ -254,6 +266,7 @@ socket_mode.SocketModeClient = FakeSocketModeClient
                 "channel": "C1", "event_id": "bob-message", "sender": "U1",
                 "sender_session": "pilot",
                 "ts": "1700000000.bob-message", "thread_ts": "1700000000.0",
+                "kind": "ask",
             }
 
             alice_process.send_signal(signal.SIGINT)

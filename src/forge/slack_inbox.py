@@ -150,11 +150,13 @@ def _send_bounded(connection: socket.socket, payload: dict) -> None:
 class LocalInbox:
     """Route incoming Slack receipts to open Claude sessions and Codex threads."""
 
-    def __init__(self, directory: Path, user: str, allowed_sessions: dict[str, list[str]]) -> None:
+    def __init__(self, directory: Path, user: str, allowed_sessions: dict[str, list[str]],
+                 *, on_delivered=None) -> None:
         self._directory = directory
         self._bindings_path = bindings_file(directory, user)
         self._lock = Lock()
         self._logger = logging.getLogger("forge.slack")
+        self._on_delivered = on_delivered
         self._waiters: dict[tuple[str, str], dict] = {}
         self._rearming: set[tuple[str, str]] = set()
         self._queues: dict[tuple[str, str], deque] = {}
@@ -162,6 +164,17 @@ class LocalInbox:
         self._codex: dict[tuple[str, str], tuple[str, str]] = {}
         self._stop = Event()
         self._load_bindings(allowed_sessions)
+
+    def _notify_delivered(self, message: dict) -> None:
+        if self._on_delivered is None:
+            return
+        channel = message.get("channel")
+        ts = message.get("ts")
+        if isinstance(channel, str) and channel and isinstance(ts, str) and ts:
+            try:
+                self._on_delivered(channel, ts)
+            except Exception:
+                self._logger.warning("Slack delivery callback failed.")
 
     def _load_bindings(self, allowed_sessions: dict[str, list[str]]) -> None:
         if not self._bindings_path.exists():
@@ -322,6 +335,7 @@ class LocalInbox:
             status = deliver_codex(self._directory, key[1], canonical, item, checkout)
             if status == "delivered":
                 delivered_pending += 1
+                self._notify_delivered(item)
             elif status == "queued_unresumed":
                 queued_unresumed += 1
             else:
@@ -372,6 +386,7 @@ class LocalInbox:
                 _send_bounded(connection, {"ok": False, "error": "Unknown Slack inbox action."})
                 return
             immediate_message = None
+            channel_pending: list[dict] = []
             dropped = 0
             error = None
             with self._lock:
@@ -408,12 +423,12 @@ class LocalInbox:
                             self._waiters[key] = waiter
                         else:
                             self._rearming.discard(key)
-                            pending = list(self._queues.pop(key, ()))
+                            channel_pending = list(self._queues.pop(key, ()))
                             outbox: queue.Queue[bytes | None] = queue.Queue(
-                                maxsize=max(CHANNEL_OUTBOX_LIMIT, len(pending) + 2),
+                                maxsize=max(CHANNEL_OUTBOX_LIMIT, len(channel_pending) + 2),
                             )
                             outbox.put_nowait(_encode({"ok": True, "dropped_before": dropped}))
-                            for item in pending:
+                            for item in channel_pending:
                                 outbox.put_nowait(_encode({"message": item}))
                             waiter = {
                                 "conn": connection, "mode": "channel", "delivered": False,
@@ -433,6 +448,7 @@ class LocalInbox:
                         if dropped:
                             self._dropped[key] = self._dropped.get(key, 0) + dropped
                     return
+                self._notify_delivered(immediate_message)
                 try:
                     connection.shutdown(socket.SHUT_WR)
                 except OSError:
@@ -450,6 +466,8 @@ class LocalInbox:
             else:
                 writer = Thread(target=self._write_channel, args=(key, waiter), daemon=True)
                 writer.start()
+                for item in channel_pending:
+                    self._notify_delivered(item)
                 self._wait_disconnect(connection, waiter)
                 waiter["closed"].set()
                 try:
