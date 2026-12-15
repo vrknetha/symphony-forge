@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 4,
       "line": 320,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 5,
       "harm": 3,
       "line": 646,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -87,7 +87,7 @@
       "gain": 4,
       "harm": 3,
       "line": 327,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -136,54 +136,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6939f3d63d245900aef0da4ec7567407881796f54022586ab4b6381ce65b11a3",
-    "changed": "56feb07f165704f4987e9cffb9c2ad328ca0a1b7bd16a15e88877581796dce31",
-    "commit": "df66a3785dcede192e73895e5e0adac9a4d1f852",
+    "branch_diff": "b88d401ab6481edf3f0be9c0fab8913cf61855e972bb9c7444636bd67b1ad3e9",
+    "changed": "d6e544dce71460d82a84f5d6794fc1c85437c7fbdb627ca43f6b13a7d2cdb5d3",
+    "commit": "c6d668b53be9080fae4ea6b80b8f49f696a4b23a",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 3,
-      "3": 7
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - the originating checkout resumes while a teammate has advanced the branch and is still running checks.\nThe cached routine stop at runner_claim.py:371 can still select the item after its published tip changes. When inspect_candidate returns None because the tip no longer matches, runner.py:1038 skips dispatch only if a candidate exists and acquisition failed. The local runner therefore reaches _spawn without a claim and can perform ordinary recovery and reconciliation while the teammate owns the advanced tip. Defer local dispatch when verification fails until the runner establishes that no active recovery owns the branch.",
-        "file": "src/forge/runner_claim.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 371,
-        "priority": "P1",
-        "title": "Not done: 5. Only the runner that wins an expiring claim against the exact branch tip recovers it",
-        "work": 3
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a teammate already has a local checkout of published work whose original recipient login is unknown.\nLocal dispatch still records originating=True for every claimed item. With an unknown recipient, runner_claim.is_recipient returns that flag, allowing the teammate's runner at runner.py:647\u2013655 to attempt an answer or record and notify the owner stop locally. A local checkout alone does not establish who originated the work. Derive origin from the checkout's existing stop evidence and keep unknown-recipient decisions with the originating checkout.",
-        "file": "src/forge/runner.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 1057,
-        "priority": "P1",
-        "title": "Not done: 5. Owner decisions stay with the original owner.",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - one contender scans the pull request twice before the originating runner processes it.\nThe contention test still waits for two additional pull-request lookups in a log shared by all clones. The expiry scenario demonstrates that a single runner can produce both lookups, and inspect_candidate performs that lookup before acquisition. Consequently the test can release the winner without establishing that the originating runner encountered the live claim. Observe each contender's claim check separately before asserting unchanged refs and releasing the winner.",
-        "file": "tests/test_runner_teammate_recovery.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 337,
-        "priority": "P1",
-        "title": "Test: 5. Only the runner that wins an expiring claim against the exact branch tip recovers it",
-        "work": 2
-      }
-    ],
-    "id": "67b33077-1879-4fc7-a915-09709dbcfdad",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "09e2f865-910a-41ab-85c5-1fb5ee1a89eb",
     "last_finding_number": 10,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T00:20:24.289221+00:00",
@@ -271,6 +236,10 @@
       "at": "2026-12-15T00:39:56.560243+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T01:00:36.957729+00:00",
+      "step": "review"
     }
   ],
   "stop": {
