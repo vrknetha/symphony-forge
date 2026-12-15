@@ -15,7 +15,7 @@ def _split_repair(prompt: str) -> tuple[str, str, str]:
     return settled_context, " ".join(repair_rules.split()), recheck_list
 
 
-def test_1_repair_review_prompt_rechecks_only_open_blocking_findings(env):
+def test_1_repair_review_prompt_rechecks_only_open_blockers(env):
     item, where = env.start_task()
     open_blocker = finding("P1", "Saving drops the basket")
     dismissed = finding("P1", "Saving requires an account")
