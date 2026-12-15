@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_unfinished_work.py\tStandard: A path written into a file or compared as text goes through json.dumps or as_posix\tFORGE-NOMISS-1/SHIP",
+      "kind": "bug",
+      "path": "tests/test_runner_unfinished_work.py",
+      "line": 48,
+      "text": "Standard: A path written into a file or compared as text goes through json.dumps or as_posix",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/SHIP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tGate: test_1_upgrade_to_installed_release_continues_during_runs\tFORGE-NOMISS-1/SHIP",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 553,
+      "text": "Gate: test_1_upgrade_to_installed_release_continues_during_runs",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/SHIP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tStandard: Tests check behaviour at the boundary the user touches, never internal record formats\tFORGE-NOMISS-1/SHIP",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 623,
+      "text": "Standard: Tests check behaviour at the boundary the user touches, never internal record formats",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/SHIP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tNot done: The coordinator guide explains how stops, questions, and teammate recovery work.",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 156,
+      "text": "Not done: The coordinator guide explains how stops, questions, and teammate recovery work.",
+      "from": "review",
+      "item": "FORGE-NOMISS-1/SHIP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
