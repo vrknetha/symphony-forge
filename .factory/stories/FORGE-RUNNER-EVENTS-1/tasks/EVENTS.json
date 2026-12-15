@@ -94,7 +94,7 @@
     "last_finding_number": 4,
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "status": "fixing",
   "steps": [
     {
@@ -175,6 +175,11 @@
       "choice": "more",
       "round": 3,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T03:25:02.159874+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -187,10 +192,10 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "c6240691-6d09-4b06-ad08-bff2e59e0ba3",
-    "head": "8555958dd8db14a7b5fcfcfca5fdb8813a148a02",
+    "close": "824a13b2-b254-43d5-9810-69c9d38e44eb",
+    "head": "bd3340c83962a6a7f269b307380078b3767dca90",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "376be80858ae366aea0316b1",
