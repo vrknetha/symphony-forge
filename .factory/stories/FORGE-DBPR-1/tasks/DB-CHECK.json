@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-15T01:11:38.787767+00:00",
   "branch": "task/FORGE-DBPR-1-DB-CHECK",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "tests/test_pr_database_tests.py",
@@ -122,7 +122,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:52:07.871658+00:00",
@@ -190,12 +190,23 @@
       "at": "2026-12-15T01:41:40.060990+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T01:42:12.689687+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T01:41:40.060990+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_pr_database_tests.py",
-    "wait_id": "ccac1a55-d6e4-41e7-a6e8-cc1999b8181c"
+    "reason": "Continue with recommended: one more round to add the passing selected merge_group test case.",
+    "wait_id": "ccac1a55-d6e4-41e7-a6e8-cc1999b8181c",
+    "worker_round": 2
   },
   "stuck": {
     "close": "ed8e7dde-82da-43cf-839d-ab8abc1b2688",
@@ -206,6 +217,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "cfa46500be64a81c30da6e84"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
