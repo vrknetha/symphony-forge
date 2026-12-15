@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-15T03:19:31.436626+00:00",
   "branch": "task/FORGE-ORPHAN-1-CLEAN",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T02:52:54.154305+00:00",
@@ -55,7 +56,19 @@
     {
       "at": "2026-12-15T03:19:31.421346+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T03:21:50.194664+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5f43c5a50b519cd3f50c6f5f519b10c65606c6ff",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
