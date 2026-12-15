@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-15T14:43:47.555162+00:00",
+  "base": "64163c90d274a8ffbfa1378334d31e943362d325",
+  "branch": "fix/fix-agy-approval-system-message",
+  "done_when": "When a background task SYSTEM_MESSAGE arrives after an Antigravity ask_question approval step (or when T3 Code prepends wrapper instructions before <USER_REQUEST>), forge hook approval still finds the ask_question exchange in the current turn and records the owner's approval cleanly; proved by subprocess/unit tests in tests/test_agy_approval.py",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T14:43:47.539844+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Record Antigravity ask_question approvals when background system messages arrive"
+}
