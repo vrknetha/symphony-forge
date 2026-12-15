@@ -24,7 +24,8 @@ def _check_lines(rows):
                                  "behind", "template", "forge.toml", ".github/workflows/extra.yml", "uv.lock",
                                  "selected-test", "import", "pytest-no-picker",
                                  "package.json", "pnpm-lock.yaml", "scripts/test.mjs",
-                                 "db-group-overlap", "db-group-disjoint"])
+                                 "db-group-overlap", "db-group-disjoint",
+                                 "free-plan-403", "free-plan-403-behind", "rules-403"])
 def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_path, case):
     log = _client(env, tmp_path, False)
     app = "print('hello')\n\n\nKEEP = 0\n"
@@ -35,7 +36,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     npm = case in {"npm", "package.json", "pnpm-lock.yaml", "scripts/test.mjs"}
     db_case = case in {"db-group-overlap", "db-group-disjoint"}
     pytest_picker = case in {"disjoint-pytest", "selected-test", "import"}
-    reuse = case in {"disjoint", "disjoint-pytest", "npm", "db-group-disjoint"}
+    reuse = case in {"disjoint", "disjoint-pytest", "npm", "db-group-disjoint", "free-plan-403"}
     npm_script = "import { accessSync } from 'node:fs';\naccessSync('app.py');\n"
     pytest_file = "import app\nimport helper\n\ndef test_app():\n    assert app.KEEP <= helper.VALUE\n"
     if npm or pytest_picker or case == "pytest-no-picker":
@@ -95,7 +96,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     advanced = env.repo.git("rev-parse", "HEAD", cwd=other)
     if case == "second-move":
         env.commit(other, "pytest.ini", "[pytest]\n")
-    _github_moves_default(env, False, "BEHIND" if case == "behind" else "CLEAN")
+    _github_moves_default(env, False, "BEHIND" if case in {"behind", "free-plan-403-behind"} else "CLEAN")
     code = (env.repo.bin / "gh").read_text("utf-8")
     code = code.replace(
         '    subprocess.run(["git", "merge-base", "--is-ancestor", marker.read_text(), "FETCH_HEAD"],\n'
@@ -144,10 +145,20 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
         remote_line = f"remote = {json.dumps(remote)}\n"
         _install(env.repo.bin, "gh", (env.repo.bin / "gh").read_text("utf-8").replace(
             remote_line, remote_line + hook, 1))
-    env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout=json.dumps([
-        {"type": "required_status_checks",
-         "parameters": {"strict_required_status_checks_policy": case == "strict"}}
-    ]))
+    if case in {"free-plan-403", "free-plan-403-behind"}:
+        upgrade = "Upgrade to GitHub Pro or make this repository public to enable this feature."
+        env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", exit=1,
+                       stderr=f"gh: {upgrade} (HTTP 403)\n",
+                       stdout=json.dumps({"message": upgrade, "status": "403"}))
+    elif case == "rules-403":
+        env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", exit=1,
+                       stderr="gh: Resource not accessible by integration (HTTP 403)\n",
+                       stdout=json.dumps({"message": "Resource not accessible by integration", "status": "403"}))
+    else:
+        env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout=json.dumps([
+            {"type": "required_status_checks",
+             "parameters": {"strict_required_status_checks_policy": case == "strict"}}
+        ]))
 
     started = len(env.gh_calls("api"))
     old_checks = f"repos/{{owner}}/{{repo}}/commits/{original}/check-runs?per_page=100"
