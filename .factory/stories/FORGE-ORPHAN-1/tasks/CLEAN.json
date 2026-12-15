@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 5,
       "line": 512,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -22,7 +22,7 @@
       "gain": 5,
       "harm": 5,
       "line": 370,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 5,
       "harm": 5,
       "line": 576,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 4,
       "harm": 3,
       "line": 187,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -87,7 +87,7 @@
       "gain": 4,
       "harm": 3,
       "line": 568,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -100,7 +100,7 @@
       "gain": 4,
       "harm": 3,
       "line": 122,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -110,109 +110,43 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "05b977df0c22822382dad8daf7e72d590f4135b30e1205bbfdfac08408d2b2f5",
-    "changed": "dacf11a508d1ff801609a0ab5590fc87f7704f066fc94c0ae4060cc1af98eacd",
-    "commit": "a951634128fcd3ad51bfa8eef554609e784b6c43",
+    "branch_diff": "1cbeb96438eea8211ed6372cd7f053043f172377bf8cba8649788ba024b8dce4",
+    "changed": "950778bb7ff7412c423006824f47233f1a1f94b0e9cc2e8bcfe7b4caaf52276f",
+    "commit": "1dc153971118d025f7303d5445729de2b6f94e7c",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7,
-      "8": 8
+      "1": 3,
+      "2": 5
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A developer replaces a tracked directory symlink with a real directory containing local files.\nAt line 506, `git reset --hard` restores the original symlink. The subsequent loop unlinks paths collected from the former real directory, following the restored symlink through their parent components. If the external directory contains a file with the same name, Forge deletes that external file even though its contents were never saved. Both initial cleanup and retry use this helper. Remove verified extra files before restoring tracked symlinks, or ensure deletion cannot traverse symlink ancestors.\nAdds work: Enforce safe deletion order for directory replacements; F 1 x H 3 = 3; 2 x C = 2\nRaise: Security",
+        "body": "Gain 5, Work 3, Harm 5\nRaise: Security\nCase: normal use - A developer restores a saved private `.env` in a repository readable by other local accounts.\nThe isolated staging repository protects the initial save, but the generated restore commands fetch the recovery bundle into the original repository. [Git's bundle transport](https://github.com/git/git/blob/v2.48.0/transport.c#L174-L196) imports the pack into that repository, where [pack files are created with mode 0444 subject to the umask](https://github.com/git/git/blob/v2.48.0/object-file.c#L437-L453). The linked worktree shares that storage. The new privacy assertion at tests/test_orphan_cleanup.py:182 runs before these fetches, so it misses the exposure. Restore into private, isolated storage and keep the documented commands in sync.\nAdds work: Preserve private snapshot storage during restore; F 1 x H 3 = 3; 2 x C = 4",
         "file": "src/forge/worktree_recovery.py",
         "gain": 5,
         "harm": 5,
-        "line": 512,
-        "priority": "P1",
-        "title": "Cleanup can delete files outside the worktree through a restored symlink",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 5\nRaise: Not done\nCase: normal use - A saved bundle has an intact header but a damaged or truncated pack.\nThe verification repository receives the entire source object database as an alternate, including the newly created recovery commits and blobs. [Git's fetch implementation](https://github.com/git/git/blob/v2.48.0/builtin/fetch.c#L1217-L1275) skips object transfer when those objects already exist locally. [Bundle verification](https://github.com/git/git/blob/v2.48.0/bundle.c#L210-L278) checks prerequisites without validating the pack contents. Consequently, reconstruction can succeed entirely from the original objects, allowing Forge to delete the checkout and clear pending cleanup despite an unusable bundle. Once Git prunes the unreachable recovery objects, the work is lost. Verify the actual pack and reconstruct using only independently available prerequisites.",
-        "file": "src/forge/worktree_recovery.py",
-        "gain": 5,
-        "harm": 5,
-        "line": 370,
-        "priority": "P1",
-        "title": "Not done: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.",
-        "work": 3
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 5\nRaise: Security\nCase: normal use - A checkout contains a private, owner-readable `.env` file in a repository readable by other local accounts.\n`_blob_oid` writes every saved file into the main repository's object database, including ignored secrets. Git creates loose objects with [readable permissions subject to the umask](https://github.com/git/git/blob/v2.48.0/object-file.c#L2017-L2033). The recovery directories at lines 252 and 257 also use default permissions. With a conventional 022 umask, other users who can traverse the repository can read the private contents from the bundle or loose objects, even after a failed save removes the bundle. Build recovery objects in isolated private storage and restrict access to the recovery directory and bundle.\nAdds work: Keep private snapshot objects and files owner-accessible; F 1 x H 3 = 3; 2 x C = 4",
-        "file": "src/forge/worktree_recovery.py",
-        "gain": 5,
-        "harm": 5,
-        "line": 199,
+        "line": 103,
         "priority": "P1",
         "title": "Saving ignored private files exposes their contents through shared Git storage",
         "work": 3
       },
       {
-        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A developer marks a tracked local configuration file assume-unchanged and edits it before the pull request merges.\nThe save decision depends entirely on porcelain status and whether HEAD advanced. [Git omits checks for assume-unchanged files](https://git-scm.com/docs/git-update-index#_using_assume_unchanged_bit), so the edit can be absent from both inspections. The no-save path at lines 640\u2013641 then allows removal. [Git worktree removal also relies on status](https://github.com/git/git/blob/v2.48.0/builtin/worktree.c#L1183-L1198), so it does not provide an independent safeguard. Detect these index flags and verify the affected working files before taking the clean shortcut.\nAdds work: Check tracked paths excluded from normal status inspection; F 1 x H 3 = 3; 2 x C = 2",
-        "file": "src/forge/worktree_recovery.py",
-        "gain": 5,
-        "harm": 5,
-        "line": 576,
-        "priority": "P1",
-        "title": "The clean-checkout shortcut can discard tracked edits hidden from Git status",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - A Windows repository uses `core.autocrlf=true` and an ignored report contains LF-only text.\nVerification forces `core.autocrlf=false`, while the restore commands at lines 70\u201375 and in `templates/skill.md` use the repository's normal checkout settings. [Git's line-ending conversion](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreautocrlf) can therefore change the restored report to CRLF although the verification comparison passed. The clean-head reconstruction at line 430 also uses different settings from the actual reset, which can prevent a registered retry from recognizing a clean checkout. Align the documented restore, generated commands and verification settings, and compare the resulting bytes.",
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - A repository on Linux sets `core.eol=crlf`, marks `*.txt` as text in `.gitattributes`, and contains an ignored LF-only report.\nThe temporary verification repository uses its native LF setting, while the generated restore commands and templates/skill.md:859 retain the original repository's `core.eol`. Disabling `core.autocrlf` still permits [Git's configured line-ending conversion for text files](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreeol). Verification can therefore accept the LF report and remove the checkout even though the documented restore produces CRLF. Apply the same explicit line-ending settings to verification and restoration, and exercise this repository-local setting in the byte comparison.",
         "file": "src/forge/worktree_recovery.py",
         "gain": 4,
         "harm": 4,
-        "line": 371,
+        "line": 104,
         "priority": "P1",
         "title": "Documented restore can change bytes that passed recovery verification",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A branch receives additional commits after a merge, and a subsequent pull request on that branch is closed without merging.\nThe new ancestor search accepts the earlier merged head when its item state file exists, even when a closed pull request exactly matches the current checkout. At line 190, `closed - merged.keys()` then excludes that checkout from the existing closed-PR checks. Forge can save, remove and delete the branch under the merged-work rules despite the later closure. Resolve an exact closed-head match before falling back to an ancestral merge, retaining the existing closed-without-merge protections.",
-        "file": "src/forge/doctor.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 187,
-        "priority": "P1",
-        "title": "An older merged pull request can override a newer closed-without-merge checkout",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Git refuses to move or remove a locked or busy merged checkout.\n`_tidy_worktree` prints `result.message` but discards `result.fix`, which contains the unlock or close-programs instruction and `forge doctor --fix` command. The locked-checkout functional check exercised the helper directly, so it misses this public-command failure. The failed-cleanup branch in `doctor.py` at lines 403\u2013407 also omits `result.saved_copy`, even when the source files have already been cleared. Surface the next action and saved-copy location on failure across both entry points.",
-        "file": "src/forge/merge.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 568,
-        "priority": "P1",
-        "title": "Merge cleanup failures omit the recovery instructions and can hide the saved copy",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - Cleanup retries after bundle damage or after the owner removes a leftover folder.\nThe failure fixture destroys the bundle signature, so it cannot catch reconstruction succeeding from the original Git objects when only the pack is damaged. The verification-failure case checks `doctor --fix` and the absence of `pending.json` without checking queue visibility. The retry cases at lines 168 and 215 check that internal file's removal without asserting that the queue row disappears only after successful verification. Exercise a damaged pack with an intact header through `forge next`, including retry after the folder is gone, and assert that the row remains until a usable copy is available. Check final disappearance through the command output as well.",
-        "file": "tests/test_orphan_cleanup.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 122,
-        "priority": "P1",
-        "title": "Test: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.",
-        "work": 2
       }
     ],
-    "id": "caf3b6b4-3ae9-4d0d-819e-cd8692cdd82b",
+    "id": "7475beab-997c-4007-aba4-32af3e43c2e2",
     "last_finding_number": 8,
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T02:52:54.154305+00:00",
@@ -279,8 +213,22 @@
       "at": "2026-12-15T04:11:07.761125+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T04:56:48.106836+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T04:56:48.108300+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-15T04:56:48.108300+00:00",
+    "file": "src/forge/worktree_recovery.py",
+    "wait_id": "dcfea08f-09c8-47b4-b68a-24a989afd811"
+  },
   "stuck": {
     "close": "9053b974-f6be-4172-b6db-491dc44ea932",
     "head": "cf63fbbe5c36d53ae484ac63a96aac8c4de24054",
