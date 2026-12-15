@@ -67,6 +67,7 @@ REFUSALS = {
     "merge_switch": ("The merge switch must change only forge.toml's top-level merge setting to agent; "
                      "it contains another change.",
                      "the repo owner removes the extra change, then forge close {item}"),
+    "empty_branch": ("The branch holds no work.{detail}", "forge work {item}"),
 }
 REFUSALS.update(review_skip.REFUSALS)
 # forge merge enable's fix is known by these; only the repo owner merges it.
@@ -240,8 +241,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     try:
         _merge_default(top, item, branch, default, pr, cfg, refreshed=refreshed, publish=False)
     except repo.Refused as error:
-        worker_can_repair = (error.entry is REFUSALS["conflict"] and getattr(args, "words", None) == "land"
-                             and land.conflict_base(top, item, default) is not None)
+        from forge import land_repair
+        worker_can_repair = land_repair.can_repair_conflict(top, item, default, error, args)
         if error.entry in (REFUSALS["conflict"], REFUSALS["replay_conflict"]) and not worker_can_repair:
             if not time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "", reason="merge conflict"):
                 repo.record_event(top, item, "owner wait start", reason="merge conflict")
@@ -349,7 +350,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         if any(not path.startswith((*review.BOOKKEEPING, "docs/")) and
                not path.lower().endswith(".md") for path in scope):
             detail = " The worktree has uncommitted changes." if done_when_proof.uncommitted(top) else ""
-            raise repo.Refused(f"The branch holds no work.{detail}", f"forge work {item}")
+            repo.refuse(REFUSALS["empty_branch"], detail=detail, item=item)
     decisions = review.owner_decisions(top, ancestor, files, state)
     task.require_fix_changes(item, state, top, files, decisions)
     records_only = not decisions and all(

@@ -1,0 +1,256 @@
+{
+  "accounting_since": "2026-12-15T07:04:18.840496+00:00",
+  "branch": "task/FORGE-LANDOUTCOME-1-REPAIR",
+  "human_touches": 2,
+  "known": [
+    {
+      "area": "apply_plan_repair() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 310,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Plan restoration can overwrite an unrelated file through a committed symlink",
+      "work": 2
+    },
+    {
+      "area": "check_failing_checks() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 371,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Failing checks remain eligible when the current plan rejects the repair",
+      "work": 2
+    },
+    {
+      "area": "_matches_scope() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 146,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Treating every test reference as approved scope permits unrelated edits",
+      "work": 2
+    },
+    {
+      "area": "classify_uncommitted() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 256,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Unscoped fixes classify every unrelated working-tree file as approved",
+      "work": 2
+    },
+    {
+      "area": "verified_plan() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 183,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Missing-row repair does not establish that the started part retained its approved scope",
+      "work": 3
+    },
+    {
+      "area": "apply_plan_repair() in src/forge/land_repair.py",
+      "file": "src/forge/land_repair.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 310,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Restoring a missing Tasks row also removes unrelated committed plan edits",
+      "work": 2
+    },
+    {
+      "area": "test_2_runner_land_child_routes_routine_stops_to_builder() in tests/test_runner_returns_routine_repairs.py",
+      "file": "tests/test_runner_returns_routine_repairs.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 152,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2. Empty branches go back to the builder",
+      "work": 2
+    },
+    {
+      "area": "test_2_runner_land_child_routes_routine_stops_to_builder() in tests/test_runner_returns_routine_repairs.py",
+      "file": "tests/test_runner_returns_routine_repairs.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 206,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2. Uncommitted builder edits survive the repair and reach the merged change",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "dd5d0a2e86f32ab760e5ac273291f78c8b34c0c763dcd12745dcd1a7f3dcf85a",
+    "changed": "1d05f7040cb5507445b753e19c09fd858ea487cf8e377f2d0ca2382316416c11",
+    "commit": "f0ad7a9fe60c1c3df58c92688da37f4b2f168dc0",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b62c0d9d-6dfa-40f1-9dc4-a9ce36377fdf",
+    "last_finding_number": 8,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T03:24:06.033756+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T12:53:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "bb9ff00d-cd37-45ee-949e-81418318b21f"
+    },
+    {
+      "at": "2026-12-14T11:04:53.438657+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "24a94bd6-a0ca-4b18-ab17-b19e2023c9e6"
+    },
+    {
+      "at": "2026-12-14T13:01:41.281719+00:00",
+      "dependency": "FORGE-AGENTEFF-1/READ",
+      "ended_at": "2026-12-14T14:41:03Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "4c083516-ceb1-4ce2-9498-db61fbc4f757"
+    },
+    {
+      "at": "2026-12-14T16:50:01.938074+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a6d62356-5f25-4852-ae80-69140b5a7c02"
+    },
+    {
+      "at": "2026-12-15T01:13:04.180844+00:00",
+      "dependency": "FORGE-SLACK-1/SEND-CLAIM",
+      "ended_at": "2026-12-15T04:48:04Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3d408785-2a67-438f-957a-670c1b84693b"
+    },
+    {
+      "at": "2026-12-15T07:04:18.822748+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T07:06:14.321225+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T07:53:11.796162+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T07:54:15.755874+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T08:13:24.875700+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T08:13:24.877076+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T08:13:51.666267+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T08:16:22.204866+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T08:38:08.723621+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T08:38:08.725126+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T08:38:35.169728+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T08:39:41.901805+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T08:49:13.653167+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-15T08:38:08.725126+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/land_repair.py",
+    "reason": "Continue with recommended: exclude committed deletions (--diff-filter=d) in _fix_committed_paths and add test for git rm --cached .env.",
+    "wait_id": "5ebdf49c-5a5a-4f91-8830-f5edeb0917e7",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "87e7393b-d1d1-4a97-bab8-ef39862ca820",
+    "head": "f12bcf107332e62ab98775d8c048c2a399acd7a4",
+    "keys": {
+      "the open P0 unscoped fixes classify every unrelated working-tree file as approved in src/forge/land_repair.py": 3
+    },
+    "round": 3
+  },
+  "touch_ids": [
+    "17e19c7b79575942beedfa42",
+    "a6300865b402da81200bc6c1"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "worker": "antigravity"
+}
