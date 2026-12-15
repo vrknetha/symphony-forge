@@ -148,12 +148,16 @@ def open_inbox(path: Path):
         if path.exists():
             private(path, path.lstat(), stat.S_IFSOCK, 0o600)
             path.unlink()
-        server.bind(str(path))
+        temp_path = path.parent / f".{path.stem}.t"
+        temp_path.unlink(missing_ok=True)
+        server.bind(str(temp_path))
         try:
-            path.chmod(0o600)
+            temp_path.chmod(0o600)
             server.listen()
+            os.replace(temp_path, path)
             yield server
         finally:
+            temp_path.unlink(missing_ok=True)
             path.unlink(missing_ok=True)
 
 

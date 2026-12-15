@@ -147,7 +147,20 @@ def _sanitize_log_text(text: str, data: dict) -> str:
     return _TOKEN_REDACT_PATTERN.sub("[redacted]", sanitized)
 
 
-def _read_startup_error(log_path: Path, offset: int, data: dict) -> str:
+def _log_size(log_path: Path) -> int:
+    if not log_path.exists():
+        return 0
+    try:
+        info = log_path.lstat()
+        slack_inbox.private(log_path, info, stat.S_IFREG, 0o600)
+        return info.st_size
+    except (OSError, ValueError):
+        return 0
+
+
+def _read_log_lines(log_path: Path, offset: int, data: dict) -> list[str]:
+    if not log_path.exists():
+        return []
     try:
         fd = os.open(log_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as stream:
@@ -155,19 +168,35 @@ def _read_startup_error(log_path: Path, offset: int, data: dict) -> str:
             stream.seek(offset)
             chunk = stream.read(4096).decode("utf-8", errors="replace")
     except (OSError, ValueError):
-        return ""
-    lines = [line.strip() for line in chunk.splitlines() if line.strip()]
-    if not lines:
-        return ""
-    last = lines[-1]
-    if last.startswith("forge-slack: "):
-        last = last[len("forge-slack: "):]
-    return _sanitize_log_text(last, data)
+        return []
+    result: list[str] = []
+    for raw in chunk.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("forge-slack: "):
+            line = line[len("forge-slack: "):]
+        result.append(_sanitize_log_text(line, data))
+    return result
+
+
+def _read_startup_error(log_path: Path, offset: int, data: dict) -> str:
+    lines = _read_log_lines(log_path, offset, data)
+    return lines[-1] if lines else ""
+
+
+def _read_shutdown_error(log_path: Path, offset: int, data: dict) -> str:
+    for line in reversed(_read_log_lines(log_path, offset, data)):
+        if "Slack Socket Mode did not close cleanly" in line or "Slack Socket Mode close failed" in line:
+            return line
+    return ""
 
 
 def _build_status(directory: Path, data: dict) -> dict:
     inbox_path = slack_inbox.inbox(directory, data["user_id"])
     live = slack_inbox.query_status(inbox_path)
+    lock_held = True if live is not None else slack_inbox.is_lock_held(inbox_path)
+    status_unavailable = live is None and lock_held
     live_by_key = {
         (item["channel"], item["session"]): item
         for item in (live.get("sessions", []) if live is not None else [])
@@ -197,13 +226,26 @@ def _build_status(directory: Path, data: dict) -> dict:
                     "armed": False,
                     "queued": 0,
                 })
-    return {
-        "running": live is not None,
-        "connected": bool(live.get("connected", False)) if live is not None else False,
+    report: dict = {
+        "running": live is not None or lock_held,
+        "connected": (
+            bool(live.get("connected", False))
+            if live is not None
+            else (None if status_unavailable else False)
+        ),
         "pid": live.get("pid") if live is not None else None,
         "projects": projects,
         "sessions": sessions,
     }
+    if status_unavailable:
+        report["status_unavailable"] = True
+        report["note"] = (
+            "A live Slack listener holds the inbox lock but did not answer status requests "
+            "(likely an older foreground listener or an unresponsive process). Stop that "
+            "forge-slack listen process (for example with Ctrl-C in its terminal), then "
+            "restart with: forge-slack listen --background"
+        )
+    return report
 
 
 def _format_status(report: dict) -> str:
@@ -214,17 +256,28 @@ def _format_status(report: dict) -> str:
         "rearming": "re-arming (wait)",
         "unarmed": "unarmed",
     }
-    if report["running"]:
-        lines = [f"Slack listener: running (pid {report['pid']})"]
+    unavailable = bool(report.get("status_unavailable"))
+    if unavailable:
+        lines = [
+            "Slack listener: running (status unavailable; older or unresponsive listener)",
+            "Slack connection: unknown",
+        ]
+    elif report["running"]:
+        lines = [
+            f"Slack listener: running (pid {report['pid']})",
+            f"Slack connection: {'connected' if report['connected'] else 'disconnected'}",
+        ]
     else:
-        lines = ["Slack listener: stopped"]
-    lines.append(f"Slack connection: {'connected' if report['connected'] else 'disconnected'}")
+        lines = [
+            "Slack listener: stopped",
+            "Slack connection: disconnected",
+        ]
     lines.append("Projects:")
     sessions_by_key = {(item["channel"], item["session"]): item for item in report["sessions"]}
     for project in report["projects"]:
         alias_suffix = f", alias {project['alias']}" if project.get("alias") else ""
         lines.append(f"  {project['path']} (channel {project['channel']}{alias_suffix}):")
-        if report["running"]:
+        if report["running"] and not unavailable:
             for sess_name in project["sessions"]:
                 info = sessions_by_key.get((project["channel"], sess_name), {})
                 state = mode_labels.get(info.get("mode", "unarmed"), "unarmed")
@@ -232,7 +285,12 @@ def _format_status(report: dict) -> str:
                 lines.append(f"    {sess_name}: {state}, {queued} queued")
         else:
             lines.append(f"    sessions: {', '.join(project['sessions'])}")
-    if not report["running"]:
+    if unavailable:
+        lines.append(
+            "Stop the existing forge-slack listen process (for example with Ctrl-C in its "
+            "terminal), then restart with: forge-slack listen --background"
+        )
+    elif not report["running"]:
         lines.append("Start it with: forge-slack listen --background")
     return "\n".join(lines)
 
@@ -248,7 +306,7 @@ def _start_background_listener(directory: Path, data: dict) -> int:
         slack_inbox.private(log_path, info, stat.S_IFREG, 0o600)
         log_offset = info.st_size
         proc = subprocess.Popen(
-            [sys.executable, "-m", "forge.slack", "listen"],
+            [sys.executable, "-P", "-m", "forge.slack", "listen"],
             stdin=subprocess.DEVNULL,
             stdout=log_fd,
             stderr=log_fd,
@@ -281,6 +339,30 @@ def _start_background_listener(directory: Path, data: dict) -> int:
     )
 
 
+def _is_listener_cmdline(tokens: list[str]) -> bool:
+    if not tokens:
+        return False
+    first = tokens[0]
+    if first == "forge-slack" or first.endswith("/forge-slack"):
+        return tokens[1:] == ["listen"]
+    idx = 1
+    while idx < len(tokens):
+        tok = tokens[idx]
+        if tok == "-m":
+            return (
+                idx + 2 < len(tokens)
+                and tokens[idx + 1] == "forge.slack"
+                and tokens[idx + 2:] == ["listen"]
+            )
+        if tok in ("-c", "--"):
+            return False
+        if tok.startswith("-"):
+            idx += 2 if tok in ("-W", "-X") else 1
+            continue
+        return (tok == "forge-slack" or tok.endswith("/forge-slack")) and tokens[idx + 1:] == ["listen"]
+    return False
+
+
 def _inspect_listener_pid(pid: int) -> bool | None:
     try:
         result = subprocess.run(
@@ -308,37 +390,45 @@ def _inspect_listener_pid(pid: int) -> bool | None:
         tokens = shlex.split(cmdline)
     except ValueError:
         tokens = cmdline.split()
-    has_binary = any(
-        tok == "forge.slack" or tok == "forge-slack" or tok.endswith("/forge-slack")
-        for tok in tokens
-    )
-    return has_binary and "listen" in tokens and "--background" not in tokens
+    return _is_listener_cmdline(tokens)
 
 
 def _stop_listener(directory: Path, data: dict) -> int:
     pid_path = slack_inbox.pid_file(directory, data["user_id"])
     inbox_path = slack_inbox.inbox(directory, data["user_id"])
+    lock_held = slack_inbox.is_lock_held(inbox_path)
+    live = slack_inbox.query_status(inbox_path)
     if not pid_path.exists():
+        if lock_held:
+            raise ValueError(
+                "A live Slack listener holds the inbox lock without a PID file (likely an older "
+                "foreground listener). Stop that forge-slack listen process manually (for example "
+                "with Ctrl-C in its terminal) before restarting."
+            )
         print("Slack listener is already stopped.")
         return 0
     pid = slack_inbox.read_pid_file(pid_path)
-    if pid is None:
+    if not lock_held:
         pid_path.unlink(missing_ok=True)
         print("Slack listener is already stopped (removed stale PID file).")
         return 0
-    state = _inspect_listener_pid(pid)
-    if state is None:
-        pid_path.unlink(missing_ok=True)
-        print("Slack listener is already stopped (removed stale PID file).")
-        return 0
-    if state is False:
-        if not slack_inbox.is_lock_held(inbox_path):
-            pid_path.unlink(missing_ok=True)
-            print("Slack listener is already stopped (removed stale PID file).")
-            return 0
+    if live is None:
+        raise ValueError(
+            "A live Slack listener holds the inbox lock but did not answer status requests "
+            "(likely an older or unresponsive listener). Stop that forge-slack listen process "
+            "manually (for example with Ctrl-C in its terminal) before restarting."
+        )
+    live_pid = live.get("pid")
+    if pid is None or live_pid != pid:
+        raise ValueError(
+            f"Refusing to stop PID {pid}: this inbox is owned by PID {live_pid}."
+        )
+    if _inspect_listener_pid(pid) is not True:
         raise ValueError(
             f"Refusing to stop PID {pid}: it does not belong to your forge-slack listen process."
         )
+    log_path = slack_inbox.log_file(directory)
+    log_offset = _log_size(log_path)
     try:
         os.kill(pid, signal.SIGTERM)
     except ProcessLookupError:
@@ -350,6 +440,12 @@ def _stop_listener(directory: Path, data: dict) -> int:
         alive = _inspect_listener_pid(pid) is True
         if (not alive and not pid_path.exists() and not inbox_path.exists()
                 and not slack_inbox.is_lock_held(inbox_path)):
+            close_detail = _read_shutdown_error(log_path, log_offset, data)
+            if close_detail:
+                raise ValueError(
+                    f"Stopped Slack listener (pid {pid}), but closing Slack Socket Mode failed "
+                    f"({close_detail}). Check {log_path} for details."
+                )
             print(f"Stopped Slack listener (pid {pid}).")
             return 0
         time.sleep(0.05)

@@ -233,6 +233,7 @@ def listen(directory: Path, config: dict) -> None:
         if threading.current_thread() is threading.main_thread():
             previous_sigterm = signal.signal(signal.SIGTERM, _handle_sigterm)
             installed_sigterm = True
+        close_error: Exception | None = None
         try:
             client.socket_mode_request_listeners.append(event)
             client.connect()
@@ -248,7 +249,12 @@ def listen(directory: Path, config: dict) -> None:
                 signal.signal(signal.SIGTERM, previous_sigterm)
             try:
                 client.close()
-            except Exception:
-                pass
+            except Exception as err:
+                close_error = err
+                logger.warning("Slack Socket Mode close failed (%s).", type(err).__name__)
             inbox_thread.join(timeout=2)
             slack_inbox.remove_pid_file(pid_path, os.getpid())
+        if close_error is not None:
+            raise ValueError(
+                f"Slack Socket Mode did not close cleanly ({type(close_error).__name__})."
+            ) from None
