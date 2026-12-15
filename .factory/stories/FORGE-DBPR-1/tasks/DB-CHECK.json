@@ -93,23 +93,74 @@
       "security": false,
       "title": "Gate: functional check",
       "work": 1
+    },
+    {
+      "area": "pg_container() in tests/test_pr_database_tests.py",
+      "file": "tests/test_pr_database_tests.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 179,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Gate: PostgreSQL 18 rejects the database test fixture's mount",
+      "work": 1
+    },
+    {
+      "area": "db_client() in tests/test_pr_database_tests.py",
+      "file": "tests/test_pr_database_tests.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 206,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Follow-up: Quote the Python executable in the database test fixture",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "14368c119b4d0ca0cd98d26f8c373eca535ffcd02a90f3eeada9cd15165f6cf0",
-    "changed": "8d9e4ce36b73a56091897cd939a4ea493902d2254db1f3f0844e53bf33ea68c4",
-    "commit": "c8e8afd697c5dba82809fa4fb5465070346b9ee7",
+    "branch_diff": "d160b0f5b4fd5d881aece5f7fdc28c1be24a230e876d153edff574840295e030",
+    "changed": "896983fd0a3fdba4e6d8c2ede5ed48d1152bb0d886761db182d7ee03fafd7ea5",
+    "commit": "e9d0a5f4b10402c92067159e394efc0eee53f132",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "11d2b50d-67a3-459f-bfb5-6b930cadbbe2",
-    "last_finding_number": 7,
+    "finding_numbers": {
+      "1": 8,
+      "2": 9
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - running the related database test with FORGE_CONTAINERS=1 on Linux.\nThe fixture mounts tmpfs at /var/lib/postgresql/data while requesting postgres:18-alpine. The [PostgreSQL 18 Dockerfile](https://github.com/docker-library/postgres/blob/master/18/alpine3.24/Dockerfile#L198-L201) uses /var/lib/postgresql/18/docker, and its [entrypoint](https://github.com/docker-library/postgres/blob/master/18/alpine3.24/docker-entrypoint.sh#L226-L240) explicitly rejects the unused legacy mount. The container exits before readiness, so the promised Postgres delete-scope test cannot run. Mount tmpfs at /var/lib/postgresql instead.",
+        "file": "tests/test_pr_database_tests.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 179,
+        "priority": "P1",
+        "title": "Gate: PostgreSQL 18 rejects the database test fixture's mount",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nCase: normal use - a developer runs the suite from a checkout or virtual environment whose path contains spaces.\nDB_LIST interpolates the absolute Python executable into both shell commands without quoting it. The shell splits the executable path and the selected database runs fail before reaching the assertions. Quote the executable in both TOML commands, as the fixture already does for its full-suite command.\nAdds work: quote the fixture executable path; F 1 x H 2 = 2; 2 x C = 2",
+        "file": "tests/test_pr_database_tests.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 206,
+        "priority": "P2",
+        "title": "Follow-up: Quote the Python executable in the database test fixture",
+        "work": 1
+      }
+    ],
+    "id": "95176a4b-f5a9-4c21-9f92-7ac4ddb6d894",
+    "last_finding_number": 9,
     "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T02:52:07.871658+00:00",
@@ -198,6 +249,10 @@
       "at": "2026-12-15T02:25:18.135098+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T02:40:37.640057+00:00",
+      "step": "review"
     }
   ],
   "stop": {

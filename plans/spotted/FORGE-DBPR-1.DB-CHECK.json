@@ -65,6 +65,28 @@
       "item": "FORGE-DBPR-1/DB-CHECK",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pr_database_tests.py\tFollow-up: Quote the Python executable in the database test fixture",
+      "kind": "edge",
+      "path": "tests/test_pr_database_tests.py",
+      "line": 206,
+      "text": "Follow-up: Quote the Python executable in the database test fixture",
+      "from": "review",
+      "item": "FORGE-DBPR-1/DB-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pr_database_tests.py\tGate: PostgreSQL 18 rejects the database test fixture's mount",
+      "kind": "edge",
+      "path": "tests/test_pr_database_tests.py",
+      "line": 179,
+      "text": "Gate: PostgreSQL 18 rejects the database test fixture's mount",
+      "from": "review",
+      "item": "FORGE-DBPR-1/DB-CHECK",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
