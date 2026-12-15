@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-15T13:52:29.674849+00:00
-seconds: 104.316
-read_hash: 533ed86f89dc806c60a30d3d67b26b7eca19653c
-round: 2
+read_at: 2026-12-15T13:57:54.179041+00:00
+seconds: 65.461
+read_hash: 3982b5292d00a88d42edd2ce4ac60b19a810cff5
+round: 3
 passed: yes
-doc_seen: 533ed86f89dc806c60a30d3d67b26b7eca19653c
+doc_seen: 3982b5292d00a88d42edd2ce4ac60b19a810cff5
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 8cdfbe3e0fffaca1e8cd91a7b79d6b9bb18c1353
+notes_seen: 711386308f0a7b30a6c63097226539c121a22c5a
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a279f1-1d16-71b0-a559-210f2b7425b3
 session:
 loop_choice: accept
 loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-15T13:50:45.085859+00:00
-run_ended_at: 2026-12-15T13:52:29.369902+00:00
+run_started_at: 2026-12-15T13:56:48.539484+00:00
+run_ended_at: 2026-12-15T13:57:53.977756+00:00
 ---
 # Cold read notes
 
@@ -199,3 +199,37 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Plan gap
     `plans/FORGE-SLACK-UX-2.md:37–52,110` still combines two independently demonstrable outcomes. Setup verifies credentials and writes the configuration. Name resolution and readable signatures change the existing send path at `src/forge/slack_post.py:230–267`. Separate their acceptance checks and ownership, with the first task pinning the shared configuration format.
     Gain 3, Work 2, Harm 3
+
+## Round 3
+
+25. Disputed keep 19: A reconnecting Claude session can still receive another project's messages.
+    Raise: Security
+    Case: normal use - a developer moves a session name to another project sharing the channel and restarts the listener while Claude remains open.
+    `plans/FORGE-SLACK-UX-2.md:79–82` checks saved Codex bindings only. `src/forge/slack.py:120–131` automatically reconnects Claude using its previous channel and session without supplying the checkout. `src/forge/slack_inbox.py:405–417,455–467` accepts that registration. The old coordinator can receive the new project's messages. Apply the same ownership check to reconnecting channels and extend the restart test at `tests/test_slack_wake.py:608–628` to prove rejection after reassignment.
+    Adds work: validate checkout ownership on channel reconnection; F 2 x H 3 = 6; 2 x C = 4
+    Gain 5, Work 3, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+26. Disputed keep 20: A local handoff can erase the receiving coordinator's new subscription.
+    Raise: Plan gap
+    Case: normal use - one coordinator hands a thread to another session on the same laptop.
+    `plans/FORGE-SLACK-UX-2.md:88–91` registers the receiving session when Slack delivers the handoff, but the sender subsequently issues `untrack_thread` with only the channel and thread timestamp. Both sessions share the inbox created at `src/forge/slack_transport.py:59–65`. If delivery happens first, the sender removes the new subscription. Limit removal to the previous session and prove that the receiving session wakes in both event orders. The test at line 96 checks only that the old session stays silent.
+    Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+27. Advisory: The documented reply command ends thread following during an ordinary conversation.
+    Raise: Functional
+    Case: normal use - a teammate asks a question, the coordinator answers, and the teammate replies without another mention.
+    `src/forge/templates/run-reference.md:45,58` directs coordinators to address replies to the sender. `plans/FORGE-SLACK-UX-2.md:89–91` treats every such outgoing address as a handoff and clears the subscription. Distinguish an ordinary answer from a transfer of responsibility, and prove the full question, answer and untagged follow-up sequence.
+    Gain 4, Work 3, Harm 3
+
+28. Advisory: A delayed shipped card can credit the wrong prerequisite for unblocking a part.
+    Raise: Functional
+    Case: normal use - two prerequisites merge before their respective shipped notices are posted.
+    `plans/FORGE-SLACK-UX-2.md:102–107` checks whether every prerequisite is merged now. Both notices can therefore claim the same dependent. `src/forge/git/item_records.py:27–32` establishes presence only, while `src/forge/story.py:936–940` already identifies when a task reached the default branch. Require evidence that the named item completed the prerequisite set, or omit the unverified claim.
+    Gain 3, Work 3, Harm 3
+
+29. Advisory: Split: ITEM-CARDS → card enrichment and installation compatibility.
+    Raise: Plan gap
+    `plans/FORGE-SLACK-UX-2.md:98–109,119` now defines two separately demonstrable outcomes. Card enrichment changes the send path at `src/forge/slack_post.py:230–275`. Installation compatibility concerns delivery across all five parts, checked through `tests/test_guide_loads_by_topic.py:9–29` and `tests/test_upgrade_to_installed_release.py:524–535`. Give the final compatibility check its own task covering item 6, leaving card enrichment responsible for item 5.
+    Gain 3, Work 2, Harm 2
