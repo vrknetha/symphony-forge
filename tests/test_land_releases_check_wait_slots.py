@@ -236,11 +236,12 @@ def test_2_reduced_limit_retries_only_when_unrestricted_slots_are_free(client, m
         _install(env.repo.bin, "tasklist", f'''#!{sys.executable}
 import os, pathlib, subprocess, sys
 if sys.argv[1:] == ["/FO", "CSV", "/NH"]:
+    busy = pathlib.Path({runner_busy.as_posix()!r}).exists()
     pid_file = pathlib.Path({land_pid.as_posix()!r})
     if pid_file.exists() and str(os.getppid()) == pid_file.read_text("utf-8").strip():
         with pathlib.Path({runner_polls.as_posix()!r}).open("a", encoding="utf-8") as out:
-            out.write("tasklist\\n")
-    if pathlib.Path({runner_busy.as_posix()!r}).exists():
+            out.write("busy\\n" if busy else "idle\\n")
+    if busy:
         print('"Runner.Worker.exe","1","Console","1","1 K"')
 else:
     sys.exit(subprocess.call([{real_tasklist!r}, *sys.argv[1:]]))
@@ -250,11 +251,12 @@ else:
         _install(env.repo.bin, "ps", f'''#!{sys.executable}
 import os, pathlib, subprocess, sys
 if sys.argv[1:] == ["-axo", "comm="]:
+    busy = pathlib.Path({runner_busy.as_posix()!r}).exists()
     pid_file = pathlib.Path({land_pid.as_posix()!r})
     if pid_file.exists() and str(os.getppid()) == pid_file.read_text("utf-8").strip():
         with pathlib.Path({runner_polls.as_posix()!r}).open("a", encoding="utf-8") as out:
-            out.write("ps\\n")
-    if pathlib.Path({runner_busy.as_posix()!r}).exists():
+            out.write("busy\\n" if busy else "idle\\n")
+    if busy:
         print("Runner.Worker")
 else:
     sys.exit(subprocess.call([{real_ps!r}, *sys.argv[1:]]))
@@ -311,9 +313,14 @@ else:
         assert runner_busy.exists()
         assert "Starting three." not in output_file.read_text("utf-8")
 
-        # While both unrestricted places are occupied, ending the external runner cannot admit three;
-        # land --all must stay in an untimed wait with zero timed waits and flat busy_runners() polls.
-        _until(lambda: runner_polls.exists() and runner_polls.stat().st_size > 0, "land --all to query busy_runners")
+        # Require land --all to observe the busy external runner (reducing limit from 2 to 1) while
+        # both unrestricted places are still occupied, before measuring the untimed wait.
+        _until(
+            lambda: runner_polls.exists() and "busy" in runner_polls.read_text("utf-8").splitlines(),
+            "land --all to observe the busy external runner while both closes are held",
+        )
+        assert not go_one.exists() and not go_two.exists()
+        assert {"one", "two"} <= started_reviews()
         quiet_deadline = time.monotonic() + 10.0
         def _sizes() -> tuple[int, int]:
             return (
