@@ -27,18 +27,14 @@ from test_story import approved_constitution
 def assert_unfinished_work_guide(guide: str) -> None:
     """Assert the coordinator guide explains stops, questions, teammate recovery, and merge policy."""
     normalized = " ".join(guide.split())
-    assert "shares it on the item's existing open Forge pull request" in normalized
-    assert "in `forge next`, offline `forge next --wait`, and `forge board`" in normalized
-    assert "Stops before a pull request exists stay visible on the original checkout." in normalized
-    assert "reclassifies already parked items on upgrade and recovers routine stops itself" in normalized
-    assert "a teammate's runner can claim that exact branch tip for five minutes" in normalized
-    assert "saves one question for the assigned developer or recorded starter login" in normalized
-    assert "teammate recovery leaves owner decisions with the original owner." in normalized
-    assert "Failed desktop notices retry without `forge next --wait` after one minute" in normalized
-    assert "doubling up to 30 minutes for 24 hours" in normalized
-    assert "at most one reminder per 24 hours on an existing runner pass" in normalized
-    assert "Ready pull requests under `merge = \"human\"` still need a person to merge them" in normalized
-    assert "keeps polling past 24 hours" in normalized
+    assert "Stops save locally (original checkout before a pull request) and share on open pull requests" in normalized
+    assert "`forge next`, offline `forge next --wait`, and `forge board`" in normalized
+    assert "reclassifies parked work on upgrade, recovers routine stops" in normalized
+    assert "lets teammates claim a routine stop on an open pull request's exact tip while offline" in normalized
+    assert "Owner questions stay with the assignee or starter" in normalized
+    assert "retry failed notices without `--wait` (1-30m for 24h, then on wake)" in normalized
+    assert "remind daily until answered" in normalized
+    assert '`merge = "human"` still needs a person and polls past 24h' in normalized
 
 
 STORY = "FORGE-RUNNER-2"
