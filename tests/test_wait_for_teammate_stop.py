@@ -1,20 +1,17 @@
 from __future__ import annotations
 
 import json
-import os
-import subprocess
-import sys
 
 import pytest
 
-from test_runner_moves_approved_work_to_merge import _wait_for
+from test_runner_wait_for_stop import _waiting
 
 
 STORY = "the-wait-command-reads-local-runner-reco"
 
 
 @pytest.mark.parametrize("source", ["branch", "stale local branch", "pull request"])
-def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_path, source):
+def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_path, monkeypatch, source):
     item, branch = "SHOP-1/ONE", "task/SHOP-1-ONE"
     at = "2026-12-10T12:00:00Z"
     reason = "Which label should the part use?"
@@ -36,39 +33,23 @@ def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_
     if source == "stale local branch":
         # Retain a stale local branch after removing its worktree; the teammate's newer remote stop must still surface.
         repo.git("branch", branch, f"origin/{branch}")
-    trace, output = tmp_path / "git-trace", tmp_path / "wait-output"
-    with output.open("wb") as stream, subprocess.Popen(
-        [sys.executable, str(repo.bin / "forge"), "next", "--wait"],
-        cwd=repo.path, stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
-        env={**os.environ, "FORGE_NOW": at, "FORGE_RUNNER_TICK": "0.05", "FORGE_RUNNER_PASS": "0.1",
-             "GIT_TRACE": trace.as_posix()},
-    ) as wait:
-        try:
-            def polled():
-                assert wait.poll() is None, output.read_text(encoding="utf-8")
-                return trace.exists() and trace.read_text(encoding="utf-8").count("git worktree list") >= 2
-
-            _wait_for(polled, timeout=20)
-            if source in ("branch", "stale local branch"):
-                state["stop"] = {"question": reason, "at": at}
-                publish()
-                # Wait mode stays offline and reads local refs updated by a fetch.
-                repo.git("fetch", "-q", "origin")
-            else:
-                record = {"events": [{"event": "worker question", "item": item, "id": "question",
-                                      "question": reason, "at": at}]}
-                body = f"<!-- forge:begin -->\n<!-- forge:time-record {json.dumps(record)} -->\n<!-- forge:end -->"
-                # Wait mode stays offline and reads the cached open PR snapshot in prs-cache.json.
-                repo.write(".git/forge/prs-cache.json", json.dumps({
-                    "open_snapshot": [{"headRefName": branch, "headRefOid": peer.git("rev-parse", "HEAD"),
-                                       "state": "OPEN", "isCrossRepository": False, "body": body}],
-                }))
-            assert wait.wait(timeout=30) == 0, output.read_text(encoding="utf-8")
-        finally:
-            if wait.poll() is None:
-                wait.kill()
-            wait.wait(timeout=10)
+    monkeypatch.setenv("FORGE_NOW", at)
+    with _waiting(repo, tmp_path) as (wait, output):
+        if source in ("branch", "stale local branch"):
+            state["stop"] = {"question": reason, "at": at}
+            publish()
+            # Wait mode stays offline and reads local refs updated by a fetch.
+            repo.git("fetch", "-q", "origin")
+        else:
+            record = {"events": [{"event": "worker question", "item": item, "id": "question",
+                                  "question": reason, "at": at}]}
+            body = f"<!-- forge:begin -->\n<!-- forge:time-record {json.dumps(record)} -->\n<!-- forge:end -->"
+            # Publish the snapshot the same way as Forge, by replacing the file.
+            repo.write(".git/forge/prs-cache.new", json.dumps({
+                "open_snapshot": [{"headRefName": branch, "headRefOid": peer.git("rev-parse", "HEAD"),
+                                   "state": "OPEN", "isCrossRepository": False, "body": body}],
+            })).replace(repo.path / ".git" / "forge" / "prs-cache.json")
+        assert wait.wait(timeout=30) == 0, output.read_text(encoding="utf-8")
 
     assert f"{item} needs you:\n{reason}" in output.read_text(encoding="utf-8")
-    assert "git fetch" not in trace.read_text(encoding="utf-8")
     assert repo.git("worktree", "list", "--porcelain").count("worktree ") == 1

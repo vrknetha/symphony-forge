@@ -10,7 +10,12 @@ on:
       - '.github/workflows/forge-next.yml'
       - 'src/forge/runner.py'
       - 'src/forge/runner_events.py'
+      - 'src/forge/cli.py'
+      - 'src/forge/stops.py'
       - 'tests/test_runner_events.py'
+      - 'tests/test_runner_wait_for_stop.py'
+      - 'tests/test_wait_for_teammate_stop.py'
+      - 'tests/test_wait_with_read_only_git.py'
   push:
     tags: ['v*']
   schedule:
@@ -78,6 +83,11 @@ jobs:
           -n 3
       - name: Check that file changes and child exits wake the runner
         run: uv run --frozen --python 3.11 pytest -q -m platform tests/test_runner_events.py::test_1_runner_wakes_on_either_event
+      - name: Check that a quiet wait returns when work changes
+        run: >-
+          uv run --frozen --python 3.11 pytest -q
+          tests/test_runner_wait_for_stop.py::test_5_wait_returns_on_first_new_stop
+          tests/test_wait_for_teammate_stop.py tests/test_wait_with_read_only_git.py
       - name: Check Windows runner view and stop notices
         if: runner.os == 'Windows'
         run: >-
