@@ -136,8 +136,8 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "906e50e605d43be21eb20d9bb0d7032bb11f2ee8f353f282b8d1491625d2cb55",
-    "changed": "81f10a97c71c57e9cdbd5c2ed848cbaeca6cbb0e0aa65a0e8a7fd777e91e1f46",
+    "branch_diff": "697703255f753514e0714f63fd8d4585d05c3ffad774bbc12da623d68a588f1a",
+    "changed": "952d4aceded2800fea3822d146e2e03552647a7ac5badbd88a9e540eb1bcb42a",
     "commit": "1a0f98e16a352d6bb613c1c5865dc81486d46ccb",
     "dismissals": [],
     "family": "codex",
@@ -198,7 +198,7 @@
     "status": "clean"
   },
   "round": 8,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
