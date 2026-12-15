@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-15T02:03:25.786533+00:00",
+  "branch": "task/FORGE-NOMISS-1-SHIP",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T00:20:24.289221+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:00:40.261931+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6bbd0940-a141-4078-80f0-2cd7bc5962d5"
+    },
+    {
+      "at": "2026-12-15T02:03:25.771770+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
