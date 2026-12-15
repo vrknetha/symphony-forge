@@ -27,6 +27,9 @@ def config(directory: Path) -> dict:
                         ("team_id", "T"), ("user_id", ("U", "W"))):
         if not isinstance(data.get(key), str) or not data[key].startswith(prefix):
             raise ValueError(f"Set a valid {key} in slack.toml.")
+    for opt_key in ("machine", "coordinator_name"):
+        if opt_key in data and not isinstance(data[opt_key], str):
+            raise ValueError(f"Set {opt_key} to a string in slack.toml.")
     bots = data.get("bots")
     if not isinstance(bots, dict) or not all(isinstance(owner, str) for owner in bots.values()):
         raise ValueError("Set a bot-to-user map in [bots] in slack.toml.")
@@ -43,6 +46,11 @@ def config(directory: Path) -> dict:
                            and ":" not in name for name in sessions)
                 or len(set(sessions)) != len(sessions)):
             raise ValueError("Give each Slack project a distinct channel and named sessions.")
+        names = project.get("names")
+        if names is not None and (
+                not isinstance(names, dict)
+                or not all(isinstance(k, str) and isinstance(v, str) for k, v in names.items())):
+            raise ValueError("Set [projects.<path>.names] to a session-to-name map in slack.toml.")
         channels.add(channel)
     return data
 
@@ -221,6 +229,17 @@ def main(argv=None) -> int:
         help="Sending session name from slack.toml (defaults to the first session)",
     )
     send_parser.add_argument("--thread", help="Original message timestamp (thread_ts) for a threaded reply")
+    send_parser.add_argument(
+        "--ack-ts",
+        help="Triggering message timestamp for reaction swap on addressed replies",
+    )
+    send_parser.add_argument(
+        "--kind",
+        help="Intent kind: ask, handoff, blocked, decision, fyi, claimed, or shipped",
+    )
+    send_parser.add_argument("--item", help="Optional active story or task key for the signature")
+    send_parser.add_argument("--host", help="Optional host label override (auto-detected when omitted)")
+    send_parser.add_argument("--name", help="Optional custom coordinator name override")
     args = parser.parse_args(argv)
     if args.command == "manifest":
         print(MANIFEST.read_text(encoding="utf-8"), end="")
@@ -249,6 +268,8 @@ def main(argv=None) -> int:
                 result = slack_post.send(
                     data, project, args.message,
                     to=args.to, session=args.session, thread_ts=args.thread,
+                    ack_ts=args.ack_ts, kind=args.kind, item=args.item,
+                    host=args.host, name=args.name, cwd=checkout,
                 )
                 print(json.dumps(result))
                 return 0
