@@ -9,18 +9,35 @@ import subprocess
 import sys
 from typing import Any
 
+from forge import slack_format
+
 ADDRESS = re.compile(r"^(?:forge-all|<@[UW][A-Za-z0-9]+>(?:[ \t]+[^\s:]+:)?)$")
 
 
-def format_send(user_id: str, session: str, text: str, *, to: str | None = None) -> str:
-    if not isinstance(text, str) or not text.strip():
-        raise ValueError("Provide a non-empty message to send.")
+def _validate_address(to: str | None) -> str | None:
     if to is None:
-        return text
+        return None
     address = re.sub(r"[ \t]+", " ", to.strip())
     if not ADDRESS.fullmatch(address):
         raise ValueError("Address Slack sends with <@USER_ID>, <@USER_ID> <session>:, or forge-all.")
-    return f"{address}\nFrom {user_id} {session}\n{text}"
+    return address
+
+
+def format_send(
+    user_id: str,
+    session: str,
+    text: str,
+    *,
+    to: str | None = None,
+    kind: str | None = None,
+) -> str:
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Provide a non-empty message to send.")
+    address = _validate_address(to)
+    normalized_kind = slack_format.normalize_kind(kind, addressed=address is not None)
+    return slack_format.format_envelope(
+        user_id, session, text, kind=normalized_kind, address=address,
+    )
 
 
 CHANNEL_ERRORS = frozenset({"channel_not_found", "not_in_channel", "is_archived"})
@@ -39,16 +56,19 @@ def _rejection_message(code: Any) -> str:
 
 
 def post_message(bot_token: str, channel: str, text: str, *,
-                 thread_ts: str | None = None) -> dict[str, Any]:
+                 thread_ts: str | None = None,
+                 blocks: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     from slack_sdk import WebClient
     from slack_sdk.errors import SlackApiError, SlackClientError
 
     sdk_log = logging.Logger("forge.slack.sdk")
     sdk_log.disabled = True
     client = WebClient(token=bot_token, logger=sdk_log)
-    kwargs: dict[str, str] = {"channel": channel, "text": text}
+    kwargs: dict[str, Any] = {"channel": channel, "text": text}
     if thread_ts is not None:
         kwargs["thread_ts"] = thread_ts
+    if blocks is not None:
+        kwargs["blocks"] = blocks
     try:
         response = client.chat_postMessage(**kwargs)
     except SlackApiError as error:
@@ -67,18 +87,80 @@ def post_message(bot_token: str, channel: str, text: str, *,
     return {"ok": True, "channel": channel, "ts": ts, "thread_ts": thread_ts or ts}
 
 
+def _clean_optional(value: str | None, flag: str, label: str) -> str | None:
+    if value is None:
+        return None
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError(f"Pass a non-empty {label} for {flag}.")
+    return cleaned
+
+
+def _resolve_person(
+    data: dict[str, Any],
+    *,
+    cwd: Path | None = None,
+    person: str | None = None,
+) -> str:
+    if isinstance(person, str) and person.strip():
+        return person.strip()
+    try:
+        proc = subprocess.run(
+            ["git", "config", "user.name"],
+            cwd=cwd, capture_output=True, text=True, check=False,
+        )
+    except OSError:
+        proc = None
+    if proc is not None and proc.returncode == 0 and proc.stdout.strip():
+        return proc.stdout.strip()
+    return str(data["user_id"]).strip()
+
+
 def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
          to: str | None = None, session: str | None = None,
-         thread_ts: str | None = None) -> dict[str, Any]:
+         thread_ts: str | None = None, ack_ts: str | None = None,
+         kind: str | None = None, item: str | None = None,
+         host: str | None = None, name: str | None = None,
+         person: str | None = None, cwd: Path | None = None) -> dict[str, Any]:
     chosen_session = session or project["sessions"][0]
     if chosen_session not in project["sessions"]:
         raise ValueError("Choose a session listed for this project in slack.toml.")
-    if thread_ts is not None:
-        thread_ts = thread_ts.strip()
-        if not thread_ts:
-            raise ValueError("Pass a non-empty Slack timestamp for --thread.")
-    body = format_send(data["user_id"], chosen_session, text, to=to)
-    return post_message(data["bot_token"], project["channel"], body, thread_ts=thread_ts)
+    clean_thread = _clean_optional(thread_ts, "--thread", "Slack timestamp")
+    clean_ack = _clean_optional(ack_ts, "--ack-ts", "Slack timestamp")
+    clean_item = _clean_optional(item, "--item", "item key")
+    clean_host = _clean_optional(host, "--host", "host label")
+    clean_name = _clean_optional(name, "--name", "coordinator name")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Provide a non-empty message to send.")
+    address = _validate_address(to)
+    normalized_kind = slack_format.normalize_kind(kind, addressed=address is not None)
+    body = slack_format.format_envelope(
+        data["user_id"], chosen_session, text, kind=normalized_kind, address=address,
+    )
+    resolved_host = clean_host if clean_host is not None else slack_format.detect_host()
+    resolved_machine = slack_format.resolve_machine(data)
+    resolved_name = slack_format.resolve_coordinator_name(
+        data, project, chosen_session, override=clean_name,
+    )
+    resolved_person = _resolve_person(data, cwd=cwd, person=person)
+    signature = slack_format.format_signature(
+        person=resolved_person,
+        session=chosen_session,
+        coordinator_name=resolved_name,
+        host=resolved_host,
+        machine=resolved_machine,
+        item=clean_item,
+    )
+    blocks = slack_format.format_blocks(
+        text, kind=normalized_kind, address=address, signature=signature,
+    )
+    result = post_message(
+        data["bot_token"], project["channel"], body, thread_ts=clean_thread, blocks=blocks,
+    )
+    result["kind"] = normalized_kind
+    if clean_ack is not None:
+        result["ack_ts"] = clean_ack
+    return result
 
 
 def branch_created(porcelain: str, branch: str) -> bool:
@@ -93,7 +175,7 @@ def branch_created(porcelain: str, branch: str) -> bool:
     return False
 
 
-def claim_notice(top: Path, branch: str) -> tuple[str, str] | None:
+def _claim_details(top: Path, branch: str) -> tuple[str, str, str | None] | None:
     if not branch.startswith("task/"):
         return None
     from forge import repo, review, task
@@ -108,15 +190,23 @@ def claim_notice(top: Path, branch: str) -> tuple[str, str] | None:
         tag = f"refs/tags/forge-start/{branch}"
         if repo.run("git", "show-ref", "--verify", "--quiet", tag, cwd=top).returncode == 0:
             starter = task.starters(top, tag).get(state_rel)
-    notice = f"Claimed {item} on {branch} by {starter}." if starter else f"Claimed {item} on {branch}."
+    notice = slack_format.format_claim_text(item, branch, starter)
+    return item, notice, starter
+
+
+def claim_notice(top: Path, branch: str) -> tuple[str, str] | None:
+    details = _claim_details(top, branch)
+    if details is None:
+        return None
+    item, notice, _starter = details
     return item, notice
 
 
 def announce_claim(top: Path, branch: str) -> None:
-    info = claim_notice(top, branch)
-    if info is None or os.name != "posix":
+    details = _claim_details(top, branch)
+    if details is None or os.name != "posix":
         return
-    item, notice = info
+    item, notice, starter = details
     directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "forge"
     if not (directory / "slack.toml").exists():
         return
@@ -128,9 +218,9 @@ def announce_claim(top: Path, branch: str) -> None:
         project = data["projects"].get(str(checkout))
         if project is None:
             return
-        post_message(data["bot_token"], project["channel"], notice)
+        send(data, project, notice, kind="claimed", item=item, person=starter, cwd=top)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
-        manual = f"forge-slack send {repo.quote(notice)}"
+        manual = f"forge-slack send --kind claimed --item {repo.quote(item)} {repo.quote(notice)}"
         print(
             f"Git claimed {item} on {branch}, but Slack did not accept the claim notice ({error}). "
             f"Share it manually with: {manual}",
