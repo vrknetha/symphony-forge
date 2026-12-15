@@ -1,0 +1,37 @@
+{
+  "accounting_since": "2026-12-15T01:11:03.259336+00:00",
+  "branch": "task/FORGE-RUNNER-EVENTS-1-EVENTS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "44e597b3-4a33-43da-9976-e1a3b57dcd43"
+    },
+    {
+      "at": "2026-12-14T02:53:28.155134+00:00",
+      "dependency": "FORGE-RUNAGE-1/PICKUP",
+      "ended_at": "2026-12-14T11:03:58Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "eac6ad1e-aa8d-421f-b4c5-2b410d13929f"
+    },
+    {
+      "at": "2026-12-14T11:05:48.206083+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c4443d37-4f97-4f76-b862-0bbfa688fca2"
+    },
+    {
+      "at": "2026-12-15T01:11:03.245424+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
