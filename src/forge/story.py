@@ -855,7 +855,8 @@ def worktree_entries(top: Path) -> list[dict[str, str]]:
 
 def live_worktree_entries(top: Path) -> list[dict[str, str]]:
     return [entry for entry in worktree_entries(top)
-            if "prunable" not in entry and Path(entry["worktree"]).is_dir()]
+            if "prunable" not in entry and Path(entry["worktree"]).is_dir()
+            and not Path(entry["worktree"]).parent.name.startswith(".forge-tidy-")]
 
 
 def missing_worktree(top: Path, branch: str) -> Path | None:
