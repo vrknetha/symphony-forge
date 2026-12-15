@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T17:54:51.394701+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T17:55:32.531198+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "f429cffb1d04bd983746978df1c26356163d8e22",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Run macOS and Windows installed-forge checks only on nightly, release tags, and manual runs"
+  "why": "Run macOS and Windows installed-forge checks only on nightly, release tags, and manual runs",
+  "worker": "antigravity"
 }
