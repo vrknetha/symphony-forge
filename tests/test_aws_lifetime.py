@@ -114,12 +114,17 @@ def test_5_a_machine_without_marks_or_past_three_hours_is_stopped(repo, gh, tmp_
     mark_calls = [c for c in guest["curl"] if c["headers"].get("x-amz-target") == "DynamoDB_20120810.UpdateItem"]
     assert len(mark_calls) >= 2
     assert all(c["sigv4"] == "aws:amz:ap-south-1:dynamodb" for c in mark_calls)
-    guest_mark_payload = json.loads(mark_calls[0]["data"])
+    mark_payloads = [json.loads(c["data"]) for c in mark_calls]
+    mark_times = [
+        int(next(v["N"] for v in payload["ExpressionAttributeValues"].values() if isinstance(v, dict) and "N" in v))
+        for payload in mark_payloads
+    ]
+    assert mark_times[0] == 1796119205
+    assert mark_times[1] == 1796119505
+    assert all(later - earlier == 300 for earlier, later in zip(mark_times, mark_times[1:]))
+    guest_mark_payload = mark_payloads[0]
     assert guest_mark_payload["Key"] == {"pk": {"S": "AROAEXAMPLE:i-0001"}}
-    recorded_now = next(
-        v["N"] for v in guest_mark_payload["ExpressionAttributeValues"].values()
-        if isinstance(v, dict) and "N" in v
-    )
+    recorded_now = str(mark_times[0])
 
     def guest_mark(instance_id):
         return {
@@ -152,6 +157,7 @@ def test_5_a_machine_without_marks_or_past_three_hours_is_stopped(repo, gh, tmp_
     assert fm_post_shutdowns.count(["shutdown", "-P", "+15"]) == 1
     assert ["shutdown", "-P", "+175"] not in fm_post_shutdowns
     assert fm_cmds.count(["sleep", "300"]) == 3
+    assert failed_marks_guest["clock"] - 1796119200 == 5 + 15 * 60
     assert ["SIGTERM"] in failed_marks_guest["runner"]
     assert fm_cmds[-1] == ["shutdown", "-P", "now"]
 
@@ -172,6 +178,17 @@ def test_5_a_machine_without_marks_or_past_three_hours_is_stopped(repo, gh, tmp_
     hc_cmds = hard_cap_guest["commands"]
     hc_apt_idx = next(i for i, c in enumerate(hc_cmds) if c[:2] == ["apt-get", "update"])
     hc_post_shutdowns = [c for c in hc_cmds[hc_apt_idx:] if c[0] == "shutdown"]
+    hc_mark_times = [
+        int(next(
+            v["N"] for v in json.loads(c["data"])["ExpressionAttributeValues"].values()
+            if isinstance(v, dict) and "N" in v
+        ))
+        for c in hard_cap_guest["curl"]
+        if c["headers"].get("x-amz-target") == "DynamoDB_20120810.UpdateItem"
+    ]
+    assert hc_mark_times == [1796119200 + 300 * step for step in range(36)]
+    assert hard_cap_guest["clock"] - 1796119200 == 175 * 60
+    assert hc_cmds.count(["sleep", "300"]) == 35
     assert ["shutdown", "-P", "+10"] in hc_post_shutdowns
     assert ["shutdown", "-P", "+5"] in hc_post_shutdowns
     assert ["SIGTERM"] in hard_cap_guest["runner"]
