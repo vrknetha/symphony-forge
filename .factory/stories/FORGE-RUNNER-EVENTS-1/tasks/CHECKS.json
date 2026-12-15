@@ -1,6 +1,13 @@
 {
   "accounting_since": "2026-12-15T16:14:17.374056+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-CHECKS",
+  "chat": {
+    "approval": "cc68fbd3b706a086e84197d6caada15024b1be076597516c2565aa5d2a792a40",
+    "claude": null,
+    "conversation": "01a27a7c-1ca3-7820-9b14-f87e77277ef2",
+    "head": null,
+    "start": "8e0456e83316afe5e84b0bfc5a7eb85910690e8a"
+  },
   "human_touches": 0,
   "round": 1,
   "status": "working",
