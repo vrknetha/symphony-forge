@@ -132,17 +132,14 @@ def work(args: argparse.Namespace) -> None:
 
 
 def refuse_blocked_merge(top: Path, item: str, command: str, stderr: str) -> None:
-    if "Your local changes to the following files would be overwritten by merge:" not in stderr:
-        return
-    files = "\n".join(f"  {line[3:]}" for line in _git_status(top, "-uno").splitlines())
-    raise repo.Refused(
-        f"Uncommitted files block the merge from the default branch for {item}:\n{files}",
-        f"Commit the changes or hand back the round, then run forge {command} {repo.quote(item)}",
-    )
+    from forge import land_repair
+    if error := land_repair.blocked_merge_refusal(top, item, command, stderr):
+        raise error
 
 
 def prepare(item: str, tool: str | None = None, *,
-            command: str = "work") -> tuple[re.Match[str], Path, tuple[str, str], box_rounds.Result | None]:
+            command: str = "work", allow_blocked_merge: bool = False) -> tuple[
+                re.Match[str], Path, tuple[str, str], box_rounds.Result | None]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
     from forge import stops
 
@@ -160,19 +157,9 @@ def prepare(item: str, tool: str | None = None, *,
             if recovered and (question := questions(recovered.output, recovered.nudged)):
                 identity = repo.record_event(top, item, "worker question", question=question)
                 box_rounds.record(top, item, question=question, question_id=identity)
-            merged = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
-                              env={**os.environ, "LC_ALL": "C"})
-            if merged.returncode and not merge_timings.resolve(top):
-                if not repo.merge_open(top):
-                    refuse_blocked_merge(top, item, command, merged.stderr)
-                    merged.check_returncode()
-                # Round records cannot commit during an unfinished merge. The full brief retries it.
-                files = git("diff", "--name-only", "--diff-filter=U", "-z", cwd=top).rstrip("\0").split("\0")
-                incoming = git("rev-parse", "MERGE_HEAD", cwd=top)
-                git("merge", "--abort", cwd=top)
-                first = (f"First, finish the merge of origin/{default}: run git merge {incoming}, "
-                         "resolve conflicts, and commit it before other work.\n"
-                         f"Conflicting files: {', '.join(files)}\n\n")
+            from forge import land_repair
+            first, incoming = land_repair.prepare_merge(
+                top, item, default, command, allow_blocked_merge=allow_blocked_merge)
         pending[item] = match, top, (first, incoming), recovered
     return pending[item]
 
@@ -194,7 +181,9 @@ def _work(args: argparse.Namespace) -> bool:
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
     selected = getattr(args, "tool", None)
-    match, top, (merge_first, incoming), recovered = prepare(item, selected, command=getattr(args, "words", "work"))
+    match, top, (merge_first, incoming), recovered = prepare(
+        item, selected, command=getattr(args, "words", "work"),
+        allow_blocked_merge=bool(getattr(args, "repair_note", "")))
     conflict_base = getattr(args, "conflict_base", None)
     repo.command_fact("prepared work", top, dict).pop(item)
     stop_reason = repo.command_fact("worker stop reason", top, dict).pop(item, "").partition("\nNext: ")[0]
@@ -211,6 +200,10 @@ def _work(args: argparse.Namespace) -> bool:
         if previous:
             repo.require_finished_merge(top, item)
         elif not conflict_base and completed and _dirty_after_restore(top, item, state):
+            if getattr(args, "repair_note", "") and not repo.merge_open(top):
+                from forge import land_repair
+                if not land_repair.check_uncommitted(top, item, state):
+                    return ""
             print(NUDGING, flush=True)
             return commit_nudge(top, base, incoming)
         return ""
@@ -376,7 +369,9 @@ def _work(args: argparse.Namespace) -> bool:
         if thread:
             fresh_brief, _ = _brief(match, top, state, findings, failing, note, question,
                                    round_number)
-        prefix = merge_first + (f"## Why Forge stopped\n\n{stop_reason}\n\n" if stop_reason else "")
+        repair_note = getattr(args, "repair_note", "")
+        prefix = (merge_first + (f"{repair_note}\n" if repair_note else "")
+                  + (f"## Why Forge stopped\n\n{stop_reason}\n\n" if stop_reason else ""))
         if conflict_base and merge_first:
             prefix += ("Use this round only to repair the merge. If the repair needs a product decision, "
                        "leave the conflict for the owner and ask a Question.\n\n")
