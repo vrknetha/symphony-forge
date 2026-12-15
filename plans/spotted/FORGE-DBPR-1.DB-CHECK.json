@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/pr_database.py\tDatabase commands can hide a failed test behind successful cleanup\tFORGE-DBPR-1/DB-CHECK",
+      "kind": "bug",
+      "path": "src/forge/pr_database.py",
+      "line": 275,
+      "text": "Database commands can hide a failed test behind successful cleanup",
+      "from": "blocking",
+      "item": "FORGE-DBPR-1/DB-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/pr_database.py\tMissing database selection output passes the required check\tFORGE-DBPR-1/DB-CHECK",
+      "kind": "bug",
+      "path": "src/forge/pr_database.py",
+      "line": 250,
+      "text": "Missing database selection output passes the required check",
+      "from": "blocking",
+      "item": "FORGE-DBPR-1/DB-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/pr_database.py\tReject database groups that omit their covered source paths\tFORGE-DBPR-1/DB-CHECK",
+      "kind": "bug",
+      "path": "src/forge/pr_database.py",
+      "line": 110,
+      "text": "Reject database groups that omit their covered source paths",
+      "from": "blocking",
+      "item": "FORGE-DBPR-1/DB-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pr_database_tests.py\tPrevent database tests from dropping tables in an existing Postgres container\tFORGE-DBPR-1/DB-CHECK",
+      "kind": "bug",
+      "path": "tests/test_pr_database_tests.py",
+      "line": 49,
+      "text": "Prevent database tests from dropping tables in an existing Postgres container",
+      "from": "blocking",
+      "item": "FORGE-DBPR-1/DB-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pr_database_tests.py\tTest: 1. A failing related database test blocks the required pull request check\tFORGE-DBPR-1/DB-CHECK",
+      "kind": "bug",
+      "path": "tests/test_pr_database_tests.py",
+      "line": 208,
+      "text": "Test: 1. A failing related database test blocks the required pull request check",
+      "from": "blocking",
+      "item": "FORGE-DBPR-1/DB-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pr_database_tests.py\tTest: 2. Unrelated changes skip the database tests, and the full run on main still runs the complete suite.\tFORGE-DBPR-1/DB-CHECK",
+      "kind": "bug",
+      "path": "tests/test_pr_database_tests.py",
+      "line": 288,
+      "text": "Test: 2. Unrelated changes skip the database tests, and the full run on main still runs the complete suite.",
+      "from": "blocking",
+      "item": "FORGE-DBPR-1/DB-CHECK",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
