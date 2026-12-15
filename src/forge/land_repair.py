@@ -255,7 +255,7 @@ def _fix_committed_paths(top: Path) -> set[str]:
         return set()
     return {
         path for path in repo.git("diff", "--name-only", "-z", "--no-renames",
-                                  baseline, "HEAD", cwd=top).split("\0")
+                                  "--diff-filter=d", baseline, "HEAD", cwd=top).split("\0")
         if path and not fix_record(path)
     }
 

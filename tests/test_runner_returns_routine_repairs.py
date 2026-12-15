@@ -113,6 +113,7 @@ def _start_task(land, tmp_path: Path, key: str = "SHOP", part: str = "T1",
     "tests_cell_edit_not_approved",
     "unscoped_fix_scratch_only",
     "unscoped_fix_mentioned_env_not_approved",
+    "unscoped_fix_deleted_env_retained_local",
     "unscoped_fix_committed_edit_preserves_env",
     "missing_row_repaired",
     "missing_row_removed",
@@ -128,6 +129,7 @@ def test_2_runner_land_child_routes_routine_stops_to_builder(case, land, tmp_pat
         "tests_cell_edit_not_approved",
         "unscoped_fix_scratch_only",
         "unscoped_fix_mentioned_env_not_approved",
+        "unscoped_fix_deleted_env_retained_local",
     }
     settings = ('merge = "agent"\ntest_place = "local"\ntest = "true"\nfast_test = "true"\n'
                 if local_mode else
@@ -210,6 +212,17 @@ def test_2_runner_land_child_routes_routine_stops_to_builder(case, land, tmp_pat
         preserved = tree / "notes" / "scratch.txt"
         preserved.parent.mkdir(parents=True, exist_ok=True)
         preserved.write_text(expected_preserved, encoding="utf-8")
+        _queue(land, RUNS, *_runs(GREEN))
+    elif case == "unscoped_fix_deleted_env_retained_local":
+        expected_preserved = "SECRET=keep-me\n"
+        land.commit(land.repo.path, ".env", expected_preserved, "Track .env on main")
+        land.repo.git("push", "-q", "origin", "main")
+        tree = _fix(land, "working", worked=True, changes={"app.py": "value = 1\n"},
+                    done_when="Remove .env from git tracking")
+        land.repo.git("rm", "-q", "--cached", ".env", cwd=tree)
+        land.repo.git("commit", "-q", "-m", "Stop tracking .env", cwd=tree)
+        preserved = tree / ".env"
+        assert preserved.is_file()
         _queue(land, RUNS, *_runs(GREEN))
     elif case in {"unscoped_fix_mentioned_env_not_approved", "unscoped_fix_committed_edit_preserves_env"}:
         tree = _fix(land, "working", worked=True, changes={"app.py": "value = 1\n"},
