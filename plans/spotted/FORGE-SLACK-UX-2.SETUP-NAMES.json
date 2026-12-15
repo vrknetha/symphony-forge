@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/slack_setup.py\tConcurrent setup sessions can silently overwrite another project's configuration\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 334,
+      "text": "Concurrent setup sessions can silently overwrite another project's configuration",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/slack_setup.py\tDisputed keep 3: An absent workspace ID bypasses the workspace safety check\tFORGE-SLACK-UX-2/SETUP-NAMES",
       "kind": "bug",
       "path": "src/forge/slack_setup.py",
@@ -28,6 +39,17 @@
       "path": "src/forge/slack_setup.py",
       "line": 272,
       "text": "Malformed bot tokens can leak through Slack SDK errors",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_setup.py\tNot done: Item 1 \u2014 replacing bot credentials can leave a broken bot identity in the merged configuration\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 478,
+      "text": "Not done: Item 1 \u2014 replacing bot credentials can leave a broken bot identity in the merged configuration",
       "from": "blocking",
       "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
       "status": "open",
