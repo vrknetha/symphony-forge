@@ -1163,6 +1163,11 @@
       "key": "FORGE-RUNNER-EVENTS-1",
       "title": "Keep Forge work moving without polling",
       "order": 143
+    },
+    {
+      "key": "FORGE-DBPR-1",
+      "title": "Run related database tests before merging client pull requests",
+      "order": 143
     }
   ],
   "epics": [

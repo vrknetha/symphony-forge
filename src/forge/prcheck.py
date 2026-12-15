@@ -585,7 +585,7 @@ CHOOSE = r"""          pin() {
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge import board_facts, quicktest, sync
+    from forge import board_facts, pr_database, quicktest, sync
 
     if repo.sample_data(top, cfg):
         return {}
@@ -655,6 +655,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         fixed = re.search(r"(?:^|\s)--splits(?:=|\s+)([1-9]\d*)\b", full_command)
     shared_groups = int(fixed[1]) if fixed else full_groups if cfg["test"] else groups
     ci_tests = repo.test_place(cfg) == "ci" and "tests" in cfg.get("checks", [])
+    db_tests = ci_tests and not source and (top / pr_database.CONFIG_PATH).is_file()
     browser_ci = not source and (
         any(name in package.get(field, {}) for field in ("dependencies", "devDependencies")
             for name in ("@playwright/test", "playwright"))
@@ -818,7 +819,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     if full_warning and not warning:
         full_suite = full_suite.replace("    steps:\n", "    steps:\n      - run: " + json.dumps(
             'echo "::warning::' + full_warning + '"') + "\n", 1)
-    template = WORKFLOW
+    template = pr_database.apply_workflow(WORKFLOW) if db_tests else WORKFLOW
     if (("{groups}" not in change_command and not repo.pytest_split(top, change_command))
             or re.search(r"(?:\{group\}|--shard=\d+)/\d+", change_command)):
         # A fixed shard count must keep every shard, even for a small change.
@@ -834,7 +835,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             "      - run: echo 'The trusted Forge review follows this run.'\n"
             "<full-suite-job>"
         )
-    elif groups == shared_groups == 1 and test_runner == regular_runner:
+    elif groups == shared_groups == 1 and test_runner == regular_runner and not db_tests:
         start = template.index("  docs-check:\n")
         tests = template.index("  tests:\n", start)
         runner = template.index("    runs-on:", tests)
@@ -891,6 +892,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<browser-packages>", test_setup + browser_packages.replace(
                     "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))
                 .replace("<full-browser-packages>", setup + browser_packages.replace("<reuse-condition>", ""))
+                .replace("<database-setup>", setup)
+                .replace("<database-runner>", json.dumps(test_runner))
                 .replace("      - uses: astral-sh/setup-uv@v6\n",
                          "      - uses: astral-sh/setup-uv@v6\n"
                          "        id: setup-uv\n"
@@ -958,11 +961,14 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                .replace("<install>", "uv tool install ." if source else sync.install_line("${FORGE_RELEASE#v}"))
                .replace("<runner>", json.dumps(regular_runner))
                .replace("<dispatch-workflow>", quote(dispatch_workflow or "", safe="")))
-    return {WORKFLOW_PATH: workflow,
-            REVIEW_WORKFLOW_PATH: trusted,
-            ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
-            ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
-                .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
+    shipped = {WORKFLOW_PATH: workflow,
+               REVIEW_WORKFLOW_PATH: trusted,
+               ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
+               ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
+                   .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
+    if db_tests:
+        shipped[pr_database.SCRIPT_PATH] = Path(pr_database.__file__).read_text(encoding="utf-8")
+    return shipped
 
 
 def workflow_entries(text: str) -> dict:
