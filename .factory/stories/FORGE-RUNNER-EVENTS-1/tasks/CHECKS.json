@@ -9,8 +9,170 @@
     "start": "8e0456e83316afe5e84b0bfc5a7eb85910690e8a"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_wait() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 383,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Recheck the pull request and other check results before accepting green",
+      "work": 2
+    },
+    {
+      "area": "Subscription.pause() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 281,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Give the final check at the wait deadline fresh evidence",
+      "work": 2
+    },
+    {
+      "area": "_wait() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 415,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: waits longer between requests when nothing changes or GitHub limits requests",
+      "work": 2
+    },
+    {
+      "area": "Subscription.pause() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 275,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Drop obsolete workflow-attempt reads from the wait schedule",
+      "work": 2
+    },
+    {
+      "area": "Subscription._limit() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 101,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Expire saved GitHub throttles when the machine clock resets on reboot",
+      "work": 2
+    },
+    {
+      "area": "test_5_concurrent_waiters_share_updates() in tests/test_github_watch.py",
+      "file": "tests/test_github_watch.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 60,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: make the batching proof tolerate equivalent GraphQL formatting",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "df43f93fef9da449ec006f530b8fce69892529aaea2d9fd89f4f22656462255c",
+    "changed": "6a0779bdbf4216116bf845ead6bad2a90eddb3eb89b41d431e7e05243470fe8f",
+    "commit": "6f98e80079c9262b49f0fd54137d87da14ebfe98",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Functional\nCase: normal use - A new commit arrives while the previous commit's tests are finishing.\nThe watcher backs off each endpoint independently. For example, at 60 seconds the tests start running while the pull request and commit statuses remain unchanged. The tests are due again at 120 seconds, but the other answers remain cached until 180 seconds. If the head changes or a status fails in between, `_wait` can accept the newly green tests against the old answers. The `watch.revalidate()` at checks.py:459 only expires evidence for a later subscriber. Refresh the remaining evidence before returning success. The concurrent test jumps directly from 65 to 300 seconds, missing this interval.",
+        "file": "src/forge/checks.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 383,
+        "priority": "P1",
+        "title": "Recheck the pull request and other check results before accepting green",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A check finishes during the last backoff interval of a bounded wait.\n`pause` wakes at the deadline even when the next read is due later, but `_current` still accepts the cached answer. With a 120-second wait and unchanged replies at 0 and 60 seconds, the next read is due at 180. A check that passes at 90 seconds is therefore reported as pending at 120 without another GitHub read. The `started >= deadline` condition in checks.py:482 does not force a refresh. This also affects `_let_finish`. The ruling calls for a final check, but the cache prevents it. Force that final read while respecting an outstanding GitHub retry deadline.",
+        "file": "src/forge/github_watch.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 281,
+        "priority": "P1",
+        "title": "Give the final check at the wait deadline fresh evidence",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A retried review job stays queued or running for several minutes.\nItem 5 requires that one watcher groups GitHub build and merge checks, uses GitHub's version tags where supported and waits longer between requests when nothing changes or GitHub limits requests. While `review_state` remains pending, every iteration calls `revalidate(active=True)`. That sets every saved deadline to zero and halves the delay at github_watch.py:250-252. Consequently `pause` falls back to the original poll interval indefinitely, even after repeated unchanged replies. Invalidate once when requesting the rerun and let unchanged replies back off afterward. The named proofs do not exercise a pending review rerun through successive unchanged intervals.",
+        "file": "src/forge/checks.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 415,
+        "priority": "P1",
+        "title": "Not done: waits longer between requests when nothing changes or GitHub limits requests",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Scale\nCase: normal use - GitHub starts another attempt of the tests workflow while close is waiting.\n`self.readings` accumulates every endpoint ever read by the subscription. The jobs URL in checks.py:1036 includes the workflow attempt. Once a new attempt is selected, the previous jobs endpoint is never refreshed again, but its expired deadline still participates in `min()` here. `pause` then returns immediately on every iteration, repeatedly running the admission and cache-reading loop until the current workflow finishes. Track only the endpoints relevant to the current pass when calculating the next wake time.",
+        "file": "src/forge/github_watch.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 275,
+        "priority": "P1",
+        "title": "Drop obsolete workflow-attempt reads from the wait schedule",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A laptop restarts after a rate-limited command exits before the retry time.\nThe persisted repository-wide limit contains an absolute monotonic deadline with no indication of when it was recorded. After a reboot, the monotonic clock starts over. A short throttle recorded after several days of uptime can consequently prevent every watched GitHub request for several days, even after GitHub's reset time has passed. Unlike cached result rows, the limit has no check for a clock moving behind its recording time. Persist the actual wall-clock retry deadline or discard limits from a previous clock epoch.\nAdds work: recognize expired throttles across restarts; F 1 x H 2 = 2; 2 x C = 2",
+        "file": "src/forge/github_watch.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 101,
+        "priority": "P1",
+        "title": "Expire saved GitHub throttles when the machine clock resets on reboot",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe fake recognizes only `pullRequest(number:123)` and the assertions repeat that exact spelling. Adding an ordinary space after the colon would break the proof despite sending the same batched query. Match the requested pull request numbers independently of whitespace and keep the assertions about one request and delivery to the correct commands.",
+        "file": "tests/test_github_watch.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 60,
+        "priority": "P2",
+        "title": "Follow-up: make the batching proof tolerate equivalent GraphQL formatting",
+        "work": 1
+      }
+    ],
+    "id": "c96d9cad-1db5-48ed-ace3-d95392144392",
+    "last_finding_number": 6,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T16:14:17.361866+00:00",
@@ -20,6 +182,10 @@
       "at": "2026-12-15T16:14:41.983460+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:09:54.525941+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
