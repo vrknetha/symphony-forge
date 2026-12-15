@@ -69,8 +69,21 @@ def test_1_cleanup_keeps_and_names_local_files(env, tmp_path, previous, command,
               env.repo.forge("fix", "drop", item, "--because", "This change is no longer needed"))
 
     assert result.returncode == 0, result.stdout + result.stderr
+    recovery_root = env.repo.path / ".git" / "forge" / "recovery" / item
     if local in ("cache", "hooks"):
         assert not where.exists(), result.stdout
+        assert not list(recovery_root.glob("saved-*")), result.stdout
+    elif command == "merge":
+        # Confirmed merges now save and verify local files under .git/forge/recovery/ before removing the worktree.
+        assert not where.exists(), result.stdout
+        assert not env.repo.git("branch", "--list", "fix/" + item)
+        copies = list(recovery_root.glob("saved-*"))
+        assert len(copies) == 1, result.stdout
+        assert str(copies[0]) in result.stdout, result.stdout
+        bundle = copies[0] / "snapshot.bundle"
+        assert bundle.is_file()
+        env.repo.git("fetch", "-q", str(bundle), "refs/recovery/worktree")
+        assert env.repo.git("show", f"FETCH_HEAD:{name}") == "Three hours of test results"
     else:
         assert saved.is_file(), result.stdout
         assert saved.read_text("utf-8") == "Three hours of test results\n"

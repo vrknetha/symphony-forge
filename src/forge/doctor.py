@@ -163,9 +163,29 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
         with suppress(AttributeError, KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError):
             by_head = _cleanup_prs(gh, top, branches)
     open_branches = {branch for branch, pr in by_head if pr["state"] == "OPEN"}
-    merged_rows = {(branch, pr["headRefOid"]): pr for branch, pr in by_head if pr["state"] == "MERGED"}
-    merged = {branch: merged_rows[branch, head] for branch, (_, head) in trees.items()
-              if (branch, head) in merged_rows}
+    merged_by_branch: dict[str, list[dict[str, Any]]] = {}
+    for branch, pr in by_head:
+        if pr["state"] == "MERGED":
+            merged_by_branch.setdefault(branch, []).append(pr)
+    merged: dict[str, dict[str, Any]] = {}
+    for branch, (folder, head) in trees.items():
+        prs_for_branch = merged_by_branch.get(branch, [])
+        exact = next((pr for pr in prs_for_branch if pr["headRefOid"] == head), None)
+        if exact is not None:
+            merged[branch] = exact
+            continue
+        if not prs_for_branch:
+            continue
+        item = task.branch_item(branch, Path(folder))
+        ordered = sorted(prs_for_branch, key=lambda row: (row.get("mergedAt") or "", row.get("number") or 0), reverse=True)
+        for pr in ordered:
+            pr_head = pr["headRefOid"]
+            if repo.run("git", "merge-base", "--is-ancestor", pr_head, head, cwd=top).returncode:
+                continue
+            if item and story.show(top, pr_head, repo.state_path(item[0])) is None:
+                continue
+            merged[branch] = pr
+            break
     closed = {branch for branch, pr in by_head if pr["state"] == "CLOSED"}
     matching_closed = [f"refs/heads/{branch}" for branch in closed - merged.keys() - open_branches
                        if any(pr_branch == branch and pr["headRefOid"] == trees[branch][1]
@@ -292,14 +312,32 @@ def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
 def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool = False, report=None,
                   requested: Iterable[str] = (), all_prs: bool = True) -> int:
     """Remove finished worktrees whose committed changes are already saved."""
-    from forge import board, event_log, land, time_records
+    from forge import board, event_log, land, recovery, time_records, worktree_recovery
 
     try:
         if repo._pin(sync.read(top / "forge.toml")) != __version__: return 0
         common = repo._common_path(top)
         event_log.clean_test_output(top)
-        finished = _finished(top, common, requested, all_prs)
-        if not finished: return 0
+        count = 0
+        pending_records = recovery.pending_cleanups(top)
+        if inspect_lock:
+            if report is not None:
+                for p_item, p_record in pending_records.items():
+                    moved, original = Path(p_record["moved_path"]), Path(p_record["original_path"])
+                    location = moved if moved.exists() else original if original.exists() else None
+                    if location is not None:
+                        report(f"Cleanup for {p_item} is still pending at {location}.")
+                    else:
+                        report(f"Cleanup record for {p_item} is still pending.")
+        else:
+            for p_item, p_record in list(pending_records.items()):
+                if worktree_recovery.finish_pending(top, p_record, report=report):
+                    count += 1
+                    if report is not None:
+                        print(f"- Fixed: finished pending cleanup for {p_item}.")
+        skip_items = set(requested) | recovery.cleanup_record_items(top)
+        finished = _finished(top, common, skip_items, all_prs)
+        if not finished: return count
         # Old lane entries recorded the checkout as "repo", including while they waited for a place.
         live = {Path(folder).resolve() for run in machine.entries()
                 if (folder := run.get("checkout_root") or run.get("repo"))}
@@ -308,7 +346,6 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
     except (AttributeError, KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError, repo.Refused):
         return 0
 
-    count = 0
     clean = []
     kept = dict.fromkeys(path for path, *_ in finished)
     for path, branch, head, state, held, pr in finished:
@@ -332,7 +369,11 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                     events = board._event_history(top)[1]
                 if board.active_runs(path, name, events.get(name, [])): continue
                 if state == "merged" and branch.startswith(("task/", "fix/")):
-                    if (not pr or pr.get("headRefOid") != head
+                    pr_head = (pr or {}).get("headRefOid")
+                    head_matches = bool(pr_head and (
+                        pr_head == head
+                        or repo.run("git", "merge-base", "--is-ancestor", pr_head, head, cwd=top).returncode == 0))
+                    if (not pr or not head_matches
                             or type(pr.get("number")) is not int
                             or not isinstance(pr.get("body"), str)
                             or not time_records.when(pr.get("mergedAt"))):
@@ -345,6 +386,39 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                 receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
                 if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
                     continue
+            if state == "merged":
+                if (path / ".gitmodules").exists():
+                    continue
+                _, _, local_changes = worktree_recovery.inspect_worktree(path)
+                advanced = bool(pr and pr.get("headRefOid") != head)
+                if inspect_lock and (local_changes or advanced):
+                    clean.append(str(path))
+                    del kept[path]
+                    continue
+                item_key = item[0] if item else worktree_recovery.item_for_branch(branch, path)
+                result = worktree_recovery.cleanup_merged_worktree(
+                    top, item_key, branch, path, merged_head=(pr or {}).get("headRefOid"),
+                )
+                if not result.removed:
+                    if report is not None and result.message:
+                        report(result.message, result.fix or REPAIR)
+                        del kept[path]
+                    continue
+                count += 1
+                del kept[path]
+                if item and not confirmed:
+                    event_log.clean_test_output(top, item[0])
+                if report is not None:
+                    if not result.branch_deleted and result.branch_error:
+                        report(f"Removed {path}, but its branch {branch} is still here: "
+                               f"{result.branch_error.rstrip('.')}.", f"git branch -D {branch}")
+                    else:
+                        print(f"- Fixed: removed {path}, whose pull request is {state}.")
+                    if result.saved_copy:
+                        print(f"  Saved local work to {result.saved_copy}.")
+                elif result.saved_copy:
+                    print(f"Saved local work for {item_key or branch} to {result.saved_copy}.", file=sys.stderr)
+                continue
             if not _removable(path, ref, head): continue
             if inspect_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
                 clean.append(str(path))

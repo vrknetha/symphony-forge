@@ -48,10 +48,14 @@ If `forge next` names another coordinator, use one chat to coordinate the repo.
 
 Start or resume in Claude Code, Codex or Antigravity.
 
-Forge commands remove finished work folders and report the count, even after a
-squash merge if the branch adds nothing to the default branch. Forge lists
-folders it keeps, including current, busy or changed folders.
-`forge doctor --fix` handles lockfiles changed by tests.
+After a confirmed merge, `forge merge`, `forge next`, the runner and `forge doctor --fix`
+discard only known build and test caches and exact generated hooks, save and verify any other
+local files (including staged or unstaged `uv.lock`, untracked files and ignored reports) or
+unique local commits under `.git/forge/recovery/<item>/`, and remove the worktree and local
+branch. Plain `forge doctor` reports dirty or locally advanced merged checkouts in place
+without saving, moving or removing them, and removes only clean finished folders.
+Closed-without-merge pull requests keep their existing rules (where `forge doctor --fix`
+resets an unstaged `uv.lock`). See [Restoring saved work after merge](#restoring-saved-work-after-merge).
 
 ## Guide a person with little technical experience
 
@@ -837,6 +841,31 @@ has the fix's changes. Land saves local commits before replaying a fix.
 Run `forge fix drop <fix> --undo` to restore it. Forge restores or fast-forwards the worktree,
 records the restore and reopens any pull request it closed. Run `forge close` again if the fix was ready.
 Teammates see the change after they fetch.
+
+## Restoring saved work after merge
+
+When Forge cleans up a confirmed-merged worktree that has local files (including tracked
+`uv.lock` edits, untracked files or ignored reports) or local commits ahead of the merged pull
+request, it writes a verified copy under `.git/forge/recovery/<item>/<saved-dir>/`
+(`snapshot.bundle` and `manifest.json`) and prints that path. Known build and test caches and
+exact generated hooks are discarded; all other files, executable bits, symlinks, staged index
+entries and commits stay in the bundle even after the local branch is deleted.
+
+To restore that checkout, its commits, staged index and working files:
+
+```sh
+git fetch <saved-dir>/snapshot.bundle refs/recovery/head:refs/heads/<restore-branch>
+git worktree add <restore-dir> <restore-branch>
+git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/worktree && git -C <restore-dir> read-tree --reset -u FETCH_HEAD
+git -C <restore-dir> fetch <saved-dir>/snapshot.bundle refs/recovery/index && git -C <restore-dir> read-tree --reset FETCH_HEAD
+```
+
+If cleanup is interrupted, `.git/forge/recovery/<item>/pending.json` keeps the item in the
+queue until both recorded paths are gone and the saved copy still verifies. Retrying through
+`forge next`, the runner or `forge doctor --fix` removes a still-registered checkout whose
+state matches the verified copy or clean head. If Git already unregistered the checkout and
+left a folder behind, Forge keeps that folder, its pending row naming the location, and the
+verified copy so the owner can inspect and remove the leftover folder manually.
 
 ## Closing
 
