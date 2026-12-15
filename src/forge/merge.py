@@ -9,7 +9,7 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, githooks, prcheck, quicktest, repo, review, review_skip, story, task, time_records
+from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, githooks, pr_database, prcheck, quicktest, repo, review, review_skip, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -148,6 +148,10 @@ def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dic
             if any(name in own or _shared_test_input(name) for name in incoming
                    if not name.startswith(review.BOOKKEEPING)):
                 return False
+            if (worktree / pr_database.CONFIG_PATH).is_file():
+                groups = pr_database.load_groups(worktree)
+                if set(pr_database.select_groups(groups, own)) & set(pr_database.select_groups(groups, incoming)):
+                    return False
             # Rulesets can require a refresh before GitHub reports BEHIND.
             # The pull request status also covers classic branch protection.
             branch = quote(pr["baseRefName"], safe="")
