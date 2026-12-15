@@ -246,7 +246,7 @@
     "last_finding_number": 13,
     "status": "blocked"
   },
-  "round": 5,
+  "round": 6,
   "status": "fixing",
   "steps": [
     {
@@ -321,6 +321,11 @@
       "choice": "more",
       "round": 5,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T16:20:09.213311+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -333,10 +338,13 @@
     "worker_round": 5
   },
   "stuck": {
-    "close": "2314f5c4-f3d2-450c-8ee3-ce493b617768",
-    "head": "022bfc3a386af37d85028943fcb390c7ccde2ed2",
-    "keys": {},
-    "round": 4
+    "close": "c614a3cf-a3cd-409e-a147-ba9c3983d264",
+    "head": "a4598e765f676d667395eb057182316b267ce205",
+    "keys": {
+      "the open P0 malformed bot tokens can leak through slack sdk errors in src/forge/slack_setup.py": 1,
+      "the open P0 setup silently deletes existing toml tables it does not recognize in src/forge/slack_setup.py": 1
+    },
+    "round": 5
   },
   "touch_ids": [
     "6cae5632e0f53bb12926859d",
