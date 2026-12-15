@@ -23,6 +23,7 @@ STORY = "FORGE-SLACK-1"
 
 FAKE_WEB_CLIENT = '''
 import fcntl as _fcntl
+import http.client as _http_client
 import json as _json
 import os as _os
 from pathlib import Path as _Path
@@ -33,6 +34,7 @@ from slack_sdk.errors import SlackApiError as _SlackApiError
 class FakeWebClient:
     def __init__(self, *, token, logger=None, **kwargs):
         self.token = token
+        self.timeout = kwargs.get("timeout")
 
     def _bot_id(self):
         bot_map = _json.loads(_os.environ.get("FORGE_TEST_BOT_TOKENS", "{}"))
@@ -42,11 +44,19 @@ class FakeWebClient:
         err = _os.environ.get("FORGE_TEST_REACTION_ERROR")
         if not err:
             return
+        if err == "incomplete_read":
+            raise _http_client.IncompleteRead(b"partial")
         if err == "network":
             raise OSError("temporary reaction outage")
         raise _SlackApiError(f"Slack error: {err}", {"ok": False, "error": err})
 
     def _mutate_reaction(self, op, *, channel, timestamp, name):
+        calls_env = _os.environ.get("FORGE_TEST_REACTION_CALLS")
+        if calls_env:
+            with _Path(calls_env).open("a", encoding="utf-8") as handle:
+                handle.write(_json.dumps({
+                    "op": op, "name": name, "timeout": self.timeout,
+                }) + "\\n")
         self._reaction_error()
         log_env = _os.environ.get("FORGE_TEST_REACTIONS")
         if not log_env:

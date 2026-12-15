@@ -26,17 +26,42 @@ def listen(directory: Path, config: dict) -> None:
     owners = config["bots"]
     humans = {user, *owners.values()}
     seen = OrderedDict()
+    outcomes: OrderedDict[tuple[str, str], dict] = OrderedDict()
     lock = Lock()
     logger = logging.getLogger("forge.slack")
     sdk_log = logging.Logger("forge.slack.sdk")
     sdk_log.disabled = True
     stop = Event()
     web_client = WebClient(token=config["bot_token"], logger=sdk_log)
+    react_client = slack_post.reaction_client(config["bot_token"])
+
+    def _resolve_delivery(channel: str, ts: str, *, delivered: bool) -> None:
+        reaction = None
+        key = (channel, ts)
+        with lock:
+            state = outcomes.get(key)
+            if state is None:
+                return
+            state["remaining"] -= 1
+            if delivered:
+                state["delivered"] = True
+                if not state["reacted"]:
+                    state["reacted"] = True
+                    reaction = "eyes"
+            elif state["remaining"] <= 0 and not state["delivered"] and not state["reacted"]:
+                state["reacted"] = True
+                reaction = "warning"
+            if state["remaining"] <= 0:
+                outcomes.pop(key, None)
+        if reaction is not None:
+            slack_post.add_reaction(react_client, channel, ts, reaction, logger)
+
     local = slack_inbox.LocalInbox(
         directory,
         user,
         projects,
-        on_delivered=lambda ch, ts: slack_post.add_reaction(web_client, ch, ts, "eyes", logger),
+        on_delivered=lambda ch, ts: _resolve_delivery(ch, ts, delivered=True),
+        on_failed=lambda ch, ts: _resolve_delivery(ch, ts, delivered=False),
     )
 
     def event(client, request):
@@ -106,6 +131,13 @@ def listen(directory: Path, config: dict) -> None:
             # shortcut: recent IDs only, expand if Slack retries outlive this window.
             if len(seen) > 4096:
                 seen.popitem(last=False)
+            outcomes[(channel, timestamp)] = {
+                "remaining": len(sessions),
+                "delivered": False,
+                "reacted": False,
+            }
+            if len(outcomes) > 4096:
+                outcomes.popitem(last=False)
         kind, _ = slack_format.parse_kind(body, default="ask")
         receipt = {
             "text": text, "channel": channel, "event_id": event_id,
@@ -114,11 +146,11 @@ def listen(directory: Path, config: dict) -> None:
         }
         if sender_session is not None:
             receipt["sender_session"] = sender_session
-        statuses = []
         for name in sessions:
             status, codex_thread = local.deliver(channel, name, receipt)
-            statuses.append(status)
-            if status == "overflow":
+            if status == "delivered":
+                _resolve_delivery(channel, timestamp, delivered=True)
+            elif status == "overflow":
                 logger.warning(
                     "Slack re-arm queue overflowed for session %s; oldest undelivered message "
                     "was dropped. Check the Slack channel for missed messages.",
@@ -130,6 +162,7 @@ def listen(directory: Path, config: dict) -> None:
                     "armed or bound; run forge-slack wait %s or forge-slack bind %s.",
                     name, name, name,
                 )
+                _resolve_delivery(channel, timestamp, delivered=False)
             elif status == "queued_unresumed":
                 logger.warning(
                     "Slack message was queued for Codex session %s (thread %s), but the thread "
@@ -137,18 +170,14 @@ def listen(directory: Path, config: dict) -> None:
                     "instead of resending.",
                     name, codex_thread, codex_thread,
                 )
+                _resolve_delivery(channel, timestamp, delivered=False)
             elif status == "failed":
                 logger.warning(
                     "Slack message could not be delivered to session %s. Check that the "
                     "coordinator is running and retry.",
                     name,
                 )
-        if "delivered" in statuses:
-            slack_post.add_reaction(web_client, channel, timestamp, "eyes", logger)
-        elif statuses and all(
-            status in ("unregistered", "queued_unresumed", "failed") for status in statuses
-        ):
-            slack_post.add_reaction(web_client, channel, timestamp, "warning", logger)
+                _resolve_delivery(channel, timestamp, delivered=False)
 
     inbox_path = slack_inbox.inbox(directory, user)
     with slack_inbox.open_inbox(inbox_path) as server:

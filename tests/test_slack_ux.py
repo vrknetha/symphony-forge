@@ -400,11 +400,18 @@ def test_2_reactions_intent_and_multi_machine_routing():
         home = root / "home"
         home.mkdir()
         checkout = root / "project"
-        subprocess.run(["git", "init", "-q", str(checkout)], check=True)
+        git_env = {
+            **os.environ,
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(root / "git-xdg"),
+            "GIT_CONFIG_GLOBAL": str(home / ".gitconfig"),
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
+        subprocess.run(["git", "init", "-q", str(checkout)], env=git_env, check=True)
         subprocess.run(
             ["git", "-C", str(checkout), "-c", "user.name=Ravi", "-c",
              "user.email=ravi@example.invalid", "commit", "--allow-empty", "-qm", "init"],
-            check=True,
+            env=git_env, check=True,
         )
         fake_modules = root / "fake"
         fake_modules.mkdir()
@@ -420,7 +427,7 @@ def test_2_reactions_intent_and_multi_machine_routing():
         manifest_proc = subprocess.run(
             [sys.executable, "-m", "forge.slack", "manifest"],
             cwd=checkout,
-            env={**os.environ, "HOME": str(home), "PYTHONPATH": pythonpath},
+            env={**git_env, "PYTHONPATH": pythonpath},
             capture_output=True, text=True, timeout=5,
         )
         assert manifest_proc.returncode == 0, manifest_proc.stderr
@@ -461,10 +468,7 @@ def test_2_reactions_intent_and_multi_machine_routing():
         bad_res = subprocess.run(
             [sys.executable, "-m", "forge.slack", "send", "Should fail."],
             cwd=checkout,
-            env={
-                **os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(bad_cfg),
-                "PYTHONPATH": pythonpath,
-            },
+            env={**git_env, "XDG_CONFIG_HOME": str(bad_cfg), "PYTHONPATH": pythonpath},
             capture_output=True, text=True, timeout=5,
         )
         assert bad_res.returncode == 1
@@ -593,6 +597,22 @@ raise SystemExit(0)
             )
             assert _read_reactions(reactions_log) == []
 
+            # 3b. Entirely unarmed forge-all broadcast adds warning once (no eyes).
+            unarmed_bcast_ts = "1700000150.0001"
+            send_thread_event(
+                primary, "bcast-all-unarmed",
+                text="forge-all\nFrom U2 ops\n[ask] Anyone awake?",
+                bot="B2", ts=unarmed_bcast_ts, thread_ts=unarmed_bcast_ts,
+            )
+            _wait_until(
+                lambda: _active_reactions(reactions_log, unarmed_bcast_ts, bot_id="B1") == {"warning"},
+                message="entirely unarmed forge-all did not add warning",
+            )
+            unarmed_bcast_events = [
+                e for e in _read_reactions(reactions_log) if e["timestamp"] == unarmed_bcast_ts
+            ]
+            assert [e["name"] for e in unarmed_bcast_events] == ["warning"]
+
             # 4. fyi vs ask addressed messages produce distinct verified receipt["kind"] via forge-slack wait.
             main_w = arm_wait(primary_cfg, "main")
             send_thread_event(
@@ -675,7 +695,20 @@ raise SystemExit(0)
             assert len(_read_reactions(reactions_log)) == reactions_before_human_reply
             assert _active_reactions(reactions_log, human_ts, bot_id="B1") == set()
 
-            # 7. forge-all broadcast with one armed (main) and unarmed siblings (ui, api) adds only eyes.
+            # 7. forge-all broadcast with one armed (main), one re-arming/buffered (ui),
+            #    and one unarmed (api) adds only eyes; after main replies (swapping eyes ->
+            #    white_check_mark), ui re-arming and receiving the buffered broadcast must
+            #    leave only white_check_mark (never restoring eyes).
+            ui_prime = arm_wait(primary_cfg, "ui")
+            send_thread_event(
+                primary, "ui-prime",
+                text="<@U1> ui: prime ui into re-arm",
+                user="U2", ts="1700000399.0001", thread_ts="1700000399.0001",
+            )
+            prime_out, prime_err = ui_prime.communicate(timeout=5)
+            assert ui_prime.returncode == 0, prime_err
+            assert json.loads(prime_out)["event_id"] == "ui-prime"
+
             main_w = arm_wait(primary_cfg, "main")
             broadcast_ts = "1700000400.0001"
             send_thread_event(
@@ -693,8 +726,30 @@ raise SystemExit(0)
             bcast_events = [e for e in _read_reactions(reactions_log) if e["timestamp"] == broadcast_ts]
             assert [e["name"] for e in bcast_events] == ["eyes"]
 
-            # 8. Buffered re-arm delivery adds eyes only on actual delivery.
-            # main is now in _rearming after bcast-mixed.
+            bcast_reply = run_send(
+                primary_cfg,
+                "--to", "<@U2> ops:",
+                "--session", "main",
+                "--thread", broadcast_ts,
+                "--ack-ts", broadcast_ts,
+                "--kind", "fyi",
+                "Acknowledged.",
+            )
+            assert bcast_reply.returncode == 0, bcast_reply.stderr
+            assert _active_reactions(reactions_log, broadcast_ts, bot_id="B1") == {"white_check_mark"}
+
+            ui_rearm_bcast = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "ui"],
+                cwd=checkout, env=make_env(primary_cfg),
+                capture_output=True, text=True, timeout=5,
+            )
+            assert ui_rearm_bcast.returncode == 0, ui_rearm_bcast.stderr
+            assert json.loads(ui_rearm_bcast.stdout)["event_id"] == "bcast-mixed"
+            assert _active_reactions(reactions_log, broadcast_ts, bot_id="B1") == {"white_check_mark"}
+
+            # 8. Buffered re-arm delivery adds eyes only on actual delivery, while a buffered
+            #    channel replay whose client closes before write fails with warning (never eyes).
+            # main and ui are both in _rearming now.
             buffered_ts = "1700000500.0001"
             send_thread_event(
                 primary, "rearm-buf",
@@ -718,6 +773,36 @@ raise SystemExit(0)
                 lambda: _active_reactions(reactions_log, buffered_ts, bot_id="B1") == {"eyes"},
                 message="buffered re-arm delivery did not add eyes on actual delivery",
             )
+
+            failed_buf_ts = "1700000550.0001"
+            send_thread_event(
+                primary, "rearm-chan-fail",
+                text="<@U1> ui: buffered before dead channel reconnect",
+                user="U2", ts=failed_buf_ts, thread_ts=failed_buf_ts,
+            )
+            _wait_until(
+                lambda: "env-rearm-chan-fail" in ack_primary.read_text(encoding="utf-8"),
+                message="rearm-chan-fail was not acknowledged",
+            )
+            assert _active_reactions(reactions_log, failed_buf_ts, bot_id="B1") == set()
+
+            [primary_sock] = list((primary_cfg / "forge").rglob("*.sock"))
+            dead_chan = socket.socket(socket.AF_UNIX)
+            dead_chan.connect(str(primary_sock))
+            # Omit trailing newline so server's readline waits until close() delivers EOF,
+            # guaranteeing the peer is already closed before the channel writer writes.
+            dead_chan.sendall(
+                json.dumps({"action": "channel", "channel": "C1", "session": "ui"}).encode()
+            )
+            dead_chan.close()
+            _wait_until(
+                lambda: _active_reactions(reactions_log, failed_buf_ts, bot_id="B1") == {"warning"},
+                message="failed buffered channel replay did not add warning",
+            )
+            failed_buf_events = [
+                e for e in _read_reactions(reactions_log) if e["timestamp"] == failed_buf_ts
+            ]
+            assert [e["name"] for e in failed_buf_events] == ["warning"]
 
             # 9. Queued-unresumed Codex adds warning once; recovered reply removes warning and adds white_check_mark.
             bind_api = subprocess.run(
@@ -832,6 +917,29 @@ raise SystemExit(0)
             )
             assert ms_send.returncode == 0, ms_send.stderr
             assert json.loads(ms_send.stdout)["ok"] is True
+
+            # 12. Truncated HTTP response (IncompleteRead) during reaction ack never fails
+            #     an already succeeded send, uses a short bounded timeout, and fails fast.
+            calls_log = root / "reaction-calls.jsonl"
+            trunc_send = run_send(
+                primary_cfg,
+                "--to", "<@U2>",
+                "--session", "main",
+                "--thread", ms_ts,
+                "--ack-ts", ms_ts,
+                "Reply survives IncompleteRead on reactions.",
+                FORGE_TEST_REACTION_ERROR="incomplete_read",
+                FORGE_TEST_REACTION_CALLS=str(calls_log),
+            )
+            assert trunc_send.returncode == 0, trunc_send.stderr
+            assert json.loads(trunc_send.stdout)["ok"] is True
+            assert "Reply survives IncompleteRead" not in trunc_send.stderr
+            assert "xoxb-primary" not in trunc_send.stderr
+            trunc_calls = [
+                json.loads(line) for line in calls_log.read_text(encoding="utf-8").splitlines() if line
+            ]
+            assert len(trunc_calls) == 1
+            assert trunc_calls[0]["timeout"] is not None and trunc_calls[0]["timeout"] <= 5
         finally:
             for proc in waiters:
                 if proc.poll() is None:

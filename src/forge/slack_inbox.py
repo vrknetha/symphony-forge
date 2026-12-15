@@ -151,12 +151,13 @@ class LocalInbox:
     """Route incoming Slack receipts to open Claude sessions and Codex threads."""
 
     def __init__(self, directory: Path, user: str, allowed_sessions: dict[str, list[str]],
-                 *, on_delivered=None) -> None:
+                 *, on_delivered=None, on_failed=None) -> None:
         self._directory = directory
         self._bindings_path = bindings_file(directory, user)
         self._lock = Lock()
         self._logger = logging.getLogger("forge.slack")
         self._on_delivered = on_delivered
+        self._on_failed = on_failed
         self._waiters: dict[tuple[str, str], dict] = {}
         self._rearming: set[tuple[str, str]] = set()
         self._queues: dict[tuple[str, str], deque] = {}
@@ -165,16 +166,22 @@ class LocalInbox:
         self._stop = Event()
         self._load_bindings(allowed_sessions)
 
-    def _notify_delivered(self, message: dict) -> None:
-        if self._on_delivered is None:
+    def _notify(self, callback, message: dict) -> None:
+        if callback is None:
             return
         channel = message.get("channel")
         ts = message.get("ts")
         if isinstance(channel, str) and channel and isinstance(ts, str) and ts:
             try:
-                self._on_delivered(channel, ts)
+                callback(channel, ts)
             except Exception:
                 self._logger.warning("Slack delivery callback failed.")
+
+    def _notify_delivered(self, message: dict) -> None:
+        self._notify(self._on_delivered, message)
+
+    def _notify_failed(self, message: dict) -> None:
+        self._notify(self._on_failed, message)
 
     def _load_bindings(self, allowed_sessions: dict[str, list[str]]) -> None:
         if not self._bindings_path.exists():
@@ -249,19 +256,36 @@ class LocalInbox:
                 except OSError:
                     pass
 
+    def _drain_failed_outbox(self, outbox: queue.Queue) -> None:
+        while True:
+            try:
+                entry = outbox.get_nowait()
+            except queue.Empty:
+                return
+            if entry is None:
+                continue
+            _, notify_item = entry
+            if notify_item is not None:
+                self._notify_failed(notify_item)
+
     def _write_channel(self, key: tuple[str, str], waiter: dict) -> None:
         connection = waiter["conn"]
         outbox = waiter["outbox"]
+        current_item = None
         try:
             while not waiter["closed"].is_set():
                 try:
-                    chunk = outbox.get(timeout=0.25)
+                    entry = outbox.get(timeout=0.25)
                 except queue.Empty:
                     continue
-                if chunk is None:
-                    return
+                if entry is None:
+                    break
+                chunk, current_item = entry
                 connection.settimeout(WRITE_TIMEOUT)
                 connection.sendall(chunk)
+                if current_item is not None:
+                    self._notify_delivered(current_item)
+                    current_item = None
         except (OSError, TimeoutError):
             waiter["closed"].set()
             with self._lock:
@@ -274,6 +298,11 @@ class LocalInbox:
                 connection.close()
             except OSError:
                 pass
+            if current_item is not None:
+                self._notify_failed(current_item)
+                current_item = None
+        finally:
+            self._drain_failed_outbox(outbox)
 
     def _wait_disconnect(self, connection: socket.socket, waiter: dict) -> None:
         while not self._stop.is_set() and not waiter["closed"].is_set():
@@ -338,12 +367,14 @@ class LocalInbox:
                 self._notify_delivered(item)
             elif status == "queued_unresumed":
                 queued_unresumed += 1
+                self._notify_failed(item)
             else:
                 with self._lock:
                     restored = deque(pending[index:])
                     if key in self._queues:
                         restored.extend(self._queues[key])
                     self._queues[key] = restored
+                self._notify_failed(item)
                 _send_bounded(connection, {
                     "ok": False,
                     "error": (
@@ -386,7 +417,6 @@ class LocalInbox:
                 _send_bounded(connection, {"ok": False, "error": "Unknown Slack inbox action."})
                 return
             immediate_message = None
-            channel_pending: list[dict] = []
             dropped = 0
             error = None
             with self._lock:
@@ -424,12 +454,12 @@ class LocalInbox:
                         else:
                             self._rearming.discard(key)
                             channel_pending = list(self._queues.pop(key, ()))
-                            outbox: queue.Queue[bytes | None] = queue.Queue(
+                            outbox: queue.Queue[tuple[bytes, dict | None] | None] = queue.Queue(
                                 maxsize=max(CHANNEL_OUTBOX_LIMIT, len(channel_pending) + 2),
                             )
-                            outbox.put_nowait(_encode({"ok": True, "dropped_before": dropped}))
+                            outbox.put_nowait((_encode({"ok": True, "dropped_before": dropped}), None))
                             for item in channel_pending:
-                                outbox.put_nowait(_encode({"message": item}))
+                                outbox.put_nowait((_encode({"message": item}), item))
                             waiter = {
                                 "conn": connection, "mode": "channel", "delivered": False,
                                 "outbox": outbox, "closed": Event(),
@@ -466,8 +496,6 @@ class LocalInbox:
             else:
                 writer = Thread(target=self._write_channel, args=(key, waiter), daemon=True)
                 writer.start()
-                for item in channel_pending:
-                    self._notify_delivered(item)
                 self._wait_disconnect(connection, waiter)
                 waiter["closed"].set()
                 try:
@@ -496,6 +524,7 @@ class LocalInbox:
         wait_target = None
         codex_target = None
         stale_conn = None
+        dropped_overflow = None
         with self._lock:
             waiter = self._waiters.get(key)
             if waiter is not None:
@@ -506,7 +535,7 @@ class LocalInbox:
                     wait_target = waiter
                 else:
                     try:
-                        waiter["outbox"].put_nowait(_encode({"message": message}))
+                        waiter["outbox"].put_nowait((_encode({"message": message}), None))
                         return "delivered", None
                     except queue.Full:
                         self._waiters.pop(key, None)
@@ -515,16 +544,19 @@ class LocalInbox:
             elif key in self._rearming:
                 buffered = self._queues.setdefault(key, deque())
                 if len(buffered) >= REARM_QUEUE_LIMIT:
-                    buffered.popleft()
+                    dropped_overflow = buffered.popleft()
                     self._dropped[key] = self._dropped.get(key, 0) + 1
                     buffered.append(message)
-                    return "overflow", None
-                buffered.append(message)
-                return "buffered", None
+                else:
+                    buffered.append(message)
+                    return "buffered", None
             elif key in self._codex:
                 codex_target = self._codex[key]
             else:
                 return "unregistered", None
+        if dropped_overflow is not None:
+            self._notify_failed(dropped_overflow)
+            return "overflow", None
         if stale_conn is not None:
             try:
                 stale_conn.close()
