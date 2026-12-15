@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-15T18:46:55.590090+00:00",
+  "base": "b8b35c63de109c8237cb3d9373abce16f7f695c7",
+  "branch": "fix/fix-main-checks-watchdog-regressions",
+  "done_when": "Fix all main-branch regressions introduced by FORGE-RUNNER-EVENTS-1/CHECKS (da3f4b0c2) and SLOTS (b8b35c63d): (1) defer watchdog imports in src/forge/runner_events.py so importing forge/checks/github_watch/machine never raises ModuleNotFoundError in --no-deps wheel or SSH host environments (preserving all EventWaiter behavior when watchdog is installed, and fixing test_companion_starters.py, test_companion_release.py, test_design_skills.py, test_fix_app_baseline.py, test_ssh_build_round.py, test_ssh_review_unchanged_files.py, test_builders_lend_agent_places.py); (2) fix github_watch.py / checks.py / git/github.py so fake-clock waits, backoff/progress notices, minimal gh pr view stubs, github_api_error retries, and concurrent quota waits all pass (verifying test_close_waits_for_running_checks.py, test_checks_finish_after_long_runner_queues.py, test_queued_checks_keep_waiting.py, test_ci_poll_interval.py, test_ci_retries_failed_test_jobs.py, test_land_refreshes_stale_review.py, test_land_waits_for_check_progress.py, test_ten_closes_wait_for_no_quota.py, test_close.py::test_2_gates_check_outcomes[github_api_error], test_github_watch.py, and test_waiters_share_check_status.py all pass)",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T18:46:55.574658+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Fix main-branch regressions from CHECKS and SLOTS: lazy watchdog import and check-wait compatibility"
+}
