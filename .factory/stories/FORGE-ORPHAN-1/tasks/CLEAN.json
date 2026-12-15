@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-15T03:19:31.436626+00:00",
   "branch": "task/FORGE-ORPHAN-1-CLEAN",
-  "human_touches": 3,
+  "human_touches": 4,
   "known": [
     {
       "area": "_clear_verified() in src/forge/worktree_recovery.py",
@@ -337,7 +337,7 @@
     "status": "blocked"
   },
   "round": 7,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T02:52:54.154305+00:00",
@@ -494,12 +494,23 @@
       "at": "2026-12-15T10:43:27.042063+00:00",
       "round": 7,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T11:12:14.137161+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 7,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T10:43:27.042063+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/worktree_recovery.py",
-    "wait_id": "40aebe31-7c70-48be-aa17-2bdc8a5f1614"
+    "reason": "Owner chose one more round to fix the nested Git repo and core.fileMode/gitattribute data-loss edge cases before merging CLEAN.",
+    "wait_id": "40aebe31-7c70-48be-aa17-2bdc8a5f1614",
+    "worker_round": 7
   },
   "stuck": {
     "close": "48b2a339-e024-4607-bde8-759bdcfda3be",
@@ -510,9 +521,10 @@
   "touch_ids": [
     "8e72c8a7811fad1c4c5b2719",
     "9f97a4b329fe65db84dfb790",
+    "dac0d05da829f32312558cc2",
     "f698664053e6de3865a0535f"
   ],
   "touch_tracking": true,
-  "touches": 3,
+  "touches": 4,
   "worker": "antigravity"
 }
