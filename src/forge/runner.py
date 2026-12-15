@@ -895,7 +895,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         ready, elsewhere = _part_work(top, unstarted, local_names, unavailable)
                     if top in tidy_needed:
                         try:
-                            doctor.tidy_finished(top)
+                            runner_events.tidy_finished(doctor.tidy_finished, top)
                         except Exception as exc:
                             if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
                                 raise

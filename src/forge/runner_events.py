@@ -629,3 +629,19 @@ def schedule_remote_check(
         remote_checks[top] = now + interval
     else:
         remote_checks.pop(top, None)
+
+
+def tidy_finished(tidy_fn: Callable[[Path], int], top: Path) -> None:
+    """Run tidy_finished, briefly retrying on Windows while an exited child's handles settle."""
+    tidy_fn(top)
+    if os.name != "nt":
+        return
+    from forge import recovery
+
+    if not recovery.pending_cleanups(top):
+        return
+    for delay in (0.1, 0.25, 0.5):
+        time.sleep(delay)
+        tidy_fn(top)
+        if not recovery.pending_cleanups(top):
+            break
