@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-15T13:27:50.426451+00:00",
+  "base": "916507906fdb5c3ce573a4f6d61c0812ad10c8be",
+  "branch": "fix/fix-stacked-pr-pending-check",
+  "done_when": "In src/forge/prcheck.py, when forge hook pr-check refuses with REFUSALS['stacked'] because a stacked pull request still targets its parent branch rather than the default branch, it writes review-pending=true to GITHUB_OUTPUT (matching the existing pending-review mechanism at prcheck.py:277-295) so GitHub shows forge-pr-check as pending rather than a red failure while still refusing merge until retargeted. Proved by tests/test_stack_close.py verifying GITHUB_OUTPUT receives review-pending=true for a stacked PR targeting its parent while still exiting 1 with the stacked message; new and existing clients get this via the installed forge hook pr-check command on setup or upgrade without needing a workflow edit.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T13:27:50.410947+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Report forge-pr-check as pending instead of failure for stacked pull requests targeting a parent branch"
+}
