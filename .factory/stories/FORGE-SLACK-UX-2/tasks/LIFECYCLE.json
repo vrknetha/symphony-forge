@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 4,
       "line": 251,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -22,7 +22,7 @@
       "gain": 5,
       "harm": 4,
       "line": 315,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 201,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 4,
       "harm": 3,
       "line": 978,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 4,
       "harm": 3,
       "line": 268,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -87,7 +87,7 @@
       "gain": 4,
       "harm": 3,
       "line": 983,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -100,7 +100,7 @@
       "gain": 4,
       "harm": 3,
       "line": 251,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -123,121 +123,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "868eea2a222009682bdca8e0e3a173ba2646203236089a7fc5816924ecd66231",
-    "changed": "66ab508d313688cf098b8a40dc850159ac0fe23bb524ab014a3344a69f0e4e24",
-    "commit": "1b53d3245b9e3821cb3bcf0ca8600f2126d76743",
+    "branch_diff": "7885a2a6c10cd3c1823a94cc1ee53ce0432484bf5684ca2c9a74dbec188e85ad",
+    "changed": "cd49ebb4774e804c37a3ab660ac1d1c96f0817c042dc6ed88d438b68ff3b7053",
+    "commit": "a8cc3438b52f207cf832f9d7beb33a73d17d502f",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7,
-      "8": 8,
-      "9": 9
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a developer starts the installed Slack listener from a newly cloned repository.\nThe detached child runs `python -m forge.slack` in the caller's working directory. Python prepends that directory to its module search path, so a checkout containing a `forge` package can replace the installed listener and execute code with the developer's access to their private Slack configuration. Use Python 3.11's [safe-path option](https://docs.python.org/3.11/using/cmdline.html#cmdoption-P) for the child and verify startup from a checkout containing a conflicting package.\nAdds work: exclude the checkout from implicit module lookup; F 2 x H 3 = 6; 2 x C = 2",
-        "file": "src/forge/slack.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 251,
-        "priority": "P1",
-        "title": "Background startup can execute code from the current checkout",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a stale PID is reused by another process belonging to the same developer.\nThe command check accepts `forge-slack` and `listen` anywhere in the argument list. For example, a process running `forge-slack wait listen` passes it. A listener belonging to a different configuration also passes. The successful-match path sends SIGTERM without checking that this inbox is locked or that its live status reports the same PID. Verify ownership of this particular inbox before signalling and reject unrelated command arguments. The existing decoy test only covers a command containing neither token.\nAdds work: associate the candidate PID with the live inbox; F 1 x H 3 = 3; 2 x C = 2",
-        "file": "src/forge/slack.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 315,
-        "priority": "P1",
-        "title": "Stop can signal an unrelated process named in a stale PID file",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a developer changes a project's channel or sessions while the background listener remains running.\nItem 2 requires reporting connected projects, armed or bound sessions, and queued unread counts. `_build_status` iterates only the freshly loaded configuration. It discards live inbox entries absent from that configuration and invents unarmed, zero-queue entries for newly configured sessions. Changing a channel therefore hides the previous channel's still-armed sessions and unread messages while the summary continues to say connected. Preserve the listener's active entries and distinguish configuration changes that require a restart.",
-        "file": "src/forge/slack.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 177,
-        "priority": "P1",
-        "title": "Not done: 2. A status command reports listener health, Slack connection state, connected projects, armed or bound sessions",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a developer upgrades Forge while the existing foreground listener is running.\nThe previous listener has no status action or PID file. `query_status` treats an unsuccessful reply or timeout as absence, `_build_status` reports stopped, and `_stop_listener` returns already stopped when the PID file is absent. Meanwhile background startup checks the held inbox lock and refuses to start. The resulting instructions leave the developer unable to restart through the advertised commands. Check the lock before declaring the listener stopped and explain how to stop an older or unresponsive listener.",
-        "file": "src/forge/slack.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 201,
-        "priority": "P1",
-        "title": "Status and stop report a live listener as stopped when its status protocol is unavailable",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - Slack takes time to establish the connection, then the developer stops the listener.\nThe fake connects or raises immediately. The successful-start assertion only checks connection state after the command returns, so accepting a responding inbox during a pending connection can escape this test. Hold the fake connection open until the test releases it and verify the background command remains pending. The shutdown evidence at line 1081 is also already satisfied by `client.close()` during the preceding failed startup. Reset the close marker before a successful start or record the closing PID and check it after each stop. Otherwise skipping Socket Mode close on successful listeners still passes.",
-        "file": "tests/test_slack_ux2.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 978,
-        "priority": "P1",
-        "title": "Test: 2. Background startup waits for Slack and shutdown closes the active connection",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a developer starts, inspects, stops and restarts a connected background listener.\nThe recorded functional check exercises stopped status, already-stopped handling and rejected credentials. It never reaches the successful return at this line, inspects a running listener's sessions or unread counts, stops a live listener, or restarts it. Record a walkthrough of the successful lifecycle required by item 2. An offline Socket Mode fake can exercise that path through the real CLI without requiring live credentials.",
-        "file": "src/forge/slack.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 268,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the lifecycle test catches a regression in startup failure handling or PID-file permissions.\nThe standard requires \u201cTests own and clean up every process they start, even after a crash\u201d. The detached listener is registered for cleanup only after several assertions. If the rejected connection incorrectly starts a listener, or the successful start writes a PID file with incorrect permissions, an assertion fails before registration and the detached process survives removal of its temporary configuration. Cleanup also sends SIGTERM to previously stopped PIDs without checking ownership. Arrange cleanup around every launch and verify the active test listener's identity before signalling it.",
-        "file": "tests/test_slack_ux2.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 983,
-        "priority": "P1",
-        "title": "Standard: Tests own and clean up every process they start",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Socket Mode raises an error while closing during a network interruption.\nThe new `except Exception: pass` silently discards every client shutdown failure. The process then removes its PID and socket, allowing `stop` to report a clean shutdown with no diagnostic. This breaks the rule \u201cNever swallow unexpected errors or return success for them\u201d. Keep inbox and PID cleanup unconditional while reporting a sanitized close failure.",
-        "file": "src/forge/slack_transport.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 251,
-        "priority": "P1",
-        "title": "Standard: Never swallow unexpected errors or return success for them",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\nThe subprocess test covers immediate connection failure, duplicate startup and stale PID cleanup. It never reaches the startup timeout, shutdown timeout or refusal to signal an unverified PID while the inbox lock is held. These new refusal messages have no command-level assertions despite the repository's refusal-message coverage rule. Extend the existing lifecycle test with controlled failure states and verify the diagnostic and resulting listener state.\nAdds work: exercise the remaining refusal paths; F 2 x H 2 = 4; 2 x C = 4",
-        "file": "tests/test_slack_ux2.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 1089,
-        "priority": "P2",
-        "title": "Follow-up: Exercise the lifecycle timeout and unsafe-stop refusal paths",
-        "work": 2
-      }
-    ],
-    "id": "13deb65c-9e1a-46d3-9c50-21d38d25595a",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b471cc41-0760-4245-b8ba-99dae810072e",
     "last_finding_number": 9,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T14:04:17.777431+00:00",
@@ -264,6 +162,10 @@
       "at": "2026-12-15T23:11:04.587110+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T23:22:07.237137+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
