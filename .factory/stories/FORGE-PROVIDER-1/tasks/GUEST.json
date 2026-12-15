@@ -87,7 +87,7 @@
       "gain": 4,
       "harm": 3,
       "line": 119,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 3,
       "security": false,
@@ -100,7 +100,7 @@
       "gain": 4,
       "harm": 3,
       "line": 175,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 3,
       "security": false,
@@ -110,43 +110,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2374471123523cc39ef280173855199f255b5e3548922ae48ad4979d690e93b5",
-    "changed": "0572642909329fe34bdd4b10b9893a17a726b3dacc80f1930717a0c98453cd50",
-    "commit": "659f137af6b3540d5073884ff9aa36a4a07e28c3",
+    "branch_diff": "1921d35b1c3a0b5b1c2603f7c1fc15e2eae6c16a7a11c292f7afcac8c85ba2bb",
+    "changed": "15f882668bcb089f0e48414bc64e6b4859772885c5d1254428bf6ddfcd0f75e1",
+    "commit": "fd05dfbc910c54bc79179b324e3ef7da605605d1",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 7,
-      "2": 8
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A healthy job runs for longer than 15 minutes.\nThe test takes only the first heartbeat payload and treats its numeric value as the timestamp to replace. The replay in tests/aws_endpoints.py then substitutes the current simulated time on every update. A guest that repeatedly sends its boot timestamp would pass, although AWS would terminate the healthy job after 15 minutes. Assert that successive emitted markedAt values advance with the guest clock before replaying them. This gap remains despite the earlier repair that exercises the actual update expression.",
-        "file": "tests/test_aws_lifetime.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 119,
-        "priority": "P1",
-        "title": "Test: Item 5 does not verify that guest heartbeats advance their timestamps",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A long-running job continues to report successful heartbeats.\nThe hard-cap scenario checks for the final ten-minute and five-minute shutdown commands, SIGTERM and an eventual power-off. Those assertions also pass with a 185-minute deadline, which would leave the guest running beyond three hours if AWS termination failed. The helper already returns the virtual clock. Assert its elapsed time at shutdown against the intended 175-minute cap. The earlier shutdown proof repair established that the guest eventually stops, but this scenario still does not establish the absolute deadline.",
-        "file": "tests/test_aws_lifetime.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 175,
-        "priority": "P1",
-        "title": "Test: Item 5 does not establish when the guest reaches its absolute shutdown limit",
-        "work": 2
-      }
-    ],
-    "id": "00064350-8199-4a04-a672-5977e065c181",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e6fc7142-d5d5-498c-a353-014f8b240121",
     "last_finding_number": 8,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-01T12:24:56.949330+00:00",
@@ -211,6 +187,10 @@
       "at": "2026-12-15T00:33:11.397861+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T00:51:55.352555+00:00",
+      "step": "review"
     }
   ],
   "stop": {
