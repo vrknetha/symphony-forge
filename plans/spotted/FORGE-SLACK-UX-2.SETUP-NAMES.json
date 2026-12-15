@@ -87,6 +87,17 @@
       "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_ux2.py\tGate: Windows test collection fails before the Slack platform skip",
+      "kind": "edge",
+      "path": "tests/test_slack_ux2.py",
+      "line": 7,
+      "text": "Gate: Windows test collection fails before the Slack platform skip",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
