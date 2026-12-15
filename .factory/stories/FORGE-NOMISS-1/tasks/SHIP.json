@@ -2,8 +2,97 @@
   "accounting_since": "2026-12-15T02:03:25.786533+00:00",
   "branch": "task/FORGE-NOMISS-1-SHIP",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "test_1_upgrade_to_installed_release_continues_during_runs() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 553,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_1_upgrade_to_installed_release_continues_during_runs",
+      "work": 2
+    },
+    {
+      "area": "test_1_upgrade_to_installed_release_continues_during_runs() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 623,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches, never internal record formats",
+      "work": 2
+    },
+    {
+      "area": "_install_commit_only_claim_hook() in tests/test_runner_unfinished_work.py",
+      "file": "tests/test_runner_unfinished_work.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 48,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: A path written into a file or compared as text goes through json.dumps or as_posix",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6f5bcc766dc185475d6766aeaf37ffc98ea0c0dab84918a54fc9c2261738ebb0",
+    "changed": "e2c659251388488017fa76637682d094ced6c2fa34dd10a60b17590581455318",
+    "commit": "0aa21888947e6fc7ac165f06bc64023a22bf0fe3",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a client upgrades with an existing parked fix.\nThe test creates the parked branch at line 553 and writes its legacy runner state at lines 576\u2013583, after the upgrade has completed. Starting from an earlier Git commit reproduces the old pin but cannot establish that the upgrade preserves existing parked work. An upgrade that discards the legacy park would still pass this test. Seed the branch and park before invoking upgrade, then verify recovery using the installed runner without recreating the state.",
+        "file": "tests/test_upgrade_to_installed_release.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 553,
+        "priority": "P1",
+        "title": "Gate: test_1_upgrade_to_installed_release_continues_during_runs",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Forge changes its runner storage or pull-request metadata while preserving recovery and delivery.\nThe upgrade test directly indexes the current runner record's `told` map at lines 623 and 629. Removing that legacy map after successful conversion would fail the test. The restart test also parses the private pull-request comment and its nested JSON at tests/test_runner_unfinished_work.py:312\u2013317. This breaks the rule \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d Keep the legacy input fixture, verify recovery through Ready and the refreshed pin, and use the teammate-facing report or board to verify published acceptance.",
+        "file": "tests/test_upgrade_to_installed_release.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 623,
+        "priority": "P1",
+        "title": "Standard: Tests check behaviour at the boundary the user touches, never internal record formats",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the platform test runs from a Python environment whose installation path contains spaces.\nThe generated pre-receive hook interpolates `sys.executable` directly into its shebang. On POSIX, a space terminates the interpreter path, so Git cannot execute the hook and rejects the scenario's pushes before recovery is exercised. It also bypasses the Windows checklist rule \u201cA path written into a file or compared as text goes through `json.dumps` or `as_posix`.\u201d Use a portable hook launcher that safely quotes the interpreter path.",
+        "file": "tests/test_runner_unfinished_work.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 48,
+        "priority": "P1",
+        "title": "Standard: A path written into a file or compared as text goes through json.dumps or as_posix",
+        "work": 2
+      }
+    ],
+    "id": "f1196d6c-5af7-4044-9866-30e496d6562b",
+    "last_finding_number": 3,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T00:20:24.289221+00:00",
@@ -21,6 +110,10 @@
       "at": "2026-12-15T02:06:37.951565+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T03:21:59.486265+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
