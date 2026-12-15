@@ -52,8 +52,8 @@
       "text": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: executable changes are lost",
       "from": "blocking",
       "item": "FORGE-ORPHAN-1/CLEAN",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\tsrc/forge/worktree_recovery.py\tDisputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: nested Git history is deleted\tFORGE-ORPHAN-1/CLEAN",
@@ -63,8 +63,8 @@
       "text": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: nested Git history is deleted",
       "from": "blocking",
       "item": "FORGE-ORPHAN-1/CLEAN",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\tsrc/forge/worktree_recovery.py\tDocumented restore can change bytes that passed recovery verification\tFORGE-ORPHAN-1/CLEAN",
