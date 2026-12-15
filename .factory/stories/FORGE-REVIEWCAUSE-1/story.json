@@ -1,0 +1,15 @@
+{
+  "accounting_since": "2026-12-15T09:41:34.179198+00:00",
+  "doc": "plans/FORGE-REVIEWCAUSE-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-15T09:41:34.164194+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Explain why reviewed work needs another review",
+  "touch_tracking": true,
+  "touches": 0
+}
