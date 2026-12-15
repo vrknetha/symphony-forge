@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tThe macOS queue observer still scans the directory every second and can delay admission\tFORGE-RUNNER-EVENTS-1/SLOTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 171,
+      "text": "The macOS queue observer still scans the directory every second and can delay admission",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_land_releases_check_wait_slots.py\tTest: The slot handoff proofs still pass with timer polling and delayed admission\tFORGE-RUNNER-EVENTS-1/SLOTS",
+      "kind": "bug",
+      "path": "tests/test_land_releases_check_wait_slots.py",
+      "line": 108,
+      "text": "Test: The slot handoff proofs still pass with timer polling and delayed admission",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
