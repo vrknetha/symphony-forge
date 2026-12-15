@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T13:27:50.410947+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T13:28:51.618451+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "b0f48865e519c33142444d41afb760762c309f25",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Report forge-pr-check as pending instead of failure for stacked pull requests targeting a parent branch"
+  "why": "Report forge-pr-check as pending instead of failure for stacked pull requests targeting a parent branch",
+  "worker": "antigravity"
 }
