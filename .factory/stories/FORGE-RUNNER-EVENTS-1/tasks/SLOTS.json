@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-15T16:13:39.640492+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-SLOTS",
-  "human_touches": 1,
+  "human_touches": 2,
   "known": [
     {
       "area": "_native_observer() in src/forge/runner_events.py",
@@ -70,7 +70,7 @@
     "status": "blocked"
   },
   "round": 3,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -175,12 +175,23 @@
       "at": "2026-12-15T17:38:03.441874+00:00",
       "round": 3,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-15T17:38:24.018290+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-15T17:38:03.441874+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_land_releases_check_wait_slots.py",
-    "wait_id": "b65db4a2-39c8-4938-ae5c-69d4e085cb12"
+    "reason": "Continue with recommended: tighten test_2 in tests/test_land_releases_check_wait_slots.py:316 to log busy responses specifically and require a busy observation while both closes are held before measuring the untimed wait.",
+    "wait_id": "b65db4a2-39c8-4938-ae5c-69d4e085cb12",
+    "worker_round": 3
   },
   "stuck": {
     "close": "4dfdf5e4-ce03-48c2-b432-9e18032e5884",
@@ -189,9 +200,10 @@
     "round": 2
   },
   "touch_ids": [
+    "a16e98f0d460a2852d04158a",
     "ee637daa61ea5c2a114e37ae"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "worker": "antigravity"
 }
