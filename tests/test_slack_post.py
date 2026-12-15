@@ -22,6 +22,8 @@ from test_story import approved_constitution, claude_plan, hook, ready, worktree
 STORY = "FORGE-SLACK-1"
 
 FAKE_WEB_CLIENT = '''
+import fcntl as _fcntl
+import http.client as _http_client
 import json as _json
 import os as _os
 from pathlib import Path as _Path
@@ -32,6 +34,80 @@ from slack_sdk.errors import SlackApiError as _SlackApiError
 class FakeWebClient:
     def __init__(self, *, token, logger=None, **kwargs):
         self.token = token
+        self.timeout = kwargs.get("timeout")
+
+    def _bot_id(self):
+        bot_map = _json.loads(_os.environ.get("FORGE_TEST_BOT_TOKENS", "{}"))
+        return bot_map.get(self.token, "B1")
+
+    def _reaction_error(self):
+        err = _os.environ.get("FORGE_TEST_REACTION_ERROR")
+        if not err:
+            return
+        if err == "incomplete_read":
+            raise _http_client.IncompleteRead(b"partial")
+        if err == "network":
+            raise OSError("temporary reaction outage")
+        raise _SlackApiError(f"Slack error: {err}", {"ok": False, "error": err})
+
+    def _mutate_reaction(self, op, *, channel, timestamp, name):
+        calls_env = _os.environ.get("FORGE_TEST_REACTION_CALLS")
+        if calls_env:
+            with _Path(calls_env).open("a", encoding="utf-8") as handle:
+                handle.write(_json.dumps({
+                    "op": op, "name": name, "timeout": self.timeout,
+                }) + "\\n")
+        self._reaction_error()
+        log_env = _os.environ.get("FORGE_TEST_REACTIONS")
+        if not log_env:
+            if op == "remove":
+                raise _SlackApiError("Slack error: no_reaction", {"ok": False, "error": "no_reaction"})
+            return {"ok": True}
+        log_path = _Path(log_env)
+        lock_path = log_path.with_suffix(log_path.suffix + ".lock")
+        bot_id = self._bot_id()
+        with lock_path.open("a+b") as lock_file:
+            _fcntl.flock(lock_file, _fcntl.LOCK_EX)
+            active = set()
+            if log_path.exists():
+                for raw in log_path.read_text(encoding="utf-8").splitlines():
+                    if not raw:
+                        continue
+                    rec = _json.loads(raw)
+                    key = (rec["bot_id"], rec["channel"], rec["timestamp"], rec["name"])
+                    if rec["op"] == "add":
+                        active.add(key)
+                    elif rec["op"] == "remove":
+                        active.discard(key)
+            key = (bot_id, channel, timestamp, name)
+            if op == "add":
+                if key in active:
+                    raise _SlackApiError(
+                        "Slack error: already_reacted",
+                        {"ok": False, "error": "already_reacted"},
+                    )
+            else:
+                if key not in active:
+                    raise _SlackApiError(
+                        "Slack error: no_reaction",
+                        {"ok": False, "error": "no_reaction"},
+                    )
+            entry = {
+                "op": op,
+                "bot_id": bot_id,
+                "channel": channel,
+                "timestamp": timestamp,
+                "name": name,
+            }
+            with log_path.open("a", encoding="utf-8") as handle:
+                handle.write(_json.dumps(entry) + "\\n")
+        return {"ok": True}
+
+    def reactions_add(self, *, channel, timestamp, name, **kwargs):
+        return self._mutate_reaction("add", channel=channel, timestamp=timestamp, name=name)
+
+    def reactions_remove(self, *, channel, timestamp, name, **kwargs):
+        return self._mutate_reaction("remove", channel=channel, timestamp=timestamp, name=name)
 
     def chat_postMessage(self, *, channel, text, thread_ts=None, blocks=None, **kwargs):
         if _os.environ.get("FORGE_TEST_SLACK_OFFLINE"):
