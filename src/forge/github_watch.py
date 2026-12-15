@@ -285,10 +285,18 @@ class Subscription:
                             pulls = json.loads(text)["data"]["repository"]
                         except (ValueError, KeyError, TypeError):
                             pulls = None
+                        by_number = {}
+                        if isinstance(pulls, dict):
+                            nodes = (pulls.get("pullRequests") or {}).get("nodes")
+                            if isinstance(nodes, list):
+                                by_number = {node["number"]: node for node in nodes
+                                             if isinstance(node, dict) and isinstance(node.get("number"), int)}
                         for key, field in batch:
                             branch, number, previous = due[key, field]
                             previous = latest_targets.get(key, {}).get(field, previous)
                             body = pulls.get(f"p{number}") if isinstance(pulls, dict) else None
+                            if body is None:
+                                body = by_number.get(number)
                             good = (isinstance(body, dict) and body.get("number") == number
                                     and body.get("headRefName") == branch and bool(body.get("headRefOid")))
                             if good and field == "pull":

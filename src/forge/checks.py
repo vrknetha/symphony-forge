@@ -372,6 +372,7 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
     rate_notice = 0.0
     retry_at = 0.0
     confirm_since = None
+    matched_head = False
     while True:
         if not retry_at and confirm_since is None:
             admit()  # Retries and confirmation use the same admission.
@@ -392,12 +393,14 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
                 if error.retry_at:
                     raise
                 _watch_refusal(item, error)
-            if pr.get("headRefOid") and pr["headRefOid"] != sha:
+            if pr.get("headRefOid") == sha:
+                matched_head = True
+            elif matched_head and pr.get("headRefOid"):
                 repo.refuse(REFUSALS["head_changed"], item=item)
             if progress and snapshot != previous:
                 previous = snapshot
                 deadline = time.monotonic() + timeout
-            mergeable = pr.get("mergeable")
+            mergeable = pr.get("mergeable") if pr.get("headRefOid") == sha else None
             if mergeable == "CONFLICTING":
                 repo.refuse(REFUSALS["conflict"], item=item)
             if tests_run is None:
@@ -413,7 +416,7 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
                     review_retry = None
                 else:
                     review_state = QUEUED if run.get("status") == "queued" else PENDING
-            elif retry_review and tests_pr is None:
+            elif retry_review and tests_pr is None and pr.get("headRefOid") == sha:
                 review_retry = _retry_failed_review(top, item, names, seen, statuses)
                 if review_retry:
                     review_state = PENDING
