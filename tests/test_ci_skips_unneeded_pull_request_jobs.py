@@ -22,14 +22,18 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.mark.platform
 def test_1_pull_requests_filter_plugin_changes():
     workflow = (ROOT / ".github/workflows/forge-next.yml").read_text(encoding="utf-8")
-    # The plugin is the only useful PR job here. Filter the event without
-    # allocating a separate runner to decide whether the plugin should start.
+    # Filter pull requests to plugin and runner-event paths without allocating a
+    # separate selector runner; installed-forge runs on those pull requests too
+    # (updated by FORGE-RUNNER-EVENTS-1 from plugin-only PRs).
     trigger = workflow.split("\n  pull_request:\n", 1)[1].split("\n  push:\n", 1)[0]
     paths = [shlex.split(value)[0] for value in re.findall(r"^      - (.+)$", trigger, re.M)]
     assert sorted(paths) == [
         ".claude-plugin/marketplace.json",
         ".github/workflows/forge-next.yml",
         "src/forge/mod/**",
+        "src/forge/runner.py",
+        "src/forge/runner_events.py",
+        "tests/test_runner_events.py",
     ]
     plugin, installed = workflow.split("\n  plugin:\n", 1)[1].split("\n  installed-forge:\n", 1)
     # The plugin needs to run when a path matches.
@@ -42,7 +46,9 @@ def test_1_pull_requests_filter_plugin_changes():
         ("src/forge/mod/.claude-plugin/plugin.json", True),
         (".claude-plugin/marketplace.json", True),
         (".github/workflows/forge-next.yml", True),
-        ("src/forge/runner.py", False),
+        ("src/forge/runner.py", True),
+        ("src/forge/runner_events.py", True),
+        ("tests/test_runner_events.py", True),
         ("src/forge/stops.py", False),
         ("src/forge/sync.py", False),
         ("src/forge/merge.py", False),
@@ -58,7 +64,7 @@ def test_1_pull_requests_filter_plugin_changes():
     for event, expected in [
         ("schedule", True),
         ("workflow_dispatch", True),
-        ("pull_request", False),
+        ("pull_request", True),
         ("push", False),
     ]:
         assert bool(expression(

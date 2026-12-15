@@ -342,8 +342,9 @@ def _oid(top: Path, ref: str) -> str:
 
 
 def _remote_branch_head(top: Path, branch: str, *, is_story: bool) -> str:
-    if repo.run("git", "fetch", "-q", "origin", f"refs/heads/{branch}", cwd=top, timeout=10).returncode == 0:
-        head = _oid(top, "FETCH_HEAD")
+    ref = f"refs/remotes/origin/{branch}"
+    if repo.run("git", "fetch", "-q", "origin", f"+refs/heads/{branch}:{ref}", cwd=top, timeout=10).returncode == 0:
+        head = _oid(top, ref)
         if not is_story:
             repo.run("git", "fetch", "-q", "origin", repo.replayed_tags(branch), cwd=top, timeout=10)
         return head
