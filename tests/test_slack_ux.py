@@ -1404,18 +1404,42 @@ def test_4_bot_user_mention_routing():
             assert json.loads(out)["event_id"] == "own-bot-cross-session"
             assert main_w.poll() is None
 
-            # 6. Multi-machine main=false guard: bare <@U_BOT2> is ignored on main=false secondary,
-            #    while <@U_BOT2> vm-main: wakes secondary only.
+            # 6. Multi-machine main=false guard + unrelated-bot rejection + person mention alongside auth.test:
+            #    bare <@U_BOT2> is ignored on both primary (wrong bot) and secondary (main=false),
+            #    <@U_BOT2> main: is ignored on primary (wrong bot even for an existing session),
+            #    while <@U1> still wakes primary after successful auth.test resolution,
+            #    and <@U_BOT2> vm-main: wakes secondary only.
             secondary_w = arm_wait(secondary_cfg, "vm-main")
             bare_sec_ts = "1700001000.0020"
-            send_event(secondary, "bare-bot-secondary", text="<@U_BOT2> run on secondary", ts=bare_sec_ts, user="U2")
+            for proc in (primary, secondary):
+                send_event(proc, "bare-bot-secondary", text="<@U_BOT2> run on secondary", ts=bare_sec_ts, user="U2")
+            wrong_bot_session_ts = "1700001000.0022"
+            send_event(primary, "wrong-bot-valid-session", text="<@U_BOT2> main: wrong bot valid session", ts=wrong_bot_session_ts, user="U2")
             _wait_until(
                 lambda: ack_secondary.is_file() and "env-bare-bot-secondary" in ack_secondary.read_text(encoding="utf-8"),
                 message="secondary did not ack bare bot mention",
             )
+            _wait_until(
+                lambda: "env-wrong-bot-valid-session" in ack_primary.read_text(encoding="utf-8"),
+                message="primary did not ack unrelated bot mentions",
+            )
             assert secondary_w.poll() is None, "main=false secondary must ignore bare <@bot_user_id> mention"
+            assert main_w.poll() is None, "primary must ignore unrelated bot mentions (bare or configured session)"
             assert _active_reactions(reactions_log, bare_sec_ts, bot_id="B1_VM") == set()
+            assert _active_reactions(reactions_log, bare_sec_ts, bot_id="B1") == set()
+            assert _active_reactions(reactions_log, wrong_bot_session_ts, bot_id="B1") == set()
 
+            person_ts = "1700001000.0023"
+            send_event(primary, "person-after-auth-test", text="<@U1> wake primary by person id", ts=person_ts, user="U2")
+            out, err = main_w.communicate(timeout=5)
+            assert main_w.returncode == 0, err
+            assert json.loads(out)["event_id"] == "person-after-auth-test"
+            _wait_until(
+                lambda: _active_reactions(reactions_log, person_ts, bot_id="B1") == {"eyes"},
+                message="primary did not add eyes on person mention after successful auth.test",
+            )
+
+            main_w = arm_wait(primary_cfg, "main")
             vm_bot_ts = "1700001000.0021"
             for proc in (primary, secondary):
                 send_event(proc, "explicit-bot-vm", text="<@U_BOT2> vm-main: run Linux build", ts=vm_bot_ts, user="U2")
