@@ -1,8 +1,8 @@
-"""Waiters share GitHub reads across commands and worktrees for one minute.
+"""Waits share reads, preserve pending checks on 304 and respect GitHub's retry times.
 
-Audit: repeated pending waits previously made independent remote reads. Existing
-wait tests cover progress within one process, not reuse by another process.
-Only GitHub and elapsed time are faked; commands, worktrees and cache are real. No new seam.
+Audit: dropping the conditional header, treating 304 as empty, or using a fixed
+retry interval breaks this command path. Progress tests lack HTTP headers and
+retry times. Only GitHub and elapsed time are faked. No new production seam.
 """
 import json
 import os
@@ -14,7 +14,7 @@ import pytest
 
 from test_close import env  # noqa: F401
 from test_conflicting_pull_requests_stop_check_waits import client  # noqa: F401
-from test_land import BRANCH, ITEM, _fix
+from test_land import ITEM, _fix
 from test_land_waits_for_check_progress import _pending
 
 STORY = "many-land-runs-each-poll-github-for-chec"
@@ -34,21 +34,69 @@ def test_1_waiters_share_one_status_read_per_minute(client, monkeypatch):
     clock = sleeps.parent / "sitecustomize.py"
     offset = sleeps.parent / "status-clock"
     clock.write_text(clock.read_text(encoding="utf-8")
-                     + f"time.monotonic = lambda: float(Path({json.dumps(offset.as_posix())}).read_text('utf-8'))\n",
+                     + f"offset = Path({json.dumps(offset.as_posix())})\n"
+                     + f"time.time = lambda: {int(time.time())}\n"
+                     + "started = real()\n"
+                     + "def monotonic():\n"
+                     + "    value, *running = offset.read_text('utf-8').split()\n"
+                     + "    return float(value) + (real() - started if running else 0)\n"
+                     + "time.monotonic = monotonic\n"
+                     + "run = subprocess.run\n"
+                     + "def run_command(args, **options):\n"
+                     + "    if Path(args[0]).stem == 'gh' and any('/check-runs?' in a for a in args):\n"
+                     + "        if monotonic() >= 330:\n"
+                     + "            assert options['timeout'] == 60\n"
+                     + "            options['timeout'] = 3\n"
+                     + "    return run(args, **options)\n"
+                     + "subprocess.run = run_command\n",
                      encoding="utf-8")
+    stub = env.repo.bin / "gh"
+    intercept = r'''
+if args[0] == "api" and "/check-runs?" in args[-1] and time.monotonic() < 330:
+    at = time.monotonic()
+    if at == 180:
+        sys.stdout.write("HTTP/2.0 429 Too Many Requests\nRetry-After: 5\r\n\r\n")
+        sys.exit(1)
+    if at == 185:
+        sys.stdout.write("HTTP/2.0 403 Forbidden\nX-RateLimit-Remaining: 0\r\n"
+                         f"X-RateLimit-Reset: {int(time.time()) + 10}\r\n\r\n")
+        sys.exit(1)
+    if 0 < at < 198 and 'If-None-Match: "pending"' in args:
+        sys.stdout.write("HTTP/2.0 304 Not Modified\nEtag: \"pending\"\r\n\r\n")
+        sys.stderr.write("unexpected end of JSON input\n")
+        sys.exit(1)
+    sys.stdout.write("HTTP/2.0 200 OK\nEtag: \"pending\"\r\n\r\n" + (first if at < 198 else changed))
+    sys.exit(0)
+'''
+    def lines(runs):
+        return "\n".join(json.dumps(run) for run in runs)
+
+    intercept = ("import time\n"
+                 f"first = {lines(_pending(1))!r}\nchanged = {lines(_pending(2))!r}\n"
+                 + intercept)
+    stub.write_text(stub.read_text("utf-8").replace(
+        'append_json(here / "gh-calls.jsonl", args)\n',
+        'append_json(here / "gh-calls.jsonl", args)\n' + intercept, 1), encoding="utf-8")
     # Quota expires before status. Refreshing either must leave the other intact.
     before = len(env.gh_calls("api", "rate_limit"))
-    for elapsed, expected, quota_reads in [(0, 1, 1), (59, 1, 2), (60, 2, 2)]:
+    for elapsed, expected, quota_reads in [
+        (0, 1, 1), (59, 1, 2), (60, 2, 2), (179, 2, 3), (180, 3, 3),
+        (184, 3, 3), (185, 4, 3), (197, 4, 3), (198, 5, 3),
+        (257, 5, 4), (258, 6, 4),
+    ]:
         offset.write_text(str(elapsed), encoding="utf-8")
         done = env.repo.forge("land", ITEM)
         assert done.returncode == 1, done.stdout + done.stderr
-        # The wait now names each active matrix job instead of the tests group.
-        for runner in ("windows-latest", "ubuntu-latest"):
-            assert f"tests ({runner}) is still running" in done.stderr
+        if elapsed < 180 or elapsed >= 198:
+            assert "tests (windows-latest) is still running" in done.stderr
+            assert ("tests (ubuntu-latest) is still running" in done.stderr) == (elapsed < 198)
+        else:
+            assert "GitHub rate limit reached" in done.stderr
         assert len(env.gh_calls("api", "rate_limit")) - before == quota_reads
-        assert len(env.gh_calls("api", path="/check-runs?")) == expected
-        assert len(env.gh_calls("pr", "view", BRANCH,
-                               query="mergeable,headRefOid,number,headRefName")) == expected
+        calls = env.gh_calls("api", path="/check-runs?")
+        assert len(calls) == expected
+        if expected > 1:
+            assert 'If-None-Match: "pending"' in calls[-1]
 
     # Sequential reuse cannot reach contention or a stalled fetch. Because
     # FORGE-RUNNER-1 serializes overlapping land runs on one item, hold the real
@@ -58,19 +106,18 @@ def test_1_waiters_share_one_status_read_per_minute(client, monkeypatch):
     stub.write_text(stub.read_text(encoding="utf-8").replace(
         "args = sys.argv[1:]",
         "args = sys.argv[1:]\n"
-        "if args[:4] == ['api', '--paginate', '--jq', '.check_runs[]']:\n"
+        "import time\n"
+        "if args[0] == 'api' and '/check-runs?' in args[-1] and time.monotonic() >= 330:\n"
         "    with (here / 'status-read-starts').open('a') as log: log.write('read\\n')\n"
         "    import threading\n"
-        "    for _ in range(650):\n"
-        "        if (here / 'status-read-release').exists(): break\n"
-        "        threading.Event().wait(0.1)\n", 1), encoding="utf-8")
-    offset.write_text("120", encoding="utf-8")
+        "    threading.Event().wait(10)\n", 1), encoding="utf-8")
+    offset.write_text("400 running", encoding="utf-8")
     started = env.repo.bin / "status-read-starts"
-    guards = list((env.repo.path / ".git" / "forge").glob("check-wait-*.guard"))
-    assert len(guards) == 1
+    guard = env.repo.path / ".git" / "forge" / "github-watch.guard"
+    assert guard.exists()
     holder_code = (
         f"import os, pathlib, threading\n"
-        f"f = pathlib.Path({guards[0].as_posix()!r}).open('a+b')\n"
+        f"f = pathlib.Path({guard.as_posix()!r}).open('a+b')\n"
         "if os.name == 'nt':\n"
         "    import msvcrt; f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)\n"
         "else:\n"
@@ -101,7 +148,6 @@ def test_1_waiters_share_one_status_read_per_minute(client, monkeypatch):
             first.wait(timeout=90)
             assert started.read_text("utf-8") == "read\n"
         finally:
-            (env.repo.bin / "status-read-release").touch()
             if first.poll() is None:
                 try:
                     first.wait(timeout=10)
