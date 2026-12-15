@@ -45,9 +45,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "05637130691a5ba6e290076ed5b6e596793c78515333692b67d4ebd40953656f",
-    "changed": "4337d41a9399f332ec972ce8b43660ff0f5bb9fc9fc9887da019fc7619db1db8",
-    "commit": "7895819ea77b86d203f6a9a94dab9ca762d592bd",
+    "branch_diff": "7eff42da7ad7b0283cf93daa638489220c4c3f198ede0dad0e147f0ca9b475f3",
+    "changed": "08f3a6d778a9fb6a0fd7c6f5040c9676b45cef8fd1753d6638029184afafd7c0",
+    "commit": "32cc78a4970f3ec73914b55f835db6c415fc13e3",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
@@ -55,22 +55,22 @@
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - An external runner becomes busy while independent closes already occupy every available place.\nThe test fixes the machine at one place, so it only exercises a busy runner that leaves the limit unchanged. At src/forge/land.py:1119, a reduced limit still triggers one-second polling even when the active closes already fill the unrestricted limit. For example, with two active closes, a third waiting and the limit reduced from two to one, ending the external runner cannot admit the third close. The test passes despite this unnecessary polling. Exercise that transition and require an untimed wait until a close releases its place. Only schedule a capacity retry when restoring the unrestricted limit could actually admit waiting work.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - An external runner becomes busy while two closes occupy both unrestricted places.\nThe new test marks the runner busy when the second close starts, but line 316 accepts any earlier runner lookup. Both fake commands log the lookup before checking whether the runner is busy. Consequently the test accepts a sequence where land uses its initial unrestricted limit throughout the quiet window and first observes the reduced limit after one close finishes. The previous polling condition would also pass that sequence. Record a busy response to the land process and require it while both closes are held, before measuring the untimed wait. Ensure the queue reevaluates capacity in that state so the regression test exercises the repaired condition.",
         "file": "tests/test_land_releases_check_wait_slots.py",
         "gain": 4,
         "harm": 3,
-        "line": 95,
+        "line": 316,
         "priority": "P1",
         "title": "Test: The slot handoff proofs still pass with timer polling and delayed admission",
         "work": 2
       }
     ],
-    "id": "3e7d6aa6-7733-412c-8873-5028de256016",
+    "id": "dfebb17c-ea39-4595-a620-957683c18e1a",
     "last_finding_number": 3,
     "status": "blocked"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -166,16 +166,21 @@
       "at": "2026-12-15T17:22:58.946831+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:38:03.440637+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T17:38:03.441874+00:00",
+      "round": 3,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-15T17:21:16.210184+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-15T17:38:03.441874+00:00",
     "file": "tests/test_land_releases_check_wait_slots.py",
-    "reason": "Continue with recommended: fix #3 in src/forge/land.py:1119 (only schedule a capacity retry when restoring the unrestricted limit could actually admit waiting work) and add the multi-slot reduced-limit regression test.",
-    "wait_id": "f85e0040-77d1-4606-aa31-c0fada2ece23",
-    "worker_round": 2
+    "wait_id": "b65db4a2-39c8-4938-ae5c-69d4e085cb12"
   },
   "stuck": {
     "close": "4dfdf5e4-ce03-48c2-b432-9e18032e5884",
