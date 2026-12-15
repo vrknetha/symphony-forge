@@ -48,10 +48,12 @@ If `forge next` names another coordinator, use one chat to coordinate the repo.
 
 Start or resume in Claude Code, Codex or Antigravity.
 
-Forge commands remove finished work folders and report the count, even after a
-squash merge if the branch adds nothing to the default branch. Forge lists
-folders it keeps, including current, busy or changed folders.
-`forge doctor --fix` handles lockfiles changed by tests.
+Forge commands remove finished work folders and report the count. Confirmed merges
+discard known caches and generated hooks, save and verify other local work (including
+`uv.lock`) or commits under `.git/forge/recovery/<item>/`, and remove the folder. Plain
+`forge doctor` reports dirty or advanced merged checkouts in place; closed-without-merge
+keeps its rules (`forge doctor --fix` resets `uv.lock`). See
+[restore steps](run-reference.md#restoring-saved-work-after-merge).
 
 ## Guide a person with little technical experience
 
@@ -111,7 +113,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
-| "Connect on Slack" | [Slack setup](run-reference.md#slack-coordinator-setup) |
+| "Connect on Slack" | [Slack setup, hosts, voice and anti-noise](run-reference.md#slack-coordinator-setup) (auto-discovers bot user ID via `auth.test` or optional `bot_user_id` in `slack.toml`) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
@@ -146,18 +148,21 @@ built no round. Close shows where it saved unreadable replies.
 Close retries the selected reviewer on temporary capacity or network errors. If a reviewer
 outage or confirmed CI interruption exhausts retries, evidence stays pending. Run the command
 shown. Forge keeps evidence for the same revision.
-When Forge prints `<item> waits for <fix>`, let the runner resume after the default branch
-repair merges. Answer any owner stop. For an unpublished release, full disk, heavy load or
-low memory, wait for the runner to retry. If it stops, follow the notice.
+For `<item> waits for <fix>`, let the runner resume after the repair merges. Wait for retries on
+unpublished releases, full disk, high load or low memory; if it stops, follow the notice.
 The runner takes eligible approved parts and started fixes at any age, while respecting
 explicit holds and drops. A Forge command wakes the runner.
-The runner can answer up to two builder questions per item. It uses the repository, the approved
-plan, or recorded decisions. It checks the cited file and sends the answer with
-`forge work <item> --note "<answer>"`. The owner gets a notice if the answer step fails or if
-the builder still needs a choice. Questions about plan approval, wider scope, known defects,
-another review round, or a split go to the owner unless a recorded standing choice covers them.
-Use `forge next` for the full list of owner stops and next steps. Chat hooks can omit
-previously reported details.
+Stops save locally (original checkout before a pull request) and share on open pull requests for
+`forge next`, offline `forge next --wait`, and `forge board`. The runner reclassifies parked work
+on upgrade, recovers routine stops, and lets teammates claim a routine stop on an open pull
+request's exact tip while offline. Owner questions stay with the assignee or starter, retry failed
+notices without `--wait` (1-30m for 24h, then on wake), and remind daily until answered.
+`merge = "human"` still needs a person and polls past 24h.
+The runner answers up to two builder questions per item from the repo, plan or decisions via
+`forge work <item> --note "<answer>"` after checking cited files; failures or open choices (plan
+approval, wider scope, known defects, extra review rounds, splits) notify the owner unless a
+standing choice covers them. Run `forge next` for all owner stops and next steps (chat hooks omit
+repeats).
 Antigravity's command hook cannot add text for the model. In Antigravity, run `forge next` first.
 No host can wake an idle chat.
 
@@ -166,15 +171,12 @@ Forge sends the owner one desktop notice when a plan needs approval or a choice.
 A writer's question or a high-harm cold-read stop from before the upgrade pauses only that story.
 When a writer asks a question, add your answer under the
 existing `Question for the owner` heading in the plan's Notes, commit the plan and story record
-together, and leave the heading for the resumed write turn. The coordinator shows the plan and
-choices made while answering notes when asking for approval, and asks the owner only when a notice
-says a plan needs an answer. A coordinator no longer starts each approved part, starts each fix build, watches
-background runs, checks `forge next` after every merge, or copies the queue into the handoff note;
-answer notices and builders' questions instead. Each notice names the repo, the item, and its
-question, refusal with next step, or pull request link. When a stop needs manual recovery,
-follow its next step. Use `forge land <item>` to resume the stopped item or `forge close <item>`
-for a manual close. Start a settings fix
-with `--done` naming `forge.toml` so its worker can edit the named settings with no chat.
+together, and leave the heading for the resumed write turn. Show the plan and note choices for
+approval; ask the owner only on a notice. Do not start approved parts or fix builds, watch runs,
+recheck `forge next` after each merge, or copy the queue; answer notices and builder questions
+instead. Notices name the repo, item, and question, refusal or pull request. Follow a manual
+stop's next step (`forge land <item>` to resume, `forge close <item>` to close). Settings fixes
+need `--done` naming `forge.toml`.
 
 `forge doctor` lists started fixes with no work commits after more than seven days.
 Each row gives `forge fix drop <fix> --because "<reason>"`. Only drop a fix after
@@ -870,7 +872,7 @@ In Forge, fix guide conflicts in `src/forge/templates/skill.md`. For stale or co
 See [full batch and merge queue rules](slow-ci-reference.md#keep-ci-fast).
 
 See [worker and test queues, claims and assignments](run-reference.md#keep-ci-fast).
-The approver's runner starts unassigned parts.
+The approver's runner starts unassigned parts. `forge task start` refuses a part assigned to another GitHub login or when your login is unavailable; the first confirmed remote branch creation claims the part and announces it in Slack when configured.
 
 ## Hotspots
 

@@ -27,7 +27,7 @@ STORY = "FORGE-RUNNER-2"
 def test_9_runner_finishes_its_wait_for_review_evidence_without_opening_a_stop(
         land, tmp_path, monkeypatch, fake_clock):
     # The queue test cannot catch the background runner recording an owner stop.
-    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "3600")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
     _install_multi_gh(land, tmp_path)
@@ -125,7 +125,7 @@ def _check_for_work_and_reload(land, tmp_path, monkeypatch, claude_payload):
                     tmp_path / ".codex" / "skills" / "test-audit")
     _install_multi_gh(land, tmp_path, source=source)
     _agent(land, 'merge = "human"\n')
-    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "3600")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
     folder = _setup_two_part_story(land, key=STORY)
     _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
@@ -341,7 +341,7 @@ def _held_work_carries_on_when_the_full_run_passes(merger, land, tmp_path, monke
     # Test-audit: the runner must wait on a failed full run, not stop for the owner, and resume
     # the ready part once a newer full run passes. Before this change the hold refusal recorded
     # an owner stop and the part stayed held after the pass. Only GitHub is faked.
-    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "3600")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
     _install_multi_gh(land, tmp_path)
     _agent(land, f'merge = "{merger}"\nfull_suite_workflow = "forge.yml"\n')
@@ -421,7 +421,7 @@ def _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeyp
     # yet, is outside the queue: the runner starting it proves the runner made its pass. Only GitHub is faked.
     # behind: ONE's local checkout still records it as started while its pushed branch is in close, as after a
     # teammate's close; the queue reads the pushed state, so the runner must too (before, it read the local one).
-    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "3600")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
     _install_multi_gh(land, tmp_path)
     _agent(land, 'merge = "agent"\nfull_suite_workflow = "forge.yml"\n')
@@ -444,8 +444,10 @@ def _merge_wakes_the_runner_and_land_all_keeps_its_parts(land, tmp_path, monkeyp
     land.commit(land.tmp / f"repo-{STORY}-ONE", "work-0.txt", "first part\n", "First part")
     first = land.repo.forge("land", one)
     assert first.returncode == 1 and hold in first.stderr, first.stdout + first.stderr
-    holder = subprocess.Popen([sys.executable, "-c", QUEUE_HOLDER,
-                               (land.repo.path / ".git" / "forge" / "land-all.lock").as_posix()],
+    lock_all = land.repo.path / ".git" / "forge" / "land-all.lock"
+    lock_all.parent.mkdir(parents=True, exist_ok=True)
+    lock_all.touch()
+    holder = subprocess.Popen([sys.executable, "-c", QUEUE_HOLDER, lock_all.as_posix()],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
         assert holder.stdout.readline().strip() == "LOCKED"
@@ -480,7 +482,7 @@ def _merge_after_exhausted_retries_carries_on(land, tmp_path, monkeypatch, claud
     # forge merge hits the full-run hold; the runner must then wait for the suite and merge the part
     # (before, the old notice kept the part parked, so a passing suite never resumed it). Only GitHub is faked.
     # command: forge merge <part>, or forge land --all, whose queued land child also hits the hold.
-    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "3600")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
     _install_multi_gh(land, tmp_path)

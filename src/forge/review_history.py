@@ -22,6 +22,28 @@ def _previous(result: dict[str, Any]) -> str:
         for n, finding in enumerate(findings, 1)) or "- none"
 
 
+def _with_declines(top: Path, base: str, history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Copies of earlier review rounds with the branch's Declined lines applied."""
+    from forge.review import declines
+
+    applied = []
+    for result in history:
+        checked = {**result, "findings": [dict(f) if isinstance(f, dict) else f for f in result.get("findings", [])]}
+        declines(top, base, checked)
+        applied.append(checked)
+    return applied
+
+
+def _open_blocking(result: dict[str, Any]) -> str:
+    """Only the previous round's open blocking findings, for repair-review rechecks."""
+    from forge.review import blocking
+
+    return "\n".join(
+        f"{n}. {finding['priority']} {finding['title']} ({finding['file']}:{finding['line']}): "
+        f"{finding['body']}"
+        for n, finding in blocking(result) if isinstance(finding, dict)) or "- none"
+
+
 def _accepted(top: Path, item: str, history: list[dict[str, Any]]) -> str:
     """A task's kept or deferred plan read notes, then this item's below-bar and accepted findings."""
     found = []

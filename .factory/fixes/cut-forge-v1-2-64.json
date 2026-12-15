@@ -1,0 +1,46 @@
+{
+  "accounting_since": "2026-12-15T01:00:13.488978+00:00",
+  "allow_large": "Version bump refreshes all version-pinned files and synced workflows across the repo",
+  "base": "4326d1cf272d48b09af3351a0dfc3405c74cc45c",
+  "branch": "fix/cut-forge-v1-2-64",
+  "done_when": "src/forge/__init__.py sets __version__ to 1.2.64, release pins and README results are refreshed via scripts/refresh-release-pins.py, forge sync, and scripts/refresh_readme_results.py, src/forge/release-notes/v1.2.64.md covers all client-visible changes since v1.2.63 without internal work/tests/client names, and .github/release-notes-check.py v1.2.64 HEAD passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3599c89c126ccbf71c7b6399f64829afbf0093e8126358e7fb75f1b5f30034b5",
+    "changed": "29f2efbd22eb21cc344026330ad968e334f31d1c0dbe59a5d8ff5afdf83dcf8f",
+    "commit": "b99779557752b9bce094b3c1b5b9d08bc87a4944",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "618191d1-33f7-40ba-8161-8bcde1826b21",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-15T01:00:13.475602+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T01:03:36.213260+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T01:31:53.580041+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T03:21:50.549521+00:00",
+      "step": "review"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Cut Forge v1.2.64 with release notes covering all client-visible changes since v1.2.63 (including #577 group-1 JS shard fix, #561 remote story keys, #359 review fingerprint fix, #261/#575 non-main default branch review checks, #264 Design: none trailing period, selective SDK setup, and migration guide retirement)"
+}

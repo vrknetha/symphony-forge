@@ -9,7 +9,7 @@ from slack_sdk import WebClient
 from slack_sdk.socket_mode import SocketModeClient
 from slack_sdk.socket_mode.response import SocketModeResponse
 
-from forge import slack_inbox
+from forge import slack_format, slack_inbox, slack_post
 
 HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>\s]+)>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
 BOT_ADDRESS = re.compile(r"^(?:forge-all|<@([^>\s]+)>(?:[ \t]+([^\s:]+):)?)$")
@@ -19,15 +19,68 @@ BOT_FROM = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)$")
 def listen(directory: Path, config: dict) -> None:
     user = config["user_id"]
     projects = {project["channel"]: project["sessions"] for project in config["projects"].values()}
+    project_main = {
+        project["channel"]: bool(project.get("main", True))
+        for project in config["projects"].values()
+    }
     owners = config["bots"]
     humans = {user, *owners.values()}
     seen = OrderedDict()
+    outcomes: OrderedDict[tuple[str, str], dict] = OrderedDict()
     lock = Lock()
     logger = logging.getLogger("forge.slack")
     sdk_log = logging.Logger("forge.slack.sdk")
     sdk_log.disabled = True
     stop = Event()
-    local = slack_inbox.LocalInbox(directory, user, projects)
+    web_client = WebClient(token=config["bot_token"], logger=sdk_log)
+    react_client = slack_post.reaction_client(config["bot_token"])
+    bot_user = config.get("bot_user_id")
+    if not bot_user:
+        try:
+            auth = web_client.auth_test()
+            resolved = (
+                auth.get("user_id")
+                if hasattr(auth, "get") and auth.get("ok", True)
+                else None
+            )
+        except Exception:
+            resolved = None
+            logger.warning(
+                "Could not resolve Slack bot user ID via auth.test; "
+                "set bot_user_id in slack.toml to accept bot mentions."
+            )
+        if isinstance(resolved, str) and resolved.startswith(("U", "W")):
+            bot_user = resolved
+    targets = {user, bot_user} if bot_user else {user}
+
+    def _resolve_delivery(channel: str, ts: str, *, delivered: bool) -> None:
+        reaction = None
+        key = (channel, ts)
+        with lock:
+            state = outcomes.get(key)
+            if state is None:
+                return
+            state["remaining"] -= 1
+            if delivered:
+                state["delivered"] = True
+                if not state["reacted"]:
+                    state["reacted"] = True
+                    reaction = "eyes"
+            elif state["remaining"] <= 0 and not state["delivered"] and not state["reacted"]:
+                state["reacted"] = True
+                reaction = "warning"
+            if state["remaining"] <= 0:
+                outcomes.pop(key, None)
+        if reaction is not None:
+            slack_post.add_reaction(react_client, channel, ts, reaction, logger)
+
+    local = slack_inbox.LocalInbox(
+        directory,
+        user,
+        projects,
+        on_delivered=lambda ch, ts: _resolve_delivery(ch, ts, delivered=True),
+        on_failed=lambda ch, ts: _resolve_delivery(ch, ts, delivered=False),
+    )
 
     def event(client, request):
         if request.envelope_id:
@@ -62,6 +115,7 @@ def listen(directory: Path, config: dict) -> None:
             if from_user != owner:
                 return
             sender = owner
+            body = "\n".join(lines[2:])
         else:
             sender = message.get("user")
             sender_session = None
@@ -70,16 +124,25 @@ def listen(directory: Path, config: dict) -> None:
             address = HUMAN_ADDRESS.match(text)
             if not address:
                 return
+            body = text[address.end():]
         target, session = address.groups()
         configured = projects[channel]
         if target is not None:
-            if target != user or (session is not None and session not in configured):
+            if target not in targets:
                 return
-            sessions = [session or configured[0]]
+            if session is None:
+                if not project_main[channel]:
+                    return
+                sessions = [configured[0]]
+            else:
+                if session not in configured:
+                    return
+                sessions = [session]
         else:
-            sessions = [name for name in configured if not (sender == user and name == sender_session)]
-            if not sessions:
-                return
+            sessions = configured
+        sessions = [name for name in sessions if not (sender == user and name == sender_session)]
+        if not sessions:
+            return
         with lock:
             if event_id in seen:
                 return
@@ -87,15 +150,26 @@ def listen(directory: Path, config: dict) -> None:
             # shortcut: recent IDs only, expand if Slack retries outlive this window.
             if len(seen) > 4096:
                 seen.popitem(last=False)
+            outcomes[(channel, timestamp)] = {
+                "remaining": len(sessions),
+                "delivered": False,
+                "reacted": False,
+            }
+            if len(outcomes) > 4096:
+                outcomes.popitem(last=False)
+        kind, _ = slack_format.parse_kind(body, default="ask")
         receipt = {
             "text": text, "channel": channel, "event_id": event_id,
             "sender": sender, "ts": timestamp, "thread_ts": thread,
+            "kind": kind,
         }
         if sender_session is not None:
             receipt["sender_session"] = sender_session
         for name in sessions:
             status, codex_thread = local.deliver(channel, name, receipt)
-            if status == "overflow":
+            if status == "delivered":
+                _resolve_delivery(channel, timestamp, delivered=True)
+            elif status == "overflow":
                 logger.warning(
                     "Slack re-arm queue overflowed for session %s; oldest undelivered message "
                     "was dropped. Check the Slack channel for missed messages.",
@@ -107,6 +181,7 @@ def listen(directory: Path, config: dict) -> None:
                     "armed or bound; run forge-slack wait %s or forge-slack bind %s.",
                     name, name, name,
                 )
+                _resolve_delivery(channel, timestamp, delivered=False)
             elif status == "queued_unresumed":
                 logger.warning(
                     "Slack message was queued for Codex session %s (thread %s), but the thread "
@@ -114,12 +189,14 @@ def listen(directory: Path, config: dict) -> None:
                     "instead of resending.",
                     name, codex_thread, codex_thread,
                 )
+                _resolve_delivery(channel, timestamp, delivered=False)
             elif status == "failed":
                 logger.warning(
                     "Slack message could not be delivered to session %s. Check that the "
                     "coordinator is running and retry.",
                     name,
                 )
+                _resolve_delivery(channel, timestamp, delivered=False)
 
     inbox_path = slack_inbox.inbox(directory, user)
     with slack_inbox.open_inbox(inbox_path) as server:
@@ -129,7 +206,7 @@ def listen(directory: Path, config: dict) -> None:
             app_token=config["app_token"],
             auto_reconnect_enabled=True,
             logger=sdk_log,
-            web_client=WebClient(token=config["bot_token"], logger=sdk_log),
+            web_client=web_client,
         )
         try:
             client.socket_mode_request_listeners.append(event)

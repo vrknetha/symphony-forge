@@ -11,7 +11,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import repo, slack_post
 from forge.git.item_records import branch_item as branch_item, merged as _merged, show as show
 from forge.repo import git, refuse, run
 from forge.state.item_records import rows as rows, sections as sections
@@ -66,6 +66,11 @@ REFUSALS = {
                       "The branch keeps its change.",
                       "In this task checkout, name forge.toml in the plan's covered Done-when details "
                       "and commit the plan, then forge close {item}"),
+    "empty_fix_unverified": ("After merging the default branch, this fix has no change left. "
+                             "Forge could not verify the changes on the default branch.{detail}",
+                             "forge work {item}"),
+    "records_only_fix": ("The build round did not finish. This fix changes only Forge's records.{detail}",
+                         "forge work {item}"),
 }
 
 
@@ -258,57 +263,10 @@ def check_tool(top: Path, item: str, family: str, *, ref: str = "HEAD",
 
 def pick_up(item: str, branches: list[str], *, allow_size: bool = False,
             tool: str | None = None) -> Path | None:
-    """Find the item's checkout, or make one from its published state."""
-    from forge import owner_choices, story
+    """Find the item's checkout, or make one from its verified Git or pull-request source."""
+    from forge import recovery
 
-    top = repo.root()
-    for branch, tree in story.worktrees(top).items():
-        state = repo.read_state(item, tree)
-        if state and state.get("branch") == branch:
-            if tool:
-                check_tool(tree, item, tool)
-            if not allow_size:
-                owner_choices.require_size(tree, state)
-            return tree
-    for branch in branches:
-        if run("git", "fetch", "-q", "origin", branch, repo.replayed_tags(branch), cwd=top).returncode:
-            continue
-        remote = f"origin/{branch}"
-        state = story.json_of(show(remote, repo.state_path(item), top))
-        if state.get("branch") != branch:
-            continue
-        if "/" not in item and state.get("status") == "dropped":
-            raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
-        if tool:
-            check_tool(top, item, tool, ref=remote)
-        path = _folder(item.replace("/", "-") if "/" in item else f"fix-{item}")
-        if git("branch", "--list", branch, cwd=top):
-            git("worktree", "add", "-q", str(path), branch, cwd=top)
-            if run("git", "merge", "--ff-only", "--no-overwrite-ignore", remote, cwd=path).returncode:
-                raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.",
-                                   f"forge work {item}")
-        else:
-            git("worktree", "add", "-q", "--track", "-b", branch, str(path), remote, cwd=top)
-        if not allow_size:
-            owner_choices.require_size(path, state)
-        return path
-    for branch in branches:
-        if (not git("branch", "--list", branch, cwd=top)
-                or run("git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{branch}", cwd=top).returncode == 0):
-            continue
-        state = story.json_of(show(branch, repo.state_path(item), top))
-        if state.get("branch") != branch:
-            continue
-        if "/" not in item and state.get("status") == "dropped":
-            raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
-        if tool:
-            check_tool(top, item, tool, ref=branch)
-        path = _folder(item.replace("/", "-") if "/" in item else f"fix-{item}")
-        git("worktree", "add", "-q", str(path), branch, cwd=top)
-        if not allow_size:
-            owner_choices.require_size(path, state)
-        return path
-    return None
+    return recovery.pick_up_work(item, branches, allow_size=allow_size, tool=tool)
 
 
 def _new_checkout(item: str, branch: str, folder: str, base: str, state: dict[str, Any],
@@ -359,12 +317,14 @@ def publish_start(top: Path, branch: str) -> None:
     # Keep the original commit reachable after squash merges and branch cleanup.
     tag = f"refs/tags/forge-start/{branch}"
     git("update-ref", tag, "HEAD", "", cwd=top)
-    pushed = run("git", "push", "-q", "--atomic", "--set-upstream",
+    pushed = run("git", "push", "--no-progress", "--porcelain", "--atomic", "--set-upstream",
                  f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
                  "origin", branch, tag, cwd=top)
     if pushed.returncode:
-        print(f"Could not push {branch} to GitHub; the work stays local.\n{pushed.stderr.strip()}",
-              file=sys.stderr)
+        detail = "\n".join(part for part in (pushed.stdout.strip(), pushed.stderr.strip()) if part)
+        print(f"Could not push {branch} to GitHub; the work stays local.\n{detail}", file=sys.stderr)
+    else:
+        slack_post.announce_if_created(top, branch, pushed.stdout)
 
 
 def starters(top: Path, ref: str = "--all") -> dict[str, str]:
@@ -575,8 +535,11 @@ def start(args: argparse.Namespace) -> None:
     source = story.plan_ref(top, key)
 
     assigned = developer(spec) or owner(text)
-    if assigned and (login := github_login(top)) and assigned.casefold() != login.casefold():
-        print(f"This part was assigned to {assigned}; starting it anyway.", file=sys.stderr)
+    if assigned and not (login := github_login(top, warn=False)):
+        raise repo.Refused(f"{item} is assigned to {assigned}, and Forge could not read your GitHub login.",
+                           f"gh auth login, then forge task start {item}")
+    if assigned and assigned.casefold() != login.casefold():
+        raise repo.Refused(f"{item} is assigned to {assigned}, not {login}.", f"forge assign {item} {login}")
     base = stacked or start_base(main, key, spec)
     carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
              ) if source != base else None
@@ -897,26 +860,22 @@ def allow_large(args: argparse.Namespace) -> None:
 def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
                         decisions: set[str]) -> None:
     """Close and land cannot publish an interrupted fix's bookkeeping as its result."""
-    def record(path: str) -> bool:
-        return path == IDEAS or path.startswith((".factory/", "plans/spotted"))
-
-    if state.get("kind") != "fix" or decisions or any(path and not record(path) for path in files):
+    from forge import land_repair
+    if state.get("kind") != "fix" or decisions or any(path and not land_repair.fix_record(path) for path in files):
         return
     untracked = repo.git("ls-files", "--others", "--exclude-standard", cwd=top)
     detail = f"\nUntracked files in the worktree: {untracked}" if untracked else ""
     from forge.close_remote import fix_change_sources
     default = f"origin/{repo.default_branch(top)}"
-    sources = fix_change_sources(top, state, default, record)
+    sources = fix_change_sources(top, state, default, land_repair.fix_record)
     if sources:
         empty = "After merging the default branch, this fix has no change left. "
         if not any(repo.run("git", "--literal-pathspecs", "diff", "--quiet", commit, default,
                             "--", path, cwd=top).returncode for path, commit in sources.items()):
             raise repo.Refused(empty + f"Forge verified its changes on the default branch.{detail}",
                                f'forge fix drop {item} --because "<why>"')
-        raise repo.Refused(empty + f"Forge could not verify the changes on the default branch.{detail}",
-                           f"forge work {item}")
-    raise repo.Refused(f"The build round did not finish. This fix changes only Forge's records.{detail}",
-                       f"forge work {item}")
+        refuse(REFUSALS["empty_fix_unverified"], detail=detail, item=item)
+    refuse(REFUSALS["records_only_fix"], detail=detail, item=item)
 
 
 def unbuilt_fix(item: str, state: dict, top: Path) -> bool:

@@ -30,7 +30,22 @@ import sys
 import threading
 from pathlib import Path
 from types import SimpleNamespace
+import slack_sdk
 import slack_sdk.socket_mode as socket_mode
+
+
+class _StubWebClient:
+    def __init__(self, *, token, logger=None, **kwargs):
+        self.token = token
+
+    def auth_test(self, **kwargs):
+        return {"ok": True}
+
+    def reactions_add(self, *, channel, timestamp, name, **kwargs):
+        return {"ok": True}
+
+    def reactions_remove(self, *, channel, timestamp, name, **kwargs):
+        return {"ok": True}
 
 
 class FakeSocketModeClient:
@@ -67,6 +82,7 @@ class FakeSocketModeClient:
 
 
 socket_mode.SocketModeClient = FakeSocketModeClient
+slack_sdk.WebClient = _StubWebClient
 '''
 
 

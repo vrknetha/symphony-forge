@@ -27,6 +27,13 @@ def config(directory: Path) -> dict:
                         ("team_id", "T"), ("user_id", ("U", "W"))):
         if not isinstance(data.get(key), str) or not data[key].startswith(prefix):
             raise ValueError(f"Set a valid {key} in slack.toml.")
+    if "bot_user_id" in data:
+        bot_user = data["bot_user_id"]
+        if not isinstance(bot_user, str) or not bot_user.startswith(("U", "W")):
+            raise ValueError("Set a valid bot_user_id in slack.toml.")
+    for opt_key in ("machine", "coordinator_name"):
+        if opt_key in data and not isinstance(data[opt_key], str):
+            raise ValueError(f"Set {opt_key} to a string in slack.toml.")
     bots = data.get("bots")
     if not isinstance(bots, dict) or not all(isinstance(owner, str) for owner in bots.values()):
         raise ValueError("Set a bot-to-user map in [bots] in slack.toml.")
@@ -43,6 +50,14 @@ def config(directory: Path) -> dict:
                            and ":" not in name for name in sessions)
                 or len(set(sessions)) != len(sessions)):
             raise ValueError("Give each Slack project a distinct channel and named sessions.")
+        names = project.get("names")
+        if names is not None and (
+                not isinstance(names, dict)
+                or not all(isinstance(k, str) and isinstance(v, str) for k, v in names.items())):
+            raise ValueError("Set [projects.<path>.names] to a session-to-name map in slack.toml.")
+        is_main = project.get("main", True)
+        if not isinstance(is_main, bool):
+            raise ValueError("Set main to true or false in [projects] in slack.toml.")
         channels.add(channel)
     return data
 
@@ -191,6 +206,10 @@ def main(argv=None) -> int:
      between Claude and Codex (or switch Codex threads) while keeping pending
      messages. On listener restart, Codex bindings persist, `channel` reconnects
      automatically, and `wait` exits so you can re-arm it once the listener is up.
+  8. Send updates or threaded replies with `forge-slack send`:
+       forge-slack send --to "<@U123ABC> ui:" --session main "Ready for review."
+       forge-slack send --to "<@U123ABC> ui:" --thread 1700000000.000100 "Looks good."
+       forge-slack send --to forge-all --session main "Main updated."
 """,
     )
     commands = parser.add_subparsers(dest="command", required=True)
@@ -209,6 +228,25 @@ def main(argv=None) -> int:
     channel_parser = commands.add_parser("channel", help="Serve a Slack session as a Claude stdio channel")
     channel_parser.add_argument("session")
     channel_parser.add_argument("--replace", action="store_true", help="Take over a Codex-bound session")
+    send_parser = commands.add_parser("send", help="Post a project update or threaded reply to Slack")
+    send_parser.add_argument("message", help="Message text to post")
+    send_parser.add_argument("--to", help="Destination: <@USER_ID>, <@USER_ID> <session>:, or forge-all")
+    send_parser.add_argument(
+        "--session",
+        help="Sending session name from slack.toml (defaults to the first session)",
+    )
+    send_parser.add_argument("--thread", help="Original message timestamp (thread_ts) for a threaded reply")
+    send_parser.add_argument(
+        "--ack-ts",
+        help="Triggering message timestamp for reaction swap on addressed replies",
+    )
+    send_parser.add_argument(
+        "--kind",
+        help="Intent kind: ask, handoff, blocked, decision, fyi, claimed, or shipped",
+    )
+    send_parser.add_argument("--item", help="Optional active story or task key for the signature")
+    send_parser.add_argument("--host", help="Optional host label override (auto-detected when omitted)")
+    send_parser.add_argument("--name", help="Optional custom coordinator name override")
     args = parser.parse_args(argv)
     if args.command == "manifest":
         print(MANIFEST.read_text(encoding="utf-8"), end="")
@@ -231,6 +269,17 @@ def main(argv=None) -> int:
             project = data["projects"].get(str(checkout))
             if project is None:
                 raise ValueError("Add this main checkout to [projects] in slack.toml.")
+            if args.command == "send":
+                from forge import slack_post
+
+                result = slack_post.send(
+                    data, project, args.message,
+                    to=args.to, session=args.session, thread_ts=args.thread,
+                    ack_ts=args.ack_ts, kind=args.kind, item=args.item,
+                    host=args.host, name=args.name, cwd=checkout,
+                )
+                print(json.dumps(result))
+                return 0
             if args.session not in project["sessions"]:
                 raise ValueError("Choose a session listed for this project in slack.toml.")
             path = slack_inbox.inbox(directory, data["user_id"])

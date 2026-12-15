@@ -511,15 +511,16 @@ if any(ref in {refs!r} and new.strip('0') and not includes_main(old) and include
     with (env.repo.bin / "sitecustomize.py").open("a", encoding="utf-8") as startup:
         startup.write(f'''
 if any('from forge.runner import main' in arg for arg in _s.orig_argv):
+    import threading as _th
     gate = _p.Path(__file__).parent
-    real_sleep = _t.sleep
-    tick = float(_o.environ['FORGE_RUNNER_TICK'])
+    real_wait = _th.Condition.wait
 
-    def report_pass(seconds):
-        if seconds == tick and (gate / 'catch-up-paused').exists():
+    def report_pass(self, timeout=None):
+        frame = _s._getframe(1)
+        if frame.f_code.co_filename.endswith('runner_events.py') and (gate / 'catch-up-paused').exists():
             with (gate / 'catch-up-passes').open('a', encoding='utf-8') as passes:
                 passes.write('pass\\n')
-        real_sleep(seconds)
+        return real_wait(self, timeout)
 
     class ObserveLand(_TrackedPopen):
         def __init__(self, args, *a, **kw):
@@ -532,7 +533,7 @@ if any('from forge.runner import main' in arg for arg in _s.orig_argv):
                 return
             super().__init__(args, *a, **kw)
 
-    _t.sleep = report_pass
+    _th.Condition.wait = report_pass
     _sp.Popen = ObserveLand
 ''')
 
@@ -1042,11 +1043,12 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
             passes = repo.bin / "catch-up-passes"
             try:
                 _wait_for((repo.bin / "catch-up-paused").exists, timeout=90, detail=log)
-                assert repo.forge("lanes").returncode == 0
-                # Allow an in-flight pass to finish and the wake to trigger a scan.
-                completed = len(passes.read_text("utf-8").splitlines()) if passes.exists() else 0
-                _wait_for(lambda: passes.exists() and len(passes.read_text("utf-8").splitlines()) >= completed + 2,
-                          timeout=90, detail=log)
+                # Allow any in-flight pass to finish, then wake and wait for a full pass while paused.
+                for _ in range(2):
+                    completed = len(passes.read_text("utf-8").splitlines()) if passes.exists() else 0
+                    assert repo.forge("lanes").returncode == 0
+                    _wait_for(lambda: passes.exists() and len(passes.read_text("utf-8").splitlines()) >= completed + 1,
+                              timeout=90, detail=log)
             finally:
                 (repo.bin / "resume-catch-up").touch()
         # The lock file can exist before the runner acquires the lock.

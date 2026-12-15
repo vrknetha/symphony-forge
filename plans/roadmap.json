@@ -1163,6 +1163,16 @@
       "key": "FORGE-CI-BUILD-1",
       "title": "Build Forge once per CI run",
       "order": 137
+    },
+    {
+      "key": "FORGE-DBPR-1",
+      "title": "Run related database tests before merging client pull requests",
+      "order": 143
+    },
+    {
+      "key": "FORGE-SLACK-UX-1",
+      "title": "Polished Symphony Forge Slack collaboration across Antigravity, T3 Code, Codex, Claude Code, and Slack",
+      "order": 144
     }
   ],
   "epics": [

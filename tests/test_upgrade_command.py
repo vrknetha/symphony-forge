@@ -232,14 +232,16 @@ def ours(up: Upgrade, *, installed: bool = True, committed: bool = True, started
 
 
 def assert_ready(up: Upgrade, done, expected: list[str], release: str = RELEASE,
-                 name: str = NAME) -> None:
+                 name: str = NAME, extra_fixes: tuple[str, ...] = ()) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     lines = done.stdout.splitlines()
     assert [line for line in lines if line in expected] == expected
     assert lines[-1] == (f"Ready: {name} has a clean review and green checks. "
                          "A human merges its pull request.")
-    # Only the fix's own branch: a rerun never starts a second one.
-    assert up.repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads/fix/") == f"fix/{name}"
+    # Only the fix's own branch (plus any pre-existing fixes): a rerun never starts a second one.
+    assert set(up.repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads/fix/").splitlines()) == {
+        f"fix/{name}", *(f"fix/{branch}" for branch in extra_fixes),
+    }
 
 
 def install(release: str = RELEASE) -> list[str]:
