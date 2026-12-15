@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T13:17:27.149932+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-15T13:18:30.860203+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "be77a22d2994b49e1845981c3849767c283b0c09",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Allow humans and Forge bots in Slack project channels to wake a coordinator by tagging either the person or their Forge bot app"
+  "why": "Allow humans and Forge bots in Slack project channels to wake a coordinator by tagging either the person or their Forge bot app",
+  "worker": "antigravity"
 }
