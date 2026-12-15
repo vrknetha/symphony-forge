@@ -117,7 +117,7 @@ else:
     handoff_log = env.tmp / "land-handoff-times.jsonl"
     shim = env.repo.bin / "forge"
     shim.write_text(shim.read_text("utf-8").replace("machine.busy_runners = lambda: 0\n", "").replace("from forge.cli import main",
-        "import json, os, pathlib, threading, time\n"
+        "import inspect, json, os, pathlib, threading, time\n"
         f"_handoff = pathlib.Path({handoff_log.as_posix()!r})\n"
         "def _record_handoff(event):\n"
         "    with _handoff.open('a', encoding='utf-8') as out:\n"
@@ -129,7 +129,9 @@ else:
         "    _real_cond_wait = threading.Condition.wait\n"
         "    _real_write = sys.stdout.write\n"
         "    def _check_sleep(secs):\n"
-        "        if threading.current_thread() is threading.main_thread():\n"
+        "        frame = inspect.currentframe().f_back\n"
+        "        if (threading.current_thread() is threading.main_thread()\n"
+        "                and not (frame and os.path.basename(frame.f_code.co_filename) == 'subprocess.py')):\n"
         "            with _waits.open('a', encoding='utf-8') as out:\n"
         "                out.write(f'sleep:{secs}\\n')\n"
         "        return _real_sleep(secs)\n"
@@ -267,7 +269,7 @@ else:
     land_waits = env.tmp / "reduced-land-waits.log"
     shim = env.repo.bin / "forge"
     shim.write_text(shim.read_text("utf-8").replace("machine.busy_runners = lambda: 0\n", "").replace("from forge.cli import main",
-        "import os, pathlib, threading, time\n"
+        "import inspect, os, pathlib, threading, time\n"
         "if sys.argv[1:] == ['land', '--all']:\n"
         f"    pathlib.Path({land_pid.as_posix()!r}).write_text(str(os.getpid()), encoding='utf-8')\n"
         f"    _waits = pathlib.Path({land_waits.as_posix()!r})\n"
@@ -276,7 +278,9 @@ else:
         "    _real_cond_wait = threading.Condition.wait\n"
         "    _real_write = sys.stdout.write\n"
         "    def _check_sleep(secs):\n"
-        "        if threading.current_thread() is threading.main_thread():\n"
+        "        frame = inspect.currentframe().f_back\n"
+        "        if (threading.current_thread() is threading.main_thread()\n"
+        "                and not (frame and os.path.basename(frame.f_code.co_filename) == 'subprocess.py')):\n"
         "            with _waits.open('a', encoding='utf-8') as out:\n"
         "                out.write(f'sleep:{secs}\\n')\n"
         "        return _real_sleep(secs)\n"
@@ -354,7 +358,7 @@ else:
         _until(lambda: "one merged." in output_file.read_text("utf-8") or proc.poll() is not None,
                "one to merge")
         assert proc.poll() is None, output_file.read_text("utf-8")
-        _until(lambda: land_waits.exists() and land_waits.stat().st_size > 0,
+        _until(lambda: land_waits.exists() and "cond_wait:" in land_waits.read_text("utf-8"),
                "capacity retry once active drops below unrestricted limit")
         assert "Starting three." not in output_file.read_text("utf-8")
 
