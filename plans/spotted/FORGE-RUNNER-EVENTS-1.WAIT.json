@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/stops.py\tPreserve the wait fallback when Git cannot create .git/forge\tFORGE-RUNNER-EVENTS-1/WAIT",
+      "kind": "bug",
+      "path": "src/forge/stops.py",
+      "line": 640,
+      "text": "Preserve the wait fallback when Git cannot create .git/forge",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/WAIT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
