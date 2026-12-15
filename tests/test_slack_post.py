@@ -34,6 +34,8 @@ class FakeWebClient:
         self.token = token
 
     def chat_postMessage(self, *, channel, text, thread_ts=None, **kwargs):
+        if _os.environ.get("FORGE_TEST_SLACK_OFFLINE"):
+            raise OSError("temporary network outage")
         fail_code = _os.environ.get("FORGE_TEST_SLACK_FAIL")
         if fail_code:
             raise _SlackApiError(
@@ -171,6 +173,9 @@ def test_4_send_reply_reply_to_reply_and_broadcast_between_two_apps():
                 **extra,
             }
 
+        listeners: list[subprocess.Popen] = []
+        waiters: list[subprocess.Popen] = []
+
         def start_app_listener(label: str, cfg: Path, app_token: str):
             ack_log = root / f"acks-{label}.log"
             closed_log = root / f"closed-{label}.log"
@@ -185,12 +190,9 @@ def test_4_send_reply_reply_to_reply_and_broadcast_between_two_apps():
                 cwd=root, env=env_map,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             )
+            listeners.append(proc)
             assert _read_line(proc.stdout) == "READY"
             return proc, ack_log
-
-        listener1, ack1 = start_app_listener("app1", cfg1, "xapp-app1")
-        listener2, ack2 = start_app_listener("app2", cfg2, "xapp-app2")
-        waiters: list[subprocess.Popen] = []
 
         def arm(cfg: Path, session: str) -> subprocess.Popen:
             proc = subprocess.Popen(
@@ -210,6 +212,8 @@ def test_4_send_reply_reply_to_reply_and_broadcast_between_two_apps():
             )
 
         try:
+            listener1, ack1 = start_app_listener("app1", cfg1, "xapp-app1")
+            listener2, ack2 = start_app_listener("app2", cfg2, "xapp-app2")
             u1_main = arm(cfg1, "main")
             u1_ui = arm(cfg1, "ui")
             u2_main = arm(cfg2, "main")
@@ -304,15 +308,22 @@ def test_4_send_reply_reply_to_reply_and_broadcast_between_two_apps():
                 assert "Main branch updated." in json.loads(out)["text"]
             assert u1_main.poll() is None
 
-            # 5. Slack rejections and invalid mention syntax fail clearly without reporting success.
+            # 5. Slack rejections, network failures and invalid mention syntax explain what to do next.
             api_err = run_send(cfg1, "--to", "<@U2>", "Hello", FORGE_TEST_SLACK_FAIL="channel_not_found")
             assert api_err.returncode == 1
             assert "Slack rejected the post (channel_not_found)." in api_err.stderr
+            assert "invite your Slack app" in api_err.stderr
             assert api_err.stdout == ""
 
             bad_ok = run_send(cfg1, "--to", "<@U2>", "Hello", FORGE_TEST_SLACK_BAD_OK="not_in_channel")
             assert bad_ok.returncode == 1
             assert "Slack rejected the post (not_in_channel)." in bad_ok.stderr
+            assert "invite your Slack app" in bad_ok.stderr
+
+            offline = run_send(cfg1, "--to", "<@U2>", "Hello", FORGE_TEST_SLACK_OFFLINE="1")
+            assert offline.returncode == 1
+            assert "Could not reach Slack to post the message." in offline.stderr
+            assert "network connection and retry" in offline.stderr
 
             bad_mention = run_send(cfg1, "--to", "@Ravi", "Hello")
             assert bad_mention.returncode == 1
@@ -334,8 +345,10 @@ def test_4_send_reply_reply_to_reply_and_broadcast_between_two_apps():
                     except subprocess.TimeoutExpired:
                         proc.kill()
                         proc.wait(timeout=5)
-            _stop_listener(listener1, [])
-            _stop_listener(listener2, [])
+                assert proc.poll() is not None
+            for listener in listeners:
+                _stop_listener(listener, [])
+                assert listener.poll() is not None
 
 
 STORY_ASSIGNED = """# Shoppers can save a basket
@@ -481,12 +494,14 @@ def test_5_assignment_refusal_and_confirmed_remote_claim_notices(env, claude_pay
              cwd=show_tree)
     closed1 = repo.forge("close", "SHOP/SHOW", cwd=show_tree)
     assert closed1.returncode == 0, closed1.stdout + closed1.stderr
+    winner_head = repo.git("ls-remote", "origin", "refs/heads/task/SHOP-SHOW").split()[0]
+    assert winner_head == repo.git("rev-parse", "HEAD", cwd=show_tree)
     posts = _read_posts(posts_log)
     assert len(posts) == 2
     assert posts[1]["channel"] == "C1"
     assert posts[1]["text"] == "Claimed SHOP/SHOW on task/SHOP-SHOW by Original Starter."
 
-    # Losing checkout's later close push reconciles onto the existing remote branch and stays silent.
+    # Losing local-only checkout hits the diverged remote claim, keeps the winner's head, and stays silent.
     teammate_show = worktree(teammate, "task/SHOP-SHOW")
     (teammate_show / "show.py").write_text("VALUE = 1\n", encoding="utf-8")
     (teammate_show / "tests").mkdir(exist_ok=True)
@@ -498,11 +513,32 @@ def test_5_assignment_refusal_and_confirmed_remote_claim_notices(env, claude_pay
                  "Losing checkout work\n\nProof list:\n- 2: tests/test_show.py::test_2_show (reuse)\n",
                  cwd=teammate_show)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(cfg2))
-    teammate.forge("close", "SHOP/SHOW", cwd=teammate_show)
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(cfg1))
+    teammate_lost = teammate.forge("close", "SHOP/SHOW", cwd=teammate_show)
+    assert teammate_lost.returncode == 1, teammate_lost.stdout + teammate_lost.stderr
+    assert ".factory/stories/SHOP/tasks/SHOW.json" in teammate_lost.stderr
+    assert teammate.git("diff", "--name-only", "--diff-filter=U",
+                        cwd=teammate_show) == ".factory/stories/SHOP/tasks/SHOW.json"
+    assert repo.git("ls-remote", "origin", "refs/heads/task/SHOP-SHOW").split()[0] == winner_head
     assert len(_read_posts(posts_log)) == 2
 
-    # Repeated close push on the already-created remote branch stays silent.
+    # After resolving the state conflict, the losing checkout's push reaches origin and is rejected
+    # because the winner already holds the remote start tag; the winner's head stays intact and silent.
+    teammate.git("checkout", "--theirs", ".factory/stories/SHOP/tasks/SHOW.json", cwd=teammate_show)
+    teammate.git("add", ".factory/stories/SHOP/tasks/SHOW.json", cwd=teammate_show)
+    teammate.git("commit", "-qm", "Keep winner claim record", cwd=teammate_show)
+    (teammate_show / "show.py").write_text("VALUE = 3\n", encoding="utf-8")
+    teammate.git("add", "show.py", cwd=teammate_show)
+    teammate.git("commit", "-qm",
+                 "Follow-up after reconciling\n\nProof list:\n- 2: tests/test_show.py::test_2_show (reuse)\n",
+                 cwd=teammate_show)
+    teammate_push = teammate.forge("close", "SHOP/SHOW", cwd=teammate_show)
+    assert teammate_push.returncode == 1, teammate_push.stdout + teammate_push.stderr
+    assert "Updates were rejected because the tag already exists in the remote." in teammate_push.stderr
+    assert repo.git("ls-remote", "origin", "refs/heads/task/SHOP-SHOW").split()[0] == winner_head
+    assert len(_read_posts(posts_log)) == 2
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(cfg1))
+
+    # Repeated close push on the already-created remote branch succeeds and stays silent.
     (show_tree / "show.py").write_text("VALUE = 2\n", encoding="utf-8")
     repo.git("add", "show.py", cwd=show_tree)
     repo.git("-c", "user.name=Later Contributor", "-c", "user.email=later@example.test",
@@ -512,6 +548,9 @@ def test_5_assignment_refusal_and_confirmed_remote_claim_notices(env, claude_pay
              cwd=show_tree)
     closed2 = repo.forge("close", "SHOP/SHOW", cwd=show_tree)
     assert closed2.returncode == 0, closed2.stdout + closed2.stderr
+    assert repo.git("ls-remote", "origin", "refs/heads/task/SHOP-SHOW").split()[0] == repo.git(
+        "rev-parse", "HEAD", cwd=show_tree,
+    )
     assert len(_read_posts(posts_log)) == 2
 
     # 6. If Slack rejects the claim notice, Git still claimed the part, push is not retried,
@@ -538,4 +577,5 @@ def test_5_assignment_refusal_and_confirmed_remote_claim_notices(env, claude_pay
     assert len(push_count_file.read_text(encoding="utf-8").splitlines()) == 1
     assert "Git claimed CART/CLEAR on task/CART-CLEAR" in claimed.stderr
     assert "Slack rejected the post (channel_not_found)." in claimed.stderr
+    assert "invite your Slack app" in claimed.stderr
     assert "forge-slack send 'Claimed CART/CLEAR on task/CART-CLEAR by Slack Outage Starter.'" in claimed.stderr

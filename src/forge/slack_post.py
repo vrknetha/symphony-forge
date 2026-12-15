@@ -23,6 +23,21 @@ def format_send(user_id: str, session: str, text: str, *, to: str | None = None)
     return f"{address}\nFrom {user_id} {session}\n{text}"
 
 
+CHANNEL_ERRORS = frozenset({"channel_not_found", "not_in_channel", "is_archived"})
+AUTH_ERRORS = frozenset({"invalid_auth", "not_authed", "token_revoked", "account_inactive", "missing_scope"})
+
+
+def _rejection_message(code: Any) -> str:
+    detail = f" ({code})" if isinstance(code, str) and code else ""
+    if isinstance(code, str) and code in CHANNEL_ERRORS:
+        action = "Check the configured channel in slack.toml and invite your Slack app to that channel, then retry."
+    elif isinstance(code, str) and code in AUTH_ERRORS:
+        action = "Check bot_token and chat:write permissions in slack.toml, then retry."
+    else:
+        action = "Check your Slack app, channel invite, and slack.toml settings, then retry."
+    return f"Slack rejected the post{detail}. {action}"
+
+
 def post_message(bot_token: str, channel: str, text: str, *,
                  thread_ts: str | None = None) -> dict[str, Any]:
     from slack_sdk import WebClient
@@ -38,17 +53,17 @@ def post_message(bot_token: str, channel: str, text: str, *,
         response = client.chat_postMessage(**kwargs)
     except SlackApiError as error:
         code = error.response.get("error") if hasattr(error.response, "get") else None
-        detail = f" ({code})" if isinstance(code, str) and code else ""
-        raise ValueError(f"Slack rejected the post{detail}.") from None
+        raise ValueError(_rejection_message(code)) from None
     except (SlackClientError, OSError):
-        raise ValueError("Could not reach Slack to post the message.") from None
+        raise ValueError(
+            "Could not reach Slack to post the message. Check your network connection and retry."
+        ) from None
     if not hasattr(response, "get") or not response.get("ok"):
         code = response.get("error") if hasattr(response, "get") else None
-        detail = f" ({code})" if isinstance(code, str) and code else ""
-        raise ValueError(f"Slack rejected the post{detail}.")
+        raise ValueError(_rejection_message(code))
     ts = response.get("ts")
     if not isinstance(ts, str) or not ts:
-        raise ValueError("Slack did not confirm the post timestamp.")
+        raise ValueError("Slack did not confirm the post timestamp. Check the Slack channel before retrying.")
     return {"ok": True, "channel": channel, "ts": ts, "thread_ts": thread_ts or ts}
 
 

@@ -287,7 +287,8 @@ def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = T
                               "origin", branch, *tags, cwd=top)
             break
         except subprocess.CalledProcessError as error:
-            if re.search(r"\[rejected\].*\((non-fast-forward|fetch first)\)", error.stderr or ""):
+            output = f"{error.stdout or ''}\n{error.stderr or ''}"
+            if re.search(r"\[rejected\].*\((non-fast-forward|fetch first)\)", output):
                 if reviewed:
                     repo.refuse(("Remote work arrived after the review.", "forge close {item}"), item=item)
                 reconcile(top, branch)

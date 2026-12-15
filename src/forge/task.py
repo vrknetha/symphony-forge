@@ -363,8 +363,8 @@ def publish_start(top: Path, branch: str) -> None:
                  f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
                  "origin", branch, tag, cwd=top)
     if pushed.returncode:
-        print(f"Could not push {branch} to GitHub; the work stays local.\n{pushed.stderr.strip()}",
-              file=sys.stderr)
+        detail = "\n".join(part for part in (pushed.stdout.strip(), pushed.stderr.strip()) if part)
+        print(f"Could not push {branch} to GitHub; the work stays local.\n{detail}", file=sys.stderr)
     else:
         slack_post.announce_if_created(top, branch, pushed.stdout)
 
