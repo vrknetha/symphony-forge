@@ -1,0 +1,69 @@
+{
+  "accounting_since": "2026-12-15T16:13:39.640492+00:00",
+  "branch": "task/FORGE-RUNNER-EVENTS-1-SLOTS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T03:50:13.152768+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f16199d2-d9ef-48cf-9cc3-a37d4566e07a"
+    },
+    {
+      "at": "2026-12-14T16:50:47.778988+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "160874db-521c-4166-96e1-bec66676b391"
+    },
+    {
+      "at": "2026-12-15T03:59:03.411640+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T04:23:29.568975+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "efd1cda3-08d2-479b-a9c3-eec80985534b"
+    },
+    {
+      "at": "2026-12-15T07:05:49.877850+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "aab66d0a-8b15-4515-a949-e23548844583"
+    },
+    {
+      "at": "2026-12-15T07:05:49.877932+00:00",
+      "dependency": "FORGE-LANDOUTCOME-1/REPAIR",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "41ad6f96-65bf-45ab-a8de-551706d892f5"
+    },
+    {
+      "at": "2026-12-15T08:56:49.547248+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T09:40:40Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "9144a285-21c1-48aa-ab0f-eb4d89a61aee"
+    },
+    {
+      "at": "2026-12-15T08:56:49.547351+00:00",
+      "dependency": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "ended_at": "2026-12-15T09:40:40Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "51493223-c9a0-430f-ae4f-8efd5857b13c"
+    },
+    {
+      "at": "2026-12-15T16:13:39.625246+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
