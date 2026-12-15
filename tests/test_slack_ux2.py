@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import pty
 import stat
 import subprocess
 import sys
@@ -28,32 +29,38 @@ class FakeSetupWebClient:
     def __init__(self, *, token, logger=None, **kwargs):
         self.token = token
 
+    def _log_call(self, method, **details):
+        log_env = _os.environ.get("FORGE_TEST_API_CALLS")
+        if not log_env:
+            return
+        with _Path(log_env).open("a", encoding="utf-8") as handle:
+            handle.write(_json.dumps({"method": method, "token": self.token, **details}) + "\\n")
+
     def auth_test(self):
-        fail = _os.environ.get("FORGE_TEST_AUTH_FAIL")
-        if fail:
-            raise _SlackApiError(f"Slack error: {fail}", {"ok": False, "error": fail})
-        raw = _os.environ.get("FORGE_TEST_AUTH_MAP")
-        if raw:
-            mapping = _json.loads(raw)
-            if self.token in mapping:
-                return mapping[self.token]
-        return {
-            "ok": True,
-            "team_id": _os.environ.get("FORGE_TEST_TEAM_ID", "T1"),
-            "bot_id": _os.environ.get("FORGE_TEST_BOT_ID", "B1"),
-            "user_id": _os.environ.get("FORGE_TEST_BOT_USER_ID", "UBOT1"),
-            "user": _os.environ.get("FORGE_TEST_BOT_NAME", "forge-bot"),
-        }
+        self._log_call("auth_test")
+        auth_map = _json.loads(_os.environ.get("FORGE_TEST_AUTH_MAP", "{}"))
+        entry = auth_map.get(self.token)
+        if not entry:
+            raise _SlackApiError("Slack error: invalid_auth", {"ok": False, "error": "invalid_auth"})
+        if not entry.get("ok", True):
+            code = entry.get("error", "invalid_auth")
+            raise _SlackApiError(f"Slack error: {code}", {"ok": False, "error": code})
+        return entry
 
     def conversations_history(self, *, channel, limit=1, **kwargs):
-        err = _os.environ.get("FORGE_TEST_CHANNEL_ERROR")
-        if err:
-            payload = {"ok": False, "error": err}
-            needed = _os.environ.get("FORGE_TEST_CHANNEL_NEEDED")
-            if needed:
-                payload["needed"] = needed
-            raise _SlackApiError(f"Slack error: {err}", payload)
-        return {"ok": True, "messages": []}
+        self._log_call("conversations_history", channel=channel, limit=limit)
+        access_map = _json.loads(_os.environ.get("FORGE_TEST_CHANNEL_ACCESS", "{}"))
+        per_token = access_map.get(self.token, {})
+        rule = per_token.get(channel)
+        if rule == "ok":
+            return {"ok": True, "messages": []}
+        if isinstance(rule, dict):
+            code = rule.get("error", "not_in_channel")
+            payload = {"ok": False, "error": code}
+            if rule.get("needed"):
+                payload["needed"] = rule["needed"]
+            raise _SlackApiError(f"Slack error: {code}", payload)
+        raise _SlackApiError("Slack error: not_in_channel", {"ok": False, "error": "not_in_channel"})
 
     def chat_postMessage(self, *, channel, text, thread_ts=None, blocks=None, **kwargs):
         log_path = _Path(_os.environ["FORGE_TEST_POSTS"])
@@ -84,6 +91,13 @@ def _init_git_repo(path: Path, *, user_name: str | None = None) -> Path:
     return path.resolve()
 
 
+def _extract_share_lines(stdout: str) -> tuple[str, str]:
+    lines = stdout.splitlines()
+    bot_idx = lines.index("  Under [bots]:")
+    people_idx = lines.index("  Under [people]:")
+    return lines[bot_idx + 1].strip(), lines[people_idx + 1].strip()
+
+
 @pytest.mark.platform
 @pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
 def test_1_guided_setup_and_people_name_addressing():
@@ -93,12 +107,36 @@ def test_1_guided_setup_and_people_name_addressing():
         home.mkdir()
         xdg = root / "config"
         posts_log = root / "posts.jsonl"
+        calls_log = root / "api_calls.jsonl"
         stub = root / "stub"
         stub.mkdir()
         (stub / "sitecustomize.py").write_text(FAKE_SETUP_WEB_CLIENT, encoding="utf-8")
 
         repo_a = _init_git_repo(root / "repo-a", user_name="Git Fallback Name")
         repo_b = _init_git_repo(root / "repo-b")
+
+        app_1 = "xapp-1-first-secret"
+        bot_1 = "xoxb-first-secret"
+        app_2 = "xapp-2-replacement-secret"
+        bot_2 = "xoxb-replacement-secret"
+        bot_partial = "xoxb-partial-channels-secret"
+        bot_missing_scope = "xoxb-missing-scope-secret"
+        bot_other_team = "xoxb-other-workspace-secret"
+
+        auth_map = {
+            bot_1: {"ok": True, "team_id": "T1", "bot_id": "B1", "user_id": "UBOT1", "user": "ravi-bot"},
+            bot_2: {"ok": True, "team_id": "T1", "bot_id": "B2", "user_id": "UBOT2", "user": "ravi-vm-bot"},
+            bot_partial: {"ok": True, "team_id": "T1", "bot_id": "B3", "user_id": "UBOT3", "user": "partial-bot"},
+            bot_missing_scope: {"ok": True, "team_id": "T1", "bot_id": "B4", "user_id": "UBOT4", "user": "scope-bot"},
+            bot_other_team: {"ok": True, "team_id": "T_OTHER", "bot_id": "B_OTHER", "user_id": "UBOTO", "user": "other-bot"},
+        }
+        channel_access = {
+            bot_1: {"C1": "ok"},
+            bot_2: {"C1": "ok", "C2": "ok"},
+            bot_partial: {"C2": "ok"},
+            bot_missing_scope: {"C1": {"error": "missing_scope", "needed": "channels:history"}},
+            bot_other_team: {"C2": "ok"},
+        }
 
         base_env = {
             **{
@@ -118,6 +156,9 @@ def test_1_guided_setup_and_people_name_addressing():
             "XDG_CONFIG_HOME": str(xdg),
             "PYTHONPATH": os.pathsep.join([str(stub), str(SOURCE)]),
             "FORGE_TEST_POSTS": str(posts_log),
+            "FORGE_TEST_API_CALLS": str(calls_log),
+            "FORGE_TEST_AUTH_MAP": json.dumps(auth_map),
+            "FORGE_TEST_CHANNEL_ACCESS": json.dumps(channel_access),
         }
 
         def run_slack(
@@ -125,6 +166,7 @@ def test_1_guided_setup_and_people_name_addressing():
             cwd: Path = repo_a,
             extra_env: dict[str, str] | None = None,
             stdin_text: str | None = None,
+            start_new_session: bool = False,
         ) -> subprocess.CompletedProcess[str]:
             env = {**base_env, **(extra_env or {})}
             return subprocess.run(
@@ -135,159 +177,300 @@ def test_1_guided_setup_and_people_name_addressing():
                 capture_output=True,
                 text=True,
                 timeout=15,
+                start_new_session=start_new_session,
             )
 
-        app_secret = "xapp-1-secret-setup-token"
-        bot_secret = "xoxb-secret-setup-token"
+        def read_api_calls() -> list[dict]:
+            if not calls_log.exists():
+                return []
+            return [json.loads(line) for line in calls_log.read_text(encoding="utf-8").splitlines() if line]
 
-        # 1. CLI must never accept app_token or bot_token as command-line flags (CWE-214).
-        for bad_flag in ("--app-token", "--bot-token"):
-            refused_flag = run_slack(
-                "setup", "--non-interactive", bad_flag, "xapp-leak",
-                "--user-id", "U1", "--channel", "C1",
-            )
+        # 1. CLI must never accept tokens as flags/args AND must never echo rejected secrets to stderr.
+        for bad_args, leaked in (
+            (["setup", "--non-interactive", "--app-token", "xapp-leak-flag", "--user-id", "U1", "--channel", "C1"], "xapp-leak-flag"),
+            (["setup", "--non-interactive", "--bot-token=xoxb-leak-eq", "--user-id", "U1", "--channel", "C1"], "xoxb-leak-eq"),
+            (["setup", "--non-interactive", "xapp-leak-pos", "--user-id", "U1", "--channel", "C1"], "xapp-leak-pos"),
+        ):
+            refused_flag = run_slack(*bad_args)
             assert refused_flag.returncode != 0
-            assert "unrecognized arguments" in refused_flag.stderr
+            assert "Do not pass Slack tokens as command-line arguments" in refused_flag.stderr
+            assert leaked not in refused_flag.stdout + refused_flag.stderr
 
-        # 2. Missing required fields in --non-interactive refuse cleanly without hanging on stdin.
+        # 2. Visible terminal input must fail closed for both interactive getpass (no echo control)
+        #    and --tokens-stdin attached to an interactive PTY.
+        no_tty_interactive = run_slack(
+            "setup", "--user-id", "U1", "--channel", "C1",
+            stdin_text="xapp-visible\nxoxb-visible\n",
+            start_new_session=True,
+        )
+        assert no_tty_interactive.returncode == 1
+        assert "Cannot hide terminal input" in no_tty_interactive.stderr
+        assert "xapp-visible" not in no_tty_interactive.stdout + no_tty_interactive.stderr
+
+        master_fd, slave_fd = pty.openpty()
+        try:
+            pty_proc = subprocess.run(
+                [
+                    sys.executable, "-m", "forge.slack",
+                    "setup", "--non-interactive", "--tokens-stdin",
+                    "--user-id", "U1", "--channel", "C1",
+                ],
+                cwd=repo_a,
+                env=base_env,
+                stdin=slave_fd,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        finally:
+            os.close(slave_fd)
+            os.close(master_fd)
+        assert pty_proc.returncode == 1
+        assert "interactive terminal" in pty_proc.stderr
+
+        # 3. Missing required fields in --non-interactive refuse cleanly without hanging on stdin.
         missing_tokens = run_slack("setup", "--non-interactive", "--user-id", "U1", "--channel", "C1")
         assert missing_tokens.returncode == 1
         assert "FORGE_SLACK_APP_TOKEN" in missing_tokens.stderr
 
         missing_channel = run_slack(
             "setup", "--non-interactive", "--user-id", "U1",
-            extra_env={"FORGE_SLACK_APP_TOKEN": app_secret, "FORGE_SLACK_BOT_TOKEN": bot_secret},
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bot_1},
         )
         assert missing_channel.returncode == 1
         assert "--channel" in missing_channel.stderr
 
-        # 3. auth.test failure refuses cleanly without leaking tokens.
+        # 4. auth.test failure (unmapped bad token) refuses cleanly without leaking tokens.
+        bad_bot_secret = "xoxb-unregistered-bad-secret"
         auth_fail = run_slack(
             "setup", "--non-interactive", "--user-id", "U1", "--channel", "C1",
-            extra_env={
-                "FORGE_SLACK_APP_TOKEN": app_secret,
-                "FORGE_SLACK_BOT_TOKEN": bot_secret,
-                "FORGE_TEST_AUTH_FAIL": "invalid_auth",
-            },
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bad_bot_secret},
         )
         assert auth_fail.returncode == 1
         assert "invalid_auth" in auth_fail.stderr
-        assert app_secret not in auth_fail.stdout + auth_fail.stderr
-        assert bot_secret not in auth_fail.stdout + auth_fail.stderr
+        assert app_1 not in auth_fail.stdout + auth_fail.stderr
+        assert bad_bot_secret not in auth_fail.stdout + auth_fail.stderr
 
-        # 4. not_in_channel and missing_scope refuse with actionable guidance.
+        # 5. not_in_channel (bot_1 is only in C1, not C9) and missing_scope refuse with guidance.
         not_in_ch = run_slack(
-            "setup", "--non-interactive", "--user-id", "U1", "--channel", "C1",
-            extra_env={
-                "FORGE_SLACK_APP_TOKEN": app_secret,
-                "FORGE_SLACK_BOT_TOKEN": bot_secret,
-                "FORGE_TEST_BOT_NAME": "ravi-bot",
-                "FORGE_TEST_CHANNEL_ERROR": "not_in_channel",
-            },
+            "setup", "--non-interactive", "--user-id", "U1", "--channel", "C9",
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bot_1},
         )
         assert not_in_ch.returncode == 1
         assert "/invite @ravi-bot" in not_in_ch.stderr
 
         missing_scope = run_slack(
             "setup", "--non-interactive", "--user-id", "U1", "--channel", "C1",
-            extra_env={
-                "FORGE_SLACK_APP_TOKEN": app_secret,
-                "FORGE_SLACK_BOT_TOKEN": bot_secret,
-                "FORGE_TEST_CHANNEL_ERROR": "missing_scope",
-                "FORGE_TEST_CHANNEL_NEEDED": "channels:history",
-            },
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bot_missing_scope},
         )
         assert missing_scope.returncode == 1
         assert "channels:history" in missing_scope.stderr
 
-        # 5. Setup via protected environment variables creates private 0600 slack.toml
-        #    and prints a token-free teammate share snippet.
+        # 6. Existing slack.toml with absent/empty team_id refuses before overwriting.
+        config_path = xdg / "forge" / "slack.toml"
+        config_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        no_team_toml = (
+            'app_token = "xapp-old"\n'
+            'bot_token = "xoxb-old"\n'
+            'user_id = "U1"\n\n'
+            "[bots]\n"
+            'B_TRUSTED = "U9"\n\n'
+            f"[projects.{json.dumps(str(repo_a))}]\n"
+            'channel = "C1"\n'
+            'sessions = ["main"]\n'
+        )
+        config_path.write_text(no_team_toml, encoding="utf-8")
+        config_path.chmod(0o600)
+        missing_team = run_slack(
+            "setup", "--non-interactive", "--user-id", "U1", "--channel", "C1",
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bot_1},
+        )
+        assert missing_team.returncode == 1
+        assert "missing a valid team_id" in missing_team.stderr
+        assert config_path.read_text(encoding="utf-8") == no_team_toml
+        config_path.unlink()
+
+        # 7. Setup via protected env vars creates private 0600 slack.toml with exact tokens,
+        #    verifies auth.test + conversations.history(C1), and prints valid TOML share lines
+        #    (quoting dotted teammate names).
+        calls_log.unlink(missing_ok=True)
         ok_env = run_slack(
             "setup", "--non-interactive",
             "--user-id", "U1",
             "--channel", "C1",
             "--session", "main",
             "--session", "ui",
-            "--name", "Ravi",
+            "--name", "ravi.k",
             "--machine", "ravi-mbp",
-            extra_env={
-                "FORGE_SLACK_APP_TOKEN": app_secret,
-                "FORGE_SLACK_BOT_TOKEN": bot_secret,
-                "FORGE_TEST_TEAM_ID": "T1",
-                "FORGE_TEST_BOT_ID": "B1",
-                "FORGE_TEST_BOT_USER_ID": "UBOT1",
-            },
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bot_1},
         )
         assert ok_env.returncode == 0, ok_env.stderr
-        assert app_secret not in ok_env.stdout + ok_env.stderr
-        assert bot_secret not in ok_env.stdout + ok_env.stderr
-        assert 'B1 = "U1"' in ok_env.stdout
-        assert 'Ravi = "U1"' in ok_env.stdout
+        assert app_1 not in ok_env.stdout + ok_env.stderr
+        assert bot_1 not in ok_env.stdout + ok_env.stderr
 
-        config_path = xdg / "forge" / "slack.toml"
+        bot_share_line, people_share_line = _extract_share_lines(ok_env.stdout)
+        assert bot_share_line == 'B1 = "U1"'
+        assert people_share_line == '"ravi.k" = "U1"'
+
+        # Verify teammate share snippet is valid TOML and works inside a teammate's slack.toml.
+        teammate_xdg = root / "teammate-config"
+        teammate_toml = (
+            'app_token = "xapp-teammate"\n'
+            'bot_token = "xoxb-teammate"\n'
+            'team_id = "T1"\n'
+            'user_id = "U2"\n\n'
+            "[bots]\n"
+            'B_TEAM = "U2"\n'
+            f"{bot_share_line}\n\n"
+            "[people]\n"
+            'sakshi = "U2"\n'
+            f"{people_share_line}\n\n"
+            f"[projects.{json.dumps(str(repo_a))}]\n"
+            'channel = "C1"\n'
+            'sessions = ["main"]\n'
+        )
+        parsed_teammate = tomllib.loads(teammate_toml)
+        assert parsed_teammate["bots"]["B1"] == "U1"
+        assert parsed_teammate["people"]["ravi.k"] == "U1"
+        (teammate_xdg / "forge").mkdir(mode=0o700, parents=True)
+        tm_path = teammate_xdg / "forge" / "slack.toml"
+        tm_path.write_text(teammate_toml, encoding="utf-8")
+        tm_path.chmod(0o600)
+        tm_send = run_slack(
+            "send", "--to", "ravi.k", "Testing shared TOML snippet",
+            extra_env={"XDG_CONFIG_HOME": str(teammate_xdg)},
+        )
+        assert tm_send.returncode == 0, tm_send.stderr
+        posts_log.unlink(missing_ok=True)
+
+        # Verify exact API calls and saved token values.
+        assert read_api_calls() == [
+            {"method": "auth_test", "token": bot_1},
+            {"method": "conversations_history", "token": bot_1, "channel": "C1", "limit": 1},
+        ]
         assert config_path.is_file()
         assert stat.S_IMODE(config_path.stat().st_mode) == 0o600
         assert stat.S_IMODE(config_path.parent.stat().st_mode) == 0o700
         parsed = tomllib.loads(config_path.read_text(encoding="utf-8"))
+        assert parsed["app_token"] == app_1
+        assert parsed["bot_token"] == bot_1
         assert parsed["team_id"] == "T1"
         assert parsed["user_id"] == "U1"
         assert parsed["machine"] == "ravi-mbp"
         assert parsed["bots"] == {"B1": "U1"}
-        assert parsed["people"] == {"Ravi": "U1"}
+        assert parsed["people"] == {"ravi.k": "U1"}
         assert parsed["projects"][str(repo_a)] == {"channel": "C1", "sessions": ["main", "ui"]}
 
-        # 6. Workspace mismatch refuses loudly and leaves existing slack.toml untouched.
+        # 8. Workspace mismatch refuses loudly and leaves existing slack.toml untouched.
         original_bytes = config_path.read_bytes()
         mismatch = run_slack(
             "setup", "--non-interactive", "--tokens-stdin",
             "--user-id", "U1", "--channel", "C2",
             cwd=repo_b,
-            stdin_text=json.dumps({"app_token": "xapp-other", "bot_token": "xoxb-other"}),
-            extra_env={"FORGE_TEST_TEAM_ID": "T_OTHER", "FORGE_TEST_BOT_ID": "B_OTHER"},
+            stdin_text=json.dumps({"app_token": "xapp-other", "bot_token": bot_other_team}),
         )
         assert mismatch.returncode == 1
         assert "Workspace mismatch" in mismatch.stderr
         assert "T1" in mismatch.stderr and "T_OTHER" in mismatch.stderr
         assert config_path.read_bytes() == original_bytes
 
-        # 7. Invalid merged config (duplicate channel C1 on repo_b) refuses before writing
-        #    and leaves existing slack.toml intact.
+        # 9. Replacing bot credentials with a bot missing access to retained channel C1 refuses
+        #    before overwriting and leaves existing slack.toml untouched.
+        partial_replace = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U1", "--channel", "C2",
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_partial}),
+        )
+        assert partial_replace.returncode == 1
+        assert "C1" in partial_replace.stderr
+        assert "/invite @partial-bot" in partial_replace.stderr
+        assert config_path.read_bytes() == original_bytes
+
+        # 10. Conflicting bot owner or teammate name reassignment refuses without modifying file.
+        bot_conflict = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U2", "--channel", "C1",
+            cwd=repo_a,
+            stdin_text=json.dumps({"app_token": app_1, "bot_token": bot_1}),
+        )
+        assert bot_conflict.returncode == 1
+        assert "B1 is already mapped to U1" in bot_conflict.stderr
+        assert config_path.read_bytes() == original_bytes
+
+        name_conflict = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U2", "--channel", "C2", "--name", "RAVI.K",
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_2}),
+        )
+        assert name_conflict.returncode == 1
+        assert "already mapped to U1" in name_conflict.stderr
+        assert config_path.read_bytes() == original_bytes
+
+        # 11. Invalid merged config (duplicate channel C1 on repo_b) refuses before writing.
         broken_merge = run_slack(
             "setup", "--non-interactive", "--tokens-stdin",
             "--user-id", "U1", "--channel", "C1",
             cwd=repo_b,
-            stdin_text=json.dumps({"app_token": app_secret, "bot_token": bot_secret}),
-            extra_env={"FORGE_TEST_TEAM_ID": "T1", "FORGE_TEST_BOT_ID": "B1"},
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_2}),
         )
         assert broken_merge.returncode == 1
         assert "distinct channel" in broken_merge.stderr
         assert config_path.read_bytes() == original_bytes
 
-        # 8. Valid second-project merge via --tokens-stdin preserves existing [bots], [people],
-        #    and repo_a, and sets main = false with --secondary and alias.
+        # 12. Valid second-project merge via --tokens-stdin with DISTINCT replacement credentials
+        #     verifies both C2 and retained C1, writes new tokens, preserves existing entries,
+        #     and sets main = false with --secondary and alias.
+        calls_log.unlink(missing_ok=True)
         merged_ok = run_slack(
             "setup", "--non-interactive", "--tokens-stdin",
             "--user-id", "U1", "--channel", "C2",
-            "--session", "vm-main", "--alias", "mainline", "--secondary",
+            "--session", "vm-main", "--session", "vm-ui",
+            "--alias", "mainline", "--secondary",
+            "--name", "RAVI.K",  # identical registration (same U1) is allowed without duplicating
             cwd=repo_b,
-            stdin_text=json.dumps({"app_token": app_secret, "bot_token": bot_secret}),
-            extra_env={"FORGE_TEST_TEAM_ID": "T1", "FORGE_TEST_BOT_ID": "B1"},
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_2}),
         )
         assert merged_ok.returncode == 0, merged_ok.stderr
-        assert app_secret not in merged_ok.stdout + merged_ok.stderr
-        assert bot_secret not in merged_ok.stdout + merged_ok.stderr
+        assert app_2 not in merged_ok.stdout + merged_ok.stderr
+        assert bot_2 not in merged_ok.stdout + merged_ok.stderr
+        assert read_api_calls() == [
+            {"method": "auth_test", "token": bot_2},
+            {"method": "conversations_history", "token": bot_2, "channel": "C2", "limit": 1},
+            {"method": "conversations_history", "token": bot_2, "channel": "C1", "limit": 1},
+        ]
         merged = tomllib.loads(config_path.read_text(encoding="utf-8"))
-        assert merged["bots"] == {"B1": "U1"}
-        assert merged["people"] == {"Ravi": "U1"}
+        assert merged["app_token"] == app_2
+        assert merged["bot_token"] == bot_2
+        assert merged["bots"] == {"B1": "U1", "B2": "U1"}
+        assert merged["people"] == {"ravi.k": "U1"}
         assert merged["projects"][str(repo_a)] == {"channel": "C1", "sessions": ["main", "ui"]}
         assert merged["projects"][str(repo_b)] == {
             "channel": "C2",
-            "sessions": ["vm-main"],
+            "sessions": ["vm-main", "vm-ui"],
             "alias": "mainline",
             "main": False,
         }
 
-        # 9. [people] validation refuses invalid keys/values in slack.toml.
+        # 13. Repeating setup on existing secondary checkout repo_b without --session or --secondary
+        #     preserves configured sessions, alias, and main = false.
+        refresh_ok = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U1", "--channel", "C2",
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_2}),
+        )
+        assert refresh_ok.returncode == 0, refresh_ok.stderr
+        refreshed = tomllib.loads(config_path.read_text(encoding="utf-8"))
+        assert refreshed["projects"][str(repo_b)] == {
+            "channel": "C2",
+            "sessions": ["vm-main", "vm-ui"],
+            "alias": "mainline",
+            "main": False,
+        }
+
+        # 14. [people] validation refuses invalid keys/values in slack.toml.
         good_text = config_path.read_text(encoding="utf-8")
         for bad_people in (
             '[people]\n"bad:name" = "U2"\n',
@@ -296,7 +479,7 @@ def test_1_guided_setup_and_people_name_addressing():
             '[people]\nsakshi = "U2"\nSakshi = "U3"\n',
         ):
             config_path.write_text(
-                good_text.replace('[people]\nRavi = "U1"\n', bad_people),
+                good_text.replace('[people]\n"ravi.k" = "U1"\n', bad_people),
                 encoding="utf-8",
             )
             config_path.chmod(0o600)
@@ -306,12 +489,12 @@ def test_1_guided_setup_and_people_name_addressing():
 
         # Restore valid config and add Sakshi under [people].
         config_path.write_text(
-            good_text.replace('[people]\nRavi = "U1"\n', '[people]\nRavi = "U1"\nsakshi = "U2"\n'),
+            good_text.replace('[people]\n"ravi.k" = "U1"\n', '[people]\n"ravi.k" = "U1"\nsakshi = "U2"\n'),
             encoding="utf-8",
         )
         config_path.chmod(0o600)
 
-        # 10. Friendly [people] name addressing: sakshi, @sakshi, "sakshi ui:", case-insensitive,
+        # 15. Friendly [people] name addressing: sakshi, @sakshi, "sakshi ui:", case-insensitive,
         #     raw <@U2>, forge-all, and readable signature (while wire From line stays U1).
         cases = [
             ("sakshi", "<@U2>"),
@@ -332,16 +515,16 @@ def test_1_guided_setup_and_people_name_addressing():
             assert lines[0] == expected_line1, (raw_to, lines)
             assert lines[1] == "From U1 main"
             sig = post["blocks"][1]["elements"][0]["text"]
-            assert "Ravi (main)" in sig
+            assert "ravi.k (main)" in sig
             assert "U1" not in sig
 
-        # 11. Unknown teammate name is refused loudly naming configured [people].
+        # 16. Unknown teammate name is refused loudly naming configured [people].
         unknown = run_slack("send", "--to", "alex", "Are you there?")
         assert unknown.returncode == 1
         assert "Unknown Slack person 'alex'" in unknown.stderr
-        assert "Ravi" in unknown.stderr and "sakshi" in unknown.stderr
+        assert "ravi.k" in unknown.stderr and "sakshi" in unknown.stderr
 
-        # 12. Guides stay within skill.md byte limit and document coordinator-managed CLI.
+        # 17. Guides stay within skill.md byte limit and document coordinator-managed CLI.
         repo_root = SOURCE.parent
         skill_bytes = (repo_root / "src/forge/templates/skill.md").read_bytes()
         assert len(skill_bytes) < 61_500, f"skill.md is {len(skill_bytes)} bytes"

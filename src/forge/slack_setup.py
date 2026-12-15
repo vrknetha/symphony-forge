@@ -12,6 +12,7 @@ import sys
 import tempfile
 import tomllib
 from typing import Any
+import warnings
 
 from forge import slack, slack_inbox, slack_post
 
@@ -19,6 +20,12 @@ _CHANNEL_ID = re.compile(r"^[CG][A-Za-z0-9]+$")
 
 
 def _read_tokens_from_stdin() -> tuple[str, str]:
+    if sys.stdin.isatty():
+        raise ValueError(
+            "Refusing to read --tokens-stdin from an interactive terminal where tokens would be visible. "
+            "Pipe or redirect the JSON payload into stdin, set FORGE_SLACK_APP_TOKEN and "
+            "FORGE_SLACK_BOT_TOKEN, or run forge-slack setup interactively in a TTY."
+        )
     raw = sys.stdin.read()
     if not raw.strip():
         raise ValueError("Provide a JSON object with app_token and bot_token on stdin.")
@@ -47,8 +54,17 @@ def _collect_tokens(*, non_interactive: bool, tokens_stdin: bool) -> tuple[str, 
                 "in --non-interactive mode."
             )
         return app_token, bot_token
-    app_token = getpass.getpass("Slack app-level token (xapp-...): ").strip()
-    bot_token = getpass.getpass("Slack bot OAuth token (xoxb-...): ").strip()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            app_token = getpass.getpass("Slack app-level token (xapp-...): ").strip()
+            bot_token = getpass.getpass("Slack bot OAuth token (xoxb-...): ").strip()
+    except (getpass.GetPassWarning, OSError, EOFError):
+        raise ValueError(
+            "Cannot hide terminal input for Slack tokens in this environment. "
+            "Re-run in a terminal that supports hidden input, or use --non-interactive with "
+            "FORGE_SLACK_APP_TOKEN and FORGE_SLACK_BOT_TOKEN or piped --tokens-stdin."
+        ) from None
     if not app_token or not bot_token:
         raise ValueError("Provide both app_token (xapp-...) and bot_token (xoxb-...).")
     return app_token, bot_token
@@ -256,7 +272,20 @@ def run_setup(
     if not bot_token.startswith("xoxb-"):
         raise ValueError("Provide a valid Slack bot_token starting with xoxb-.")
 
+    checkout_key = str(checkout)
+    existing_projects = existing.get("projects") if isinstance(existing, dict) else None
+    existing_project = (
+        existing_projects.get(checkout_key)
+        if isinstance(existing_projects, dict) and isinstance(existing_projects.get(checkout_key), dict)
+        else None
+    )
+    existing_sessions = (
+        [item for item in existing_project["sessions"] if isinstance(item, str) and item]
+        if existing_project and isinstance(existing_project.get("sessions"), list) and existing_project.get("sessions")
+        else None
+    )
     existing_uid = existing.get("user_id") if existing else None
+    resolved_secondary: bool | None
     if non_interactive:
         resolved_user_id = (user_id or "").strip()
         if not resolved_user_id:
@@ -264,7 +293,12 @@ def run_setup(
         resolved_channel = (channel or "").strip()
         if not resolved_channel:
             raise ValueError("Pass --channel (C... or G...) in --non-interactive mode.")
-        resolved_sessions = [item.strip() for item in sessions] if sessions else ["main"]
+        if sessions is not None:
+            resolved_sessions = [item.strip() for item in sessions]
+        elif existing_sessions:
+            resolved_sessions = list(existing_sessions)
+        else:
+            resolved_sessions = ["main"]
         resolved_name = name.strip() if name is not None else None
         if name is not None and not resolved_name:
             raise ValueError("Pass a non-empty name for --name.")
@@ -274,20 +308,26 @@ def run_setup(
         resolved_machine = machine_label.strip() if machine_label is not None else None
         if machine_label is not None and not resolved_machine:
             raise ValueError("Pass a non-empty value for --machine.")
-        resolved_secondary = secondary
+        resolved_secondary = True if secondary else None
     else:
         resolved_user_id = (
             user_id.strip() if user_id is not None
             else (_prompt_optional("Your Slack user ID (U... or W...)", existing_uid) or "")
         )
+        default_channel = (
+            existing_project.get("channel")
+            if existing_project and isinstance(existing_project.get("channel"), str)
+            else None
+        )
         resolved_channel = (
             channel.strip() if channel is not None
-            else (_prompt_optional("Slack channel ID (C... or G...)") or "")
+            else (_prompt_optional("Slack channel ID (C... or G...)", default_channel) or "")
         )
         if sessions is not None:
             resolved_sessions = [item.strip() for item in sessions]
         else:
-            raw_sessions = _prompt_optional("Session names (comma-separated)", "main") or "main"
+            default_sessions = ", ".join(existing_sessions) if existing_sessions else "main"
+            raw_sessions = _prompt_optional("Session names (comma-separated)", default_sessions) or default_sessions
             resolved_sessions = [part.strip() for part in re.split(r"[,\s]+", raw_sessions) if part.strip()]
         resolved_name = (
             name.strip() if name is not None
@@ -304,8 +344,15 @@ def run_setup(
         if secondary:
             resolved_secondary = True
         else:
-            raw_sec = input("Secondary machine (main = false)? [y/N]: ").strip().lower()
-            resolved_secondary = raw_sec in ("y", "yes")
+            existing_is_secondary = bool(existing_project and existing_project.get("main") is False)
+            prompt = "Secondary machine (main = false)? [Y/n]: " if existing_is_secondary else "Secondary machine (main = false)? [y/N]: "
+            raw_sec = input(prompt).strip().lower()
+            if not raw_sec:
+                resolved_secondary = None
+            elif raw_sec in ("y", "yes"):
+                resolved_secondary = True
+            else:
+                resolved_secondary = False
 
     if not slack.USER_ID_PATTERN.fullmatch(resolved_user_id):
         raise ValueError("Provide a valid Slack user ID starting with U or W.")
@@ -317,7 +364,12 @@ def run_setup(
 
     if existing is not None:
         existing_team = existing.get("team_id")
-        if existing_team and existing_team != team_id:
+        if not isinstance(existing_team, str) or not existing_team.startswith("T"):
+            raise ValueError(
+                "Existing slack.toml is missing a valid team_id, so its workspace cannot be verified. "
+                "Fix or remove it before running forge-slack setup; existing slack.toml was left untouched."
+            )
+        if existing_team != team_id:
             raise ValueError(
                 f"Workspace mismatch: existing slack.toml belongs to team {existing_team}, "
                 f"but this bot token belongs to team {team_id}. "
@@ -325,6 +377,15 @@ def run_setup(
             )
 
     _verify_channel(client, resolved_channel, bot_name)
+    if existing is not None and existing.get("bot_token") != bot_token and isinstance(existing_projects, dict):
+        verified_channels = {resolved_channel}
+        for proj_path, proj in existing_projects.items():
+            if proj_path == checkout_key or not isinstance(proj, dict):
+                continue
+            retained_channel = proj.get("channel")
+            if isinstance(retained_channel, str) and retained_channel and retained_channel not in verified_channels:
+                _verify_channel(client, retained_channel, bot_name)
+                verified_channels.add(retained_channel)
 
     candidate: dict[str, Any] = copy.deepcopy(existing) if existing is not None else {}
     candidate["app_token"] = app_token
@@ -335,12 +396,32 @@ def run_setup(
         candidate["machine"] = resolved_machine
 
     bots = dict(candidate.get("bots") or {}) if isinstance(candidate.get("bots"), dict) else {}
+    existing_bot_owner = bots.get(bot_id)
+    if existing_bot_owner is not None and existing_bot_owner != resolved_user_id:
+        raise ValueError(
+            f"Bot {bot_id} is already mapped to {existing_bot_owner} in [bots] "
+            f"(refusing to reassign it to {resolved_user_id}). Existing slack.toml was left untouched."
+        )
     bots[bot_id] = resolved_user_id
     candidate["bots"] = bots
 
+    canonical_name: str | None = None
     if resolved_name:
         people = dict(candidate.get("people") or {}) if isinstance(candidate.get("people"), dict) else {}
-        people[resolved_name] = resolved_user_id
+        matched_key = next(
+            (key for key in people if isinstance(key, str) and key.lower() == resolved_name.lower()),
+            None,
+        )
+        if matched_key is not None:
+            if people[matched_key] != resolved_user_id:
+                raise ValueError(
+                    f"Teammate name '{matched_key}' is already mapped to {people[matched_key]} in [people] "
+                    f"(refusing to reassign it to {resolved_user_id}). Existing slack.toml was left untouched."
+                )
+            canonical_name = matched_key
+        else:
+            people[resolved_name] = resolved_user_id
+            canonical_name = resolved_name
         candidate["people"] = people
 
     projects = (
@@ -348,14 +429,12 @@ def run_setup(
         if isinstance(candidate.get("projects"), dict)
         else {}
     )
-    checkout_key = str(checkout)
-    existing_project = projects.get(checkout_key)
-    project_entry = dict(existing_project) if isinstance(existing_project, dict) else {}
+    project_entry = dict(existing_project) if existing_project is not None else {}
     project_entry["channel"] = resolved_channel
     project_entry["sessions"] = resolved_sessions
-    if resolved_secondary:
+    if resolved_secondary is True:
         project_entry["main"] = False
-    elif "main" in project_entry:
+    elif resolved_secondary is False and "main" in project_entry:
         project_entry["main"] = True
     if resolved_alias:
         project_entry["alias"] = resolved_alias
@@ -370,10 +449,12 @@ def run_setup(
         f"Verified workspace {team_id}, bot {bot_id}{bot_user_note}, and channel {resolved_channel}.",
         f"Registered project {checkout_key} with sessions {', '.join(resolved_sessions)}.",
         "",
-        "Share with teammates (add to their slack.toml):",
-        f'  [bots] {bot_id} = "{resolved_user_id}"',
+        "Share with teammates (add these lines to their slack.toml):",
+        "  Under [bots]:",
+        f"    {_toml_key(bot_id)} = {_toml_value(resolved_user_id)}",
     ]
-    share_name = resolved_name or slack_post.slack_format.resolve_person_name(candidate, resolved_user_id)
+    share_name = canonical_name or slack_post.slack_format.resolve_person_name(candidate, resolved_user_id)
     if share_name:
-        output.append(f'  [people] {share_name} = "{resolved_user_id}"')
+        output.append("  Under [people]:")
+        output.append(f"    {_toml_key(share_name)} = {_toml_value(resolved_user_id)}")
     return "\n".join(output)

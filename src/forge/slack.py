@@ -14,6 +14,28 @@ from forge import machine, repo, slack_inbox
 
 MANIFEST = Path(__file__).with_name("templates") / "slack-app-manifest.json"
 USER_ID_PATTERN = re.compile(r"^[UW][A-Za-z0-9]+$")
+_FORBIDDEN_TOKEN_FLAGS = frozenset({
+    "--app-token",
+    "--bot-token",
+    "--app_token",
+    "--bot_token",
+    "-app-token",
+    "-bot-token",
+})
+
+
+def _contains_cli_token(argv: list[str]) -> bool:
+    is_setup = any(arg == "setup" for arg in argv)
+    for arg in argv:
+        lowered = arg.lower()
+        flag_name, has_eq, flag_value = lowered.partition("=")
+        if flag_name in _FORBIDDEN_TOKEN_FLAGS:
+            return True
+        if has_eq and flag_value.startswith(("xapp-", "xoxb-")):
+            return True
+        if is_setup and lowered.startswith(("xapp-", "xoxb-")):
+            return True
+    return False
 
 
 def config(directory: Path) -> dict:
@@ -294,7 +316,16 @@ def main(argv=None) -> int:
     send_parser.add_argument("--item", help="Optional active story or task key for the signature")
     send_parser.add_argument("--host", help="Optional host label override (auto-detected when omitted)")
     send_parser.add_argument("--name", help="Optional custom coordinator name override")
-    args = parser.parse_args(argv)
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    if _contains_cli_token(raw_args):
+        print(
+            "forge-slack: Do not pass Slack tokens as command-line arguments. "
+            "Use interactive hidden prompts, FORGE_SLACK_APP_TOKEN and FORGE_SLACK_BOT_TOKEN, "
+            "or piped --tokens-stdin.",
+            file=sys.stderr,
+        )
+        return 2
+    args = parser.parse_args(raw_args)
     if args.command == "manifest":
         print(MANIFEST.read_text(encoding="utf-8"), end="")
         return 0
