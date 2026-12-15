@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 127,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 135,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 3,
       "harm": 3,
       "line": 247,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 3,
       "harm": 3,
       "line": 293,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -97,99 +97,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1a078d38a450cde5e7702d81991aa3748fcba14c80cda1f012cc4aab51a21164",
-    "changed": "b48d9124e9225d42d4182c2b97ef519d836b1d20dd4d92a4157927d328909988",
-    "commit": "12901404e25c8af999ece474325160b466227da6",
+    "branch_diff": "8fc738d260e3eddb0511af73d8f144a2cb993f8a95e8e3930a31657b8272c5bb",
+    "changed": "9c779d8a9a2e1c1b3a07416cb8682f594e44e552a9191e2d2d8a85f2de1b4c34",
+    "commit": "d375009c2aadc82583bb08bd36247f4caa733eba",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a coordinator sends a question, an informational update or an automatic claim notice.\n`src/forge/slack_format.py:127` turns the sender's identity into `<@USER_ID>` and line 173 places it in a `mrkdwn` context block. [Slack's mention rules](https://docs.slack.dev/messaging/formatting-message-text/#mentioning-users) make that an active mention that can notify the sender whenever their bot posts in a channel they belong to. This defeats the low-noise signature requirement. Render the sender as a non-notifying identity while preserving the intentional recipient mention and routing envelope.",
-        "file": "src/forge/slack_format.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 127,
-        "priority": "P1",
-        "title": "The signature mentions the sender on every Slack post",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a developer runs `main` and `ui` coordinators with distinct names and starts a task from `ui`.\n`src/forge/slack_post.py:191` sends every automatic claim without a session. Line 104 therefore always selects the first configured session, and lines 121\u2013123 resolve that session's custom name. A claim from `ui` is advertised as coming from `main` and can even carry the wrong coordinator name. Carry the claiming coordinator's session through the announcement path and exercise a non-default session in the claim test.",
-        "file": "src/forge/slack_post.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 3,
-        "harm": 3,
-        "line": 191,
-        "priority": "P1",
-        "title": "Not done: signature line naming the coordinator's optional custom name, person, session, host, machine, and optional item",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - a coordinator sends a valid addressed message or starts a task that announces a claim.\nThe recorded functional check exercises help and an invalid kind. Both exit before `src/forge/slack_post.py:135` posts the formatted message. Neither demonstrates the covered item's successful two-block message, tagged envelope or signature. Exercise a successful send and claim through the command boundary and record the resulting Slack payload or rendered message in the functional check.",
-        "file": "src/forge/slack_post.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 135,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a coordinator supplies a blank optional label or configures an invalid coordinator name.\n`tests/test_slack_ux.py:242\u2013254` covers an invalid kind, blank `--ack-ts` and a non-string machine. It leaves the new blank `--item`, `--host` and `--name` refusals at `src/forge/slack_post.py:109\u2013111`, the invalid `coordinator_name` refusal at `src/forge/slack.py:30\u201332`, and the invalid project names map at lines 49\u201353 untested. Removing those checks would leave this proof green. The repository requires a subprocess test for each refusal message. Extend the existing command-level cases to check the exit status and corrective message.",
-        "file": "tests/test_slack_ux.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 247,
-        "priority": "P1",
-        "title": "Gate: subprocess coverage for the new Slack refusal messages",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - a send or claim is rendered with an extra footer element or literal Slack markup.\nThe assertions read only `elements[0].text`, including the claim assertion at `tests/test_slack_ux.py:293`. They would pass with a second signature element or with the current mention syntax rendered as literal `plain_text`. The section assertions likewise ignore the text object's type. Assert the single context element and the text-object types required to render the intended labels and identity at the existing Slack API boundary.",
-        "file": "tests/test_slack_ux.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 293,
-        "priority": "P1",
-        "title": "Test: a single muted Symphony Forge signature line",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\nRaise: Functional\nCase: normal use - an agent sends a detailed handoff or diagnostic excerpt approaching 3,000 characters.\n`src/forge/slack_format.py:172` places the entire body and the additional lead line in one section. [Slack limits section text to 3,000 characters](https://docs.slack.dev/reference/block-kit/blocks/section-block/), so previously acceptable plain-text messages can exceed the block limit. Check the assembled section length before posting and give the caller a clear instruction to shorten the message.\nAdds work: validate the assembled Slack section length; F 2 x H 2 = 4; 2 x C = 2",
-        "file": "src/forge/slack_format.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 172,
-        "priority": "P2",
-        "title": "Follow-up: account for Slack's section length limit on longer sends",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 1\nRaise: Functional\n`src/forge/slack_post.py:27\u201340` retains `format_send` with message validation, address normalization, intent selection and envelope construction. The production `send` path repeats those steps at lines 112\u2013118. Consolidate the preparation so the two paths cannot diverge when the envelope contract changes.",
-        "file": "src/forge/slack_post.py",
-        "gain": 2,
-        "harm": 1,
-        "line": 112,
-        "priority": "P2",
-        "title": "Simpler: duplicated send validation and envelope construction \u2192 one shared path",
-        "work": 1
-      }
-    ],
-    "id": "2b6e98d5-5793-4ade-b371-82703f021c7c",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "21862a41-9b2e-4111-8ffb-f2b8e3865ae3",
     "last_finding_number": 7,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T12:24:02.469831+00:00",
@@ -216,6 +136,10 @@
       "at": "2026-12-15T06:02:33.684774+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-15T06:26:05.423860+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
