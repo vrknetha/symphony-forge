@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/slack_setup.py\tMalformed bot tokens can leak through Slack SDK errors\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 272,
+      "text": "Malformed bot tokens can leak through Slack SDK errors",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/slack_setup.py\tNot done: Item 1 \u2014 verifies bot and channel access, refuses workspace mismatches or broken merges\tFORGE-SLACK-UX-2/SETUP-NAMES",
       "kind": "bug",
       "path": "src/forge/slack_setup.py",
@@ -39,6 +50,17 @@
       "path": "src/forge/slack_setup.py",
       "line": 355,
       "text": "Repeating setup discards configured sessions and promotes secondary machines",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_setup.py\tSetup silently deletes existing TOML tables it does not recognize\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 199,
+      "text": "Setup silently deletes existing TOML tables it does not recognize",
       "from": "blocking",
       "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
       "status": "open",
@@ -84,6 +106,28 @@
       "line": 48,
       "text": "Test: Item 1 \u2014 guided setup writes valid credentials and verifies bot and channel access",
       "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board.py\tGate: Worktree cleanup changes are outside the Slack setup scope",
+      "kind": "edge",
+      "path": "src/forge/board.py",
+      "line": 1002,
+      "text": "Gate: Worktree cleanup changes are outside the Slack setup scope",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_setup.py\tFollow-up: --tokens-stdin consumes the input needed by subsequent interactive prompts",
+      "kind": "edge",
+      "path": "src/forge/slack_setup.py",
+      "line": 289,
+      "text": "Follow-up: --tokens-stdin consumes the input needed by subsequent interactive prompts",
+      "from": "review",
       "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
       "status": "open",
       "closed_by": null
