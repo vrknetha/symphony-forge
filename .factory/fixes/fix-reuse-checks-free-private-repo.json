@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-15T10:31:40.339569+00:00",
+  "base": "530fcca6def1280c8c4578f3150f1d9d00324970",
+  "branch": "fix/fix-reuse-checks-free-private-repo",
+  "done_when": "In src/forge/merge.py:_reuse_checks, when gh api repos/{owner}/{repo}/rules/branches/<branch> returns HTTP 403 with GitHub's plan-unavailable message ('Upgrade to GitHub Pro or make this repository public'), Forge treats branch rulesets as empty while still requiring mergeStateStatus == 'CLEAN' and still refusing other 403 or API errors. Proved by behavior tests in tests/test_merge_skips_ci_without_overlap.py covering the 403 plan-unavailable reuse path and a generic 403 permission refusal; new and existing clients receive this through the installed forge merge command on setup or upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T10:31:40.324572+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Allow disjoint check reuse on private GitHub Free repos where branch rules API returns 403"
+}
