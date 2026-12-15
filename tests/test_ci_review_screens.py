@@ -185,6 +185,7 @@ if args[0] == "api" and args[-1].endswith("/zip"):
         assert closed.returncode == 0 and "Ready:" in output, output
 
 
+@pytest.mark.platform
 def test_5_close_drops_obsolete_attempt_reads_from_wait_schedule(env, tmp_path, fake_clock, monkeypatch):
     # Test audit:
     # 1. Protects the command-level contract that waiting for a new workflow attempt sleeps until
