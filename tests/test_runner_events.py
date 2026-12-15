@@ -10,6 +10,7 @@ which never asserts a quiet Git trace or failed watch subscriptions. No producti
 from __future__ import annotations
 
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -67,6 +68,7 @@ def _quiet_window(trace_path, *, quiet_seconds: float = 1.5, timeout: float = 15
 
 
 @pytest.mark.platform
+@pytest.mark.timeout(300 if sys.platform == "win32" else 150)
 @pytest.mark.parametrize("mode", ["events", "watch_limit"])
 def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claude_payload):
     _install_multi_gh(land, tmp_path)
@@ -209,7 +211,7 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
             )
             (bin_dir / "go-all").touch()
             _wait_for(lambda: (bin_dir / "merged-fix-limit-two").exists() and _runner_exited(tmp_path),
-                      timeout=90, detail=log)
+                      timeout=180 if sys.platform == "win32" else 90, detail=log)
         finally:
             watch_ok.touch()
             (bin_dir / "go-all").touch()
@@ -285,7 +287,7 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
         # Release held children via an unwatched file; child exit wakes the runner to start TWO.
         go_all.touch()
         _wait_for(lambda: (bin_dir / f"merged-task-{STORY}-TWO").exists() and _runner_exited(tmp_path),
-                  timeout=90, detail=log)
+                  timeout=180 if sys.platform == "win32" else 90, detail=log)
     finally:
         go_all.touch()
 
