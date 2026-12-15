@@ -14,30 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from watchdog.events import (
-    EventsLostEvent,
-    FileAttribEvent,
-    FileClosedEvent,
-    FileCreatedEvent,
-    FileDeletedEvent,
-    FileModifiedEvent,
-    FileMovedEvent,
-    FileSystemEvent,
-    FileSystemEventHandler,
-)
-from watchdog.observers import Observer
-from watchdog.observers.polling import PollingObserver
-
-_CHANGE_EVENTS: tuple[type[FileSystemEvent], ...] = (
-    FileCreatedEvent,
-    FileModifiedEvent,
-    FileDeletedEvent,
-    FileMovedEvent,
-    FileAttribEvent,
-    FileClosedEvent,
-    EventsLostEvent,
-)
 _WATCH_RETRY = 1.0
+_WATCHDOG_DISPATCH: tuple[type[Any], tuple[type[Any], ...]] | None = None
 
 if os.name == "nt":
     import msvcrt
@@ -141,26 +119,58 @@ class _MissingWatch:
     sig: tuple[int, int, int] | None = None
 
 
-class _DispatchHandler(FileSystemEventHandler):
-    def __init__(self, waiter: EventWaiter, dir_key: tuple[str, bool]) -> None:
-        super().__init__()
-        self._waiter = waiter
-        self._dir_key = dir_key
+def _watchdog_dispatch() -> tuple[type[Any], tuple[type[Any], ...]]:
+    global _WATCHDOG_DISPATCH
+    if _WATCHDOG_DISPATCH is not None:
+        return _WATCHDOG_DISPATCH
+    from watchdog.events import (
+        EventsLostEvent,
+        FileAttribEvent,
+        FileClosedEvent,
+        FileCreatedEvent,
+        FileDeletedEvent,
+        FileModifiedEvent,
+        FileMovedEvent,
+        FileSystemEvent,
+        FileSystemEventHandler,
+    )
 
-    def on_any_event(self, event: FileSystemEvent) -> None:
-        if isinstance(event, EventsLostEvent):
-            self._waiter._handle_events_lost(self._dir_key)
-            return
-        if event.is_directory or not isinstance(event, _CHANGE_EVENTS):
-            return
-        candidates = [event.src_path]
-        dest = getattr(event, "dest_path", "")
-        if dest:
-            candidates.append(dest)
-        self._waiter._handle_fs_event(self._dir_key, candidates)
+    change_events: tuple[type[FileSystemEvent], ...] = (
+        FileCreatedEvent,
+        FileModifiedEvent,
+        FileDeletedEvent,
+        FileMovedEvent,
+        FileAttribEvent,
+        FileClosedEvent,
+        EventsLostEvent,
+    )
+
+    class _DispatchHandler(FileSystemEventHandler):
+        def __init__(self, waiter: EventWaiter, dir_key: tuple[str, bool]) -> None:
+            super().__init__()
+            self._waiter = waiter
+            self._dir_key = dir_key
+
+        def on_any_event(self, event: FileSystemEvent) -> None:
+            if isinstance(event, EventsLostEvent):
+                self._waiter._handle_events_lost(self._dir_key)
+                return
+            if event.is_directory or not isinstance(event, change_events):
+                return
+            candidates = [event.src_path]
+            dest = getattr(event, "dest_path", "")
+            if dest:
+                candidates.append(dest)
+            self._waiter._handle_fs_event(self._dir_key, candidates)
+
+    _WATCHDOG_DISPATCH = (_DispatchHandler, change_events)
+    return _WATCHDOG_DISPATCH
 
 
 def _native_observer() -> Any:
+    from watchdog.observers import Observer
+    from watchdog.observers.polling import PollingObserver
+
     if issubclass(Observer, PollingObserver):
         raise RuntimeError("Native filesystem notifications are unavailable on this platform.")
     return Observer()
@@ -207,9 +217,15 @@ class EventWaiter:
             and hasattr(select, "KQ_FILTER_VNODE")
             and hasattr(os, "O_EVTONLY")
         )
-        self._observer = _native_observer() if (watch_files and not self._direct_kqueue) else None
-        if self._observer is not None:
-            self._observer.start()
+        self._watch_unavailable = False
+        self._observer = None
+        if watch_files and not self._direct_kqueue:
+            try:
+                self._observer = _native_observer()
+            except ModuleNotFoundError:
+                self._watch_unavailable = True
+            else:
+                self._observer.start()
 
     def __enter__(self) -> EventWaiter:
         return self
@@ -323,6 +339,8 @@ class EventWaiter:
     ) -> None:
         """Register a file (via its parent directory for atomic replacement) or a directory."""
         if self._observer is None and not self._direct_kqueue:
+            if self._watch_unavailable:
+                raise OSError("watchdog is not installed")
             raise RuntimeError("Filesystem watching is disabled on this EventWaiter.")
         resolved = _resolve(path)
         directory = resolved if is_dir else resolved.parent
@@ -340,9 +358,10 @@ class EventWaiter:
                         dir_key, directory, None if is_dir else resolved,
                     )
                 else:
-                    handler = _DispatchHandler(self, dir_key)
+                    handler_cls, change_events = _watchdog_dispatch()
+                    handler = handler_cls(self, dir_key)
                     entry.handle = self._observer.schedule(
-                        handler, str(directory), recursive=recursive, event_filter=list(_CHANGE_EVENTS),
+                        handler, str(directory), recursive=recursive, event_filter=list(change_events),
                     )
                 self._watches[dir_key] = entry
             if is_dir:

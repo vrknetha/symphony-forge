@@ -17,7 +17,6 @@ import time
 import tomllib
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
-from functools import partial
 from graphlib import TopologicalSorter
 from pathlib import Path
 
@@ -39,7 +38,10 @@ QUEUED = "FORGE_LAND_QUEUED"
 BUILD_ONLY = "_FORGE_LAND_BUILD_ONLY"
 SLOT_WAIT, SLOT_RESUME = "::forge-land-wait::", "::forge-land-resume::"
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
-say = partial(print, flush=True)
+_say_lock = threading.Lock()
+def say(text: str = "") -> None:
+    with _say_lock:
+        print(f"{text}\n", end="", flush=True)
 _active_lock = None
 _worktree_releases: set[Callable[[], None]] = set()
 
@@ -1169,9 +1171,9 @@ def _child(top: Path, item: str, slots: dict[str, str], waiter: runner_events.Ev
                 waiter.signal(("slot", item))
             else:
                 lines.append(text)
+                say(f"{item}: {text}")
                 if text == f"Closing {item}.":
                     waiter.signal(("closing", item))
-                say(f"{item}: {text}")
     reader = threading.Thread(target=relay, daemon=True)
     reader.start()
     return child, reader, lines
