@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-16T16:46:25.359572+00:00",
+  "base": "016da3beede843d0c642333efc84ac5d4710348f",
+  "branch": "fix/fix-host-pressure-test-toctou-race",
+  "done_when": "In tests/test_wait_reports_current_host_pressure.py, switch host pressure state atomically via a single state file (os.replace) instead of separate memory/load touch+unlink files so a waiter cannot read an intermediate no-pressure state between machine.memory() and os.getloadavg() and admit prematurely; verify by repeated parallel runs of tests/test_wait_reports_current_host_pressure.py::test_1_waiters_report_memory_and_load_then_start_in_order[new] and passing PR CI.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T16:46:25.344168+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "tests/test_wait_reports_current_host_pressure.py flakes on main full CI runs with a 60s timeout at line 70 because switching from load to memory via two separate files lets a waiter read memory() before touch and _load_per_core() after unlink and admit prematurely."
+}
