@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 278,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 372,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -45,63 +45,40 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "130d48950568c8b5c143fb1523ba9a10570c024eaa9c5561b5aed40f5a53fdea",
-    "changed": "f7a383b078e4caefff888ce6ab05ff3b95ecbbed1777220a5d7765e0620c1118",
-    "commit": "d815a28add2f2cc3fcb309d73451b9c64dacc538",
+    "branch_diff": "fe5b87cdb538c88866b2e602b8ed320464cc7764b0b56abc21b3b2cff5e844c1",
+    "changed": "f7d2fdcc5e7dc29eab7c672a47316838ee72f3cc5bab65568c4045c79f3b3e74",
+    "commit": "c9781a743d7b47bbc4d731cf56bcdf46c169fd59",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
+      "1": 2
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - comparing small and large queues in the live runner.\nThe cold measurements stop at the third `for-each-ref` invocation, and the warm measurement stops at the second. The trace records each invocation before Git runs. The runner calls `runner_current_parts` twice and then `start_eligibility`, so per-part Git reads inside `_start_eligibility` can occur after the cold measurement ends. The warm assertion also ignores per-part `git show` calls. A runner that still performs one such read per candidate can pass this test. Measure complete passes through the eligibility decision and compare their Git work.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a runner incorrectly selects a reassigned or held part.\nThe negative assertions at lines 341 and 361 still check only whether a task directory exists immediately after the dispatch queue-order read. That read finishes before the selected task's worktree must exist. The test then removes the story worktree or releases the hold and accepts the eventual merge. A start selected while the part was blocked can therefore satisfy the positive assertion. Wait through the following runner pass with each restriction still in place and verify that neither a task start nor a completed merge occurred before lifting it.",
         "file": "tests/test_next_reuses_command_work.py",
         "gain": 4,
         "harm": 3,
-        "line": 278,
-        "priority": "P1",
-        "title": "Test: Read the Git records needed for eligibility in batches and reuse the results across unchanged scans",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a developer edits an assignment or releases a hold while the runner is alive.\nThe test changes the worktree assignment and releases its hold together, then checks for an absent task directory after only two ref listings. Those listings precede the eligibility decision. Removing the worktree immediately afterward makes a start desirable, so a runner ignoring the uncommitted edit can still satisfy the subsequent merge assertion. The other held part remains held throughout a ref change. A runner that refreshes holds only when Git or worktree records change would pass too. Give each change its own completed decision and verify a hold-only transition with otherwise unchanged records.",
-        "file": "tests/test_next_reuses_command_work.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 321,
+        "line": 341,
         "priority": "P1",
         "title": "Test: Refresh eligibility independently when worktree records or holds change",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - the runner fetches a reassignment after caching an eligible part.\nThe test pushes the reassignment before launching the runner and arms the failure on its first successful fetch. Its assertions establish that a later `diff-tree` failed, but never establish that the same runner successfully loaded the original eligible records before that fetch. A cold-cache failure satisfies every negative assertion even if a failed refresh with cached records would authorize a stale start. Establish the successful initial read in the live runner before injecting the fetched change and failure, then verify that no start occurs through recovery.",
-        "file": "tests/test_next_reuses_command_work.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 372,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Plan check 5: A failed refresh after a successful scan must prevent automatic starts",
-        "work": 2
       }
     ],
-    "id": "807b94b8-d9b6-408f-9b8b-8007b02aaf76",
+    "id": "970efc51-a305-4f59-a660-233a5c3517fb",
     "last_finding_number": 3,
     "review_inputs": {
-      "cited": "bcddd39d9f6a3bce87c51134a26805042769d9d3ca0a4657e059f228bc6f5f4b",
-      "product": "d4d206e31090a4de897377d3472bc8ce1cff951f9c1f2c3f39b50e37d245b1ed",
-      "proof": "8c70cebeb1a2d8e4d581daf3e9b71d042bb473c350f7f98bc47428c742fe0283",
+      "cited": "02bcd1a29220f036ec9e31b141a16749849a6aefa4979a3e149d6d48e504ddf9",
+      "product": "29b55430436ce1f8f00b0c1c14d14e4740bd60fd0884ee588ae0a17d31da97cd",
+      "proof": "8b807364036e3438fb69a7eace0de6fe5c6d2dc43fa12be30e622dba22b6cc6c",
       "requirements": "a3d444910ab7d2e0aef2ecb3bf75c306d851fbfa586ef21658805360b0ca54ed",
       "review_level": "P1",
-      "tests_workflows": "65c4ee35dddb0e3d3e61660d41e09e9c804c7e8697b952b5bdbbcbf87f35d29d"
+      "tests_workflows": "aad613dc4ff93f0e36fdb4ba5e704d53d553ef47106c37e56f7c839161bf0d0e"
     },
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -144,8 +121,22 @@
       "at": "2026-12-16T18:28:52.781777+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T18:48:21.918859+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T18:48:21.919845+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-16T18:48:21.919845+00:00",
+    "file": "tests/test_next_reuses_command_work.py",
+    "wait_id": "1484c052-33aa-4a57-a52b-68f7442db571"
+  },
   "stuck": {
     "close": "8c76ec33-ec12-4e8e-b1f2-5d8d9a37d252",
     "head": "a20d406c376945e80371954dfb1a42a74ed859f4",
