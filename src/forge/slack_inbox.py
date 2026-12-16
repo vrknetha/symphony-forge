@@ -13,10 +13,13 @@ import socket
 import stat
 import subprocess
 from threading import Event, Lock, Thread
+import time
 import uuid
 
 REARM_QUEUE_LIMIT = 64
 CHANNEL_OUTBOX_LIMIT = 64
+THREAD_MAP_LIMIT = 512
+THREAD_TTL_SECONDS = 24 * 60 * 60
 WRITE_TIMEOUT = 2.0
 CODEX_FAILURE_WORDS = ("warning", "failed", "not resumed", "could not resume", "did not resume")
 
@@ -245,6 +248,7 @@ class LocalInbox:
         self._queues: dict[tuple[str, str], deque] = {}
         self._dropped: dict[tuple[str, str], int] = {}
         self._codex: dict[tuple[str, str], tuple[str, str]] = {}
+        self._threads: OrderedDict[tuple[str, str], tuple[str, float]] = OrderedDict()
         self._warned_mismatches: OrderedDict[tuple[str, str, str, str | None, str | None], None] = OrderedDict()
         self._stop = Event()
         self._load_bindings(allowed_sessions)
@@ -256,6 +260,50 @@ class LocalInbox:
     def set_is_connected(self, probe) -> None:
         with self._lock:
             self._is_connected = probe
+
+    def track_thread(self, channel: str, thread_ts: str, session: str) -> bool:
+        if not (isinstance(channel, str) and channel
+                and isinstance(thread_ts, str) and thread_ts
+                and isinstance(session, str) and session):
+            return False
+        if session not in self._allowed_sessions.get(channel, ()):
+            return False
+        now = time.monotonic()
+        key = (channel, thread_ts)
+        with self._lock:
+            self._threads[key] = (session, now)
+            self._threads.move_to_end(key)
+            while len(self._threads) > THREAD_MAP_LIMIT:
+                self._threads.popitem(last=False)
+        return True
+
+    def untrack_thread(self, channel: str, thread_ts: str, session: str | None = None) -> bool:
+        if not (isinstance(channel, str) and channel and isinstance(thread_ts, str) and thread_ts):
+            return False
+        key = (channel, thread_ts)
+        with self._lock:
+            entry = self._threads.get(key)
+            if entry is None:
+                return False
+            if session is not None and entry[0] != session:
+                return False
+            del self._threads[key]
+        return True
+
+    def tracked_thread_session(self, channel: str, thread_ts: str) -> str | None:
+        if not (isinstance(channel, str) and channel and isinstance(thread_ts, str) and thread_ts):
+            return None
+        key = (channel, thread_ts)
+        now = time.monotonic()
+        with self._lock:
+            entry = self._threads.get(key)
+            if entry is None:
+                return None
+            session, updated_at = entry
+            if now - updated_at >= THREAD_TTL_SECONDS:
+                del self._threads[key]
+                return None
+            return session
 
     def _session_status_locked(self, channel: str, session: str) -> dict:
         key = (channel, session)
@@ -580,6 +628,26 @@ class LocalInbox:
             action = request.get("action")
             if action == "status":
                 _send_bounded(connection, self.status_snapshot())
+                return
+            if action in ("track_thread", "untrack_thread"):
+                channel = request.get("channel")
+                thread_ts = request.get("thread_ts")
+                session = request.get("session")
+                if not (isinstance(channel, str) and channel
+                        and isinstance(thread_ts, str) and thread_ts):
+                    _send_bounded(connection, {"ok": False, "error": "Invalid Slack thread request."})
+                    return
+                if action == "track_thread":
+                    if not (isinstance(session, str) and session):
+                        _send_bounded(connection, {"ok": False, "error": "Invalid Slack thread request."})
+                        return
+                    self.track_thread(channel, thread_ts, session)
+                else:
+                    if session is not None and not (isinstance(session, str) and session):
+                        _send_bounded(connection, {"ok": False, "error": "Invalid Slack thread request."})
+                        return
+                    self.untrack_thread(channel, thread_ts, session=session)
+                _send_bounded(connection, {"ok": True})
                 return
             channel = request.get("channel")
             session = request.get("session")
@@ -914,5 +982,43 @@ def query_status(path: Path) -> dict | None:
         return reply
     except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError, TimeoutError):
         return None
+    finally:
+        connection.close()
+
+
+def notify_thread(
+    path: Path,
+    action: str,
+    channel: str,
+    thread_ts: str,
+    *,
+    session: str | None = None,
+) -> bool:
+    if action not in ("track_thread", "untrack_thread") or not path.exists():
+        return False
+    try:
+        private(path, path.lstat(), stat.S_IFSOCK, 0o600)
+    except (OSError, ValueError):
+        return False
+    payload: dict[str, object] = {
+        "action": action,
+        "channel": channel,
+        "thread_ts": thread_ts,
+    }
+    if session is not None:
+        payload["session"] = session
+    connection = socket.socket(socket.AF_UNIX)
+    try:
+        connection.settimeout(WRITE_TIMEOUT)
+        connection.connect(str(path))
+        connection.sendall(_encode(payload))
+        with connection.makefile("rb") as stream:
+            reply_line = stream.readline()
+        if not reply_line:
+            return False
+        reply = json.loads(reply_line)
+        return bool(isinstance(reply, dict) and reply.get("ok"))
+    except (OSError, ValueError, TimeoutError):
+        return False
     finally:
         connection.close()
