@@ -1173,6 +1173,16 @@
       "key": "FORGE-REVIEWCAUSE-1",
       "title": "Explain why reviewed work needs another review",
       "order": 145
+    },
+    {
+      "key": "FORGE-SLACK-UX-2",
+      "title": "Make Slack setup, threads, shared channels, status, and merge cards effortless",
+      "order": 145
+    },
+    {
+      "key": "FORGE-RUNNER-EVENTS-1",
+      "title": "Keep Forge work moving without polling",
+      "order": 143
     }
   ],
   "epics": [

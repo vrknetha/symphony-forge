@@ -93,11 +93,13 @@ def _install_pause(top: Path):
                 print("Waiting for another Forge installation.", flush=True)
                 announced = True
             time.sleep(0.25)
+        runner.signal_wake()
         try:
             yield
         finally:
             codex._unlock(gate)
             gate.close()
+            runner.signal_wake()
             runner.resume_after_install(top)
 
 

@@ -274,7 +274,8 @@ def _title(path: Path, item: str | None, state: dict[str, Any], read: bool = Fal
 
 
 def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str | None,
-         read_round: int | None = None, *, remote: dict[str, Any] | None = None) -> dict[str, Any]:
+         read_round: int | None = None, *, remote: dict[str, Any] | None = None,
+         remote_wait: Any = None) -> dict[str, Any]:
     """Join a lane; finishing rounds and prerequisites go first, FIFO within each group.
 
     Reviews and plan reads take no place from anyone else, but every run
@@ -308,7 +309,7 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
         entry["output_path"] = (repository.forge_dir(repo) / f"test-{entry['id']}.log").as_posix()
     if remote:
         entry.update({key: remote[key] for key in ("provider", "host", "round_id")})
-        entry.update(free=True, admitted=True)
+        entry.update(free=True, admitted=True, remote_reserved=kind == "work")
     with _queue() as runs:
         runs.append(entry)
         if kind == "test":
@@ -321,19 +322,23 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
     if remote:
         _lane_event(entry, "lane admitted", at=entry["joined_at"])
         return entry
-    return _wait(entry)
+    return _wait(entry, remote_wait=remote_wait)
 
 
-def _wait(entry: dict[str, Any]) -> dict[str, Any]:
+def _wait(entry: dict[str, Any], *, remote_wait: Any = None) -> dict[str, Any]:
     """Admit a new run or a builder returning from its test command."""
     kind = entry["kind"]
     unblocks = bool(entry.get("unblocks"))
     waiting_since = time.monotonic()
     pressure_since: float | None = None
     notified = False
+    queue_path = _repos_file().parent / "agent-runs.json"
+    waiter: Any = None
     try:
         said: int | str | tuple = 0
         while True:
+            if waiter is not None:
+                waiter.begin_pass()
             runners = busy_runners()
             size = test_slots(runners) if kind == "test" else half_cores(runners)
             reading = memory()
@@ -349,22 +354,39 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                 if kind == "work":
                     _order_work_waiters(Path(entry["repo_root"]), lane)
                 place = _place(mine, lane, size)
+                unconstrained = test_slots(0) if kind == "test" else half_cores(0)
+                runner_blocked = runners > 0 and place > 0 and _place(mine, lane, unconstrained) <= 0
                 holders = [run for run in lane if _admitted(run)]
                 occupied = test_allocation(holders) if kind == "test" else len(holders)
                 backlog = bool(mine.get("test_backlog") and kind == "work" and not mine.get("near_end"))
                 waiting = (place, tuple(run["id"] for run in holders), backlog)
+                watched = [
+                    proc for run in runs if run["id"] != entry["id"]
+                    and ((run["kind"] == "test") == (kind == "test") or backlog)
+                    and (run["kind"] == "test" or not run.get("free"))
+                    if (proc := run.get("process")) and isinstance(proc.get("pid"), int)
+                ]
                 # External jobs also drive load, even when no Forge run has started.
                 # ponytail: the one-minute average lags, so a dip can admit up to half the cores at
                 # once; space admissions by a minute if that burst shows up in queue waits.
                 busy = _load_per_core()
                 busy = busy if busy is not None and busy >= LOAD_LIMIT else None
-                if place <= 0 and busy is None and not low_memory:
+                local_ready = place <= 0 and busy is None and not low_memory
+                remote_admit = (None if local_ready or remote_wait is None
+                                else remote_wait.try_admit(runs, lane, mine, _admitted))
+                if local_ready:
                     # Admission holds the place before the model process is launched.
                     if kind == "test":
                         mine["processes"] = entry["processes"] = min(
                             int(os.environ.get("FORGE_TEST_CPUS") or size), size - occupied)
+                    mine.pop("remote_host", None)
+                    entry.pop("remote_host", None)
                     mine["admitted"] = entry["admitted"] = True
-            if place <= 0 and busy is None and not low_memory:
+                elif remote_admit is not None:
+                    entry.pop("remote_host", None)
+                    mine.update(remote_admit)
+                    entry.update(mine)
+            if local_ready or remote_admit is not None:
                 _lane_event(entry, "lane admitted")
                 if notified:
                     from forge import stops
@@ -408,10 +430,35 @@ def _wait(entry: dict[str, Any]) -> dict[str, Any]:
                 if lines:
                     print("\n".join(lines), flush=True)
                 said = waiting
-            time.sleep(1 if time.monotonic() - waiting_since < 60 else 2)
+            if waiter is None:
+                from forge.runner_events import EventWaiter
+
+                waiter = EventWaiter(prefer_kqueue=True)
+                waiter._ensure_watch(("queue",), queue_path, tag="queue")
+                waiter.note_self_write(queue_path)
+                for proc in watched:
+                    waiter.watch_process(proc["pid"], identity=proc, tag=("pid", proc["pid"]))
+                if remote_wait is not None:
+                    remote_wait.start(lambda: waiter.signal("remote"))
+                continue
+            registered = False
+            for proc in watched:
+                if waiter.watch_process(proc["pid"], identity=proc, tag=("pid", proc["pid"])):
+                    registered = True
+            if registered:
+                continue
+            pressure_blocked = low_memory or busy is not None or runner_blocked or waiter.degraded
+            deadline = (time.monotonic() + (1.0 if time.monotonic() - waiting_since < 60 else 2.0)
+                        if pressure_blocked else None)
+            waiter.wait(deadline=deadline)
     except BaseException:
         leave(entry)
         raise
+    finally:
+        if remote_wait is not None:
+            remote_wait.close()
+        if waiter is not None:
+            waiter.close()
 
 
 def started(entry: dict[str, Any] | int, pid: int | None = None) -> None:
@@ -480,15 +527,40 @@ def entries(*, read_only: bool = False) -> list[dict[str, Any]]:
 @contextlib.contextmanager
 def agent_slot(top: Path, kind: str, item: str | None = None, model: str | None = None,
                effort: str | None = None, read_round: int | None = None, *,
-               remote: dict[str, Any] | None = None) -> Iterator[dict[str, Any]]:
+               remote: dict[str, Any] | None = None, remote_wait: Any = None) -> Iterator[dict[str, Any]]:
     """A single command has one active agent entry, shared by its model launches."""
     global _agent_entry
-    entry = _agent_entry = join(kind, top, item, model, effort, read_round, remote=remote)
+    entry = _agent_entry = join(kind, top, item, model, effort, read_round,
+                                remote=remote, remote_wait=remote_wait)
     try:
         yield entry
-    finally:
+    except BaseException:
         leave(entry)
+        raise
+    else:
+        if not entry.get("native"):
+            leave(entry)
+    finally:
         _agent_entry = None
+
+
+def finish_remote(entry: dict[str, Any]) -> None:
+    with _queue() as runs:
+        if run := next((r for r in runs if r["id"] == entry["id"]), None):
+            run.pop("remote_reserved", None)
+            entry.pop("remote_reserved", None)
+
+
+def adopt_native(entry: dict[str, Any], owner: dict[str, Any], models: dict[str, str]) -> None:
+    """Transfer an admitted local slot in place to a native session without releasing it."""
+    with _queue() as runs:
+        for run in runs:
+            if run["id"] == entry["id"]:
+                run.update(native=True, session=owner["id"], process=owner["process"],
+                           forge=owner["process"], model=models.get("model"), effort=models.get("effort"))
+                entry.update(run)
+                return
+    raise repo.Refused("This run was stopped while waiting; it will not start.", "")
 
 
 def agent_started(pid: int, output_path: Path | None = None) -> None:
@@ -515,7 +587,8 @@ def agent_process(process: Popen[Any], output_path: Path | None = None) -> Itera
 
 def view(*, read_only: bool = False) -> dict[str, Any]:
     # The board needs identity, not command lines containing model prompts or host arguments.
-    runs = [{key: value for key, value in run.items() if key not in ("forge", "agent", "repo", "legacy")}
+    runs = [{key: value for key, value in run.items()
+             if key not in ("forge", "agent", "repo", "legacy", "remote_reserved", "remote_host")}
             for run in entries(read_only=read_only)]
     for run in runs:
         run["process"] = {key: value for key, value in run["process"].items()
@@ -665,14 +738,14 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
     return list(found.values())
 
 
-def _pressed(agents: list[dict[str, Any]]) -> bool:
-    """Whether a new build or review must wait: memory under the floor, the machine's load at its
-    limit, or an agent run that waits for its place. A test that waits for the test lane does not count."""
-    reading = memory()
-    free = reading["available_bytes"]
-    busy = _load_per_core()
-    return bool(free is not None and free < memory_floor(reading) or busy is not None and busy >= LOAD_LIMIT
-                or any(run["waiting"] and not run.get("suspended_by") for run in agents))
+def _pressure(info: dict[str, Any]) -> str | None:
+    """The host limit holding new runs, if any: low memory first, then high machine load."""
+    reading = info["memory"]
+    if (free := reading["available_bytes"]) is not None and free < memory_floor(reading):
+        return "memory"
+    if info["load"] is not None and info["load"][0] / (info["cores"] or 2) >= LOAD_LIMIT:
+        return "machine load"
+    return None
 
 
 def lanes(args: Any) -> int:
@@ -690,30 +763,28 @@ def lanes(args: Any) -> int:
         raise repo.Refused("Use --host only with --box setup.", "forge lanes --box setup --host <name>")
     if args.yes and args.box != "off":
         raise repo.Refused("Use --yes only with --box off.", "forge lanes --box off")
-    if args.box:
+    if args.box or args.runners:
         from forge import box
-        return box.command(repo.root(), args)
-    if args.runners:
-        from forge import box
-        return box.runners(repo.root(), args)
+        return box.command(repo.root(), args) if args.box else box.runners(repo.root(), args)
     result = lane_snapshot()
     runs = [run for name in ("agents", "tests") for run in result[name]["entries"]]
-    result.update(needs_you=needs_you({(run["repo_root"], run["item"]) for run in runs
-                                       if run["kind"] == "work"}),
-                  busy=_pressed(result["agents"]["entries"]))
-    result.update(version=__version__, machine={**load(), "cores":
-                  getattr(os, "process_cpu_count", os.cpu_count)()})
+    info = {**load(), "cores": getattr(os, "process_cpu_count", os.cpu_count)()}
+    pressure = _pressure(info)
+    waiting_agent = any(run["waiting"] and not run.get("suspended_by") for run in result["agents"]["entries"])
+    result.update(needs_you=needs_you({(run["repo_root"], run["item"]) for run in runs if run["kind"] == "work"}),
+                  busy=bool(pressure or waiting_agent), version=__version__, machine=info)
     if args.json:
         print(json.dumps(result))
     else:
         print(f"Test lane: {result['tests']['size']} places.")
+        wait = f"waiting for {pressure}" if pressure else "waiting"
         for name in ("agents", "tests"):
             for run in result[name]["entries"]:
-                state = f"waiting #{run['place']}" if run["place"] else "running"
+                state = f"waiting #{run['place']}" if run["place"] else wait if run["waiting"] else "running"
                 reason = f" {_WAIT_REASONS[bool(run.get('unblocks'))]}" if run["place"] and name == "agents" else ""
                 host = f" on {run['host']}" if run.get("host") else ""
                 print(f"{run['repo_name']}: {run['item']} ({run['kind']}, {state}){host}{reason}")
-        if not any(result[name]["entries"] for name in ("agents", "tests")):
+        if not runs:
             print("Nothing running")
     return 0
 
@@ -777,7 +848,6 @@ def _linux_memory() -> tuple[int, int]:
         # Cached includes shared memory, which cannot simply be discarded.
         cache = max(0, values.get("Cached:", 0) - values.get("Shmem:", 0))
         available = values["MemFree:"] + cache + values.get("Buffers:", 0) + values.get("SReclaimable:", 0)
-
     for cap, remaining in _cgroup_budgets():
         total = min(total, cap)
         available = min(available, remaining)
@@ -791,14 +861,17 @@ def memory() -> dict[str, int | None]:
         if sys.platform == "linux":
             memory["total_bytes"], memory["available_bytes"] = _linux_memory()
         elif sys.platform == "darwin":
-            memory["total_bytes"] = int(repo.run("sysctl", "-n", "hw.memsize").stdout)
+            lines = repo.run("sysctl", "-i", "-n", "hw.memsize", "kern.memorystatus_level").stdout.split()
+            total = int(lines[0])
             stats = repo.run("vm_stat").stdout.splitlines()
             page_size = int(stats[0].split("of ")[1].split()[0])
             pages = {key: int(value.strip().rstrip(".")) for line in stats[1:]
                      if ":" in line for key, value in [line.split(":", 1)]}
-            memory["available_bytes"] = page_size * (
-                pages["Pages free"] + pages["Pages inactive"]
-                + pages.get("Pages speculative", 0) + pages.get("Pages purgeable", 0))
+            available = page_size * (pages["Pages free"] + pages["Pages inactive"]
+                                     + pages.get("Pages speculative", 0) + pages.get("Pages purgeable", 0))
+            if len(lines) > 1 and lines[1].isdigit() and 0 <= (level := int(lines[1])) <= 100:
+                available = max(available, total * level // 100)
+            memory.update(total_bytes=total, available_bytes=available)
         elif os.name == "nt":
             import ctypes
             class Memory(ctypes.Structure):
@@ -806,8 +879,7 @@ def memory() -> dict[str, int | None]:
                             *[(name, ctypes.c_ulonglong) for name in
                               ("total", "available", "page_total", "page_available", "virtual_total",
                                "virtual_available", "extended")]]
-            status = Memory()
-            status.length = ctypes.sizeof(status)
+            status = Memory(length=ctypes.sizeof(Memory))
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
                 memory.update(total_bytes=status.total, available_bytes=status.available)
     return memory

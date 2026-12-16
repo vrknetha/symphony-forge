@@ -189,9 +189,10 @@ Other agent-recorded allowances must match the whole diff.
 Every `Not done:` finding blocks a fix, including one about builder details.
 An unmet Done-when item blocks even below the score bar or in a light review.
 If close prints a `forge fix amend` step, wait for the coordinator to update Done when before
-more work. Leave dropping or restoring the fix to the owner and coordinator. A dropped fix
-must be restored before its checkout can be used for another fix. Leave the files Forge kept
-until the owner decides what to do with them.
+more work. Leave dropping or restoring the fix to the owner and coordinator; a dropped fix
+must be restored before reusing its checkout. Confirmed merges save verified work
+under `.git/forge/recovery/<item>/` before removal; see `run-reference.md` and the
+drop rule in `SKILL.md`. Leave kept files until the owner decides.
 
 Never run `forge fix allow-large`. After the owner agrees, the coordinator can record the fix allowance during an open round.
 If the commit hook refuses a fix that exceeds five files, stop and report the refusal in your last message.

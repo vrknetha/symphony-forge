@@ -1,7 +1,7 @@
 """Pure stdlib Slack Block Kit formatting, intent tags, host detection and signature helpers."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 import os
 import re
 import socket
@@ -101,6 +101,25 @@ def resolve_coordinator_name(
     return None
 
 
+def resolve_person_name(
+    data: Mapping[str, Any] | None,
+    user_id: str | None = None,
+) -> str | None:
+    if not isinstance(data, Mapping):
+        return None
+    people = data.get("people")
+    if not isinstance(people, Mapping):
+        return None
+    target = user_id if user_id is not None else data.get("user_id")
+    if not isinstance(target, str) or not target.strip():
+        return None
+    target = target.strip()
+    for person_name, uid in people.items():
+        if isinstance(person_name, str) and person_name.strip() and uid == target:
+            return person_name.strip()
+    return None
+
+
 def format_target(address: str | None) -> str | None:
     if not address:
         return None
@@ -158,18 +177,61 @@ def format_envelope(
     return f"{address}\nFrom {user_id} {session}\n{tagged}"
 
 
+def _valid_pr_url(url: str | None) -> bool:
+    return (
+        isinstance(url, str)
+        and url.startswith(("https://", "http://"))
+        and not any(ch.isspace() or ch in "<>|" for ch in url)
+    )
+
+
+def format_item_meta(
+    body: str,
+    *,
+    pr_number: int | None = None,
+    pr_url: str | None = None,
+    unblocks: Sequence[str] | None = None,
+) -> str | None:
+    segments: list[str] = []
+    if isinstance(pr_number, int) and not isinstance(pr_number, bool) and pr_number > 0:
+        has_url = _valid_pr_url(pr_url)
+        already_in_body = (
+            (has_url and pr_url in body)
+            or bool(re.search(rf"(?i)(?<![A-Za-z0-9_])PR\s*#{pr_number}(?!\d)", body))
+        )
+        if not already_in_body:
+            segments.append(f"<{pr_url}|PR #{pr_number}>" if has_url else f"PR #{pr_number}")
+    if unblocks:
+        remaining: list[str] = []
+        seen: set[str] = set()
+        for raw in unblocks:
+            if not isinstance(raw, str):
+                continue
+            part = raw.strip()
+            if not part or part in seen:
+                continue
+            seen.add(part)
+            if not re.search(rf"(?<![A-Za-z0-9_/-]){re.escape(part)}(?![A-Za-z0-9_/-])", body):
+                remaining.append(part)
+        if remaining:
+            segments.append(f"Unblocks: {', '.join(remaining)}")
+    return " · ".join(segments) if segments else None
+
+
 def format_blocks(
     body: str,
     *,
     kind: str,
     address: str | None = None,
     signature: str,
+    meta: str | None = None,
 ) -> list[dict[str, Any]]:
     label = INTENT_LABELS[kind]
     target = format_target(address)
     lead = f"{target} · *{label}*" if target else f"*{label}*"
+    section = f"{lead}\n{body}\n{meta}" if isinstance(meta, str) and meta.strip() else f"{lead}\n{body}"
     return [
-        {"type": "section", "text": {"type": "mrkdwn", "text": f"{lead}\n{body}"}},
+        {"type": "section", "text": {"type": "mrkdwn", "text": section}},
         {"type": "context", "elements": [{"type": "plain_text", "text": signature, "emoji": True}]},
     ]
 

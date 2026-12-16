@@ -1,6 +1,6 @@
 name: forge-next
 
-# Pull requests run related Linux tests in forge.yml; plugin changes also run here. Nightly and manual runs also check installed-forge.
+# Pull requests run related Linux tests in forge.yml; plugin changes also run here. Nightly, release tag and manual runs also check installed-forge.
 
 on:
   pull_request:
@@ -45,7 +45,7 @@ jobs:
         run: uv run --frozen --python 3.11 pytest tests/test_pane_decision_and_test_output.py -q -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
 
   installed-forge:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
     strategy:
       fail-fast: false
       matrix:
@@ -73,6 +73,8 @@ jobs:
           tests/test_train_land_all.py::test_2_land_finishes_work_before_waiting_for_a_shared_retry
           tests/test_merge_skips_ci_without_overlap.py::test_1_merge_reuses_checks_only_for_clean_independent_catch_ups
           -n 3
+      - name: Check that file changes and child exits wake the runner
+        run: uv run --frozen --python 3.11 pytest -q -m platform tests/test_runner_events.py::test_1_runner_wakes_on_either_event
       - name: Check Windows runner view and stop notices
         if: runner.os == 'Windows'
         run: >-

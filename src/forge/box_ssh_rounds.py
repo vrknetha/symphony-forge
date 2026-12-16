@@ -47,27 +47,132 @@ with (run / 'request.json').open() as request, (run / 'result.json').open('w') a
 (run / 'done.tmp').replace(run / '.done')
 """
 
-RELAY = """import os, sys, time
+RELAY = """import os, sys, threading
 from pathlib import Path
+from forge.runner_events import EventWaiter
 
 run, pid = Path(sys.argv[1]), int(sys.argv[2])
-with (run / 'output.log').open('rb') as log:
-    while True:
-        ended = (run / '.done').exists()
-        sys.stdout.buffer.write(log.read())
-        sys.stdout.buffer.flush()
-        if ended:
-            if (run / '.done').read_text() == 'stopped':
-                sys.exit(1)
-            break
+exited = threading.Event()
+with (run / 'output.log').open('rb') as log, EventWaiter(prefer_kqueue=True) as waiter:
+    waiter.watch_path(run / 'output.log', tag='log')
+    waiter.watch_path(run / '.done', tag='done')
+
+    def _reap():
         try:
-            if not os.waitpid(pid, os.WNOHANG)[0]:
-                time.sleep(.1)
-                continue
+            os.waitpid(pid, 0)
         except ChildProcessError:
             pass
-        if not (run / '.done').exists():
+        finally:
+            exited.set()
+            waiter.signal('exit')
+
+    threading.Thread(target=_reap, daemon=True).start()
+    while True:
+        waiter.begin_pass()
+        ended = (run / '.done').exists()
+        while chunk := log.read():
+            sys.stdout.buffer.write(chunk)
+            sys.stdout.buffer.flush()
+        if ended or exited.is_set():
+            while chunk := log.read():
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.buffer.flush()
+            if (run / '.done').exists():
+                if (run / '.done').read_text() == 'stopped':
+                    sys.exit(1)
+                break
             sys.exit(1)
+        waiter.wait()
+"""
+
+CAPACITY = """import json, sys, threading, time
+from pathlib import Path
+from forge import machine
+from forge.runner_events import EventWaiter
+
+closed = threading.Event()
+queue_path = machine._repos_file().parent / 'agent-runs.json'
+queue_path.parent.mkdir(parents=True, exist_ok=True)
+with EventWaiter(prefer_kqueue=True) as waiter:
+    waiter._ensure_watch(('queue',), queue_path, tag='queue')
+
+    def _eof():
+        try:
+            while sys.stdin.buffer.read(1):
+                pass
+        except OSError:
+            pass
+        finally:
+            closed.set()
+            waiter.signal('eof')
+
+    threading.Thread(target=_eof, daemon=True).start()
+    snapshot = None
+    last_sent = None
+    while not closed.is_set():
+        events = waiter.begin_pass()
+        refreshed = snapshot is None or bool(events)
+        if refreshed:
+            lanes = machine.lane_snapshot()
+            waiter.note_self_write(queue_path)
+            agents = lanes['agents']
+            entries = agents['entries']
+            occupied = sum(not run['free'] and not run['waiting'] for run in entries)
+            waiting = any(run['waiting'] and not run.get('suspended_by') for run in entries)
+            active = sorted({
+                Path(run['checkout_root']).parent.name
+                for run in entries
+                if not run['free'] and not run['waiting']
+                and run.get('checkout_root') and Path(run['checkout_root']).name == 'worktree'
+            })
+            snapshot = (agents['size'], occupied, waiting, active, entries)
+        size, occupied, waiting, active, entries = snapshot
+        reading = machine.memory()
+        free_mem = reading['available_bytes']
+        low_mem = free_mem is not None and free_mem < machine.memory_floor(reading)
+        load_val = machine._load_per_core()
+        high_load = load_val is not None and load_val >= machine.LOAD_LIMIT
+        slots_blocked = waiting or occupied >= size
+        if not slots_blocked and not (low_mem or high_load) and not refreshed:
+            lanes = machine.lane_snapshot()
+            waiter.note_self_write(queue_path)
+            agents = lanes['agents']
+            entries = agents['entries']
+            occupied = sum(not run['free'] and not run['waiting'] for run in entries)
+            waiting = any(run['waiting'] and not run.get('suspended_by') for run in entries)
+            active = sorted({
+                Path(run['checkout_root']).parent.name
+                for run in entries
+                if not run['free'] and not run['waiting']
+                and run.get('checkout_root') and Path(run['checkout_root']).name == 'worktree'
+            })
+            size = agents['size']
+            snapshot = (size, occupied, waiting, active, entries)
+            slots_blocked = waiting or occupied >= size
+        available = 0 if (slots_blocked or low_mem or high_load) else max(0, size - occupied)
+        state = (available, tuple(active))
+        if available > 0 and state != last_sent:
+            print(json.dumps({'available': available, 'active': active}), flush=True)
+            last_sent = state
+        elif available == 0 and last_sent and last_sent[0] > 0:
+            print(json.dumps({'available': 0, 'active': active}), flush=True)
+            last_sent = state
+        watched = [
+            proc for run in entries
+            if not run['free']
+            and (proc := run.get('process')) and isinstance(proc.get('pid'), int)
+        ]
+        registered = False
+        for proc in watched:
+            if waiter.watch_process(proc['pid'], identity=proc, tag=('pid', proc['pid'])):
+                registered = True
+        if registered:
+            snapshot = None
+            continue
+        pressure_only = (not slots_blocked and (low_mem or high_load)) or waiter.degraded
+        deadline = (time.monotonic() + 1.0) if pressure_only else None
+        if not waiter.wait(deadline=deadline) and waiter.degraded:
+            snapshot = None
 """
 
 STOP = """import json, os, sys
@@ -150,8 +255,6 @@ forge lanes --json || exit 5''')
         busy = status["busy"] or occupied >= agents["size"]
     except (ValueError, KeyError, TypeError) as error:
         raise box.ProviderError("readiness", f"{host} could not check its capacity") from error
-    if busy:
-        raise box.ProviderError("busy", f"{host} is busy")
     if family != "codex":
         problem, fix = tool_problem(host, saved["clone"], family, cold_read=operation == "read")
         if problem:
@@ -171,6 +274,14 @@ except (repo.Refused, OSError) as error:
         if done.returncode:
             hint = "; ".join(done.stdout.splitlines()) or "run forge doctor"
             raise box.ProviderError("readiness", f"{host} needs the pinned Autoreview helper. On {host}, {hint}")
+    if busy:
+        raise box.ProviderError("busy", f"{host} is busy")
+
+
+def capacity_watcher(saved: dict[str, Any]) -> box_ssh.CapacityWatch:
+    script = f'{PYTHON}\nexec "$python" -I -c {shlex.quote(CAPACITY)}'
+    admission = {key: saved[key] for key in ("provider", "host", "round_id")}
+    return box_ssh.CapacityWatch(saved["host"], script, admission)
 
 
 def prepare_review(tree: Path, saved: dict[str, Any], start: str) -> tuple[str, str]:

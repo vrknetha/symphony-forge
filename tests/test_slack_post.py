@@ -40,6 +40,18 @@ class FakeWebClient:
         bot_map = _json.loads(_os.environ.get("FORGE_TEST_BOT_TOKENS", "{}"))
         return bot_map.get(self.token, "B1")
 
+    def auth_test(self, **kwargs):
+        err = _os.environ.get("FORGE_TEST_AUTH_ERROR")
+        if err:
+            if err == "network":
+                raise OSError("temporary auth outage")
+            raise _SlackApiError(f"Slack error: {err}", {"ok": False, "error": err})
+        user_map = _json.loads(_os.environ.get("FORGE_TEST_BOT_USERS", "{}"))
+        user_id = user_map.get(self.token)
+        if user_id:
+            return {"ok": True, "user_id": user_id, "bot_id": self._bot_id()}
+        return {"ok": True, "bot_id": self._bot_id()}
+
     def _reaction_error(self):
         err = _os.environ.get("FORGE_TEST_REACTION_ERROR")
         if not err:

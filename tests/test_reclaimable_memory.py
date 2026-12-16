@@ -92,3 +92,70 @@ ctypes.windll.kernel32.GlobalMemoryStatusEx = physical_memory
         ready.touch()
         finish(repo, [process])
     assert process.returncode == 0, output.read_text("utf-8")
+
+
+def test_2_macos_memory_uses_kernel_memorystatus_level(env, tmp_path):
+    import json
+
+    repo = client(env, tmp_path)
+    item = "macos-memorystatus"
+    made = repo.forge("fix", "start", "Use macOS memorystatus level", "--kind", "backend",
+                      "--slug", item,
+                      "--done", "Work starts when kernel memorystatus_level is above the floor")
+    assert made.returncode == 0, made.stderr
+    folder = worktree(repo, "fix/" + item).name
+    hold_agents(env)
+    sysctl_out = tmp_path / "sysctl-out"
+    sysctl_args = tmp_path / "sysctl-args"
+    total = 17_179_869_184
+    vm_available = 16384 * (3800 + 69000 + 1800 + 4)  # ~1.22 GB, below 10% floor (~1.72 GB)
+    _install(repo.bin, "sysctl", f"#!{sys.executable}\n"
+             "import json, pathlib, sys\n"
+             f"pathlib.Path({sysctl_args.as_posix()!r}).write_text(json.dumps(sys.argv[1:]), 'utf-8')\n"
+             f"sys.stdout.write(pathlib.Path({sysctl_out.as_posix()!r}).read_text('utf-8'))\n")
+    _install(repo.bin, "vm_stat", f"#!{sys.executable}\n"
+             "print('Mach Virtual Memory Statistics: (page size of 16384 bytes)')\n"
+             "print('Pages free: 3800.')\n"
+             "print('Pages inactive: 69000.')\n"
+             "print('Pages speculative: 1800.')\n"
+             "print('Pages purgeable: 4.')\n")
+    shim = repo.bin / "forge"
+    source = shim.read_text("utf-8").replace(IDLE_MACHINE, "")
+    darwin_shim = (
+        "import os, sys\n"
+        "from types import SimpleNamespace\n"
+        "from forge import machine\n"
+        "os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
+        "machine.sys = SimpleNamespace(**{**vars(sys), 'platform': 'darwin'})\n"
+    )
+    shim.write_text(source.replace("from forge.cli import main", darwin_shim + "from forge.cli import main"), "utf-8")
+
+    for raw, expected in [
+        (f"{total}\n14\n", total * 14 // 100),  # healthy kernel level (14% > 10% floor)
+        (f"{total}\n5\n", vm_available),        # low kernel level (5% < 10% floor) stays below floor
+        (f"{total}\n", vm_available),           # single-line sysctl keeps vm_stat reading
+        (f"{total}\n999\n", vm_available),      # out-of-range value is ignored
+    ]:
+        publish(sysctl_out, raw)
+        board = repo.forge("board", "--json")
+        assert board.returncode == 0, board.stderr
+        assert json.loads(board.stdout)["machine"]["memory"] == {
+            "total_bytes": total, "available_bytes": expected}
+    assert json.loads(sysctl_args.read_text("utf-8")) == ["-i", "-n", "hw.memsize", "kern.memorystatus_level"]
+
+    # End-to-end admission: waits at 5% kernel level, starts at 14% even with vm_stat still at 1.2 GB.
+    publish(sysctl_out, f"{total}\n5\n")
+    marker = repo.bin / f"started-{folder}"
+    process, output = start(repo.path, tmp_path / "held-macos", repo, "work", item)
+    try:
+        _until(lambda: "waiting for memory" in output.read_text("utf-8") or marker.exists()
+               or process.poll() is not None, "the macOS memory wait")
+        assert "waiting for memory" in output.read_text("utf-8"), output.read_text("utf-8")
+        assert not marker.exists()
+        publish(sysctl_out, f"{total}\n14\n")
+        _until(lambda: marker.exists() or process.poll() is not None, "the worker to start at 14% level")
+        assert marker.exists(), output.read_text("utf-8")
+    finally:
+        publish(sysctl_out, f"{total}\n50\n")
+        finish(repo, [process])
+    assert process.returncode == 0, output.read_text("utf-8")

@@ -1,0 +1,146 @@
+{
+  "accounting_since": "2026-12-15T18:46:55.590090+00:00",
+  "base": "b8b35c63de109c8237cb3d9373abce16f7f695c7",
+  "branch": "fix/fix-main-checks-watchdog-regressions",
+  "done_when": "Fix all main-branch regressions introduced by FORGE-RUNNER-EVENTS-1/CHECKS (da3f4b0c2) and SLOTS (b8b35c63d): (1) defer watchdog imports in src/forge/runner_events.py so importing forge/checks/github_watch/machine never raises ModuleNotFoundError in --no-deps wheel or SSH host environments (preserving all EventWaiter behavior when watchdog is installed, and fixing test_companion_starters.py, test_companion_release.py, test_design_skills.py, test_fix_app_baseline.py, test_ssh_build_round.py, test_ssh_review_unchanged_files.py, test_builders_lend_agent_places.py); (2) fix github_watch.py / checks.py / git/github.py so fake-clock waits, backoff/progress notices, minimal gh pr view stubs, github_api_error retries, and concurrent quota waits all pass (verifying test_close_waits_for_running_checks.py, test_checks_finish_after_long_runner_queues.py, test_queued_checks_keep_waiting.py, test_ci_poll_interval.py, test_ci_retries_failed_test_jobs.py, test_land_refreshes_stale_review.py, test_land_waits_for_check_progress.py, test_ten_closes_wait_for_no_quota.py, test_close.py::test_2_gates_check_outcomes[github_api_error], test_github_watch.py, and test_waiters_share_check_status.py all pass)",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_wait() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 398,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Reject a different PR head on the first check pass",
+      "work": 2
+    },
+    {
+      "area": "Subscription.pull() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 341,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Follow-up: Avoid serializing unrelated single-PR reads",
+      "work": 2
+    },
+    {
+      "area": "Subscription._is_fresh() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 152,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Retry transient GitHub errors on the final deadline read",
+      "work": 2
+    },
+    {
+      "area": "test_4_waiting_test_polls_once_a_second_then_backs_off_after_a_minute() in tests/test_machine_shared_test_budget.py",
+      "file": "tests/test_machine_shared_test_budget.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 157,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Follow-up: Decouple the budget wait test from the runner's source filename",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a1a1d606235572e2e69e3b6031c1e36c71719cc74af7c75650c27d96e59be608",
+    "changed": "76c8efe287c40eb4f29f4e720a7dc0e1598047e57c8aad7fd5df0459415d3e6d",
+    "commit": "8775379dbcb6aa4c182a87e0988e52529288c30e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 3,
+      "2": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - GitHub briefly fails during the last polling interval before a check deadline.\nBoth `_wait` and `_let_finish` now set `keep_errors=True` for their final read. This condition accepts a cached error recorded before the requested freshness cutoff, so `_read` raises it again without contacting GitHub. A wait can consequently expire even when connectivity has recovered and the checks are green. Honor the deadline freshness cutoff for ordinary API errors while retaining the separate rate-limit handling.",
+        "file": "src/forge/github_watch.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 152,
+        "priority": "P1",
+        "title": "Retry transient GitHub errors on the final deadline read",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 1\nThe fake clock advances only when `Condition.wait` is called directly from a file ending in `runner_events.py`. Moving the wait into another module or using an equivalent threading primitive leaves the fake monotonic clock frozen and can hang this command-level test even when the polling behavior is unchanged. Use a clock fixture that advances timed waits independently of the caller's filename.",
+        "file": "tests/test_machine_shared_test_budget.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 157,
+        "priority": "P2",
+        "title": "Follow-up: Decouple the budget wait test from the runner's source filename",
+        "work": 2
+      }
+    ],
+    "id": "5ede7373-ca2b-4716-af0d-0da2d1492c7d",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-15T18:46:55.574658+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T18:47:30.708792+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T19:45:52.047660+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T20:27:54.114796+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T20:45:40.020597+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T21:23:25.711579+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T21:31:24.720577+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "9cfbd4de-14f2-438f-9071-e15b665fc16d",
+    "head": "4896be5d1263e1b8bf4ef35f3cb298917d3e2d81",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "why": "Fix main-branch regressions from CHECKS and SLOTS: lazy watchdog import and check-wait compatibility",
+  "worker": "antigravity"
+}

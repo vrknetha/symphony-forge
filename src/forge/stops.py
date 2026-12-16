@@ -12,9 +12,12 @@ import time
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from forge import codex, repo, runner_log, story, task
+
+if TYPE_CHECKING:
+    from forge.runner_events import EventWaiter
 
 
 def _path(top: Path) -> Path:
@@ -419,8 +422,27 @@ def offline_report(top: Path) -> int:
             lines.extend([f"{item} needs you:", reason, step])
     else:
         lines.append("No open stops.")
+    if failures := _read(_path(top)).get("failures"):
+        lines.extend(failures)
     print("\n".join(lines))
     return 0
+
+
+def share_wait_failed(top: Path, item: str, branch: str, what: str, exc: Exception) -> None:
+    """Record a failed pre-PR wait push so the VM surfaces a checked recovery step."""
+    problem = (exc.problem if isinstance(exc, repo.Refused) else
+               (getattr(exc, "stderr", "") or str(exc))).strip().splitlines()[0]
+    retry = f"forge close {item}"
+    step = (f"{exc.step}, then {retry}" if isinstance(exc, repo.Refused) and exc.step and retry not in exc.step
+            else exc.step if isinstance(exc, repo.Refused) and exc.step else retry)
+    msg = f"Could not publish the {what} for {item} ({branch}): {problem}\nNext: {step}"
+    head = repo.run("git", "rev-parse", "HEAD", cwd=top).stdout.strip()
+    failure(top, msg, source=f"share-wait:{item}", identity=f"{branch}:{head}")
+    print(f"Warning: {msg}", file=sys.stderr, flush=True)
+
+
+def pending_failure(top: Path, source: str) -> bool:
+    return source in _read(_path(top)).get("last_failure", {})
 
 
 def failure(top: Path, message: str, *, source: str = "", identity: str = "") -> None:
@@ -437,14 +459,19 @@ def failure(top: Path, message: str, *, source: str = "", identity: str = "") ->
         _write(path, data)
 
 
-def clear_failure(top: Path, source: str) -> None:
-    """Allow a new failure report after recovery, preserving unread notices."""
+def clear_failure(top: Path, source: str, *, remove_matching: str = "") -> None:
+    """Allow a new failure report after recovery, optionally removing recovered failure lines."""
     path = _path(top)
-    if source not in _read(path).get("last_failure", {}):
+    if source not in _read(path).get("last_failure", {}) and not remove_matching:
         return
     with codex._one_at_a_time(path):
         data = _read(path)
-        if data.get("last_failure", {}).pop(source, None) is not None:
+        changed = data.get("last_failure", {}).pop(source, None) is not None
+        if remove_matching and data.get("failures"):
+            kept = [msg for msg in data["failures"] if remove_matching not in msg]
+            if len(kept) != len(data["failures"]):
+                data["failures"], changed = kept, True
+        if changed:
             _write(path, data)
 
 
@@ -519,6 +546,7 @@ def _merges(top: Path, data: dict[str, Any]) -> list[str]:
 
 def _claim(top: Path, path: Path, *, outcomes: bool,
            receipt: Path | None = None,
+           events: EventWaiter | None = None,
            remote: list[tuple[str, str, str]] | None = None) -> tuple[int, list[tuple[str, str, str]], list[str]]:
     from forge import approval
 
@@ -574,6 +602,8 @@ def _claim(top: Path, path: Path, *, outcomes: bool,
         if changed:
             if receipt is None:
                 _write(path, data)
+                if events is not None:
+                    events.note_self_write(path)
             else:
                 _write(receipt, {"reported": reported, "landed_commit": data.get("landed_commit"),
                                  "failures": failures,
@@ -624,38 +654,202 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
     return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
-def wait_for_stop(top: Path) -> int:
-    """Wait for a change in local runner records, refs and the cached open PR snapshot."""
+def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
+                      remote_checkout: bool = False) -> tuple[str, str, str] | None:
+    """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
+    from forge import close, nextstep, review
+
+    branch = state.get("branch") or (pr or {}).get("headRefName") or ""
+    readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
+    stage, _ = nextstep._item_readiness(item, readiness_state, top, runs=[], pr=pr, fetch=False)
+
+    def on_owner(cmd: str) -> str:
+        return f"on the owning checkout, run {cmd}" if remote_checkout else cmd
+
+    for wait in nextstep.person_waits(top, item, readiness_state, stage or "started", pr):
+        reason = wait["detail"]
+        if wait["reason"] == "review loop":
+            reason = reason or review.stop_question(top, item, readiness_state)
+            step = on_owner(close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(item=item))
+        elif wait["reason"] == "worker question":
+            step = on_owner(close.REFUSALS["question"][1].format(item=item))
+        elif wait["reason"] == "merge":
+            url = (pr or {}).get("url") or ""
+            merge_mode = ("human" if readiness_state.get("kind") == "adopt" or readiness_state.get("why") == close.WHY
+                          else repo.config(top)["merge"])
+            if merge_mode == "agent":
+                reason, step = f"{item} is ready to merge.", on_owner(f"forge merge {item}")
+            elif url:
+                reason = f"{item} is ready; a human merges its pull request: {url}"
+                step = f"merge {url}, then forge next --wait"
+            else:
+                reason = f"{item} is ready; a human merges its pull request."
+                step = "merge its pull request on GitHub, then forge next --wait"
+        else:
+            reason, step = "Resolve the merge conflict.", on_owner(f"forge close {item}")
+        return item, reason, f"Next: {step}"
+    return None
+
+
+def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tuple[bool, list[tuple[str, str, str]]]:
+    """Surface open PR stops cached by the shared GitHub watcher without calling gh."""
+    from forge import github_watch, work_queue
+
+    watched = github_watch.cached_open_pulls(top)
+    if not watched:
+        return False, existing
+    landed = story.landed_ref(top)
+    items, _ = work_queue.unfinished(top)
+    by_branch = {entry.branch: entry.item for entry in items.values()}
+    seen = {item for item, _, _ in existing}
+    merged = list(existing)
+    has_relevant = False
+    for pr in watched:
+        if pr.get("isCrossRepository") is True:
+            continue
+        branch = pr.get("headRefName", "")
+        if not branch.startswith(work_queue._PREFIXES):
+            continue
+        item = by_branch.get(branch)
+        if not item:
+            candidates = work_queue._branch_items(branch)
+            if len(candidates) != 1:
+                continue
+            item = candidates[0]
+        if story.KEY.fullmatch(item):
+            if story.completed(top, item, landed).get("status") == "done":
+                continue
+            if (story.state_of(top, item, story.plan_ref(top, item)) or {}).get("status") in ("done", "dropped"):
+                continue
+        elif task._merged(landed, item, top):
+            continue
+        elif "/" in item and (task._dropped(item.split("/", 1)[0], top, None) or task.part_removed(top, item)):
+            continue
+        has_relevant = True
+        if item in seen:
+            continue
+        if (shared := work_queue.published_stop(pr)) is not None:
+            question = shared.get("question")
+            reason = question["text"] if question else shared["reason"]
+            merged.append((item, reason, work_queue._next_line(shared["next_step"])))
+            seen.add(item)
+            continue
+        if row := _remote_wait_stop(top, item, {"branch": branch}, pr,
+                                    remote_checkout=item not in items or items[item].tree is None):
+            merged.append(row)
+            seen.add(item)
+    return has_relevant, merged
+
+
+def _confirmed_merged_remote_items(top: Path, items: dict[str, Any]) -> set[str]:
+    from forge import github_watch
+
+    merged: set[str] = set()
+    for item, entry in items.items():
+        if entry.tree is not None or entry.local_ref or entry.pr is not None or not entry.remote_ref:
+            continue
+        tip = repo.run("git", "rev-parse", "--verify", f"origin/{entry.branch}", cwd=top)
+        if tip.returncode == 0 and github_watch.is_merged_tip(top, entry.branch, tip.stdout.strip()):
+            merged.add(item)
+    return merged
+
+
+def _wait_snapshot(top: Path) -> tuple[bool, bool, tuple[str, ...], list[tuple[str, str, str]]]:
     from forge import work_queue
 
-    path = repo._common_path(top) / "forge" / "runner.json"
+    items, _ = work_queue.unfinished(top)
+    confirmed = _confirmed_merged_remote_items(top, items)
+    has_work, remote = work_queue.wait_state(top)
+    if confirmed:
+        remote = [row for row in remote if row[0] not in confirmed]
+        remaining = {item: entry for item, entry in items.items() if item not in confirmed}
+        has_work = bool(remaining)
+    else:
+        remaining = items
+    has_watched, remote = _watched_remote_stops(top, remote)
+    has_work = has_work or has_watched
+    has_remote = has_watched or any(entry.tree is None or entry.pr is not None for entry in remaining.values())
+    remote_branches = tuple(sorted(
+        entry.branch for entry in remaining.values()
+        if entry.tree is None and not entry.local_ref and entry.pr is None and entry.remote_ref
+    ))
+    return has_work, has_remote, remote_branches, remote
+
+
+def wait_for_stop(top: Path) -> int:
+    """Wait for a change in local runner records, refs and the shared open PR watcher."""
+    from forge import github_watch
+    from forge.runner_events import EventWaiter
+
+    common = repo._common_path(top)
+    path = common / "forge" / "runner.json"
+    prs_cache = path.with_name("prs-cache.json")
+    local_receipt = top / ".forge" / "wait" / "runner.json"
     receipt = None
-    tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
-    while True:
-        # Other processes can change the worktrees, Git refs and cached PR snapshot between polls.
-        with repo.command_cache():
-            has_work, remote = work_queue.wait_state(top)
-            try:
-                if receipt is None:
-                    path.parent.mkdir(exist_ok=True)
-                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
-            except PermissionError:
-                if receipt is not None:
-                    raise
-                directory = top / ".forge" / "wait"
-                directory.mkdir(parents=True, exist_ok=True)
-                receipt = directory / "runner.json"
-                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
-            if rows or notices:
-                for item, reason, step in rows:
-                    print(f"{item} needs you:\n{reason}\n{step}")
-                for notice in notices:
-                    print(notice)
-                return 0
-            if not (count or has_work):
-                print("No work is left.")
-                return 0
-        time.sleep(tick)
+    try:
+        path.parent.mkdir(exist_ok=True)
+    except PermissionError:
+        local_receipt.parent.mkdir(parents=True, exist_ok=True)
+        receipt = local_receipt
+    remote_env = os.environ.get("FORGE_RUNNER_PASS")
+    remote_interval = float(remote_env or "30")
+    open_poll = min(60.0, remote_interval) if remote_env is not None else 60.0
+    open_cap = min(1800.0, max(open_poll * 4, remote_interval)) if remote_env is not None else 1800.0
+    can_watch_remote = receipt is None and path.parent.is_dir()
+    with EventWaiter() as events, (
+            github_watch.watch_waiter(top) if can_watch_remote else contextlib.nullcontext()):
+        watcher = (
+            github_watch.WaitWatcher(top, events, prs_cache, poll=open_poll, max_poll=open_cap)
+            if can_watch_remote else None
+        )
+        try:
+            # Subscribe before reading or claiming anything. Watch the parent of each
+            # record so changes made by atomic replacement are visible, too.
+            for changed in (common / "HEAD", common / "packed-refs"):
+                events.watch_path(changed)
+            if path.parent.is_dir():
+                events.watch_path(path)
+                events.watch_path(prs_cache)
+            refs = common / "refs"
+            events.watch_path(refs, is_dir=True, recursive=True,
+                              match=lambda ref: not ref.name.endswith(".lock"))
+            while True:
+                events.begin_pass()
+                with repo.command_cache():
+                    has_work, has_remote, remote_branches, remote = _wait_snapshot(top)
+                    try:
+                        count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt,
+                                                      remote=remote, events=events)
+                    except PermissionError:
+                        if receipt is not None:
+                            raise
+                        local_receipt.parent.mkdir(parents=True, exist_ok=True)
+                        receipt = local_receipt
+                        count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
+                if rows or notices:
+                    for item, reason, step in rows:
+                        print(f"{item} needs you:\n{reason}\n{step}")
+                    for notice in notices:
+                        print(notice)
+                    return 0
+                if not (count or has_work or events.has_pending()):
+                    print("No work is left.")
+                    return 0
+                while not events.has_pending():
+                    deadline = (
+                        watcher.next_due(time.monotonic(), remote_branches)
+                        if watcher is not None and has_remote else None
+                    )
+                    events.wait(deadline)
+                    if events.has_pending():
+                        break
+                    if watcher is not None and has_remote:
+                        changed, _ = watcher.poll_if_due(time.monotonic(), remote_branches)
+                        if changed:
+                            break
+        finally:
+            if watcher is not None:
+                watcher.close()
 
 
 def _stop_log(path: Path, data: dict[str, Any]) -> dict[str, str]:

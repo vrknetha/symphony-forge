@@ -133,7 +133,7 @@ if sys.argv[1:] == ['land', {ITEM!r}] and os.environ.get('FORGE_RUNNER'):
     log = _runner_log(land)
     assert "Child output was replaced." in log
     assert merged_marker.exists() == (case in {"wait", "merged", "cleanup", "dirty_cleanup", "cleanup_refused"})
-    assert tree.exists() == (case not in {"wait", "merged", "cleanup"})
+    assert tree.exists() == (case not in {"wait", "merged", "cleanup", "dirty_cleanup"})
     summary = [notice for notice in _notices(notice_log) if "Forge runner done" in " ".join(notice)]
     count = 1 if case in {"wait", "merged"} else 0
     if os.name != "nt":  # Windows has item notices only.
@@ -145,7 +145,10 @@ if sys.argv[1:] == ['land', {ITEM!r}] and os.environ.get('FORGE_RUNNER'):
         assert (tmp_path / "earlier-result.json").is_file()
         assert log.count("Child output was replaced.") == 3
     if case == "dirty_cleanup":
-        assert (tree / "local.txt").read_text(encoding="utf-8") == "Keep my local edits"
+        copies = list((land.repo.path / ".git" / "forge" / "recovery" / ITEM).glob("saved-*"))
+        assert len(copies) == 1
+        land.repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+        assert land.repo.git("show", "FETCH_HEAD:local.txt") == "Keep my local edits"
     if case in {"open_merge", "stopped_dependency"}:
         assert "The merge is still open" in notices(), log
     if case in {"git_network", "git_refusal"}:
