@@ -271,6 +271,36 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     assert "forge-slack" in slack_help.stdout
     assert "0600" in slack_help.stdout
     assert "codex resume" in slack_help.stdout
+    for subcommand in ("setup", "status", "stop"):
+        assert subcommand in slack_help.stdout, subcommand
+    if os.name == "posix":
+        legacy_xdg = tmp_path / "legacy-slack-config"
+        legacy_dir = legacy_xdg / "forge"
+        legacy_dir.mkdir(parents=True, exist_ok=True)
+        legacy_cfg = legacy_dir / "slack.toml"
+        legacy_cfg.write_text(
+            'app_token = "xapp-1-legacy"\n'
+            'bot_token = "xoxb-legacy"\n'
+            'team_id = "T_LEGACY"\n'
+            'user_id = "U_LEGACY"\n\n'
+            '[bots]\n'
+            'B_LEGACY = "U_LEGACY"\n\n'
+            f'[projects."{client.resolve()}"]\n'
+            'channel = "C_LEGACY"\n'
+            'sessions = ["main"]\n',
+            encoding="utf-8",
+        )
+        os.chmod(legacy_cfg, 0o600)
+        legacy_env = {**slack_env, "XDG_CONFIG_HOME": str(legacy_xdg)}
+        legacy_status = subprocess.run(
+            [str(forge_slack), "status", "--json"],
+            env=legacy_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
+        )
+        assert legacy_status.returncode == 0, legacy_status.stdout + legacy_status.stderr
+        status_payload = json.loads(legacy_status.stdout)
+        assert status_payload["running"] is False
+        assert status_payload["projects"][0]["channel"] == "C_LEGACY"
+        assert status_payload["projects"][0]["sessions"] == ["main"]
     slack_manifest = subprocess.run(
         [str(forge_slack), "manifest"],
         env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
@@ -522,6 +552,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "pass mechanical review without a model" in guide
             assert "](prototype-reference.md#mainline-deploy)" in guide
             assert "](run-reference.md#slack-coordinator-setup)" in guide
+            assert "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)" in guide
+            assert "item cards & anti-noise" in guide
             assert "forge migrate" not in guide
             assert "migrate-skill.md" not in guide
             assert_unfinished_work_guide(guide)
@@ -536,7 +568,11 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             slow_ci_ref = upgrade.repo.git("show", f"{folder}/slow-ci-reference.md")
             assert "### Related database tests on pull requests\n" in slow_ci_ref
             for token in (
-                "forge-slack manifest", "message.channels", "channels:history",
+                "forge-slack manifest", "forge-slack setup", "forge-slack status",
+                "forge-slack stop", "listen --background", "[people]",
+                "Shared-channel multi-project routing", "Active thread-follow replies",
+                '"via": "thread_follow"', "Enriched item cards", "Unblocks:",
+                "message.channels", "channels:history",
                 "reactions:write", "reinstall the app to the workspace",
                 "message.groups", "groups:history", "0600", "xapp-", "xoxb-",
                 "coordinator_name", ".names]", "separate Slack app", "main = false",
