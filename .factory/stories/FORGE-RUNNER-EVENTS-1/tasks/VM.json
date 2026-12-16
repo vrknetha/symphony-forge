@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-16T11:49:01.067728+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-VM",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "share_wait() in src/forge/close.py",
@@ -159,7 +159,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -283,12 +283,23 @@
       "at": "2026-12-16T12:41:51.971218+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-16T12:51:25.958422+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T12:41:51.971218+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_vm_runner.py",
-    "wait_id": "931f1b53-5629-4575-a1e4-3f0b54b51435"
+    "reason": "Owner chose one more round to fix the checked recovery path and stale-Ready test isolation.",
+    "wait_id": "931f1b53-5629-4575-a1e4-3f0b54b51435",
+    "worker_round": 2
   },
   "stuck": {
     "close": "3ad62122-c794-4ed7-98a8-574c669bdbe4",
@@ -298,6 +309,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "9589c31f2ddf816fce7fd415"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
