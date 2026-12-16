@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T04:46:24.400748+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T04:46:52.300831+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "5cc9bf2ca5fe59be97fb97c070a6ee578c530b3d",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Make forge lanes report waiting on memory or machine load instead of running when a front-of-line entry is not yet admitted"
+  "why": "Make forge lanes report waiting on memory or machine load instead of running when a front-of-line entry is not yet admitted",
+  "worker": "antigravity"
 }
