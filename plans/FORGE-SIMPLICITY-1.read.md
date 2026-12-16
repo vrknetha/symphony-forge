@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-16T17:27:22.656768+00:00
-seconds: 141.31
-read_hash: 069ad96eed36411e62ded0b9cdf1d18c0cd628f8
-round: 1
+read_at: 2026-12-16T17:30:49.964712+00:00
+seconds: 90.542
+read_hash: 276ce92ef896db274ebffb75aeef3ac48f2a0548
+round: 2
 passed: no
-doc_seen: 069ad96eed36411e62ded0b9cdf1d18c0cd628f8
+doc_seen: 276ce92ef896db274ebffb75aeef3ac48f2a0548
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 4006506b8d11c8c9b25c9565e83c35e92496c8d2
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a27fe2-d935-70b3-adf8-a25f5a0a5ab7
 session:
 loop_choice:
 loop_reason:
 read_bar: narrow
-run_started_at: 2026-12-16T17:25:01.190303+00:00
-run_ended_at: 2026-12-16T17:27:22.493494+00:00
+run_started_at: 2026-12-16T17:29:19.223362+00:00
+run_ended_at: 2026-12-16T17:30:49.756948+00:00
 ---
 # Cold read notes
 
@@ -98,3 +98,44 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Plan gap
    `plans/FORGE-SIMPLICITY-1.md:82` combines two independently demonstrable outcomes. A repair can block unnecessary complexity without changing added-work arithmetic, and the arithmetic can demote a defensive request without changing repair reviews. Give each outcome its own command-level proof and order the parts through their shared review files.
    Gain 3, Work 2, Harm 2
+
+## Round 2
+
+10. Disputed keep 7: The new raw-cost format breaks an existing prompt assertion.
+    Raise: Test
+    Case: normal use - The added-work task runs its listed tests.
+    `plans/FORGE-SIMPLICITY-1.md:60,71` changes the review format and requires `tests/test_four_principles.py` to pass. Lines 121–128 of that test require both the cold-read and review prompts to contain the old literal `2 x C = <c>`. Update the assertion separately for each prompt while retaining the existing low-Gain check.
+    Gain 4, Work 1, Harm 2
+    Disposition: keep - added `tests/test_four_principles.py` to `ADDED-WORK` Scope and explicitly updated its lines 121–128 assertion to check `2 x C = <c>` on the cold-read prompt and `2 x C <cost> = <doubled>` on the review prompt while retaining the existing low-Gain (`Lived with`) and Security-floor checks.
+
+11. Blocking: A rare-case label can still release a finding protected by a Security or Data-loss floor.
+    Raise: Data loss
+    Case: rare - A reviewer reports a P1 data-loss risk during recovery, marks it `Case: rare`, and requests a safeguard below the added-work threshold.
+    `plans/FORGE-SIMPLICITY-1.md:68` promises unconditional protection. `src/forge/state/score.py:144–148` returns false for rare findings before evaluating their Harm floor. `src/forge/review.py:1159–1164` then assigns a follow-up before reaching the proposed arithmetic check. Prove that a protected finding with both labels still blocks close.
+    Gain 4, Work 2, Harm 4
+    Disposition: keep - amended `ADDED-WORK` to add `score.floored(finding, migration=...)` and honor Security, Data loss, and Migration floors before `RARE` in `score.holds` (while preserving unfloored `Case: rare` findings such as `tests/test_two_round_limit.py:156-165`), with unit and subprocess tests proving a P1 `Raise: Data loss` + `Case: rare` + below-bar `Adds work:` finding still blocks close.
+
+12. Advisory: Deferring review events can erase review-round numbers and finding counts.
+    Raise: Functional
+    `plans/FORGE-SIMPLICITY-1.md:76` moves event recording after `src/forge/close.py:496`. By then lines 468 and 480 have recorded the timing and advanced the review step. `src/forge/review.py:862–868` returns no round number when timings outnumber events. `src/forge/time_records.py:434–450` then treats the finding history as unknown. Capture the round number before recording the timing and preserve `tests/test_item_time_history.py:399–413`.
+    Gain 4, Work 2, Harm 3
+
+13. Advisory: The proposed review ID assignment can break automatic repair authorization.
+    Raise: Functional
+    `plans/FORGE-SIMPLICITY-1.md:76` allows assigning the review ID from the event recorded after `review_limit`. However, `src/forge/owner_choices.py:43–52` already reads `result["id"]` when granting an automatic repair round. Establish the same ID before that call and retain it on the event. `tests/test_standing_review_policy.py:17–50` exercises this path.
+    Gain 4, Work 2, Harm 3
+
+14. Advisory: A corrected added-work calculation can remain dismissed by an earlier review.
+    Raise: Functional
+    `plans/FORGE-SIMPLICITY-1.md:68` requires clearing the reason when a later revision passes the threshold. `src/forge/review_history.py:118–122` records the earlier follow-up as settled, and `src/forge/review.py:1061–1068,1171–1177` carries that dismissal forward. Its removal rule recognizes only the existing minimum-Gain reason. Cover a repeated finding whose corrected figures now justify blocking.
+    Gain 3, Work 2, Harm 3
+
+15. Advisory: The event contract leaves owner acceptance ambiguous.
+    Raise: Plan gap
+    `plans/FORGE-SIMPLICITY-1.md:75–79` requires an updated event after acceptance without specifying its disposition. `src/forge/close.py:170–176` stores acceptance as a dismissal, while `src/forge/state/score.py:205–218` records it as a follow-up in Known issues. Specify which disposition the event reports and assert that exact value in the acceptance test.
+    Gain 3, Work 1, Harm 2
+
+16. Advisory: Split: SIMPLER → blocking simplicity reviews and smallest-fix builder guidance.
+    Raise: Plan gap
+    `plans/FORGE-SIMPLICITY-1.md:43–55,86` combines two independently demonstrable outcomes. Reviewers can block excessive complexity without changing builder instructions. Builders can receive the reuse rule without changing merge decisions. The proposed tests already demonstrate these outcomes separately.
+    Gain 2, Work 2, Harm 1
