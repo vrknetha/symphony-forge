@@ -1,0 +1,40 @@
+{
+  "approval": {
+    "at": "2026-12-03T02:49:43.454235+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01J59QbrKBQ4wdNEcwsqo6Ho",
+    "hash": "2ae3ff3bdeaacb6f1350e87ce1254145dd7622b828ed8d2684c84f13d585a09d",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a239af-b421-7900-a5ce-eafb78d348d5",
+    "head": null,
+    "start": "64891cd47d00d8bcb1408b82dbcda070421f889c"
+  },
+  "doc": "plans/FORGE-CHATWAKE-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-03T02:14:30.918463+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T02:41:35.240470+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-03T02:46:01.726022+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-03T02:49:43.454473+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Reduce unnecessary coordinator wake-ups",
+  "touches": 1
+}

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/codex.py\tForge sync can crash after writing the guides when its temporary checkout path has a symbolic link. Reported in issue 125.",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 354,
+      "text": "Forge sync can crash after writing the guides when its temporary checkout path has a symbolic link. Reported in issue 125.",
+      "from": "worker",
+      "item": "FORGE-AGYCHAT-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

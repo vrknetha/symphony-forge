@@ -1,0 +1,111 @@
+{
+  "base": "5c111383fa2eac8476bfb38ba7660ff2584ce82e",
+  "branch": "fix/the-half-screen-board-test-failed-on-mai",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23070-b9b9-7a13-a1e3-3cd87f92d7b4",
+    "head": null,
+    "start": "4af016ae5fb474d37bab723c75f09a7b5fcc6cd5"
+  },
+  "done_when": "A full CI run passes the half-screen board test with all existing layout and interaction checks intact.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "tests/test_board_half_screen_width.py",
+      "file": "tests/test_board_half_screen_width.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 60,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Promise.allSettled hides drawer teardown canceling the Close press, leaving the race broken",
+      "work": 2
+    },
+    {
+      "area": "tests/test_board_half_screen_width.py",
+      "file": "tests/test_board_half_screen_width.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 103,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Sibling board browser tests still use Promise.all on document.getAnimations()",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1258369b12e5c2e2fad2421582c035263b81d0b42bbabce9754a374849d87cdc",
+    "changed": "672251a9a0cd23c6cde0a371280c37e13b5b62d985351ea93cd71088ddba74a4",
+    "commit": "68cf219314f9f9edd5c6b2d25d41392019f1b798",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Functional\nCase: normal use - opening a story drawer in the half-screen test (or pressing Close while full history finishes loading on a slow runner) tears down the pressed Close button mid-transition.\nSwitching Promise.all to Promise.allSettled at tests/test_board_half_screen_width.py:60 hides the canceled-animation AbortError without fixing why the animation was canceled during pressed(), so the same CI timing still fails the very next assertion.\nIn tests/test_board_half_screen_width.py:100-110, now_screen clicks the story row 'Shoppers can save a basket' (SHOP) and proceeds to pressed(page, drawer.get_by_role('button', name='Close'), ...) without waiting for the drawer's background history load to finish. Opening a story drawer in src/forge/board_app/item.js:249-296 calls readDrawerWhole(row), which fetches /board.json?page=item&id=SHOP (running the first uncached snapshots.untrimmed() derivation in src/forge/board_server.py:231-238,345-351). When that fetch resolves, readDrawerWhole calls fillDrawer() (item.js:277-280) -> replaceContent() -> drawer.node.replaceChildren(...) (item.js:70-75), tearing down and recreating every child inside .drawer including <button class=\"close\"> (unlike drawPage() at item.js:463, which uses Board.patch() to preserve unchanged controls). If readDrawerWhole resolves while mouse.down() is held in pressed(), detaching the pressed Close button cancels its :active transform transition (the AbortError seen on main), Promise.allSettled quietly resolves, and line 61 evaluates getComputedStyle(e).transform on the replacement Close button, which is not :active and returns 'none', failing with 'no pressed state' (and dropping a real user's in-progress click on the drawer). Fix the root cause by patching the drawer with Board.patch() in src/forge/board_app/item.js so unchanged controls stay mounted, and/or wait in now_screen for 'Reading the full history\u2026' to finish before pressed().",
+        "file": "tests/test_board_half_screen_width.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 60,
+        "priority": "P1",
+        "title": "Promise.allSettled hides drawer teardown canceling the Close press, leaving the race broken",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nCheck: Run or read the Full test suite workflow (.github/workflows/forge.yml, job full-suite / commit status forge-full-suite) on main after merge and verify tests/test_board_half_screen_width.py::test_1_the_board_reads_at_half_a_screen passes.\nOwner: maintainer\nThe pull_request workflow (.github/workflows/forge.yml:53-107) runs forge test --change rather than the full suite. The Full test suite job (forge test --full, .github/workflows/forge.yml:211-266) runs only on schedule or workflow_dispatch and reports forge-full-suite only on the default branch, so the Done-when item's full-CI proof can only be verified after merge.",
+        "file": "tests/test_board_half_screen_width.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 60,
+        "priority": "P2",
+        "title": "After merge: A full CI run passes the half-screen board test with all existing layout and interaction checks intact.",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nAdds work: update four sibling board browser tests from Promise.all to Promise.allSettled on document.getAnimations(); F 1 x H 2 = 2; 2 x C = 2\nFour sibling Playwright board tests still call Promise.all(document.getAnimations().map(a => a.finished)): tests/test_board_item_page.py:41, tests/test_board_now_screen.py:93, tests/test_board_assign_ui.py:37, and tests/test_board_releases_known_issues_fit.py:30. Unlike src/forge/templates/design/render-check.mjs:44 and tests/test_board_half_screen_width.py:60,103, any canceled transition during those waits will still reject.",
+        "file": "tests/test_board_half_screen_width.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 103,
+        "priority": "P2",
+        "title": "Follow-up: Sibling board browser tests still use Promise.all on document.getAnimations()",
+        "work": 1
+      }
+    ],
+    "id": "0bb0ae8e-e97a-4666-a1e5-c4eb847ccdaf",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T07:09:51.472729+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T07:10:18.739535+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T07:21:07.632234+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "705e54af03c742d3d1f1981dcc4798162df7e7f8",
+    "keys": {},
+    "round": null
+  },
+  "why": "The half-screen board test failed on main, blocking branch checks and v1.2.55. Rerun the exact test locally first to determine whether to stabilize the test or repair the board.",
+  "worker": "codex"
+}

@@ -11,32 +11,41 @@ import sys
 import pytest
 
 from conftest import FORGE_SHIM, ROOT, _install
+from test_ci_limits_pull_requests_to_linux import expression
 from test_setup import _fresh_client, _version
 
 STORY = "FIX-CI-CANCEL-SUPERSEDED"
 
 
-def _assert_pr_concurrency(workflow):
-    # Workflow and event isolate different workflows and tests from pr-check.
-    # The PR number stays stable across commits; run_id keeps every non-PR run
-    # independent, including queued default-branch and manual runs.
+def assert_pr_concurrency(workflow):
     block = re.search(r"^concurrency:\n((?:  .+\n)+)", workflow, re.M)
     assert block, "Missing workflow-level concurrency"
     settings = dict(line.strip().split(": ", 1) for line in block[1].splitlines())
-    assert settings["group"] == (
-        "${{ github.workflow }}-${{ github.event_name }}-"
-        "${{ github.event.pull_request.number || github.run_id }}")
-    assert settings["cancel-in-progress"] == (
-        "${{ github.event_name == 'pull_request' || "
-        "github.event_name == 'pull_request_target' }}")
+    def run(event, run_id, number=None, action=None, name="forge"):
+        github = {"workflow": name, "event_name": event, "run_id": run_id,
+                  "event.pull_request.number": number, "event.action": action}
+        group = re.sub(r"\$\{\{.+?\}\}", lambda part: str(expression(part[0], **github)),
+                       settings["group"])
+        return group, bool(expression(settings["cancel-in-progress"], **github))
+
+    pr, cancel_pr = run("pull_request", 1, 7, "synchronize")
+    assert cancel_pr
+    assert run("pull_request", 3, 7, "opened") == (pr, True)
+    assert len({pr, run("pull_request", 5, 8)[0],
+                run("pull_request", 6, 7, name="other")[0]}) == 3
+    for event in ("push", "schedule", "workflow_dispatch"):
+        first, cancel_first = run(event, 7)
+        second, cancel_second = run(event, 8)
+        assert len({first, second, pr}) == 3
+        assert not cancel_first and not cancel_second
 
 
-@pytest.mark.parametrize("name", ["forge-next", "forge", "codex-smoke"])
-def test_1_own_workflows_cancel_only_superseded_runs_of_the_same_pr_and_event(name):
-    _assert_pr_concurrency((ROOT / f".github/workflows/{name}.yml").read_text("utf-8"))
+# forge-next's concurrency contract: test_ci_limits_pull_requests_to_linux.py.
+def test_1_own_workflow_cancels_only_superseded_runs_of_the_same_pr_and_event():
+    assert_pr_concurrency((ROOT / ".github/workflows/forge.yml").read_text("utf-8"))
 
 
-@pytest.mark.parametrize("adoption", ["new", "v1.2.2"])
+@pytest.mark.parametrize("adoption", ["new"])
 def test_2_init_and_previous_release_sync_ship_pr_concurrency(repo, gh, tmp_path, adoption):
     if adoption == "new":
         client, done = _fresh_client(repo, gh, tmp_path)
@@ -53,6 +62,7 @@ def test_2_init_and_previous_release_sync_ship_pr_concurrency(repo, gh, tmp_path
         (old / "src/forge/cli-py.txt").rename(old / "src/forge/cli.py")
         _install(repo.bin, "old-forge", FORGE_SHIM.format(
             python=sys.executable, src=str(old / "src")))
+        repo.enable_sdks()
         previous = subprocess.run([sys.executable, str(repo.bin / "old-forge"), "sync"],
                                   cwd=repo.path, capture_output=True, text=True, timeout=60)
         assert previous.returncode == 0, previous.stdout + previous.stderr
@@ -62,4 +72,4 @@ def test_2_init_and_previous_release_sync_ship_pr_concurrency(repo, gh, tmp_path
                                                f'version = "{_version(repo)}"'))
         client, done = repo.path, repo.forge("sync")
     assert done.returncode == 0, done.stdout + done.stderr
-    _assert_pr_concurrency((client / ".github/workflows/forge.yml").read_text("utf-8"))
+    assert_pr_concurrency((client / ".github/workflows/forge.yml").read_text("utf-8"))

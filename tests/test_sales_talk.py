@@ -3,22 +3,26 @@
 import json
 
 from test_close import GREEN, env, run
+from guide_text import guide_with_references
 
 STORY = "FORGE-SALES-1"
 
 
 def test_3_sync_teaches_demo_rounds_and_platform_handoff(repo):
+    # The guide now calls the decision a sign-off record. Protect the commands
+    # that create and accept it, alongside the demo rounds and platform handoff.
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\n')
     repo.git("checkout", "-q", "-b", "fix/demo-guidance")
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stderr
     for host in (".claude", ".codex"):
-        skill = (repo.path / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        skill = guide_with_references(repo.path / host / "skills/forge/SKILL.md")
         prototype = skill.split("\n## Prototype\n")[1].split("\n## ")[0]
         for instruction in ("one conversation", "one prototype fix", "demo round",
-                            "next version is live", "reviewer found", "deploy platform",
-                            "sign-off decision"):
+                            "next version is ready to demo", "reviewer found", "deploy platform",
+                            "forge decision new client-signoff",
+                            "forge decision accept client-signoff"):
             assert instruction in prototype
 
 
@@ -26,6 +30,8 @@ def test_4_next_reminds_of_platform_from_fetched_default_branch(env):
     repo = env.repo
     repo.write("forge.toml", (repo.path / "forge.toml").read_text("utf-8") + 'stage = "prototype"\n')
     repo.write("Dockerfile", "FROM scratch\n")
+    # The generated Dockerfile alone is not an app build on the fetched default branch.
+    repo.write("app.py", "VALUE = 1\n")
     repo.write("docs/product/BRIEF.md", "# Brief\n\n## Answers\n\n## Demo\n")
     repo.git("add", "-A")
     repo.git("commit", "-q", "-m", "Set up prototype")

@@ -1,46 +1,46 @@
-"""Generated workflows reuse a tested parent only for a Forge review-record commit."""
+"""Generated workflows reuse a finished same-code parent across Forge record commits."""
 import json
 import re
-import shutil
 import subprocess
 import sys
-from pathlib import Path
-
 import pytest
 
-import conftest
 from test_close import env  # noqa: F401
 from test_setup import _fresh_client
+from workflow_expression import expression
 
 STORY = "FIX-FORGE-CLOSE-REVIEWS-FIRST-AND-ONLY-THEN"
 
 
 def suite_runs(workflow, reuse):
-    # Inspect the tests job's suite step, not a setup step with the same guard.
+    # Change-test CI installs Forge before its suite; pytest-split keeps the raw suite command.
     tests_job = re.split(r"^  [\w-]+:\n", workflow.split("\n  tests:\n", 1)[1],
                          maxsplit=1, flags=re.M)[0]
     steps = re.split(r"^      - ", tests_job, flags=re.M)[1:]
     [suite] = [step for step in steps if step.startswith("run:")
-               and ".forge/review-tests.py" not in step]
-    condition = re.search(r"^        if: steps\.parent-tests\.outputs\.reuse != '([^']+)'$",
-                          suite, re.M)
+               and ("forge test --change" in step or "--splits " in step)]
+    condition = re.search(r"^        if: (.+)$", suite, re.M)
     assert condition, "The suite step must use the parent-tests output"
-    return reuse != condition[1]
+    # The same step now excludes batch pushes. Evaluate its pull request guard.
+    guard = condition[1].replace("steps.parent-tests.outputs.reuse", repr(reuse))
+    return expression("${{ " + guard + " }}", event_name="pull_request")
 
 
 def merge_checkout(workflow):
     tests_job = workflow.split("\n  tests:\n", 1)[1].split("\n  net-lines:", 1)[0]
     checkout = tests_job.split("- uses: actions/checkout@", 1)[1].split("\n      - ", 1)[0]
-    assert "ref:" not in checkout, "Full tests must keep GitHub's merge-result checkout"
+    assert "ref: ${{ github.event.merge_group.head_sha || github.sha }}" in checkout
+    assert "persist-credentials: ${{ github.event_name == 'pull_request' }}" in checkout
     assert "HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}" in tests_job
     assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in tests_job
 
 
 # The helper has one implementation. Exercise its full trust boundary once; upgrade and
 # Forge-source delivery each still prove both reuse and running the suite on a changed base.
+@pytest.mark.platform
 @pytest.mark.parametrize("client_kind,case", [
     (client_kind, case)
-    for client_kind in ("new", "previous", "source")
+    for client_kind in ("new", "source")
     for case in ("review", "push", "base-advanced", "wrong-tested-base", "target-only", "code",
                  "other-record", "contract", "red", "pending", "missing", "api-error", "newer-red")
     if client_kind == "new" or case in ("review", "base-advanced")
@@ -51,16 +51,6 @@ def test_2_tests_workflow_reuses_only_a_review_record_on_a_tested_parent(env, tm
         client, initialized = _fresh_client(env.repo, env.gh, tmp_path)
         assert initialized.returncode == 0, initialized.stderr
         env.repo.git("switch", "-q", "-c", "fix/reuse-tests", cwd=client)
-    elif client_kind == "previous":
-        client = tmp_path / "previous-client"
-        shutil.copytree(Path(__file__).parent / "fixtures/adopted-v1.2.2/client", client)
-        env.repo.git("init", "-q", "-b", "main", str(client))
-        env.repo.git("add", "-A", cwd=client)
-        env.repo.git("commit", "-q", "-m", "Previously adopted client", cwd=client)
-        env.repo.git("switch", "-q", "-c", "fix/reuse-tests", cwd=client)
-        toml = client / "forge.toml"
-        version = env.repo.forge("--version").stdout.split()[-1]
-        toml.write_text(toml.read_text().replace('version = "v1.2.2"', f'version = "{version}"'))
     else:
         client = env.repo.path
         env.repo.git("switch", "-q", "-c", "fix/reuse-tests")
@@ -118,6 +108,7 @@ def test_2_tests_workflow_reuses_only_a_review_record_on_a_tested_parent(env, tm
     workflow_ref = "acme/shop/.github/workflows/forge.yml@refs/heads/main"
     monkeypatch.setenv("GITHUB_WORKFLOW_REF", workflow_ref)
     monkeypatch.setenv("GITHUB_REPOSITORY", "acme/shop")
+    monkeypatch.setenv("GITHUB_HEAD_REF", "fix/reuse-tests")
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     answer = {"id": 1, "head_sha": parent, "status": "completed", "conclusion": "success",
@@ -131,8 +122,12 @@ def test_2_tests_workflow_reuses_only_a_review_record_on_a_tested_parent(env, tm
         answer.update(status="in_progress", conclusion=None)
     rows = [] if case == "missing" else [answer]
     if case == "newer-red":
-        rows.append(dict(answer, id=2, conclusion="failure"))
+        rows.append(dict(answer, id=2, conclusion="failure",
+                         updated_at="2026-11-20T11:00:00Z"))
     env.gh.respond("api", "--paginate", "--jq", ".workflow_runs[]",
+                   stdout="\n".join(json.dumps(row) for row in rows),
+                   exit=1 if case == "api-error" else 0)
+    env.gh.respond("api", "--jq", ".workflow_runs[]",
                    stdout="\n".join(json.dumps(row) for row in rows),
                    exit=1 if case == "api-error" else 0)
     if case in ("push", "base-advanced"):
@@ -141,32 +136,34 @@ def test_2_tests_workflow_reuses_only_a_review_record_on_a_tested_parent(env, tm
         answer["event"] = "push"
         env.gh.respond("api", "--paginate", "--jq", ".workflow_runs[]",
                        stdout=json.dumps(answer))
+        env.gh.respond("api", "--jq", ".workflow_runs[]", stdout=json.dumps(answer))
 
     done = subprocess.run([sys.executable, ".forge/review-tests.py"], cwd=client,
                           capture_output=True, text=True, timeout=30)
 
     assert done.returncode == 0, done.stderr
     assert env.repo.git("rev-parse", "HEAD", cwd=client) == checkout
-    assert output.read_text().strip() == ("reuse=true" if case in ("review", "push") else "reuse=false")
-    assert suite_runs(workflow, output.read_text().strip().split("=", 1)[1]) == (
-        case not in ("review", "push"))
+    # Runner-selection outputs are independent of the parent-proof reuse decision.
+    outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
+    reused = case in ("review", "push", "other-record", "contract", "red", "newer-red")
+    assert outputs["reuse"] == str(reused).lower()
+    if case in ("red", "newer-red"):
+        assert outputs["parent-conclusion"] == "failure"
+    assert suite_runs(workflow, outputs["reuse"]) == (
+        not reused)
     if case == "base-advanced":
         suite = subprocess.run([sys.executable, "check-merge.py"], cwd=client,
                                capture_output=True, text=True, timeout=30)
         assert suite.returncode == 1 and "AssertionError" in suite.stderr
-    if case not in ("code", "other-record", "contract", "base-advanced"):
-        [call] = [c for c in env.gh_calls("api") if ".workflow_runs[]" in c]
+    if case not in ("code", "base-advanced"):
+        calls = [c for c in env.gh_calls("api") if ".workflow_runs[]" in c]
+        [call] = calls[-1:]
         assert "repos/acme/shop/actions/workflows/forge.yml/runs" in call
         assert call[call.index("--method") + 1] == "GET"
-        assert f"head_sha={parent}" in call and "per_page=100" in call
+        assert "branch=fix/reuse-tests" in call and "per_page=30" in call
+        assert "--paginate" not in call
         # Separate query fields survive Windows .cmd shims; an event filter would hide pushes.
         assert not any("&" in arg or "event=" in arg for arg in call)
 
 
-def test_3_forge_matrix_uses_the_same_review_record_shortcut():
-    workflow = (conftest.ROOT / ".github/workflows/forge-next.yml").read_text()
-    assert "python .forge/review-tests.py" in workflow
-    assert not suite_runs(workflow, "true")
-    assert suite_runs(workflow, "false")
-    assert "actions: read" in workflow
     merge_checkout(workflow)

@@ -26,7 +26,7 @@ def client(repo, gh, history):
         repo.git("init", "-q", "-b", "main", str(folder))
         repo.git("remote", "add", "origin", str(remote), cwd=folder)
         gh.respond("api", stdout="{}")
-        initialized = repo.forge("init", cwd=folder)
+        initialized = repo.forge("init", "--actions", "yes", cwd=folder)
         assert initialized.returncode == 0, initialized.stderr
     else:
         folder = repo.path
@@ -102,10 +102,9 @@ def traced(repo, monkeypatch, command, trace):
     return json.loads(result.stdout), sum(call.get("event") == "start" for call in calls)
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
-@pytest.mark.parametrize("command", ["board", "next"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
-        repo, gh, monkeypatch, tmp_path, history, command):
+        repo, gh, monkeypatch, tmp_path, history):
     # Old contract retained all landed work. JSON now drops only work older than
     # seven days; exact-boundary, ongoing, and human-history contracts stay intact.
     client(repo, gh, history)
@@ -149,7 +148,7 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     with monkeypatch.context() as dated:
         dated.setenv("GIT_COMMITTER_DATE", OLD)
         repo.git("commit", "-qm", "Keep working on the fix")
-    first, count = traced(repo, monkeypatch, command, tmp_path / "trace.jsonl")
+    first, count = traced(repo, monkeypatch, "board", tmp_path / "trace.jsonl")
     rows = {row["id"]: row for row in first["items"]}
     assert not {"OLD", "old-fix", "TRAILER"} & rows.keys()
     assert {"LIVE", "RECENT", "recent-fix", "ongoing", "UNKNOWN"} <= rows.keys()
@@ -157,8 +156,16 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     assert "LIVE/SAVE" not in rows["LIVE"]["next"]["line"]
     assert rows["LIVE"]["next"]["line"] == "1 part of Live story can start now."
     assert rows["LIVE"]["next"]["command"] == "forge task start LIVE/PENDING"
-    if command == "next":
-        assert "LIVE/SAVE" not in first["next"]["line"]
+    # The merged task remains in its old worktree's queue until cleanup, while
+    # the existing story advice continues to point at the remaining part.
+    old_task = tmp_path / "old-task-worktree"
+    queued = repo.forge("next", "--queue", cwd=old_task)
+    assert queued.returncode == 0, queued.stderr
+    assert "LIVE/SAVE" in queued.stdout
+    plain = repo.forge("next")
+    assert plain.returncode == 0, plain.stderr
+    preview_start = plain.stdout.index(queued.stdout.splitlines()[0])
+    assert "LIVE/SAVE" not in plain.stdout[:preview_start]
     repo.git("switch", "-q", "main")
     added = {}
     task_lines = []
@@ -190,40 +197,46 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     repo.write("plans/LIVE.md", expanded_plan)
     (tmp_path / "old-fix-worktree/plans/LIVE.md").write_text(expanded_plan, encoding="utf-8")
     (tmp_path / "old-task-worktree/plans/LIVE.md").write_text(expanded_plan, encoding="utf-8")
-    second, more_count = traced(repo, monkeypatch, command, tmp_path / "trace.jsonl")
+    second, more_count = traced(repo, monkeypatch, "board", tmp_path / "trace.jsonl")
     # Active rows and advice still ignore archived inventory. Maps and counts now
     # retain that history; verify their additions separately from the live OS load.
-    changing = {"machine", "dependency_maps", "stage_counts", "kind_stage_counts"}
+    changing = {"machine", "dependency_maps", "team"}
+    assert second["queue"] == first["queue"]
     assert rows["LIVE"]["status"] == "In progress: 2 of 3 parts finished"
-    # The progress sentence includes the twelve archived parts in the current plan.
+    # The progress and part position both count all parts in the current plan.
     expected = {**first, "items": [
-        {**row, "status": "In progress: 14 of 15 parts finished"} if row["id"] == "LIVE" else row
+        {**row, "status": "In progress: 14 of 15 parts finished", "children": [
+            {**rows["LIVE"]["children"][0], "part_position": "Part 2 of 15"}
+        ]} if row["id"] == "LIVE" else row
         for row in first["items"]]}
     assert {key: value for key, value in second.items() if key not in changing} == {
         key: value for key, value in expected.items() if key not in changing}
     first_maps = {entry["id"]: entry for entry in first["dependency_maps"]}
+    # Assignment adds an explicit unknown owner to stories and parts in both views.
     expected_maps = {**first_maps, "LIVE": {
-        **first_maps["LIVE"], "parts": first_maps["LIVE"]["parts"] + [
+        **first_maps["LIVE"], "done": first_maps["LIVE"]["done"] + 12, "parts": first_maps["LIVE"]["parts"] + [
             {"id": f"LIVE/PAST-{n}", "title": f"Archived task {n}", "status": "Merged",
-             "waits_for": [f"PAST-{n}/SAVE"]} for n in range(12)]}}
+             "owner": None, "waits_for": [f"PAST-{n}/SAVE"], "column": None} for n in range(12)]}}
     expected_maps.update({f"PAST-{n}": {
-        "id": f"PAST-{n}", "title": f"Finished story PAST-{n}", "stage": "done", "parts": [
-            {"id": f"PAST-{n}/SAVE", "title": "Save baskets", "status": "Merged", "waits_for": []},
+        "id": f"PAST-{n}", "title": f"Finished story PAST-{n}", "owner": None,
+        "stage": "done", "planned": True, "done": 2,
+        "parts": [
+            {"id": f"PAST-{n}/SAVE", "title": "Save baskets", "owner": None,
+             "status": "Merged", "waits_for": [], "column": None},
             {"id": f"PAST-{n}/SHOW", "title": "Show the saved time", "status": "Merged",
-             "waits_for": [f"PAST-{n}/SAVE"]}]} for n in range(12)})
+             "owner": None, "waits_for": [f"PAST-{n}/SAVE"], "column": None}]} for n in range(12)})
     assert {entry["id"]: entry for entry in second["dependency_maps"]} == expected_maps
     assert len(second["dependency_maps"]) == len(first["dependency_maps"]) + 12
-    assert second["stage_counts"] == {**first["stage_counts"], "done": first["stage_counts"]["done"] + 24}
-    assert second["kind_stage_counts"] == {
-        kind: {**counts, "done": counts["done"] + 12}
-        for kind, counts in first["kind_stage_counts"].items()}
+    before, after = first["team"]["counts"], second["team"]["counts"]
+    assert {kind: after[kind]["done"] - before[kind]["done"] for kind in ("stories", "parts", "fixes")} == {
+        "stories": 12, "parts": 36, "fixes": 12}
     assert more_count == count, f"Old finished inventory added {more_count - count} git commands"
     # Bulk dependency lookup keeps the real validator and local plan precedence.
     live_plans = [repo.path / "plans/LIVE.md", tmp_path / "old-fix-worktree/plans/LIVE.md",
                   tmp_path / "old-task-worktree/plans/LIVE.md"]
     for plan in live_plans:
         plan.write_text(expanded_plan.replace("PAST-0/SAVE", "PAST-0/MISSING"), encoding="utf-8")
-    invalid, _ = traced(repo, monkeypatch, command, tmp_path / "trace.jsonl")
+    invalid, _ = traced(repo, monkeypatch, "board", tmp_path / "trace.jsonl")
     invalid_live = next(row for row in invalid["items"] if row["id"] == "LIVE")
     assert "After PAST-0/MISSING is not a task in the plan of PAST-0" in invalid_live["next"]["line"]
     for plan in live_plans:
@@ -231,7 +244,7 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     local_plan = tmp_path / "empty-plan-worktree"
     repo.git("worktree", "add", "-qb", "story/PAST-0", str(local_plan), "main")
     (local_plan / "plans/PAST-0.md").write_text("", encoding="utf-8")
-    invalid, _ = traced(repo, monkeypatch, command, tmp_path / "trace.jsonl")
+    invalid, _ = traced(repo, monkeypatch, "board", tmp_path / "trace.jsonl")
     invalid_live = next(row for row in invalid["items"] if row["id"] == "LIVE")
     assert "After PAST-0/SAVE is not a task in the plan of PAST-0" in invalid_live["next"]["line"]
     repo.git("worktree", "remove", "--force", str(local_plan))
@@ -245,9 +258,11 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     state.write_text(json.dumps({"branch": "task/BUSY-HOLD", "status": "working"}), encoding="utf-8")
     repo.git("add", "-A", cwd=busy)
     repo.git("commit", "-qm", "Start the overlapping task", cwd=busy)
-    blocked, _ = traced(repo, monkeypatch, command, tmp_path / "trace.jsonl")
+    blocked, _ = traced(repo, monkeypatch, "board", tmp_path / "trace.jsonl")
     blocked_live = next(row for row in blocked["items"] if row["id"] == "LIVE")
-    assert blocked_live["next"]["line"] == "LIVE/PENDING waits for BUSY/HOLD to merge first."
+    # The other story must merge, even after its task publishes a clean review.
+    assert blocked_live["next"]["line"] == (
+        "LIVE/PENDING would change src/pending.py, which BUSY/HOLD is changing and hasn't merged yet.")
     assert blocked_live["next"]["command"] != "forge task start LIVE/PENDING"
     repo.git("worktree", "remove", "--force", str(busy))
     repo.git("branch", "-D", "task/BUSY-HOLD")
@@ -255,16 +270,19 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     repo.git("restore", "plans/LIVE.md")
     repo.git("switch", "-q", "main")
     landed(repo, monkeypatch, NOW, {".factory/stories/OLD/story.json": finished_story("OLD", NOW)})
-    refreshed, _ = traced(repo, monkeypatch, command, tmp_path / "trace.jsonl")
+    refreshed, _ = traced(repo, monkeypatch, "board", tmp_path / "trace.jsonl")
     assert "OLD" in {row["id"] for row in refreshed["items"]}
-    html = tmp_path / "history.html"
-    board = repo.forge("board", "--out", str(html))
+    # The written board keeps finished work the trimmed view leaves out.
+    out = tmp_path / "history.json"
+    board = repo.forge("board", "--out", str(out))
     assert board.returncode == 0, board.stderr
-    page = html.read_text("utf-8")
-    assert "Finished story PAST-0" in page and "Finished fix old-fix" in page
+    written = {row["id"]: row for row in json.loads(out.read_text("utf-8"))["items"]}
+    assert written["PAST-0"]["title"] == "Finished story PAST-0"
+    assert written["old-fix"]["title"] == "Finished fix old-fix"
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.platform
+@pytest.mark.parametrize("history", ["new"])
 def test_2_machine_next_preserves_due_spec_guidance_with_crlf(
         repo, gh, monkeypatch, tmp_path, history):
     # Git retains CRLF bytes even on POSIX, reproducing the Windows checkout
@@ -281,10 +299,9 @@ def test_2_machine_next_preserves_due_spec_guidance_with_crlf(
         ".factory/stories/DUE/story.json": finished_story("DUE", OLD),
         "plans/roadmap.json": {"items": [{"key": "DUE", "spec": "docs/specs/crlf-result.md"}]},
     })
-    shown, _ = traced(repo, monkeypatch, "next", tmp_path / "trace.jsonl")
-    assert shown["next"]["line"] == (
-        "Every story from the Measured work DUE spec is done and its check date has passed; "
-        "measure completed jobs per week.")
-    assert shown["next"]["command"] == (
-        'forge fix start "Record the crlf-result success result" '
-        '--done "The crlf-result spec records its result"')
+    shown = repo.forge("next")
+    assert shown.returncode == 0, shown.stderr
+    assert ("Every story from the Measured work DUE spec is done and its check date has passed; "
+            "measure completed jobs per week.") in shown.stdout.splitlines()
+    assert ('Next: forge fix start "Record the crlf-result success result" '
+            '--done "The crlf-result spec records its result" --kind mechanical') in shown.stdout

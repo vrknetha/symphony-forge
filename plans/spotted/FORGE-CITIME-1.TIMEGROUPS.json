@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/codex.py\tForge sync can fail after writing the guides when macOS gives two paths for its temporary folder.",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 354,
+      "text": "Forge sync can fail after writing the guides when macOS gives two paths for its temporary folder.",
+      "from": "worker",
+      "item": "FORGE-CITIME-1/TIMEGROUPS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/starter-python/apps/web/vitest.config.ts\tPython starter copy test fails on the new apps/web/vitest.config.ts override\tFORGE-CITIME-1/TIMEGROUPS",
+      "kind": "bug",
+      "path": "src/forge/templates/starter-python/apps/web/vitest.config.ts",
+      "line": 1,
+      "text": "Python starter copy test fails on the new apps/web/vitest.config.ts override",
+      "from": "blocking",
+      "item": "FORGE-CITIME-1/TIMEGROUPS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_starter_timed_groups.py\tTest: 5 \u2014 tests/test_starter_timed_groups.py::test_1_vitest_files_split_by_recorded_time\tFORGE-CITIME-1/TIMEGROUPS",
+      "kind": "bug",
+      "path": "tests/test_starter_timed_groups.py",
+      "line": 16,
+      "text": "Test: 5 \u2014 tests/test_starter_timed_groups.py::test_1_vitest_files_split_by_recorded_time",
+      "from": "blocking",
+      "item": "FORGE-CITIME-1/TIMEGROUPS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

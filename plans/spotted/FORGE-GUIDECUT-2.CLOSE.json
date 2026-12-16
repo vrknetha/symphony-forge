@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_owner_decides_at_the_round_limit.py\tFollow-up: the stale-wording checks in test_owner_decides no longer read the moved Closing text",
+      "kind": "edge",
+      "path": "tests/test_owner_decides_at_the_round_limit.py",
+      "line": 197,
+      "text": "Follow-up: the stale-wording checks in test_owner_decides no longer read the moved Closing text",
+      "from": "review",
+      "item": "FORGE-GUIDECUT-2/CLOSE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\tsrc/forge/templates/skill.md\tFollow-up: prototype-reference still says the sign-off full run is \"described under Closing\" in SKILL.md",
+      "kind": "improve",
+      "path": "src/forge/templates/skill.md",
+      "line": 1613,
+      "text": "Follow-up: prototype-reference still says the sign-off full run is \"described under Closing\" in SKILL.md",
+      "from": "review",
+      "item": "FORGE-GUIDECUT-2/CLOSE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

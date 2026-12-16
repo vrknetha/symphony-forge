@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_libs_layout.py\tGate: Python web-boundary smoke fails on the diagnostic's final period\tFORGE-NOSCREENS-1/SCREENS",
+      "kind": "bug",
+      "path": "tests/test_libs_layout.py",
+      "line": 80,
+      "text": "Gate: Python web-boundary smoke fails on the diagnostic's final period",
+      "from": "blocking",
+      "item": "FORGE-NOSCREENS-1/SCREENS",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-3"
+    }
+  ]
+}

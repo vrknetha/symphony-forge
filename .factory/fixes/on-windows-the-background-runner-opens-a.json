@@ -1,0 +1,51 @@
+{
+  "base": "7471efdcf4942575b7c04ef4d3b85923ed1ae4af",
+  "branch": "fix/on-windows-the-background-runner-opens-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2325e-93e9-7ea0-a885-7ece2df09f70",
+    "head": null,
+    "start": "aa8d1c3d91002815ebd47dbf2ccce49e9fa953c0"
+  },
+  "done_when": "On Windows, _start_runner starts the runner with subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP instead of DETACHED_PROCESS, so the runner owns a hidden console its children inherit; a command test that fakes os.name == 'nt' (or runs on the Windows nightly) proves the runner is started with CREATE_NO_WINDOW and without DETACHED_PROCESS; macOS and Linux keep start_new_session",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a8af99e3e7ca0f8cd210f56b595f48457ec5664bbd51a40e0970203eb7a0530c",
+    "changed": "b56e6b57d79efe58214f370537ae71b9e408925013a8cc7d30d6d7270f4d7c85",
+    "commit": "aace3608981681e993801d53fe0e7394f6e12218",
+    "dismissals": [],
+    "findings": [],
+    "id": "e6c00013-4078-4cb6-8e08-caaee73e995a",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T16:08:59.440779+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T16:09:44.068117+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T16:20:26.867137+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "4e2fdde4566e503485b9f432a20bf737e2d6308f",
+    "keys": {},
+    "round": null
+  },
+  "why": "On Windows the background runner opens a visible console window for every child process (GitHub issue 173): src/forge/runner.py _start_runner starts the runner with DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, so the runner has no console and Windows gives each console child (land, planrun, stops, reviews, codex) its own visible window; closing one kills that child",
+  "worker": "codex"
+}

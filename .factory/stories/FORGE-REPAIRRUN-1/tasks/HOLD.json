@@ -1,0 +1,247 @@
+{
+  "base": "97d38bb62231a2b57e7e8fd840dc9388c31a814e",
+  "branch": "task/FORGE-REPAIRRUN-1-HOLD",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "7ebea0b1-829b-4f33-ab06-f4368f927a38",
+      "rounds": 0,
+      "start": "0023e5c1ff1f6e7c09ff0f59cb8644136397966c"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
+  "known": [
+    {
+      "area": "src/forge/merge.py",
+      "file": "src/forge/merge.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 23,
+      "outcome": "follow-up",
+      "reason": "Split into follow-up fix review-findings-split-from-forge-repairr",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A passing run releases held work automatically, and a failing run keeps the hold in place.",
+      "work": 2
+    },
+    {
+      "area": "_still_red() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 388,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep the hold when GitHub cannot read the previous attempt of a rerun",
+      "work": 2
+    },
+    {
+      "area": "_held_work_carries_on_when_the_full_run_passes() in tests/test_runner_keeps_work_moving.py",
+      "file": "tests/test_runner_keeps_work_moving.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 234,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: the human-merge recovery test races the expected handoff notice",
+      "work": 1
+    },
+    {
+      "area": "_still_red() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 390,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The runner tells the owner to close a held part after a GitHub read error",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 2,
+      "harm": 2,
+      "line": 380,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: distinguish ordinary merges from repair merges in the guide",
+      "work": 1
+    },
+    {
+      "area": "_still_red() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 388,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep the hold when GitHub cannot return an earlier run attempt",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 604,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Keep an active full-run wait when the story ages out of discovery",
+      "work": 2
+    },
+    {
+      "area": "_still_red() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 390,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Give automatic retry advice when a full-run poll fails",
+      "work": 1
+    },
+    {
+      "area": "_run() in src/forge/cli.py",
+      "file": "src/forge/cli.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 189,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Plan check 1: preserve the repair advice for every held merge-train part",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 836,
+      "outcome": "follow-up",
+      "reason": "Split into follow-up fix review-findings-split-from-forge-repairr",
+      "round": 3,
+      "security": false,
+      "title": "Not done: Plan check 1: preserve the repair advice when a queued part\u2019s local checkout is behind",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2ce8985f53ba984e3f50c0fd0e7c0236c5ea72c09fb332b6bba72d0a8a765fcb",
+    "changed": "ca68cac7010f0b7ef989462288629d8fbc93f119bf587b87ba40207ab6559c3a",
+    "commit": "16d1e9dff84febc97a43eafb5dca6bfb1ec96820",
+    "dismissals": [],
+    "findings": [],
+    "id": "e5f93a1d-647b-40c9-92cd-2bc8c8b6714a",
+    "status": "clean"
+  },
+  "reviewer": "codex",
+  "round": 4,
+  "stacked_on": "FORGE-REPAIRRUN-1/RUN",
+  "status": "working",
+  "steps": [
+    {
+      "at": "2026-12-01T13:43:03.540703+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T13:44:16.686733+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T14:20:23.847786+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T14:23:43.887547+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T14:54:45.573252+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T14:54:45.578730+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-01T15:13:37.835948+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-01T15:14:49.691029+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T15:50:40.597102+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T15:50:40.598358+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-01T16:04:36.055041+00:00",
+      "by": "owner",
+      "choice": "split",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-01T16:05:44.802698+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T16:06:54.783346+00:00",
+      "round": 4,
+      "step": "resume"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-01T15:50:40.598358+00:00",
+    "by": "owner",
+    "choice": "split",
+    "file": "src/forge/merge.py",
+    "fixes": [
+      "review-findings-split-from-forge-repairr"
+    ],
+    "reason": "Owner chose split (1 Dec 2026): merge the hold release now; move the two rarer cases (merge after exhausted GitHub retries, land --all with a stale local checkout) to a follow-up fix",
+    "wait_id": "db9e9f9b-bb65-493d-89f3-1139f271a339",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "b34a762a-b5b1-4ecf-9c82-e363363cb9c0",
+    "head": "eace24cac6e92f3633c21f834dc8faeeb9803135",
+    "keys": {},
+    "round": 3
+  },
+  "tool": "claude",
+  "worker": "claude"
+}

@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/prcheck.py\tQueue review rejects valid entries when an earlier queued PR merges first\tFORGE-MERGEBASE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/prcheck.py",
+      "line": 363,
+      "text": "Queue review rejects valid entries when an earlier queued PR merges first",
+      "from": "blocking",
+      "item": "FORGE-MERGEBASE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/prcheck.py\tQueue review runs the old Forge release on upgrade pull requests\tFORGE-MERGEBASE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/prcheck.py",
+      "line": 302,
+      "text": "Queue review runs the old Forge release on upgrade pull requests",
+      "from": "blocking",
+      "item": "FORGE-MERGEBASE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_setup.py\tThe fresh install doctor test cannot read its hook log on this branch or on main.",
+      "kind": "bug",
+      "path": "tests/test_setup.py",
+      "line": 420,
+      "text": "The fresh install doctor test cannot read its hook log on this branch or on main.",
+      "from": "worker",
+      "item": "FORGE-MERGEBASE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_testplace_workflow.py\tTest: tests/test_testplace_workflow.py skips queue verification and base refusal\tFORGE-MERGEBASE-1/QUEUE",
+      "kind": "bug",
+      "path": "tests/test_testplace_workflow.py",
+      "line": 143,
+      "text": "Test: tests/test_testplace_workflow.py skips queue verification and base refusal",
+      "from": "blocking",
+      "item": "FORGE-MERGEBASE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,5 +1,7 @@
-"""This repo's user-facing story parts build on Claude Opus, everything else on Codex at medium effort;
-reviews stay on Codex (owner, 2026-10-09: frontend code on Opus)."""
+"""This repo's work runs on Codex, with Astra reviews.
+
+Build, fix and lite use low effort. Design uses Sol high and cold reads and reviews use Astra high.
+"""
 from __future__ import annotations
 
 import json
@@ -7,13 +9,24 @@ import os
 import tomllib
 
 from conftest import ROOT, _install
-from test_codex_worker import QUIET, _sent, sdk_data  # noqa: F401 (fixture)
+from test_codex_setup import _signed_in_codex
+from test_codex_worker import _sent, sdk_data  # noqa: F401 (fixture)
 from test_setup import _autoreview, _stub_forge
 from test_subagent_roles import _settings
+from test_worker import calls, install_claude
+
+import pytest
+
+pytestmark = pytest.mark.platform
 
 STORY = "the-owner-moved-this-repo-s-workers-from"
-SOL = {"model": "gpt-6.1-sol", "effort": "medium"}
-OPUS = {"model": "claude-opus-5-5", "effort": "medium"}
+# Audit: these existing command tests own this repo's model settings and synced
+# roles accepted by doctor. The owner changed the worker contract on 2026-11-24;
+# retain literal expectations so a model regression cannot validate itself.
+# No new test, duplicate boundary coverage or production seam is needed.
+SOL = {"model": "gpt-6.2-sol", "effort": "low"}
+SONNET = {"model": "claude-sonnet-5-5", "effort": "low"}
+CLAUDE_BUILD = {**SONNET, "subagents": "claude-haiku-5-5", "subagent_effort": "high"}
 
 
 def _codex(repo, monkeypatch, sdk_data):
@@ -30,58 +43,62 @@ def _codex(repo, monkeypatch, sdk_data):
     return repo.bin / "codex-app-server.jsonl"
 
 
-def test_1_this_repo_works_on_codex_medium_and_reviews_on_codex(repo, monkeypatch, sdk_data):
+def test_1_this_repo_works_on_codex_low_and_reviews_on_astra(repo, monkeypatch, sdk_data):
     text = (ROOT / "forge.toml").read_text(encoding="utf-8")
     config = tomllib.loads(text)
-    assert config["workers"] == "split"
-    # Ordinary work stays on Codex; all Claude work overrides the shipped defaults for now.
+    # Both tools keep their low-effort models for implementation.
     assert config["models"]["build"] == config["models"]["fix"] == {
-        "codex": SOL, "claude": OPUS}
+        "codex": SOL, "claude": CLAUDE_BUILD}
     assert config["models"]["lite"] == {
         "codex": {**SOL, "subagents": "gpt-6-luna", "subagent_effort": "max"},
-        "claude": OPUS}
-    for kind, effort in (("design", "medium"), ("grill", "high")):
+        "claude": CLAUDE_BUILD}
+    for kind, model in (("design", "gpt-6.2-sol"), ("grill", "gpt-6.3-astra"), ("review", "gpt-6.3-astra")):
         assert config["models"][kind] == {
-            "codex": {"model": "gpt-6.1-sol", "effort": "high"},
-            "claude": {**OPUS, "effort": effort}}
-    assert config["models"]["review"] == {"model": "gpt-6.1-sol", "effort": "high"}
+            "codex": {"model": model, "effort": "high"},
+            "claude": {**SONNET, "effort": "high"}}
     assert "stage" not in config and "signoff" not in config
 
-    log = _codex(repo, monkeypatch, sdk_data)
+    claude_log = install_claude(repo)
+    codex_log = _codex(repo, monkeypatch, sdk_data)
     repo.write("forge.toml", text)
     repo.git("add", "forge.toml")
-    repo.git("commit", "-q", "-m", "Configure Forge")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Configure Forge")
     repo.git("push", "-q", "origin", "main")
-    started = repo.forge("fix", "start", "Move workers to Codex", "--done", "Codex builds it")
+    started = repo.forge("fix", "start", "Fix a typo", "--done", "The spelling is correct")
     assert started.returncode == 0, started.stderr
 
-    worked = repo.forge("work", "move-workers-to-codex")
+    worked = repo.forge("work", "fix-a-typo")
 
     assert worked.returncode == 0, worked.stdout + worked.stderr
-    [call] = _sent(log, "thread/start")
-    # A fix's first turn uses lite; its helpers must reach the SDK too.
-    assert call["config"] == {**QUIET, "features.multi_agent": True,
-        "model": "gpt-6.1-sol", "model_reasoning_effort": "medium",
-        "agents.default_subagent_model": "gpt-6-luna",
-        "agents.default_subagent_reasoning_effort": "max"}
+    assert "Building fix-a-typo with Codex (gpt-6.2-sol, low) because workers = codex" in worked.stdout
+    assert config["workers"] == "codex"
+    # A fix's first turn uses lite, which this repo sets to Sol at low effort.
+    [start] = _sent(codex_log, "thread/start")
+    assert (start["config"]["model"], start["config"]["model_reasoning_effort"]) == (
+        "gpt-6.2-sol", "low")
+    assert len(_sent(codex_log, "turn/start")) == 1
+    assert calls(claude_log) == []
 
 
 def test_2_forge_doctor_passes_on_this_repos_forge_toml(repo, gh, tmp_path, monkeypatch,
                                                    sdk_data):
+    _signed_in_codex(repo)
     repo.write("forge.toml", (ROOT / "forge.toml").read_text(encoding="utf-8"))
     repo.git("add", "forge.toml")
-    repo.git("commit", "-q", "-m", "Configure Forge")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Configure Forge")
     repo.git("push", "-q", "origin", "main")
     repo.git("checkout", "-q", "-b", "fix/doctor")  # sync refuses on main
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    # A sync that silently drops both nested entries must not make doctor appear healthy.
-    for name in ("worker", "coder", "frontend", "tester", "refactorer"):
+    # Hands-on Codex roles now use lite's subagent budget when build has no pair.
+    # Claude keeps its own nested model entry; sync must not drop either host's routing.
+    for name in ("worker", "fixer", "coder", "frontend", "tester", "refactorer"):
         assert _settings(repo.path, name) == (
-            ("gpt-6.1-sol", "medium"), ("claude-opus-5-5", "medium")), name
-    # Explorer now uses read-only explore settings; implementation roles still use Opus medium.
+            ("gpt-6-luna", "max"),
+            ("claude-sonnet-5-5", "high" if name == "frontend" else "low")), name
+    # Explorer uses read-only explore settings; implementation roles use Sonnet.
     assert _settings(repo.path, "explorer") == (
-        ("gpt-6.1-sol", "medium"), ("claude-haiku-5-5", "high"))
+        ("gpt-6.2-sol", "medium"), ("claude-haiku-5-5", "high"))
     # Codex replaces the Claude executable and UI skills prerequisites with the pinned SDK.
     gh.respond("auth", "status")
     _autoreview(tmp_path, monkeypatch)
@@ -95,4 +112,5 @@ def test_2_forge_doctor_passes_on_this_repos_forge_toml(repo, gh, tmp_path, monk
 
     assert done.returncode == 0, done.stdout + done.stderr
     assert "Everything checks out for Forge " in done.stdout, done.stdout
-    assert "when Codex asks you to approve Forge's hooks, approve them" in done.stdout
+    # This repo uses Codex for builds and reviews, so doctor names the Codex hook approval.
+    assert "approve Forge's hooks" in done.stdout

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_guide_loads_by_topic.py\tMain's generated guide exceeds the size limit by 403 characters.",
+      "kind": "bug",
+      "path": "tests/test_guide_loads_by_topic.py",
+      "line": 17,
+      "text": "Main's generated guide exceeds the size limit by 403 characters.",
+      "from": "worker",
+      "item": "main-is-red-after-the-trusted-review-fix",
+      "status": "done",
+      "closed_by": "main-s-full-run-47310480088-fails-the-gu"
+    },
+    {
+      "key": "bug\ttests/test_guide_loads_by_topic.py\tThe guide size check in test group 1 fails at the same assertion as the full suite on main.",
+      "kind": "bug",
+      "path": "tests/test_guide_loads_by_topic.py",
+      "line": 17,
+      "text": "The guide size check in test group 1 fails at the same assertion as the full suite on main.",
+      "from": "worker",
+      "item": "review-findings-split-from-forge-provide-2",
+      "status": "done",
+      "closed_by": "main-s-full-run-47310480088-fails-the-gu"
+    },
+    {
+      "key": "bug\ttests/test_guide_loads_by_topic.py\tThe guide still exceeds its size limit by seven characters with the changes from the parent branch.",
+      "kind": "bug",
+      "path": "tests/test_guide_loads_by_topic.py",
+      "line": 17,
+      "text": "The guide still exceeds its size limit by seven characters with the changes from the parent branch.",
+      "from": "worker",
+      "item": "review-findings-split-from-forge-provide-2",
+      "status": "done",
+      "closed_by": "main-s-full-run-47310480088-fails-the-gu"
+    }
+  ]
+}

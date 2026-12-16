@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import importlib
 import json
-import os
 import pkgutil
 import re
 import sys
@@ -18,11 +18,12 @@ import shutil
 import subprocess
 import tempfile
 import tomllib
+from collections.abc import Collection, Iterable
 from pathlib import Path
 from typing import Any
 
 import forge
-from forge import githooks, prcheck, repo, roles
+from forge import companion, design_skills, githooks, prcheck, repo, roles
 
 COMMANDS = [{
     "words": "sync", "run": "sync", "changes_state": True,
@@ -37,6 +38,8 @@ COMMANDS = [{
 }]
 
 MERGE_DRIVER = "forge hook merge-roadmap %O %A %B"
+MERGE_GUIDE_NOTICE = ('For GitHub merge protection settings, follow the "GitHub merge protection" '
+                      'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.')
 
 REFUSALS = {
     "outside": ("{path} leads outside this repo, so Forge won't write through it; remove that link.",
@@ -59,14 +62,46 @@ FORGE_COMMAND = re.compile(r'forge"? hook ')
 
 
 LAUNCHER = ".forge/hooks.sh"
+COMPATIBLE_FORGE = """\
+forge_compatible() {
+  command -v forge >/dev/null 2>&1 || return 1
+  [ -z "$forge_pin" ] && return 0
+  installed=$(forge --version </dev/null 2>/dev/null) || return 1
+  installed=${installed%"$(printf '\\r')"}
+  [ "$installed" = "forge v$forge_pin" ] && return 0
+  case "$installed" in
+    'forge v'*) ;;
+    *) return 1 ;;
+  esac
+  awk -v installed="${installed#forge v}" -v pin="$forge_pin" 'BEGIN {
+    split(installed, a, "."); split(pin, b, ".")
+    for (i = 1; i <= 3; i++)
+      if (a[i] + 0 != b[i] + 0) exit !(a[i] + 0 > b[i] + 0)
+    exit 1
+  }'
+}
+""".rstrip("\n")
+UVX_PIN = 'uvx -q --from "symphony-forge==$forge_pin" forge'
+SOURCE_PROJECT = """\
+forge_root=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel) || return 2
+if [ -f "$forge_root/src/forge/cli.py" ] && [ -f "$forge_root/uv.lock" ]; then
+  forge() { uv run --frozen --project "$forge_root" forge "$@"; }
+elif """
+CODEX_SESSION_END_TIMEOUT = 3
+EXECUTABLE = {f"{host}/skills/impeccable/scripts/impeccable" for host in (".claude", ".codex")}
 
 
-def command(hook: str) -> str:
+def command(hook: str, *, antigravity: bool = False) -> str:
     """A host hook command that fails closed (decision 0038, ported), with forge from the launcher.
 
     If forge can't launch, the inner guard turns that into exit 2; if sh itself can't, the outer
     one does. Exit 2 is the code both hosts treat as blocking.
     """
+    if antigravity:
+        # Git runs shell aliases at the worktree root. Both cmd.exe and sh keep the
+        # double-quoted argument intact, even when the worktree path has spaces.
+        return (f'git -c "alias.forge-hook=!. ./{LAUNCHER} && forge hook {hook} || exit 2" '
+                'forge-hook || exit 2')
     return (f"sh -c '. \"$(git -C \"${{CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel)/{LAUNCHER}\" && forge hook {hook} || exit 2'"
             " || exit 2")
 
@@ -79,9 +114,11 @@ for folder in /usr/local/bin /opt/homebrew/bin "$HOME/.local/bin" "$XDG_BIN_HOME
   [ -d "$folder" ] && PATH="$folder:$PATH"
 done
 export PATH
-if command -v forge >/dev/null 2>&1; then :
+forge_pin=<version>
+<compatible-forge>
+<source>forge_compatible; then :
 elif command -v uvx >/dev/null 2>&1; then
-  forge() { uvx -q --from git+https://github.com/knacklabs/symphony-forge@v<version> forge "$@"; }
+  forge() { uvx -q --from symphony-forge==<version> forge "$@"; }
 else
   forge() { echo "Forge isn't installed, so this hook can't run; install it with <install>, then run forge doctor." >&2; return 2; }
 fi
@@ -107,7 +144,10 @@ forge_husky() {
 
 def launcher(cfg: dict[str, Any]) -> str:
     version = cfg["version"].removeprefix("v")
-    return LAUNCHER_TEXT.replace("<install>", install_line(version)).replace("<version>", version)
+    source = SOURCE_PROJECT if cfg.get("repo") == "forge-source" else "if "
+    return (LAUNCHER_TEXT.replace("<source>", source).replace("<install>", install_line(version))
+            .replace("<compatible-forge>", COMPATIBLE_FORGE)
+            .replace("<version>", version))
 
 
 HOSTS = githooks.HOSTS
@@ -119,6 +159,17 @@ hooks = true
 """
 # Forge gives Codex full access; forge.toml's models and the host choose the model, so an old pin goes.
 FULL_ACCESS = {"sandbox_mode": "danger-full-access", "approval_policy": "never"}
+ACCESS_COMMENT = ("# Forge runs Codex with full access and no approval prompts; forge sync and forge "
+                  "upgrade keep it so.\n")
+# Every comment a Forge release wrote above those lines, this one's too; a team's own comment stays.
+FORGE_COMMENTS = {ACCESS_COMMENT.strip(),
+                  "# Workspace-write by default (decision 0041). Needing broader access means",
+                  "# editing this value deliberately in the client repo — the diff-visible edit",
+                  "# is the ledgered escape hatch, and `forge upgrade` restores this default.",
+                  *(f"# Full host access is the Forge-managed default (decision {n}). Forge's"
+                    for n in ("0049", "0081")),
+                  "# lifecycle, write-scope, admission, and hook controls remain authoritative."}
+ACCESS_LINE = re.compile(rf"[ \t]*({'|'.join(FULL_ACCESS)})[ \t]*=")
 PINS = ("model", "model_reasoning_effort")
 # A role that leaves its model out runs on these before the session's, so they go too.
 AGENT_PINS = ("default_subagent_model", "default_subagent_reasoning_effort")
@@ -135,7 +186,7 @@ SPOTTED_RULE = "plans/spotted.json merge=forge-roadmap"
 
 def install_line(version: str) -> str:
     """The command that installs the pinned Forge (the pin refusal's own Next line)."""
-    return repo.REFUSALS["pin"][1].format(pinned="v" + version.removeprefix("v"))
+    return repo.REFUSALS["pin"][1].format(package_version=version.removeprefix("v"))
 
 
 def read(path: Path) -> str:
@@ -149,6 +200,8 @@ def write_file(top: Path, rel: str, text: str) -> None:
         repo.refuse(REFUSALS["outside"], path=rel)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text.encode("utf-8"))
+    if rel in EXECUTABLE:
+        path.chmod(0o755)
 
 
 def _span(text: str, rel: str) -> tuple[int, int]:
@@ -161,33 +214,113 @@ def _span(text: str, rel: str) -> tuple[int, int]:
     return start, end + len(END)
 
 
-def _block(top: Path, rel: str, template: str) -> str:
+def _block(top: Path, rel: str, body: str) -> str:
     """The file with its Forge block replaced, or appended when it has none."""
     path = top / rel
     text = path.read_bytes().decode("utf-8") if path.is_file() else ""
-    block = f"{BEGIN}\n{(TEMPLATES / template).read_text(encoding='utf-8').rstrip()}\n{END}"
+    block = f"{BEGIN}\n{body.rstrip()}\n{END}"
     start, end = _span(text, rel)
     if start == -1:
         return f"{text.rstrip()}\n\n{block}\n" if text.strip() else f"{block}\n"
     return text[:start] + block + text[end:]
 
 
-def _agents(top: Path) -> str:
+# Lines earlier releases wrote in AGENTS.md or CLAUDE.md that this release's AGENTS.md no longer has,
+# so a copy of them in CLAUDE.md is Forge's, not the team's.
+EARLIER = {
+    "@AGENTS.md", "@.claude/CLAUDE.md", "# Claude Code entrypoint",
+    "- Ask the human only to approve a story, to choose between options, or to merge.",
+    "- Never merge a pull request and never use `--no-verify`. Merging is the human's call.",
+    '"Done when" sections exactly, so a summary or a rewrite records nothing. There is no other',
+    '`forge next` names, unchanged, as the plan. The approval matches its "What changes for you" and',
+    '`forge story done <KEY> "<outcome>"`.',
+    "2. It gets one cold read (`forge read <KEY>`) and one approval from the human.",
+    "2. It gets rounds of cold read (`forge read <KEY>`) until one finds nothing, then one approval",
+    '5. The human merges. After the story\'s last merge, `forge story done <KEY> "<outcome>"`.',
+    "approval step.", "from the human.",
+    "Then, once close says Ready, the agent runs `forge merge <item>`. After the story's last merge,",
+}
+
+
+def _client_tests_in_ci(top: Path, cfg: dict[str, Any]) -> bool:
+    return (cfg.get("repo") == "client" and repo.test_place(cfg) == "ci"
+            and not repo.sample_data(top, cfg))
+
+
+def _agents(top: Path, cfg: dict[str, Any]) -> str:
     """AGENTS.md with Forge's block, then CLAUDE.md's lines it doesn't have yet, so CLAUDE.md can go.
 
     Claude Code reads AGENTS.md by itself when there is no CLAUDE.md. CLAUDE.md's @AGENTS.md line
     and an older Forge's block are dropped, never moved.
     """
-    text = _block(top, "AGENTS.md", "adapters/AGENTS.md")
+    body = (TEMPLATES / "adapters/AGENTS.md").read_text(encoding="utf-8")
+    if not _client_tests_in_ci(top, cfg):
+        body = body.split("\n\n### Change tests in CI", 1)[0]
+    text = _block(top, "AGENTS.md", body)
     claude = read(top / "CLAUDE.md")
     start, end = _span(claude, "CLAUDE.md")
     rest = claude if start == -1 else claude[:start] + claude[end:]
-    have = {line.strip() for line in text.splitlines()} | {"@AGENTS.md"}
+    have = {line.strip() for line in text.splitlines()} | EARLIER
     moved = "\n".join(line.rstrip() for line in rest.splitlines()
                       if not line.strip() or line.strip() not in have)
     moved = re.sub(r"\n{3,}", "\n\n", moved).strip("\n")
     if not moved.strip(): return text
     return text + ("\n" if text.endswith("\n") else "\n\n") + moved + "\n"
+
+
+_LOCAL_TEST_CHECKPOINT = re.compile(
+    r"\b(?:before|prior to)\b[^.!?]*\b(?:commit\w*|push\w*|hand(?:ing)?(?: (?:the )?work)?[ -]?back|"
+    r"hand(?:ing)?[ -]?off|returning (?:the )?work)\b", re.I)
+_LOCAL_TEST_DIRECTIVE = re.compile(
+    r"(?:^\s*(?:(?:[-*+] |\d+[.)] )\s*)?|[,:]\s*)(?:always |please |required: )?run\s+|"
+    r"\b(?:must|required to)\s+(?:be )?run\b", re.I)
+_OPTIONAL_TEST = re.compile(
+    r"\b(?:can|may|optional(?:ly)?|if needed|when debugging|for debugging|for example|"
+    r"examples?|do not|don't|never)\b", re.I)
+_TEST_IN_CI = re.compile(r"\b(?:in|on|through)\s+(?:(?:pull request )?CI|GitHub Actions)\b", re.I)
+
+
+def _warn_local_tests(top: Path, cfg: dict[str, Any]) -> None:
+    # Read after migration so the warning points to the file and line the maintainer can edit.
+    paths = repo.git("ls-files", "-z", "--", ":(glob)**/AGENTS.md", ":(glob)**/CLAUDE.md", cwd=top)
+    names = {"AGENTS.md", ".claude/CLAUDE.md", *paths.split("\0")} - {"", "CLAUDE.md"}
+    commands = [re.escape(cfg[key]) for key in ("test", "fast_test") if cfg.get(key)]
+    commands += [r"forge\s+test", r"(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?test", r"pytest"]
+    command = re.compile(r"(?<![\w.-])(?:" + "|".join(commands) + r")(?![\w-])", re.I)
+    hidden = re.compile(re.escape(BEGIN) + r".*?" + re.escape(END) + r"|<!--.*?(?:-->|\Z)", re.S)
+    for rel in sorted(names):
+        path = top / rel
+        if not path.resolve().is_relative_to(top.resolve()):
+            continue
+        try:
+            lines = hidden.sub(lambda match: "\n" * match[0].count("\n"), read(path)).splitlines()
+        except (OSError, UnicodeError):
+            continue
+        fence = ""
+        example_level = 0
+        for number, line in enumerate(lines, 1):
+            marker = re.match(r"\s*(`{3,}|~{3,})", line)
+            if marker:
+                if not fence:
+                    fence = marker[1]
+                elif marker[1].startswith(fence) and not line[marker.end():].strip():
+                    fence = ""
+                continue
+            if fence or line.startswith(("    ", "\t")) or line.lstrip().startswith(">"):
+                continue
+            heading = re.match(r"\s*(#{1,6})\s+(.*)", line)
+            if heading:
+                level = len(heading[1])
+                if example_level and level <= example_level:
+                    example_level = 0
+                if re.search(r"\bexamples?\b", heading[2], re.I):
+                    example_level = example_level or level
+            if (not example_level and (not _TEST_IN_CI.search(line) or re.search(r"\blocally\b", line, re.I))
+                    and _LOCAL_TEST_CHECKPOINT.search(line)
+                    and _LOCAL_TEST_DIRECTIVE.search(line) and not _OPTIONAL_TEST.search(line)
+                    and command.search(line)):
+                print(f"Warning: {rel}:{number}: This instruction requires local change tests. "
+                      "Leave the required run to pull request CI.")
 
 
 def _hooks(top: Path, rel: str, events: dict[str, tuple[str | None, str]],
@@ -208,6 +341,8 @@ def _hooks(top: Path, rel: str, events: dict[str, tuple[str | None, str]],
                 del hooks[event]
         for event, (matcher, hook) in events.items():
             group: dict[str, Any] = {"hooks": [{"type": "command", "command": command(hook)}]}
+            if event == "SessionEnd" and rel == ".codex/hooks.json":
+                group["hooks"][0]["timeout"] = CODEX_SESSION_END_TIMEOUT
             hooks.setdefault(event, []).append({"matcher": matcher, **group} if matcher else group)
         if allow:
             allowed = data.setdefault("permissions", {}).setdefault("allow", [])
@@ -217,9 +352,8 @@ def _hooks(top: Path, rel: str, events: dict[str, tuple[str | None, str]],
     return json.dumps(data, indent=2) + "\n"
 
 
-def _codex_config(top: Path) -> str:
-    """.codex/config.toml with full access, no model pin (subagent defaults included) and Codex's
-    project hooks on; every other setting stays as it is."""
+def _codex_config(top: Path, cfg: dict[str, Any]) -> str:
+    """Set full access, hooks, shipped roles and the subagent budget; keep team settings."""
     rel = ".codex/config.toml"
     text = read(top / rel)
     try:
@@ -232,15 +366,26 @@ def _codex_config(top: Path) -> str:
     if isinstance(data.get("agents"), dict):
         wanted["agents"] = {key: value for key, value in data["agents"].items()
                             if key not in AGENT_PINS}
+    agents = wanted.setdefault("agents", {})
+    if not isinstance(agents, dict):
+        repo.refuse(REFUSALS["cant_merge"], path=rel, problem="agents must be a TOML table")
+    if budget := roles.subagent_defaults(cfg):
+        agents.update(dict(zip(AGENT_PINS, (budget["model"], budget["effort"]))))
+    for name, (_, description, _) in roles.ROLES.items():
+        role = agents.setdefault(name, {})
+        if not isinstance(role, dict) or role.get("config_file", f"agents/{name}.toml") != f"agents/{name}.toml":
+            repo.refuse(REFUSALS["cant_merge"], path=rel,
+                        problem=f"the {name} role uses another config; rename it, then sync again")
+        agents[name] = {**role, "config_file": f"agents/{name}.toml", "description": description}
     # == alone takes hooks = 1 for true, so hooks must be the boolean itself.
     exact = lambda parsed: parsed == wanted and parsed["features"]["hooks"] is True  # noqa: E731
-    if exact(data):
+    first = TABLE.search(text)
+    top, rest = (text[:first.start()], text[first.start():]) if first else (text, "")
+    if exact(data) and _access_comment(top) == top:
         return text
     # ponytail: stdlib has no TOML writer, so edit lines as text, then require the result to parse
     # to exactly the wanted settings. Anything else (features as dotted keys or an inline table, a
     # setting's line inside a multi-line value) refuses instead of guessing.
-    first = TABLE.search(text)
-    top, rest = (text[:first.start()], text[first.start():]) if first else (text, "")
     for key in PINS:
         top = re.sub(rf"^[ \t]*{key}[ \t]*=.*\n?", "", top, count=1, flags=re.M)
     missing = ""
@@ -252,7 +397,7 @@ def _codex_config(top: Path) -> str:
             missing += f'{key} = "{value}"\n'
     if missing:
         top = (f"{top.rstrip()}\n" if top.strip() else "") + missing + ("\n" if rest else "")
-    text = top + rest
+    text = _access_comment(top) + rest
     header = AGENTS.search(text)
     if header:
         after = TABLE.search(text, header.end())
@@ -260,7 +405,12 @@ def _codex_config(top: Path) -> str:
         table = text[header.end():end]
         for key in AGENT_PINS:
             table = re.sub(rf"^[ \t]*{key}[ \t]*=.*\n?", "", table, count=1, flags=re.M)
+        table = "\n" + "".join(f"{key} = {json.dumps(agents[key])}\n"
+                                  for key in AGENT_PINS if key in agents) + table.removeprefix("\n")
         text = text[:header.end()] + table + text[end:]
+    elif budget:
+        text = f'{text.rstrip()}\n\n[agents]\n' + "".join(
+            f"{key} = {json.dumps(agents[key])}\n" for key in AGENT_PINS)
     merged, header = "", FEATURES.search(text)
     if isinstance(features, dict) and features.get("hooks") is True:
         merged = text
@@ -274,6 +424,19 @@ def _codex_config(top: Path) -> str:
         table = (table[:line.start()] + "hooks = true" + table[line.end():] if line
                  else "\nhooks = true" + table)
         merged = text[:header.end()] + table + text[end:]
+    for name in roles.ROLES:
+        header = re.search(rf"^[ \t]*\[agents\.{name}\][ \t]*(?:#.*)?$", merged, re.M)
+        fields = {key: agents[name][key] for key in ("config_file", "description")}
+        lines = "".join(f"{key} = {json.dumps(value)}\n" for key, value in fields.items())
+        if header:
+            after = TABLE.search(merged, header.end())
+            end = after.start() if after else len(merged)
+            table = merged[header.end():end]
+            for key in fields:
+                table = re.sub(rf"^[ \t]*{key}[ \t]*=.*\n?", "", table, count=1, flags=re.M)
+            merged = merged[:header.end()] + "\n" + lines + table.removeprefix("\n") + merged[end:]
+        elif name not in data.get("agents", {}):
+            merged = f'{merged.rstrip()}\n\n[agents.{name}]\n{lines}'
     try:
         safe = bool(merged) and exact(tomllib.loads(merged))
     except tomllib.TOMLDecodeError:
@@ -284,15 +447,44 @@ def _codex_config(top: Path) -> str:
     return merged
 
 
+def _access_comment(top: str) -> str:
+    """The settings above .codex/config.toml's first table with Forge's comment right above the
+    full-access lines. Comment lines a Forge release wrote above them go; the team's own stay."""
+    lines = top.splitlines(keepends=True)
+    keys = [i for i, line in enumerate(lines) if ACCESS_LINE.match(line)]
+    if not keys:
+        return top
+    gone = set()
+    for i in keys:
+        while i > 0 and lines[i - 1].lstrip().startswith("#"):
+            i -= 1
+            if lines[i].strip() in FORGE_COMMENTS:
+                gone.add(i)
+    kept = [(line, i in keys) for i, line in enumerate(lines) if i not in gone]
+    at = next(n for n, (_, key) in enumerate(kept) if key)
+    return "".join([line for line, _ in kept[:at]] + [ACCESS_COMMENT]
+                   + [line for line, _ in kept[at:]])
+
+
 def merge_attributes(text: str) -> str:
-    missing = [rule for rule in (ROADMAP_RULE, SPOTTED_RULE) if rule not in text.splitlines()]
+    # Git's shell needs LF even on Windows. Keep the upstream .cmd files byte-for-byte.
+    rules = (ROADMAP_RULE, SPOTTED_RULE, f"{LAUNCHER} text eol=lf",
+             *(f"{host}/skills/impeccable/scripts/impeccable.cmd -text" for host in (".claude", ".codex")))
+    missing = [rule for rule in rules if rule not in text.splitlines()]
     if missing:
         text = (f"{text.rstrip()}\n" if text.strip() else "") + "".join(f"{rule}\n" for rule in missing)
     return text
 
 
+def ignore_local(text: str) -> str:
+    """Keep local settings, rendered screenshots and wait receipts out of git."""
+    missing = [line for line in (repo.LOCAL, ".forge/screens/", ".forge/wait/") if line not in text.splitlines()]
+    return "\n".join(filter(None, (text.rstrip(), *missing))) + "\n" if missing else text
+
+
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    return {".gitattributes": merge_attributes(read(top / ".gitattributes")), LAUNCHER: launcher(cfg)}
+    return {".gitattributes": merge_attributes(read(top / ".gitattributes")), LAUNCHER: launcher(cfg),
+            ".gitignore": ignore_local(read(top / ".gitignore"))}
 
 
 def merge_roadmap(base: str, ours: str, theirs: str) -> int:
@@ -344,48 +536,150 @@ def _synced_text(source: str, packaged: str) -> str:
     return (checked_in if checked_in.is_file() else TEMPLATES / packaged).read_text(encoding="utf-8")
 
 
-def files(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
+def ui_candidates(paths: Iterable[str]) -> set[str]:
+    return {path for path in paths if design_skills.managed_path(path)}
+
+
+def preflight_ui(cfg: dict[str, Any]) -> None:
+    if cfg.get("shared", cfg).get("repo") == "client":
+        companion.load("ui")
+
+
+def files(top: Path, cfg: dict[str, Any], *, husky: str | None = None,
+          check_syntax: bool = True, ui_paths: Collection[str] | None = None,
+          ui_install: bool = True) -> dict[str, str]:
     """Every committed file sync writes: repo-relative path -> its text for this checkout."""
-    wanted: dict[str, str] = {}
+    cfg = cfg.get("shared", cfg)  # a developer's forge.local.toml never reaches committed files
+    selected = None if ui_paths is None else ui_candidates(ui_paths)
+    wanted = (design_skills.files(top, selected, install=ui_install)
+              if cfg.get("repo") == "client" and (selected is None or selected) else {})
     for info in pkgutil.iter_modules(forge.__path__):
         if info.ispkg:
             continue
-        source = Path(info.module_finder.path) / f"{info.name}.py"
-        if not any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "ships"
-                   for node in ast.parse(source.read_text(encoding="utf-8")).body):
+        source = (Path(info.module_finder.path) / f"{info.name}.py").read_text(encoding="utf-8")
+        # Sync validates every owner; the commit check only needs their declarations.
+        owns_files = (any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                          and node.name == "ships" for node in ast.parse(source).body)
+                      if check_syntax else re.search(r"^(?:async\s+)?def ships\s*\(", source, re.M))
+        if not owns_files:
             continue
         module = importlib.import_module(f"forge.{info.name}")
-        for rel, text in module.ships(top, cfg).items():
+        output = (module.ships(top, cfg, husky=husky) if info.name == "githooks"
+                  else module.ships(top, cfg))
+        for rel, text in output.items():
             if rel in wanted:
                 raise ValueError(f"shipped twice: {rel}")
             wanted[rel] = text
     return wanted
 
 
-def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str]) -> set[str]:
+def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str], *,
+           hashes: dict[str, str] | None = None) -> set[str]:
     """The paths whose content at head ("" for the index) is exactly what forge sync writes over
     the base commit's files with this config, so a fix's size doesn't count them."""
-    def show(rev: str, path: str) -> bytes:
-        done = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=top, capture_output=True)
-        return b"" if done.returncode else done.stdout  # a missing file, as sync's "" deletes it
+    from forge import fullrun
 
-    # A detached worktree is the base exactly, with no export rules applied. A hook's git
-    # variables (its index among them) must not reach it, nor may the repo's own hooks run.
-    plain = {key: value for key, value in os.environ.items()
-             if key not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX")}
-    git = ["git", "-c", f"core.hooksPath={os.devnull}"]
-    # ponytail: checks out the whole base once per oversized fix; list sync's inputs if it's slow.
+    ui_paths = ui_candidates(paths) if cfg.get("repo") == "client" else set()
+
+    def entries(*args: str) -> dict[str, str]:
+        raw = subprocess.run(["git", "--literal-pathspecs", *args], cwd=top,
+                             capture_output=True, check=True).stdout
+        found = {}
+        for row in raw.split(b"\0"):
+            if not row:
+                continue
+            meta, path = row.split(b"\t", 1)
+            fields = meta.split()
+            found[path.decode("utf-8")] = fields[1 if args[0] == "ls-files" else 2].decode()
+        return found
+
+    # Only these repo files are read by the renderers. Materialize inputs, never a Git
+    # worktree: no checkout filters, hooks, index changes or module discovery are needed.
+    inputs = {"AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/hooks.json",
+              ".codex/config.toml", ".gitattributes", ".gitignore", "package.json", ".nvmrc",
+              ".node-version", "pnpm-lock.yaml", "package-lock.json", "pyproject.toml",
+              ".forge/database-tests.toml"}
+    inputs.update({githooks.ANTIGRAVITY_SKILLS, githooks.ANTIGRAVITY_HOOKS}.intersection(paths))
+    inputs.update({prcheck.CI_SETUP_PATH, fullrun.FALLBACK_PATH,
+                   ".claude/skills/forge/migrate-skill.md",
+                   ".codex/skills/forge/migrate-skill.md"}.intersection(paths))
+    hooks = githooks.husky_folder(top)
+    if hooks:
+        inputs.update((hooks.relative_to(top) / name).as_posix()
+                      for name in ("pre-commit", "pre-push"))
+    # Workflow rendering needs nested lockfiles, and design skills need app stack inputs.
+    swift_paths = set()
+    for name in subprocess.run(
+            ["git", "ls-tree", "-rz", "--name-only", base], cwd=top, capture_output=True, check=True,
+    ).stdout.decode("utf-8").split("\0"):
+        if name.endswith("/pnpm-lock.yaml"):
+            inputs.update((name, name.removesuffix("pnpm-lock.yaml") + "package.json"))
+        if ui_paths and design_skills.stack_input(name):
+            (swift_paths if name.endswith(".swift") else inputs).add(name)
+    # Read the root tree and the renderer inputs through one Git process. A tree
+    # entry is mode/name, NUL, then a binary object ID (20 or 32 bytes).
+    with subprocess.Popen(["git", "cat-file", "--batch", "--follow-symlinks"], cwd=top,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as batch:
+        assert batch.stdin is not None and batch.stdout is not None
+        batch.stdin.write(f"{base}^{{tree}}\n".encode())
+        batch.stdin.flush()
+        header = batch.stdout.readline().split()
+        if len(header) != 3 or header[1] != b"tree":
+            raise subprocess.CalledProcessError(1, batch.args)
+        tree = batch.stdout.read(int(header[2]) + 1)[:-1]
+        offset = 0
+        while offset < len(tree):
+            end = tree.index(b"\0", offset)
+            name = tree[offset:end].split(b" ", 1)[1].decode("utf-8")
+            if name.startswith("requirements") and name.endswith(".txt"):
+                inputs.add(name)
+            offset = end + 1 + len(header[0]) // 2
+        selected = sorted(inputs)
+        blobs, errors = batch.communicate("".join(f"{base}:{path}\n" for path in selected).encode())
+        if batch.returncode:
+            raise subprocess.CalledProcessError(batch.returncode, batch.args, stderr=errors)
     with tempfile.TemporaryDirectory() as folder:
-        tmp = str(Path(folder) / "base")
-        subprocess.run([*git, "worktree", "add", "-q", "--detach", tmp, base], cwd=top, env=plain,
-                       capture_output=True, check=True)
-        try:
-            wanted = files(Path(tmp), cfg)
-        finally:
-            subprocess.run([*git, "worktree", "remove", "--force", tmp], cwd=top, env=plain,
-                           capture_output=True)
-    return {path for path in paths
-            if path in wanted and show(head, path) == wanted[path].encode("utf-8")}
+        snapshot = Path(folder)
+        for path in swift_paths:
+            target = snapshot / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.touch()
+        offset = 0
+        for path in selected:
+            end = blobs.index(b"\n", offset)
+            header = blobs[offset:end].split()
+            offset = end + 1
+            if header[-1] == b"missing":
+                continue
+            size = int(header[-1])
+            content = blobs[offset:offset + size]
+            offset += size + 1
+            if len(header) != 3:  # A dangling, cyclic or external link has no repo file to read.
+                content = b""
+            target = snapshot / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        wanted = files(snapshot, cfg, husky=hooks.relative_to(top).as_posix() if hooks else "",
+                       check_syntax=False, ui_paths=ui_paths)
+        if (prcheck.CI_SETUP_PATH in paths and WORKFLOW_PATH in wanted
+                and cfg.get("repo") != "forge-source"
+                and not (snapshot / prcheck.CI_SETUP_PATH).exists()):
+            wanted[prcheck.CI_SETUP_PATH] = prcheck.CI_SETUP
+    candidates = [path for path in paths if path in wanted]
+    if not candidates:
+        return set()
+    after = hashes if hashes is not None else (
+        entries("ls-tree", "-rz", head, "--", *candidates) if head else
+        entries("ls-files", "--stage", "-z", "--", *candidates))
+    algorithm = "sha256" if any(len(oid) == 64 for oid in after.values()) else "sha1"
+    matched = set()
+    for path in candidates:
+        content = wanted[path].encode("utf-8")
+        digest = hashlib.new(algorithm, f"blob {len(content)}\0".encode() + content).hexdigest()
+        if after.get(path) == digest or not content and path not in after:
+            matched.add(path)
+    return matched
 
 
 def command_page() -> str:
@@ -412,14 +706,109 @@ def differing(top: Path, wanted: dict[str, str]) -> list[str]:
     changed = []
     for rel, text in wanted.items():
         path = top / rel
-        current = path.read_bytes().decode("utf-8") if rel == "AGENTS.md" and path.is_file() else read(path)
-        if rel == "AGENTS.md":
+        raw = rel == "AGENTS.md" or rel.endswith("/skills/impeccable/scripts/impeccable.cmd")
+        current = path.read_bytes().decode("utf-8") if raw and path.is_file() else read(path)
+        if rel == "AGENTS.md" or not raw:
             current, text = current.replace("\r\n", "\n"), text.replace("\r\n", "\n")
         if current != text or not text and path.exists(): changed.append(rel)
     return changed
 
 
-def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset()) -> list[str]:
+def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> str:
+    if cfg.get("repo") == "forge-source":
+        return ""
+    previous = repo._pin(repo.read_blob(top, f"origin/{repo.default_branch(top)}:forge.toml") or "")
+    removed = []
+    migrated = []
+    for rel in (WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH):
+        if rel not in wanted:
+            continue
+        if rel != WORKFLOW_PATH and (not previous or f"v{previous}" == cfg["version"]):
+            continue
+        current = read(top / rel)
+        if not current or current == wanted[rel]:
+            continue
+        # Use the committed workflow from when its generated header was written.
+        # Re-rendering can change steps as the repo's settings and lockfiles change.
+        baseline = ""
+        header = re.match(r"# Generated by forge sync for Forge v[\w.-]+;", current)
+        if header:
+            _, _, remainder = current.partition("\n")
+            marker, _, body = remainder.partition("\n")
+            if marker == prcheck.workflow_digest(body):
+                continue
+            # The digest distinguishes different renders of the same release.
+            marked = re.fullmatch(rf"{prcheck.WORKFLOW_DIGEST}[0-9a-f]{{64}}", marker)
+            marker_pattern = f"{marker}$" if marked else "# Generated by forge sync for Forge "
+            commit = repo.git("log", "-1", "--format=%H",
+                              f"-G^{marker_pattern}", "HEAD", "--", rel, cwd=top)
+            if commit:
+                baseline = repo.read_blob(top, f"{commit}:{rel}") or ""
+            if not baseline.startswith(header[0]):
+                baseline = ""
+            if marked and baseline:
+                _, _, baseline_body = baseline.partition("\n")
+                baseline_marker, _, baseline_body = baseline_body.partition("\n")
+                if baseline_marker != prcheck.workflow_digest(baseline_body):
+                    baseline = ""
+            if current == baseline:
+                continue
+        try:
+            jobs = prcheck.workflow_entries(current)
+            generated = prcheck.workflow_entries(baseline)
+        except ValueError:
+            repo.refuse(("Forge cannot read the YAML in {path}.",
+                         "Correct the workflow on the default branch before you continue the upgrade."),
+                        path=rel)
+        replacement = prcheck.workflow_entries(wanted[rel])
+        if rel != WORKFLOW_PATH:
+            removed.extend(prcheck.removed_entries(jobs, replacement, generated))
+            continue
+        for job_id, job in jobs.items():
+            if job_id not in replacement and job_id not in generated:
+                removed.append(job.get("name") or job_id)
+            old_steps = generated.get(job_id, {}).get("steps", [])
+            new_steps = replacement.get(job_id, {}).get("steps", [])
+            after_tests = False
+            for index, step in enumerate(job.get("steps", []), 1):
+                if job["steps"][:index].count(step) <= max(old_steps.count(step), new_steps.count(step)):
+                    after_tests |= "forge test --" in step.get("run", "")
+                    continue
+                name = step.get("name") or step.get("id") or step.get("uses") or f"step {index}"
+                if (after_tests or not any(s.get("uses") == "./.github/actions/forge-setup" for s in new_steps)
+                        or step.keys() - {"name", "run", "uses", "with", "env", "shell", "working-directory"}
+                        or re.search(r"\$\{\{[^}]*\b(?:secrets|steps|matrix|needs)\b", str(step))):
+                    removed.append(f"{job_id} / {name}")
+                    continue
+                step = dict(step)
+                if "run" in step:
+                    runner = replacement[job_id].get("runs-on", "")
+                    step.setdefault("shell", "pwsh" if runner.startswith("windows-") else "bash")
+                step["if"] = f"github.job == '{job_id}'"
+                migrated.append(step)
+    if removed:
+        repo.refuse(("Forge cannot move these CI entries safely: {entries}.",
+                     "Move them to a client workflow before you run Forge again."),
+                    entries=", ".join(removed))
+    setup = top / prcheck.CI_SETUP_PATH
+    if not migrated:
+        return "" if setup.exists() or setup.is_symlink() else prcheck.CI_SETUP
+
+    from yaml import safe_dump
+
+    content = safe_dump({"name": "Client CI setup", "description": "Set up tools and run client checks",
+                         "runs": {"using": "composite", "steps": migrated}}, sort_keys=False)
+    if setup.exists() or setup.is_symlink():
+        if read(setup) != content:
+            repo.refuse(("Client CI setup already exists at {path}.",
+                         "Move the new CI steps into that file before you run Forge again."),
+                        path=prcheck.CI_SETUP_PATH)
+        return ""
+    return content
+
+
+def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset(), *,
+          ui_paths: Collection[str] | None = None) -> list[str]:
     """Write the files that differ from what sync makes, except those in keep; returns them. Never
     on the default branch."""
     # First, AGENTS.md and CLAUDE.md become regular files holding the text their link led to (none
@@ -430,11 +819,20 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset()) ->
             repo.refuse(REFUSALS["outside"], path=rel)
     if links:
         repo._work_branch(top)
+        if cfg.get("repo") == "client" and (ui_paths is None or ui_candidates(ui_paths)):
+            design_skills.files(top, ui_paths, install=True)
     for rel, text in links.items():
         (top / rel).unlink()
         if text or rel == "AGENTS.md":
             write_file(top, rel, text)
-    wanted = files(top, cfg)
+    wanted = files(top, cfg, ui_paths=ui_paths)
+    wanted_workflows = {rel: wanted[rel] for rel in (WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH)
+                        if rel in wanted and rel not in keep}
+    if WORKFLOW_PATH in wanted_workflows:
+        setup = _client_ci_setup(top, cfg.get("shared", cfg), wanted_workflows)
+        if setup:
+            # Save the client steps before replacing the generated workflow.
+            wanted = {prcheck.CI_SETUP_PATH: setup, **wanted}
     changed = [rel for rel in differing(top, wanted) if rel not in keep]
     if changed:
         repo._work_branch(top)  # the shared rule: a born default branch or a detached HEAD refuses
@@ -442,9 +840,77 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset()) ->
     for rel in changed:
         if wanted[rel]:
             write_file(top, rel, wanted[rel])
+            if rel == prcheck.CI_SETUP_PATH and repo.run(
+                "git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top
+            ).returncode == 0:
+                # Commit the new client action with the workflow that calls it.
+                repo.git("add", "--", rel, cwd=top)
         else:
             (top / rel).unlink()
+    shared = cfg.get("shared", cfg)
+    if _client_tests_in_ci(top, shared):
+        _warn_local_tests(top, shared)
     return changed + [rel for rel in links if rel not in changed]
+
+
+def check_guides(top: Path, changed_files: list[str]) -> None:
+    """Check branch guide edits without blocking unrelated work on inherited drift."""
+    if not any(path.startswith(("src/forge/templates/", "src/forge/standards.md",
+                                "src/forge/release-notes/", ".claude/skills/", ".codex/skills/")) for path in changed_files):
+        return
+    is_source = repo.config(top)["repo"] == "forge-source"
+    if is_source:
+        package = top / "src"
+        script = f"""import sys, json
+sys.path.insert(0, {json.dumps(package.as_posix())})
+from forge import repo, sync
+top = repo.root()
+tracked = set(repo.git('ls-files', '-z', '--', '.claude/skills', '.codex/skills', cwd=top).split('\\0'))
+wanted = {{rel: text for rel, text in sync.files(top, repo.config(top)).items() if rel in tracked}}
+print(json.dumps(sync.differing(top, wanted)))
+"""
+        result = repo.run(sys.executable, "-B", "-c", script, cwd=top)
+        result.check_returncode()
+        changed = json.loads(result.stdout)
+    else:
+        tracked = set(repo.git("ls-files", "-z", "--", ".claude/skills", ".codex/skills", cwd=top).split("\0"))
+        wanted = files(top, repo.config(top), ui_paths=tracked.intersection(changed_files))
+        changed = differing(top, {rel: text for rel, text in wanted.items() if rel in tracked})
+    if changed:
+        sync_cmd = "uv run --frozen forge sync" if is_source else "forge sync"
+        repo.refuse(("Generated guides need updating: {paths}.",
+                     "in {folder}, run {sync_cmd}, then commit the generated guides and run close again."),
+                    paths=", ".join(changed), folder=top.as_posix(), sync_cmd=sync_cmd)
+
+
+def refresh_merged_guides(top: Path, before: str) -> None:
+    """Keep committed skill copies current when a default merge changes their templates."""
+    incoming = repo.git("diff", "--name-only", before, "HEAD", "--",
+                        "src/forge/templates", "src/forge/standards.md", "src/forge/release-notes", cwd=top)
+    if not incoming:
+        return
+    # The merge can change the renderers as well as their templates. Import the merged
+    # checkout in a fresh process, rather than use modules loaded before the merge.
+    is_source = repo.config(top)["repo"] == "forge-source"
+    package = top / "src" if is_source else Path(__file__).resolve().parent.parent
+    options = {} if is_source else {"ui_paths": ()}
+    script = f"""import sys
+sys.path.insert(0, {json.dumps(package.as_posix())})
+from forge import repo, sync
+top = repo.root()
+tracked = set(repo.git('ls-files', '-z', '--', '.claude/skills', '.codex/skills', cwd=top).split('\\0'))
+wanted = {{rel: text for rel, text in sync.files(top, repo.config(top), **{options!r}).items() if rel in tracked}}
+changed = sync.differing(top, wanted)
+for rel in changed:
+    if wanted[rel]:
+        sync.write_file(top, rel, wanted[rel])
+    else:
+        (top / rel).unlink()
+if changed:
+    repo.git('add', '--', *changed, cwd=top)
+    repo.git('commit', '-q', '--amend', '--no-edit', cwd=top)
+"""
+    repo.run(sys.executable, "-B", "-c", script, cwd=top).check_returncode()
 
 
 def install_shims(top: Path, cfg: dict[str, Any]) -> bool:
@@ -502,9 +968,92 @@ def install_merge_rules(top: Path) -> bool:
     return changed
 
 
+def upgrade_review_models(text: str) -> tuple[str, list[str]]:
+    """Migrate Terra review pins while keeping the rest of forge.toml intact."""
+    data = tomllib.loads(text)
+    changed = []
+    for kind in ("review", "light_review"):
+        entry = data.get("models", {}).get(kind, {})
+        name = f"models.{kind}"
+        if "codex" in entry:
+            entry = entry["codex"]
+            name += ".codex"
+        if entry.get("model") != "gpt-6.1-terra":
+            continue
+        text = _set_review_value(text, data, entry, "model", "gpt-6.3-astra")
+        text = _set_review_value(text, data, entry, "effort", "high")
+        changed.append(name)
+    return text, changed
+
+
+def _set_review_value(text: str, expected: dict, entry: dict, key: str, value: str) -> str:
+    if entry.get(key) == value:
+        return text
+    missing = key not in entry
+    entry[key] = value
+    field = "model" if missing else key
+    # Use TOML to check the full result. The same field can occur in another table,
+    # a comment or a multiline value, as well as in a dotted key or an inline table.
+    atom = r"""(?:[\w-]+|"(?:\\.|[^"\\\r\n])*"|'[^'\r\n]*')"""
+    assignment = re.compile(
+        rf"""(?<![\w."'-])(?P<prefix>(?:{atom}[ \t]*\.[ \t]*)*)"""
+        rf"""(?:{field}|"{field}"|'{field}')[ \t]*=[ \t]*"""
+        r"""(?P<string>\"\"\"(?:\\[\s\S]|(?!\"\"\")[\s\S])*\"\"\""{0,2}|"""
+        r"""'''(?:(?!''')[\s\S])*''''{0,2}|"(?:\\.|[^"\\\r\n])*"|'[^'\r\n]*')"""
+    )
+    for match in assignment.finditer(text):
+        start, end = match.span("string")
+        if missing:
+            field_text = f'{match["prefix"]}{key} = "{value}"'
+            newline = "\r\n" if "\r\n" in text else "\n"
+            candidates = (text[:end] + ", " + field_text + text[end:],
+                          text[:match.start()] + field_text + newline + text[match.start():])
+        else:
+            quote = text[start]
+            candidates = (text[:start] + f"{quote}{value}{quote}" + text[end:],)
+        for candidate in candidates:
+            try:
+                if tomllib.loads(candidate) == expected:
+                    return candidate
+            except tomllib.TOMLDecodeError:
+                continue
+    raise ValueError(f"Forge could not safely set the Codex review {key}")
+
+
 def sync(args: argparse.Namespace) -> None:
+    from forge import agent_tools, codex, quicktest, release_notes
     top = repo.root()
     cfg = repo.config(top)
+    from forge import upgrade
+
+    preflight_ui(cfg)
+    settings = top / "forge.toml"
+    text = settings.read_bytes().decode("utf-8")
+    item = repo.current_branch(top).removeprefix("fix/")
+    migrated = []
+    upgrading = item.startswith(upgrade.PREFIX) and upgrade.made(
+        item, repo.read_state(item, top) or {}, cfg["version"])
+    if upgrading:
+        try:
+            edited, migrated = upgrade_review_models(text)
+        except ValueError as exc:
+            repo.refuse(REFUSALS["cant_merge"], path="forge.toml", problem=str(exc))
+        if migrated:
+            settings.write_bytes(edited.encode("utf-8"))
+            cfg = repo.config(top)
+    for driver in agent_tools.setup_routes(cfg):
+        if driver.private_sdk and driver.health(reuse=False):
+            driver.install_sdk()
+    if upgrading and tomllib.loads(repo.git("show", "HEAD:forge.toml", cwd=top)).get("version") != cfg["version"]:
+        migrated_note = " Forge changed the Terra review settings to Astra at high effort." if migrated else ""
+        print("New repos use GPT-6.3 Astra for Codex work." + migrated_note +
+              ' To switch your other Codex settings, set model = "gpt-6.3-astra" and '
+              'effort = "medium" in forge.toml. Use effort = "high" for reviews and plan reads.',
+              flush=True)
+    guide = read(top / ".claude/skills/forge/SKILL.md")
+    if cfg.get("repo") == "forge-source" and f"../../../{release_notes.GUIDE}" in guide:
+        guide = read(top / release_notes.GUIDE)
+    first = "`R-<n>:`" not in guide
     changed = write(top, cfg)
     if cfg.get("repo") == "forge-source":
         page = command_page()
@@ -514,10 +1063,53 @@ def sync(args: argparse.Namespace) -> None:
             changed.append("docs/commands.md")
     for rel in changed:
         print(f"Wrote {rel}")
+    if first:
+        from forge import records
+
+        lines = records.old_spec_lines(top)
+        if lines:
+            print("These spec lines seem to repeat a rule instead of naming its R- ID:")
+            print("\n".join(lines))
+            print('Next: forge fix start "Specs state each rule once" --done '
+                  '"Each VAL, UAT and AC line in docs/specs names the R- rule it checks" --kind mechanical')
     if install_shims(top, cfg):
         print("Installed the git hooks that check each commit and push.")
     elif not changed:
         print(f"Nothing to change: the adapters and git hooks already match Forge {cfg['version']}.")
+    if "test_place" not in tomllib.loads(text):
+        if repo.test_place(cfg) == "ci":
+            print('Forge runs change tests in CI because forge.toml names checks. To run them on this '
+                  'machine, write test_place = "local".')
+        else:
+            missing = 'app test check' if cfg['checks'] else 'checks'
+            print(f'Forge runs change tests on this machine because forge.toml names no {missing}. To '
+                  'run them in CI, write test_place = "ci".')
+    if cfg.get("repo") == "client":
+        try:
+            old = repo._pin(repo.read_blob(top, f"origin/{repo.default_branch(top)}:forge.toml") or "")
+            if old and release_notes._key(str(cfg["version"])) > release_notes._key(old):
+                from forge import antigravity
+
+                antigravity.clean_old_data(top)
+                print(MERGE_GUIDE_NOTICE)
+        except (OSError, ValueError):
+            pass
+    release_notes.upgrade_notice(top, cfg)
+    quicktest.combined_note(top, cfg)  # upgrade runs the new release's sync, so this line comes from it
+    quicktest.faster_checks(top)
+    codex.preserve_chats(top)  # after every file is written, so a chat problem only warns
+
+
+_MOD = "symphony-forge@symphony-forge"
+_FORGE_REPOS = ("vrknetha/symphony-forge", "knacklabs/symphony-forge")
+
+
+def _from_forge(market: dict) -> bool:
+    """A marketplace row from Claude Code that comes from Forge's own GitHub repository."""
+    if market.get("source") == "github":
+        return market.get("repo") in _FORGE_REPOS
+    return market.get("source") == "git" and str(market.get("url", "")).removesuffix(".git") in {
+        f"https://github.com/{name}" for name in _FORGE_REPOS}
 
 
 def install_mod(top: Path) -> None:
@@ -539,14 +1131,46 @@ def install_mod(top: Path) -> None:
         installed = json.loads(run("list", "--json"))
         if not isinstance(markets, list) or not isinstance(installed, list):
             raise ValueError("Claude Code returned an unreadable plugin list")
-        if not any(isinstance(row, dict) and row.get("name") == "forge" for row in markets):
-            run("marketplace", "add", "knacklabs/symphony-forge")
-        run("marketplace", "update", "forge")
-        if any(isinstance(row, dict) and row.get("id") == "forge@forge"
-               and row.get("scope") == "user" for row in installed):
-            run("update", "forge@forge", "--scope", "user")
+        rows = {row.get("name"): row for row in markets if isinstance(row, dict)}
+        old = rows.get("forge") or {}
+        # Only Forge's own old marketplace moves; another publisher's forge stays.
+        ours = _from_forge(old)
+        if "symphony-forge" in rows and not _from_forge(rows["symphony-forge"]):
+            print("- Warning: Forge did not install its pane plugin, because Claude Code already has a "
+                  "symphony-forge marketplace from another source. Remove that marketplace in Claude Code, "
+                  "then run forge sync.", file=sys.stderr)
+            return
+        if "symphony-forge" not in rows:
+            # Claude Code keeps the old name when the same GitHub shorthand is added again.
+            same = old.get("source") == "github" and old.get("repo") == "vrknetha/symphony-forge"
+            run("marketplace", "add", "https://github.com/vrknetha/symphony-forge.git" if same
+                else "vrknetha/symphony-forge")
+        run("marketplace", "update", "symphony-forge")
+        mine = [row for row in installed if isinstance(row, dict)]
+        if any(row.get("id") == _MOD and row.get("scope") == "user" for row in mine):
+            run("update", _MOD, "--scope", "user")
         else:
-            run("install", "forge@forge", "--scope", "user")
+            run("install", _MOD, "--scope", "user")
+        if ours:
+            mine = [row for row in json.loads(run("list", "--json")) if isinstance(row, dict)]
+            new = next((row for row in mine if row.get("id") == _MOD and row.get("scope") == "user"), None)
+            if not new:
+                raise ValueError(f"Claude Code does not list {_MOD} after its install")
+            # Until the next release tag, the catalog can still deliver the previous release, whose
+            # files name the plugin forge; Claude Code would still load it as forge.
+            path = new.get("installPath")
+            manifest = Path(path, ".claude-plugin", "plugin.json") if isinstance(path, str) and path else None
+            named = json.loads(manifest.read_text("utf-8")) if manifest and manifest.is_file() else {}
+            if not isinstance(named, dict) or named.get("name") != "symphony-forge":
+                raise ValueError("the new plugin's files still carry the old name forge until the next Forge "
+                                 "release, so the old plugin stays")
+            old_user = [row for row in mine if row.get("id") == "forge@forge" and row.get("scope") == "user"]
+            if old_user:
+                run("uninstall", "forge@forge", "--scope", "user")
+                # Removing a marketplace also removes every install from it. Remove only the user
+                # declaration: a project's own declaration of it stays in the project's settings.
+                if not any(str(row.get("id", "")).endswith("@forge") for row in mine if row not in old_user):
+                    run("marketplace", "remove", "forge", "--scope", "user")
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         detail = str(error).splitlines()[0]
         print(f"- Warning: Could not update the Forge mod: {detail}; run forge sync to retry.", file=sys.stderr)

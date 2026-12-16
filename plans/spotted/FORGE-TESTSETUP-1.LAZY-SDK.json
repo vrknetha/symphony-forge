@@ -1,0 +1,125 @@
+{
+  "items": [
+    {
+      "key": "bug\t.github/workflows/codex-smoke.yml\tMultiline codex-smoke run step breaks test_lanes_ci workflow assertion\tFORGE-TESTSETUP-1/LAZY-SDK",
+      "kind": "bug",
+      "path": ".github/workflows/codex-smoke.yml",
+      "line": 22,
+      "text": "Multiline codex-smoke run step breaks test_lanes_ci workflow assertion",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\t.github/workflows/codex-smoke.yml\tNot done: Plan check 4: opt-in smoke tests depend on repo's eager SDK copies\tFORGE-TESTSETUP-1/LAZY-SDK",
+      "kind": "bug",
+      "path": ".github/workflows/codex-smoke.yml",
+      "line": 22,
+      "text": "Not done: Plan check 4: opt-in smoke tests depend on repo's eager SDK copies",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/conftest.py\tDynamic doctor_sdks callers miss claude_agent_sdk stub and corrupt shared sdk_data cache\tFORGE-TESTSETUP-1/LAZY-SDK",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 760,
+      "text": "Dynamic doctor_sdks callers miss claude_agent_sdk stub and corrupt shared sdk_data cache",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/conftest.py\tNot done: The full local suite passes with networking disabled and an empty test cache.\tFORGE-TESTSETUP-1/LAZY-SDK",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 759,
+      "text": "Not done: The full local suite passes with networking disabled and an empty test cache.",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/conftest.py\tRepo clones without request and subprocess sync callers bypass lazy SDK setup\tFORGE-TESTSETUP-1/LAZY-SDK",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 432,
+      "text": "Repo clones without request and subprocess sync callers bypass lazy SDK setup",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_busy_repo_views_finish_quickly.py\tThe cold next case exceeds five seconds on this part's base and passes on the current default branch after the queue performance fix.",
+      "kind": "bug",
+      "path": "tests/test_busy_repo_views_finish_quickly.py",
+      "line": 183,
+      "text": "The cold next case exceeds five seconds on this part's base and passes on the current default branch after the queue performance fix.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_codex_setup.py\tThe prepared-mode doctor check recorded zero hook events where six were expected, including on the pre-change revision.",
+      "kind": "bug",
+      "path": "tests/test_codex_setup.py",
+      "line": 128,
+      "text": "The prepared-mode doctor check recorded zero hook events where six were expected, including on the pre-change revision.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_doctor_fix.py\tdoctor --fix tests omit Claude Agent SDK, failing uv assertions and triggering real installs\tFORGE-TESTSETUP-1/LAZY-SDK",
+      "kind": "bug",
+      "path": "tests/test_doctor_fix.py",
+      "line": 196,
+      "text": "doctor --fix tests omit Claude Agent SDK, failing uv assertions and triggering real installs",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pane_session.py\tThe pane session startup check missed its 50 ms limit on the default branch as well as in the full offline run.",
+      "kind": "bug",
+      "path": "tests/test_pane_session.py",
+      "line": 71,
+      "text": "The pane session startup check missed its 50 ms limit on the default branch as well as in the full offline run.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_worker.py\tinstall_claude(worker=False), approve_story, and Codex test helpers miss SDK setup\tFORGE-TESTSETUP-1/LAZY-SDK",
+      "kind": "bug",
+      "path": "tests/test_worker.py",
+      "line": 24,
+      "text": "install_claude(worker=False), approve_story, and Codex test helpers miss SDK setup",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/conftest.py\tNot done: The full local suite passes with networking disabled and an empty test cache.",
+      "kind": "edge",
+      "path": "tests/conftest.py",
+      "line": 762,
+      "text": "Not done: The full local suite passes with networking disabled and an empty test cache.",
+      "from": "review",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

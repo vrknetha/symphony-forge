@@ -4,16 +4,20 @@
     "check_run": {"__typename": "CheckRun", "databaseId": 111371488290, "name": "forge-pr-check", "status": "COMPLETED", "conclusion": "FAILURE", "completedAt": "2026-10-04T05:41:48Z"},
     "commit_status": {"__typename": "StatusContext", "id": "SC_kwDNIULPAAAADOrMkdw", "context": "buildkite/docs-preview", "state": "FAILURE", "createdAt": "2026-10-02T19:32:15Z"}
   },
-  "next": {
-    "version": "1.2.3",
-    "repo_root": "/example/repo",
-    "next": {"command": null, "line": "The fix polish is ready and waiting for someone to merge it."},
-    "items": [],
-    "events": []
-  },
   "board": {
     "version": "1.2.3",
     "repo_root": "/example/repo",
+    "team": {
+      "sentence": null,
+      "counts": {
+        "stories": {"done": 0, "building": 0, "approved, not started": 0, "waiting for approval": 0, "planning": 1, "no plan yet": 0},
+        "parts": {"done": 0, "ready to merge": 0, "in progress": 0, "to do": 0},
+        "fixes": {"done": 0, "ready to merge": 1, "in progress": 0, "to do": 0},
+        "finished_last_7_days": {"parts": 0, "fixes": 0}
+      },
+      "needs_you": null, "in_progress": null, "blocked": null,
+      "pace": null, "go_live": null, "trends": null, "around_forge": null
+    },
     "events": [],
     "items": [
       {
@@ -21,6 +25,8 @@
         "kind": "fix",
         "title": "Polish the guide",
         "stage": "ready",
+        "state": "ready to merge",
+        "merged_at": null,
         "activity": {"status": "idle"},
         "idle_since": null,
         "stalled": false,
@@ -40,7 +46,8 @@
           {"name": "Merge", "status": null, "started_at": null, "ended_at": null, "seconds": null}
         ],
         "occurrences": [],
-        "next": {"command": null, "line": "Polish the guide is ready and waiting for someone to merge it."},
+        "next": {"command": null, "line": "Polish the guide is ready to merge.", "step": "merge its pull request, then forge next"},
+        "needs_person": false,
         "children": []
       },
       {
@@ -48,6 +55,8 @@
         "kind": "story",
         "title": "Board shows each story in plain English",
         "stage": "planning",
+        "state": "planning",
+        "merged_at": null,
         "activity": {"status": "idle"},
         "idle_since": null,
         "stalled": false,
@@ -67,10 +76,18 @@
           {"name": "Merge", "status": null, "started_at": null, "ended_at": null, "seconds": null}
         ],
         "occurrences": [],
-        "next": {"command": "forge read WAIT", "line": "Planning Board shows each story in plain English: plans/WAIT.read.md is missing."},
+        "next": {"command": "forge read WAIT", "line": "Planning Board shows each story in plain English: plans/WAIT.read.md is missing.", "step": "forge read WAIT"},
+        "needs_person": false,
         "children": []
       }
     ]
+  },
+  "reviewing": {
+    "round": 1,
+    "activity": {"status": "running", "action": "review"},
+    "worker": {"kind": "review", "tool": "codex", "model": "gpt-6-sol", "effort": "high", "round": 1,
+               "started_at": "2026-10-16T12:00:00Z", "elapsed": 87},
+    "gates": {"plan_read": {"status": "none"}, "review": {"status": "running"}, "ci": {"status": "none"}}
   },
   "live": {
     "activity": {"status": "running", "action": "worker"},

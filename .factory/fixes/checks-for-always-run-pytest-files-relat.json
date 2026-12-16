@@ -1,0 +1,51 @@
+{
+  "base": "3420996346d094a6ce11cbad4c44aec3a58b6dc6",
+  "branch": "fix/checks-for-always-run-pytest-files-relat",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22f8f-56f7-79b1-aa4c-bd30c791c046",
+    "head": null,
+    "start": "932824037c188d273179f3f68678553a3eefe76f"
+  },
+  "done_when": "All three named tests pass locally, including both Node runner variants, with their checks for the approved guidance and test behavior intact.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "128ef3cc71bb01d042c9c91538a82b847b5f651bb42e62930fa601104a45ff04",
+    "changed": "e1b92602eccabddab4a535841119ec39d05ee3a0d59679bf86c813acd564c267",
+    "commit": "891e7bbd62a43b9195306452e6e8e10bdbb89aae",
+    "dismissals": [],
+    "findings": [],
+    "id": "6fd51b3b-f384-47fc-a43a-ab2b774120df",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T03:03:33.489897+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T03:04:05.989573+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T03:10:22.847446+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "4bc5c1a8ddd802789a721cddc67593c081d5b9ef",
+    "keys": {},
+    "round": null
+  },
+  "why": "Checks for always-run pytest files, related Jest and Vitest tests, and the starter\u2019s timing refresh command still look in the old location, blocking v1.2.55.",
+  "worker": "codex"
+}

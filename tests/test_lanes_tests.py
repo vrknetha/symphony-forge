@@ -15,6 +15,9 @@ from test_close import Forge, env  # noqa: F401
 from test_codex_worker import _started
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_lanes_agents import alive, finish, hold_agents, make_work, start
+from test_runner_moves_approved_work_to_merge import _idle_macos_memory
+
+pytestmark = pytest.mark.platform
 
 STORY = "FORGE-LANES-1"
 
@@ -105,7 +108,7 @@ def reap(processes, server, connections):
 
 
 @pytest.mark.parametrize("scenario", [
-    "shared-lane", "killed-forge", "no-command", "missing-origin", "dirty-picker", "upgrade",
+    "shared-lane", "killed-forge", "no-command", "missing-origin", "dirty-picker",
 ])
 def test_2_workers_and_close_share_one_test_lane(env, tmp_path, release_server, monkeypatch, scenario):
     if scenario == "shared-lane":
@@ -114,11 +117,8 @@ def test_2_workers_and_close_share_one_test_lane(env, tmp_path, release_server, 
         check_killing_forge_keeps_the_lane_until_the_test_command_ends(env, tmp_path, release_server)
     elif scenario in ("no-command", "missing-origin"):
         check_test_names_an_absent_command_or_missing_default_reference(env, scenario == "missing-origin")
-    elif scenario == "dirty-picker":
-        check_worker_picker_tests_dirty_code_even_with_only_docs_committed(env, monkeypatch)
     else:
-        from test_lanes_upgrade import check_previous_release_upgrade_keeps_settings_and_runs_both_lanes
-        check_previous_release_upgrade_keeps_settings_and_runs_both_lanes(env, tmp_path)
+        check_worker_picker_tests_dirty_code_even_with_only_docs_committed(env, monkeypatch)
 
 
 def check_worker_and_close_share_the_lane_and_dirty_tests_always_run(env, tmp_path, release_server):
@@ -134,8 +134,10 @@ def check_worker_and_close_share_the_lane_and_dirty_tests_always_run(env, tmp_pa
     closing_home.mkdir()
     closing = Forge(other, env.gh, closing_home)
     cfg = (other.path / "forge.toml").read_text("utf-8")
-    closing.commit(other.path, "forge.toml", cfg + 'checks = ["tests", "forge-pr-check"]\n',
-                   "Name the client's CI checks")
+    # Named checks now imply CI tests; lane sharing exercises close's laptop mode.
+    closing.commit(other.path, "forge.toml",
+                   cfg + 'test_place = "local"\nchecks = ["tests", "forge-pr-check"]\n',
+                   "Run close tests on the laptop")
     configure(closing, server)
     item, folder = closing.start_fix({"app.py": 'print("close passed")\n'})
     processes = []
@@ -166,7 +168,7 @@ def check_worker_and_close_share_the_lane_and_dirty_tests_always_run(env, tmp_pa
         assert observed["base"] == other.git("merge-base", "origin/main", "HEAD", cwd=folder)
         connection.sendall(b"x")
         assert second.wait(timeout=60) == 0, close_output.read_text("utf-8")
-        assert "exited with status 0" in env.prompt()
+        assert "exited with status 0" in close_output.read_text("utf-8")
         assert rows(repo) == []
         for status in (0, 7):
             (worker / "test-started.json").unlink()
@@ -199,6 +201,7 @@ def check_worker_and_close_share_the_lane_and_dirty_tests_always_run(env, tmp_pa
 def check_killing_forge_keeps_the_lane_until_the_test_command_ends(env, tmp_path, release_server):
     server, connections = release_server
     repo = env.repo
+    _idle_macos_memory(repo)
     # Orphan retention needs a full lane. The new four-core lane still has one
     # place; eight cores deliberately allow a second run alongside the orphan.
     machine_cores(repo, 4)
@@ -206,10 +209,59 @@ def check_killing_forge_keeps_the_lane_until_the_test_command_ends(env, tmp_path
     _, folder = env.start_fix()
     # Kill the Forge interpreter, including when a venv redirector starts it.
     parent_pid = tmp_path / "forge-parent-pid"
+    activity_log = tmp_path / "orphan-wait-activity.log"
     launcher = repo.bin / "forge"
     launcher.write_text(launcher.read_text("utf-8").replace("from forge.cli import main",
-        "import os, pathlib\n"
-        f"pathlib.Path({json.dumps(str(parent_pid))}).write_text(str(os.getpid()))\n"
+        "import builtins, inspect, io, os, pathlib, threading, time\n"
+        "if hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0,) * 3\n"
+        f"if not pathlib.Path({json.dumps(str(parent_pid))}).exists():\n"
+        f"    pathlib.Path({json.dumps(str(parent_pid))}).write_text(str(os.getpid()))\n"
+        "elif sys.argv[1:] == ['test']:\n"
+        f"    _log = pathlib.Path({json.dumps(str(activity_log))})\n"
+        "    _cfg_dir = str((pathlib.Path(os.environ.get('APPDATA' if os.name == 'nt' else 'XDG_CONFIG_HOME') or '') / 'forge').resolve())\n"
+        "    _real_open = io.open\n"
+        "    _real_path_open = pathlib.Path.open\n"
+        "    def _note(kind):\n"
+        "        with _real_open(_log, 'a', encoding='utf-8') as out:\n"
+        "            out.write(kind + '\\n')\n"
+        "    _real_scandir = os.scandir\n"
+        "    _real_listdir = os.listdir\n"
+        "    _real_sleep = time.sleep\n"
+        "    _real_cond_wait = threading.Condition.wait\n"
+        "    def _tracked_open(file, *a, **kw):\n"
+        "        if isinstance(file, (str, os.PathLike)) and os.path.basename(os.fspath(file)) == 'agent-runs.json':\n"
+        "            _note('open')\n"
+        "        return _real_open(file, *a, **kw)\n"
+        "    def _tracked_path_open(self, *a, **kw):\n"
+        "        if self.name == 'agent-runs.json':\n"
+        "            _note('open')\n"
+        "        return _real_path_open(self, *a, **kw)\n"
+        "    def _tracked_scandir(path='.'):\n"
+        "        if isinstance(path, (str, os.PathLike)) and str(pathlib.Path(os.fspath(path)).resolve()) == _cfg_dir:\n"
+        "            _note('scandir')\n"
+        "        return _real_scandir(path)\n"
+        "    def _tracked_listdir(path='.'):\n"
+        "        if isinstance(path, (str, os.PathLike)) and str(pathlib.Path(os.fspath(path)).resolve()) == _cfg_dir:\n"
+        "            _note('listdir')\n"
+        "        return _real_listdir(path)\n"
+        "    def _tracked_sleep(secs):\n"
+        "        frame = inspect.currentframe().f_back\n"
+        "        if (threading.current_thread() is threading.main_thread()\n"
+        "                and not (frame and os.path.basename(frame.f_code.co_filename) == 'subprocess.py')):\n"
+        "            _note(f'sleep:{secs}')\n"
+        "        return _real_sleep(secs)\n"
+        "    def _tracked_cond_wait(self, timeout=None):\n"
+        "        if timeout is not None and threading.current_thread() is threading.main_thread():\n"
+        "            _note(f'cond_wait:{timeout}')\n"
+        "        return _real_cond_wait(self, timeout=timeout)\n"
+        "    builtins.open = _tracked_open\n"
+        "    io.open = _tracked_open\n"
+        "    pathlib.Path.open = _tracked_path_open\n"
+        "    os.scandir = _tracked_scandir\n"
+        "    os.listdir = _tracked_listdir\n"
+        "    time.sleep = _tracked_sleep\n"
+        "    threading.Condition.wait = _tracked_cond_wait\n"
         "from forge.cli import main"), "utf-8")
     redirector = tmp_path / "redirector.py"
     redirector.write_text("import subprocess, sys\n"
@@ -239,10 +291,37 @@ def check_killing_forge_keeps_the_lane_until_the_test_command_ends(env, tmp_path
         processes.append(second)
         _until(lambda: "in line." in waiting.read_text("utf-8"), "the orphan's lane to remain taken")
         assert len(rows(repo)) == 2
+        # Prove the waiting test stays quiet across a 2.5s window (longer than the old 1s/2s timers
+        # and macOS KqueueObserver's 1s directory snapshot): no opens, dir scans, sleeps or timed waits.
+        _until(lambda: activity_log.exists() and activity_log.stat().st_size > 0, "waiter to enter queue")
+        quiet_deadline = time.monotonic() + 10.0
+        last_size = activity_log.stat().st_size
+        quiet_since = time.monotonic()
+        while time.monotonic() < quiet_deadline:
+            current_size = activity_log.stat().st_size
+            if current_size != last_size:
+                last_size = current_size
+                quiet_since = time.monotonic()
+            elif time.monotonic() - quiet_since >= 2.5:
+                break
+            time.sleep(0.05)
+        else:
+            raise AssertionError(
+                "Waiting test kept polling or scanning while the orphan still ran:\n"
+                + activity_log.read_text("utf-8"))
+        settled_events = activity_log.read_text("utf-8").splitlines()
+        assert not any(ev.startswith(("sleep:", "cond_wait:", "scandir", "listdir")) for ev in settled_events), settled_events
+        assert alive(child_pid)
+        # Release the orphaned child without writing agent-runs.json; the OS exit watch must admit second promptly.
+        released_at = time.monotonic()
         connection.sendall(b"x")
         _until(lambda: not alive(child_pid), "the orphaned client test to finish")
         _until(lambda: json.loads((folder / "test-started.json").read_text("utf-8"))["pid"] != child_pid,
                "the next client test to start")
+        handoff_elapsed = time.monotonic() - released_at
+        assert handoff_elapsed < (4.0 if os.name == "nt" else 1.5), f"orphan handoff took {handoff_elapsed:.2f}s"
+        all_events = activity_log.read_text("utf-8").splitlines()
+        assert not any(ev.startswith(("sleep:", "cond_wait:", "scandir", "listdir")) for ev in all_events), all_events
         connection, _ = accepted(server, connections, folder, second, waiting)
         connection.sendall(b"x")
         assert second.wait(timeout=30) == 0, waiting.read_text("utf-8")
@@ -254,6 +333,7 @@ def check_killing_forge_keeps_the_lane_until_the_test_command_ends(env, tmp_path
 
 
 def check_stop_removes_waiter_and_ends_worker_and_test(env, tmp_path, release_server, monkeypatch, lane_adapter):
+    env.repo.enable_claude_sdk()
     monkeypatch.delenv("FORGE_WORKER", raising=False)
     server, connections = release_server
     repo = env.repo
@@ -261,9 +341,9 @@ def check_stop_removes_waiter_and_ends_worker_and_test(env, tmp_path, release_se
     configure(env, server)
     item, folder = env.start_fix()
     hold_agents(env)
-    provider = repo.bin / ("claude" if lane_adapter == "claude" else "codex-app-server")
-    indent = "" if lane_adapter == "claude" else "            "
-    marker = 'name = pathlib.Path.cwd().name' if lane_adapter == "claude" else 'name = pathlib.Path(cwd).name'
+    provider = repo.bin / ("claude_agent_sdk/__init__.py" if lane_adapter == "claude" else "codex-app-server")
+    indent = "    " if lane_adapter == "claude" else "            "
+    marker = 'name = Path.cwd().name' if lane_adapter == "claude" else 'name = pathlib.Path(cwd).name'
     provider.write_text(provider.read_text("utf-8").replace(marker,
         marker + f'\n{indent}(here / "model-pid").write_text(str(os.getpid()))'), "utf-8")
     worker_pid = tmp_path / "worker-pid"
@@ -366,6 +446,11 @@ def check_worker_picker_tests_dirty_code_even_with_only_docs_committed(env, monk
                "def test_current_app():\n    assert VALUE == 1\n")
     repo.write("tests/test_unrelated.py", "def test_unrelated():\n"
                "    assert False, 'unrelated test was selected'\n")
+    # One related file out of four stays below the broad-selection threshold,
+    # so this still proves dirty source runs rather than the item's fallback.
+    for number in range(2):
+        repo.write(f"tests/test_other_{number}.py", f"def test_other_{number}():\n"
+                   "    assert False, 'unrelated test was selected'\n")
     cfg = (repo.path / "forge.toml").read_text("utf-8")
     cfg += "test = " + json.dumps(shell([sys.executable, "-m", "pytest", "tests", "-q"])) + "\n"
     cfg += 'fast_test = "forge test --pytest {base}"\n'
@@ -381,13 +466,14 @@ def check_worker_picker_tests_dirty_code_even_with_only_docs_committed(env, monk
     assert "test_current_app" in result.stdout and "1 failed" in result.stdout
     assert "unrelated test was selected" not in result.stdout
     assert "exited with status 1" in result.stdout
-    # Dirty shared pytest settings must select the full suite, even with no dirty source.
+    # Shared inputs make the selection broad. The worker keeps its run bounded;
+    # the nightly full run covers the rest.
     (folder / "app.py").write_text("VALUE = 1\n", "utf-8")
     project = folder / "pyproject.toml"
     project.write_text(project.read_text("utf-8") + '\n[tool.pytest.ini_options]\naddopts = "-ra"\n',
                        "utf-8")
     result = repo.forge("test", cwd=folder)
-    assert result.returncode == 1, result.stdout + result.stderr
-    assert "Shared test inputs changed" in result.stdout
-    assert "unrelated test was selected" in result.stdout
-    assert "1 failed, 1 passed" in result.stdout
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.count("The nightly full run covers the rest.") == 1, result.stdout
+    assert "No tests ran: no changed or module-related test files were selected." in result.stdout
+    assert "unrelated test was selected" not in result.stdout

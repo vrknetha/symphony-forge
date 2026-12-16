@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_settled_rounds.py\tThe guide test still expects a sentence that the updated dismissal rule replaced.",
+      "kind": "bug",
+      "path": "tests/test_settled_rounds.py",
+      "line": 100,
+      "text": "The guide test still expects a sentence that the updated dismissal rule replaced.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-6"
+    }
+  ]
+}

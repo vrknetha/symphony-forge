@@ -1,0 +1,75 @@
+{
+  "base": "e0748619eb784194cbe6e2c77f783f86f5cef117",
+  "branch": "fix/cold-forge-next-exceeded-five-seconds-tw",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c59-a947-7f91-8938-55e900d3fc8a",
+    "head": null,
+    "start": "5a19eca5a97db1c5f49bdc711014fcfe02d4ac05"
+  },
+  "done_when": "The v1.2.58 full run passes the existing five-second cold forge next check and still produces a valid release test map that includes the timing test.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4cc5f4af8e72792b6444245ca88b49d093e9dac135e2258d363fd8d1f139b472",
+    "changed": "cc25c949814fbeb1be216c6f8317616a7c19bb162dad5ad2dd84ee9bf3522fc9",
+    "commit": "7f1247d103af865b11738e0a1222dd235bb1b1d2",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe title is shortened to fit the 140-character limit. The full Done-when reads: \"The v1.2.58 full run passes the existing five-second cold forge next check and still produces a valid release test map that includes the timing test.\"\n\nThe branch change itself is sound. Inside `timed_read()` (`tests/test_busy_repo_views_finish_quickly.py:96-104`), `env.delenv(\"_FORGE_MAP_TRACE\", raising=False)` removes release child tracing only during the two timed `forge next` invocations and restores it via `monkeypatch.context()` even on exception. When `repo.forge` spawns those two untraced children (`tests/conftest.py:351`), `Recorder.launch` (`src/forge/function_map.py:90-98`) counts them in `self.children[self.node]`, the children skip `function_map.start()` (`src/forge/__init__.py:8-12`) and write no `.jsonl` shards, `fullrun.run` (`src/forge/fullrun.py:157-159`) records only written shards in `passed`, and `combine()` (`src/forge/function_map.py:272`) puts `test_1_busy_views_finish_within_five_seconds[new-next]` in `mandatory` via `set(expected - children)`, producing a valid map (`src/forge/function_map.py:281-307`) that always selects the timing test (`src/forge/function_selection.py:130`).\n\nBecause the v1.2.58 full run only executes on `main` after merge (and one untraced local run in the proof list still exceeded five seconds on refresh at 6.13s), final verification of the Done-when item on CI hardware can only happen post-merge.\n\nCheck: Run the v1.2.58 `forge.yml` `full-suite` workflow on `main` after merge, confirm `tests/test_busy_repo_views_finish_quickly.py::test_1_busy_views_finish_within_five_seconds[new-next]` passes both five-second assertions, and run `python -m forge.function_map` plus `forge.function_map.read` on the uploaded shards to verify `forge-function-map.json.gz` is valid and lists the timing test in `tests` and `mandatory`.\nOwner: the coordinator on main (the v1.2.58 release).",
+        "file": "tests/test_busy_repo_views_finish_quickly.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 101,
+        "priority": "P2",
+        "title": "After merge: The v1.2.58 full run passes the existing 5s cold forge next check and produces a valid release map with the timing test",
+        "work": 1
+      }
+    ],
+    "id": "b7409ca9-2c69-41b3-94e0-96f70da9073d",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/function_map.py",
+    "tests/test_busy_repo_views_finish_quickly.py",
+    "tests/test_function_map_release.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T17:09:14.673139+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T17:14:32.200990+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T17:31:24.444939+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "75e8de3f50bea65f149b49324cc959036624aebd",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Cold forge next exceeded five seconds twice and blocked tagging v1.2.58. First, compare the same cold run with release tracing on and off to verify where the extra time goes.",
+  "worker": "codex"
+}

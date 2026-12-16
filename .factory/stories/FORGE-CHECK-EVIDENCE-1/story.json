@@ -1,0 +1,45 @@
+{
+  "approval": {
+    "at": "2026-12-09T08:47:28.240805+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01PPH5VD5Cng5KTaU3qU5atz",
+    "hash": "4ace20772d9e5cbeacde611d9ddeb130913636b3d43c6a2ef056a3f17711ddec",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2596a-7507-77a1-9b37-b3db8fbe4799",
+    "head": null,
+    "start": "6a927acaaa298c25f2969444bf3c6aec4e1e00f9"
+  },
+  "doc": "plans/FORGE-CHECK-EVIDENCE-1.md",
+  "human_touches": 1,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-08T16:30:12.739010+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T05:55:19.315038+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-09T06:25:20.725921+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-09T08:47:32.759476+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Keep temporary failures from opening needless fix rounds",
+  "touch_ids": [
+    "9d1653f98b2f7f24c420526f"
+  ],
+  "touch_tracking": true,
+  "touches": 1
+}

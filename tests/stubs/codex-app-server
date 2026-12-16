@@ -15,18 +15,20 @@ for a reader that changes a file; STUB_CODEX_COMMIT commits the thread's folder 
 requests, as a worker does, and STUB_CODEX_COMMIT_FROM=<n> does so from the nth turn this stub
 has run. hooks/list lists each hook in the main checkout's .codex/hooks.json as a project hook, once
 CODEX_HOME trusts the project, and trusted unless STUB_CODEX_HOOK_TRUST names another status.
-With STUB_CODEX_RESUME set it resumes a thread as it starts one. `--version` prints the version.
+It resumes a thread as it starts one. `--version` prints the version.
 """
 import json
 import os
 import pathlib
 import sys
+import threading
 import time
 
-VERSION = "0.159.2"
+VERSION = "0.177.1"
 THREAD, TURN = "thr-stub-1", "turn-stub-1"
 DECLINE = {"decision": "decline"}
 LOG = pathlib.Path(__file__).resolve().parent / "codex-app-server.jsonl"
+SEND_LOCK = threading.Lock()
 
 
 def log(**entry):
@@ -35,8 +37,9 @@ def log(**entry):
 
 
 def send(**message):
-    sys.stdout.write(json.dumps(message) + "\n")
-    sys.stdout.flush()
+    with SEND_LOCK:
+        sys.stdout.write(json.dumps(message) + "\n")
+        sys.stdout.flush()
 
 
 def reply(request, result):
@@ -47,9 +50,29 @@ def notify(method, **params):
     send(method=method, params=dict(params, stubUnknownField=True))
 
 
-def finish_turn(config, status, overloaded=False):
-    item = {"type": "agentMessage", "id": "msg-1", "text": "stub codex: built it with "
-            + json.dumps(config, sort_keys=True) + os.environ.get("STUB_SAY", "")}
+def receive_steer(message):
+    if os.environ.get("STUB_CODEX_REJECT_STEER"):
+        send(id=message["id"], error={"code": -32600, "message": "The turn already ended."})
+        return
+    if marker := os.environ.get("STUB_CODEX_STEER_CLOSE"):
+        pathlib.Path(marker).touch()
+        return
+    reply(message, {"turnId": TURN})
+
+
+def finish_turn(config, status, overloaded=False, cwd=".", test=None):
+    if test:
+        notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=2, item=test)
+        if gate := os.environ.get("STUB_CODEX_WAIT_FOR"):
+            if marker := os.environ.get("STUB_CODEX_WAITING"):
+                pathlib.Path(marker).touch()
+            deadline = time.monotonic() + 60
+            while not pathlib.Path(gate).exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            if not pathlib.Path(gate).exists():
+                status = "failed"
+    item = {"type": "agentMessage", "id": "msg-1", "text": os.environ.get("STUB_CODEX_TEXT",
+            "stub codex: built it with " + json.dumps(config, sort_keys=True) + os.environ.get("STUB_SAY", ""))}
     notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=2, item=item)
     command = {"type": "commandExecution", "id": "cmd-1", "command": "touch ran-stub-ask-1",
                "commandActions": [], "cwd": "/", "status": "declined"}
@@ -81,7 +104,7 @@ def finish_turn(config, status, overloaded=False):
 
 
 def hooks(cwd):
-    """Project hooks from the main checkout, as Codex 0.159.2 loads linked worktrees."""
+    """Project hooks from the main checkout, as Codex 0.171.0 loads linked worktrees."""
     import hashlib
     import re
 
@@ -109,7 +132,7 @@ def hooks(cwd):
              "matcher": group.get("matcher"), "timeoutSec": hook.get("timeout", 600),
              "statusMessage": hook.get("statusMessage"), "additionalContextLimit": None,
              "sourcePath": str(path), "source": "project", "pluginId": None, "enabled": True,
-             "isManaged": False,
+             "isManaged": False, "environmentId": None,
              "displayOrder": 0, "currentHash": "sha256:" + hashlib.sha256(
                  json.dumps([event, group.get("matcher"), hook]).encode()).hexdigest(),
              "trustStatus": os.environ.get("STUB_CODEX_HOOK_TRUST", "trusted")}
@@ -143,7 +166,8 @@ def main():
     if sys.argv[1:] == ["--version"]:
         print("codex-cli " + VERSION)
         return
-    log(pid=os.getpid(), started=started(), args=sys.argv[1:])
+    log(pid=os.getpid(), started=started(), args=sys.argv[1:],
+        forge_worker=os.environ.get("FORGE_WORKER"))
     status = os.environ.get("STUB_CODEX_STATUS", "completed")
     cwd, config, asked, turns = ".", None, {}, 0
     for line in sys.stdin:
@@ -159,6 +183,16 @@ def main():
                 if os.environ.get("STUB_CODEX_TOUCH"):
                     (pathlib.Path(cwd) / os.environ["STUB_CODEX_TOUCH"]).write_text(
                         "changed by the reader\n", encoding="utf-8")
+                test = None
+                if command := os.environ.get("STUB_CODEX_TEST_COMMAND"):
+                    import subprocess
+                    result = subprocess.run(command, cwd=cwd, shell=True, capture_output=True,
+                                            text=True, encoding="utf-8", timeout=60)
+                    test = {"type": "commandExecution", "id": "cmd-test", "command": command,
+                            "commandActions": [], "cwd": cwd,
+                            "status": "completed" if result.returncode == 0 else "failed",
+                            "exitCode": result.returncode,
+                            "aggregatedOutput": result.stdout + result.stderr}
                 ran = sum("turn_started" in line for line in LOG.read_text(encoding="utf-8").splitlines())
                 if os.environ.get("STUB_CODEX_COMMIT") or ran >= int(
                         os.environ.get("STUB_CODEX_COMMIT_FROM") or 0) > 0:  # a worker commits
@@ -169,12 +203,17 @@ def main():
                                        check=True, stdout=sys.stderr)
                 if status == "vanish":
                     return
-                finish_turn(config, status,
-                            turns <= int(os.environ.get("STUB_CODEX_OVERLOADED", "0")))
+                finish_args = (config, status,
+                               turns <= int(os.environ.get("STUB_CODEX_OVERLOADED", "0")), cwd,
+                               test)
+                if os.environ.get("STUB_CODEX_WAIT_FOR"):
+                    threading.Thread(target=finish_turn, args=finish_args, daemon=True).start()
+                else:
+                    finish_turn(*finish_args)
             continue
         method, params = message["method"], message.get("params") or {}
         log(method=method, params=params)
-        if method == "thread/resume" and os.environ.get("STUB_CODEX_RESUME"):
+        if method == "thread/resume":
             method = "thread/start"  # resumed as it starts one
         if "id" not in message:  # a notification, such as initialized
             continue
@@ -227,6 +266,8 @@ def main():
                 send(id=ask, method=ask_method,
                      params={"threadId": THREAD, "turnId": TURN, "itemId": "cmd-1",
                              "command": command, "cwd": cwd, "stubUnknownField": True})
+        elif method == "turn/steer":
+            receive_steer(message)
         else:
             send(id=message["id"], error={"code": -32601, "message": "stub: no " + method})
 

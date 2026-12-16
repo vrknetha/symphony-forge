@@ -1,0 +1,52 @@
+{
+  "allow_large": "A release bump changes the version in each file that names it; same as earlier release fixes",
+  "base": "86ed668df0b302b1bd7b90d4c76c08b873f8bc5c",
+  "branch": "fix/forge-still-identifies-and-installs-itse-2",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22544-26b0-7d21-8d50-f9880ce71461",
+    "head": null,
+    "start": "f7b8ed6be6ee6874c237a2718d9d9ff919bff5a1"
+  },
+  "done_when": "All current release references, including forge.toml and uv.lock, say v1.2.52, older minimum-version references are preserved, the release notes cover each merged change and document known-issue workarounds and the first-upgrade drain (set FORGE_NO_RUNNER=1, stop the runner, then wait for forge lanes to show no active work), and the release notes checker and release tests pass with no unrelated changes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "decc9d9ce573badeb6eec8d375965423530fbae9b9985899e666be4e0cee14ef",
+    "changed": "4e927339ed19329d05e06aaf0338a9c5ba95ec75a23291f21f7c64b3e4c5dfe2",
+    "commit": "d6a2cc2d6d1402574c3a32b85396092c1718be71",
+    "dismissals": [],
+    "findings": [],
+    "id": "f96bb1e4-b3cc-4e85-a670-7e5ef39a0e18",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T03:05:24.873743+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T03:05:50.819896+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T03:16:40.643055+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "53b1758078c1e308d35e80c0fee98c26d81291d6",
+    "keys": {},
+    "round": null
+  },
+  "why": "Forge still identifies and installs itself as v1.2.51, and agents need v1.2.52 release notes that explain the merged changes and the manual drain required before the first upgrade.",
+  "worker": "codex"
+}

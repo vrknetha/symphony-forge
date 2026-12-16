@@ -1,0 +1,92 @@
+{
+  "base": "a45b144007b8ead3002fbf389194e25de719a697",
+  "branch": "fix/forge-treats-the-four-coordinator-guide",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a221f8-473f-7250-b066-9bc0816cdd4d",
+    "head": null,
+    "start": "23e83623851685de3fa4ca41d3f2653ca21da3d9"
+  },
+  "done_when": "Parts that share only those four paths can start together without a Shared file warning, while explicit After dependencies and other scope overlaps still apply. If the source guide conflicts, the builder resolves it once and regenerates the copies before merge. One regression test covers the scheduling exception.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/task.py",
+      "file": "src/forge/task.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 18,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: client repos lose overlap protection for their own docs/guide.md",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2342a7f305f262fcde338f3bd1d1ee910ba3c1c96dd55a9c8f63d2b6f17bf7fc",
+    "changed": "f27bd0c97ec4c3d562141e12d6d72d1f74ff5d1f0d681a6e7085d09ce7388850",
+    "commit": "968a6b3efec6fdd24ac2a23c2d3e19720c3cd4d5",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
+    "findings": [
+      {
+        "body": "Gain 2, Work 2, Harm 1\nNot fixed, and already settled as a known limit (below the bar, live with). It does not block the merge.\n\nEvidence: `COORDINATOR_GUIDES` (src/forge/task.py:18-21) is still applied in every repo by `_overlap` (src/forge/task.py:723) and by `plan_scope.say` (src/forge/plan_scope.py:46). The worker ownership message (src/forge/worker.py:74-75) lists the same four paths for every client worker. A client app's own hand-written `docs/guide.md` therefore has no Scope overlap protection.\n\nCase: rare - a client plan has two parts with no After link that both list the app's own `docs/guide.md`; both start together and the second meets a hand-resolved doc conflict at merge.\n\nThe coordinator's ruling keeps the exception at four exact paths. I have no new evidence of harm beyond what round one weighed.\n\nAdds work: gate the exception to the Forge source repo; F 1 x H 2 = 2; 2 x C 1 = 2",
+        "file": "src/forge/task.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 1,
+        "line": 18,
+        "priority": "P2",
+        "title": "Follow-up: client repos lose overlap protection for their own docs/guide.md",
+        "work": 2
+      }
+    ],
+    "id": "475a80ac-5b5f-4a26-b189-eb7cd9fdb244",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-28T11:43:42.287169+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-28T11:44:05.025311+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T11:49:41.463264+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T12:19:52.186424+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T12:24:30.053222+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "5d494ea5-3a8f-4b82-85cc-25b9382c4d41",
+    "head": "59841bd7adbc7bf9373dbd37b6a3ea8a754dcc97",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Forge treats the four coordinator guide paths as shared work, so otherwise independent parts wait for each other.",
+  "worker": "codex"
+}

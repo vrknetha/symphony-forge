@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, _install, machine_cores
+from conftest import IDLE_MACHINE, ROOT, _install, machine_cores
 from test_close import env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_lanes_agents import alive, finish, hold_agents, make_work, start, person, lane_adapter  # noqa: F401
@@ -21,6 +21,8 @@ from test_codex_worker import _started, sdk_data  # noqa: F401
 from test_codex_record import _freeze
 from test_story import worktree
 from test_lanes_tests import release_server  # noqa: F401
+
+pytestmark = pytest.mark.platform
 
 STORY = "FORGE-LANES-1"
 
@@ -38,13 +40,14 @@ def lanes(repo):
 
 @pytest.mark.parametrize("cores,agents,adopted", [(6, 3, False), (None, 1, True)])
 def test_4_doctor_and_board_show_the_machine_split_and_agent_entries(env, tmp_path, cores, agents, adopted, person, lane_adapter):
+    env.repo.enable_claude_sdk()
     repo = env.repo
     machine_cores(repo, cores, system_count=64)
     version = repo.forge("--version").stdout.split()[-1]
     if adopted:
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
         repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt on the earlier release")
+        repo.git("commit", "--allow-empty", "-qm", "Adopt on the earlier release")
         config = (repo.path / "forge.toml").read_text("utf-8").replace(
             'version = "v1.2.2"', f'version = "{version}"').replace('workers = "codex"', f'workers = "{lane_adapter}"')
     else:
@@ -52,11 +55,13 @@ def test_4_doctor_and_board_show_the_machine_split_and_agent_entries(env, tmp_pa
     env.commit(repo.path, "forge.toml", config, "Use the current release")
     repo.git("push", "-q", "origin", "main")
     doctor = repo.forge("doctor")
-    assert f"This machine: {cores or 2} cores, so {agents} agents at once and 1 test runs at once, each on {agents} cores." in doctor.stdout
+    assert f"This machine: {cores or 2} cores, so {agents} agents at once and {agents} test processes shared by all runs." in doctor.stdout
     # Native OS inputs, not Forge's derived dictionary: changing measurements must
     # reach both commands, so null or constant placeholders cannot satisfy this proof.
     shim = repo.bin / "forge"
     original = shim.read_text("utf-8")
+    native_source = original.replace(IDLE_MACHINE,
+        "from forge import machine\nmachine.busy_runners = lambda: 0\n")
     for total, available, load in [(8192000, 2048000, (1.25, 2.5, 3.75)),
                                    (16384000, 4096000, (4.5, 5.25, 6.0))]:
         native = f"import os\nos.getloadavg = lambda: {load!r}\n"
@@ -67,14 +72,15 @@ def test_4_doctor_and_board_show_the_machine_split_and_agent_entries(env, tmp_pa
                        "if str(self) == '/proc/meminfo' else _real_read(self, *a, **kw)\n")
         elif sys.platform == "darwin":
             _install(repo.bin, "sysctl", f"#!{sys.executable}\nprint({total})\n")
-            stats = f"Mach Virtual Memory Statistics: (page size of 4096 bytes)\nPages free: {available // 4096}."
+            stats = (f"Mach Virtual Memory Statistics: (page size of 4096 bytes)\n"
+                     f"Pages free: {available // 4096}.\nPages inactive: 0.")
             _install(repo.bin, "vm_stat", f"#!{sys.executable}\nprint({stats!r})\n")
         else:
             native += ("import ctypes\ndef memory_status(pointer):\n"
                        f"    pointer._obj.total = {total}\n    pointer._obj.available = {available}\n"
                        "    return 1\nctypes.windll.kernel32.GlobalMemoryStatusEx = memory_status\n")
-        shim.write_text(original.replace("from forge.cli import main", native + "from forge.cli import main"), "utf-8")
-        for command in ("board", "next"):
+        shim.write_text(native_source.replace("from forge.cli import main", native + "from forge.cli import main"), "utf-8")
+        for command in ("board",):
             result = repo.forge(command, "--json")
             assert result.returncode == 0, result.stderr
             assert json.loads(result.stdout)["machine"] == {
@@ -89,10 +95,10 @@ def test_4_doctor_and_board_show_the_machine_split_and_agent_entries(env, tmp_pa
     assert synced.returncode == 0, synced.stderr
     assert (folder / "forge.toml").read_text("utf-8") == config
     for host in (".claude", ".codex"):
-        guide = (folder / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (folder / host / "skills/forge/run-reference.md").read_text("utf-8")
         assert "forge board --json" in guide and "forge stop --id <id>" in guide
     repo.git("add", "-A", cwd=folder)
-    repo.git("commit", "-qm", "Sync the client guidance", cwd=folder)
+    repo.git("commit", "--allow-empty", "-qm", "Sync the client guidance", cwd=folder)
     # A process's usable cores can differ from the host total. The pytest picker must
     # forward the same budget that doctor and the agent lane use, not recompute the host half.
     base = repo.git("rev-parse", "HEAD", cwd=folder)
@@ -110,7 +116,7 @@ def test_4_doctor_and_board_show_the_machine_split_and_agent_entries(env, tmp_pa
     other = _other_repo(tmp_path, repo.bin)
     other.write("forge.toml", (other.path / "forge.toml").read_text("utf-8") + f'workers = "{lane_adapter}"\n')
     other.git("add", "forge.toml")
-    other.git("commit", "-qm", "Use Claude for workers")
+    other.git("commit", "--allow-empty", "-qm", "Use Claude for workers")
     other.git("push", "-q", "origin", "main")
     waiting = [make_work(other, f"Other typo {n}") for n in range(agents)]
     hold_agents(env)
@@ -122,10 +128,10 @@ def test_4_doctor_and_board_show_the_machine_split_and_agent_entries(env, tmp_pa
         'if os.name != "nt": signal.signal(signal.SIGTERM, signal.SIG_IGN)\n'
         '(here / "tree-pid").write_text(str(os.getpid()))\n'
         'while not (here / "go-all").exists(): time.sleep(0.05)\n', "utf-8")
-    for executable in ("claude", "codex-app-server"):
+    for executable in ("claude_agent_sdk/__init__.py", "codex-app-server"):
         path = repo.bin / executable
         source = path.read_text("utf-8")
-        indent = "" if executable == "claude" else "            "
+        indent = "    " if executable.startswith("claude_agent_sdk") else "            "
         marker = indent + '(here / f"started-'
         spawn = (indent + 'if name.endswith("first-typo"):\n' + indent + '    import subprocess\n'
                  + indent + '    subprocess.Popen([sys.executable, str(here / "tree-helper.py")],\n'
@@ -142,7 +148,7 @@ def test_4_doctor_and_board_show_the_machine_split_and_agent_entries(env, tmp_pa
         _until(lambda: (repo.bin / f"started-{first_name}").exists(), "first agent")
         _until(lambda: len([r for r in lanes(repo)["agents"]["entries"] if r["started_at"]]) == agents, "running agents")
         view = lanes(repo)
-        assert view["agents"]["size"] == agents and view["tests"]["size"] == 1
+        assert view["agents"]["size"] == agents and view["tests"]["size"] == agents
         rows = view["agents"]["entries"]
         assert len({r["id"] for r in rows}) == agents + 1
         for index, row in enumerate(rows):
@@ -211,28 +217,35 @@ def test_5_stop_ends_named_runs_and_preserves_unverified_processes(
 
 
 def check_stop_refuses_workers_and_unverified_processes(env, tmp_path, monkeypatch, older_queue, lane_adapter):
+    env.repo.enable_claude_sdk()
     repo = env.repo
     machine_cores(repo, 2)
     item, name = make_work(repo, "First typo")
     hold_agents(env)
     # Check the recorded process and the actual model. Windows records a .cmd
     # launcher, so a fresh reply comes from the model's own pid, not the launcher's.
-    child = repo.bin / "claude"
-    child.write_text(child.read_text("utf-8").replace('name = pathlib.Path.cwd().name',
-        'name = pathlib.Path.cwd().name\n(here / "model-pid").write_text(str(os.getpid()))').replace("    time.sleep(0.05)",
-        '    challenge = here / "challenge"\n'
-        '    if challenge.exists():\n'
-        '        (here / "reply").write_text(str(os.getpid()) + ":" + challenge.read_text())\n'
-        '    time.sleep(0.05)'), "utf-8")
+    child = repo.bin / "claude_agent_sdk/__init__.py"
+    source = child.read_text("utf-8")
+    challenge = ('        challenge = here / "challenge"\n'
+        '        if challenge.exists():\n'
+        '            (here / "reply").write_text(str(os.getpid()) + ":" + challenge.read_text())\n')
+    source = source.replace('    name = Path.cwd().name',
+        '    name = Path.cwd().name\n    (here / "model-pid").write_text(str(os.getpid()))')
+    source = source.replace('        await asyncio.sleep(0.05)',
+        challenge + '        await asyncio.sleep(0.05)')
     if lane_adapter == "claude" and older_queue and os.name != "nt":
-        # Match Windows' .cmd launcher: Forge records the launcher, while the
-        # actual model replying to our challenge has another pid.
-        model = child.with_name("held-claude")
-        child.rename(model)
-        _install(repo.bin, "claude", f'''#!{sys.executable}
-import subprocess, sys
-sys.exit(subprocess.call([sys.executable, {model.as_posix()!r}, *sys.argv[1:]]))
-''')
+        # An SDK turn can have a model child: Forge records the driver, while
+        # the model replying to our challenge has another pid.
+        model = repo.bin / "held-model.py"
+        model.write_text('import os, time\nfrom pathlib import Path\n'
+            'here = Path(__file__).resolve().parent\n'
+            '(here / "model-pid").write_text(str(os.getpid()))\n'
+            'while not (here / "go-all").exists():\n' + challenge.replace("        ", "    ") +
+            '    time.sleep(0.05)\n', "utf-8")
+        source = source.replace('    (here / "model-pid").write_text(str(os.getpid()))',
+            f'    subprocess.Popen([sys.executable, {model.as_posix()!r}])')
+        source = source.replace(challenge, '')
+    child.write_text(source, "utf-8")
     process, _ = start(repo.path, tmp_path, repo, "work", item)
     try:
         _until(lambda: (repo.bin / f"started-{name}").exists(), "running worker")
@@ -245,6 +258,8 @@ sys.exit(subprocess.call([sys.executable, {model.as_posix()!r}, *sys.argv[1:]]))
                 "repo": repo.path.as_posix(), "kind": "work"}]), "utf-8")
         row = lanes(repo)["agents"]["entries"][0]
         assert row["process"]["pid"] != process.pid
+        if lane_adapter == "claude":
+            _until(lambda: (repo.bin / "model-pid").exists(), "the model child's identity")
         model_pid = int((repo.bin / "model-pid").read_text("utf-8")) if lane_adapter == "claude" else None
         if lane_adapter == "claude" and older_queue and os.name != "nt":
             assert model_pid != row["process"]["pid"]
@@ -279,11 +294,16 @@ sys.exit(subprocess.call([sys.executable, {model.as_posix()!r}, *sys.argv[1:]]))
         assert refused.stderr == "Forge cannot verify this run's process; nothing was stopped.\n"
         assert process.poll() is None
         child_survives("unverified")
-        # Reused pid: the recorded start differs. Never terminate its new owner.
-        identity["started"] = "not this process's start"
-        queue.write_text(json.dumps(saved), "utf-8")
-        assert repo.forge("stop", "--id", row["id"]).returncode == 0
-        assert process.poll() is None
-        child_survives("reused")
+        # Reused pid: another process now has it. Stop ends the live Forge run, never the pid's new owner.
+        owner = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        try:
+            identity.update(pid=owner.pid, started="not this process's start")
+            queue.write_text(json.dumps(saved), "utf-8")
+            assert repo.forge("stop", "--id", row["id"]).returncode == 0
+            process.wait(timeout=30)
+            assert alive(owner.pid), "the pid's new owner was terminated"
+        finally:
+            owner.kill()
+            owner.wait()
     finally:
         finish(repo, [process])

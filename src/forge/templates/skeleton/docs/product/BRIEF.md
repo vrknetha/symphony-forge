@@ -12,6 +12,10 @@ Keep this under one page. It says what the product is and why; stories say how.
 
 - **Role:** what they do with the product
 
+## Things it keeps track of
+
+<!-- Each kind of thing, its fields, and the options for each choice list. -->
+
 ## Target outcome
 
 <!-- What becomes possible when this succeeds? The observable result, not the build. -->
@@ -21,6 +25,10 @@ Keep this under one page. It says what the product is and why; stories say how.
 <!-- Three to seven journeys in plain English: the user does X, sees Y, and the result is Z. -->
 
 1. **Flow name:** the user does X, sees Y, and the result is Z
+
+## Design
+
+<!-- One link to the design, made through Forge or separately. It need not be saved in this repo. -->
 
 ## Constraints
 

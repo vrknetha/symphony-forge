@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/merge.py\tforge merge and post-CI close do not record merge conflicts, so forge next still says ready",
+      "kind": "edge",
+      "path": "src/forge/merge.py",
+      "line": 165,
+      "text": "forge merge and post-CI close do not record merge conflicts, so forge next still says ready",
+      "from": "review",
+      "item": "forge-can-say-an-item-is-ready-despite-a",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/merge.py\tforge merge still queries gh pr view by branch inside checks.wait after gh pr list fallback",
+      "kind": "edge",
+      "path": "src/forge/merge.py",
+      "line": 227,
+      "text": "forge merge still queries gh pr view by branch inside checks.wait after gh pr list fallback",
+      "from": "review",
+      "item": "forge-can-say-an-item-is-ready-despite-a",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/nextstep.py\tforge next keeps advising forge work for a merge conflict after the worker resolves it",
+      "kind": "edge",
+      "path": "src/forge/nextstep.py",
+      "line": 895,
+      "text": "forge next keeps advising forge work for a merge conflict after the worker resolves it",
+      "from": "review",
+      "item": "forge-can-say-an-item-is-ready-despite-a",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

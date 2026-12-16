@@ -1,0 +1,175 @@
+{
+  "branch": "task/FORGE-FASTCI-1-OXLINT",
+  "chat": {
+    "approval": "128a8569a0a1d8ebd3f0b997f7d0df3f6ab62bf79283c95bb6aeb16298d6f208",
+    "claude": null,
+    "conversation": "01a22e33-baa3-7b71-a0c6-21fa57b3f9af",
+    "head": null,
+    "start": "cee4deeccb7ce518ec61b03a673fc6aa27d58c4e"
+  },
+  "known": [
+    {
+      "area": "src/forge/templates/starter/apps/api/test/history.e2e-spec.ts",
+      "file": "src/forge/templates/starter/apps/api/test/history.e2e-spec.ts",
+      "gain": 4,
+      "harm": 3,
+      "line": 6,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Deleting history.service.test.ts breaks test_agent_ready",
+      "work": 1
+    },
+    {
+      "area": "_plan_line_builds_the_feature_in_one_step() in tests/test_feature_command.py",
+      "file": "tests/test_feature_command.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1007,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "test_feature_command::test_1 fails on Oxlint indentation and lint targets",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/starter-python/pnpm-lock.yaml",
+      "file": "src/forge/templates/starter-python/pnpm-lock.yaml",
+      "gain": 4,
+      "harm": 3,
+      "line": 142,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Python starter pnpm-lock.yaml includes eight nonexistent TypeScript importers",
+      "work": 1
+    },
+    {
+      "area": "test_1_new_starters_lint_with_every_oxlint_group_as_errors() in tests/test_starter_lint_settings.py",
+      "file": "tests/test_starter_lint_settings.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 24,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2: tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors",
+      "work": 1
+    },
+    {
+      "area": "test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks() in tests/test_faster_checks_suggestions.py",
+      "file": "tests/test_faster_checks_suggestions.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 50,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3: tests/test_faster_checks_suggestions.py::test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/starter-python/.oxlintrc.json",
+      "file": "src/forge/templates/starter-python/.oxlintrc.json",
+      "gain": 2,
+      "harm": 1,
+      "line": 206,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: redundant and NestJS-only overrides in starter-python/.oxlintrc.json \u2192 remove them",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d49902005e3e49001d6f4745a2e1df31fa3cda941ccc3958400f3529177c5e87",
+    "changed": "e6a3f5631636217537d3352025481a6c0e6178e9b2d384b67fc133636a39240e",
+    "commit": "9d4b1065d62b1f0699752d228b86e5711f6f3e6e",
+    "dismissals": [],
+    "findings": [],
+    "id": "31e57f6a-dc3a-41c8-9186-67e90c1ce893",
+    "status": "clean"
+  },
+  "round": 8,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T20:44:04.033921+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T20:44:28.882448+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T22:35:58.654707+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T22:36:24.566797+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T23:43:34.961870+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T23:50:35.948506+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T00:10:53.663833+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T00:30:21.968628+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T00:34:41.632591+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T00:46:35.410189+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T09:25:21.766839+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T09:35:47.150940+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T09:42:55.656955+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T09:49:48.427985+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f817b202-7d31-4762-8cc5-f43f04e1785a",
+    "head": "7197d8b7f500c5580e84bd1783bb552ddbec12ec",
+    "keys": {},
+    "round": 7
+  },
+  "worker": "codex"
+}

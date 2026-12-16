@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack_format.py\tThe signature mentions the sender on every Slack post\tFORGE-SLACK-UX-1/FORMAT",
+      "kind": "bug",
+      "path": "src/forge/slack_format.py",
+      "line": 127,
+      "text": "The signature mentions the sender on every Slack post",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/FORMAT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_post.py\tGate: functional check\tFORGE-SLACK-UX-1/FORMAT",
+      "kind": "bug",
+      "path": "src/forge/slack_post.py",
+      "line": 135,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/FORMAT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux.py\tGate: subprocess coverage for the new Slack refusal messages\tFORGE-SLACK-UX-1/FORMAT",
+      "kind": "bug",
+      "path": "tests/test_slack_ux.py",
+      "line": 247,
+      "text": "Gate: subprocess coverage for the new Slack refusal messages",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/FORMAT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux.py\tTest: a single muted Symphony Forge signature line\tFORGE-SLACK-UX-1/FORMAT",
+      "kind": "bug",
+      "path": "tests/test_slack_ux.py",
+      "line": 293,
+      "text": "Test: a single muted Symphony Forge signature line",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/FORMAT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_format.py\tFollow-up: account for Slack's section length limit on longer sends",
+      "kind": "edge",
+      "path": "src/forge/slack_format.py",
+      "line": 172,
+      "text": "Follow-up: account for Slack's section length limit on longer sends",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-1/FORMAT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_post.py\tNot done: signature line naming the coordinator's optional custom name, person, session, host, machine, and optional item",
+      "kind": "edge",
+      "path": "src/forge/slack_post.py",
+      "line": 191,
+      "text": "Not done: signature line naming the coordinator's optional custom name, person, session, host, machine, and optional item",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-1/FORMAT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/slack_post.py\tSimpler: duplicated send validation and envelope construction \u2192 one shared path",
+      "kind": "simplify",
+      "path": "src/forge/slack_post.py",
+      "line": 112,
+      "text": "Simpler: duplicated send validation and envelope construction \u2192 one shared path",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-1/FORMAT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

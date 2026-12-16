@@ -1,0 +1,70 @@
+{
+  "branch": "task/FORGE-RUNNER-3-CHECKS",
+  "chat": {
+    "approval": "502478c80cc5382f03620a7ad57b96858293aee03fb791ac4db45a868724efa4",
+    "claude": null,
+    "conversation": "01a23032-98d9-7631-a6d4-0013a5cd0afd",
+    "head": null,
+    "start": "3f3b8840d0bcadda743d6a02d81742f9822a1b79"
+  },
+  "known": [
+    {
+      "area": "_shared() in tests/test_land_main_red.py",
+      "file": "tests/test_land_main_red.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 63,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: file outside Scope (tests/test_land_main_red.py)",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "cefc25ab48ddc3f16baf7596e01fdb1b4e359b37e610a1219f730559d9e2a1e2",
+    "changed": "9a223c8c34c35b2a9db31f0ee1774fc3692e84ee4070ff606bf513516c564578",
+    "commit": "2a44379127574a7b5cc2bd612d72ae5b805c6e0c",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nRaise: Gate\nCase: normal use - tests/test_land_main_red.py is modified outside this task's Scope even though the change does not break it.\n\nIn tests/test_land_main_red.py:63, `_shared` changed `env.gh.respond(\"run\", \"view\", \"5\", \"--json\", \"attempt\", stdout='{\"attempt\": 2}')` to `_queue(..., '{\"attempt\": 1}', '{\"attempt\": 2}')`. None of the four tests in tests/test_land_main_red.py invokes `land._restart`: `_shared` sets `unavailable_logs={\"11\"}` so `land._failed_logs` (src/forge/land.py:427-436) returns `None` before `_attempt` is called, `test_2` passes `attempts=('{\"attempt\": 2}',)`, `test_3` returns `GREEN`, and `test_4`'s `reused` check returns non-infrastructure log text so `land._rerun` already returns `False` with the original `attempt: 2` stub. Revert this unnecessary edit to keep the diff within Scope.",
+        "file": "tests/test_land_main_red.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 63,
+        "priority": "P1",
+        "title": "Gate: file outside Scope (tests/test_land_main_red.py)",
+        "work": 1
+      }
+    ],
+    "id": "aebea1df-0703-45ec-a673-e45e4886be78",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T06:01:34.496444+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T06:02:29.174862+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T06:52:14.507593+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "c28414b029f1d4b68300b8dfbb1abb68b5fbf4c6",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

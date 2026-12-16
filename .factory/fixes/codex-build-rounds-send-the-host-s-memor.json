@@ -1,0 +1,124 @@
+{
+  "base": "542d5d86955c55d7e5c755119f0ccbf7b278b921",
+  "branch": "fix/codex-build-rounds-send-the-host-s-memor",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23744-1a45-76c2-b800-c30d65109982",
+    "head": null,
+    "start": "c4b8b26cda935137d28224c2243ab24c83a5b7c8"
+  },
+  "done_when": "A Forge Codex run's request leaves out host memory and the skill list, and a live comparison on a signed-in Codex subscription shows fewer input tokens",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_3_codex_skips_host_context() in tests/test_codex_runs_skip_host_context.py",
+      "file": "tests/test_codex_runs_skip_host_context.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 23,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: live comparison on a signed-in Codex subscription shows fewer input tokens",
+      "work": 1
+    },
+    {
+      "area": "test_3_codex_skips_host_context() in tests/test_codex_runs_skip_host_context.py",
+      "file": "tests/test_codex_runs_skip_host_context.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 23,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    },
+    {
+      "area": ".github/workflows/codex-smoke.yml",
+      "file": ".github/workflows/codex-smoke.yml",
+      "gain": 4,
+      "harm": 3,
+      "line": 24,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: codex-smoke workflow drops real Codex SDK smoke tests",
+      "work": 1
+    },
+    {
+      "area": "src/forge/codex.py",
+      "file": "src/forge/codex.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 64,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: missing Approach before code commit \u2192 record the three approach lines",
+      "work": 1
+    },
+    {
+      "area": "_review_tools() in tests/test_proto_signoff.py",
+      "file": "tests/test_proto_signoff.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 72,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: unrelated --version branch in test_proto_signoff.py \u2192 revert",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d9ceead27f56536cc38f462168d02a91d4496e2fdabc22848d314743f0c6ba91",
+    "changed": "38299cb3287f8740a5c24d074f13cfdbec0223da17e4e40a57f4257c86299a1f",
+    "commit": "6d5c6ecc32c218829e255d7f8d14234cabf55f1a",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "6e37d527-67bb-47e6-b1ff-6117c515bf09",
+    "last_finding_number": 5,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T14:49:18.722270+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T14:58:36.280710+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T14:58:57.374334+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T15:04:28.474228+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "52da9e00-c94a-46aa-9978-e1e829e11e53",
+    "head": "a7a888f404dc2d76427c7f180ff1a7b84f714074",
+    "keys": {},
+    "round": null
+  },
+  "why": "Codex build rounds send the host's memory and skill list with every request, which wastes input tokens. Forge's own Codex runs should leave them out through Codex request config keys, each proven with a live comparison on a signed-in Codex subscription (no API key). The code was built and reviewed as part TOKENS-1 HOST, which the 25 Nov story split left out",
+  "worker": "codex"
+}

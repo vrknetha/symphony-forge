@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.56.md\tKeep the v1.2.56 known-issue Workaround on the bullet line so sync and upgrade do not drop it",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 18,
+      "text": "Keep the v1.2.56 known-issue Workaround on the bullet line so sync and upgrade do not drop it",
+      "from": "review",
+      "item": "the-v1-2-56-release-notes-miss-the-first",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

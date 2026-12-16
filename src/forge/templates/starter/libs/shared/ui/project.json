@@ -1,0 +1,15 @@
+{
+  "name": "@app/shared-ui",
+  "projectType": "library",
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "command": "oxlint libs/shared/ui" }
+    }
+  },
+  "sourceRoot": "libs/shared/ui/src",
+  "tags": [
+    "type:ui",
+    "scope:shared"
+  ]
+}

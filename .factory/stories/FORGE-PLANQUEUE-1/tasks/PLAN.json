@@ -1,0 +1,116 @@
+{
+  "branch": "task/FORGE-PLANQUEUE-1-PLAN",
+  "chat": {
+    "approval": "2bb64e408c25024bc45e4df4fa11643a24d0d50d79f57db9d06ac25b9a86735d",
+    "claude": null,
+    "conversation": "01a22237-b373-7ab3-8013-2bd53afce683",
+    "head": null,
+    "start": "7c36b2b20471f2ed952d9436bc62c31422169502"
+  },
+  "known": [
+    {
+      "area": "_loop() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 572,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A plan step that fails three times is parked with no way to resume except an unrelated commit",
+      "work": 2
+    },
+    {
+      "area": "_step() in src/forge/planrun.py",
+      "file": "src/forge/planrun.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 138,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "A writer's question is relabelled as the owner's answer when the reply lacks the trailing Question: paragraph",
+      "work": 1
+    },
+    {
+      "area": "_turn() in src/forge/planrun.py",
+      "file": "src/forge/planrun.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 48,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: the Codex writer and answerer path has no test",
+      "work": 2
+    },
+    {
+      "area": "_process_running() in tests/test_runner_plans_a_story_to_approval.py",
+      "file": "tests/test_runner_plans_a_story_to_approval.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 156,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: _process_running uses os.kill(pid, 0), which is not a liveness check on Windows",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b330b72a0a67ad2e1cbcf26a623699e68356fb8a6ea382c38ae22066f2f1fa57",
+    "changed": "19e24db8ff5cf3dba032f60688b2558dbc28dbd66daaedf809a4ae9a078c8d38",
+    "commit": "1dde7ff8e70a5e293c56f011dada2f3c7cbd9687",
+    "dismissals": [],
+    "findings": [],
+    "id": "fc88a9ea-cceb-4d9a-afed-a3ef5d936c4f",
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-28T12:52:53.565761+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-28T12:53:22.921480+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T13:52:48.438992+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T14:24:00.600488+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T14:36:29.025751+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T15:36:23.140766+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T15:46:10.438350+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "160b32d9-0c88-4bfc-8228-655fdaee9a46",
+    "head": "0ef6f7e894d59a016d8702e56f4895765161d9b1",
+    "keys": {},
+    "round": 2
+  },
+  "worker": "codex"
+}

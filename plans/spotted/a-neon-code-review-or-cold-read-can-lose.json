@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/antigravity.py\tNot done: On new client repos and after upgrade on existing repos, a Neon read-mode review can finish after running an approved read-only...\ta-neon-code-review-or-cold-read-can-lose",
+      "kind": "bug",
+      "path": "src/forge/antigravity.py",
+      "line": 368,
+      "text": "Not done: On new client repos and after upgrade on existing repos, a Neon read-mode review can finish after running an approved read-only...",
+      "from": "blocking",
+      "item": "a-neon-code-review-or-cold-read-can-lose",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

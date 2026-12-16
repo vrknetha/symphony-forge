@@ -1,0 +1,92 @@
+{
+  "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
+  "branch": "fix/a-worker-s-local-change-check-takes-the",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2355b-f2df-7b43-a344-856b344a1d4f",
+    "head": null,
+    "start": "7a0f316fc2f73d91347dcfed24c2a787eab6216a"
+  },
+  "done_when": "In a repo configured to test in CI, the worker\u2019s local change check runs touched tests and configured type checks after a widely imported file changes, and the full suite runs once in CI.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test() in src/forge/fasttest.py",
+      "file": "src/forge/fasttest.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 352,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Worker's local change check still runs the full suite for native session workers",
+      "work": 2
+    },
+    {
+      "area": "test() in src/forge/fasttest.py",
+      "file": "src/forge/fasttest.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 373,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Local worker forge test --change drops Vitest/Jest --changed selection and runs the full suite",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4243a40f77b93746049e96152a47721575d3ad4f5aa77699247febb741f1581c",
+    "changed": "45c1362569cf4e3fb39237880e1f1a8b3463b8b864a377f4e5697ff66a4c04bf",
+    "commit": "638c0df1eac68a5d3313c91372f9e5fdc89e2ecf",
+    "dismissals": [],
+    "findings": [],
+    "id": "b8c98526-669a-4301-a1b4-c3d0e1bf9789",
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/fasttest.py",
+    "src/forge/review.py",
+    "tests/test_ci_worker_change_stays_narrow.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T05:57:44.731561+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T06:05:42.355598+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T06:20:35.000233+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T06:28:48.999711+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T06:40:07.162657+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "c0dc658a-e1f5-4762-a572-0db9900798ba",
+    "head": "8ea3bea1b40ed104be0016c45a28de3a807d7fbf",
+    "keys": {},
+    "round": 1
+  },
+  "why": "A worker\u2019s local change check takes the CI test path, so a widely imported file can trigger a full suite run that waits behind other local jobs and then runs again in CI.",
+  "worker": "codex"
+}

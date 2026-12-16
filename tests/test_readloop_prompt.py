@@ -14,6 +14,10 @@ from test_discovery import HOSTS, _client
 from test_phases import _flat
 from test_story import DOC, new_story, setup
 
+import pytest
+
+pytestmark = pytest.mark.platform
+
 TEMPLATE = Path(__file__).resolve().parents[1] / "src" / "forge" / "templates" / "cold-read.md"
 
 
@@ -27,7 +31,7 @@ def _parts() -> tuple[str, str]:
 
 def _skills(repo, gh, tmp_path) -> list[str]:
     client = _client(repo, gh, tmp_path)  # forge init syncs the skill into a new client repo
-    return [_flat((client / host / "skills/forge/SKILL.md").read_text("utf-8")) for host in HOSTS]
+    return [_flat((client / host / "skills/forge/plan-reference.md").read_text("utf-8")) for host in HOSTS]
 
 
 def _first_round_prompt(repo, monkeypatch, sdk_data, tmp_path) -> str:  # noqa: F811
@@ -75,17 +79,16 @@ def test_3_kept_findings_are_settled_not_argued(repo, gh, tmp_path):
         assert gone not in round_part, gone
     for rule in ("you are continuing your own earlier read",
                  "Open `$path` and read the whole doc again yourself",
-                 "Your last round's findings, and any older finding whose disposition changed "
-                 "since then, each with its disposition: $dispositions",
+                 "All earlier rounds' settled notes, each with its scores and its disposition: $dispositions",
                  "the confirmed spec's diff since your last round, empty when it is unchanged: "
                  "$spec_diff When that diff is not empty, check the plan still matches the "
                  "changed spec.",
                  "Re-read the `## Answers` section of `docs/product/BRIEF.md` from the checkout",
                  "Is each of those findings closed?",
-                 "Raise a kept finding again only when you disagree with its stated reason, as "
+                 "Raise a kept finding again only with new evidence of a distinct defect, as "
                  "`Disputed keep <n>: <why>`",
                  "Never raise again a finding whose disposition cites a `Decided:` line",
-                 "Look for new gaps anywhere in the doc",
+                 "only at Harm 4 or 5",
                  "a numbered list starting at $next",
                  "write exactly `No findings.` and nothing else"):
         assert rule in round_part, rule

@@ -1,0 +1,53 @@
+{
+  "approval": {
+    "at": "2026-11-18T11:21:20.394761+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_018bGARyFSCuHhQseNEnMUPE",
+    "hash": "128a8569a0a1d8ebd3f0b997f7d0df3f6ab62bf79283c95bb6aeb16298d6f208",
+    "round": 5,
+    "runtime": "claude",
+    "session": "c01a489d-c76f-41c1-8371-d6f0052b027c"
+  },
+  "doc": "plans/FORGE-FASTCI-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-11-17T12:41:46.289933+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-17T13:27:21.302399+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-17T13:44:37.865262+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-17T13:47:21.575862+00:00",
+      "step": "approved"
+    },
+    {
+      "at": "2026-11-18T05:18:21.988939+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-18T10:55:29.859552+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-18T11:04:00.024565+00:00",
+      "step": "approved"
+    },
+    {
+      "at": "2026-11-18T11:19:30.063657+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-18T11:21:20.395038+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Faster checks and CI for client repos",
+  "touches": 3
+}

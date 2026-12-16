@@ -1,0 +1,9 @@
+{
+  "name": "@app/web",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@app/core-web": "workspace:*",
+    "@app/shared-ui": "workspace:*"
+  }
+}

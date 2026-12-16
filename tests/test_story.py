@@ -4,6 +4,7 @@ The helpers here set up stories; test_approval.py and test_next.py use them too.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -13,11 +14,20 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.platform
+# A newline-free asset has identical Git bytes on Windows before sync adds text attributes.
+DESIGN_IMAGE = '<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900"></svg>'
+_blob = hashlib.sha1(f'blob {len(DESIGN_IMAGE)}\0'.encode() + DESIGN_IMAGE.encode()).digest()
+_tree = b'100644 screen.svg\0' + _blob
+DESIGN_TREE = hashlib.sha1(f'tree {len(_tree)}\0'.encode() + _tree).hexdigest()
+
 DOC = """# Shoppers can save a basket
 
 ## What changes for you
 
 Shoppers can save a basket and come back to it later.
+
+Design: docs/design/baskets/ (<design tree>)
 
 ## Why
 
@@ -42,9 +52,9 @@ New moving parts: none
 Risks: none
 
 ## Notes
-"""
+""".replace("<design tree>", DESIGN_TREE)
 
-# A stub reader: it records each call, prints claude-says.md (or "No findings."), and writes the
+# A stub reader: it records each call, answers with claude-says.md (or "No findings."), and writes the
 # file named in claude-touch, to stand for a reader that changes a file.
 READER = """#!{python}
 import io, json, os, pathlib, sys
@@ -56,10 +66,10 @@ if args == ["--version"]:
     sys.exit(0)
 if args[:1] == ["plugin"]:
     if args == ["plugin", "marketplace", "list", "--json"]:
-        print(json.dumps([{{"name": "forge", "source": {{
-            "source": "github", "repo": "knacklabs/symphony-forge"}}}}]))
+        print(json.dumps([{{"name": "symphony-forge", "source": "github",
+                            "repo": "vrknetha/symphony-forge"}}]))
     elif args == ["plugin", "list", "--json"]:
-        print(json.dumps([{{"id": "forge@forge", "scope": "user", "enabled": True,
+        print(json.dumps([{{"id": "symphony-forge@symphony-forge", "scope": "user", "enabled": True,
                            "version": "1.2.6"}}]))
     sys.exit(0)
 prompt = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8").read()  # UTF-8 whatever the code page
@@ -72,7 +82,10 @@ touch = here / "claude-touch"
 if touch.exists():
     pathlib.Path(touch.read_text("utf-8")).write_text("changed by the reader\\n", encoding="utf-8")
 said = here / "claude-says.md"
-sys.stdout.write(said.read_text("utf-8") if said.exists() else "No findings.\\n")
+text = said.read_text("utf-8") if said.exists() else "No findings.\\n"
+if "--output-format" in args:  # like claude: stream-json ends with a result event holding the answer
+    text = json.dumps({{"type": "result", "result": text.rstrip("\\n")}}) + "\\n"
+sys.stdout.write(text)
 """
 
 
@@ -80,12 +93,59 @@ sys.stdout.write(said.read_text("utf-8") if said.exists() else "No findings.\\n"
 GRILL = 'models.grill.claude = { model = "opus", effort = "high" }\n'
 
 
+def approved_constitution(repo, where=None):
+    """Seed the complete, accepted constitution that ordinary client tests need."""
+    top = Path(where) if where is not None else repo.path
+    decisions = top / "docs/decisions"
+    decisions.mkdir(parents=True, exist_ok=True)
+    used = {int(match.group(1)) for path in decisions.glob("[0-9][0-9][0-9][0-9]-*.md")
+            if (match := re.match(r"(\d{4})-", path.name))}
+    choice_number = 1
+    while choice_number in used:
+        choice_number += 1
+    constitution_number = choice_number + 1
+    while constitution_number in used:
+        constitution_number += 1
+    choice = f"{choice_number:04d}-postgres-storage.md"
+    constitution = top / "docs/product/CONSTITUTION.md"
+    constitution.parent.mkdir(parents=True, exist_ok=True)
+    constitution.write_text(
+        "# App constitution\n\n## Defaults\nUse the secure defaults listed in the guide.\n\n"
+        "## Architecture choices\n"
+        f"- Store app data in Postgres: docs/decisions/{choice}.\n",
+        encoding="utf-8")
+    (decisions / choice).write_text(
+        '---\nstatus: accepted\nconfirmed_by: "Ravi"\n---\n\n'
+        "# Store app data in Postgres\n",
+        encoding="utf-8")
+    (decisions / f"{constitution_number:04d}-app-constitution.md").write_text(
+        '---\nstatus: accepted\nconfirmed_by: "Ravi"\n---\n\n'
+        "# App constitution\n",
+        encoding="utf-8")
+    repo.git("add", "docs/product/CONSTITUTION.md", f"docs/decisions/{choice}",
+             f"docs/decisions/{constitution_number:04d}-app-constitution.md", cwd=top)
+    if repo.git("branch", "--show-current", cwd=top) == "main":
+        no_hooks = top.parent / "fixture-no-hooks"
+        no_hooks.mkdir(exist_ok=True)
+        repo.git("-c", f"core.hooksPath={no_hooks}", "commit", "-q", "-m",
+                 "Approve a complete app constitution", cwd=top)
+        repo.git("-c", f"core.hooksPath={no_hooks}", "push", "-q", "origin", "main", cwd=top)
+    else:
+        repo.git("commit", "-q", "-m", "Approve a complete app constitution", cwd=top)
+
+
 def setup(repo, kind="forge-source", keys=("SHOP",)):
     """forge.toml pinned to this Forge with the grill kind's models, a roadmap with these keys, and
     a stub claude reader."""
+    repo.enable_claude_sdk()
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "{kind}"\n{GRILL}')
     repo.write("plans/roadmap.json", json.dumps({"items": [{"key": key} for key in keys]}))
+    if kind == "client":
+        approved_constitution(repo)
+    # These user-facing plans need screens under the new design-first contract.
+    repo.write("DESIGN.md", "# App look\n\nUse a clear, quiet design for the basket shop.\n")
+    repo.write("docs/design/baskets/screen.svg", DESIGN_IMAGE)
     repo.git("add", "-A")
     repo.git("commit", "-q", "-m", "Set up Forge")
     repo.git("push", "-q", "origin", "main")
@@ -106,7 +166,28 @@ def worktree(repo, branch):
 def new_story(repo, key, title="Shoppers can save a basket"):
     made = repo.forge("story", "new", key, title)
     assert made.returncode == 0, made.stderr
-    return worktree(repo, f"story/{key}")
+    path = worktree(repo, f"story/{key}")
+    # New reads require the app's look; older approvals keep their original contract.
+    if not (path / "DESIGN.md").exists():
+        (path / "DESIGN.md").write_text("# App look\n\nUse a clear, quiet design for the basket shop.\n", encoding="utf-8")
+        repo.git("add", "DESIGN.md", cwd=path)
+        repo.git("commit", "-qm", "Save the app look for new story reads", cwd=path)
+    image = path / "docs/design/baskets/screen.svg"
+    if not image.exists():
+        image.parent.mkdir(parents=True, exist_ok=True)
+        image.write_text(DESIGN_IMAGE, encoding="utf-8")
+    return path
+
+
+def prototype_design(repo):
+    """Routing tests start after the design approval, now required for prototype UI fixes."""
+    repo.write("docs/design/prototype/screen.svg", DESIGN_IMAGE)
+    repo.write("PRODUCT.md", "# Basket shop\n\nPeople save baskets and return to them.\n")
+    repo.git("add", "docs/design/prototype", "PRODUCT.md")
+    tree = repo.git("write-tree")
+    digest = repo.git("rev-parse", f"{tree}:docs/design/prototype")
+    repo.write("docs/decisions/0001-prototype-design.md",
+               f"---\nstatus: accepted\ndesign_tree: {digest}\n---\n# Approved prototype screens\n")
 
 
 def ready(repo, key, doc=DOC):
@@ -178,10 +259,7 @@ def test_1_what_changes_first(repo):
 
 def test_11_story_doc_shape(repo):
     setup(repo)
-    refused = repo.forge("story", "new", "NOPE", "Not planned")
-    assert refused.returncode == 1
-    assert refused.stderr == ("NOPE is not on the roadmap (plans/roadmap.json).\n"
-                              "Next: forge roadmap add <spec>\n")
+    # Story creation now adds missing roadmap entries; document validation stays the same.
 
     shop = new_story(repo, "SHOP")
     malformed = {
@@ -226,7 +304,9 @@ def test_12_cold_read(repo, claude_payload, monkeypatch):
     assert discarded.returncode == 1
     assert discarded.stderr == ("A file changed during the cold read of plans/SHOP.md, so the read "
                                 "was discarded.\nNext: git status, then forge read SHOP\n")
-    assert not notes.exists()
+    # Discarded findings remain unaccepted, while the chat binding survives the retry.
+    assert "read_hash:\n" in notes.read_text("utf-8")
+    assert "## Round " not in notes.read_text("utf-8")
     (repo.bin / "claude-touch").unlink()
     (shop / "scratch.txt").unlink()
 
@@ -235,8 +315,7 @@ def test_12_cold_read(repo, claude_payload, monkeypatch):
                                              "saved time.\n", encoding="utf-8")
     assert repo.forge("read", "SHOP").returncode == 0
     call = json.loads((repo.bin / "claude-calls.jsonl").read_text("utf-8").splitlines()[-1])
-    assert call["args"][0] == "-p"
-    assert call["args"][call["args"].index("--permission-mode") + 1] == "plan"
+    assert call["options"]["permission_mode"] == "plan"
     assert Path(call["cwd"]).resolve() == shop.resolve()
     assert "Shoppers can save a basket and come back" in call["prompt"]
     read_hash = repo.git("hash-object", "plans/SHOP.md", cwd=shop)
@@ -285,15 +364,16 @@ def test_12_cold_read(repo, claude_payload, monkeypatch):
     assert "read_hash: " in (shop / "docs" / "specs" / "saved-baskets.read.md").read_text("utf-8")
 
 
-def test_22_promote(repo):
-    setup(repo)
-    fix = repo.path.parent / "repo-fix-keep-baskets"
-    # ponytail: WORK's `forge fix start` isn't in this branch; this builds the same fix by hand.
-    repo.git("worktree", "add", "-q", "-b", "fix/keep-baskets", str(fix), "main")
-    state = fix / ".factory" / "fixes" / "keep-baskets.json"
-    state.parent.mkdir(parents=True)
-    state.write_text(json.dumps({"why": "Shoppers lose their basket when they leave",
-                                 "done_when": "A basket survives signing out"}), encoding="utf-8")
+def test_22_promote(repo, claude_payload):
+    # The narrowed goal flow is for new stories; promotion keeps an existing roadmap entry.
+    setup(repo, keys=("SHOP", "BASKET"))
+    started = repo.forge("fix", "start", "Shoppers lose their basket when they leave",
+                         "--done", "A basket survives signing out", "--slug", "keep-baskets")
+    assert started.returncode == 0, started.stdout + started.stderr
+    fix = worktree(repo, "fix/keep-baskets")
+    question = claude_payload("PostToolUse", "AskUserQuestion", {"questions": [{"question": "Keep it?"}]},
+                              {"answers": {"Keep it?": "Yes"}}, cwd=fix)
+    assert hook(repo, question).returncode == 0
     (fix / "basket.py").write_text("SAVED = True\n", encoding="utf-8")
     repo.git("add", "-A", cwd=fix)
     repo.git("commit", "-q", "-m", "Keep baskets", cwd=fix)
@@ -308,6 +388,11 @@ def test_22_promote(repo):
     assert subprocess.run(["git", "merge-base", "--is-ancestor", fixed, "task/BASKET-SPEC"],
                           cwd=repo.path).returncode == 0
     assert repo.git("branch", "--list", "fix/keep-baskets") == ""
+    # A replay after promotion still belongs to the same item history.
+    assert hook(repo, question).returncode == 0
+    state = fix / ".factory/stories/BASKET/tasks/SPEC.json"
+    assert json.loads(state.read_text("utf-8"))["human_touches"] == 1
+    assert json.loads(repo.git("show", "story/BASKET:.factory/stories/BASKET/story.json"))["human_touches"] == 0
     doc = repo.git("show", "story/BASKET:plans/BASKET.md")
     assert "## Why\n\nShoppers lose their basket when they leave\n" in doc
     row = next(line for line in doc.splitlines() if line.startswith("| SPEC |"))

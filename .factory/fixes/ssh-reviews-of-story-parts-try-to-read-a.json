@@ -1,0 +1,110 @@
+{
+  "base": "4f60944fc20d22aa856d8d4b110f4ddacd78d071",
+  "branch": "fix/ssh-reviews-of-story-parts-try-to-read-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25aa2-c861-7b60-983f-b4842b56221c",
+    "head": null,
+    "start": "a72da0fae13ab7ed0f4b6a38d5084e3ec52917bc"
+  },
+  "done_when": "Close records the SSH review for a Codex-built part against the freshly fetched default branch, even when the host has no local default branch or has a stale one.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_close_records_a_codex_part_review_against_the_fetched_default() in tests/test_ssh_part_review_base.py",
+      "file": "tests/test_ssh_part_review_base.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 25,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_1_close_records_a_codex_part_review_against_the_fetched_default fails in setup on empty SSH clone",
+      "work": 1
+    },
+    {
+      "area": "test_1_close_records_a_codex_part_review_against_the_fetched_default() in tests/test_ssh_part_review_base.py",
+      "file": "tests/test_ssh_part_review_base.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 40,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: test_1_close_records_a_codex_part_review_against_the_fetched_default updates origin/main before close",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "12507cd4d3198b34ee778548678d763ca15675e93876417010e7c7259b963598",
+    "changed": "3fa2230f8d347fc53bf9207f43b733535f2dd6175974215436bce9004883ca1c",
+    "commit": "ab4fca2a6e202ff95504cc8e0f654c04982e4cde",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "04fab1ee-6fe5-44a9-9e9b-fc548c5b389e",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 4,
+  "scope": [
+    "src/forge/machine.py",
+    "tests/test_ssh_review_round.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T11:48:13.157423+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T11:49:04.106390+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:00:21.406067+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T12:31:06.811584+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:37:20.569570+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T13:22:43.863571+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T13:54:26.832029+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T13:59:28.312218+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "c68a0602-b924-4646-b6ee-54318da9df51",
+    "head": "10c61a3df5c09cceb7365d6dbaab9c02e63a8e69",
+    "keys": {},
+    "round": 3
+  },
+  "touch_tracking": true,
+  "why": "SSH reviews of story parts try to read a local default branch from an isolated review checkout that contains only the prepared snapshot.",
+  "worker": "codex"
+}

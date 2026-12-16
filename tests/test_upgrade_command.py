@@ -2,10 +2,11 @@ STORY = "FORGE-UPGRADECMD-1"
 """One command upgrades Forge in a repo: forge upgrade installs the release, has that release sync
 Forge's files in a fix and close it.
 
-uv, gh and Autoreview are faked at their edges. The fake uv logs each call; its `tool install` puts
-a launcher on PATH, and its `tool run` runs a copy of this checkout's code that reads as the
-release, whose skill carries a marker. The sync-failure case removes a settings key only from
-its fake release, so the real settings check supplies the refusal.
+uv, gh and Autoreview are faked at their edges. The fake uv logs each call. Its `tool install` puts
+a launcher on PATH, and `tool run` and `run` execute a copy of this checkout's code that reads as
+the release, whose skill carries a marker. A wheel-upgrade case can point the release launcher at
+an installed wheel; companion installs pass through to real uv. The sync-failure case removes a
+settings key only from its fake release, so the real settings check supplies the refusal.
 """
 
 import json
@@ -22,8 +23,10 @@ import pytest
 import conftest
 from test_close import CLEAN, GREEN, blocked, env, finding  # noqa: F401
 
+pytestmark = pytest.mark.platform
+
 RELEASE, NAME = "v9.9.9", "upgrade-forge-to-v9-9-9"
-URL = "git+https://github.com/knacklabs/symphony-forge@{}"
+URL = "symphony-forge=={}"
 MARK = "release marker"
 
 UV = """#!{python}
@@ -33,25 +36,32 @@ args = sys.argv[1:]
 with open(here / "uv-calls.jsonl", "a", encoding="utf-8") as calls:
     calls.write(json.dumps({{"args": args, "cwd": os.getcwd()}}) + "\\n")
 
-def launcher(release, via):
-    src = here.parent / "releases" / release / "src"
+def launcher(release, via, command="from forge.cli import main\\nsys.exit(main())\\n"):
+    wheel_site = os.environ.get("FORGE_TEST_RELEASE_SITE")
+    wheel_version = os.environ.get("FORGE_TEST_RELEASE_VERSION")
+    src = (pathlib.Path(wheel_site) if wheel_site and release == wheel_version else
+           here.parent / "releases" / release / "src")
     if not src.exists():
         # Laid out like this checkout, whose skill folders an editable install reads.
         shutil.copytree(pathlib.Path({root!r}, "src", "forge"), src / "forge",
                         ignore=shutil.ignore_patterns("__pycache__"))
         for host in (".claude", ".codex"):
             shutil.copytree(pathlib.Path({root!r}, host, "skills"), src.parent / host / "skills")
+        for note in (here / "extra-notes").glob("*.md"):
+            shutil.copyfile(note, src / "forge" / "release-notes" / note.name)
         for rel, old, new in (("__init__.py", re.compile(r'__version__ = ".*"'), f'__version__ = "{{release[1:]}}"'),
                               ("templates/skill.md", re.compile(r"\\Z"), f"\\n<!-- {mark} {{release}} -->\\n")):
             path = src / "forge" / rel
             path.write_text(old.sub(new, path.read_text("utf-8"), count=1), "utf-8")
         if (here / "uv-reject-stage").exists():
-            path = src / "forge" / "repo.py"
+            path = src / "forge" / "state" / "settings.py"
             path.write_text(path.read_text("utf-8").replace('"stage": str, ', ""), "utf-8")
     return (f"#!{{sys.executable}}\\nimport json, os, sys\\n"
+            # Match the command harness's idle machine in the release launcher too.
+            "if hasattr(os, 'getloadavg'):\\n    os.getloadavg = lambda: (0.0, 0.0, 0.0)\\n"
             f"with open({{str(here.parent / 'forge-calls.jsonl')!r}}, 'a') as log:\\n"
             f"    log.write(json.dumps({{{{'via': {{via!r}}, 'args': sys.argv[1:], 'cwd': os.getcwd()}}}}) + '\\\\n')\\n"
-            f"sys.path.insert(0, {{str(src)!r}})\\nfrom forge.cli import main\\nsys.exit(main())\\n")
+            f"sys.path.insert(0, {{str(src)!r}})\\n" + {idle_machine!r} + command)
 
 def put(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -61,12 +71,60 @@ def put(path, text):
         path.with_name(path.name + ".cmd").write_text(f'@"{{sys.executable}}" "%~dp0{{path.name}}" %*\\n', "utf-8")
     return path
 
+def release_of(requirement):
+    # Historical fixtures still send their original Git requirement.
+    return requirement.replace("symphony-forge==", "v").rsplit("@", 1)[-1]
+
+if args[0] == "venv":
+    subprocess.run([sys.executable, "-m", "venv", "--without-pip", args[-1]], check=True)
+    sys.exit(0)
+if args[:2] == ["pip", "install"]:
+    package, pin = args[-1].rsplit("==", 1)
+    python = args[args.index("--python") + 1]
+    site = pathlib.Path(subprocess.run(
+        [python, "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+        capture_output=True, text=True, check=True).stdout.strip())
+    if package == "claude-agent-sdk":
+        shutil.copyfile(pathlib.Path({root!r}) / "tests" / "stubs" / "claude_agent_sdk.py",
+                        site / "claude_agent_sdk.py")
+        info = site / f"claude_agent_sdk-{{pin}}.dist-info"
+        info.mkdir()
+        (info / "METADATA").write_text(
+            f"Name: claude-agent-sdk\\nVersion: {{pin}}\\n", "utf-8")
+    elif package == "openai-codex":
+        (site / "openai_codex").mkdir()
+        (site / "openai_codex" / "__init__.py").write_text("", "utf-8")
+        (site / "openai_codex" / "client.py").write_text(
+            "class CodexClient:\\n    def __init__(self): self._approval_handler = None\\n", "utf-8")
+        program = here.parent / ("codex.cmd" if os.name == "nt" else "codex")
+        program.write_text((f"@echo codex-cli {{pin}}\\n" if os.name == "nt" else
+                            f"#!/bin/sh\\necho codex-cli {{pin}}\\n"), "utf-8")
+        program.chmod(0o755)
+        (site / "codex_cli_bin.py").write_text(
+            "def bundled_codex_path(): return " + repr(str(program)) + "\\n", "utf-8")
+        for name in ("openai-codex", "openai-codex-cli-bin"):
+            info = site / (name.replace("-", "_") + f"-{{pin}}.dist-info")
+            info.mkdir()
+            (info / "METADATA").write_text(f"Name: {{name}}\\nVersion: {{pin}}\\n", "utf-8")
+    elif package.startswith("symphony-forge-"):
+        real_uv = {real_uv!r}
+        if not real_uv:
+            sys.exit("stub uv: real uv is required for companion wheels")
+        sys.exit(subprocess.run([real_uv, *args]).returncode)
+    else:
+        sys.exit("stub uv: unsupported SDK requirement: " + args[-1])
+    sys.exit(0)
 if args[:2] == ["tool", "install"]:
     if (here / "uv-install-fails").exists():
         sys.exit("error: Failed to fetch the release: network is unreachable")
-    put(here.parent / "uvbin" / "forge", launcher(args[-1].rsplit("@", 1)[1], "installed"))
+    put(here.parent / "uvbin" / "forge", launcher(release_of(args[-1]), "installed"))
     sys.exit(0)
-release = args[3].rsplit("@", 1)[1]
+if args[:3] == ["run", "--no-project", "--with"] and args[4:7] == ["python", "-E", "-c"]:
+    code = launcher(release_of(args[3]), "run", args[7])
+    sys.exit(subprocess.run([sys.executable, "-E", "-c", code, *args[8:]]).returncode)
+if args[:2] != ["tool", "run"]:
+    sys.exit("stub uv: unsupported command: " + " ".join(args))
+release = release_of(args[3])
 ran = put(here.parent / "releases" / release / "forge", launcher(release, "run"))
 sys.exit(subprocess.run([sys.executable, str(ran), *args[5:]]).returncode)
 """
@@ -80,6 +138,13 @@ class Upgrade:
         self.folder = tmp / f"{self.repo.path.name}-fix-{NAME}"
 
     def run(self, *args: str):
+        data = self.repo.bin.parent / "data"
+        # Upgrade tests can remove a pin to exercise the release's installer.
+        if os.environ.get("XDG_DATA_HOME") == str(data):
+            if not (data / conftest.CODEX_SDK.parent).exists():
+                self.repo.enable_codex_sdk()
+            if not (data / conftest.CLAUDE_SDK.parent).exists():
+                self.repo.enable_claude_sdk()
         return self.repo.forge("upgrade", *args)
 
     def on_main(self, rel: str, text: str | None, message: str = "Change on main") -> None:
@@ -125,8 +190,12 @@ class Upgrade:
 
 @pytest.fixture
 def unsynced_up(env, tmp_path, monkeypatch) -> Upgrade:
+    # Ordinary upgrade fixtures have no past merged pull requests. Historical
+    # fixtures replace gh with their paginated archive at the service edge.
+    env.gh.respond("api", "graphql", "--paginate", stdout="")
     conftest._install(env.repo.bin, "uv", UV.format(python=sys.executable, mark=MARK,
-                                                    root=str(conftest.ROOT)))
+                                                    root=str(conftest.ROOT), idle_machine=conftest.IDLE_MACHINE,
+                                                    real_uv=conftest.REAL_UV))
     monkeypatch.setenv("PATH", f"{tmp_path / 'uvbin'}{os.pathsep}{os.environ['PATH']}")
     (tmp_path / "no-hooks").mkdir()
     return Upgrade(env, tmp_path)
@@ -163,23 +232,25 @@ def ours(up: Upgrade, *, installed: bool = True, committed: bool = True, started
 
 
 def assert_ready(up: Upgrade, done, expected: list[str], release: str = RELEASE,
-                 name: str = NAME) -> None:
+                 name: str = NAME, extra_fixes: tuple[str, ...] = ()) -> None:
     assert done.returncode == 0, done.stdout + done.stderr
     lines = done.stdout.splitlines()
     assert [line for line in lines if line in expected] == expected
     assert lines[-1] == (f"Ready: {name} has a clean review and green checks. "
                          "A human merges its pull request.")
-    # Only the fix's own branch: a rerun never starts a second one.
-    assert up.repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads/fix/") == f"fix/{name}"
+    # Only the fix's own branch (plus any pre-existing fixes): a rerun never starts a second one.
+    assert set(up.repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads/fix/").splitlines()) == {
+        f"fix/{name}", *(f"fix/{branch}" for branch in extra_fixes),
+    }
 
 
 def install(release: str = RELEASE) -> list[str]:
     return ["tool", "install", "--force", "--reinstall", "--no-cache", "--python", "3.11",
-            URL.format(release)]
+            URL.format(release.removeprefix("v"))]
 
 
 def release_run(release: str, *args: str) -> list[str]:
-    return ["tool", "run", "--from", URL.format(release), "forge", *args]
+    return ["tool", "run", "--from", URL.format(release.removeprefix("v")), "forge", *args]
 
 
 # --- Done-when 1: one command, from the install to the close ---------------------------------
@@ -223,16 +294,15 @@ def _pinned_to_its_own_prerelease(up):
 
 
 def _newest_then_a_newer_one(up):
-    up.env.gh.respond("release", "view", stdout=json.dumps({"tagName": RELEASE}))
+    up.repo.pypi(RELEASE[1:])
 
     done = up.run()
 
     assert_ready(up, done, ours(up))
-    assert ["release", "view", "--repo", "knacklabs/symphony-forge", "--json", "tagName"] in \
-        up.env.gh.calls()
+    assert len(up.repo.pypi_calls()) == 1
 
     # A newer release came out while the first upgrade waits for its merge.
-    up.env.gh.respond("release", "view", stdout=json.dumps({"tagName": "v9.10.0"}))
+    up.repo.pypi("9.10.0")
     before = up.snapshot()
 
     done = up.run()
@@ -327,17 +397,38 @@ def _rerun_after_the_commit(up):
 
 
 def _close_refuses(up):
-    up.env.reviews(blocked(finding("P1", "The launcher pins the wrong release", ".forge/hooks.sh")))
+    # An open P0 proves that upgrade returns close's refusal and owner question. A pure
+    # upgrade skips the model review, so a hand edit in the fix brings the review back.
+    assert up.run(RELEASE).returncode == 0
+    (up.folder / "docs").mkdir(exist_ok=True)
+    (up.folder / "docs" / "notes.md").write_text("hand edit\n", encoding="utf-8")
+    up.repo.git("add", "docs/notes.md", cwd=up.folder)
+    up.repo.git("-c", f"core.hooksPath={up.tmp / 'no-hooks'}", "commit", "-q", "-m", "Add a note",
+                cwd=up.folder)
+    blocker = blocked({**finding("P0", "The launcher pins the wrong release", ".forge/hooks.sh"),
+                       "body": "Gain 5, Work 1, Harm 5\nCase: normal use - The launcher runs the wrong release."})
+    up.env.reviews(blocker, blocker)
+
+    first = up.run(RELEASE)
+    assert first.returncode == 1, first.stdout + first.stderr
+    assert "The review left serious findings open" in first.stderr
+    assert "One more round, split or accept?" not in first.stderr
+    # The upgrade command must also return the owner question after a second blocked review.
+    (up.folder / "docs" / "notes.md").write_text("repaired hand edit\n", encoding="utf-8")
+    up.repo.git("add", "docs/notes.md", cwd=up.folder)
+    up.repo.git("-c", f"core.hooksPath={up.tmp / 'no-hooks'}", "commit", "-q", "-m", "Repair the note",
+                cwd=up.folder)
 
     done = up.run(RELEASE)
 
+    steps = ours(up, started=False, installed=False, committed=False)
     assert done.returncode == 1  # close's own refusal code
-    assert [line for line in done.stdout.splitlines() if line in ours(up)] == ours(up)
-    assert "1. P1 The launcher pins the wrong release (.forge/hooks.sh:1)" in done.stdout
+    assert [line for line in done.stdout.splitlines() if line in steps] == steps
+    assert "1. P0, blocks the merge. The launcher pins the wrong release (.forge/hooks.sh:1)" in done.stdout
+    assert "reached the round limit with open findings, so Forge stopped." in done.stderr
+    assert "Ask the human" in done.stderr
     assert done.stderr.endswith(
-        "The review left serious findings open: finding 1 (The launcher pins the wrong release).\n"
-        f'Next: forge work {NAME}, or forge close {NAME} --dismiss <n> --because "<file:line> '
-        '<reason>"\n')
+        f'Next: forge close {NAME} --resolve <more|split|accept> --reason "<human\'s choice>"\n')
     assert up.uv()[-1]["args"] == release_run(RELEASE, "close", NAME)
 
 
@@ -368,7 +459,17 @@ def _hooks_inside_the_checkout(up):
 def _stale_forge_shadows_the_install(up, monkeypatch):
     stale = up.tmp / "stale"
     stale.mkdir()
-    conftest._install(stale, "forge", f"#!{sys.executable}\nprint('forge v1.0.0')\n")
+    # The adoption commit runs before the install. Keep real Forge available until
+    # the installer has put the new release behind the stale executable.
+    conftest._install(stale, "forge", f"""#!{sys.executable}
+import subprocess, sys
+from pathlib import Path
+
+if Path({str(up.tmp / 'uvbin' / 'forge')!r}).exists():
+    print("forge v1.0.0")
+else:
+    sys.exit(subprocess.call([sys.executable, {str(up.repo.bin / 'forge')!r}, *sys.argv[1:]]))
+""")
     monkeypatch.setenv("PATH", f"{stale}{os.pathsep}{os.environ['PATH']}")
 
     done = up.run(RELEASE)
@@ -402,8 +503,9 @@ REFUSED = {
         "Next: forge next\n"),
     "another branch": (
         lambda up: up.repo.git("switch", "-q", "-c", "elsewhere"), [RELEASE],
-        "forge upgrade runs on main, and this checkout is on elsewhere.\n"
-        f"Next: git switch main, then forge upgrade {RELEASE}\n"),
+        "forge upgrade runs from the main checkout on the default branch.\n"
+        "Next: Move to the main checkout. Drop this fix only if Forge started it and the owner agrees.\n"
+        "Then switch to the default branch and run forge upgrade <release>.\n"),
     "uncommitted changes": (
         lambda up: up.repo.write("README.md", "# Edited\n"), [],
         "This checkout has changes you haven't committed: README.md.\n"
@@ -429,8 +531,8 @@ REFUSED = {
                     "main already pins Forge <pinned>, so v1.0.0 would not be an upgrade.\n"
                     "Next: forge upgrade <a release newer than <pinned>>\n"),
     "no newest": (
-        lambda up: up.env.gh.respond("release", "view", stderr="HTTP 404: Not Found.\n", exit=1), [],
-        "Forge could not find its newest release: HTTP 404: Not Found.\n"
+        lambda up: up.repo.pypi(404), [],
+        "Forge could not find its newest release: HTTP Error 404: Unavailable.\n"
         "Next: forge upgrade <release>, naming the release\n"),
     "another upgrade open": (
         lambda up: up.repo.git("worktree", "add", "-q", "-b", "fix/upgrade-forge-to-v9-8-0",
@@ -452,11 +554,11 @@ REFUSED = {
     "a fix of that name for other work": (
         lambda up: _leftover(up, _taken_state), [RELEASE],
         f"Fix {NAME} already exists for other work, so Forge left it alone.\n"
-        f"Next: finish or remove that fix, then forge upgrade {RELEASE}\n"),
+        f"Next: forge work {NAME}\n"),
     "its branch without its folder": (
         lambda up: up.repo.git("branch", f"fix/{NAME}", "origin/main"), [RELEASE],
         f"Fix {NAME} already exists as a branch without its folder, so Forge left it alone.\n"
-        f"Next: finish or remove that fix, then forge upgrade {RELEASE}\n"),
+        f"Next: git branch -d fix/{NAME}\n"),
 }
 
 
@@ -483,6 +585,10 @@ def _repo_adopted_on_the_previous_release(up):
     shutil.copytree(conftest.ROOT / "tests/fixtures/adopted-v1.2.2/client", up.repo.path,
                     dirs_exist_ok=True)
     up.repo.git("switch", "-q", "-c", "adoption")
+    # This shared client also starts new plan reads after the upgrade. Supply
+    # its app look before adoption; the upgrade must preserve it, not create it.
+    if not (up.repo.path / "DESIGN.md").exists():
+        up.repo.write("DESIGN.md", "# App look\n\nUse a clear, quiet design for the basket shop.\n")
     up.repo.git("add", "-A")
     up.repo.git("commit", "-q", "-m", "Adopt Forge v1.2.2")
     up.repo.git("switch", "-q", "main")
@@ -501,6 +607,8 @@ def _repo_adopted_on_the_previous_release(up):
         install(), release_run(RELEASE, "sync"), release_run(RELEASE, "close", NAME)]
     assert up.show("forge.toml") == original.replace('"v1.2.2"', f'"{RELEASE}"').strip()
     assert up.toml() == original
+    # The upgrade's own sync ignores each developer's forge.local.toml.
+    assert "forge.local.toml" in up.show(".gitignore").splitlines()
     for host in (".claude", ".codex"):
         skill = up.show(f"{host}/skills/forge/SKILL.md")
         assert f"<!-- {MARK} {RELEASE} -->" in skill
@@ -533,16 +641,13 @@ def test_1_one_command_upgrades_forge_and_opens_its_pull_request(unsynced_up, ca
         case(*(up, monkeypatch)[:case.__code__.co_argcount])
 
 
-# --- Done-when 2: the release writes both hosts' files, whoever runs the command -------------
+# --- Done-when 2: the release writes both hosts' files from each invoking host --------------
 
-@pytest.mark.parametrize("workers", ["claude", "codex"])
 @pytest.mark.parametrize("host", ["CLAUDECODE", "CODEX_THREAD_ID", None])
-def test_2_the_release_writes_both_hosts_files_whoever_runs_it(up, host, workers, monkeypatch):
+def test_2_the_release_writes_both_hosts_files_whoever_runs_it(up, host, monkeypatch):
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     if host:
         monkeypatch.setenv(host, "1")
-    up.on_main("forge.toml", re.sub(r'^workers = ".*"$', f'workers = "{workers}"', up.toml(),
-                                    flags=re.M))
     config = (up.repo.path / ".codex" / "config.toml").read_text("utf-8")
     up.on_main(".codex/config.toml", config + '\n[mcp_servers.docs]\ncommand = "docs-server"\n')
 
@@ -553,9 +658,10 @@ def test_2_the_release_writes_both_hosts_files_whoever_runs_it(up, host, workers
         skill = up.show(f"{host_dir}/skills/forge/SKILL.md")
         assert f"<!-- {MARK} {RELEASE} -->" in skill
         # Done-when 4: the skill sync writes tells the agent to run the one command.
-        table, section = skill.split("## Upgrade Forge\n", 1)
-        assert "`forge upgrade <release>`" in section.split("\n## ", 1)[0]
-        assert "`forge upgrade <release>`" in table  # the command table's row
+        section = skill.split("## Upgrade Forge\n", 1)[1].split("\n## ", 1)[0]
+        assert "`forge upgrade <release>`" in section
+        recipes = up.show(f"{host_dir}/skills/forge/settings-reference.md")
+        assert '`forge upgrade <release>`' in recipes
         assert 'forge fix start "Upgrade Forge' not in skill
     assert "forge hook deny" in up.show(".claude/settings.json")
     assert "forge hook deny" in up.show(".codex/hooks.json")
