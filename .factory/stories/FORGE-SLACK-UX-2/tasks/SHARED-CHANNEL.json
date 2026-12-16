@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 173,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 4,
       "harm": 3,
       "line": 519,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 599,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 3,
       "harm": 3,
       "line": 1557,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -58,66 +58,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "bfae4c85f808cc3d07df9a1013423def71ad311997d9f404cd26d0fcd5e40d4a",
-    "changed": "c55a975cf877df84946392f7754ac9bcd5d7914f517dd026ed4a794aa7a8ebce",
-    "commit": "b7114f36ce1a26c552c5e5421ba02c4c19d15212",
+    "branch_diff": "4eab0cc6dc5c116dc2a3553dff80d7d10d27ffc6fd3b56a3c812e4d70461698a",
+    "changed": "59862410846d1424ef1abc362c6bbd2d9154fd6632a64beb8a44113679124b7f",
+    "commit": "db5dc9375c30a89ec2935790c893def78cb7f913",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an existing single-project channel has alias `ui` and sessions `[\"main\", \"ui\"]`.\nThe new alias collision check runs even when `shared` is false. This previously valid configuration now prevents `status` and `listen` from starting. Apply the collision refusal to shared channels and preserve explicit session routing for existing single-project channels. The alias assignment in `channel_routing()` must also preserve that session's destination.",
-        "file": "src/forge/slack.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 173,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Related projects can share one Slack channel using unambiguous aliases and session names without breaking single-project channels.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - two repositories have separate channels and the developer moves the second repository onto the first repository's channel.\nThe prompt displays `[Y/n]` because the destination already has a main project. Pressing Enter assigns `None` because `existing_project` exists, leaving the previous primary setting in place. The merged configuration then fails the multiple-main check despite the user accepting the suggested secondary setting. Honor `default_secondary` when the answer is empty, including for existing repositories.",
-        "file": "src/forge/slack_setup.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 519,
-        "priority": "P1",
-        "title": "Interactive setup ignores the advertised secondary-project default when moving an existing repository",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Scale\nCase: normal use - a developer upgrades Forge and restarts the listener while an existing Claude stdio channel remains open.\nThe previous `channel_session()` reconnect request omitted `checkout` and retried every `ValueError` with a delay capped at 0.5 seconds. The upgraded listener now rejects every such request and logs a warning each time, including on unchanged single-project channels. The old channel remains disconnected and produces roughly 170,000 warnings per day until manually restarted. Keep the ownership refusal, suppress repeated identical warnings, and document the one-time need to restart existing channel clients on upgrade.\nAdds work: bound repeated missing-checkout warnings and explain how to reconnect after upgrade; F 1 x H 2 = 2; 2 x C = 2",
-        "file": "src/forge/slack_inbox.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 599,
-        "priority": "P1",
-        "title": "Existing Claude channels retry rejected registrations indefinitely after a listener upgrade",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a developer retains an existing single-project configuration with an alias matching a named secondary session.\nThe compatibility case only runs `status` against a configuration without an alias. It passes while the new validation rejects an existing alias matching a non-first session. Extend the command-level proof with this configuration and verify that an addressed message still reaches the named session. Keep the existing shared-channel refusal for the same collision.",
-        "file": "tests/test_slack_ux2.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 1557,
-        "priority": "P1",
-        "title": "Test: Related projects can share one Slack channel using unambiguous aliases and session names without breaking single-project channels.",
-        "work": 2
-      }
-    ],
-    "id": "b994c95b-ff13-44e1-bfae-01695ace480f",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c13667b1-167d-4940-885b-0f73b2ac7e16",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T14:04:17.777431+00:00",
@@ -152,6 +105,10 @@
       "at": "2026-12-16T01:05:11.869582+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T01:11:47.071683+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
