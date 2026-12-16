@@ -147,14 +147,14 @@ Only a genuine trade-off goes to the human, as a question with options.
     Case: rare - A reviewer assigns Harm 4 to a P1 finding about a migration the branch changes and marks the case rare.
     `plans/FORGE-SIMPLICITY-1.md:67–68` relies on a floor marker or an explicit migration flag. `src/forge/autoreview.py:208–218` skips findings already scored Harm 4 or higher, and `src/forge/state/score.py:53–54` adds the marker only when raising Harm. The proposed `floored(finding)` call therefore misses this protected finding. Preserve the migration decision even when Harm needs no adjustment and prove it through close.
     Gain 4, Work 2, Harm 4
-   Disposition: keep - must prove all: add a test that proves it
+    Disposition: keep - amended `ADDED-WORK` (adding `src/forge/autoreview.py` to Scope) to persist `finding["migration_floor"] = True` in `autoreview._finding` and `autoreview.migration_floor` whenever the branch changes a migration and the finding mentions a migration (even when already scored Harm 4+), clear it when the migration edit is reverted, honor `finding.get("migration_floor")` in `score.floored`, and prove it via `forge close`.
 
 18. Disputed keep 11: Previously saved rare-case follow-ups bypass the new protection after upgrade.
     Raise: Data loss
     Case: rare - An upgraded repository reuses a review containing a P1 data-loss finding previously classified as `Rare case outside normal use`.
     `src/forge/close.py:346–347` reclassifies the saved review. `src/forge/state/score.py:146–147` returns false when `follow_up` is already set, independently of the proposed rare-case change. `src/forge/review.py:1130–1133` therefore cannot clear the old reason. Recheck automatic rare-case follow-ups against the protected floors while preserving explicit owner decisions.
     Gain 4, Work 2, Harm 4
-   Disposition: keep - must prove all: add a test that proves it
+    Disposition: keep - amended `ADDED-WORK` to clear an automatic `follow_up == score.RARE_REASON` ("Rare case outside normal use") and carried `known: Rare case outside normal use` dismissal on any floored finding in `review.bound_review` before `score.holds(finding, "P0")` (preserving explicit owner accepts, splits, and declines), with a reused-review close test proving it blocks.
 
 19. Advisory: The corrected-figures test conflicts with the existing round limit.
     Raise: Test
