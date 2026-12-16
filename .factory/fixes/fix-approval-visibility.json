@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-16T04:46:01.972817+00:00",
+  "base": "de5d0a94ce085b4a38f2bd5fd95bdc842d1fc2e0",
+  "branch": "fix/fix-approval-visibility",
+  "done_when": "When an unstarted approved story part is unassigned and approval.runner_is_approver() is false for the current checkout (such as an older @example.invalid approval commit without a GitHub login or another teammate's approval), forge next --queue and the queue view show Waiting with a plain-English reason explaining that automatic start cannot verify the approver (and how to assign yourself or start manually) instead of reporting Can start now, while preserving the approver guard for automatic runs and keeping manual starts and explicit assignments working.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T04:46:01.953671+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Expose unverifiable or other-approver story approvals in the work queue instead of silently skipping them as Can start now"
+}
