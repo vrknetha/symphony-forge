@@ -169,6 +169,25 @@ def test_28_sync(repo, tmp_path, monkeypatch):
     assert re.search(r'^cd <checkout> && exec claude remote-control --name "<name>"$', skill, re.M)
     assert "no IDs, hashes or branch names" in skill and "under about 30 characters" in skill
 
+    # Both hosts receive identical VM coordinator guidance, watchdog is packaged, and forge.toml stays unchanged.
+    from importlib import metadata
+    assert any(req.startswith("watchdog") for req in (metadata.requires("symphony-forge") or ()))
+    claude_guide = (repo.path / ".claude/skills/forge/SKILL.md").read_text(encoding="utf-8")
+    codex_guide = (repo.path / ".codex/skills/forge/SKILL.md").read_text(encoding="utf-8")
+    assert claude_guide == codex_guide
+    for phrase in (
+        "### Run the coordinator on a VM",
+        "git fetch origin",
+        "Plain `forge next` wakes the detached runner as it returns",
+        "A blocking `forge next --wait` alone cannot start the runner",
+        "keep one outstanding `forge next --wait`",
+        "`No work is left.`",
+        "`forge next --offline`",
+        'forge work <item> --note "<answer>"',
+    ):
+        assert phrase in claude_guide
+    assert "forge.toml" not in changed
+
     # The test workflow handles pull_request safely. The trusted workflow resolves and
     # reviews the exact completed pull request commit.
     workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")

@@ -73,8 +73,10 @@ def test_2_question_blocks_work_and_close_until_answered(repo, monkeypatch, sdk_
     asked = repo.forge("work", "BOARD/PAGE")
     assert asked.returncode == 0, asked.stderr
     assert question in asked.stdout and 'forge work BOARD/PAGE --note "<answer>"' in asked.stdout
-    # The status and durable chat binding are Forge commits; the worker commits no answer.
-    assert int(repo.git("rev-list", "--count", "HEAD", cwd=folder)) == int(before) + 2
+    # Old contract: the status and durable chat binding were the only two Forge commits.
+    # New contract (FORGE-RUNNER-EVENTS-1/VM): before a PR exists, close.share_wait also commits
+    # the open worker question and wait ID to branch state so another clone can see it.
+    assert int(repo.git("rev-list", "--count", "HEAD", cwd=folder)) == int(before) + 3
     record = repo.path / ".git" / "forge" / "threads" / "task" / "BOARD" / "PAGE.json"
     assert json.loads(record.read_text("utf-8"))["question"] == question
 

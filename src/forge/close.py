@@ -749,14 +749,36 @@ def branch_pr(top: Path, state: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def share_wait(top: Path, item: str, state: dict[str, Any], push: bool = False) -> None:
-    """Forge just recorded a wait on a person: when the branch has a pull request, publish the
-    record (pushing first when the wait lives in the committed state), so every machine's board
-    sees the wait."""
-    if not blocked_in_ci(top, state) and (pr := branch_pr(top, state)):
+def share_wait(top: Path, item: str, state: dict[str, Any], push: bool = False, *,
+               question: tuple[str, str] | None = None, clear_question: str | None = None) -> None:
+    """Publish a person wait: on the pull request once open, or in branch state before one exists."""
+    if blocked_in_ci(top, state):
+        return
+    branch = state.get("branch") or repo.current_branch(top)
+    if pr := branch_pr(top, state):
+        if clear_question and (state.get("worker_question") or {}).get("wait_id") == clear_question:
+            state.pop("worker_question", None)
+            repo.commit_state(f"Clear the answered question for {item}", repo.write_state(item, state, top), top=top)
+            push = True
         if push:
-            checks.push_after_checks(top, state.get("branch") or repo.current_branch(top))
+            checks.push_after_checks(top, branch)
         _refresh_record(top, item, state, pr)
+        return
+    if not question and not clear_question:
+        return
+    current = repo.read_state(item, top) or state
+    if question:
+        current["worker_question"] = {"question": question[0], "wait_id": question[1], "at": repo.now()}
+        repo.commit_state(f"{item} waits for an answer", repo.write_state(item, current, top), top=top)
+        state["worker_question"], push = current["worker_question"], True
+    elif (current.get("worker_question") or {}).get("wait_id") == clear_question:
+        current.pop("worker_question", None)
+        repo.commit_state(f"Clear the answered question for {item}", repo.write_state(item, current, top), top=top)
+        state.pop("worker_question", None)
+        push = True
+    if push and repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0:
+        with contextlib.suppress(repo.Refused, subprocess.CalledProcessError):
+            checks.push_after_checks(top, branch)
 
 
 def merger(top: Path, state: dict[str, Any]) -> str:

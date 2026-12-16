@@ -422,6 +422,8 @@ def offline_report(top: Path) -> int:
             lines.extend([f"{item} needs you:", reason, step])
     else:
         lines.append("No open stops.")
+    if failures := _read(_path(top)).get("failures"):
+        lines.extend(failures)
     print("\n".join(lines))
     return 0
 
@@ -630,9 +632,41 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
     return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
+def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
+                      remote_checkout: bool = False) -> tuple[str, str, str] | None:
+    """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
+    from forge import close, nextstep, review
+
+    branch = state.get("branch") or (pr or {}).get("headRefName") or ""
+    readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
+    stage, _ = nextstep._item_readiness(item, readiness_state, top, runs=[], pr=pr, fetch=False)
+    for wait in nextstep.person_waits(top, item, readiness_state, stage or "started", pr):
+        reason = wait["detail"]
+        if wait["reason"] == "review loop":
+            reason = reason or review.stop_question(top, item, readiness_state)
+            step = close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(item=item)
+        elif wait["reason"] == "worker question":
+            cmd = close.REFUSALS["question"][1].format(item=item)
+            step = f"on the VM or owning checkout, run {cmd}" if remote_checkout and not pr else cmd
+        elif wait["reason"] == "merge":
+            url = (pr or {}).get("url") or ""
+            if close.merger(top, readiness_state) == "agent":
+                reason, step = f"{item} is ready to merge.", f"forge merge {item}"
+            elif url:
+                reason = f"{item} is ready; a human merges its pull request: {url}"
+                step = f"merge {url}, then forge next"
+            else:
+                reason = f"{item} is ready; a human merges its pull request."
+                step = "merge its pull request on GitHub, then forge next"
+        else:
+            reason, step = "Resolve the merge conflict.", f"forge close {item}"
+        return item, reason, f"Next: {step}"
+    return None
+
+
 def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tuple[bool, list[tuple[str, str, str]]]:
     """Surface open PR stops cached by the shared GitHub watcher without calling gh."""
-    from forge import close, github_watch, nextstep, review, work_queue
+    from forge import github_watch, work_queue
 
     watched = github_watch.cached_open_pulls(top)
     if not watched:
@@ -673,18 +707,9 @@ def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tu
             merged.append((item, reason, work_queue._next_line(shared["next_step"])))
             seen.add(item)
             continue
-        for wait in nextstep.person_waits(top, item, {}, "started", pr):
-            reason = wait["detail"]
-            if wait["reason"] == "review loop":
-                reason = reason or review.stop_question(top, item, {})
-                step = close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1]
-            elif wait["reason"] == "worker question":
-                step = close.REFUSALS["question"][1]
-            else:
-                reason, step = "Resolve the merge conflict.", "forge close {item}"
-            merged.append((item, reason, "Next: " + step.format(item=item)))
+        if row := _remote_wait_stop(top, item, {"branch": branch}, pr):
+            merged.append(row)
             seen.add(item)
-            break
     return has_relevant, merged
 
 

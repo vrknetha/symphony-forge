@@ -860,6 +860,18 @@ Let the runner work. Run `forge land <item>` when told. Ask the owner when promp
 See [wait and recovery](run-reference.md#keeping-work-moving) and [merge conflicts](run-reference.md#keep-ci-fast).
 In Forge, fix guide conflicts in `src/forge/templates/skill.md`. For stale or conflicting entries, run `uv run --frozen forge sync`.
 
+### Run the coordinator on a VM
+
+Use an authorized VM clone (with Forge installed, Git and GitHub access, and the approver or assigned developer identity) to keep approved work moving while your laptop and chat are closed:
+
+1. On the VM, fetch the latest approved stories and start the detached runner once:
+   `git fetch origin` (or `git pull --ff-only`), then plain `forge next`.
+   Plain `forge next` wakes the detached runner as it returns; you can close the VM chat and laptop afterward. A blocking `forge next --wait` alone cannot start the runner.
+2. From another clone, receive published stops (including pre-PR worker questions on pushed task branches and open pull requests):
+   run `git fetch origin` and keep one outstanding `forge next --wait`. Restart it after handling a stop, and stop waiting when it prints `No work is left.`.
+3. Reconnect to the VM to answer questions or stops in the owning checkout (`forge work <item> --note "<answer>"` or `forge close <item> --resolve ...`). Approval, assignment and merge settings still apply (for `merge = "human"`, merge the ready pull request on GitHub).
+4. Run `forge next --offline` on the VM to inspect VM-local runner status, saved owner stops and local failures.
+
 ### Keep CI fast
 
 - Use `forge land <item> <item> ...` for a chosen group of ready items.
