@@ -675,7 +675,9 @@ def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str,
             step = on_owner(close.REFUSALS["question"][1].format(item=item))
         elif wait["reason"] == "merge":
             url = (pr or {}).get("url") or ""
-            if close.merger(top, readiness_state) == "agent":
+            merge_mode = ("human" if readiness_state.get("kind") == "adopt" or readiness_state.get("why") == close.WHY
+                          else repo.config(top)["merge"])
+            if merge_mode == "agent":
                 reason, step = f"{item} is ready to merge.", on_owner(f"forge merge {item}")
             elif url:
                 reason = f"{item} is ready; a human merges its pull request: {url}"

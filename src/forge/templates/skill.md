@@ -704,18 +704,7 @@ also stay in place; only recognized cache directories may be discarded.
 
 Close runs the time-story backfill as part of the upgrade, with nothing extra to type: it rebuilds open items and up to 20 recently merged items from the last six weeks from git and GitHub (marked "rebuilt from history", unknown spans left unknown). If GitHub is unreachable, the next close retries the same batch; the agent then opens the board and reports what is still missing. Start-time repairs and fresh checkouts share this bound, keeping unaffected items untouched and older text intact.
 
-A repo pinned to a release unavailable from PyPI can install a newer release and then upgrade.
-Use a published release that includes the switch to PyPI. Run
-`uv tool install --force symphony-forge==X.Y.Z`, then `forge upgrade vX.Y.Z`.
-If the default branch's workflow still installs from the
-retired GitHub repository, Forge opens the upgrade pull request and the owner follows the
-[upgrade recovery steps](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#recovering-upgrades-from-the-retired-github-repository).
-Until the upgrade merges, the default branch keeps working with the new release installed.
-After it merges, older branches keep their pinned release and its rules. When Forge says the
-default branch already pins the installed release, merge `origin/<default>` into your branch to
-use that release and its rules.
-If close stops because the branch pins an older release than the default branch, run
-`forge work <item>` to merge the default branch. Then run `forge close <item>` again.
+If a repo pins a release missing from PyPI, install a published PyPI release with `uv tool install --force symphony-forge==X.Y.Z`, then run `forge upgrade vX.Y.Z`. If the default branch still installs from the retired GitHub repo, follow [upgrade recovery steps](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#recovering-upgrades-from-the-retired-github-repository). Until the upgrade merges, the default branch keeps working; afterward, older branches keep their pin until you merge `origin/<default>` (if close stops for an older pin, run `forge work <item>` then `forge close <item>`).
 
 ## Refresh dependencies
 
@@ -824,20 +813,7 @@ on the changed code still blocks under its own Raise line.
 
 ## Dropping a fix
 
-Run `forge fix drop <fix> --because "<reason>"` only if the owner agrees. Forge pushes the fix,
-records who dropped it, when and why on its branch, and closes its pull request with the reason.
-The fix leaves the board, `forge next` and the merge queue. Its name and remote branch stay.
-
-Commit all changes first. Wait for local Forge runs and finish or drop any open fixes stacked
-on this one. Forge keeps the checkout if ignored files outside rebuildable folders remain and
-lists those paths. Otherwise it removes the clean worktree and local branch.
-
-You cannot drop a merged fix. Close suggests drop only after it checks that the default branch
-has the fix's changes. Land saves local commits before replaying a fix.
-
-Run `forge fix drop <fix> --undo` to restore it. Forge restores or fast-forwards the worktree,
-records the restore and reopens any pull request it closed. Run `forge close` again if the fix was ready.
-Teammates see the change after they fetch.
+With owner agreement, run `forge fix drop <fix> --because "<reason>"` (commit changes, wait for local runs, and finish or drop stacked fixes first; merged fixes cannot be dropped). Forge pushes, records the drop, closes its PR, removes it from board/next/queue, and removes the clean worktree unless non-rebuildable ignored files remain. Land saves local commits before replay. Restore with `forge fix drop <fix> --undo` (re-run `forge close` if ready; teammates fetch to see it).
 
 ## Closing
 
@@ -862,15 +838,7 @@ In Forge, fix guide conflicts in `src/forge/templates/skill.md`. For stale or co
 
 ### Run the coordinator on a VM
 
-Use an authorized VM clone (with Forge installed, Git and GitHub access, and the approver or assigned developer identity) to keep approved work moving while your laptop and chat are closed:
-
-1. On the VM, fetch the latest approved stories and start the detached runner once:
-   `git fetch origin` (or `git pull --ff-only`), then plain `forge next`.
-   Plain `forge next` wakes the detached runner as it returns; you can close the VM chat and laptop afterward. A blocking `forge next --wait` alone cannot start the runner.
-2. From another clone, receive published stops (including pre-PR worker questions on pushed task branches and open pull requests):
-   run `git fetch origin` and keep one outstanding `forge next --wait`. Restart it after handling a stop, and stop waiting when it prints `No work is left.`.
-3. Reconnect to the VM to answer questions or stops in the owning checkout (`forge work <item> --note "<answer>"` or `forge close <item> --resolve ...`). Approval, assignment and merge settings still apply (for `merge = "human"`, merge the ready pull request on GitHub).
-4. Run `forge next --offline` on the VM to inspect VM-local runner status, saved owner stops and local failures.
+On an authorized VM clone (Forge installed, Git/GitHub auth, approver or assignee identity), run `git fetch origin` (or `git pull --ff-only`) then plain `forge next`. Plain `forge next` wakes the detached runner as it returns so you can close the VM chat and laptop. A blocking `forge next --wait` alone cannot start the runner. From another clone, run `git fetch origin` and keep one outstanding `forge next --wait` until `No work is left.`. Reconnect to the VM to answer (`forge work <item> --note "<answer>"` or `forge close <item> --resolve ...`) under the repo's approval and merge rules; run `forge next --offline` on the VM for local notices and failures.
 
 ### Keep CI fast
 
