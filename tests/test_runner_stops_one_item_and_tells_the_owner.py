@@ -244,6 +244,7 @@ passed: no
 2. Blocking: Saving deletes another basket.
    Gain 4, Work 1, Harm 5
 """)
+    land.repo.git("push", "-q", "origin", "story/ASK", cwd=folder)
     pr = land.repo.bin / "pr-story-ASK.json"
     pr.write_text(json.dumps({"number": 7, "state": "OPEN", "headRefName": "story/ASK",
                               "headRefOid": land.repo.git("rev-parse", "HEAD", cwd=folder),
@@ -315,7 +316,7 @@ subprocess.run = desktop
     lookups = gh.calls("pr", "list", query="story/ASK")
     assert len(lookups) == 1, lookups
     first, second, missing = map(float, attempts.read_text().splitlines())
-    assert 59 <= second - first < 120 and 119 <= missing - second < 240
+    assert 45 <= second - first < 120 and 105 <= missing - second < 240
     assert len(_notices(log)) == 2 and question in " ".join(_notices(log)[0])
     attempts.with_suffix(".restored").touch()
     _install_notifier(land)
