@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import os
 
+import pytest
+
 from test_agy_chat_approval import _answer, _chat, _event, _message, _question, _silent
 
 STORY = "fix-agy-approval-system-message"
@@ -123,6 +125,7 @@ def test_3_earlier_skipped_step_index_accepts_row_count_or_last_index(repo, monk
     assert "Next: forge task start SHOP/SAVE" in repo.forge("next").stdout
 
 
+@pytest.mark.platform
 def test_4_t3_payloads_optional_root_compact_transcript_and_system_wake(repo, monkeypatch, tmp_path):
     story, _, full_log = _chat(repo, monkeypatch, tmp_path)
     state = story / ".factory/stories/SHOP/story.json"
