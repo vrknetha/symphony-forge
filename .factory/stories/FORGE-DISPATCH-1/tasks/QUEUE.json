@@ -2,13 +2,126 @@
   "accounting_since": "2026-12-16T16:15:37.140145+00:00",
   "branch": "task/FORGE-DISPATCH-1-QUEUE",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 880,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve the seven-day automatic-start window",
+      "work": 2
+    },
+    {
+      "area": "_story() in src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 764,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep recording dependency waits during automatic scans",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 835,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    },
+    {
+      "area": "test_3_restart_picks_eligible_work_in_saved_order() in tests/test_work_queue.py",
+      "file": "tests/test_work_queue.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 158,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: verify saved order between two simultaneously eligible story parts",
+      "work": 2
+    }
+  ],
   "land": {
     "conflict": "016da3beede843d0c642333efc84ac5d4710348f",
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "59065f4b28653fe2b72dce7938aab6cf83923d84786563df01a0b2b2613a1266",
+    "changed": "82a3c711025307a34ef26ef0ec55d27f7c96b07d916ed8e7b13037a38a391f45",
+    "commit": "cdee4640765dcb16a613d7147976baa43239b935",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A runner restarts with an older approved story that still has unstarted parts.\nThe runner discards the refreshed unstarted candidates from `runner_current_parts` and builds `to_start` directly from `start_eligibility`. The new scan enumerates approved stories without an age restriction. Previously, automatic starts were intersected with the runner's current candidates. Restore that restriction on both scans and the failed-start recheck so older work remains available for manual advice without becoming eligible for automatic starts.",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 880,
+        "priority": "P1",
+        "title": "Preserve the seven-day automatic-start window",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - The runner starts an eligible part while another part waits for a dependency, and nobody runs `forge next` before that dependency merges.\nThe removed automatic report path explicitly called `dependency_time.observe` with recording enabled. Its replacement computes blockers but never records those observations. The automatic scan therefore loses the dependency-wait history that the previous path collected. Preserve that observation when consuming the structured results without rebuilding the report.",
+        "file": "src/forge/nextstep.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 764,
+        "priority": "P1",
+        "title": "Keep recording dependency waits during automatic scans",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Gate\nCase: normal use - A developer checks which parts Forge offers and what the runner actually starts.\nThe recorded functional check exercises queue display and refusal of an unknown move. It never exercises ordinary `forge next` advice or an automatic start, so it skips the covered item's central comparison. Record a real run comparing the offered commands with runner starts under the same identity, including a blocked part.",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 835,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nThe restart fixture has only one immediately eligible story part. Its ordering assertion compares that part with a fix, while the second story part cannot start until its prerequisite merges. The test would still pass if automatic starts ignored saved order between two eligible story parts. Add a second independent eligible part, reverse their saved order, and compare the advice and observed starts.\nAdds work: extend the existing restart fixture with a second eligible part; F 2 x H 2 = 4; 2 x C = 2",
+        "file": "tests/test_work_queue.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 158,
+        "priority": "P2",
+        "title": "Follow-up: verify saved order between two simultaneously eligible story parts",
+        "work": 2
+      }
+    ],
+    "id": "4637e47f-c909-4f79-b19a-e9aa1ebfb6ae",
+    "last_finding_number": 4,
+    "status": "blocked"
+  },
   "round": 2,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T16:15:37.124504+00:00",
@@ -23,6 +136,10 @@
       "at": "2026-12-16T16:47:26.103686+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T16:51:34.118227+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
