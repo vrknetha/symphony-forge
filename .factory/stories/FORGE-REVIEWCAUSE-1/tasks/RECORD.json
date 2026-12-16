@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-16T16:10:53.858961+00:00",
   "branch": "task/FORGE-REVIEWCAUSE-1-RECORD",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T16:10:53.844615+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T16:11:19.571045+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "9567473f4c02de2665f87b20272c16a0db57e067",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
