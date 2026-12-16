@@ -6,10 +6,11 @@ import json
 import time
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 from forge.git import github, transport
-from forge.runner_events import EventWaiter
+from forge.runner_events import EventWaiter, _stat_sig
 from forge.state import locks, run_files
 
 _KEEP = 1800
@@ -37,9 +38,9 @@ def _limit_due(limit, now):
 
 @contextmanager
 def subscribe(top: Path, branch: str, head: str, poll: float, *, number: int | None = None,
-              pull: bool = True):
+              pull: bool = True, max_poll: float | None = None, include_state: bool = False):
     """Register until the caller leaves its wait, including on refusal or Ctrl-C."""
-    watch = Subscription(top, branch, head, poll, number)
+    watch = Subscription(top, branch, head, poll, number, max_poll=max_poll, include_state=include_state)
     if not pull:
         yield watch
         return
@@ -50,7 +51,7 @@ def subscribe(top: Path, branch: str, head: str, poll: float, *, number: int | N
         try:
             if not locks._try_lock(handle):
                 raise ReadError("Could not register for shared GitHub status")
-            handle.write(b" " + json.dumps([watch.key, branch, number]).encode())
+            handle.write(b" " + json.dumps([watch.key, branch, number, watch.pull_name]).encode())
             handle.flush()
         except BaseException:
             handle.close()
@@ -66,12 +67,16 @@ def subscribe(top: Path, branch: str, head: str, poll: float, *, number: int | N
 
 
 class Subscription:
-    def __init__(self, top, branch, head, poll, number):
+    def __init__(self, top, branch, head, poll, number, *, max_poll: float | None = None,
+                 include_state: bool = False):
         self.top, self.branch, self.number = top, branch, number
         self.path = transport.forge_dir(top) / "github-watch.json"
         self.key = json.dumps([branch, head])
         self.commit_key = json.dumps([head])
         self.poll = max(0.01, poll)
+        self.max_poll = max(self.poll, max_poll if max_poll is not None else self.poll * 4)
+        self.include_state = include_state
+        self.pull_name = f"pull:{number}" if number else ("pull:state" if include_state else "pull")
         self.started = time.monotonic()
         self.fresh_since = None
         self.keep_errors = False
@@ -139,7 +144,7 @@ class Subscription:
 
     def _record(self, entries, name, previous, body, etag, error="", *, connection=False):
         steady = not error and not previous.get("error") and body == previous.get("body")
-        delay = min(self.poll * 4, previous["delay"] * 2) if steady else 1 if connection else self.poll
+        delay = min(self.max_poll, previous.get("delay", self.poll) * 2) if steady else 1 if connection else self.poll
         now = time.monotonic()
         row = entries[name] = {"at": now, "due": now + delay, "delay": delay,
                                "body": body, "etag": etag, "error": error, "connection": connection}
@@ -248,11 +253,12 @@ class Subscription:
                         locks._unlock(handle)
                     else:
                         handle.seek(1)  # Windows locks the first byte only.
-                        key, branch, number = json.load(handle)
+                        payload = json.load(handle)
+                        key, branch, number = payload[:3]
+                        name = payload[3] if len(payload) > 3 else (f"pull:{number}" if number else "pull")
                 if dead:
                     ticket.unlink(missing_ok=True)
                     continue
-                name = f"pull:{number}" if number else "pull"
                 previous = targets.get(key, {}).get(name, {})
                 value = previous.get("body") or {}
                 if not number and value.get("state") != "CLOSED":
@@ -262,7 +268,7 @@ class Subscription:
 
     def pull(self):
         """Read PR state for this target. Group due numbered PRs in the same query."""
-        name = f"pull:{self.number}" if self.number else "pull"
+        name = self.pull_name
 
         def fetch(state, old):
             targets = state["targets"]
@@ -312,7 +318,7 @@ class Subscription:
                 return run_batch
 
             selector = str(self.number) if self.number else self.branch
-            fields = _FIELDS + ",state,mergeCommit" if self.number else _FIELDS
+            fields = _FIELDS + ",state,mergeCommit" if (self.number or self.include_state) else _FIELDS
 
             def run_single():
                 done, _, text, _, retry, _ = github.watched_request(
@@ -320,7 +326,8 @@ class Subscription:
 
                 def apply_single(latest_state):
                     self._limit(latest_state, retry)
-                    entries = latest_state["targets"].setdefault(self.key, {})
+                    latest_targets = latest_state["targets"]
+                    entries = latest_targets.setdefault(self.key, {})
                     current_old = entries.get(name, old)
                     try:
                         body = json.loads(text) if done.returncode == 0 else None
@@ -333,12 +340,54 @@ class Subscription:
                                  body if good else current_old.get("body"), None,
                                  "" if good else _problem(done),
                                  connection=done.returncode == github.CONNECTION_FAILED)
+                    if good:
+                        for other_key, other_field in batch:
+                            if (other_key, other_field) == (self.key, name):
+                                continue
+                            other_branch, other_number, other_prev = due[other_key, other_field]
+                            if (other_branch != body.get("headRefName")
+                                    or other_number != body.get("number")
+                                    or (other_field != "pull" and "state" not in body)):
+                                continue
+                            other_body = ({field_name: body[field_name] for field_name in _FIELDS.split(",")
+                                           if field_name in body} if other_field == "pull" else body)
+                            other_entries = latest_targets.setdefault(other_key, {})
+                            self._record(other_entries, other_field,
+                                         other_entries.get(other_field, other_prev), other_body, None, "")
 
                 return apply_single
 
             return run_single
 
         return self._read(self.key, name, fetch, "pull")
+
+    def open_pulls(self) -> list[dict]:
+        """Read open pull requests with ETag support and refresh the shared open snapshot."""
+        raw = self.rest(".", "repos/{owner}/{repo}/pulls", "--method", "GET",
+                        "--raw-field", "state=open", "--raw-field", "per_page=100")
+        normalized = [_normalize_rest_pr(pr) for pr in raw if isinstance(pr, dict)]
+        if self.fetched:
+            from forge import board_facts
+
+            board_facts.save_open_snapshot(self.top, normalized)
+        return normalized
+
+    def next_due(self, name: str | None = None) -> float:
+        now = time.monotonic()
+        state = run_files.read_record(self.path)
+        limited = _limit_due(state.get("limit", {}), now)
+        row = state.get("targets", {}).get(self.key, {}).get(name or self.pull_name, {})
+        due = row.get("due", 0.0) if isinstance(row, dict) else 0.0
+        return max(limited, due)
+
+    def cached_pull(self) -> tuple[dict | None, float, str]:
+        now = time.monotonic()
+        state = run_files.read_record(self.path)
+        limited = _limit_due(state.get("limit", {}), now)
+        row = state.get("targets", {}).get(self.key, {}).get(self.pull_name, {})
+        if not isinstance(row, dict) or not row:
+            return None, limited, ""
+        return row.get("body"), max(limited, row.get("due", 0.0)), row.get("error", "")
 
     def revalidate(self, *, active=False):
         """A new gate needs fresh evidence. A requested rerun expires current answers too."""
@@ -400,3 +449,163 @@ class Subscription:
 def _problem(done):
     said = (done.stderr.strip() or done.stdout.strip() or "no readable answer").splitlines()[-1]
     return said if said.startswith("GitHub did not answer.") else f"GitHub did not answer: {said.rstrip('.')}"
+
+
+def _normalize_rest_pr(pr: dict) -> dict:
+    if "headRefName" in pr:
+        return pr
+    head = pr.get("head") if isinstance(pr.get("head"), dict) else {}
+    base = pr.get("base") if isinstance(pr.get("base"), dict) else {}
+    head_repo = (head.get("repo") or {}).get("full_name") if isinstance(head.get("repo"), dict) else None
+    base_repo = (base.get("repo") or {}).get("full_name") if isinstance(base.get("repo"), dict) else None
+    return {
+        "number": pr.get("number"),
+        "headRefName": head.get("ref", ""),
+        "headRefOid": head.get("sha", ""),
+        "baseRefName": base.get("ref", ""),
+        "state": (pr.get("state") or "open").upper(),
+        "isCrossRepository": bool(head_repo and base_repo and head_repo != base_repo),
+        "body": pr.get("body") or "",
+        "url": pr.get("html_url") or pr.get("url") or "",
+        "isDraft": bool(pr.get("draft", False)),
+        "createdAt": pr.get("created_at", ""),
+        "updatedAt": pr.get("updated_at", ""),
+    }
+
+
+def _watch_file(top: Path) -> Path:
+    from forge import repo
+
+    return repo._common_path(top) / "forge" / "github-watch.json"
+
+
+def known_number(top: Path, branch: str) -> int | None:
+    """Return a known PR number for `branch` from shared watch or PR caches without calling GitHub."""
+    state = run_files.read_record(_watch_file(top))
+    for entries in state.get("targets", {}).values():
+        if not isinstance(entries, dict):
+            continue
+        for row in entries.values():
+            body = row.get("body") if isinstance(row, dict) else None
+            if (isinstance(body, dict) and body.get("headRefName") == branch
+                    and type(body.get("number")) is int and body["number"] > 0
+                    and body.get("state") != "CLOSED"):
+                return body["number"]
+    from forge import board_facts
+
+    for pr in board_facts.cached_open_prs(top):
+        if pr.get("headRefName") == branch and type(pr.get("number")) is int and pr["number"] > 0:
+            return pr["number"]
+    return None
+
+
+def cached_open_pulls(top: Path) -> list[dict]:
+    """Read open pull requests from the shared watch cache without calling GitHub."""
+    state = run_files.read_record(_watch_file(top))
+    by_branch: dict[str, dict] = {}
+    for entries in state.get("targets", {}).values():
+        if not isinstance(entries, dict):
+            continue
+        for name, row in entries.items():
+            if not isinstance(row, dict) or row.get("error"):
+                continue
+            body = row.get("body")
+            if isinstance(body, list) and "repos/{owner}/{repo}/pulls" in name:
+                for pr in body:
+                    if isinstance(pr, dict):
+                        normalized = _normalize_rest_pr(pr)
+                        if normalized.get("headRefName") and normalized.get("state", "OPEN") == "OPEN":
+                            by_branch[normalized["headRefName"]] = normalized
+            elif (isinstance(body, dict) and body.get("headRefName")
+                  and body.get("state", "OPEN") == "OPEN" and "body" in body):
+                by_branch[body["headRefName"]] = body
+    return list(by_branch.values())
+
+
+def pr_number(detail: str) -> int | None:
+    parts = detail.rstrip("/").rsplit("/pull/", 1)
+    return int(parts[1]) if len(parts) == 2 and parts[1].isdigit() else None
+
+
+def item_branch(item: str) -> str:
+    return f"task/{item.replace('/', '-')}" if "/" in item else f"fix/{item}"
+
+
+class RunnerWatch:
+    """Manage active GitHub watch subscriptions for the background runner."""
+
+    def __init__(self, events, *, poll: float, max_poll: float, on_error=None):
+        self._events = events
+        self._poll = poll
+        self._max_poll = max_poll
+        self._on_error = on_error
+        self._subs: dict[tuple[Path, str], tuple[str, Any, Subscription]] = {}
+        self._watched_repos: set[Path] = set()
+
+    def _log(self, top: Path, branch: str, err: str) -> None:
+        if err and self._on_error is not None:
+            self._on_error(top, f"[runner] GitHub read failed for {branch}: {err}\n")
+
+    def sync(self, top: Path, item: str, branch: str, *, number: int | None = None) -> Subscription:
+        key = (top, item)
+        existing = self._subs.get(key)
+        if existing is not None and existing[0] == branch:
+            return existing[2]
+        if existing is not None:
+            self.unwatch(top, item)
+        cm = subscribe(top, branch, "", self._poll, number=known_number(top, branch) or number,
+                       max_poll=self._max_poll, include_state=True)
+        watch = cm.__enter__()
+        self._subs[key] = (branch, cm, watch)
+        if top not in self._watched_repos and self._events is not None:
+            report = (lambda msg, repo_top=top: self._on_error(repo_top, msg)) if self._on_error else None
+            self._events._ensure_watch(("repo", (top, "gh-watch")), watch.path, tag=("repo", top), on_error=report)
+            self._watched_repos.add(top)
+        return watch
+
+    def unwatch(self, top: Path, item: str) -> None:
+        entry = self._subs.pop((top, item), None)
+        if entry is not None:
+            entry[1].__exit__(None, None, None)
+
+    def close(self) -> None:
+        for key in list(self._subs):
+            self.unwatch(*key)
+
+    def poll(self, top: Path, item: str, now: float, *, due_at: float = 0.0) -> tuple[str | None, float]:
+        entry = self._subs.get((top, item))
+        if entry is None:
+            return None, now
+        branch, _, watch = entry
+        body, cached_due, _ = watch.cached_pull()
+        if isinstance(body, dict) and body.get("state") in ("MERGED", "CLOSED"):
+            return body["state"], cached_due
+        target_due = max(due_at, cached_due)
+        if now < target_due:
+            return (body.get("state", "OPEN") if isinstance(body, dict) else "OPEN"), target_due
+        watch.begin_pass()
+        before = _stat_sig(watch.path) if self._events is not None else None
+        try:
+            fresh = watch.pull()
+        except ReadError as exc:
+            if self._events is not None:
+                self._events.note_if_changed(watch.path, before)
+            self._log(top, branch, str(exc))
+            next_at = exc.retry_at or watch.next_due() or (now + watch.poll)
+            return None, max(next_at, now + 0.01)
+        if self._events is not None:
+            self._events.note_if_changed(watch.path, before)
+        next_at = watch.next_due() or (now + watch.poll)
+        state = fresh.get("state", "") if isinstance(fresh, dict) else ""
+        return state, max(next_at, now + 0.01)
+
+    def check_once(self, top: Path, branch: str, *, number: int | None = None) -> str | None:
+        with subscribe(top, branch, "", self._poll, number=number or known_number(top, branch),
+                       max_poll=self._max_poll, include_state=True) as watch:
+            watch.begin_pass()
+            try:
+                body = watch.pull()
+            except ReadError as exc:
+                self._log(top, branch, str(exc))
+                return None
+            return body.get("state", "") if isinstance(body, dict) else ""

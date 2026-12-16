@@ -25,11 +25,12 @@ def test_5_concurrent_waiters_share_updates(client, fake_clock, monkeypatch):
     env = client
     places = [_fix(env, monkeypatch, f"build-{n}", n + 1, {f"build{n}.py": "value = 1\n"})
               for n in range(2)]
-    monkeypatch.setenv("FORGE_CHECKS_WAIT", "360")
+    monkeypatch.setenv("FORGE_CHECKS_WAIT", "600")
     clock = env.tmp / "clock"
     offset = clock / "elapsed"
-    (clock / "sitecustomize.py").write_text(f'''import sys, threading, time
+    (clock / "sitecustomize.py").write_text(f'''import subprocess, sys, threading, time
 from pathlib import Path
+subprocess._time = time.monotonic
 offset = Path({offset.as_posix()!r})
 time.monotonic = lambda: float(offset.read_text(encoding="utf-8"))
 wait = threading.Condition.wait
@@ -56,9 +57,9 @@ time.sleep = wait_for_clock
 
     script = r'''
 import re
-if args[:2] == ["pr", "view"] and args[-1] == "mergeable,headRefOid,number,headRefName":
+if args[:2] == ["pr", "view"] and args[-1].startswith("mergeable,headRefOid,number,headRefName"):
     found = pr(args[2])
-    answer(json.dumps({name: found[name] for name in args[-1].split(",")}))
+    answer(json.dumps({name: found[name] for name in args[-1].split(",") if name in found}))
 if args[:2] == ["api", "graphql"]:
     numbers = re.findall(r"pullRequest\(number:(\d+)\)", field("query") or "")
     if numbers:
@@ -67,13 +68,23 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
     sha = args[-1].split("/commits/")[1].split("/")[0]
     first = sha == heads().get("refs/heads/fix/build-0")
     at = time.monotonic()
-    if at >= (60 if first else 120):
+    inm = next((args[i + 1].split(": ", 1)[1] for i, a in enumerate(args[:-1])
+                if a == "-H" and args[i + 1].startswith("If-None-Match: ")), "")
+    tag = '"b0-v1"' if first else '"b1-v1"'
+    if 185 <= at < 235 and not (here / "throttled").exists():
+        (here / "throttled").write_text("1", encoding="utf-8")
+        answer('HTTP/2 429\nRetry-After: 45\n\n{"message":"API rate limit exceeded"}\n', 1)
+    if at >= (240 if first else 310):
         rows = GREEN
-    elif at >= 60:
+        answer('HTTP/2 200\nETag: "green"\n\n' + "".join(json.dumps(row) + "\n" for row in rows))
+    elif at >= 240:
         rows = [{**PENDING[0], "started_at": "2026-12-15T00:00:00Z"}, *PENDING[1:]]
+        answer('HTTP/2 200\nETag: "b1-v2"\n\n' + "".join(json.dumps(row) + "\n" for row in rows))
+    elif inm == tag:
+        answer(f"HTTP/2 304\nETag: {tag}\n\n")
     else:
         rows = PENDING
-    answer("".join(json.dumps(row) + "\n" for row in rows))
+        answer(f"HTTP/2 200\nETag: {tag}\n\n" + "".join(json.dumps(row) + "\n" for row in rows))
 '''
     pending = [run("tests", None, "in_progress"), *GREEN[1:]]
     stub = env.repo.bin / "gh"
@@ -105,9 +116,36 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
                               for p in outputs))
             final_head = env.repo.git("rev-parse", "HEAD", cwd=places[1])
             statuses = f"/commits/{final_head}/status?"
+            check_path_0 = f"/commits/{env.repo.git('rev-parse', 'HEAD', cwd=places[0])}/check-runs?"
+
+            # Unchanged response sends If-None-Match and 304 retains the result while doubling delay (60 -> 120).
+            check_path_1 = f"/commits/{final_head}/check-runs?"
             status_reads = len(env.gh_calls("api", path=statuses))
             advance(65)
-            processes[0].wait(timeout=45)
+            until(lambda: (any('If-None-Match: "b0-v1"' in " ".join(c)
+                               for c in env.gh_calls("api", path=check_path_0))
+                           and any('If-None-Match: "b1-v1"' in " ".join(c)
+                                   for c in env.gh_calls("api", path=check_path_1))
+                           and len(env.gh_calls("api", path=statuses)) > status_reads
+                           and len(env.gh_calls("api", "graphql", query="pullRequest(number:")) >= 1))
+            reads_after_304 = len(env.gh_calls("api", path=check_path_0))
+
+            # Before the doubled delay (65 + 120 = 185), no new request fires.
+            advance(130)
+            time.sleep(0.2)
+            assert len(env.gh_calls("api", path=check_path_0)) == reads_after_304
+
+            # At 190, GitHub returns 429 with Retry-After: 45 (rate-limited until 235).
+            advance(190)
+            until(lambda: (env.repo.bin / "throttled").exists())
+            reads_when_throttled = len(env.gh_calls("api", path=check_path_0))
+            advance(215)
+            time.sleep(0.2)
+            assert len(env.gh_calls("api", path=check_path_0)) == reads_when_throttled
+
+            status_reads = len(env.gh_calls("api", path=statuses))
+            advance(245)
+            until(lambda: processes[0].poll() is not None)
             assert processes[0].returncode == 0, errors[0].read_text(encoding="utf-8")
             assert "Ready:" in outputs[0].read_text(encoding="utf-8")
             assert processes[1].poll() is None
@@ -116,17 +154,18 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
             pulls = sorted(int(json.loads(p.read_text(encoding="utf-8"))["number"])
                            for p in env.repo.bin.glob("pr-*.json"))
             assert len(pulls) == 2
-            assert len(calls) == 1 and all(f"pullRequest(number:{number})" in " ".join(calls[0])
-                                           for number in pulls)
+            assert len(calls) == 2 and all(
+                all(f"pullRequest(number:{number})" in " ".join(call) for number in pulls)
+                for call in calls)
             until(lambda: len(env.gh_calls("api", path=statuses)) > status_reads)
             status_reads = len(env.gh_calls("api", path=statuses))
 
-            # Only the job changed at 65, so its next read is due before the PR's.
+            # Progress on build-1 at 245 reset its check delay back to 60 (due at 305), before its PR read.
             # A new push in that interval must prevent green on the old head.
             remote = Path(env.repo.git("remote", "get-url", "origin"))
             new_head = env.repo.git("rev-parse", "main")
             env.repo.git("update-ref", "refs/heads/fix/build-1", new_head, cwd=remote)
-            advance(130)
+            advance(315)
             processes[1].wait(timeout=45)
             assert processes[1].returncode == 1, outputs[1].read_text(encoding="utf-8")
             error = errors[1].read_text(encoding="utf-8")
@@ -134,6 +173,13 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
             assert len(env.gh_calls("api", path=statuses)) > status_reads
             assert len(env.gh_calls("pr", "ready")) == 1
             assert env.gh_calls("api", "graphql", query="pullRequest(number:") == calls
+
+            # After the last subscriber leaves, no tickets remain and advancing the clock makes no reads.
+            assert not list((env.repo.path / ".git" / "forge").glob("github-watch-*.sub"))
+            total_calls = len(env.gh_calls())
+            advance(450)
+            time.sleep(0.2)
+            assert len(env.gh_calls()) == total_calls
         finally:
             for process in processes:
                 if process.poll() is None:

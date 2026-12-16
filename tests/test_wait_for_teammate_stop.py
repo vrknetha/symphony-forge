@@ -10,7 +10,7 @@ from test_runner_wait_for_stop import _waiting
 STORY = "the-wait-command-reads-local-runner-reco"
 
 
-@pytest.mark.parametrize("source", ["branch", "stale local branch", "pull request"])
+@pytest.mark.parametrize("source", ["branch", "stale local branch", "pull request", "shared watcher"])
 def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_path, monkeypatch, source):
     item, branch = "SHOP-1/ONE", "task/SHOP-1-ONE"
     at = "2026-12-10T12:00:00Z"
@@ -40,6 +40,25 @@ def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_
             publish()
             # Wait mode stays offline and reads local refs updated by a fetch.
             repo.git("fetch", "-q", "origin")
+        elif source == "shared watcher":
+            head = peer.git("rev-parse", "HEAD")
+            stop = {"head": head, "kind": "owner", "reason": reason,
+                    "next_step": f"forge work {item}", "recipient_login": None}
+            body = f"<!-- forge:runner-stop {json.dumps(stop)} -->\n"
+            pr = {"number": 11, "state": "open", "body": body,
+                  "html_url": "https://github.com/acme/client/pull/11",
+                  "head": {"ref": branch, "sha": head, "repo": {"full_name": "acme/client"}},
+                  "base": {"ref": "main", "repo": {"full_name": "acme/client"}}}
+            # Publish only through the shared GitHub watcher cache (no prs-cache.json).
+            watch_key = json.dumps([head])
+            entry_name = json.dumps([".", "repos/{owner}/{repo}/pulls",
+                                     ["--method", "GET", "--raw-field", "state=open", "--raw-field", "per_page=100"],
+                                     True])
+            repo.write(".git/forge/github-watch.new", json.dumps({
+                "targets": {watch_key: {entry_name: {"at": 1.0, "due": 61.0, "delay": 60.0,
+                                                     "body": [pr], "etag": '"pulls-v1"',
+                                                     "error": "", "connection": False}}},
+            })).replace(repo.path / ".git" / "forge" / "github-watch.json")
         else:
             record = {"events": [{"event": "worker question", "item": item, "id": "question",
                                   "question": reason, "at": at}]}

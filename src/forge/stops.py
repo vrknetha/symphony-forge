@@ -630,6 +630,48 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
     return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
+def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tuple[bool, list[tuple[str, str, str]]]:
+    """Surface open PR stops cached by the shared GitHub watcher without calling gh."""
+    from forge import close, github_watch, nextstep, review, work_queue
+
+    watched = github_watch.cached_open_pulls(top)
+    if not watched:
+        return False, existing
+    items, _ = work_queue.unfinished(top)
+    by_branch = {entry.branch: entry.item for entry in items.values()}
+    seen = {item for item, _, _ in existing}
+    merged = list(existing)
+    for pr in watched:
+        branch = pr.get("headRefName", "")
+        item = by_branch.get(branch)
+        if not item:
+            candidates = work_queue._branch_items(branch)
+            if len(candidates) != 1:
+                continue
+            item = candidates[0]
+        if item in seen:
+            continue
+        if (shared := work_queue.published_stop(pr)) is not None:
+            question = shared.get("question")
+            reason = question["text"] if question else shared["reason"]
+            merged.append((item, reason, work_queue._next_line(shared["next_step"])))
+            seen.add(item)
+            continue
+        for wait in nextstep.person_waits(top, item, {}, "started", pr):
+            reason = wait["detail"]
+            if wait["reason"] == "review loop":
+                reason = reason or review.stop_question(top, item, {})
+                step = close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1]
+            elif wait["reason"] == "worker question":
+                step = close.REFUSALS["question"][1]
+            else:
+                reason, step = "Resolve the merge conflict.", "forge close {item}"
+            merged.append((item, reason, "Next: " + step.format(item=item)))
+            seen.add(item)
+            break
+    return True, merged
+
+
 def wait_for_stop(top: Path) -> int:
     """Wait for a change in local runner records, refs and the cached open PR snapshot."""
     from forge import work_queue
@@ -652,6 +694,7 @@ def wait_for_stop(top: Path) -> int:
         if path.parent.is_dir():
             events.watch_path(path)
             events.watch_path(path.with_name("prs-cache.json"))
+            events.watch_path(path.with_name("github-watch.json"))
         refs = common / "refs"
         events.watch_path(refs, is_dir=True, recursive=True,
                           match=lambda ref: not ref.name.endswith(".lock"))
@@ -659,6 +702,8 @@ def wait_for_stop(top: Path) -> int:
             events.begin_pass()
             with repo.command_cache():
                 has_work, remote = work_queue.wait_state(top)
+                has_watched, remote = _watched_remote_stops(top, remote)
+                has_work = has_work or has_watched
                 try:
                     count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt,
                                                   remote=remote, events=events)
