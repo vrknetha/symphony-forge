@@ -215,8 +215,10 @@ if args[:2] == ["pr", "list"] and "--head" in args:
 if args[:2] == ["pr", "view"]:
     ref = args[2]
     if ref.isdigit():
-        data = next((json.loads(path.read_text("utf-8")) for path in here.glob("pr-*.json")
-                     if json.loads(path.read_text("utf-8")).get("number") == int(ref)), None)
+        data = next((row for path in (*here.glob("pr-*.json"), *here.glob("extra-prs-*.json"))
+                     for row in (json.loads(path.read_text("utf-8")) if path.name.startswith("extra-")
+                                 else [json.loads(path.read_text("utf-8"))])
+                     if row.get("number") == int(ref)), None)
         if data:
             branch = data["headRefName"]
             mf = merged_file(branch)

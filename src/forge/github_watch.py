@@ -273,9 +273,12 @@ class Subscription:
                     continue
                 previous = targets.get(key, {}).get(name, {})
                 value = previous.get("body") or {}
-                if (not number and value.get("state", "OPEN") == "OPEN"
-                        and (production is None or value.get("baseRefName") != production)):
-                    number = value.get("number")
+                if not number:
+                    if name == "pull":
+                        number = value.get("number")
+                    elif (value.get("state") == "OPEN"
+                          and (production is None or (value.get("baseRefName") and value.get("baseRefName") != production))):
+                        number = value.get("number")
                 if type(number) is int and number > 0:
                     yield key, name, branch, number, previous
 
@@ -374,7 +377,7 @@ class Subscription:
                 return run_branch_list
 
             selector = str(self.number) if self.number else self.branch
-            fields = _FIELDS + ",state,mergeCommit" if (self.number or self.include_state) else _FIELDS
+            fields = _FIELDS + ",state,mergeCommit,baseRefName" if (self.number or self.include_state) else _FIELDS
 
             def run_single():
                 done, _, text, _, retry, _ = github.watched_request(
@@ -419,11 +422,32 @@ class Subscription:
 
     def open_pulls(self) -> list[dict]:
         """Read open pull requests with ETag support and refresh the shared open snapshot on change."""
+        from forge import board_facts, work_queue
+
+        prev_open = {
+            pr["headRefName"]: pr["number"]
+            for pr in board_facts.cached_open_prs(self.top)
+            if isinstance(pr, dict) and isinstance(pr.get("headRefName"), str)
+            and pr["headRefName"].startswith(work_queue._PREFIXES)
+            and type(pr.get("number")) is int and pr["number"] > 0
+            and pr.get("isCrossRepository") is not True
+        }
         raw = self.rest(".", *_OPEN_PULLS_ARGS)
         normalized = [_normalize_rest_pr(pr) for pr in raw if isinstance(pr, dict)]
         if self.changed:
-            from forge import board_facts
-
+            current_branches = {
+                pr["headRefName"] for pr in normalized
+                if isinstance(pr, dict) and isinstance(pr.get("headRefName"), str)
+            }
+            for branch, number in prev_open.items():
+                if branch not in current_branches:
+                    with subscribe(self.top, branch, "", self.poll, number=number,
+                                   max_poll=self.max_poll, include_state=True) as pr_watch:
+                        pr_watch.begin_pass(fresh_since=time.monotonic())
+                        try:
+                            pr_watch.pull()
+                        except ReadError:
+                            pass
             board_facts.save_open_snapshot(self.top, normalized)
         return normalized
 
@@ -603,9 +627,11 @@ def has_wait_listener(top: Path) -> bool:
     return alive
 
 
-def known_number(top: Path, branch: str) -> int | None:
-    """Return a known OPEN PR number for `branch` (excluding production) without calling GitHub."""
-    from forge import board_facts, release
+def is_merged_tip(top: Path, branch: str, head: str) -> bool:
+    """Whether the shared watch cache has an authoritative MERGED record for `branch` at `head`."""
+    if not head:
+        return False
+    from forge import release
 
     production = release.setting(top)
     state = run_files.read_record(_watch_file(top))
@@ -613,18 +639,68 @@ def known_number(top: Path, branch: str) -> int | None:
         if not isinstance(entries, dict):
             continue
         for row in entries.values():
-            body = row.get("body") if isinstance(row, dict) else None
+            if not isinstance(row, dict) or row.get("error"):
+                continue
+            body = row.get("body")
             if (isinstance(body, dict) and body.get("headRefName") == branch
-                    and type(body.get("number")) is int and body["number"] > 0
-                    and body.get("state", "OPEN") == "OPEN"
-                    and (production is None or body.get("baseRefName") != production)):
-                return body["number"]
-    for pr in board_facts.cached_open_prs(top):
-        if (pr.get("headRefName") == branch and type(pr.get("number")) is int and pr["number"] > 0
-                and pr.get("state", "OPEN") == "OPEN"
-                and (production is None or pr.get("baseRefName") != production)):
-            return pr["number"]
-    return None
+                    and body.get("state") == "MERGED"
+                    and body.get("headRefOid") == head
+                    and (production is None or (body.get("baseRefName") and body.get("baseRefName") != production))):
+                return True
+    return False
+
+
+class WaitWatcher:
+    """Passive shared-watcher open-PR reader for `forge next --wait` when the local runner is idle."""
+
+    def __init__(self, top: Path, events, prs_cache: Path, *, poll: float, max_poll: float):
+        self._top = top
+        self._events = events
+        self._prs_cache = prs_cache
+        self._poll = max(0.01, poll)
+        self._max_poll = max(self._poll, max_poll)
+        self._cm: Any = None
+        self._watch: Subscription | None = None
+        self._due: float | None = None
+
+    def _ensure(self, now: float) -> Subscription:
+        if self._watch is None:
+            self._cm = subscribe(self._top, "", "open-pulls", self._poll, pull=False, max_poll=self._max_poll)
+            self._watch = self._cm.__enter__()
+            cached_due = self._watch.next_due(_OPEN_PULLS_NAME, key=_OPEN_PULLS_KEY)
+            self._due = max(cached_due, now + self._poll)
+        return self._watch
+
+    def next_due(self, now: float) -> float:
+        self._ensure(now)
+        assert self._due is not None
+        return self._due
+
+    def poll_if_due(self, now: float) -> tuple[bool, float]:
+        watch = self._ensure(now)
+        assert self._due is not None
+        if now < self._due:
+            return False, self._due
+        watch.begin_pass()
+        before_cache = _stat_sig(self._prs_cache)
+        try:
+            watch.open_pulls()
+        except ReadError as exc:
+            next_at = exc.retry_at or watch.next_due(_OPEN_PULLS_NAME, key=_OPEN_PULLS_KEY) or (now + self._poll)
+            self._due = max(next_at, now + 0.01)
+            return False, self._due
+        if self._events is not None:
+            self._events.note_if_changed(self._prs_cache, before_cache)
+        next_at = watch.next_due(_OPEN_PULLS_NAME, key=_OPEN_PULLS_KEY) or (now + self._poll)
+        self._due = max(next_at, now + 0.01)
+        return watch.changed, self._due
+
+    def close(self) -> None:
+        if self._cm is not None:
+            self._cm.__exit__(None, None, None)
+            self._cm = None
+            self._watch = None
+            self._due = None
 
 
 def cached_open_pulls(top: Path) -> list[dict]:
@@ -690,13 +766,12 @@ class RunnerWatch:
 
     def sync(self, top: Path, item: str, branch: str, *, number: int | None = None) -> Subscription:
         key = (top, item)
-        resolved = number or known_number(top, branch)
         existing = self._subs.get(key)
         if existing is not None and existing[0] == branch and (number is None or existing[2].number == number):
             return existing[2]
         if existing is not None:
             self.unwatch(top, item)
-        cm = subscribe(top, branch, "", self._poll, number=resolved,
+        cm = subscribe(top, branch, "", self._poll, number=number,
                        max_poll=self._max_poll, include_state=True)
         watch = cm.__enter__()
         self._subs[key] = (branch, cm, watch)
@@ -777,7 +852,7 @@ class RunnerWatch:
         body, cached_due, _ = watch.cached_pull()
         if (isinstance(body, dict) and body.get("headRefName") == branch
                 and (not watch.number or body.get("number") == watch.number)
-                and (production is None or body.get("baseRefName") != production)):
+                and (production is None or (body.get("baseRefName") and body.get("baseRefName") != production))):
             cached_state = body.get("state")
             if cached_state == "MERGED" or (stop_on_closed and cached_state == "CLOSED"):
                 return cached_state, cached_due
@@ -797,6 +872,15 @@ class RunnerWatch:
         if self._events is not None:
             self._events.note_if_changed(watch.path, before)
         state = fresh.get("state", "") if isinstance(fresh, dict) else ""
+        if (production is not None and isinstance(fresh, dict)
+                and fresh.get("baseRefName") == production):
+            # A numbered PR targeting the production branch cannot settle work on the default branch.
+            if watch.number is not None:
+                self.unwatch(top, item)
+                cm = subscribe(top, branch, "", self._poll, number=None,
+                               max_poll=self._max_poll, include_state=True)
+                self._subs[(top, item)] = (branch, cm, cm.__enter__())
+            return "OPEN", now + self._poll
         if not stop_on_closed and state == "CLOSED" and watch.number is not None:
             # Retire a closed dependency PR pin so later polls can see a reopened or replacement PR.
             self.unwatch(top, item)
@@ -808,7 +892,10 @@ class RunnerWatch:
         return state, max(next_at, now + 0.01)
 
     def check_once(self, top: Path, branch: str, *, number: int | None = None) -> str | None:
-        with subscribe(top, branch, "", self._poll, number=number or known_number(top, branch),
+        from forge import release
+
+        production = release.setting(top)
+        with subscribe(top, branch, "", self._poll, number=number,
                        max_poll=self._max_poll, include_state=True) as watch:
             watch.begin_pass()
             try:
@@ -816,4 +903,8 @@ class RunnerWatch:
             except ReadError as exc:
                 self._log(top, branch, str(exc))
                 return None
-            return body.get("state", "") if isinstance(body, dict) else ""
+            if not isinstance(body, dict):
+                return ""
+            if production is not None and body.get("baseRefName") == production:
+                return ""
+            return body.get("state", "")

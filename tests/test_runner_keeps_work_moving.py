@@ -233,8 +233,9 @@ def _repo_retry_failure_is_reported_once(land, tmp_path, monkeypatch, claude_pay
 
 
 def _pr_identity_ignores_older_and_production_merges(land, tmp_path, monkeypatch):
-    # Test-audit: an earlier merged PR or a production-base PR on the same branch must not make
-    # the runner mark an open PR merged. Closest coverage is test_2's merge_after_24h, which uses one PR.
+    # Test-audit: resuming a parked human merge wait with a stateless cached check entry for an
+    # earlier merged PR (lacking state and baseRefName) or a production-base PR must resolve the
+    # branch authoritatively and not mark the current open PR merged.
     monkeypatch.setenv("FORGE_RUNNER_TICK", "3600")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.2")
     _install_multi_gh(land, tmp_path)
@@ -245,7 +246,23 @@ def _pr_identity_ignores_older_and_production_merges(land, tmp_path, monkeypatch
     closed = land.close("open-fix")
     assert closed.returncode == 0, closed.stdout + closed.stderr
     branch = "fix/open-fix"
-    # Seed an earlier merged PR #5 on main and a merged PR #6 on production in both gh and the shared cache.
+
+    def log():
+        return _runner_log(land)
+
+    # First runner parks open-fix as ready for human merge; then stop it to test resuming the parked wait.
+    monkeypatch.delenv("FORGE_NO_RUNNER")
+    assert land.repo.forge("lanes").returncode == 0
+    _wait_for(lambda: "open-fix is ready; a human merges" in log(), timeout=60, detail=log)
+    info = tmp_path / "config" / "forge" / "runner.json"
+    _wait_for(lambda: info.exists(), timeout=15, detail=log)
+    pid = json.loads(info.read_text("utf-8"))["pid"]
+    os.kill(pid, 9 if os.name != "nt" else 15)
+    _wait_for(lambda: _lock_is_free(_runner_lock(tmp_path)), timeout=30, detail=log)
+    info.unlink(missing_ok=True)
+
+    # Seed an earlier merged PR #5 on main and a merged PR #6 on production in gh, plus a stateless
+    # checks.py "pull" entry (no state, no baseRefName) for #5 in github-watch.json.
     earlier = {"number": 5, "state": "MERGED", "headRefName": branch, "baseRefName": "main",
                "headRefOid": "1" * 40, "mergeable": "MERGEABLE"}
     prod = {"number": 6, "state": "MERGED", "headRefName": branch, "baseRefName": "production",
@@ -254,20 +271,21 @@ def _pr_identity_ignores_older_and_production_merges(land, tmp_path, monkeypatch
     watch_file = land.repo.path / ".git" / "forge" / "github-watch.json"
     watch_file.parent.mkdir(parents=True, exist_ok=True)
     watch_file.write_text(json.dumps({"targets": {
-        json.dumps([branch, ""]): {"pull:5": {"at": 1.0, "due": 999999.0, "delay": 60.0,
-                                              "body": earlier, "etag": None, "error": "", "connection": False}},
+        json.dumps([branch, "old-head"]): {"pull": {
+            "at": time.monotonic(), "due": time.monotonic() + 3600.0, "delay": 60.0,
+            "body": {"number": 5, "headRefName": branch, "headRefOid": "1" * 40, "mergeable": "MERGEABLE"},
+            "etag": None, "error": "", "connection": False,
+        }},
     }}), encoding="utf-8")
+    (land.repo.bin / "gh-calls.jsonl").unlink(missing_ok=True)
 
-    def log():
-        return _runner_log(land)
-
-    monkeypatch.delenv("FORGE_NO_RUNNER")
+    # Second runner resumes parked open-fix via check_once(top, branch) with no current land outcome.
     assert land.repo.forge("lanes").returncode == 0
-    _wait_for(lambda: "open-fix is ready; a human merges" in log(), timeout=60, detail=log)
-    # Wait for at least two shared-watcher polls of the open PR; it must still stay open and waiting.
     _wait_for(lambda: sum(1 for c in land.gh_calls()
-                          if c[:2] == ["pr", "view"] and "state" in " ".join(c)) >= 2,
+                          if c[:2] == ["pr", "list"] and "--head" in c and branch in c
+                          and "--state" in c) >= 2,
               timeout=30, detail=log)
+    assert not any(c[:3] in (["pr", "view", "5"], ["pr", "view", "6"]) for c in land.gh_calls()), land.gh_calls()
     assert not _runner_exited(tmp_path), log()
     assert (tmp_path / "repo-fix-open-fix").exists()
     # Now merge the actual open PR; the runner records the merge, tidies the worktree, and exits.
@@ -277,7 +295,7 @@ def _pr_identity_ignores_older_and_production_merges(land, tmp_path, monkeypatch
 
 
 def _closed_dependency_pr_replaces_and_wakes_dependent(land, tmp_path, monkeypatch):
-    # Test-audit: a closed dependency PR must not permanently pin the watcher to its old closed state;
+    # Test-audit: a closed dependency PR must not permanently stop receiving updates;
     # a replacement PR merging on that branch must still wake and merge the stacked dependent.
     monkeypatch.setenv("FORGE_RUNNER_TICK", "3600")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.2")
@@ -292,22 +310,13 @@ def _closed_dependency_pr_replaces_and_wakes_dependent(land, tmp_path, monkeypat
     land.commit(teammate, "base.txt", "base\n", "Add base")
     land.repo.git("push", "-q", "origin", "fix/dep-base", cwd=teammate)
     land.repo.git("fetch", "-q", "origin")
-    # Publish an initial open PR #7 for dep-base (so dep-child gets #8 without colliding)
-    # and seed github-watch.json as if dep-base's checks were watched, so dep-child pins to PR #7.
+    # Publish an initial open PR #7 for dep-base (so dep-child gets #8 without colliding).
     base_pr_data = {
         "number": 7, "state": "OPEN", "body": "", "headRefName": "fix/dep-base",
         "baseRefName": "main", "mergedAt": None, "mergeCommit": None, "mergedBy": None,
     }
     base_pr = land.repo.bin / "pr-fix-dep-base.json"
     base_pr.write_text(json.dumps(base_pr_data), encoding="utf-8")
-    land.repo.write(".git/forge/github-watch.json", json.dumps({"targets": {
-        json.dumps(["fix/dep-base", "seed"]): {"pull": {
-            "at": time.monotonic(), "due": 0.0, "delay": 60.0,
-            "body": {"number": 7, "headRefName": "fix/dep-base", "baseRefName": "main",
-                     "headRefOid": land.repo.git("rev-parse", "origin/fix/dep-base"), "mergeable": "MERGEABLE"},
-            "etag": None, "error": "", "connection": False,
-        }},
-    }}))
 
     assert land.repo.forge("fix", "start", "Child fix", "--done", "Child change", "--slug", "dep-child").returncode == 0
     child_tree = tmp_path / "repo-fix-dep-child"
@@ -319,6 +328,10 @@ def _closed_dependency_pr_replaces_and_wakes_dependent(land, tmp_path, monkeypat
     def log():
         return _runner_log(land)
 
+    def dep_list_calls():
+        return sum(1 for c in land.gh_calls()
+                   if c[:2] == ["pr", "list"] and "--head" in c and "fix/dep-base" in c and "--state" in c)
+
     lock_base = land.repo.path / ".git" / "forge" / "land-dep-base.lock"
     lock_base.parent.mkdir(parents=True, exist_ok=True)
     lock_base.touch()
@@ -328,15 +341,15 @@ def _closed_dependency_pr_replaces_and_wakes_dependent(land, tmp_path, monkeypat
         assert holder.stdout.readline().strip() == "LOCKED"
         monkeypatch.delenv("FORGE_NO_RUNNER")
         assert land.repo.forge("lanes").returncode == 0
-        # Wait until the runner watches dep-base's PR #7 for dep-child's dependency wait.
-        _wait_for(lambda: any(c[:3] == ["pr", "view", "7"] for c in land.gh_calls()), timeout=60, detail=log)
-        # Close PR #7; the watcher must retire the #7 pin and fall back to branch listing.
+        # Wait until the runner watches dep-base for dep-child's dependency wait.
+        _wait_for(lambda: dep_list_calls() >= 1, timeout=60, detail=log)
+        # Close PR #7; the watcher must keep polling for a reopened or replacement PR.
         closed_data = json.loads(base_pr.read_text("utf-8"))
         closed_data["state"] = "CLOSED"
         base_pr.write_text(json.dumps(closed_data), encoding="utf-8")
-        _wait_for(lambda: any(c[:2] == ["pr", "list"] and "--head" in c and "fix/dep-base" in c
-                              and "--state" in c for c in land.gh_calls()),
-                  timeout=30, detail=log)
+        before_closed = dep_list_calls()
+        _wait_for(lambda: dep_list_calls() >= before_closed + 2, timeout=30, detail=log)
+        assert not (land.repo.bin / "merged-fix-dep-child").exists(), log()
         # Replace with a new PR #9 and merge fix/dep-base; dep-child must wake and merge.
         base_pr.write_text(json.dumps({**closed_data, "number": 9, "state": "OPEN"}), encoding="utf-8")
         _human_merge(land, tmp_path, "fix/dep-base")

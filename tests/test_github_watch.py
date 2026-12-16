@@ -89,9 +89,9 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
     inm = next((args[i + 1].split(": ", 1)[1] for i, a in enumerate(args[:-1])
                 if a == "-H" and args[i + 1].startswith("If-None-Match: ")), "")
     tag = '"b0-v1"' if first else '"b1-v1"'
-    if 185 <= at < 235 and not (here / "throttled").exists():
+    if 185 <= at < 235:
         (here / "throttled").write_text("1", encoding="utf-8")
-        answer('HTTP/2 429\nRetry-After: 45\n\n{"message":"API rate limit exceeded"}\n', 1)
+        answer(f'HTTP/2 429\nRetry-After: {max(1, int(235 - at))}\n\n{{"message":"API rate limit exceeded"}}\n', 1)
     if at >= (240 if first else 310):
         rows = GREEN
         answer('HTTP/2 200\nETag: "green"\n\n' + "".join(json.dumps(row) + "\n" for row in rows))
