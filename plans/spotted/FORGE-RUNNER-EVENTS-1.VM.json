@@ -74,8 +74,8 @@
       "text": "Test: Prove the disconnected VM publishes its first question without manual recovery",
       "from": "blocking",
       "item": "FORGE-RUNNER-EVENTS-1/VM",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\ttests/test_vm_runner.py\tTest: a VM publishes stops the owner can see and act on under the existing approval and merge settings\tFORGE-RUNNER-EVENTS-1/VM",
