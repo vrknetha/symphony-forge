@@ -64,17 +64,17 @@ def _waiting(repo, tmp_path):
              f"Path({gh_called.as_posix()!r}).touch()\nraise SystemExit(1)\n")
     with output.open("w+b") as stream, subprocess.Popen(
         [sys.executable, str(repo.bin / "forge"), "next", "--wait"],
-        cwd=repo.path, env={**os.environ, "FORGE_NO_RUNNER": "1", "FORGE_RUNNER_TICK": "0.05",
+        cwd=repo.path, env={**os.environ, "FORGE_RUNNER_TICK": "0.05",
                             "GIT_TRACE": trace.as_posix(), "PATH": f"{offline}{os.pathsep}{os.environ['PATH']}"},
         stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
     ) as wait:
-        def polled():
+        def checked_for_notices():
             if wait.poll() is not None:
                 raise AssertionError(output.read_text(encoding="utf-8"))
-            return trace.exists() and trace.read_text(encoding="utf-8").count("git worktree list") >= 2
+            return trace.exists() and "git rev-parse --verify origin/main" in trace.read_text(encoding="utf-8")
 
         try:
-            _wait_for(polled, timeout=20)
+            _wait_for(checked_for_notices, timeout=20)
             assert output.read_text(encoding="utf-8") == ""
             yield wait, output
         finally:
@@ -85,20 +85,56 @@ def _waiting(repo, tmp_path):
     assert "git fetch" not in trace.read_text(encoding="utf-8")
 
 
-# Done-when 5: a chat sees a new runner stop while an owner stop remains, without GitHub.
+# Done-when 2: a wait is quiet with a known stop and returns for a new stop or the end of work.
 @pytest.mark.platform
-def test_5_wait_returns_on_first_new_stop(land, tmp_path, monkeypatch):
+@pytest.mark.parametrize("finish", [False, True], ids=["new-stop", "no-work"])
+def test_5_wait_returns_on_first_new_stop(land, tmp_path, monkeypatch, finish):
     repo = land.repo
     _install_multi_gh(land, tmp_path)
     _install_notifier(land)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.05")
     _start_fix(repo, "first-fix")
-    _start_fix(repo, "second-fix")
+    if not finish:
+        _start_fix(repo, "second-fix")
     _owner_stop(repo, "first-fix")
-    initial = repo.forge("next", "--wait", timeout=15)
+    registry = tmp_path / "config" / "forge" / "repos"
+    spawns = tmp_path / "runner-spawns.jsonl"
+    with monkeypatch.context() as passive:
+        passive.delenv("FORGE_NO_RUNNER")
+        initial = repo.forge("next", "--wait", timeout=15)
     assert initial.returncode == 0, initial.stderr
     assert "first-fix needs you:" in initial.stdout
+    assert not registry.exists()
+    assert not spawns.exists()
+    assert not (repo.bin / "claude-sdk-calls.jsonl").exists()
+    assert not (repo.bin / "codex-calls.jsonl").exists()
+
+    if finish:
+        with monkeypatch.context() as passive:
+            passive.delenv("FORGE_NO_RUNNER")
+            with _waiting(repo, tmp_path) as (wait, output):
+                with pytest.raises(subprocess.TimeoutExpired):
+                    wait.wait(timeout=2)
+                trace = (tmp_path / "wait-git.log").read_text(encoding="utf-8")
+                assert trace.count("git worktree list") == 1
+                assert output.read_text(encoding="utf-8") == ""
+                with monkeypatch.context() as writer:
+                    writer.setenv("FORGE_NO_RUNNER", "1")
+                    dropped = repo.forge("fix", "drop", "first-fix", "--because", "Work is no longer needed")
+                assert dropped.returncode == 0, dropped.stdout + dropped.stderr
+                assert wait.wait(timeout=15) == 0
+                assert output.read_text(encoding="utf-8") == "No work is left.\n"
+            assert not registry.exists()
+            assert not spawns.exists()
+            assert not (repo.bin / "claude-sdk-calls.jsonl").exists()
+            assert not (repo.bin / "codex-calls.jsonl").exists()
+            assert repo.forge("next").returncode == 0
+        assert registry.is_file()
+        assert spawns.is_file()
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=45, detail=lambda: _runner_log(land))
+        return
+
     question = "Question: Which label should the fix use?"
     sdk = repo.bin / "claude_agent_sdk" / "__init__.py"
     original = sdk.read_text(encoding="utf-8")

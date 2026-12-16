@@ -12,9 +12,12 @@ import time
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from forge import codex, repo, runner_log, story, task
+
+if TYPE_CHECKING:
+    from forge.runner_events import EventWaiter
 
 
 def _path(top: Path) -> Path:
@@ -519,6 +522,7 @@ def _merges(top: Path, data: dict[str, Any]) -> list[str]:
 
 def _claim(top: Path, path: Path, *, outcomes: bool,
            receipt: Path | None = None,
+           events: EventWaiter | None = None,
            remote: list[tuple[str, str, str]] | None = None) -> tuple[int, list[tuple[str, str, str]], list[str]]:
     from forge import approval
 
@@ -574,6 +578,8 @@ def _claim(top: Path, path: Path, *, outcomes: bool,
         if changed:
             if receipt is None:
                 _write(path, data)
+                if events is not None:
+                    events.note_self_write(path)
             else:
                 _write(receipt, {"reported": reported, "landed_commit": data.get("landed_commit"),
                                  "failures": failures,
@@ -627,35 +633,51 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
 def wait_for_stop(top: Path) -> int:
     """Wait for a change in local runner records, refs and the cached open PR snapshot."""
     from forge import work_queue
+    from forge.runner_events import EventWaiter
 
-    path = repo._common_path(top) / "forge" / "runner.json"
+    common = repo._common_path(top)
+    path = common / "forge" / "runner.json"
+    local_receipt = top / ".forge" / "wait" / "runner.json"
     receipt = None
-    tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
-    while True:
-        # Other processes can change the worktrees, Git refs and cached PR snapshot between polls.
-        with repo.command_cache():
-            has_work, remote = work_queue.wait_state(top)
-            try:
-                if receipt is None:
-                    path.parent.mkdir(exist_ok=True)
-                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
-            except PermissionError:
-                if receipt is not None:
-                    raise
-                directory = top / ".forge" / "wait"
-                directory.mkdir(parents=True, exist_ok=True)
-                receipt = directory / "runner.json"
-                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
+    try:
+        path.parent.mkdir(exist_ok=True)
+    except PermissionError:
+        local_receipt.parent.mkdir(parents=True, exist_ok=True)
+        receipt = local_receipt
+    with EventWaiter() as events:
+        # Subscribe before reading or claiming anything. Watch the parent of each
+        # record so changes made by atomic replacement are visible, too.
+        for changed in (common / "HEAD", common / "packed-refs"):
+            events.watch_path(changed)
+        if path.parent.is_dir():
+            events.watch_path(path)
+            events.watch_path(path.with_name("prs-cache.json"))
+        refs = common / "refs"
+        events.watch_path(refs, is_dir=True, recursive=True,
+                          match=lambda ref: not ref.name.endswith(".lock"))
+        while True:
+            events.begin_pass()
+            with repo.command_cache():
+                has_work, remote = work_queue.wait_state(top)
+                try:
+                    count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt,
+                                                  remote=remote, events=events)
+                except PermissionError:
+                    if receipt is not None:
+                        raise
+                    local_receipt.parent.mkdir(parents=True, exist_ok=True)
+                    receipt = local_receipt
+                    count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
             if rows or notices:
                 for item, reason, step in rows:
                     print(f"{item} needs you:\n{reason}\n{step}")
                 for notice in notices:
                     print(notice)
                 return 0
-            if not (count or has_work):
+            if not (count or has_work or events.has_pending()):
                 print("No work is left.")
                 return 0
-        time.sleep(tick)
+            events.wait()
 
 
 def _stop_log(path: Path, data: dict[str, Any]) -> dict[str, str]:
