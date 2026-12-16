@@ -197,7 +197,12 @@ def _push_claim_blob(clone: Path, branch: str, head: str, expires_at: datetime,
 
 
 def _seed_unrelated_remote_prs(land, tmp_path: Path, count: int = 4) -> list[str]:
-    """Seed remote-only open PRs without routine stops to verify inventory filtering."""
+    """Seed remote-only open PRs with published owner stops (not routine stops) to verify inventory filtering.
+
+    Before FORGE-ORPHAN-1, any remote-only open PR without a routine stop was ignored by the runner;
+    now the runner resumes unstopped remote-only open PRs, while PRs with a published owner stop
+    remain ineligible for automatic pickup and must still be filtered without per-branch --head reads.
+    """
     branches = []
     for idx in range(count):
         slug = f"unrelated-remote-{idx}"
@@ -208,9 +213,16 @@ def _seed_unrelated_remote_prs(land, tmp_path: Path, count: int = 4) -> list[str
         land.commit(tree, f"u-{idx}.txt", f"work {idx}\n", f"Work {idx}")
         land.repo.git("push", "-q", "-u", "origin", branch, cwd=tree)
         head = land.repo.git("rev-parse", "HEAD", cwd=tree)
+        stop = json.dumps({
+            "head": head, "kind": "owner",
+            "reason": f"{slug} waits for the owner.",
+            "next_step": f"forge land {slug}",
+            "recipient_login": "alice",
+        })
         pr_path = land.repo.bin / f"pr-fix-{slug}.json"
         pr_path.write_text(json.dumps({
-            "number": 50 + idx, "state": "OPEN", "body": "<!-- forge:begin -->\n<!-- forge:end -->",
+            "number": 50 + idx, "state": "OPEN",
+            "body": f"<!-- forge:begin -->\n<!-- forge:runner-stop {stop} -->\n<!-- forge:end -->",
             "headRefName": branch, "baseRefName": "main", "headRefOid": head,
             "isCrossRepository": False, "url": f"https://github.com/acme/client/pull/{50 + idx}",
         }), "utf-8")
