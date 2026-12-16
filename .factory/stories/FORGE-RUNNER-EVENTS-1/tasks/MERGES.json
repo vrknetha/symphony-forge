@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-16T08:10:11.883053+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-MERGES",
-  "human_touches": 1,
+  "human_touches": 2,
   "known": [
     {
       "area": "Subscription.open_pulls() in src/forge/github_watch.py",
@@ -146,7 +146,7 @@
     "status": "blocked"
   },
   "round": 3,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -283,12 +283,23 @@
       "at": "2026-12-16T09:50:50.615438+00:00",
       "round": 3,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-16T10:52:07.478494+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T09:50:50.615438+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/github_watch.py",
-    "wait_id": "375f480b-92f4-479c-87d0-a4d9812a30b5"
+    "reason": "Owner chose one more round to fix stale local tip merge confirmation in passive waits and authoritative unnumbered PR resolution in batch polling",
+    "wait_id": "375f480b-92f4-479c-87d0-a4d9812a30b5",
+    "worker_round": 3
   },
   "stuck": {
     "close": "77b44c99-78a9-4b29-82e9-84759005802e",
@@ -301,9 +312,10 @@
     "round": 2
   },
   "touch_ids": [
-    "052159b714d6671b4479cc70"
+    "052159b714d6671b4479cc70",
+    "7d373250cbd68f90f2ae1f9f"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "worker": "antigravity"
 }
