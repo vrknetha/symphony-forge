@@ -212,12 +212,6 @@ def next_step(args: Any) -> int:
     return 0
 
 
-def startable(top: Path) -> list[str]:
-    """Parts the background runner can start."""
-    return [line.split()[4] for line in _report(top, automatic=True)
-            if line.startswith("Next: forge task start ")]
-
-
 @agychat.context
 def context_hook(args: Any, payload: dict[str, Any]) -> int:
     if native.coordinator_hook(payload):
@@ -277,7 +271,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
             schedules: bool = False, numbers: bool = False,
             facts: dict[str, Any] | None = None,
             story_lines_by_key: dict[str, list[str]] | None = None,
-            offered: dict[str, str] | None = None, *, automatic: bool = False) -> list[str]:
+            offered: dict[str, str] | None = None) -> list[str]:
     """The lines `forge next` prints."""
     lines: list[str] = []
     fixes: list[tuple[dict[str, Any], list[str]]] = []
@@ -333,8 +327,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     for key, (path, state, text) in sorted(stories.items()):
         entry = inventory.get(key)
         # Stopping a local read releases its session. A person can request the next read.
-        manual_read = (entry and entry.reason == recovery.PAUSED and path and not automatic
-                       and approval.waiting_digest(key, path))
+        manual_read = entry and entry.reason == recovery.PAUSED and path and approval.waiting_digest(key, path)
         if entry and not manual_read and (entry.action in ("cleanup", "wait") or entry.waiting_plan):
             continue
         if state.get("status") == "done":
@@ -345,7 +338,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         title = state.get("title") or key
         readiness: dict[str, Any] = {}
         found, tasks = _story(top, key, path, text, title, trees, merged_prs, prs, refusals,
-                              history, readiness, offered, automatic=automatic, inventory=inventory, shown=shown)
+                              history, readiness, offered, inventory=inventory, shown=shown)
         shown.add(key)
         if story_lines_by_key is not None:
             story_lines_by_key[key] = found
@@ -630,7 +623,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
            title: str, trees: dict[str, Path], merged_prs: set[str], prs: dict[str, dict[str, Any]],
            refusals: dict[Path, str], history: dict[str, Any] | None = None,
            readiness: dict[str, Any] | None = None, offered: dict[str, str] | None = None,
-           *, automatic: bool = False, inventory: dict[str, recovery.Entry] | None = None,
+           *, inventory: dict[str, recovery.Entry] | None = None,
            shown: set[str] | None = None,
            ) -> tuple[list[str], list[dict[str, Any]]]:
     """A story's lines, and its tasks' states."""
@@ -744,20 +737,20 @@ def _story(top: Path, key: str, path: Path | None, text: str,
             readiness["stage"] = "planning"
         return lines + [behind], list(states.values())
     main = story.landed_ref(top)
-    waits, admission = dependency_time.admissions(top, key, doc["tasks"], states, main, history)
-    stacked = {name: base for name, (base, error) in admission.items() if base and not error}
-    ready = [name for name, (_, error) in admission.items() if not error]
-    waiting = [line for _, error in admission.values() if error for line in str(error).splitlines()
+    unstarted = {row["id"]: row for row in doc["tasks"] if not states[row["id"]]}
+    eligibility = workqueue.story_eligibility(
+        top, key, text, story.json_of(saved), path, unstarted, unstarted, main, history,
+        check_approval=False, plan_wait=None,
+    )
+    waits = {name: list(entry.blockers) for name, entry in eligibility.items()}
+    admission = {name: (entry.stacked_base, entry.manual_error) for name, entry in eligibility.items()}
+    stacked = {name: entry.stacked_base for name, entry in eligibility.items()
+               if entry.stacked_base and not entry.manual_error}
+    ready = [name for name, entry in eligibility.items() if entry.can_start_manually]
+    ready.sort(key=lambda name: not eligibility[name].assignee)
+    waiting = [line for entry in eligibility.values() if entry.manual_error
+               for line in str(entry.manual_error).splitlines()
                if not line.startswith("Next: forge task start ")]
-    assignments = {row["id"]: developer(row) or owner(text) for row in doc["tasks"]}
-    if automatic and any(not assignments[name] for name in ready):
-        if not approval.runner_is_approver(top, key, story.json_of(saved).get("approval") or {}):
-            ready = [name for name in ready if assignments[name]]
-    login = github_login(top) if any(assignments[name] for name in ready) else None
-    if login or automatic:
-        ready = [name for name in ready
-                 if not assignments[name] or assignments[name].casefold() == (login or "").casefold()]
-        ready.sort(key=lambda name: not assignments[name])
     reread = _next_round(key, notes, doc_hash, title, required, text, path or top)
     if readiness is not None:
         readiness["waits"] = waits
@@ -768,7 +761,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
     if readiness is not None:
         readiness.setdefault("dependency_events", {}).update(dependency_time.observe(
             top, key, text, story.json_of(saved), doc["tasks"], main, waits, admission,
-            board._event_history(top)[1], record=offered is not None or automatic))
+            board._event_history(top)[1], record=offered is not None))
         readiness["parts"].update({name: "Can start now" if not admission[name][1] else "Waiting"
                                    for name, deps in waits.items()})
         remaining = [f"{key}/{name}" for name in states if name not in merged]
