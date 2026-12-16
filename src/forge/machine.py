@@ -738,14 +738,14 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
     return list(found.values())
 
 
-def _pressed(agents: list[dict[str, Any]]) -> bool:
-    """Whether a new build or review must wait: memory under the floor, the machine's load at its
-    limit, or an agent run that waits for its place. A test that waits for the test lane does not count."""
-    reading = memory()
-    free = reading["available_bytes"]
-    busy = _load_per_core()
-    return bool(free is not None and free < memory_floor(reading) or busy is not None and busy >= LOAD_LIMIT
-                or any(run["waiting"] and not run.get("suspended_by") for run in agents))
+def _pressure(info: dict[str, Any]) -> str | None:
+    """The host limit holding new runs, if any: low memory first, then high machine load."""
+    reading = info["memory"]
+    if (free := reading["available_bytes"]) is not None and free < memory_floor(reading):
+        return "memory"
+    if info["load"] is not None and info["load"][0] / (info["cores"] or 2) >= LOAD_LIMIT:
+        return "machine load"
+    return None
 
 
 def lanes(args: Any) -> int:
@@ -763,30 +763,28 @@ def lanes(args: Any) -> int:
         raise repo.Refused("Use --host only with --box setup.", "forge lanes --box setup --host <name>")
     if args.yes and args.box != "off":
         raise repo.Refused("Use --yes only with --box off.", "forge lanes --box off")
-    if args.box:
+    if args.box or args.runners:
         from forge import box
-        return box.command(repo.root(), args)
-    if args.runners:
-        from forge import box
-        return box.runners(repo.root(), args)
+        return box.command(repo.root(), args) if args.box else box.runners(repo.root(), args)
     result = lane_snapshot()
     runs = [run for name in ("agents", "tests") for run in result[name]["entries"]]
-    result.update(needs_you=needs_you({(run["repo_root"], run["item"]) for run in runs
-                                       if run["kind"] == "work"}),
-                  busy=_pressed(result["agents"]["entries"]))
-    result.update(version=__version__, machine={**load(), "cores":
-                  getattr(os, "process_cpu_count", os.cpu_count)()})
+    info = {**load(), "cores": getattr(os, "process_cpu_count", os.cpu_count)()}
+    pressure = _pressure(info)
+    waiting_agent = any(run["waiting"] and not run.get("suspended_by") for run in result["agents"]["entries"])
+    result.update(needs_you=needs_you({(run["repo_root"], run["item"]) for run in runs if run["kind"] == "work"}),
+                  busy=bool(pressure or waiting_agent), version=__version__, machine=info)
     if args.json:
         print(json.dumps(result))
     else:
         print(f"Test lane: {result['tests']['size']} places.")
+        wait = f"waiting for {pressure}" if pressure else "waiting"
         for name in ("agents", "tests"):
             for run in result[name]["entries"]:
-                state = f"waiting #{run['place']}" if run["place"] else "running"
+                state = f"waiting #{run['place']}" if run["place"] else wait if run["waiting"] else "running"
                 reason = f" {_WAIT_REASONS[bool(run.get('unblocks'))]}" if run["place"] and name == "agents" else ""
                 host = f" on {run['host']}" if run.get("host") else ""
                 print(f"{run['repo_name']}: {run['item']} ({run['kind']}, {state}){host}{reason}")
-        if not any(result[name]["entries"] for name in ("agents", "tests")):
+        if not runs:
             print("Nothing running")
     return 0
 
@@ -850,7 +848,6 @@ def _linux_memory() -> tuple[int, int]:
         # Cached includes shared memory, which cannot simply be discarded.
         cache = max(0, values.get("Cached:", 0) - values.get("Shmem:", 0))
         available = values["MemFree:"] + cache + values.get("Buffers:", 0) + values.get("SReclaimable:", 0)
-
     for cap, remaining in _cgroup_budgets():
         total = min(total, cap)
         available = min(available, remaining)
@@ -864,14 +861,17 @@ def memory() -> dict[str, int | None]:
         if sys.platform == "linux":
             memory["total_bytes"], memory["available_bytes"] = _linux_memory()
         elif sys.platform == "darwin":
-            memory["total_bytes"] = int(repo.run("sysctl", "-n", "hw.memsize").stdout)
+            lines = repo.run("sysctl", "-i", "-n", "hw.memsize", "kern.memorystatus_level").stdout.split()
+            total = int(lines[0])
             stats = repo.run("vm_stat").stdout.splitlines()
             page_size = int(stats[0].split("of ")[1].split()[0])
             pages = {key: int(value.strip().rstrip(".")) for line in stats[1:]
                      if ":" in line for key, value in [line.split(":", 1)]}
-            memory["available_bytes"] = page_size * (
-                pages["Pages free"] + pages["Pages inactive"]
-                + pages.get("Pages speculative", 0) + pages.get("Pages purgeable", 0))
+            available = page_size * (pages["Pages free"] + pages["Pages inactive"]
+                                     + pages.get("Pages speculative", 0) + pages.get("Pages purgeable", 0))
+            if len(lines) > 1 and lines[1].isdigit() and 0 <= (level := int(lines[1])) <= 100:
+                available = max(available, total * level // 100)
+            memory.update(total_bytes=total, available_bytes=available)
         elif os.name == "nt":
             import ctypes
             class Memory(ctypes.Structure):
@@ -879,8 +879,7 @@ def memory() -> dict[str, int | None]:
                             *[(name, ctypes.c_ulonglong) for name in
                               ("total", "available", "page_total", "page_available", "virtual_total",
                                "virtual_available", "extended")]]
-            status = Memory()
-            status.length = ctypes.sizeof(status)
+            status = Memory(length=ctypes.sizeof(Memory))
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
                 memory.update(total_bytes=status.total, available_bytes=status.available)
     return memory
