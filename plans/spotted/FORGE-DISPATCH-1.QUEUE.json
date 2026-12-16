@@ -34,6 +34,28 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/runner.py\tGate: regression test for the seven-day automatic-start window",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 886,
+      "text": "Gate: regression test for the seven-day automatic-start window",
+      "from": "review",
+      "item": "FORGE-DISPATCH-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_starts_parts_for_the_approver.py\tGate: test_1_only_the_approvers_runner_starts_an_unassigned_waiting_part",
+      "kind": "edge",
+      "path": "tests/test_runner_starts_parts_for_the_approver.py",
+      "line": 68,
+      "text": "Gate: test_1_only_the_approvers_runner_starts_an_unassigned_waiting_part",
+      "from": "review",
+      "item": "FORGE-DISPATCH-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_work_queue.py\tFollow-up: verify saved order between two simultaneously eligible story parts",
       "kind": "edge",
       "path": "tests/test_work_queue.py",
