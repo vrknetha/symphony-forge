@@ -24,6 +24,8 @@ def _chat(repo, monkeypatch, tmp_path, kind="forge-source"):
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.delenv("CLAUDECODE", raising=False)
     monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "chat")
     log = home / ".gemini/antigravity-cli/brain/chat/.system_generated/logs/transcript_full.jsonl"
     log.parent.mkdir(parents=True)

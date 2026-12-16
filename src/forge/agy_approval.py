@@ -8,10 +8,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from forge import agychat
-
 
 _TRANSCRIPTS = ("transcript_full.jsonl", "transcript.jsonl")
+_HOME_APP_DATA_ROOTS = (
+    Path(".gemini") / "antigravity-cli",
+    Path(".gemini") / "antigravity",
+    Path(".gemini") / "antigravity-ide",
+)
+_T3_PROVIDERS_ROOT = Path(".t3") / "userdata" / "providers" / "antigravity"
+_HEX64 = re.compile(r"[0-9a-fA-F]{64}")
 
 
 @dataclass(frozen=True)
@@ -51,16 +56,44 @@ def _matches_user_input(row: dict[str, Any], prompt: object) -> bool:
             and (suffix == "" or suffix.startswith("\n<ADDITIONAL_METADATA>")))
 
 
+def _transcript_root(path: Path, session: str, logs: Path) -> tuple[Path, Path] | None:
+    """Return (data_root, resolve_base) when path sits strictly in an allowed logs directory."""
+    if path.name not in _TRANSCRIPTS:
+        return None
+    configured = os.environ.get("ANTIGRAVITY_APP_DATA_DIR")
+    if configured:
+        data = Path(configured)
+        return (data, data) if path == data / logs / path.name else None
+    home = Path.home()
+    for rel_root in _HOME_APP_DATA_ROOTS:
+        data = home / rel_root
+        if path == data / logs / path.name:
+            return data, home
+    t3_base = home / _T3_PROVIDERS_ROOT
+    try:
+        rel = path.relative_to(t3_base)
+    except ValueError:
+        return None
+    parts = rel.parts
+    if (len(parts) == 7 and _HEX64.fullmatch(parts[0])
+            and parts[1:] == ("antigravity-acp", "brain", session, ".system_generated", "logs", path.name)):
+        return t3_base / parts[0] / "antigravity-acp", home
+    return None
+
+
 def inspect(payload: dict[str, Any], choices: list[str]) -> tuple[Action | None, str]:
     session = payload.get("conversationId")
     root = payload.get("rootConversationId")
     invocation = payload.get("invocationNum")
     count = payload.get("initialNumSteps")
-    if not agychat.here():
+    if any(name in os.environ for name in ("FORGE_WORKER", "FORGE_RUNNER", "CLAUDECODE", "CODEX_THREAD_ID")):
         return None, "not in an owner Antigravity chat session"
+    if payload.get("hookEventName") != "PreInvocation" or "hook_event_name" in payload:
+        return None, "payload is not an Antigravity PreInvocation hook event"
     if not isinstance(session, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", session):
         return None, "invalid conversationId"
-    if session != os.environ.get("ANTIGRAVITY_CONVERSATION_ID"):
+    active = os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+    if active is not None and session != active:
         return None, "conversationId does not match active session"
     if root is not None and root != session:
         return None, "rootConversationId does not match conversationId"
@@ -70,19 +103,19 @@ def inspect(payload: dict[str, Any], choices: list[str]) -> tuple[Action | None,
         return None, "invalid invocationNum"
     if type(count) is not int or count < 0:
         return None, "invalid initialNumSteps"
-    configured = os.environ.get("ANTIGRAVITY_APP_DATA_DIR")
-    data = Path(configured) if configured else Path.home() / ".gemini" / "antigravity-cli"
     logs = Path("brain") / session / ".system_generated" / "logs"
-    allowed = {data / logs / name for name in _TRANSCRIPTS}
     supplied = payload.get("transcriptPath")
-    if not isinstance(supplied, str) or Path(supplied) not in allowed:
+    path = Path(supplied) if isinstance(supplied, str) and supplied else None
+    verified = _transcript_root(path, session, logs) if path is not None else None
+    if path is None or verified is None:
         return None, "transcriptPath outside verified conversation logs directory"
-    path = Path(supplied)
+    data, resolve_base = verified
     turn: list[dict[str, Any]] = []
     rows = 0
     previous = -1
     try:
-        if path.resolve() != data.resolve() / logs / path.name:
+        expected = resolve_base.resolve() / data.relative_to(resolve_base) / logs / path.name
+        if path.resolve() != expected:
             return None, "transcriptPath resolves outside verified conversation logs directory"
         with path.open(encoding="utf-8") as stream:
             for line in stream:
