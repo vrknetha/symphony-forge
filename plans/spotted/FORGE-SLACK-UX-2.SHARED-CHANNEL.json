@@ -43,6 +43,17 @@
       "item": "FORGE-SLACK-UX-2/SHARED-CHANNEL",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_setup.py\tMoving a project to a shared channel drops unrelated sessions by default",
+      "kind": "edge",
+      "path": "src/forge/slack_setup.py",
+      "line": 480,
+      "text": "Moving a project to a shared channel drops unrelated sessions by default",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/SHARED-CHANNEL",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
