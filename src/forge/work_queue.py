@@ -358,7 +358,7 @@ def runner_current_parts(top: Path) -> tuple[set[str], dict[str, dict[str, str]]
 
 def wait_state(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
     """Offline wait-mode view from local refs, runner records and the cached open PR snapshot."""
-    from forge import close, nextstep, review
+    from forge import stops
 
     items, _ = unfinished(top)
     remote_stops: list[tuple[str, str, str]] = []
@@ -372,21 +372,10 @@ def wait_state(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
             continue
         # Use remote-tracking state for teammate stops so a stale local branch never hides a newer stop.
         published = entry.remote_state if entry.remote_state else (entry.state if entry.pr is not None else {})
-        if published:
-            found_wait = False
-            for wait in nextstep.person_waits(top, entry.item, published, "started", entry.pr):
-                reason = wait["detail"]
-                if wait["reason"] == "review loop":
-                    reason = reason or review.stop_question(top, entry.item, published)
-                    step = close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1]
-                elif wait["reason"] == "worker question":
-                    step = close.REFUSALS["question"][1]
-                else:
-                    reason, step = "Resolve the merge conflict.", "forge close {item}"
-                remote_stops.append((entry.item, reason, "Next: " + step.format(item=entry.item)))
-                found_wait = True
-                break
-            if found_wait:
+        if published or entry.pr is not None:
+            if row := stops._remote_wait_stop(top, entry.item, {**published, "branch": entry.branch},
+                                              entry.pr, remote_checkout=True):
+                remote_stops.append(row)
                 continue
         if (entry.stop and entry.stop.get("kind") == "remote"
                 and (published or entry.state).get("status") not in _ACTIVE_REMOTE):
