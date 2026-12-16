@@ -600,6 +600,13 @@ class EventWaiter:
 
         threading.Thread(target=_wait, name=f"forge-lock-{resolved.name}", daemon=True).start()
 
+    def watch_worker_lock(self, lock: Path, owner: dict[str, Any], *, tag: Any = None) -> None:
+        """Watch a live worker lock via both its owning process and its lock file."""
+        if isinstance(pid := owner.get("pid"), int):
+            self.watch_process(pid, identity=owner, tag=tag)
+        with contextlib.suppress(OSError, RuntimeError):
+            self.watch_path(lock, tag=tag)
+
     def signal(self, tag: Any = None) -> None:
         with self._cond:
             if self._closed:
