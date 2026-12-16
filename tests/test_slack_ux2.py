@@ -1,0 +1,1396 @@
+"""Prove guided Slack setup, workspace-safe atomic merges, and [people] name addressing."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+import pytest
+
+from test_slack_wake import SOURCE, UUID_API, _wait_until
+
+STORY = "FORGE-SLACK-UX-2"
+
+FAKE_SETUP_WEB_CLIENT = '''
+import json as _json
+import os as _os
+from pathlib import Path as _Path
+import slack_sdk as _slack_sdk
+from slack_sdk.errors import SlackApiError as _SlackApiError
+
+
+class FakeSetupWebClient:
+    def __init__(self, *, token, logger=None, **kwargs):
+        self.token = token
+
+    def _log_call(self, method, **details):
+        log_env = _os.environ.get("FORGE_TEST_API_CALLS")
+        if not log_env:
+            return
+        with _Path(log_env).open("a", encoding="utf-8") as handle:
+            handle.write(_json.dumps({"method": method, "token": self.token, **details}) + "\\n")
+
+    def auth_test(self):
+        self._log_call("auth_test")
+        if _os.environ.get("FORGE_TEST_AUTH_VALUE_ERROR"):
+            raise ValueError(f"Invalid header value b'Bearer {self.token}'")
+        hold_ready = _os.environ.get("FORGE_TEST_HOLD_READY")
+        hold_release = _os.environ.get("FORGE_TEST_HOLD_RELEASE")
+        if hold_ready and hold_release:
+            _Path(hold_ready).write_text("ready", encoding="utf-8")
+            deadline = __import__("time").monotonic() + 10.0
+            while not _Path(hold_release).exists() and __import__("time").monotonic() < deadline:
+                __import__("time").sleep(0.02)
+        auth_map = _json.loads(_os.environ.get("FORGE_TEST_AUTH_MAP", "{}"))
+        entry = auth_map.get(self.token)
+        if not entry:
+            raise _SlackApiError("Slack error: invalid_auth", {"ok": False, "error": "invalid_auth"})
+        if not entry.get("ok", True):
+            code = entry.get("error", "invalid_auth")
+            raise _SlackApiError(f"Slack error: {code}", {"ok": False, "error": code})
+        return entry
+
+    def conversations_history(self, *, channel, limit=1, **kwargs):
+        self._log_call("conversations_history", channel=channel, limit=limit)
+        access_map = _json.loads(_os.environ.get("FORGE_TEST_CHANNEL_ACCESS", "{}"))
+        per_token = access_map.get(self.token, {})
+        rule = per_token.get(channel)
+        if rule == "ok":
+            return {"ok": True, "messages": []}
+        if isinstance(rule, dict):
+            code = rule.get("error", "not_in_channel")
+            payload = {"ok": False, "error": code}
+            if rule.get("needed"):
+                payload["needed"] = rule["needed"]
+            raise _SlackApiError(f"Slack error: {code}", payload)
+        raise _SlackApiError("Slack error: not_in_channel", {"ok": False, "error": "not_in_channel"})
+
+    def chat_postMessage(self, *, channel, text, thread_ts=None, blocks=None, **kwargs):
+        log_path = _Path(_os.environ["FORGE_TEST_POSTS"])
+        existing = log_path.read_text(encoding="utf-8").splitlines() if log_path.exists() else []
+        seq = len(existing) + 1
+        ts = f"1700000100.{seq:06d}"
+        entry = {
+            "channel": channel,
+            "text": text,
+            "blocks": blocks,
+            "ts": ts,
+            "thread_ts": thread_ts,
+        }
+        with log_path.open("a", encoding="utf-8") as handle:
+            handle.write(_json.dumps(entry) + "\\n")
+        return {"ok": True, "channel": channel, "ts": ts}
+
+
+_slack_sdk.WebClient = FakeSetupWebClient
+'''
+
+
+def _init_git_repo(path: Path, *, user_name: str | None = None) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", str(path)], check=True)
+    if user_name is not None:
+        subprocess.run(["git", "config", "user.name", user_name], cwd=path, check=True)
+    return path.resolve()
+
+
+def _extract_share_lines(stdout: str) -> tuple[str, str]:
+    lines = stdout.splitlines()
+    bot_idx = lines.index("  Under [bots]:")
+    people_idx = lines.index("  Under [people]:")
+    return lines[bot_idx + 1].strip(), lines[people_idx + 1].strip()
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_1_guided_setup_and_people_name_addressing():
+    import pty
+
+    with tempfile.TemporaryDirectory(prefix="sux2-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        home = root / "home"
+        home.mkdir()
+        xdg = root / "config"
+        posts_log = root / "posts.jsonl"
+        calls_log = root / "api_calls.jsonl"
+        stub = root / "stub"
+        stub.mkdir()
+        (stub / "sitecustomize.py").write_text(FAKE_SETUP_WEB_CLIENT, encoding="utf-8")
+
+        repo_a = _init_git_repo(root / "repo-a", user_name="Git Fallback Name")
+        repo_b = _init_git_repo(root / "repo-b")
+
+        app_1 = "xapp-1-first-secret"
+        bot_1 = "xoxb-first-secret"
+        app_2 = "xapp-2-replacement-secret"
+        bot_2 = "xoxb-replacement-secret"
+        bot_no_user = "xoxb-replacement-no-bot-user"
+        bot_partial = "xoxb-partial-channels-secret"
+        bot_missing_scope = "xoxb-missing-scope-secret"
+        bot_other_team = "xoxb-other-workspace-secret"
+
+        auth_map = {
+            bot_1: {"ok": True, "team_id": "T1", "bot_id": "B1", "user_id": "UBOT1", "user": "ravi-bot"},
+            bot_2: {"ok": True, "team_id": "T1", "bot_id": "B2", "user_id": "UBOT2", "user": "ravi-vm-bot"},
+            bot_no_user: {"ok": True, "team_id": "T1", "bot_id": "B5", "user": "no-uid-bot"},
+            bot_partial: {"ok": True, "team_id": "T1", "bot_id": "B3", "user_id": "UBOT3", "user": "partial-bot"},
+            bot_missing_scope: {"ok": True, "team_id": "T1", "bot_id": "B4", "user_id": "UBOT4", "user": "scope-bot"},
+            bot_other_team: {"ok": True, "team_id": "T_OTHER", "bot_id": "B_OTHER", "user_id": "UBOTO", "user": "other-bot"},
+        }
+        channel_access = {
+            bot_1: {"C1": "ok"},
+            bot_2: {"C1": "ok", "C2": "ok"},
+            bot_no_user: {"C1": "ok", "C2": "ok"},
+            bot_partial: {"C2": "ok"},
+            bot_missing_scope: {"C1": {"error": "missing_scope", "needed": "channels:history"}},
+            bot_other_team: {"C1": "ok", "C2": "ok"},
+        }
+
+        base_env = {
+            **{
+                k: v for k, v in os.environ.items()
+                if k not in (
+                    "FORGE_SLACK_APP_TOKEN",
+                    "FORGE_SLACK_BOT_TOKEN",
+                    "T3_ACP_MCP_NODE",
+                    "ANTIGRAVITY_CONVERSATION_ID",
+                    "ANTIGRAVITY_APP_DATA_DIR",
+                    "CODEX_THREAD_ID",
+                    "CLAUDECODE",
+                )
+                and not k.startswith("T3_CODE_")
+            },
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(xdg),
+            "PYTHONPATH": os.pathsep.join([str(stub), str(SOURCE)]),
+            "FORGE_TEST_POSTS": str(posts_log),
+            "FORGE_TEST_API_CALLS": str(calls_log),
+            "FORGE_TEST_AUTH_MAP": json.dumps(auth_map),
+            "FORGE_TEST_CHANNEL_ACCESS": json.dumps(channel_access),
+        }
+
+        def run_slack(
+            *args: str,
+            cwd: Path = repo_a,
+            extra_env: dict[str, str] | None = None,
+            stdin_text: str | None = None,
+            start_new_session: bool = False,
+        ) -> subprocess.CompletedProcess[str]:
+            env = {**base_env, **(extra_env or {})}
+            return subprocess.run(
+                [sys.executable, "-m", "forge.slack", *args],
+                cwd=cwd,
+                env=env,
+                input=stdin_text,
+                capture_output=True,
+                text=True,
+                timeout=15,
+                start_new_session=start_new_session,
+            )
+
+        def read_api_calls() -> list[dict]:
+            if not calls_log.exists():
+                return []
+            return [json.loads(line) for line in calls_log.read_text(encoding="utf-8").splitlines() if line]
+
+        # 1. CLI must never accept tokens as flags/args AND must never echo rejected secrets to stderr,
+        #    including JSON payloads mistakenly passed as arguments to --tokens-stdin.
+        for bad_args, leaked_values in (
+            (
+                ["setup", "--non-interactive", "--app-token", "xapp-leak-flag", "--user-id", "U1", "--channel", "C1"],
+                ("xapp-leak-flag",),
+            ),
+            (
+                ["setup", "--non-interactive", "--bot-token=xoxb-leak-eq", "--user-id", "U1", "--channel", "C1"],
+                ("xoxb-leak-eq",),
+            ),
+            (
+                ["setup", "--non-interactive", "xapp-leak-pos", "--user-id", "U1", "--channel", "C1"],
+                ("xapp-leak-pos",),
+            ),
+            (
+                [
+                    "setup", "--non-interactive", "--tokens-stdin",
+                    json.dumps({"app_token": "xapp-json-leak", "bot_token": "xoxb-json-leak"}),
+                    "--user-id", "U1", "--channel", "C1",
+                ],
+                ("xapp-json-leak", "xoxb-json-leak"),
+            ),
+            (
+                [
+                    "setup", "--non-interactive",
+                    '--tokens-stdin={"app_token":"raw-secret-a","bot_token":"raw-secret-b"}',
+                    "--user-id", "U1", "--channel", "C1",
+                ],
+                ("raw-secret-a", "raw-secret-b"),
+            ),
+        ):
+            refused_flag = run_slack(*bad_args)
+            assert refused_flag.returncode != 0
+            assert "Do not pass Slack tokens" in refused_flag.stderr
+            combined = refused_flag.stdout + refused_flag.stderr
+            for secret in leaked_values:
+                assert secret not in combined
+
+        # 2. Visible terminal input must fail closed for both interactive getpass (no echo control)
+        #    and --tokens-stdin attached to an interactive PTY.
+        no_tty_interactive = run_slack(
+            "setup", "--user-id", "U1", "--channel", "C1",
+            stdin_text="xapp-visible\nxoxb-visible\n",
+            start_new_session=True,
+        )
+        assert no_tty_interactive.returncode == 1
+        assert "Cannot hide terminal input" in no_tty_interactive.stderr
+        assert "xapp-visible" not in no_tty_interactive.stdout + no_tty_interactive.stderr
+
+        master_fd, slave_fd = pty.openpty()
+        try:
+            pty_proc = subprocess.run(
+                [
+                    sys.executable, "-m", "forge.slack",
+                    "setup", "--non-interactive", "--tokens-stdin",
+                    "--user-id", "U1", "--channel", "C1",
+                ],
+                cwd=repo_a,
+                env=base_env,
+                stdin=slave_fd,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        finally:
+            os.close(slave_fd)
+            os.close(master_fd)
+        assert pty_proc.returncode == 1
+        assert "interactive terminal" in pty_proc.stderr
+
+        # 3. --tokens-stdin without --non-interactive refuses cleanly before reading stdin.
+        stdin_without_flag = run_slack(
+            "setup", "--tokens-stdin", "--user-id", "U1", "--channel", "C1",
+            stdin_text=json.dumps({"app_token": app_1, "bot_token": bot_1}),
+        )
+        assert stdin_without_flag.returncode == 1
+        assert "--non-interactive" in stdin_without_flag.stderr
+        assert app_1 not in stdin_without_flag.stdout + stdin_without_flag.stderr
+        assert bot_1 not in stdin_without_flag.stdout + stdin_without_flag.stderr
+
+        # 3b. Embedded whitespace/control chars in tokens refuse BEFORE calling WebClient,
+        #     and unexpected ValueError from Slack SDK / http.client is sanitized without leaking tokens.
+        calls_log.unlink(missing_ok=True)
+        multiline_bot = "xoxb-secret-line1\nX-Injected: secret-line2"
+        tab_app = "xapp-secret\twith-tab"
+        for bad_app, bad_bot, secrets in (
+            (app_1, multiline_bot, ("xoxb-secret-line1", "secret-line2")),
+            (tab_app, bot_1, ("xapp-secret", "with-tab")),
+        ):
+            bad_chars = run_slack(
+                "setup", "--non-interactive", "--tokens-stdin",
+                "--user-id", "U1", "--channel", "C1",
+                stdin_text=json.dumps({"app_token": bad_app, "bot_token": bad_bot}),
+            )
+            assert bad_chars.returncode == 1
+            assert "whitespace or control characters" in bad_chars.stderr
+            combined = bad_chars.stdout + bad_chars.stderr
+            for secret in secrets:
+                assert secret not in combined
+        assert read_api_calls() == []
+
+        sdk_val_err = run_slack(
+            "setup", "--non-interactive", "--user-id", "U1", "--channel", "C1",
+            extra_env={
+                "FORGE_SLACK_APP_TOKEN": app_1,
+                "FORGE_SLACK_BOT_TOKEN": bot_1,
+                "FORGE_TEST_AUTH_VALUE_ERROR": "1",
+            },
+        )
+        assert sdk_val_err.returncode == 1
+        assert "Could not verify bot_token with Slack" in sdk_val_err.stderr
+        assert bot_1 not in sdk_val_err.stdout + sdk_val_err.stderr
+
+        # 3c. Missing required fields in --non-interactive refuse cleanly without hanging on stdin.
+        missing_tokens = run_slack("setup", "--non-interactive", "--user-id", "U1", "--channel", "C1")
+        assert missing_tokens.returncode == 1
+        assert "FORGE_SLACK_APP_TOKEN" in missing_tokens.stderr
+
+        missing_channel = run_slack(
+            "setup", "--non-interactive", "--user-id", "U1",
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bot_1},
+        )
+        assert missing_channel.returncode == 1
+        assert "--channel" in missing_channel.stderr
+
+        # 4. auth.test failure (unmapped bad token) refuses cleanly without leaking tokens.
+        bad_bot_secret = "xoxb-unregistered-bad-secret"
+        auth_fail = run_slack(
+            "setup", "--non-interactive", "--user-id", "U1", "--channel", "C1",
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bad_bot_secret},
+        )
+        assert auth_fail.returncode == 1
+        assert "invalid_auth" in auth_fail.stderr
+        assert app_1 not in auth_fail.stdout + auth_fail.stderr
+        assert bad_bot_secret not in auth_fail.stdout + auth_fail.stderr
+
+        # 5. not_in_channel (bot_1 is only in C1, not C9) and missing_scope refuse with guidance.
+        not_in_ch = run_slack(
+            "setup", "--non-interactive", "--user-id", "U1", "--channel", "C9",
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bot_1},
+        )
+        assert not_in_ch.returncode == 1
+        assert "/invite @ravi-bot" in not_in_ch.stderr
+
+        missing_scope = run_slack(
+            "setup", "--non-interactive", "--user-id", "U1", "--channel", "C1",
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bot_missing_scope},
+        )
+        assert missing_scope.returncode == 1
+        assert "channels:history" in missing_scope.stderr
+
+        # 6. Existing slack.toml with absent/empty team_id refuses before overwriting.
+        config_path = xdg / "forge" / "slack.toml"
+        config_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        no_team_toml = (
+            'app_token = "xapp-old"\n'
+            'bot_token = "xoxb-old"\n'
+            'user_id = "U1"\n\n'
+            "[bots]\n"
+            'B_TRUSTED = "U9"\n\n'
+            f"[projects.{json.dumps(str(repo_a))}]\n"
+            'channel = "C1"\n'
+            'sessions = ["main"]\n'
+        )
+        config_path.write_text(no_team_toml, encoding="utf-8")
+        config_path.chmod(0o600)
+        missing_team = run_slack(
+            "setup", "--non-interactive", "--user-id", "U1", "--channel", "C1",
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bot_1},
+        )
+        assert missing_team.returncode == 1
+        assert "missing a valid team_id" in missing_team.stderr
+        assert config_path.read_text(encoding="utf-8") == no_team_toml
+        config_path.unlink()
+
+        # 7. Setup via protected env vars creates private 0600 slack.toml with exact tokens,
+        #    verifies auth.test + conversations.history(C1), and prints valid TOML share lines
+        #    (quoting dotted teammate names).
+        calls_log.unlink(missing_ok=True)
+        ok_env = run_slack(
+            "setup", "--non-interactive",
+            "--user-id", "U1",
+            "--channel", "C1",
+            "--session", "main",
+            "--session", "ui",
+            "--name", "ravi.k",
+            "--machine", "ravi-mbp",
+            extra_env={"FORGE_SLACK_APP_TOKEN": app_1, "FORGE_SLACK_BOT_TOKEN": bot_1},
+        )
+        assert ok_env.returncode == 0, ok_env.stderr
+        assert app_1 not in ok_env.stdout + ok_env.stderr
+        assert bot_1 not in ok_env.stdout + ok_env.stderr
+
+        bot_share_line, people_share_line = _extract_share_lines(ok_env.stdout)
+        assert bot_share_line == 'B1 = "U1"'
+        assert people_share_line == '"ravi.k" = "U1"'
+
+        # Verify teammate share snippet is valid TOML and works inside a teammate's slack.toml.
+        teammate_xdg = root / "teammate-config"
+        teammate_toml = (
+            'app_token = "xapp-teammate"\n'
+            'bot_token = "xoxb-teammate"\n'
+            'team_id = "T1"\n'
+            'user_id = "U2"\n\n'
+            "[bots]\n"
+            'B_TEAM = "U2"\n'
+            f"{bot_share_line}\n\n"
+            "[people]\n"
+            'sakshi = "U2"\n'
+            f"{people_share_line}\n\n"
+            f"[projects.{json.dumps(str(repo_a))}]\n"
+            'channel = "C1"\n'
+            'sessions = ["main"]\n'
+        )
+        parsed_teammate = tomllib.loads(teammate_toml)
+        assert parsed_teammate["bots"]["B1"] == "U1"
+        assert parsed_teammate["people"]["ravi.k"] == "U1"
+        (teammate_xdg / "forge").mkdir(mode=0o700, parents=True)
+        tm_path = teammate_xdg / "forge" / "slack.toml"
+        tm_path.write_text(teammate_toml, encoding="utf-8")
+        tm_path.chmod(0o600)
+        tm_send = run_slack(
+            "send", "--to", "ravi.k", "Testing shared TOML snippet",
+            extra_env={"XDG_CONFIG_HOME": str(teammate_xdg)},
+        )
+        assert tm_send.returncode == 0, tm_send.stderr
+        posts_log.unlink(missing_ok=True)
+
+        # Verify exact API calls and saved token values.
+        assert read_api_calls() == [
+            {"method": "auth_test", "token": bot_1},
+            {"method": "conversations_history", "token": bot_1, "channel": "C1", "limit": 1},
+        ]
+        assert config_path.is_file()
+        assert stat.S_IMODE(config_path.stat().st_mode) == 0o600
+        assert stat.S_IMODE(config_path.parent.stat().st_mode) == 0o700
+        parsed = tomllib.loads(config_path.read_text(encoding="utf-8"))
+        assert parsed["app_token"] == app_1
+        assert parsed["bot_token"] == bot_1
+        assert parsed["team_id"] == "T1"
+        assert parsed["user_id"] == "U1"
+        assert parsed["machine"] == "ravi-mbp"
+        assert parsed["bots"] == {"B1": "U1"}
+        assert parsed["people"] == {"ravi.k": "U1"}
+        assert parsed["projects"][str(repo_a)] == {"channel": "C1", "sessions": ["main", "ui"]}
+
+        # 8. Workspace mismatch refuses loudly and leaves existing slack.toml untouched.
+        original_bytes = config_path.read_bytes()
+        mismatch = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U1", "--channel", "C2",
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": "xapp-other", "bot_token": bot_other_team}),
+        )
+        assert mismatch.returncode == 1
+        assert "Workspace mismatch" in mismatch.stderr
+        assert "T1" in mismatch.stderr and "T_OTHER" in mismatch.stderr
+        assert config_path.read_bytes() == original_bytes
+
+        # 9. Replacing bot credentials with a bot missing access to retained channel C1 refuses
+        #    before overwriting and leaves existing slack.toml untouched.
+        partial_replace = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U1", "--channel", "C2",
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_partial}),
+        )
+        assert partial_replace.returncode == 1
+        assert "C1" in partial_replace.stderr
+        assert "/invite @partial-bot" in partial_replace.stderr
+        assert config_path.read_bytes() == original_bytes
+
+        # 10. Conflicting bot owner or teammate name reassignment refuses without modifying file.
+        bot_conflict = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U2", "--channel", "C1",
+            cwd=repo_a,
+            stdin_text=json.dumps({"app_token": app_1, "bot_token": bot_1}),
+        )
+        assert bot_conflict.returncode == 1
+        assert "B1 is already mapped to U1" in bot_conflict.stderr
+        assert config_path.read_bytes() == original_bytes
+
+        name_conflict = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U2", "--channel", "C2", "--name", "RAVI.K",
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_2}),
+        )
+        assert name_conflict.returncode == 1
+        assert "already mapped to U1" in name_conflict.stderr
+        assert config_path.read_bytes() == original_bytes
+
+        # 11. Invalid merged config (duplicate channel C1 on repo_b) refuses before writing.
+        broken_merge = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U1", "--channel", "C1",
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_2}),
+        )
+        assert broken_merge.returncode == 1
+        assert "distinct channel" in broken_merge.stderr
+        assert config_path.read_bytes() == original_bytes
+
+        # 12. Valid second-project merge via --tokens-stdin with DISTINCT replacement credentials
+        #     verifies both C2 and retained C1, updates explicit bot_user_id from UBOT1 -> UBOT2,
+        #     writes new tokens, preserves existing entries, and sets main = false with --secondary and alias.
+        with_explicit_bot_uid = config_path.read_text(encoding="utf-8").replace(
+            'user_id = "U1"\n', 'user_id = "U1"\nbot_user_id = "UBOT1"\n', 1,
+        )
+        config_path.write_text(with_explicit_bot_uid, encoding="utf-8")
+        config_path.chmod(0o600)
+        calls_log.unlink(missing_ok=True)
+        merged_ok = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U1", "--channel", "C2",
+            "--session", "vm-main", "--session", "vm-ui",
+            "--alias", "mainline", "--secondary",
+            "--name", "RAVI.K",  # identical registration (same U1) is allowed without duplicating
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_2}),
+        )
+        assert merged_ok.returncode == 0, merged_ok.stderr
+        assert app_2 not in merged_ok.stdout + merged_ok.stderr
+        assert bot_2 not in merged_ok.stdout + merged_ok.stderr
+        assert read_api_calls() == [
+            {"method": "auth_test", "token": bot_2},
+            {"method": "conversations_history", "token": bot_2, "channel": "C2", "limit": 1},
+            {"method": "conversations_history", "token": bot_2, "channel": "C1", "limit": 1},
+        ]
+        merged = tomllib.loads(config_path.read_text(encoding="utf-8"))
+        assert merged["app_token"] == app_2
+        assert merged["bot_token"] == bot_2
+        assert merged["bot_user_id"] == "UBOT2"
+        assert merged["bots"] == {"B1": "U1", "B2": "U1"}
+        assert merged["people"] == {"ravi.k": "U1"}
+        assert merged["projects"][str(repo_a)] == {"channel": "C1", "sessions": ["main", "ui"]}
+        assert merged["projects"][str(repo_b)] == {
+            "channel": "C2",
+            "sessions": ["vm-main", "vm-ui"],
+            "alias": "mainline",
+            "main": False,
+        }
+
+        # Replacing with a bot whose auth.test omits user_id removes the stale bot_user_id override.
+        no_uid_replace = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U1", "--channel", "C2",
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_no_user}),
+        )
+        assert no_uid_replace.returncode == 0, no_uid_replace.stderr
+        assert "bot_user_id" not in tomllib.loads(config_path.read_text(encoding="utf-8"))
+
+        # 12b. Concurrent setup sessions serialize final read/merge/validation/write so neither clobbers
+        #      the other and a concurrent different-workspace setup is refused cleanly.
+        conc_xdg = root / "concurrent-config"
+        hold_ready = root / "hold-ready"
+        hold_release = root / "hold-release"
+        proc_a = subprocess.Popen(
+            [
+                sys.executable, "-m", "forge.slack",
+                "setup", "--non-interactive",
+                "--user-id", "U1", "--channel", "C1", "--session", "main", "--name", "Ravi",
+            ],
+            cwd=repo_a,
+            env={
+                **base_env,
+                "XDG_CONFIG_HOME": str(conc_xdg),
+                "FORGE_SLACK_APP_TOKEN": app_2,
+                "FORGE_SLACK_BOT_TOKEN": bot_2,
+                "FORGE_TEST_HOLD_READY": str(hold_ready),
+                "FORGE_TEST_HOLD_RELEASE": str(hold_release),
+            },
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            _wait_until(hold_ready.exists, message="concurrent setup A did not reach auth_test pause")
+            # While setup A is paused (having initially seen no slack.toml), setup B writes repo_b.
+            proc_b = run_slack(
+                "setup", "--non-interactive",
+                "--user-id", "U1", "--channel", "C2", "--session", "ops",
+                cwd=repo_b,
+                extra_env={
+                    "XDG_CONFIG_HOME": str(conc_xdg),
+                    "FORGE_SLACK_APP_TOKEN": app_2,
+                    "FORGE_SLACK_BOT_TOKEN": bot_2,
+                },
+            )
+            assert proc_b.returncode == 0, proc_b.stderr
+            hold_release.write_text("go", encoding="utf-8")
+            out_a, err_a = proc_a.communicate(timeout=15)
+            assert proc_a.returncode == 0, err_a
+            assert app_2 not in out_a + err_a and bot_2 not in out_a + err_a
+        finally:
+            if proc_a.poll() is None:
+                proc_a.kill()
+                proc_a.wait(timeout=5)
+        conc_cfg = tomllib.loads((conc_xdg / "forge" / "slack.toml").read_text(encoding="utf-8"))
+        assert set(conc_cfg["projects"]) == {str(repo_a), str(repo_b)}
+        assert conc_cfg["projects"][str(repo_a)] == {"channel": "C1", "sessions": ["main"]}
+        assert conc_cfg["projects"][str(repo_b)] == {"channel": "C2", "sessions": ["ops"]}
+
+        # Concurrent different-workspace setup starting from no file must refuse after re-reading under lock.
+        ws_xdg = root / "concurrent-ws-config"
+        ws_ready = root / "ws-ready"
+        ws_release = root / "ws-release"
+        ws_proc_other = subprocess.Popen(
+            [
+                sys.executable, "-m", "forge.slack",
+                "setup", "--non-interactive",
+                "--user-id", "U1", "--channel", "C1",
+            ],
+            cwd=repo_a,
+            env={
+                **base_env,
+                "XDG_CONFIG_HOME": str(ws_xdg),
+                "FORGE_SLACK_APP_TOKEN": "xapp-other-ws",
+                "FORGE_SLACK_BOT_TOKEN": bot_other_team,
+                "FORGE_TEST_HOLD_READY": str(ws_ready),
+                "FORGE_TEST_HOLD_RELEASE": str(ws_release),
+            },
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            _wait_until(ws_ready.exists, message="concurrent other-workspace setup did not pause")
+            ws_proc_t1 = run_slack(
+                "setup", "--non-interactive",
+                "--user-id", "U1", "--channel", "C2",
+                cwd=repo_b,
+                extra_env={
+                    "XDG_CONFIG_HOME": str(ws_xdg),
+                    "FORGE_SLACK_APP_TOKEN": app_2,
+                    "FORGE_SLACK_BOT_TOKEN": bot_2,
+                },
+            )
+            assert ws_proc_t1.returncode == 0, ws_proc_t1.stderr
+            t1_bytes = (ws_xdg / "forge" / "slack.toml").read_bytes()
+            ws_release.write_text("go", encoding="utf-8")
+            _, ws_err = ws_proc_other.communicate(timeout=15)
+            assert ws_proc_other.returncode == 1
+            assert "Workspace mismatch" in ws_err
+            assert (ws_xdg / "forge" / "slack.toml").read_bytes() == t1_bytes
+        finally:
+            if ws_proc_other.poll() is None:
+                ws_proc_other.kill()
+                ws_proc_other.wait(timeout=5)
+
+        # 13. Repeating setup on existing secondary checkout repo_b without --session or --secondary
+        #     preserves configured sessions, alias, main = false, AND any unknown TOML tables/sub-tables.
+        extra_toml = (
+            config_path.read_text(encoding="utf-8")
+            + f"\n[projects.{json.dumps(str(repo_b))}.meta]\n"
+            + 'owner_team = "platform"\n'
+            + "priority = 2\n\n"
+            + "[custom]\n"
+            + 'note = "keep-me"\n'
+            + "enabled = true\n\n"
+            + "[custom.nested]\n"
+            + "retries = 3\n\n"
+            + "[[extra_hooks]]\n"
+            + 'name = "audit"\n'
+        )
+        config_path.write_text(extra_toml, encoding="utf-8")
+        config_path.chmod(0o600)
+        refresh_ok = run_slack(
+            "setup", "--non-interactive", "--tokens-stdin",
+            "--user-id", "U1", "--channel", "C2",
+            cwd=repo_b,
+            stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_2}),
+        )
+        assert refresh_ok.returncode == 0, refresh_ok.stderr
+        refreshed = tomllib.loads(config_path.read_text(encoding="utf-8"))
+        assert refreshed["projects"][str(repo_b)] == {
+            "channel": "C2",
+            "sessions": ["vm-main", "vm-ui"],
+            "alias": "mainline",
+            "main": False,
+            "meta": {"owner_team": "platform", "priority": 2},
+        }
+        assert refreshed["custom"] == {"note": "keep-me", "enabled": True, "nested": {"retries": 3}}
+        assert refreshed["extra_hooks"] == [{"name": "audit"}]
+
+        # 14. [people] validation refuses invalid keys/values in slack.toml.
+        good_text = config_path.read_text(encoding="utf-8")
+        for bad_people in (
+            '[people]\n"bad:name" = "U2"\n',
+            '[people]\n"two words" = "U2"\n',
+            '[people]\nsakshi = "NOT_A_USER"\n',
+            '[people]\nsakshi = "U2"\nSakshi = "U3"\n',
+        ):
+            config_path.write_text(
+                good_text.replace('[people]\n"ravi.k" = "U1"\n', bad_people),
+                encoding="utf-8",
+            )
+            config_path.chmod(0o600)
+            bad_cfg = run_slack("send", "--to", "forge-all", "Hello")
+            assert bad_cfg.returncode == 1
+            assert "[people]" in bad_cfg.stderr
+
+        # Restore valid config and add Sakshi under [people].
+        config_path.write_text(
+            good_text.replace('[people]\n"ravi.k" = "U1"\n', '[people]\n"ravi.k" = "U1"\nsakshi = "U2"\n'),
+            encoding="utf-8",
+        )
+        config_path.chmod(0o600)
+
+        # 15. Friendly [people] name addressing: sakshi, @sakshi, "sakshi ui:", case-insensitive,
+        #     raw <@U2>, forge-all, and readable signature (while wire From line stays U1).
+        cases = [
+            ("sakshi", "<@U2>"),
+            ("@sakshi", "<@U2>"),
+            ("sakshi ui:", "<@U2> ui:"),
+            ("@Sakshi ui:", "<@U2> ui:"),
+            ("<@U2>", "<@U2>"),
+            ("forge-all", "forge-all"),
+        ]
+        for raw_to, expected_line1 in cases:
+            sent = run_slack("send", "--to", raw_to, "--session", "main", f"Ping via {raw_to}")
+            assert sent.returncode == 0, sent.stderr
+
+        posts = [json.loads(line) for line in posts_log.read_text(encoding="utf-8").splitlines() if line]
+        assert len(posts) == len(cases)
+        for post, (raw_to, expected_line1) in zip(posts, cases):
+            lines = post["text"].splitlines()
+            assert lines[0] == expected_line1, (raw_to, lines)
+            assert lines[1] == "From U1 main"
+            sig = post["blocks"][1]["elements"][0]["text"]
+            assert "ravi.k (main)" in sig
+            assert "U1" not in sig
+
+        # 16. Unknown teammate name is refused loudly naming configured [people].
+        unknown = run_slack("send", "--to", "alex", "Are you there?")
+        assert unknown.returncode == 1
+        assert "Unknown Slack person 'alex'" in unknown.stderr
+        assert "ravi.k" in unknown.stderr and "sakshi" in unknown.stderr
+
+        # 17. Guides stay within skill.md byte limit and document coordinator-managed CLI.
+        repo_root = SOURCE.parent
+        skill_bytes = (repo_root / "src/forge/templates/skill.md").read_bytes()
+        assert len(skill_bytes) < 61_500, f"skill.md is {len(skill_bytes)} bytes"
+        ref_text = (repo_root / "src/forge/templates/run-reference.md").read_text(encoding="utf-8")
+        assert "Users do not run `forge-slack` CLI commands themselves" in ref_text
+        assert "forge-slack setup --non-interactive" in ref_text
+        assert "request_secret" in ref_text
+        for synced in (
+            repo_root / ".claude/skills/forge/run-reference.md",
+            repo_root / ".codex/skills/forge/run-reference.md",
+        ):
+            assert synced.read_text(encoding="utf-8") == ref_text
+
+
+FAKE_LIFECYCLE_CLIENT = '''
+import json as _json
+import os as _os
+from pathlib import Path as _Path
+import threading as _threading
+import time as _time
+from types import SimpleNamespace as _SimpleNamespace
+import slack_sdk as _slack_sdk
+import slack_sdk.socket_mode as _socket_mode
+
+
+class _StubWebClient:
+    def __init__(self, *, token, logger=None, **kwargs):
+        self.token = token
+
+    def auth_test(self, **kwargs):
+        return {"ok": True, "user_id": "UBOT1", "bot_id": "B1", "team_id": "T1"}
+
+    def reactions_add(self, *, channel, timestamp, name, **kwargs):
+        return {"ok": True}
+
+    def reactions_remove(self, *, channel, timestamp, name, **kwargs):
+        return {"ok": True}
+
+
+class FakeLifecycleSocketModeClient:
+    def __init__(self, *, app_token, web_client, logger, auto_reconnect_enabled=False):
+        assert auto_reconnect_enabled is True
+        self.app_token = app_token
+        self.socket_mode_request_listeners = []
+        self._connected = False
+        self._closed = False
+
+    def is_connected(self):
+        return self._connected
+
+    def connect(self):
+        fail_flag = _os.environ.get("FORGE_TEST_FAIL_CONNECT_FILE")
+        if fail_flag and _Path(fail_flag).exists():
+            raise RuntimeError(f"invalid_auth for {self.app_token}")
+        hold_active = _os.environ.get("FORGE_TEST_CONNECT_HOLD_ACTIVE")
+        hold_ready = _os.environ.get("FORGE_TEST_CONNECT_HOLD_READY")
+        hold_release = _os.environ.get("FORGE_TEST_CONNECT_HOLD_RELEASE")
+        if hold_active and hold_ready and hold_release and _Path(hold_active).exists():
+            _Path(hold_ready).write_text(f"{_os.getpid()}\\n", encoding="utf-8")
+            deadline = _time.monotonic() + 15.0
+            while not _Path(hold_release).exists() and _time.monotonic() < deadline:
+                _time.sleep(0.02)
+        self._connected = True
+        _threading.Thread(target=self._watch_events, daemon=True).start()
+
+    def _watch_events(self):
+        events_file = _Path(_os.environ["FORGE_TEST_EVENTS"])
+        offset = 0
+        while not self._closed:
+            if events_file.exists():
+                data = events_file.read_text(encoding="utf-8")
+                if len(data) > offset:
+                    chunk = data[offset:]
+                    offset = len(data)
+                    for line in chunk.splitlines():
+                        if not line.strip():
+                            continue
+                        item = _json.loads(line)
+                        kind = item.get("type")
+                        if kind == "disconnect":
+                            self._connected = False
+                        elif kind == "reconnect":
+                            self._connected = True
+                        elif kind == "event":
+                            req = _SimpleNamespace(
+                                type="events_api",
+                                envelope_id=item["envelope_id"],
+                                payload=item["payload"],
+                            )
+                            self.socket_mode_request_listeners[0](self, req)
+            _time.sleep(0.02)
+
+    def send_socket_mode_response(self, response):
+        acks = _os.environ.get("FORGE_TEST_ACKS")
+        if acks:
+            with _Path(acks).open("a", encoding="utf-8") as handle:
+                handle.write(response.envelope_id + "\\n")
+
+    def close(self):
+        self._connected = False
+        self._closed = True
+        closed_file = _os.environ.get("FORGE_TEST_CLOSED")
+        if closed_file:
+            with _Path(closed_file).open("a", encoding="utf-8") as handle:
+                handle.write(f"{_os.getpid()}\\n")
+        fail_close = _os.environ.get("FORGE_TEST_FAIL_CLOSE_FILE")
+        if fail_close and _Path(fail_close).exists():
+            raise RuntimeError(f"socket close error for {self.app_token}")
+
+
+_socket_mode.SocketModeClient = FakeLifecycleSocketModeClient
+_slack_sdk.WebClient = _StubWebClient
+'''
+
+
+def _pid_is_test_listener(pid: int) -> bool:
+    if Path("/proc").is_dir():
+        proc_dir = Path(f"/proc/{pid}")
+        try:
+            if proc_dir.stat().st_uid != os.getuid():
+                return False
+            status_text = (proc_dir / "status").read_text(encoding="utf-8", errors="replace")
+            for line in status_text.splitlines():
+                if line.startswith("State:") and line.split(":", 1)[1].strip().startswith("Z"):
+                    return False
+            tokens = [
+                part.decode("utf-8", errors="replace")
+                for part in (proc_dir / "cmdline").read_bytes().split(b"\x00")
+                if part
+            ]
+        except OSError:
+            return False
+        return "forge.slack" in tokens and tokens[-1:] == ["listen"]
+    try:
+        res = subprocess.run(
+            ["ps", "-ww", "-o", "uid=,stat=,args=", "-p", str(pid)],
+            capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    line = res.stdout.strip()
+    if res.returncode != 0 or not line:
+        return False
+    parts = line.split(None, 2)
+    if len(parts) < 3 or parts[1].startswith("Z"):
+        return False
+    try:
+        if int(parts[0]) != os.getuid():
+            return False
+    except ValueError:
+        return False
+    return "forge.slack" in parts[2] and parts[2].rstrip().endswith("listen")
+
+
+def _cleanup_inbox_listener(target_xdg: Path, user_id: str, base_env: dict[str, str], cwd: Path) -> None:
+    clean_env = {**base_env, "XDG_CONFIG_HOME": str(target_xdg)}
+    pid_path = target_xdg / "forge" / "slack" / f"listener-{user_id}.pid"
+    subprocess.run(
+        [sys.executable, "-P", "-m", "forge.slack", "stop"],
+        cwd=cwd, env=clean_env, capture_output=True, text=True, timeout=15,
+    )
+    candidate_pids: list[int] = []
+    st_res = subprocess.run(
+        [sys.executable, "-P", "-m", "forge.slack", "status", "--json"],
+        cwd=cwd, env=clean_env, capture_output=True, text=True, timeout=15,
+    )
+    if st_res.returncode == 0 and st_res.stdout.strip():
+        try:
+            st = json.loads(st_res.stdout)
+            if isinstance(st.get("pid"), int):
+                candidate_pids.append(st["pid"])
+        except ValueError:
+            pass
+    if not candidate_pids and pid_path.exists():
+        try:
+            raw = int(pid_path.read_text(encoding="utf-8").strip())
+            if raw > 0:
+                candidate_pids.append(raw)
+        except (OSError, ValueError):
+            pass
+    for pid in candidate_pids:
+        if not _pid_is_test_listener(pid):
+            continue
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            continue
+        try:
+            _wait_until(
+                lambda p=pid: not _pid_is_test_listener(p),
+                timeout=5.0,
+                message=f"listener pid {pid} did not exit on SIGTERM during cleanup",
+            )
+        except AssertionError:
+            if _pid_is_test_listener(pid):
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_2_status_and_background_listener_lifecycle():
+    with tempfile.TemporaryDirectory(prefix="sux2-life-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        home = root / "home"
+        home.mkdir()
+        xdg = root / "config"
+        xdg_other = root / "config-other"
+        stub = root / "stub"
+        stub.mkdir()
+        (stub / "sitecustomize.py").write_text(FAKE_LIFECYCLE_CLIENT, encoding="utf-8")
+
+        events_file = root / "events.jsonl"
+        acks_file = root / "acks.log"
+        closed_file = root / "closed.log"
+        fail_flag = root / "fail_connect"
+        fail_close_flag = root / "fail_close"
+        hold_active = root / "hold_active"
+        hold_ready = root / "hold_ready"
+        hold_release = root / "hold_release"
+        hijack_marker = root / "hijack.txt"
+
+        repo_a = _init_git_repo(root / "repo-a")
+        # Place a conflicting `forge` package inside the checkout to prove `-P` prevents
+        # background startup from importing untrusted checkout code.
+        decoy_pkg = repo_a / "forge"
+        decoy_pkg.mkdir()
+        (decoy_pkg / "__init__.py").write_text("", encoding="utf-8")
+        (decoy_pkg / "slack.py").write_text(
+            f"from pathlib import Path\n"
+            f"Path({json.dumps(str(hijack_marker))}).write_text('hijacked', encoding='utf-8')\n"
+            f"raise SystemExit(99)\n",
+            encoding="utf-8",
+        )
+
+        app_secret = "xapp-life-secret-token"
+        bot_secret = "xoxb-life-secret-token"
+
+        def write_cfg(target_xdg: Path, *, user_id: str = "U1", channel: str = "C1") -> Path:
+            fdir = target_xdg / "forge"
+            fdir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            cfg = fdir / "slack.toml"
+            cfg.write_text(
+                f'app_token = "{app_secret}"\n'
+                f'bot_token = "{bot_secret}"\n'
+                'team_id = "T1"\n'
+                f'user_id = "{user_id}"\n\n'
+                "[bots]\n"
+                f'B1 = "{user_id}"\n\n'
+                f"[projects.{json.dumps(str(repo_a))}]\n"
+                f'channel = "{channel}"\n'
+                'sessions = ["main", "ui", "api"]\n',
+                encoding="utf-8",
+            )
+            cfg.chmod(0o600)
+            return fdir
+
+        forge_dir = write_cfg(xdg, user_id="U1", channel="C1")
+        other_forge_dir = write_cfg(xdg_other, user_id="U1", channel="C2")
+
+        env = {
+            **{
+                k: v for k, v in os.environ.items()
+                if k not in ("CODEX_THREAD_ID", "CLAUDECODE")
+            },
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(xdg),
+            "PYTHONPATH": os.pathsep.join([str(stub), str(SOURCE)]),
+            "FORGE_TEST_EVENTS": str(events_file),
+            "FORGE_TEST_ACKS": str(acks_file),
+            "FORGE_TEST_CLOSED": str(closed_file),
+            "FORGE_TEST_FAIL_CONNECT_FILE": str(fail_flag),
+            "FORGE_TEST_FAIL_CLOSE_FILE": str(fail_close_flag),
+            "FORGE_TEST_CONNECT_HOLD_ACTIVE": str(hold_active),
+            "FORGE_TEST_CONNECT_HOLD_READY": str(hold_ready),
+            "FORGE_TEST_CONNECT_HOLD_RELEASE": str(hold_release),
+        }
+
+        def run_slack(
+            *args: str,
+            cwd: Path = repo_a,
+            extra_env: dict[str, str] | None = None,
+        ) -> subprocess.CompletedProcess[str]:
+            run_env = {**env, **(extra_env or {})}
+            return subprocess.run(
+                [sys.executable, "-P", "-m", "forge.slack", *args],
+                cwd=cwd,
+                env=run_env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+
+        def status_json(extra_env: dict[str, str] | None = None) -> dict:
+            res = run_slack("status", "--json", cwd=root, extra_env=extra_env)
+            assert res.returncode == 0, res.stderr
+            assert app_secret not in res.stdout and bot_secret not in res.stdout
+            return json.loads(res.stdout)
+
+        def closed_pids() -> list[int]:
+            if not closed_file.exists():
+                return []
+            return [int(line.strip()) for line in closed_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+        def push_event(item: dict) -> None:
+            with events_file.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(item) + "\n")
+
+        def make_msg(event_id: str, ts: str, text: str) -> dict:
+            return {
+                "type": "event",
+                "envelope_id": f"env-{event_id}",
+                "payload": {
+                    "team_id": "T1",
+                    "event_id": event_id,
+                    "event": {
+                        "type": "message",
+                        "channel": "C1",
+                        "user": "U1",
+                        "text": text,
+                        "ts": ts,
+                    },
+                },
+            }
+
+        pid_path = forge_dir / "slack" / "listener-U1.pid"
+        log_path = forge_dir / "slack" / "listener.log"
+        child_procs: list[subprocess.Popen] = []
+
+        try:
+            # 1. Stopped status reports running: false cleanly with exit 0.
+            stopped_initial = status_json()
+            assert stopped_initial["running"] is False
+            assert stopped_initial["connected"] is False
+            assert stopped_initial["pid"] is None
+            assert stopped_initial["projects"] == [{
+                "path": str(repo_a),
+                "channel": "C1",
+                "main": True,
+                "sessions": ["main", "ui", "api"],
+            }]
+            stopped_human = run_slack("status", cwd=root)
+            assert stopped_human.returncode == 0
+            assert "stopped" in stopped_human.stdout
+
+            # 2. Failed Slack connect reports non-zero startup failure (never false success)
+            #    and never leaks tokens in stderr or listener.log.
+            fail_flag.write_text("fail", encoding="utf-8")
+            failed_start = run_slack("listen", "--background")
+            assert failed_start.returncode == 1
+            assert "failed to start" in failed_start.stderr
+            assert str(log_path) in failed_start.stderr
+            assert app_secret not in failed_start.stdout + failed_start.stderr
+            assert bot_secret not in failed_start.stdout + failed_start.stderr
+            assert log_path.is_file()
+            assert stat.S_IMODE(log_path.stat().st_mode) == 0o600
+            log_text = log_path.read_text(encoding="utf-8")
+            assert app_secret not in log_text and bot_secret not in log_text
+            assert not pid_path.exists()
+            assert not hijack_marker.exists()
+            assert status_json()["running"] is False
+            fail_flag.unlink()
+
+            # 3. Background startup waits until Slack actually connects (even while the local
+            #    inbox socket is already answering status with connected=false), runs safely
+            #    from a checkout with a conflicting `forge` package, and writes 0600 PID/log.
+            hold_active.write_text("hold", encoding="utf-8")
+            bg_proc = subprocess.Popen(
+                [sys.executable, "-P", "-m", "forge.slack", "listen", "--background"],
+                cwd=repo_a, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            child_procs.append(bg_proc)
+            _wait_until(
+                lambda: hold_ready.exists() and status_json()["running"] is True,
+                message="detached listener did not open inbox while holding connect()",
+            )
+            pending_st = status_json()
+            assert pending_st["running"] is True
+            assert pending_st["connected"] is False
+            assert bg_proc.poll() is None, "listen --background must wait until Slack connects"
+
+            hold_release.write_text("go", encoding="utf-8")
+            bg_out, bg_err = bg_proc.communicate(timeout=15)
+            assert bg_proc.returncode == 0, bg_err
+            assert not hijack_marker.exists(), "background listener imported conflicting checkout package"
+            hold_active.unlink(missing_ok=True)
+            hold_ready.unlink(missing_ok=True)
+            hold_release.unlink(missing_ok=True)
+
+            assert pid_path.is_file()
+            assert stat.S_IMODE(pid_path.stat().st_mode) == 0o600
+            pid1 = int(pid_path.read_text(encoding="utf-8").strip())
+            assert f"pid {pid1}" in bg_out
+
+            st = status_json()
+            assert st["running"] is True
+            assert st["connected"] is True
+            assert st["pid"] == pid1
+
+            # 4. Duplicate background start is refused loudly.
+            dup = run_slack("listen", "--background")
+            assert dup.returncode == 1
+            assert "already running" in dup.stderr
+
+            # 5. Slack disconnect and reconnect toggle connected: false -> true.
+            push_event({"type": "disconnect"})
+            _wait_until(
+                lambda: status_json()["connected"] is False,
+                message="status did not report connected=false after disconnect",
+            )
+            push_event({"type": "reconnect"})
+            _wait_until(
+                lambda: status_json()["connected"] is True,
+                message="status did not report connected=true after reconnect",
+            )
+
+            # 6. Arm wait (main), channel (ui), and Codex bind (api), then queue 2 unread
+            #    messages on main while re-arming and verify status reports all modes and queued counts.
+            wait_proc = subprocess.Popen(
+                [sys.executable, "-P", "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            child_procs.append(wait_proc)
+
+            chan_proc = subprocess.Popen(
+                [sys.executable, "-P", "-m", "forge.slack", "channel", "ui"],
+                cwd=repo_a, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            child_procs.append(chan_proc)
+            assert chan_proc.stdin is not None and chan_proc.stdout is not None
+            chan_proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize"}) + "\n")
+            chan_proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+            chan_proc.stdin.flush()
+            init_reply = json.loads(chan_proc.stdout.readline())
+            assert init_reply["id"] == 1
+
+            bind_res = run_slack("bind", "api", "--thread", UUID_API)
+            assert bind_res.returncode == 0, bind_res.stderr
+
+            def sessions_map() -> dict[str, dict]:
+                return {item["session"]: item for item in status_json()["sessions"]}
+
+            _wait_until(
+                lambda: (
+                    sessions_map()["main"]["mode"] == "wait"
+                    and sessions_map()["ui"]["mode"] == "channel"
+                    and sessions_map()["api"]["mode"] == "codex"
+                ),
+                message="status did not report wait, channel, and codex sessions",
+            )
+
+            push_event(make_msg("ev-1", "1700000001.000100", "<@U1> First wake"))
+            wait_out, wait_err = wait_proc.communicate(timeout=10)
+            assert wait_proc.returncode == 0, wait_err
+            assert json.loads(wait_out)["event_id"] == "ev-1"
+
+            push_event(make_msg("ev-2", "1700000002.000100", "<@U1> Queued one"))
+            push_event(make_msg("ev-3", "1700000003.000100", "<@U1> Queued two"))
+            _wait_until(
+                lambda: sessions_map()["main"]["queued"] == 2,
+                message="status did not report 2 queued unread messages for main",
+            )
+
+            smap = sessions_map()
+            assert smap["main"]["mode"] == "rearming"
+            assert smap["main"]["queued"] == 2
+            assert smap["ui"]["mode"] == "channel"
+            assert smap["ui"]["armed"] is True
+            assert smap["api"]["mode"] == "codex"
+            assert smap["api"]["thread"] == UUID_API
+
+            human_running = run_slack("status", cwd=root)
+            assert human_running.returncode == 0
+            assert f"running (pid {pid1})" in human_running.stdout
+            assert "connected" in human_running.stdout
+            assert "2 queued" in human_running.stdout
+            assert "armed (channel)" in human_running.stdout
+            assert "bound (codex)" in human_running.stdout
+
+            chan_proc.stdin.close()
+            chan_proc.wait(timeout=5)
+
+            # 7. Start a second listener under a separate config (xdg_other) and verify:
+            #    (a) tampering our PID file to point at the other listener while ours is running
+            #        refuses loudly and signals neither;
+            #    (b) stopping our listener closes pid1 specifically (verified by PID in closed.log);
+            #    (c) stale PID files naming `forge-slack wait listen` OR the other config's live
+            #        listener are cleaned safely without signaling them.
+            other_env = {"XDG_CONFIG_HOME": str(xdg_other)}
+            other_start = run_slack("listen", "--background", extra_env=other_env)
+            assert other_start.returncode == 0, other_start.stderr
+            other_pid = status_json(extra_env=other_env)["pid"]
+            assert isinstance(other_pid, int) and other_pid != pid1
+
+            pid_path.write_text(f"{other_pid}\n", encoding="utf-8")
+            pid_path.chmod(0o600)
+            wrong_owner = run_slack("stop")
+            assert wrong_owner.returncode == 1
+            assert f"owned by PID {pid1}" in wrong_owner.stderr
+            assert status_json()["pid"] == pid1
+            assert status_json(extra_env=other_env)["pid"] == other_pid
+
+            pid_path.write_text(f"{pid1}\n", encoding="utf-8")
+            pid_path.chmod(0o600)
+            assert pid1 not in closed_pids()
+            stopped = run_slack("stop")
+            assert stopped.returncode == 0, stopped.stderr
+            assert f"Stopped Slack listener (pid {pid1})" in stopped.stdout
+            assert not pid_path.exists()
+            assert not any(p.suffix == ".sock" for p in (forge_dir / "slack").iterdir())
+            assert pid1 in closed_pids(), "SIGTERM shutdown did not close pid1 SocketModeClient"
+            assert status_json()["running"] is False
+            assert status_json(extra_env=other_env)["running"] is True
+
+            already = run_slack("stop")
+            assert already.returncode == 0
+            assert "already stopped" in already.stdout
+
+            # Stale PID naming another config's live listener must not signal it.
+            pid_path.write_text(f"{other_pid}\n", encoding="utf-8")
+            pid_path.chmod(0o600)
+            stale_other = run_slack("stop")
+            assert stale_other.returncode == 0
+            assert "stale PID file" in stale_other.stdout
+            assert not pid_path.exists()
+            assert status_json(extra_env=other_env)["pid"] == other_pid
+
+            # Stale PID naming a process with `forge-slack` and `listen` args (`wait listen`)
+            # must also never be signaled.
+            decoy = subprocess.Popen(
+                [sys.executable, "-c", "import time; time.sleep(30)", "forge-slack", "wait", "listen"],
+            )
+            child_procs.append(decoy)
+            pid_path.write_text(f"{decoy.pid}\n", encoding="utf-8")
+            pid_path.chmod(0o600)
+            stale_decoy = run_slack("stop")
+            assert stale_decoy.returncode == 0
+            assert "stale PID file" in stale_decoy.stdout
+            assert not pid_path.exists()
+            assert decoy.poll() is None, "forge-slack stop must never kill an unrelated process"
+            decoy.terminate()
+            decoy.wait(timeout=5)
+
+            # Stop the separate-config listener cleanly.
+            other_stop = run_slack("stop", extra_env=other_env)
+            assert other_stop.returncode == 0, other_stop.stderr
+            assert other_pid in closed_pids()
+            assert status_json(extra_env=other_env)["running"] is False
+
+            # 8. Older/unresponsive listener holding the inbox lock without status protocol:
+            #    status reports running (not stopped) with guidance, stop refuses with guidance,
+            #    and background start refuses.
+            legacy_ready = root / "legacy_ready"
+            legacy_script = (
+                "import json, os, signal, socket, sys\n"
+                "from pathlib import Path\n"
+                "from forge import slack_inbox\n"
+                "inbox_path = slack_inbox.inbox(Path(sys.argv[1]), 'U1')\n"
+                "stop = False\n"
+                "def _sig(_s, _f):\n"
+                "    global stop\n"
+                "    stop = True\n"
+                "signal.signal(signal.SIGTERM, _sig)\n"
+                "with slack_inbox.open_inbox(inbox_path) as server:\n"
+                "    server.settimeout(0.1)\n"
+                "    Path(sys.argv[2]).write_text('ready', encoding='utf-8')\n"
+                "    while not stop:\n"
+                "        try:\n"
+                "            conn, _ = server.accept()\n"
+                "        except TimeoutError:\n"
+                "            continue\n"
+                "        with conn:\n"
+                "            conn.recv(4096)\n"
+                "            conn.sendall(json.dumps({'ok': False, 'error': 'Unknown Slack inbox action.'}).encode() + b'\\n')\n"
+            )
+            legacy_proc = subprocess.Popen(
+                [sys.executable, "-P", "-c", legacy_script, str(forge_dir), str(legacy_ready)],
+                cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            child_procs.append(legacy_proc)
+            _wait_until(legacy_ready.exists, message="legacy listener stub did not bind inbox")
+
+            legacy_st = status_json()
+            assert legacy_st["running"] is True
+            assert legacy_st.get("status_unavailable") is True
+            legacy_human = run_slack("status", cwd=root)
+            assert legacy_human.returncode == 0
+            assert "running (status unavailable" in legacy_human.stdout
+            assert "Ctrl-C" in legacy_human.stdout
+
+            legacy_stop = run_slack("stop")
+            assert legacy_stop.returncode == 1
+            assert "without a PID file" in legacy_stop.stderr
+            assert "Ctrl-C" in legacy_stop.stderr
+
+            legacy_bg = run_slack("listen", "--background")
+            assert legacy_bg.returncode == 1
+            assert "already running" in legacy_bg.stderr
+
+            legacy_proc.terminate()
+            legacy_proc.wait(timeout=5)
+            assert status_json()["running"] is False
+
+            # 9. Clean restart after stop succeeds with a fresh PID, and a close failure during
+            #    SIGTERM is reported cleanly (never swallowed) while still removing socket and PID.
+            restarted = run_slack("listen", "--background")
+            assert restarted.returncode == 0, restarted.stderr
+            pid2 = int(pid_path.read_text(encoding="utf-8").strip())
+            assert pid2 != pid1
+            st2 = status_json()
+            assert st2["running"] is True and st2["connected"] is True and st2["pid"] == pid2
+            assert pid2 not in closed_pids()
+
+            fail_close_flag.write_text("boom", encoding="utf-8")
+            close_fail_stop = run_slack("stop")
+            assert close_fail_stop.returncode == 1
+            assert "closing Slack Socket Mode failed" in close_fail_stop.stderr
+            assert "RuntimeError" in close_fail_stop.stderr
+            assert app_secret not in close_fail_stop.stdout + close_fail_stop.stderr
+            assert bot_secret not in close_fail_stop.stdout + close_fail_stop.stderr
+            assert pid2 in closed_pids()
+            assert status_json()["running"] is False
+            assert not pid_path.exists()
+            assert not any(p.suffix == ".sock" for p in (forge_dir / "slack").iterdir())
+            assert app_secret not in log_path.read_text(encoding="utf-8")
+            fail_close_flag.unlink()
+
+            # Final clean restart + clean stop (exit 0) after the close failure.
+            restarted_clean = run_slack("listen", "--background")
+            assert restarted_clean.returncode == 0, restarted_clean.stderr
+            pid3 = int(pid_path.read_text(encoding="utf-8").strip())
+            assert pid3 not in (pid1, pid2)
+            assert pid3 not in closed_pids()
+            final_stop = run_slack("stop")
+            assert final_stop.returncode == 0, final_stop.stderr
+            assert pid3 in closed_pids()
+            assert status_json()["running"] is False
+            assert not pid_path.exists()
+        finally:
+            hold_release.write_text("cleanup", encoding="utf-8")
+            for proc in child_procs:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=3)
+            _cleanup_inbox_listener(xdg, "U1", env, root)
+            _cleanup_inbox_listener(xdg_other, "U1", env, root)

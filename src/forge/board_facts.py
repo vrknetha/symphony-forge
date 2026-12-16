@@ -1177,3 +1177,16 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
                             for row in items.values() if row.get("state") in IN_PROGRESS_STATES
                             and row["id"] not in {entry["id"] for entry in [*waiting, *slow]}], "blocked": slow,
             **later}
+
+
+def worktree_changed_files(path: Path) -> set[str] | None:
+    """Return `.factory` paths changed in `path`, or None if the worktree vanished mid-scan."""
+    try:
+        return set(repo.git("diff", "HEAD", "--name-only", "--no-renames", "-z",
+                            "--", ".factory", cwd=path).split("\0"))
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except (subprocess.CalledProcessError, repo.Refused):
+        if not (path / ".git").exists():
+            return None
+        raise

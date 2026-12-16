@@ -101,6 +101,25 @@ def resolve_coordinator_name(
     return None
 
 
+def resolve_person_name(
+    data: Mapping[str, Any] | None,
+    user_id: str | None = None,
+) -> str | None:
+    if not isinstance(data, Mapping):
+        return None
+    people = data.get("people")
+    if not isinstance(people, Mapping):
+        return None
+    target = user_id if user_id is not None else data.get("user_id")
+    if not isinstance(target, str) or not target.strip():
+        return None
+    target = target.strip()
+    for person_name, uid in people.items():
+        if isinstance(person_name, str) and person_name.strip() and uid == target:
+            return person_name.strip()
+    return None
+
+
 def format_target(address: str | None) -> str | None:
     if not address:
         return None

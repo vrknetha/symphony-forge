@@ -16,13 +16,12 @@ import threading
 import time
 import tomllib
 from collections.abc import Callable
-from contextlib import contextmanager
-from functools import partial
+from contextlib import contextmanager, suppress
 from graphlib import TopologicalSorter
 from pathlib import Path
 
 from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
-from forge import land_outcome, land_repair, mainred, round_notes
+from forge import land_outcome, land_repair, mainred, round_notes, runner_events
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -39,7 +38,10 @@ QUEUED = "FORGE_LAND_QUEUED"
 BUILD_ONLY = "_FORGE_LAND_BUILD_ONLY"
 SLOT_WAIT, SLOT_RESUME = "::forge-land-wait::", "::forge-land-resume::"
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
-say = partial(print, flush=True)
+_say_lock = threading.Lock()
+def say(text: str = "") -> None:
+    with _say_lock:
+        print(f"{text}\n", end="", flush=True)
 _active_lock = None
 _worktree_releases: set[Callable[[], None]] = set()
 
@@ -546,9 +548,12 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
 
 
 def _needs_merge_cleanup(top: Path, item: str, state: dict) -> bool:
-    ready = repo.ready_path(item, top)
-    receipt = json.loads(ready.read_text(encoding="utf-8")) if ready.is_file() else {}
-    return receipt.get("review") == "clean" and not receipt.get("tidied") and close.merger(top, state) == "agent"
+    try:
+        receipt = json.loads(repo.ready_path(item, top).read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return False
+    return (isinstance(receipt, dict) and receipt.get("review") == "clean"
+            and not receipt.get("tidied") and close.merger(top, state) == "agent")
 
 
 def _save_tool(top: Path, item: str, state: dict, tool: str | None) -> None:
@@ -963,16 +968,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         else:
             pr = close._pull_request(tree, branch)
             merged = bool(pr and pr.get("state") == "MERGED")
-            ready = None
-            if merged:
-                try:
-                    ready = json.loads(repo.ready_path(item, tree).read_text(encoding="utf-8"))
-                except FileNotFoundError:
-                    pass
-                except (OSError, ValueError, UnicodeDecodeError):
-                    ready = {}
-            if merged and not (isinstance(ready, dict) and ready.get("review") == "clean"
-                               and not ready.get("tidied") and close.merger(tree, state) == "agent"):
+            if merged and not _needs_merge_cleanup(tree, item, state):
                 say(f"Left out {item}: its pull request already merged.")
                 left_out.add(item)
             else:
@@ -1009,117 +1005,121 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     main_waits = {}
     collided: dict[str, int] = {}  # how often an item met another change's git lock
 
-    def spawn(item: str) -> tuple[subprocess.Popen, threading.Thread, list[str]]:
-        return _child(top, item, slots)
-
-    while len(finished) < len(changes):
-        # A returning child takes a free place before any new close starts.
-        for item, (child, _, _) in running.items():
-            if slots[item] == SLOT_RESUME and child.poll() is None and (
-                    sum(value == "active" for value in slots.values()) < machine.half_cores()):
-                slots[item] = "active"
-                try:
-                    child.stdin.write("resume\n")
-                    child.stdin.flush()
-                except BrokenPipeError:  # The child ended after poll; the result below owns it.
-                    pass
-        for index, (age, item, files, ready) in enumerate(changes):
-            if item in running or item in finished:
-                continue
-            parent = stacked[item]
-            if parent and parent not in queued and not task._merged(f"origin/{default}", parent, top):
-                needs[item] = (age, *needs[parent][1:]) if parent in needs else (
-                    age, f"its base {parent} is not merged.", f"forge land {parent}")
+    with runner_events.EventWaiter(watch_files=False) as waiter:
+        while len(finished) < len(changes):
+            waiter.begin_pass()
+            before, limit, slot_blocked = len(finished), machine.half_cores(), False
+            # A returning child takes a free place before any new close starts.
+            for item, (child, _, _) in running.items():
+                if slots[item] == SLOT_RESUME and child.poll() is None:
+                    if sum(value == "active" for value in slots.values()) >= limit:
+                        slot_blocked = True
+                        break
+                    slots[item] = "active"
+                    with suppress(BrokenPipeError):  # The child ended after poll; the result below owns it.
+                        child.stdin.write("resume\n")
+                        child.stdin.flush()
+            for index, (age, item, files, ready) in enumerate(changes):
+                if item in running or item in finished:
+                    continue
+                parent = stacked[item]
+                if parent and parent not in queued and not task._merged(f"origin/{default}", parent, top):
+                    needs[item] = (age, *needs[parent][1:]) if parent in needs else (
+                        age, f"its base {parent} is not merged.", f"forge land {parent}")
+                    finished.add(item)
+                    continue
+                if hold and parent in queued:
+                    if parent not in finished:
+                        continue
+                    if main_waits.get(parent) == "the shared check":
+                        main_waits[item] = main_waits[parent]
+                        finished.add(item)
+                        continue
+                    if parent in needs or parent in pending_evidence:
+                        results = needs if parent in needs else pending_evidence
+                        results[item] = (age, *results[parent][1:])
+                        finished.add(item)
+                        continue
+                # The hold first, so a held change says whom it waits for whatever the places are doing.
+                older = next(((other, min(files & theirs)) for _, other, theirs, _ in changes[:index]
+                              if other not in finished and files & theirs), None)
+                if older and not ready and hold:
+                    if item not in waiting:
+                        say(f"{item} waits for {older[0]}: both change {older[1]}.")
+                        waiting.add(item)
+                    continue
+                if not ready and any(
+                        not stacked[other] or task._merged(f"origin/{default}", stacked[other], top)
+                        for other in ready_to_merge - finished):
+                    continue
+                # Keep queue order: the next change starts once every started one has entered close.
+                if any(child.poll() is None and f"Closing {other}." not in lines
+                       for other, (child, _, lines) in running.items()):
+                    continue
+                if sum(value == "active" for value in slots.values()) >= limit:
+                    slot_blocked = True
+                    continue
+                say(f"Starting {item}.")
+                running[item] = _child(top, item, slots, waiter)
+            for age, item, *_ in changes:
+                if item not in running or running[item][0].poll() is None:
+                    continue
+                child, reader, lines = running.pop(item)
+                reader.join()
+                slots.pop(item)
+                child.stdin.close()
+                # Two closes fetching at the same moment can collide on git's lock of a shared ref, and the
+                # retry can collide again, so an item starts again up to twice.
+                # A short network outage is retried the same way.
+                lock = any("cannot lock ref" in line for line in lines)
+                # Forge's own words after the gh read retries ran out count too.
+                pending = any(line.startswith("Evidence is pending: ") for line in lines)
+                net = pending or any(m in line for line in lines
+                                     for m in (*repo.NETWORK, repo.REFUSALS["no_github"][0]))
+                if child.returncode and collided.get(item, 0) < 2 and (lock or net):
+                    if not lock:  # wait 10 s, then 30 s, so the two tries span a short outage
+                        time.sleep(float(os.environ.get("FORGE_NETWORK_RETRY_WAIT", "10")) * 3 ** collided.get(item, 0))
+                    collided[item] = collided.get(item, 0) + 1
+                    say(f"{item} met " + ("another change's git lock" if lock else
+                        "a wait for evidence" if pending else "a short network problem")
+                        + "; starting it again.")
+                    running[item] = _child(top, item, slots, waiter)
+                    continue
                 finished.add(item)
-                continue
-            if hold and parent in queued:
-                if parent not in finished:
-                    continue
-                if main_waits.get(parent) == "the shared check":
-                    main_waits[item] = main_waits[parent]
-                    finished.add(item)
-                    continue
-                if parent in needs or parent in pending_evidence:
-                    results = needs if parent in needs else pending_evidence
-                    results[item] = (age, *results[parent][1:])
-                    finished.add(item)
-                    continue
-            # The hold first, so a held change says whom it waits for whatever the places are doing.
-            older = next(((other, min(files & theirs)) for _, other, theirs, _ in changes[:index]
-                          if other not in finished and files & theirs), None)
-            if older and not ready and hold:
-                if item not in waiting:
-                    say(f"{item} waits for {older[0]}: both change {older[1]}.")
-                    waiting.add(item)
-                continue
-            if not ready and any(
-                    not stacked[other] or task._merged(f"origin/{default}", stacked[other], top)
-                    for other in ready_to_merge - finished):
-                continue
-            # Keep queue order: the next change starts once every started one has entered close.
-            if sum(value == "active" for value in slots.values()) >= machine.half_cores() or any(
-                    child.poll() is None and f"Closing {other}." not in lines
-                    for other, (child, _, lines) in running.items()):
-                continue
-            say(f"Starting {item}.")
-            running[item] = spawn(item)
-        for age, item, *_ in changes:
-            if item not in running or running[item][0].poll() is None:
-                continue
-            child, reader, lines = running.pop(item)
-            reader.join()
-            slots.pop(item)
-            child.stdin.close()
-            # Two closes fetching at the same moment can collide on git's lock of a shared ref, and the
-            # retry can collide again, so an item starts again up to twice.
-            # A short network outage is retried the same way.
-            lock = any("cannot lock ref" in line for line in lines)
-            # Forge's own words after the gh read retries ran out count too.
-            pending = any(line.startswith("Evidence is pending: ") for line in lines)
-            net = pending or any(m in line for line in lines
-                                 for m in (*repo.NETWORK, repo.REFUSALS["no_github"][0]))
-            if child.returncode and collided.get(item, 0) < 2 and (lock or net):
-                if not lock:  # wait 10 s, then 30 s, so the two tries span a short outage
-                    time.sleep(float(os.environ.get("FORGE_NETWORK_RETRY_WAIT", "10")) * 3 ** collided.get(item, 0))
-                collided[item] = collided.get(item, 0) + 1
-                say(f"{item} met " + ("another change's git lock" if lock else
-                    "a wait for evidence" if pending else "a short network problem")
-                    + "; starting it again.")
-                running[item] = spawn(item)
-                continue
-            finished.add(item)
-            url = next((line.rsplit(": ", 1)[1] for line in lines
-                        if line.startswith(f"{item} is ready; a human merges")), None)
-            wait_prefix = f"{item} waits for "
-            fix = next((line.removeprefix(wait_prefix).partition(":")[0] for line in lines
-                        if line.startswith(wait_prefix)), None)
-            if child.returncode == 0 and f"{item} waits for the shared check." in lines:
-                main_waits[item] = "the shared check"
-            elif child.returncode == 0 and fix:
-                main_waits[item] = f"the fix {fix}"
-            elif child.returncode == 0 and (queued_url := next((line.removeprefix(
-                    f"{item} is queued on GitHub: ") for line in lines
-                    if line.startswith(f"{item} is queued on GitHub: ")), None)) is not None:
-                queued_prs.append((order[item], f"{item} {queued_url}"))
-            elif child.returncode == 0 and url:
-                ready_prs.append((order[item], f"{item} {url}"))
-                say(f"{item} is ready for a human merge.")
-            elif child.returncode == 0 and _merged(top, branches[item]):
-                merged.append(item)
-                say(f"{item} merged.")
-            elif child.returncode == 0:  # exit 0 is not a merge: GitHub must say so
-                after = next((line[len("Next: "):] for line in reversed(lines) if line.startswith("Next: ")),
-                             f"forge land {item}")  # a subagent handoff names its own next step
-                why = next((line.split(": ", 1)[1].rstrip(".") for line in lines if line.startswith("Fix round ")),
-                           "its builder has the round")
-                needs[item] = (age, f"{why}, so its pull request is not merged yet.", after)
-                say(f"{item} stopped: {needs[item][1]}")
-            elif pending:
-                pending_evidence[item] = _stop(item, age, lines, child.returncode)
-            else:
-                needs[item] = _stop(item, age, lines, child.returncode)
-                say(f"{item} stopped: {needs[item][1]}")
-        time.sleep(0.5)
+                url = next((line.rsplit(": ", 1)[1] for line in lines
+                            if line.startswith(f"{item} is ready; a human merges")), None)
+                wait_prefix = f"{item} waits for "
+                fix = next((line.removeprefix(wait_prefix).partition(":")[0] for line in lines
+                            if line.startswith(wait_prefix)), None)
+                if child.returncode == 0 and f"{item} waits for the shared check." in lines:
+                    main_waits[item] = "the shared check"
+                elif child.returncode == 0 and fix:
+                    main_waits[item] = f"the fix {fix}"
+                elif child.returncode == 0 and (queued_url := next((line.removeprefix(
+                        f"{item} is queued on GitHub: ") for line in lines
+                        if line.startswith(f"{item} is queued on GitHub: ")), None)) is not None:
+                    queued_prs.append((order[item], f"{item} {queued_url}"))
+                elif child.returncode == 0 and url:
+                    ready_prs.append((order[item], f"{item} {url}"))
+                    say(f"{item} is ready for a human merge.")
+                elif child.returncode == 0 and _merged(top, branches[item]):
+                    merged.append(item)
+                    say(f"{item} merged.")
+                elif child.returncode == 0:  # exit 0 is not a merge: GitHub must say so
+                    after = next((line[len("Next: "):] for line in reversed(lines) if line.startswith("Next: ")),
+                                 f"forge land {item}")  # a subagent handoff names its own next step
+                    why = next((line.split(": ", 1)[1].rstrip(".") for line in lines if line.startswith("Fix round ")),
+                               "its builder has the round")
+                    needs[item] = (age, f"{why}, so its pull request is not merged yet.", after)
+                    say(f"{item} stopped: {needs[item][1]}")
+                elif pending:
+                    pending_evidence[item] = _stop(item, age, lines, child.returncode)
+                else:
+                    needs[item] = _stop(item, age, lines, child.returncode)
+                    say(f"{item} stopped: {needs[item][1]}")
+            if len(finished) < len(changes) and len(finished) == before:
+                waiter.wait(time.monotonic() + 1.0 if slot_blocked and sum(
+                    value == "active" for value in slots.values()) < machine.half_cores(0) else None)
     stopped = sorted(needs, key=lambda item: needs[item][0])
     ready_prs = [line for _, line in sorted(ready_prs)]  # queue order: bases before stacked fixes
     summary = (f"Merged ({len(merged)}): {', '.join(merged) or 'none'} · Ready to merge ({len(ready_prs)}): "
@@ -1149,7 +1149,7 @@ def _stop(item: str, age: int, lines: list[str], code: int | None) -> tuple[int,
         age, f"its land run ended with exit code {code}.", f"forge land {item}")
 
 
-def _child(top: Path, item: str, slots: dict[str, str]) -> tuple[subprocess.Popen, threading.Thread, list[str]]:
+def _child(top: Path, item: str, slots: dict[str, str], waiter: runner_events.EventWaiter) -> tuple[subprocess.Popen, threading.Thread, list[str]]:
     """forge land <item> in its own process, since close and merge change the working folder; its
     lines come out prefixed with the change's name."""
     code = (f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r}); "
@@ -1161,14 +1161,19 @@ def _child(top: Path, item: str, slots: dict[str, str]) -> tuple[subprocess.Pope
                              encoding="utf-8", errors="replace")
     lines: list[str] = []
     slots[item] = "active"
+    waiter.watch_child(child, tag=("child", item))
 
     def relay() -> None:
         for line in child.stdout:
-            if line.rstrip("\n") in (SLOT_WAIT, SLOT_RESUME):
-                slots[item] = line.rstrip("\n")
-                continue
-            lines.append(line.rstrip("\n"))
-            say(f"{item}: {lines[-1]}")
+            text = line.rstrip("\n")
+            if text in (SLOT_WAIT, SLOT_RESUME):
+                slots[item] = text
+                waiter.signal(("slot", item))
+            else:
+                lines.append(text)
+                say(f"{item}: {text}")
+                if text == f"Closing {item}.":
+                    waiter.signal(("closing", item))
     reader = threading.Thread(target=relay, daemon=True)
     reader.start()
     return child, reader, lines
