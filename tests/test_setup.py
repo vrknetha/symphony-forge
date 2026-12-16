@@ -130,6 +130,25 @@ def _stub_forge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str = 
     return log
 
 
+def _assert_vm_delivery_guides(root: Path) -> None:
+    from importlib import metadata
+    assert any(req.startswith("watchdog") for req in (metadata.requires("symphony-forge") or ()))
+    claude_guide = (root / ".claude/skills/forge/SKILL.md").read_text(encoding="utf-8")
+    codex_guide = (root / ".codex/skills/forge/SKILL.md").read_text(encoding="utf-8")
+    assert claude_guide == codex_guide
+    for phrase in (
+        "### Run the coordinator on a VM",
+        "git fetch origin",
+        "Plain `forge next` wakes the detached runner as it returns",
+        "A blocking `forge next --wait` alone cannot start the runner",
+        "keep one outstanding `forge next --wait`",
+        "`No work is left.`",
+        "`forge next --offline`",
+        'forge work <item> --note "<answer>"',
+    ):
+        assert phrase in claude_guide
+
+
 @pytest.mark.platform
 def test_28_sync(repo, tmp_path, monkeypatch):
     """Repos without Husky keep local shims and commit only the generated adapters."""
@@ -168,6 +187,10 @@ def test_28_sync(repo, tmp_path, monkeypatch):
     skill = (repo.path / ".claude/skills/remote-approval/SKILL.md").read_text(encoding="utf-8")
     assert re.search(r'^cd <checkout> && exec claude remote-control --name "<name>"$', skill, re.M)
     assert "no IDs, hashes or branch names" in skill and "under about 30 characters" in skill
+
+    # Both hosts receive identical VM coordinator guidance, watchdog is packaged, and forge.toml stays unchanged.
+    _assert_vm_delivery_guides(repo.path)
+    assert "forge.toml" not in changed
 
     # The test workflow handles pull_request safely. The trusted workflow resolves and
     # reviews the exact completed pull request commit.
@@ -290,6 +313,8 @@ def _fresh_client(repo, gh, tmp_path: Path, *init_args: str) -> tuple[Path, subp
 def test_29_doctor(repo, gh, tmp_path, monkeypatch, case, rows, doctor_sdks):
     client, init = _fresh_client(repo, gh, tmp_path)
     assert init.returncode == 0, init.stderr
+    if case == "fresh":
+        _assert_vm_delivery_guides(client)
     toml = client / "forge.toml"
     # These doctor cases exercise Claude workers, including its optional Codex trust advice.
     toml.write_text(toml.read_text(encoding="utf-8").replace(

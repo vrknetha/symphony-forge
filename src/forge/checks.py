@@ -349,7 +349,7 @@ def after_code_ci(top: Path, item: str, branch: str, cfg: dict[str, Any],
                    for path in paths)):
         return True
     remote, head = repo.git("rev-parse", f"origin/{branch}", "HEAD", cwd=top).splitlines()
-    if remote == head or close._pull_request(top, branch) is None:
+    if remote == head or close.branch_pr(top, {"branch": branch}) is None:
         return True
     if not wait:
         return _let_finish(top, item, remote, cfg["checks"], branch, None, lambda: None, wait=False)

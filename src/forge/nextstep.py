@@ -877,7 +877,7 @@ def _task(top: Path, key: str, task: str, trees: dict[str, Path], merged_prs: se
 
 def _item_readiness(item: str, state: dict[str, Any], top: Path,
                     checks: str = "unknown", runs: list[dict[str, Any]] | None = None,
-                    pr: dict[str, Any] | None = None
+                    pr: dict[str, Any] | None = None, *, fetch: bool = True
                     ) -> tuple[str | None, dict[str, Any]]:
     """Report current blockers before honoring a matching close receipt."""
     try:
@@ -885,7 +885,7 @@ def _item_readiness(item: str, state: dict[str, Any], top: Path,
     except (OSError, UnicodeDecodeError):
         receipt = {}
     status, branch = state.get("status"), state.get("branch")
-    ref = review_ref(top, branch, pr) if branch and status not in ("merged", "done", "hotspot") else ""
+    ref = review_ref(top, branch, pr, fetch=fetch) if branch and status not in ("merged", "done", "hotspot") else ""
     record = time_records.from_body((pr or {}).get("body") or "") if ref else {}
     evidence = {}
     if ref and receipt.get("review") == "clean" and receipt.get("commit") == ref:
@@ -947,18 +947,18 @@ def _commit(top: Path, ref: str) -> str:
         "git", "rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=top).stdout.strip())
 
 
-def review_ref(top: Path, branch: str, pr: dict[str, Any] | None = None) -> str:
+def review_ref(top: Path, branch: str, pr: dict[str, Any] | None = None, *, fetch: bool = True) -> str:
     """The commit an item's review history and readiness are read at: the pull request's head
     (GitHub's head, else origin's branch), unless the local branch contains it. Read once per
     command, like the commit log: a fetch, merge, switch or checkout forgets it."""
-    return repo.command_fact(("commits", "review ref", branch, (pr or {}).get("headRefOid")), top,
-                             lambda: _review_ref(top, branch, pr))
+    return repo.command_fact(("commits", "review ref", branch, (pr or {}).get("headRefOid"), fetch), top,
+                             lambda: _review_ref(top, branch, pr, fetch=fetch))
 
 
-def _review_ref(top: Path, branch: str, pr: dict[str, Any] | None) -> str:
+def _review_ref(top: Path, branch: str, pr: dict[str, Any] | None, *, fetch: bool = True) -> str:
     local = _commit(top, f"refs/heads/{branch}")
     head = (pr or {}).get("headRefOid") or _commit(top, f"refs/remotes/origin/{branch}")
-    if re.fullmatch(r"[0-9a-f]{40}", head) and not _commit(top, head):  # pushed since the last fetch: fetch just it
+    if fetch and re.fullmatch(r"[0-9a-f]{40}", head) and not _commit(top, head):  # pushed since the last fetch: fetch just it
         repo.run("git", "fetch", "-q", "origin", head, cwd=top)
     remote = _commit(top, f"refs/remotes/origin/{branch}") if branch.startswith(("fix/", "task/")) else ""
     # A cached pull request can precede a choice or other state already fetched from its branch.
@@ -1034,10 +1034,11 @@ def person_waits(top: Path, item: str, state: dict[str, Any], stage: str, pr: di
         waits.append({"reason": "review loop",  # a review loop or stuck worker's choice
                       "since": stop.get("at") or since("stuck" if "question" in stop else "review loop"),
                       "detail": stop.get("question")})
-    # The newest open question wins over an older one this machine still remembers.
     asked = [e for e in opened if e.get("event") == "worker question"]
-    if asked:
-        waits.append({"reason": "worker question", "since": asked[-1].get("at"), "detail": asked[-1].get("question")})
+    branch_q = state.get("worker_question") or {}
+    if asked or (branch_q.get("question") and branch_q.get("wait_id") not in ended):
+        src = asked[-1] if asked else branch_q
+        waits.append({"reason": "worker question", "since": src.get("at"), "detail": src.get("question")})
     if conflict := since("merge conflict"):
         waits.append({"reason": "conflict", "since": conflict, "detail": None})
     # An older open pull request, ready before merge waits were recorded, still waits on its human
