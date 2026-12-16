@@ -52,8 +52,8 @@
       "text": "Not done: Delivered live wakes replay after a history failure and listener restart",
       "from": "blocking",
       "item": "fix-slack-zero-miss-delivery",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\tsrc/forge/slack_transport.py\tNot done: Human replies inside an active single-coordinator thread wake that coordinator automatically without re-tagging\tFORGE-SLACK-UX-2/THREAD-FOLLOW",
@@ -74,8 +74,8 @@
       "text": "Not done: Socket Mode catch-up skips missed messages when a channel has no saved cursor",
       "from": "blocking",
       "item": "fix-slack-zero-miss-delivery",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\tsrc/forge/slack_transport.py\tStandard: Never swallow unexpected errors or return success for them\tFORGE-SLACK-UX-2/LIFECYCLE",
