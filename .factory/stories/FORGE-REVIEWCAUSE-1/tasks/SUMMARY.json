@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-16T17:29:00.679704+00:00",
+  "branch": "task/FORGE-REVIEWCAUSE-1-SUMMARY",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T14:55:19.015225+00:00",
+      "dependency": "FORGE-REVIEWCAUSE-1/RECORD",
+      "ended_at": "2026-12-16T16:34:38.714592+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "fbf31ac4-6187-40ea-a28c-e4af395a2277"
+    },
+    {
+      "at": "2026-12-16T17:29:00.663479+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
