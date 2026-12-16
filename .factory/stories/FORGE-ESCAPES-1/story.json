@@ -1,8 +1,20 @@
 {
   "accounting_since": "2026-12-15T09:57:39.839854+00:00",
+  "approval": {
+    "at": "2026-12-16T14:49:38.160198+00:00",
+    "by": "human-via-Antigravity",
+    "event": "5664",
+    "hash": "71d51dd2e60030102e5a538da07278c5ecc4e8ad6904c5046ae67e3a5b48708f",
+    "login": "vrknetha",
+    "plan_hash": "38a7f2544b63a539da23cfb0a6efc21a0bf680cc",
+    "read_at": "2026-12-15T10:15:45.008319+00:00",
+    "round": 2,
+    "runtime": "antigravity",
+    "session": "101fa4cc-3c05-40e4-9b3a-5c2ea19cf071"
+  },
   "doc": "plans/FORGE-ESCAPES-1.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-15T09:57:39.816883+00:00",
@@ -15,9 +27,16 @@
     {
       "at": "2026-12-15T10:15:45.052939+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-16T14:49:39.205570+00:00",
+      "step": "approved"
     }
   ],
   "title": "Connect confirmed regressions to their originating changes",
+  "touch_ids": [
+    "2c43161069160169eda39c4e"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
