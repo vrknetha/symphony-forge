@@ -3,12 +3,25 @@
   "branch": "fix/accepted-notes-to-review",
   "done_when": "The review of a story part is given the story's cold-read notes the owner accepted, narrowed away or left advisory, as known and accepted, and does not raise them again as blocking findings; new and upgraded repos get it",
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-10-11T15:24:06.219895+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T08:22:08.060320+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Code reviews raise again problems that the owner already chose to live with during the plan's cold read, which adds rounds"
+  "stuck": {
+    "close": null,
+    "head": "287e119015dc67a3f186c63d1ee7c23e910a8d0b",
+    "keys": {},
+    "round": null
+  },
+  "why": "Code reviews raise again problems that the owner already chose to live with during the plan's cold read, which adds rounds",
+  "worker": "antigravity"
 }
