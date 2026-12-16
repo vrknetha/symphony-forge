@@ -1,8 +1,20 @@
 {
   "accounting_since": "2026-12-15T09:41:34.179198+00:00",
+  "approval": {
+    "at": "2026-12-16T14:55:19.015225+00:00",
+    "by": "human-via-Antigravity",
+    "event": "5678",
+    "hash": "152942ba034dcc1f780db0abb3efcadcb41020e134d03d89d0d8caebc7c1b20a",
+    "login": "vrknetha",
+    "plan_hash": "6e11a8d741d59973dc72caa52253d86911fdf991",
+    "read_at": "2026-12-15T09:55:41.158778+00:00",
+    "round": 2,
+    "runtime": "antigravity",
+    "session": "101fa4cc-3c05-40e4-9b3a-5c2ea19cf071"
+  },
   "doc": "plans/FORGE-REVIEWCAUSE-1.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-15T09:41:34.164194+00:00",
@@ -15,9 +27,16 @@
     {
       "at": "2026-12-15T09:55:41.207836+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-16T14:55:20.299772+00:00",
+      "step": "approved"
     }
   ],
   "title": "Explain why reviewed work needs another review",
+  "touch_ids": [
+    "118c1991334cb896282a2933"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
