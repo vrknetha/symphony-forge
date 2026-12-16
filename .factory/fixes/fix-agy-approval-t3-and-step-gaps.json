@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-16T12:46:26.657419+00:00",
+  "base": "38c6d3baa23f2c8acf49e1876c08229ba0299052",
+  "branch": "fix/fix-agy-approval-t3-and-step-gaps",
+  "done_when": "agy_approval.read accepts earlier skipped step_index values before the current turn (matching initialNumSteps against either row count or last step_index + 1), handles T3 Code PreInvocation payloads (optional rootConversationId, transcript.jsonl or transcript_full.jsonl inside the verified conversation logs directory, and ask_question approvals in turns woken by a background SYSTEM_MESSAGE) without weakening anti-spoofing checks; forge hook approval records a concise sanitized diagnostic reason in .git/forge when an Antigravity PreInvocation payload fails validation so owners and coordinators can see why; new and existing repos get this via normal install/upgrade, proved by subprocess tests in tests/test_agy_approval.py.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T12:46:26.643361+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Antigravity plan approvals and touches are silently rejected in T3 Code and conversations with skipped step_index values, with no diagnostic reason."
+}
