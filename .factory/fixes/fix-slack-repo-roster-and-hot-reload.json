@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-16T07:21:04.279941+00:00",
+  "base": "6cec1283879aead62006ad0ee9d83fe3ff469b45",
+  "branch": "fix/fix-slack-repo-roster-and-hot-reload",
+  "done_when": "In src/forge/slack.py, src/forge/slack_setup.py, and src/forge/slack_transport.py (keeping every module under 1,200 lines and skill.md under 61,500 bytes): (1) repo forge.toml accepts an optional non-secret [slack] section (channel, alias, [slack.bots], [slack.people]) and refuses any app_token or bot_token keys in forge.toml loudly; slack.config() merges each configured project's repo [slack] roster/defaults with private 0600 ~/.config/forge/slack.toml (with private slack.toml overrides taking precedence where set); (2) forge-slack setup auto-reads repo [slack] defaults (channel, alias) when omitted and prints a token-free [slack.bots] and [slack.people] snippet to paste into forge.toml; (3) forge-slack listen automatically hot-reloads routing, [bots], [people], and project channel rules when ~/.config/forge/slack.toml or a configured project's forge.toml changes without requiring a manual restart (keeping invalid edits safely ignored with a warning so the running listener stays healthy); (4) skill.md, run-reference.md, synced host copies, and new/upgrade tests (tests/test_slack_repo_roster.py and tests/test_upgrade_to_installed_release.py) document and prove both new and upgraded repo behavior.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T07:21:04.264170+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Support non-secret repo [slack] roster defaults in forge.toml and live config hot-reload in forge-slack listen"
+}
