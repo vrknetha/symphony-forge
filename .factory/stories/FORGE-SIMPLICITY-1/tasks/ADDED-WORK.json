@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-16T18:54:41.048864+00:00",
+  "branch": "task/FORGE-SIMPLICITY-1-ADDED-WORK",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T17:58:08.750853+00:00",
+      "dependency": "FORGE-SIMPLICITY-1/SIMPLER",
+      "ended_at": "2026-12-16T18:16:46.020488+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "dfb71aa8-78aa-497c-8a29-17cbc79ca729"
+    },
+    {
+      "at": "2026-12-16T18:54:41.035512+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
