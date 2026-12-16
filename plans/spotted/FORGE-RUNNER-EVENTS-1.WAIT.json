@@ -10,6 +10,28 @@
       "item": "FORGE-RUNNER-EVENTS-1/WAIT",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/stops.py\tCtrl+C no longer stops a quiet wait on Windows",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 680,
+      "text": "Ctrl+C no longer stops a quiet wait on Windows",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/WAIT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/stops.py\tThe quiet wait can hang forever in Codex's macOS sandbox, which blocks FSEvents",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 647,
+      "text": "The quiet wait can hang forever in Codex's macOS sandbox, which blocks FSEvents",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/WAIT",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }

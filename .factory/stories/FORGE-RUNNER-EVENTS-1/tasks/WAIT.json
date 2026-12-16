@@ -22,19 +22,71 @@
       "security": false,
       "title": "Preserve the wait fallback when Git cannot create .git/forge",
       "work": 2
+    },
+    {
+      "area": "wait_for_stop() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 647,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "The quiet wait can hang forever in Codex's macOS sandbox, which blocks FSEvents",
+      "work": 2
+    },
+    {
+      "area": "wait_for_stop() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 680,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Ctrl+C no longer stops a quiet wait on Windows",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "907291cd93ff86ede5997f9e50e56fa3adec8346b3f20119bd27b8ec2b682d9c",
-    "changed": "88f60bf57f9b08dc9bcabf00a8f7603c810a9589bc8a17c2a529bfef3e6a7411",
-    "commit": "72cc54147a8886029420e3799e6c667bae20d6a4",
+    "branch_diff": "9e2e1ef6c62f072d5c03c756eec6387384f215aef158842c6724929df54c35d7",
+    "changed": "d3f22d8df3a458bad5b3575b3cec88a409da9407f0e39f79d1e2c750a865383b",
+    "commit": "6fe9efc0a60a7fe092cd70dbf5702c01a3f315d9",
     "dismissals": [],
-    "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "6f66967b-8fdf-4c28-b0f0-25f2157d87d2",
-    "last_finding_number": 1,
+    "family": "claude",
+    "finding_numbers": {
+      "1": 2,
+      "2": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a Codex coordinator on macOS runs `forge next --wait` in its sandbox, as `src/forge/templates/skill.md:25-27` directs.\n\n`EventWaiter()` uses the default `prefer_kqueue=False`, so on macOS the wait relies only on watchdog's FSEvents observer (`runner_events.py:222-228`, `361-365`). openai/codex issue #15698 reports that Codex's Seatbelt sandbox denies the `com.apple.FSEvents` lookup, so directory watches fail there (https://github.com/openai/codex/issues/15698). I did not run this inside the sandbox.\n\nWatchdog starts the stream on its own thread, so a failure there does not reach this caller. `events.wait()` has no deadline or fallback, so later stops, merges and the end of work would never return. The old two-second loop did not depend on FSEvents. The other command-side waiters (`machine.py:436`, `github_watch.py:361`, `box_ssh_rounds.py:56`) use `prefer_kqueue=True`.\n\nSetting that flag alone is not enough. The direct kqueue path ignores `recursive`, and `_handle_dir_modified` returns for directory-only watches (`runner_events.py:729`), so nested ref changes would be missed. Use kqueue here with coverage of the ref folders, then check a real wait inside the sandbox.",
+        "file": "src/forge/stops.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 647,
+        "priority": "P1",
+        "title": "The quiet wait can hang forever in Codex's macOS sandbox, which blocks FSEvents",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a Windows user runs `forge next --wait` in a terminal and presses Ctrl+C to stop it while nothing is changing.\n\n`events.wait()` is called with no deadline. With no missing watches, it reaches an untimed `self._cond.wait()` (`runner_events.py:637-638`). On Windows before Python 3.14, an untimed lock wait cannot be interrupted by Ctrl+C (https://bugs.python.org/issue29971). `pyproject.toml:10` supports Python 3.11 and later.\n\nThe key press is therefore not handled until some watched file happens to change, which leaves the terminal stuck. The old `time.sleep(tick)` loop could be interrupted. The functional check's Ctrl+C result does not say it was tried on Windows.\n\nA fix that adds no timer is to restore the default SIGINT action for the wait on Windows (`signal.signal(signal.SIGINT, signal.SIG_DFL)`).",
+        "file": "src/forge/stops.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 680,
+        "priority": "P1",
+        "title": "Ctrl+C no longer stops a quiet wait on Windows",
+        "work": 1
+      }
+    ],
+    "id": "50b59f6f-8e4b-4f23-9bca-2df9bbe07e65",
+    "last_finding_number": 3,
     "status": "clean"
   },
   "reviewer": "claude",
@@ -61,6 +113,10 @@
     },
     {
       "at": "2026-12-15T16:37:27.801765+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T02:25:45.742151+00:00",
       "step": "review"
     }
   ],
