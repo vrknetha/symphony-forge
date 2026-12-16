@@ -74,6 +74,11 @@ def test_1_repo_slack_roster_defaults_override_and_token_refusal(repo):
         (fake_modules / "sitecustomize.py").write_text(FAKE_SETUP_WEB_CLIENT, encoding="utf-8")
 
         proj = _init_git_repo(root / "proj-a")
+        subprocess.run(
+            ["git", "-C", str(proj), "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+             "commit", "--allow-empty", "-qm", "init"],
+            check=True,
+        )
         version = repo.forge("--version").stdout.split()[-1]
         valid_forge_toml = (
             f'version = "{version}"\n\n'
@@ -160,7 +165,7 @@ def test_1_repo_slack_roster_defaults_override_and_token_refusal(repo):
             assert secret_key in refused_slack.stderr
             assert "0600" in refused_slack.stderr
 
-            refused_forge = repo.forge("next", cwd=proj)
+            refused_forge = repo.forge("sync", cwd=proj)
             assert refused_forge.returncode != 0
             assert secret_key in refused_forge.stderr
             assert "0600" in refused_forge.stderr
@@ -251,40 +256,42 @@ def test_2_setup_reads_repo_slack_defaults_and_prints_forge_toml_snippet():
             stdin=slave_fd,
             stdout=slave_fd,
             stderr=slave_fd,
+            start_new_session=True,
             close_fds=True,
         )
         os.close(slave_fd)
         captured = bytearray()
-        answers = [
-            app_tok,
-            bot_tok,
-            "U77",
-            "",      # accept default channel C777 from forge.toml
-            "",      # accept default session main
-            "ravi",
-            "",      # accept default alias ukti from forge.toml
-            "",      # optional machine
-            "",      # secondary [y/N]
+        prompts = [
+            (b"Slack app-level token", app_tok),
+            (b"Slack bot OAuth token", bot_tok),
+            (b"Your Slack user ID", "U77"),
+            (b"Slack channel ID (C... or G...) [C777]:", ""),
+            (b"Session names", ""),
+            (b"Your friendly name for [people]", "ravi"),
+            (b"Project alias (optional) [ukti]:", ""),
+            (b"Machine label", ""),
+            (b"Secondary machine/project", ""),
         ]
         try:
-            for answer in answers:
+            for needle, answer in prompts:
+                def _got_prompt(target: bytes = needle) -> bool:
+                    while select.select([master_fd], [], [], 0.05)[0]:
+                        try:
+                            chunk = os.read(master_fd, 4096)
+                        except OSError:
+                            break
+                        if not chunk:
+                            break
+                        captured.extend(chunk)
+                    return target in captured
+
                 _wait_until(
-                    lambda: bool(select.select([master_fd], [], [], 0.05)[0]),
-                    timeout=5.0,
-                    message="interactive setup prompt did not appear",
+                    _got_prompt,
+                    timeout=10.0,
+                    message=f"interactive setup prompt {needle!r} did not appear; saw {captured!r}",
                 )
-                while select.select([master_fd], [], [], 0.05)[0]:
-                    chunk = os.read(master_fd, 4096)
-                    if not chunk:
-                        break
-                    captured.extend(chunk)
                 os.write(master_fd, (answer + "\n").encode("utf-8"))
             assert proc.wait(timeout=10) == 0, captured.decode("utf-8", errors="replace")
-            while select.select([master_fd], [], [], 0.05)[0]:
-                chunk = os.read(master_fd, 4096)
-                if not chunk:
-                    break
-                captured.extend(chunk)
         finally:
             os.close(master_fd)
             if proc.poll() is None:
