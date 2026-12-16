@@ -27,7 +27,7 @@
       "gain": 3,
       "harm": 3,
       "line": 69,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -37,44 +37,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "db2cfb8aaa59abc1fc07cf563f767e3b25ee828b84a6477934bdbe9af456211c",
-    "changed": "12857d51854012d582752917ef2d9fef671574efc928e965232c85535c8dbff9",
-    "commit": "fc424b3193eba5759c12c89098f4933084090a04",
+    "branch_diff": "afe88b7411ae9349a53353d0748bb908fd39deabe70f01a851f98862a2fb023f",
+    "changed": "30846e746d8c56169bd25f6dce27deb1718599dc358b979d994b0946f0352037",
+    "commit": "0d1aa3bf7fa938ab1668778cea56d6cf43813ff2",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a test imports a helper that reads the installed SKILL.md and asserts something about its contents.\nThe new selector scans only test files for literal tokens. In small mode it returns those matches directly, and in default mode line 574 adds them after dependency expansion. Consequently, a test importing a helper named `read_installed_skill` can be omitted when only the helper contains `SKILL.md`. The previous shared-input run covered that test. Collect guide matches from `readers` and propagate them through `docskip.test_readers` in both modes, as the workflow selector does. Add a regression fixture with an importing test and a separate guide-reading helper.",
-        "file": "src/forge/fasttest.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 500,
-        "priority": "P1",
-        "title": "Follow guide references through imported test helpers",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - a user initializes a repository and uses its generated workflow without running a separate sync.\nThe new-repository proof runs `forge sync` before inspecting or executing the selector. It would pass if initialization shipped a stale selector or omitted it entirely and sync repaired it. Check the selector immediately after `_fresh_client` succeeds, before the explicit sync. Comparing that file with the checked-in selector would also establish that the behavioral checks cover the same artifact used by the upgrade assertion, without relying on the helper's declaration name.",
-        "file": "tests/test_guide_template_ci_selection.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 69,
-        "priority": "P1",
-        "title": "Test: Verify that newly initialized repositories receive the updated workflow selector",
-        "work": 1
-      }
-    ],
-    "id": "5892fe5c-38d2-489c-bc32-d996cb367718",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c5270359-0912-412a-ba1e-3d018afbb7a6",
     "last_finding_number": 2,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T05:32:07.763142+00:00",
@@ -105,6 +80,10 @@
       "at": "2026-12-16T05:53:08.684710+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T06:12:14.890330+00:00",
+      "step": "review"
     }
   ],
   "stop": {
