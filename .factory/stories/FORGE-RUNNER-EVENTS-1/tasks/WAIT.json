@@ -37,6 +37,7 @@
     "last_finding_number": 1,
     "status": "clean"
   },
+  "reviewer": "claude",
   "round": 2,
   "status": "waiting for checks",
   "steps": [
