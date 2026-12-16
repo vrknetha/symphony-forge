@@ -962,8 +962,8 @@ def amend(args: argparse.Namespace) -> None:
     if regression is not None:
         print(f"Fix {args.item} is linked as a {regression['kind']} regression of "
               f"{regression['origin']} ({regression['commit'][:12]}).")
-    command = "work" if unbuilt_fix(args.item, state, top) else "close"
-    print(f"Next: forge {command} {args.item}")
+    for line in escapes.amend_next(top, args.item, state, unbuilt=unbuilt_fix(args.item, state, top)):
+        print(line)
 
 
 def require_active(item: str, top: Path | None = None, *, allow_size: bool = False,
