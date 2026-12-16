@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/repairtest.py\tIncomplete pytest runs can cause unexecuted tests to be skipped in later rounds\trepairs-rerun-failures",
+      "kind": "bug",
+      "path": "src/forge/repairtest.py",
+      "line": 244,
+      "text": "Incomplete pytest runs can cause unexecuted tests to be skipped in later rounds",
+      "from": "blocking",
+      "item": "repairs-rerun-failures",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/repairtest.py\tNot done: After a failed check or test, close's next round runs first the tests that failed\trepairs-rerun-failures",
+      "kind": "bug",
+      "path": "src/forge/repairtest.py",
+      "line": 108,
+      "text": "Not done: After a failed check or test, close's next round runs first the tests that failed",
+      "from": "blocking",
+      "item": "repairs-rerun-failures",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/repairtest.py\tNot done: New and existing client repos get it on init or upgrade plus sync, and a test covers both.\trepairs-rerun-failures",
+      "kind": "bug",
+      "path": "src/forge/repairtest.py",
+      "line": 197,
+      "text": "Not done: New and existing client repos get it on init or upgrade plus sync, and a test covers both.",
+      "from": "blocking",
+      "item": "repairs-rerun-failures",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/repairtest.py\tNot done: runs no test again whose files are unchanged since its last pass\trepairs-rerun-failures",
+      "kind": "bug",
+      "path": "src/forge/repairtest.py",
+      "line": 241,
+      "text": "Not done: runs no test again whose files are unchanged since its last pass",
+      "from": "blocking",
+      "item": "repairs-rerun-failures",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_close_repair_round_tests.py\tTest: CI on the pull request still runs the full suite\trepairs-rerun-failures",
+      "kind": "bug",
+      "path": "tests/test_close_repair_round_tests.py",
+      "line": 103,
+      "text": "Test: CI on the pull request still runs the full suite",
+      "from": "blocking",
+      "item": "repairs-rerun-failures",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_close_repair_round_tests.py\tTest: close skips unchanged passing tests and runs previous failures first\trepairs-rerun-failures",
+      "kind": "bug",
+      "path": "tests/test_close_repair_round_tests.py",
+      "line": 59,
+      "text": "Test: close skips unchanged passing tests and runs previous failures first",
+      "from": "blocking",
+      "item": "repairs-rerun-failures",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/repairtest.py\tRepair mode can turn an unrelated empty pytest selection into a successful check",
+      "kind": "edge",
+      "path": "src/forge/repairtest.py",
+      "line": 116,
+      "text": "Repair mode can turn an unrelated empty pytest selection into a successful check",
+      "from": "review",
+      "item": "repairs-rerun-failures",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

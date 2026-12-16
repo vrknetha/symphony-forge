@@ -3,8 +3,194 @@
   "branch": "fix/repairs-rerun-failures",
   "done_when": "After a failed check or test, close's next round runs first the tests that failed, and runs no test again whose files are unchanged since its last pass; CI on the pull request still runs the full suite. New and existing client repos get it on init or upgrade plus sync, and a test covers both.",
   "kind": "fix",
+  "known": [
+    {
+      "area": "finish() in src/forge/repairtest.py",
+      "file": "src/forge/repairtest.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 241,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: runs no test again whose files are unchanged since its last pass",
+      "work": 3
+    },
+    {
+      "area": "finish() in src/forge/repairtest.py",
+      "file": "src/forge/repairtest.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 244,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Incomplete pytest runs can cause unexecuted tests to be skipped in later rounds",
+      "work": 3
+    },
+    {
+      "area": "src/forge/repairtest.py",
+      "file": "src/forge/repairtest.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 108,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: After a failed check or test, close's next round runs first the tests that failed",
+      "work": 3
+    },
+    {
+      "area": "prepare() in src/forge/repairtest.py",
+      "file": "src/forge/repairtest.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 197,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: New and existing client repos get it on init or upgrade plus sync, and a test covers both.",
+      "work": 4
+    },
+    {
+      "area": "src/forge/repairtest.py",
+      "file": "src/forge/repairtest.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 116,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Repair mode can turn an unrelated empty pytest selection into a successful check",
+      "work": 2
+    },
+    {
+      "area": "test_1_close_repair_round_runs_failed_tests_first_and_skips_unchanged_passes() in tests/test_close_repair_round_tests.py",
+      "file": "tests/test_close_repair_round_tests.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 103,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: CI on the pull request still runs the full suite",
+      "work": 2
+    },
+    {
+      "area": "_seed_three_modules() in tests/test_close_repair_round_tests.py",
+      "file": "tests/test_close_repair_round_tests.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 59,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: close skips unchanged passing tests and runs previous failures first",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7bc763567c669dbc1f491cecbc86dd9ec8c46e5a33e8eaaf47ccf045f43e7aa5",
+    "changed": "2f0ee55c627c59b526d2fcd58317fc424dc4216ecf99001bbc0a9fd10932ab54",
+    "commit": "30d816b2dbe98d4311334ded61bfae8f13ed5960",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - one test fails in a file containing several passing tests.\nAt src/forge/repairtest.py:241, any failure discards every passing result from that file. Lines 93\u201394 also select skips by file alone. If the failed test is retried without changing the file or its dependencies, all its passing siblings run again. Preserve passing node IDs independently and exclude those whose inputs remain unchanged. The current implementation only satisfies the requirement for wholly passing files.",
+        "file": "src/forge/repairtest.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 241,
+        "priority": "P1",
+        "title": "Not done: runs no test again whose files are unchanged since its last pass",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Functional\nCase: normal use - a repository uses pytest -x to stop at the first failure.\nAt src/forge/repairtest.py:244, any nonempty set of outcomes without a recorded failure qualifies the entire file for skipping. For example, after a failure in B, the next round runs that failing node first. If it passes and a changed test in A then fails, pytest stops before running B's remaining tests. The following round skips all of B, including tests that never passed. The same branch treats skipped and xfail outcomes as evidence of a passing file. Cache only established passes and leave unexecuted or skipped nodes eligible to run.",
+        "file": "src/forge/repairtest.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 244,
+        "priority": "P1",
+        "title": "Incomplete pytest runs can cause unexecuted tests to be skipped in later rounds",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a repair restores the failing module to its base version while changing another module.\nAt src/forge/repairtest.py:108, the hook sorts only the items pytest has already selected. It never adds previous failures to the selection. The changed-module picker described at src/forge/templates/close-reference.md:171\u2013173 can omit the restored module because it no longer differs from the base. The same limitation applies to a test script running unit and integration pytest sessions separately, where a previous integration failure still waits behind changed unit tests. Include prior failures in the repair selection before running other affected tests.",
+        "file": "src/forge/repairtest.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 108,
+        "priority": "P1",
+        "title": "Not done: After a failed check or test, close's next round runs first the tests that failed",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 4, Harm 3\nRaise: Not done\nCase: normal use - a new or upgraded client runs the documented Vitest or Jest test command.\nThe repair logic installs only a pytest plugin at src/forge/repairtest.py:197\u2013207 and requires pytest invocation evidence at lines 231\u2013234. Neither Vitest nor Jest receives ordering or skip instructions. Both are supported local runners listed in src/forge/templates/close-reference.md:172\u2013173, and the Done-when item contains no pytest-only restriction. These clients continue rerunning their selected tests after a failure. The client test replaces both commands with pytest at tests/test_close_repair_round_tests.py:166\u2013175, so it misses this gap.",
+        "file": "src/forge/repairtest.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 197,
+        "priority": "P1",
+        "title": "Not done: New and existing client repos get it on init or upgrade plus sync, and a test covers both.",
+        "work": 4
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a test script invokes pytest separately for unit and integration tests.\nAt src/forge/repairtest.py:113\u2013116, the hook converts NO_TESTS_COLLECTED to success whenever any file is in the repair plan. If unchanged unit tests are cached and an integration repair accidentally removes the last discoverable integration test, the integration invocation also returns success, even though none of its tests were skipped by Forge. Preserve pytest's failure unless the repair filtering accounts for the empty selection.\nAdds work: distinguish a fully cached selection from an independently empty invocation; F 2 x H 2 = 4; 2 x C = 4",
+        "file": "src/forge/repairtest.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 116,
+        "priority": "P1",
+        "title": "Repair mode can turn an unrelated empty pytest selection into a successful check",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a client configures a selective fast_test and a separate full test command.\nThe CI assertion at tests/test_close_repair_round_tests.py:103 runs forge test --change after lines 44\u201345 configure test and fast_test to the identical full-suite command. Selecting the wrong command therefore still passes. The generated workflow assertion at line 164 only checks for the absence of FORGE_REPAIR_PLAN. The updated guide at src/forge/templates/close-reference.md:175\u2013177 also describes both full and related-only PR runs. Exercise the actual PR test invocation with distinguishable commands and an unrelated test that only the full command runs.",
+        "file": "tests/test_close_repair_round_tests.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 103,
+        "priority": "P1",
+        "title": "Test: CI on the pull request still runs the full suite",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a failing module contains passing siblings or disappears from the changed-file selection after a repair.\nThe fixture at tests/test_close_repair_round_tests.py:59\u201361 puts exactly one test in each file. All three command-level tests also force an unrestricted pytest command. Consequently the assertions pass with the current file-wide result loss and cannot establish that previous failures remain selected by the shipped picker. Extend the command-level proof with a mixed-result file and a repair using the ordinary changed-test selection, checking the actual executed node order.",
+        "file": "tests/test_close_repair_round_tests.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 59,
+        "priority": "P1",
+        "title": "Test: close skips unchanged passing tests and runs previous failures first",
+        "work": 2
+      }
+    ],
+    "id": "7041507b-5b88-480d-9443-09b6d816a59e",
+    "last_finding_number": 7,
+    "status": "blocked"
+  },
   "round": 8,
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-10-10T15:16:51+00:00",
@@ -14,8 +200,22 @@
       "at": "2026-12-16T08:22:23.040606+00:00",
       "round": 8,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T08:40:47.288521+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T08:40:47.304285+00:00",
+      "round": 8,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-16T08:40:47.304285+00:00",
+    "file": "src/forge/repairtest.py",
+    "wait_id": "36349676-95f4-4736-9744-eac64c6159db"
+  },
   "stuck": {
     "close": null,
     "head": "ce91f19b543a1a4e8b2c751c9c12b11e22e1f65c",
