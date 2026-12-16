@@ -233,24 +233,24 @@ def test_4_vm_publishes_and_resumes(land, tmp_path, monkeypatch, claude_payload)
         pr_two = owner.bin / "pr-task-SHOP-1-TWO.json"
         pr_one = owner.bin / "pr-task-SHOP-1-ONE.json"
 
-        def one_push_failure_recorded() -> bool:
-            offline = run_vm("next", "--offline")
-            return ("SHOP-1/ONE needs you:" in offline.stdout
-                    and "Could not publish the worker question for SHOP-1/ONE" in offline.stdout
-                    and "push -u origin task/SHOP-1-ONE" in offline.stdout)
+        def one_push_failure_and_two_ready() -> bool:
+            offline = run_vm("next", "--offline").stdout
+            return ("SHOP-1/ONE needs you:" in offline
+                    and "Could not publish the worker question for SHOP-1/ONE" in offline
+                    and "Next: forge close SHOP-1/ONE" in offline
+                    and "SHOP-1/TWO is ready; a human merges its pull request:" in offline)
 
-        def two_ready_for_human() -> bool:
-            return pr_two.is_file() and '"ready":' in json.loads(pr_two.read_text(encoding="utf-8")).get("body", "")
-
-        _wait_for(lambda: one_push_failure_recorded() and two_ready_for_human(), timeout=60, detail=vm_log)
+        _wait_for(one_push_failure_and_two_ready, timeout=60, detail=vm_log)
         assert not pr_one.exists(), "SHOP-1/ONE must publish its question before a pull request exists"
         assert not (owner.bin / "merged-task-SHOP-1-TWO").exists(), "human merge must wait"
         assert not owner.git("ls-remote", "origin", "refs/heads/task/DRAFT-1-HOLD"), "unapproved work must stay put"
 
-        # Restore connectivity and complete the outstanding pre-PR question push through Forge.
+        # Restore connectivity and complete the checked recovery step (`forge close SHOP-1/ONE`),
+        # verifying the failure clears from `--offline`.
         block_push.unlink()
         republish = run_vm("close", "SHOP-1/ONE")
         assert republish.returncode != 0 and "Which API version should this use?" in republish.stderr
+        assert "Could not publish the worker question for SHOP-1/ONE" not in run_vm("next", "--offline").stdout
 
         # Owner's clone fetches and runs passive forge next --wait:
         # 1) Receives pre-PR question directed to the owning checkout; no local runner starts.
@@ -278,31 +278,61 @@ def test_4_vm_publishes_and_resumes(land, tmp_path, monkeypatch, claude_payload)
         assert refused_merge.returncode != 0
         assert 'merge = "human"' in refused_merge.stderr, refused_merge.stderr
 
-        # Move SHOP-1/TWO's PR head without re-closing so its recorded Ready commit is now stale.
-        two_tree = tmp_path / "vm-SHOP-1-TWO"
-        (two_tree / "extra.txt").write_text("follow-up\n", encoding="utf-8")
-        subprocess.run(["git", "add", "extra.txt"], cwd=two_tree, check=True)
-        subprocess.run(["git", "commit", "-q", "-m", "Move PR head"], cwd=two_tree, check=True)
-        subprocess.run(["git", "push", "-q", "origin", "task/SHOP-1-TWO"], cwd=two_tree, check=True)
+        # Move SHOP-1/TWO's PR head from another clone without re-closing so its recorded Ready
+        # commit is now stale while the VM checkout stays parked at its previous head.
+        pusher_dir = tmp_path / "two-pusher"
+        owner.git("clone", "-q", "-b", "task/SHOP-1-TWO", str(remote_dir), str(pusher_dir))
+        (pusher_dir / "extra.txt").write_text("follow-up\n", encoding="utf-8")
+        subprocess.run(["git", "add", "extra.txt"], cwd=pusher_dir, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "Move PR head"], cwd=pusher_dir, check=True)
+        subprocess.run(["git", "push", "-q", "origin", "task/SHOP-1-TWO"], cwd=pusher_dir, check=True)
 
-        # Reconnect to the VM, answer SHOP-1/ONE in the owning checkout, and wait for it to reach Ready.
-        answered = run_vm("work", "SHOP-1/ONE", "--note", "Use v2")
+        # Pause the VM runner while answering SHOP-1/ONE so we can prove pre-PR question clearance
+        # BEFORE any pull request opens for SHOP-1/ONE, AND isolate SHOP-1/TWO's stale Ready head
+        # with zero competing Ready notices in a brand-new listener clone.
+        _stop_runner(vm_config)
+        answered = subprocess.run(
+            [sys.executable, str(owner.bin / "forge"), "work", "SHOP-1/ONE", "--note", "Use v2"],
+            cwd=vm_dir, env={**vm_env, "FORGE_NO_RUNNER": "1"}, capture_output=True, text=True,
+            stdin=subprocess.DEVNULL, timeout=120,
+        )
         assert answered.returncode == 0, answered.stdout + answered.stderr
-        _wait_for(lambda: pr_one.is_file() and '"ready":' in json.loads(pr_one.read_text(encoding="utf-8")).get("body", ""),
-                  timeout=60, detail=vm_log)
+        assert not pr_one.exists(), "SHOP-1/ONE must clear its pre-PR question before opening a PR"
 
-        # A brand-new listener clone that has NEVER consumed SHOP-1/TWO's Ready notice fetches and runs
-        # `forge next --wait`: it must see SHOP-1/ONE Ready, never the cleared question, and never a
-        # stale Ready notice for SHOP-1/TWO's moved head.
         fresh_dir = tmp_path / "fresh-listener"
         owner.git("clone", "-q", str(remote_dir), str(fresh_dir))
         fresh = owner.at(fresh_dir)
         fresh.git("fetch", "-q", "origin")
-        fresh_wait = fresh.forge("next", "--wait", timeout=30)
-        assert fresh_wait.returncode == 0, fresh_wait.stdout + fresh_wait.stderr
-        assert "SHOP-1/ONE is ready; a human merges its pull request:" in fresh_wait.stdout, fresh_wait.stdout
-        assert "Which API version should this use?" not in fresh_wait.stdout, fresh_wait.stdout
-        assert "SHOP-1/TWO" not in fresh_wait.stdout, fresh_wait.stdout
+        gh_log = owner.bin / "gh-calls.jsonl"
+        pulls_before = sum(1 for line in gh_log.read_text(encoding="utf-8").splitlines()
+                           if "repos/{owner}/{repo}/pulls" in line) if gh_log.is_file() else 0
+        fresh_out = tmp_path / "fresh-wait.log"
+        fresh_env = {**os.environ, "FORGE_RUNNER_PASS": "0.1"}
+        with fresh_out.open("w+b") as stream, subprocess.Popen(
+            [sys.executable, str(owner.bin / "forge"), "next", "--wait"],
+            cwd=fresh_dir, env=fresh_env, stdin=subprocess.DEVNULL,
+            stdout=stream, stderr=subprocess.STDOUT,
+        ) as fresh_wait:
+            try:
+                _wait_for(
+                    lambda: sum(1 for line in gh_log.read_text(encoding="utf-8").splitlines()
+                                if "repos/{owner}/{repo}/pulls" in line) >= pulls_before + 2,
+                    timeout=30,
+                )
+                assert fresh_wait.poll() is None, fresh_out.read_text(encoding="utf-8")
+                assert fresh_out.read_text(encoding="utf-8") == ""
+
+                # Now wake the VM runner: SHOP-1/ONE resumes, closes to Ready, and wakes the blocked listener.
+                assert run_vm("next").returncode == 0
+                assert fresh_wait.wait(timeout=60) == 0, fresh_out.read_text(encoding="utf-8")
+            finally:
+                if fresh_wait.poll() is None:
+                    fresh_wait.kill()
+                fresh_wait.wait(timeout=10)
+        fresh_text = fresh_out.read_text(encoding="utf-8")
+        assert "SHOP-1/ONE is ready; a human merges its pull request:" in fresh_text, fresh_text
+        assert "Which API version should this use?" not in fresh_text, fresh_text
+        assert "SHOP-1/TWO" not in fresh_text, fresh_text
 
         # Under merge = "agent", agent merge still requires Ready: unready SHOP-1/TWO is refused,
         # while Ready SHOP-1/ONE merges cleanly.

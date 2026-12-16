@@ -429,14 +429,20 @@ def offline_report(top: Path) -> int:
 
 
 def share_wait_failed(top: Path, item: str, branch: str, what: str, exc: Exception) -> None:
-    """Record a failed pre-PR wait push so the VM surfaces it in offline/wait notices."""
+    """Record a failed pre-PR wait push so the VM surfaces a checked recovery step."""
     problem = (exc.problem if isinstance(exc, repo.Refused) else
                (getattr(exc, "stderr", "") or str(exc))).strip().splitlines()[0]
-    msg = (f"Could not publish the {what} for {item} ({branch}): {problem}\n"
-           f"Next: git -C {repo.quote(str(top))} push -u origin {branch}")
+    retry = f"forge close {item}"
+    step = (f"{exc.step}, then {retry}" if isinstance(exc, repo.Refused) and exc.step and retry not in exc.step
+            else exc.step if isinstance(exc, repo.Refused) and exc.step else retry)
+    msg = f"Could not publish the {what} for {item} ({branch}): {problem}\nNext: {step}"
     head = repo.run("git", "rev-parse", "HEAD", cwd=top).stdout.strip()
     failure(top, msg, source=f"share-wait:{item}", identity=f"{branch}:{head}")
     print(f"Warning: {msg}", file=sys.stderr, flush=True)
+
+
+def pending_failure(top: Path, source: str) -> bool:
+    return source in _read(_path(top)).get("last_failure", {})
 
 
 def failure(top: Path, message: str, *, source: str = "", identity: str = "") -> None:
@@ -453,14 +459,19 @@ def failure(top: Path, message: str, *, source: str = "", identity: str = "") ->
         _write(path, data)
 
 
-def clear_failure(top: Path, source: str) -> None:
-    """Allow a new failure report after recovery, preserving unread notices."""
+def clear_failure(top: Path, source: str, *, remove_matching: str = "") -> None:
+    """Allow a new failure report after recovery, optionally removing recovered failure lines."""
     path = _path(top)
-    if source not in _read(path).get("last_failure", {}):
+    if source not in _read(path).get("last_failure", {}) and not remove_matching:
         return
     with codex._one_at_a_time(path):
         data = _read(path)
-        if data.get("last_failure", {}).pop(source, None) is not None:
+        changed = data.get("last_failure", {}).pop(source, None) is not None
+        if remove_matching and data.get("failures"):
+            kept = [msg for msg in data["failures"] if remove_matching not in msg]
+            if len(kept) != len(data["failures"]):
+                data["failures"], changed = kept, True
+        if changed:
             _write(path, data)
 
 
