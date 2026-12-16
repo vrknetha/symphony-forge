@@ -116,11 +116,18 @@ def test_3_earlier_skipped_step_index_accepts_row_count_or_last_index(repo, monk
     _silent(repo, {**base, "initialNumSteps": len(touch_rows)})
     assert json.loads(state.read_text("utf-8"))["human_touches"] == 1
 
-    # Plan approval succeeds with earlier skipped step_index when initialNumSteps matches row count or last+1.
+    # A skipped step_index inside the current turn is rejected under both initialNumSteps conventions.
+    in_turn_gap = [(0, _user("review")), (2, _question()), (3, _answer("Approve plan"))]
+    _write_rows(log, in_turn_gap)
+    gap_base = {**base, "cwd": repo.path.as_posix(), "lastUserInput": "review"}
+    for count in (len(in_turn_gap), in_turn_gap[-1][0] + 1):
+        _silent(repo, {**gap_base, "initialNumSteps": count})
+    assert "is waiting for approval" in repo.forge("next").stdout
+
+    # Plan approval succeeds with earlier skipped step_index using the last_step_index+1 (12) convention.
     approve_rows = [*earlier, (9, _user("review")), (10, _question()), (11, _answer("Approve plan"))]
     _write_rows(log, approve_rows)
-    approve = {**base, "cwd": repo.path.as_posix(), "lastUserInput": "review",
-               "initialNumSteps": len(approve_rows)}
+    approve = {**gap_base, "initialNumSteps": approve_rows[-1][0] + 1}
     assert "Recorded the approval of Shoppers can save a basket." in _message(repo, approve)
     assert "Next: forge task start SHOP/SAVE" in repo.forge("next").stdout
 
@@ -159,6 +166,27 @@ def test_4_t3_payloads_optional_root_compact_transcript_and_system_wake(repo, mo
     no_wake = [(0, _user("review")), (1, _question()), (2, _answer("Approve plan"))]
     _write_rows(compact_log, no_wake)
     _silent(repo, base)
+
+    # An empty-content approval question after a wake cannot approve a plan displayed before the wake.
+    pre_wake_plan = [
+        (0, _user("start work")),
+        (1, dict(_question(), tool_calls=[])),
+        (2, _system_message("Background task finished.")),
+        (3, dict(_question(), content="")),
+        (4, _answer("Approve plan")),
+    ]
+    _write_rows(compact_log, pre_wake_plan)
+    _silent(repo, {**base, "initialNumSteps": len(pre_wake_plan)})
+
+    # A step_index gap inside the woken turn is also rejected.
+    woken_gap = [
+        (0, _user("start work")),
+        (1, _system_message("Background task finished.")),
+        (3, _question()),
+        (4, _answer("Approve plan")),
+    ]
+    _write_rows(compact_log, woken_gap)
+    _silent(repo, {**base, "initialNumSteps": len(woken_gap)})
     assert "is waiting for approval" in repo.forge("next").stdout
 
     # Pure SYSTEM_MESSAGE-woken turn (no USER_INPUT) records an ordinary ask_question touch.
@@ -168,10 +196,10 @@ def test_4_t3_payloads_optional_root_compact_transcript_and_system_wake(repo, mo
     _silent(repo, {**base, "cwd": story.as_posix(), "initialNumSteps": len(wake_only)})
     assert json.loads(state.read_text("utf-8"))["human_touches"] == 1
 
-    # Valid T3 Code payload: omitted rootConversationId, transcript.jsonl, and SYSTEM_MESSAGE-woken turn.
+    # Fresh plan displayed after the wake succeeds even when an earlier plan was shown before the wake.
     woken_after_user = [
         (0, _user("start work")),
-        (1, {"type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE", "content": "Waiting."}),
+        (1, dict(_question(), tool_calls=[])),
         (4, _system_message("Background task finished.")),
         (5, _question()),
         (6, _answer("Approve plan")),
@@ -198,14 +226,22 @@ def test_5_validation_failure_records_sanitized_diagnostic_in_git_forge(repo, mo
     assert log.as_posix() not in text
     assert "chat" not in text
 
+    # Malformed tool_calls structure (single object instead of list) records a sanitized diagnostic.
+    malformed = dict(_question(), tool_calls=_question()["tool_calls"][0])
+    _silent(repo, _event(repo, log, 4, secret, malformed, _answer("Approve plan")))
+    malformed_text = diag.read_text("utf-8").strip()
+    assert "tool_calls shape is invalid" in malformed_text
+    assert secret not in malformed_text
+    assert log.as_posix() not in malformed_text
+
     # A subsequent ordinary non-ask_question tool call does not clobber the diagnostic.
     tool_call = {"type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE", "content": "",
                  "tool_calls": [{"name": "run_command", "args": {"CommandLine": "forge next"}}]}
     tool_result = {"type": "GENERIC", "source": "MODEL", "status": "DONE", "content": "waiting"}
-    _silent(repo, _event(repo, log, 4, "check", tool_call, tool_result))
-    assert diag.read_text("utf-8").strip() == text
+    _silent(repo, _event(repo, log, 8, "check", tool_call, tool_result))
+    assert diag.read_text("utf-8").strip() == malformed_text
 
     # A successful approval clears the diagnostic file.
-    good = _event(repo, log, 8, "review", _question(), _answer("Approve plan"))
+    good = _event(repo, log, 12, "review", _question(), _answer("Approve plan"))
     assert "Recorded the approval of Shoppers can save a basket." in _message(repo, good)
     assert not diag.exists()

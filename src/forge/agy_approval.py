@@ -34,6 +34,10 @@ def _valid_system_message(row: dict[str, Any]) -> bool:
             and row.get("status") == "DONE")
 
 
+def _contiguous(rows: list[dict[str, Any]]) -> bool:
+    return bool(rows) and rows[-1]["step_index"] - rows[0]["step_index"] == len(rows) - 1
+
+
 def _matches_user_input(row: dict[str, Any], prompt: object) -> bool:
     content = row.get("content")
     if (row.get("type") != "USER_INPUT" or row.get("source") != "USER_EXPLICIT"
@@ -104,15 +108,18 @@ def inspect(payload: dict[str, Any], choices: list[str]) -> tuple[Action | None,
     if not invocation:
         if not _matches_user_input(turn[0], prompt):
             return None, "USER_INPUT does not match lastUserInput"
+        if not _contiguous(turn):
+            return None, "step_index gap in current turn"
         steps = [row for row in turn if row.get("type") != "SYSTEM_MESSAGE"]
         if len(steps) != 1:
             return None, "invocationNum 0 has extra non-system steps"
         return Action(session, str(turn[0]["step_index"]), prompt=prompt), ""
-    steps = [(pos, row) for pos, row in enumerate(turn) if row.get("type") != "SYSTEM_MESSAGE"]
-    if len(steps) < 2:
+    raw_steps = [(pos, row) for pos, row in enumerate(turn) if row.get("type") != "SYSTEM_MESSAGE"]
+    if len(raw_steps) < 2:
         return None, "no completed ask_question exchange in current turn"
-    planner_pos = steps[-2][0]
-    woken = any(_valid_system_message(row) for row in turn[:planner_pos])
+    planner_pos = raw_steps[-2][0]
+    wakes = [pos for pos, row in enumerate(turn[:planner_pos]) if _valid_system_message(row)]
+    current_turn = turn
     if turn[0].get("type") == "USER_INPUT":
         if turn[0].get("source") != "USER_EXPLICIT" or turn[0].get("status") != "DONE":
             return None, "turn USER_INPUT is not completed USER_EXPLICIT"
@@ -120,15 +127,20 @@ def inspect(payload: dict[str, Any], choices: list[str]) -> tuple[Action | None,
             if not _matches_user_input(turn[0], prompt):
                 return None, "USER_INPUT does not match lastUserInput"
         elif prompt is None or prompt == "":
-            if not woken:
+            if not wakes:
                 return None, "missing lastUserInput without waking SYSTEM_MESSAGE"
+            current_turn = turn[wakes[-1]:]
         else:
             return None, "invalid lastUserInput"
     elif _valid_system_message(turn[0]):
         if prompt is not None and prompt != "":
             return None, "unexpected lastUserInput in SYSTEM_MESSAGE turn"
+        current_turn = turn[wakes[-1]:]
     else:
         return None, "turn does not start with USER_INPUT or SYSTEM_MESSAGE"
+    if not _contiguous(current_turn):
+        return None, "step_index gap in current turn"
+    steps = [(pos, row) for pos, row in enumerate(current_turn) if row.get("type") != "SYSTEM_MESSAGE"]
     return _question(steps, session, choices)
 
 
@@ -141,8 +153,11 @@ def _exchange(
     content = result.get("content")
     if planner.get("type") != "PLANNER_RESPONSE" or result.get("type") != "GENERIC":
         return None, "last turn steps are not a planner response and tool result"
-    if not isinstance(calls, list) or not any(
-            isinstance(call, dict) and call.get("name") == "ask_question" for call in calls):
+    if not isinstance(calls, list) or not calls or not all(
+            isinstance(call, dict) and isinstance(call.get("name"), str) and call["name"].strip()
+            for call in calls):
+        return None, "planner tool_calls shape is invalid"
+    if not any(call["name"] == "ask_question" for call in calls):
         return None, ""
     if planner["step_index"] + gap != result["step_index"]:
         return None, "step_index gap in ask_question exchange"
