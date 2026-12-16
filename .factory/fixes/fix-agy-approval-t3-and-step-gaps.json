@@ -146,7 +146,7 @@
     "last_finding_number": 5,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -173,6 +173,11 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T13:46:29.718452+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -185,10 +190,13 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": null,
-    "head": "e44cc7161731bad30b0a6947ccf145b32ef8ce26",
-    "keys": {},
-    "round": null
+    "close": "2abab91f-0973-4d26-8d83-393f2f2a3f3b",
+    "head": "9327ed75b714701e012d1938345a4bab29a55065",
+    "keys": {
+      "the open P0 keep approval evidence within the system_message-woken turn in src/forge/agy_approval.py": 1,
+      "the open P0 not done: restrict the row-count fallback to gaps before the current turn in src/forge/agy_approval.py": 1
+    },
+    "round": 1
   },
   "touch_ids": [
     "815b236898434322ef7c4d10"
