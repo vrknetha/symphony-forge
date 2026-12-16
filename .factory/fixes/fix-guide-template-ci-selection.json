@@ -6,7 +6,7 @@
   "done_when": "Changes to Forge Markdown guide templates (src/forge/templates/*.md such as skill.md and *-reference.md, excluding starter templates) no longer force FORGE_PR_SHARED_INPUTS=true in review-tests.py or merge.py, and fasttest.py selects tests referencing those guides (including SKILL.md for skill.md) instead of running all 5,100 tests; client templates/ directories (such as site/templates/help.md) remain shared inputs, .forge/review-tests.py is synced, and both new and upgraded repos receive the updated workflow selector.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "known": [
     {
@@ -276,10 +276,11 @@
     "round": 5
   },
   "touch_ids": [
+    "60822d359dc61001179011bc",
     "83efe889e404cd470e02ab03"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Stop treating Forge Markdown guide templates under src/forge/templates/ as full-suite shared inputs in CI and select guide-referencing tests instead",
   "worker": "antigravity"
 }
