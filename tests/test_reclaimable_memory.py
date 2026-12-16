@@ -123,8 +123,10 @@ def test_2_macos_memory_uses_kernel_memorystatus_level(env, tmp_path):
     source = shim.read_text("utf-8").replace(IDLE_MACHINE, "")
     darwin_shim = (
         "import os, sys\n"
+        "from types import SimpleNamespace\n"
+        "from forge import machine\n"
         "os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
-        "sys.platform = 'darwin'\n"
+        "machine.sys = SimpleNamespace(**{**vars(sys), 'platform': 'darwin'})\n"
     )
     shim.write_text(source.replace("from forge.cli import main", darwin_shim + "from forge.cli import main"), "utf-8")
 
