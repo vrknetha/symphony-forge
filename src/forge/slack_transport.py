@@ -1,5 +1,6 @@
 """Receive Slack Socket Mode events on one connection per person."""
 from collections import OrderedDict
+from decimal import Decimal, InvalidOperation
 import logging
 import os
 from pathlib import Path
@@ -15,8 +16,31 @@ from slack_sdk.socket_mode.response import SocketModeResponse
 from forge import slack, slack_format, slack_inbox, slack_post
 
 HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>\s]+)>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
+HUMAN_MENTION = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>")
 BOT_ADDRESS = re.compile(r"^(?:forge-all|<@([^>\s]+)>(?:[ \t]+([^\s:]+):)?)$")
 BOT_FROM = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)$")
+HISTORY_CATCHUP_LIMIT = 100
+
+
+def _parse_ts(value: str) -> Decimal | None:
+    if not isinstance(value, str) or not value or not value[0].isdigit():
+        return None
+    try:
+        parsed = Decimal(value)
+    except InvalidOperation:
+        return None
+    return parsed if parsed.is_finite() and parsed >= 0 else None
+
+
+def _client_session_id(client) -> str | None:
+    getter = getattr(client, "session_id", None)
+    if callable(getter):
+        try:
+            sid = getter()
+            return sid if isinstance(sid, str) and sid else None
+        except Exception:
+            return None
+    return None
 
 
 def _socket_connected(client) -> bool:
@@ -37,9 +61,24 @@ def listen(directory: Path, config: dict) -> None:
     humans = {user, *owners.values(), *people_uids}
     other_bot_owners = {owner for owner in owners.values() if owner != user}
     seen = OrderedDict()
+    seen_ts: OrderedDict[tuple[str, str], None] = OrderedDict()
     outcomes: OrderedDict[tuple[str, str], dict] = OrderedDict()
     lock = Lock()
+    catchup_lock = Lock()
+    last_catchup_session: list[str | None] = [None]
+    initial_catchup_done = Event()
     logger = logging.getLogger("forge.slack")
+    cursor_path = slack_inbox.cursor_file(directory, user)
+    try:
+        cursors = slack_inbox.read_cursors(cursor_path)
+    except (OSError, ValueError):
+        cursors = {}
+        logger.warning("Could not read Slack cursor file; starting with empty catch-up cursors.")
+    startup_cursors: dict[str, Decimal] = {
+        ch: parsed
+        for ch, ts in cursors.items()
+        if (parsed := _parse_ts(ts)) is not None
+    }
     sdk_log = logging.Logger("forge.slack.sdk")
     sdk_log.disabled = True
     stop = Event()
@@ -77,13 +116,47 @@ def listen(directory: Path, config: dict) -> None:
                 if not state["reacted"]:
                     state["reacted"] = True
                     reaction = "eyes"
-            elif state["remaining"] <= 0 and not state["delivered"] and not state["reacted"]:
-                state["reacted"] = True
+            elif (state["remaining"] <= 0 and not state["delivered"]
+                  and not state["reacted"] and not state["warned"]):
+                state["warned"] = True
                 reaction = "warning"
             if state["remaining"] <= 0:
                 outcomes.pop(key, None)
         if reaction is not None:
             slack_post.add_reaction(react_client, channel, ts, reaction, logger)
+
+    def _mark_unarmed_warning(channel: str, ts: str) -> None:
+        key = (channel, ts)
+        should_warn = False
+        with lock:
+            state = outcomes.get(key)
+            if state is None:
+                return
+            if not state["delivered"] and not state["warned"]:
+                state["warned"] = True
+                should_warn = True
+        if should_warn:
+            slack_post.add_reaction(react_client, channel, ts, "warning", logger)
+
+    def _advance_cursor(channel: str, ts: str, *, persist: bool = True) -> bool:
+        parsed = _parse_ts(ts)
+        if parsed is None:
+            return False
+        snapshot = None
+        with lock:
+            current = cursors.get(channel)
+            current_parsed = _parse_ts(current) if current is not None else None
+            if current_parsed is not None and parsed <= current_parsed:
+                return False
+            cursors[channel] = ts
+            if persist:
+                snapshot = dict(cursors)
+        if snapshot is not None:
+            try:
+                slack_inbox.write_cursors(cursor_path, snapshot)
+            except (OSError, ValueError):
+                logger.warning("Could not save Slack cursor file.")
+        return True
 
     local = slack_inbox.LocalInbox(
         directory,
@@ -94,20 +167,18 @@ def listen(directory: Path, config: dict) -> None:
         on_failed=lambda ch, ts: _resolve_delivery(ch, ts, delivered=False),
     )
 
-    def event(client, request):
-        if request.envelope_id:
-            client.send_socket_mode_response(SocketModeResponse(envelope_id=request.envelope_id))
-        if request.type != "events_api":
-            return
-        payload = request.payload
-        if payload.get("team_id") != config["team_id"]:
-            return
-        message = payload.get("event", {})
+    def _process_message(message: dict, event_id: str, *, persist_cursor: bool = True) -> None:
         channel = message.get("channel")
         if (message.get("type") != "message" or channel not in projects
                 or message.get("subtype") not in (None, "bot_message", "file_share", "thread_broadcast")):
             return
-        text, timestamp, event_id = message.get("text"), message.get("ts"), payload.get("event_id")
+        text, timestamp = message.get("text"), message.get("ts")
+        parsed_ts = _parse_ts(timestamp) if isinstance(timestamp, str) and timestamp else None
+        startup_floor = startup_cursors.get(channel)
+        if parsed_ts is not None and startup_floor is not None and parsed_ts <= startup_floor:
+            return
+        if isinstance(timestamp, str) and timestamp:
+            _advance_cursor(channel, timestamp, persist=persist_cursor)
         raw_thread = message.get("thread_ts")
         if raw_thread is None:
             thread = timestamp
@@ -118,14 +189,18 @@ def listen(directory: Path, config: dict) -> None:
         if not all(isinstance(value, str) and value for value in (text, timestamp, event_id, thread)):
             return
         is_bot = bool(message.get("bot_id") or message.get("subtype") == "bot_message")
+        ts_key = (channel, timestamp)
 
         def _record_event_once() -> bool:
             with lock:
-                if event_id in seen:
+                if event_id in seen or ts_key in seen_ts:
                     return False
                 seen[event_id] = None
                 if len(seen) > 4096:
                     seen.popitem(last=False)
+                seen_ts[ts_key] = None
+                if len(seen_ts) > 4096:
+                    seen_ts.popitem(last=False)
             return True
 
         def _clear_tracked_once(session_filter: str | None = None) -> None:
@@ -230,25 +305,39 @@ def listen(directory: Path, config: dict) -> None:
                         sessions = [resolved]
                     track_explicit = True
             else:
-                if not is_thread_reply or text.lstrip().startswith("<@"):
+                tracked = (
+                    local.tracked_thread_session(channel, thread)
+                    if is_thread_reply and not text.lstrip().startswith("<@")
+                    else None
+                )
+                if tracked is not None:
+                    body = text
+                    sessions = [tracked]
+                    via = "thread_follow"
+                elif any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text)):
+                    main_target = channel_main[channel]
+                    if main_target is None:
+                        return
+                    body = text
+                    sessions = [main_target]
+                    track_explicit = True
+                else:
                     return
-                tracked = local.tracked_thread_session(channel, thread)
-                if tracked is None:
-                    return
-                body = text
-                sessions = [tracked]
-                via = "thread_follow"
         with lock:
-            if event_id in seen:
+            if event_id in seen or ts_key in seen_ts:
                 return
             seen[event_id] = None
             # shortcut: recent IDs only, expand if Slack retries outlive this window.
             if len(seen) > 4096:
                 seen.popitem(last=False)
-            outcomes[(channel, timestamp)] = {
+            seen_ts[ts_key] = None
+            if len(seen_ts) > 4096:
+                seen_ts.popitem(last=False)
+            outcomes[ts_key] = {
                 "remaining": len(sessions),
                 "delivered": False,
                 "reacted": False,
+                "warned": False,
             }
             if len(outcomes) > 4096:
                 outcomes.popitem(last=False)
@@ -269,8 +358,13 @@ def listen(directory: Path, config: dict) -> None:
         if via is not None:
             receipt["via"] = via
         for name in sessions:
-            status, codex_thread = local.deliver(channel, name, receipt)
-            if track_explicit and len(sessions) == 1 and status in ("delivered", "buffered", "overflow"):
+            status, codex_thread = local.deliver(
+                channel, name, receipt, buffer_unarmed=not is_broadcast,
+            )
+            if track_explicit and len(sessions) == 1 and status in (
+                "delivered", "buffered", "overflow",
+                "unregistered_buffered", "unregistered_overflow",
+            ):
                 local.track_thread(channel, thread, name, explicit=True)
             if status == "delivered":
                 _resolve_delivery(channel, timestamp, delivered=True)
@@ -280,13 +374,22 @@ def listen(directory: Path, config: dict) -> None:
                     "was dropped. Check the Slack channel for missed messages.",
                     name,
                 )
-            elif status == "unregistered":
+            elif status in ("unregistered", "unregistered_buffered", "unregistered_overflow"):
                 logger.warning(
                     "Slack message for session %s was not delivered because no coordinator is "
                     "armed or bound; run forge-slack wait %s or forge-slack bind %s.",
                     name, name, name,
                 )
-                _resolve_delivery(channel, timestamp, delivered=False)
+                if status == "unregistered_overflow":
+                    logger.warning(
+                        "Slack re-arm queue overflowed for session %s; oldest undelivered message "
+                        "was dropped. Check the Slack channel for missed messages.",
+                        name,
+                    )
+                if status == "unregistered":
+                    _resolve_delivery(channel, timestamp, delivered=False)
+                else:
+                    _mark_unarmed_warning(channel, timestamp)
             elif status == "queued_unresumed":
                 logger.warning(
                     "Slack message was queued for Codex session %s (thread %s), but the thread "
@@ -302,6 +405,110 @@ def listen(directory: Path, config: dict) -> None:
                     name,
                 )
                 _resolve_delivery(channel, timestamp, delivered=False)
+
+    def event(client, request):
+        if request.envelope_id:
+            client.send_socket_mode_response(SocketModeResponse(envelope_id=request.envelope_id))
+        if request.type != "events_api":
+            return
+        payload = request.payload
+        if payload.get("team_id") != config["team_id"]:
+            return
+        message = payload.get("event", {})
+        event_id = payload.get("event_id")
+        if not isinstance(message, dict) or not isinstance(event_id, str) or not event_id:
+            return
+        _process_message(message, event_id, persist_cursor=True)
+
+    def _catchup_channels() -> None:
+        history_fn = getattr(web_client, "conversations_history", None)
+        if not callable(history_fn):
+            return
+        updated = False
+        for channel in projects:
+            if stop.is_set():
+                return
+            with lock:
+                cursor_ts = cursors.get(channel)
+            cursor_parsed = _parse_ts(cursor_ts) if cursor_ts is not None else None
+            try:
+                if cursor_parsed is not None:
+                    response = history_fn(
+                        channel=channel,
+                        oldest=cursor_ts,
+                        inclusive=False,
+                        limit=HISTORY_CATCHUP_LIMIT,
+                    )
+                else:
+                    response = history_fn(channel=channel, limit=1)
+            except Exception as err:
+                code = slack_post._error_code(err)
+                detail = f" ({code})" if code else f" ({type(err).__name__})"
+                logger.warning(
+                    "Slack history catch-up failed for channel %s%s.", channel, detail,
+                )
+                continue
+            if hasattr(response, "get") and not response.get("ok", True):
+                code = response.get("error")
+                detail = f" ({code})" if isinstance(code, str) and code else ""
+                logger.warning(
+                    "Slack history catch-up failed for channel %s%s.", channel, detail,
+                )
+                continue
+            raw_messages = response.get("messages") if hasattr(response, "get") else None
+            if not isinstance(raw_messages, list):
+                continue
+            if cursor_parsed is None:
+                for msg in raw_messages:
+                    if isinstance(msg, dict) and isinstance(msg.get("ts"), str):
+                        if _advance_cursor(channel, msg["ts"], persist=False):
+                            updated = True
+                continue
+            candidates: list[tuple[Decimal, str, dict]] = []
+            for msg in raw_messages:
+                if not isinstance(msg, dict):
+                    continue
+                msg_ts = msg.get("ts")
+                parsed = _parse_ts(msg_ts) if isinstance(msg_ts, str) else None
+                if parsed is None or parsed <= cursor_parsed:
+                    continue
+                candidates.append((parsed, msg_ts, msg))
+            candidates.sort(key=lambda item: item[0])
+            for _parsed, msg_ts, msg in candidates:
+                if stop.is_set():
+                    break
+                if _advance_cursor(channel, msg_ts, persist=False):
+                    updated = True
+                enriched = {**msg, "channel": channel}
+                enriched.setdefault("type", "message")
+                _process_message(enriched, f"history:{channel}:{msg_ts}", persist_cursor=False)
+        if updated:
+            with lock:
+                snapshot = dict(cursors)
+            try:
+                slack_inbox.write_cursors(cursor_path, snapshot)
+            except (OSError, ValueError):
+                logger.warning("Could not save Slack cursor file.")
+
+    def _run_catchup(*, session_id: str | None = None, from_hello: bool = False) -> None:
+        with catchup_lock:
+            if stop.is_set():
+                return
+            if from_hello:
+                if session_id is not None and session_id == last_catchup_session[0]:
+                    return
+                last_catchup_session[0] = session_id
+                initial_catchup_done.set()
+            else:
+                if initial_catchup_done.is_set():
+                    return
+                last_catchup_session[0] = session_id
+                initial_catchup_done.set()
+            _catchup_channels()
+
+    def _on_socket_message(sock_client, message, _raw_message=None) -> None:
+        if isinstance(message, dict) and message.get("type") == "hello":
+            _run_catchup(session_id=_client_session_id(sock_client), from_hello=True)
 
     inbox_path = slack_inbox.inbox(directory, user)
     pid_path = slack_inbox.pid_file(directory, user)
@@ -328,9 +535,13 @@ def listen(directory: Path, config: dict) -> None:
         close_error: Exception | None = None
         try:
             client.socket_mode_request_listeners.append(event)
+            msg_listeners = getattr(client, "message_listeners", None)
+            if isinstance(msg_listeners, list):
+                msg_listeners.append(_on_socket_message)
             client.connect()
             if not stop.is_set():
                 local.set_connected(True)
+                _run_catchup(session_id=_client_session_id(client), from_hello=False)
                 stop.wait()
         except Exception:
             raise ValueError("Slack Socket Mode failed. Check the app token and the connection.") from None

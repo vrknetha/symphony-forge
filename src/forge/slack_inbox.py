@@ -78,6 +78,44 @@ def pid_file(directory: Path, user: str) -> Path:
     return _slack_dir(directory) / f"listener-{user}.pid"
 
 
+def cursor_file(directory: Path, user: str) -> Path:
+    if not user or "/" in user or "\\" in user or ".." in user or "\x00" in user:
+        raise ValueError("Set a valid user_id in slack.toml.")
+    return _slack_dir(directory) / f"cursor-{user}.json"
+
+
+def read_cursors(path: Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+        try:
+            raw = json.load(stream)
+        except ValueError:
+            return {}
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        ch: ts for ch, ts in raw.items()
+        if isinstance(ch, str) and ch and isinstance(ts, str) and ts
+    }
+
+
+def write_cursors(path: Path, cursors: dict[str, str]) -> None:
+    temp_path = path.parent / f".cursor-{uuid.uuid4().hex}.tmp"
+    fd = os.open(temp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            private(temp_path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
+            json.dump(cursors, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+        os.replace(temp_path, path)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+
 def write_pid_file(path: Path, pid: int) -> None:
     temp_path = path.parent / f".pid-{uuid.uuid4().hex}.tmp"
     fd = os.open(temp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
@@ -848,12 +886,20 @@ class LocalInbox:
             except OSError:
                 pass
 
-    def deliver(self, channel: str, session: str, message: dict) -> tuple[str, str | None]:
+    def deliver(
+        self,
+        channel: str,
+        session: str,
+        message: dict,
+        *,
+        buffer_unarmed: bool = False,
+    ) -> tuple[str, str | None]:
         key = (channel, session)
         wait_target = None
         codex_target = None
         stale_conn = None
         dropped_overflow = None
+        unarmed_overflow = False
         with self._lock:
             waiter = self._waiters.get(key)
             if waiter is not None:
@@ -881,11 +927,21 @@ class LocalInbox:
                     return "buffered", None
             elif key in self._codex:
                 codex_target = self._codex[key]
+            elif buffer_unarmed:
+                buffered = self._queues.setdefault(key, deque())
+                if len(buffered) >= REARM_QUEUE_LIMIT:
+                    dropped_overflow = buffered.popleft()
+                    self._dropped[key] = self._dropped.get(key, 0) + 1
+                    buffered.append(message)
+                    unarmed_overflow = True
+                else:
+                    buffered.append(message)
+                    return "unregistered_buffered", None
             else:
                 return "unregistered", None
         if dropped_overflow is not None:
             self._notify_failed(dropped_overflow)
-            return "overflow", None
+            return ("unregistered_overflow" if unarmed_overflow else "overflow"), None
         if stale_conn is not None:
             try:
                 stale_conn.close()
