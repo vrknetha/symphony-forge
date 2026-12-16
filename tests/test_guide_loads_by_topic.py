@@ -29,6 +29,16 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
             if name == "run-reference.md":
                 for expected in (
                     "forge-slack manifest",
+                    "forge-slack setup",
+                    "forge-slack status",
+                    "forge-slack stop",
+                    "listen --background",
+                    "[people]",
+                    "Shared-channel multi-project routing",
+                    "Active thread-follow replies",
+                    '"via": "thread_follow"',
+                    "Enriched item cards",
+                    "Unblocks:",
                     "message.channels",
                     "channels:history",
                     "reactions:write",
@@ -76,5 +86,7 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
             "conflict",
             "claim",
             "`forge assign <KEY/TASK> <login>`",
+            "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)",
+            "item cards & anti-noise",
         ):
             assert rule in guide

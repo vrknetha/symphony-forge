@@ -1,0 +1,290 @@
+{
+  "accounting_since": "2026-12-16T06:22:29.418962+00:00",
+  "base": "74e8a819cbdb615794e51037b9f0d8e95f3002da",
+  "branch": "fix/fix-slack-zero-miss-delivery",
+  "done_when": "In src/forge/slack_transport.py and src/forge/slack_inbox.py: (1) listed humans' messages containing <@USER_ID> or <@BOT_USER_ID> anywhere in the message body (not only at index 0) wake the channel's main session, while leading <@ID> <session>: routing and thread-follow/handoff rules continue to take precedence; (2) addressed messages arriving when a session has no armed wait or channel are buffered per (channel, session) up to the bounded queue limit while still logging the unarmed warning and adding :warning: immediately (preserving existing tests), and drain immediately when forge-slack wait or channel connects (adding :eyes: on delivery); (3) on Socket Mode connect and reconnect, the listener runs one conversations.history catch-up pass per configured channel using a private 0600 per-user cursor file (~/.config/forge/slack/cursor-<user_id>.json) with zero periodic polling and full deduplication by ts/event_id; all existing tests in tests/test_slack_ux.py, tests/test_slack_ux2.py, and tests/test_slack_wake.py continue passing and new offline tests in tests/test_slack_zero_miss.py prove all three behaviors; both modules stay under 1,200 lines.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 3,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "listen._catchup_channels() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 461,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the two rare multi-channel mid-initial-catchup disconnect and >4096 live-wakes-during-history-outage-restart corner cases as Known Issues to ship zero-miss Slack delivery in v1.2.65",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Socket Mode catch-up skips missed messages when a channel has no saved cursor",
+      "work": 2
+    },
+    {
+      "area": "listen._catchup_channels() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 458,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Catch-up advances past missed messages on older history pages",
+      "work": 2
+    },
+    {
+      "area": "listen._catchup_channels() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 432,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Live traffic can move the recovery cursor past an unresolved outage",
+      "work": 2
+    },
+    {
+      "area": "listen._process_message() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 180,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Undelivered buffered wakes are excluded from recovery after a listener restart",
+      "work": 3
+    },
+    {
+      "area": "test_3_history_catchup_on_connect_and_reconnect_with_private_cursor_and_dedup() in tests/test_slack_zero_miss.py",
+      "file": "tests/test_slack_zero_miss.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 558,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: History catch-up never exercises a channel without a pre-existing cursor",
+      "work": 2
+    },
+    {
+      "area": "test_3_history_catchup_on_connect_and_reconnect_with_private_cursor_and_dedup() in tests/test_slack_zero_miss.py",
+      "file": "tests/test_slack_zero_miss.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 673,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The deduplication proof exercises timestamps but never repeats an event ID",
+      "work": 2
+    },
+    {
+      "area": "test_1_mid_message_mentions_wake_main_while_preserving_precedence() in tests/test_slack_zero_miss.py",
+      "file": "tests/test_slack_zero_miss.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 393,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Handoff and secondary-session exclusions are checked before routing completes",
+      "work": 2
+    },
+    {
+      "area": "test_3_history_catchup_on_connect_and_reconnect_with_private_cursor_and_dedup() in tests/test_slack_zero_miss.py",
+      "file": "tests/test_slack_zero_miss.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 624,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests build their own data with factories, own that data, don't depend on order, and never sleep",
+      "work": 2
+    },
+    {
+      "area": "test_1_mid_message_mentions_wake_main_while_preserving_precedence() in tests/test_slack_zero_miss.py",
+      "file": "tests/test_slack_zero_miss.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 318,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests own and clean up every process they start, even after a crash",
+      "work": 2
+    },
+    {
+      "area": "listen._record_live_ts() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 166,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the two rare multi-channel mid-initial-catchup disconnect and >4096 live-wakes-during-history-outage-restart corner cases as Known Issues to ship zero-miss Slack delivery in v1.2.65",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Delivered live wakes replay after a history failure and listener restart",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e489069a7dff49d01d1c4ace80a553119014f88c943ca8dfb4241b7efeea1500",
+    "changed": "715965a64007412a8c6724b72fd1cf60bedb85ae1ce839627eb5656458f8e147",
+    "commit": "d375e7b0cecde1a4f55f0fbacfedf163e7a37a82",
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the two rare multi-channel mid-initial-catchup disconnect and >4096 live-wakes-during-history-outage-restart corner cases as Known Issues to ship zero-miss Slack delivery in v1.2.65",
+        "finding": 1
+      },
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the two rare multi-channel mid-initial-catchup disconnect and >4096 live-wakes-during-history-outage-restart corner cases as Known Issues to ship zero-miss Slack delivery in v1.2.65",
+        "finding": 2
+      }
+    ],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 10
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Not done\nCase: normal use - The socket disconnects during initial catch-up for several configured channels.\nIf the first channel is still recovering when the connection drops, a newly configured second channel can receive an addressed message during the outage. The old pass subsequently reads that channel's latest message and saves its timestamp as the baseline at line 600, even though its connection generation is stale. The new pass then starts beyond the missed message. Preserve the original connection-time boundary for channels without a cursor when the generation changes. The new reconnect test starts with an established cursor, so it misses this path.",
+        "file": "src/forge/slack_transport.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 600,
+        "priority": "P1",
+        "title": "Not done: Socket Mode catch-up skips missed messages when a channel has no saved cursor",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A busy channel continues receiving live traffic through a prolonged history failure, then the listener restarts.\nThe persisted deduplication cache evicts its oldest entry after 4,096 recorded timestamps, even while the recovery cursor remains behind that entry. Once the listener restarts, an evicted delivered wake has no pending receipt or persisted deduplication entry. Successful history recovery can deliver it again. Retain delivery records until the recovery cursor covers them, or provide equivalent deduplication across that boundary. The restart test covers only one delivered wake during the failure.",
+        "file": "src/forge/slack_transport.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 233,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Delivered live wakes replay after a history failure and listener restart",
+        "work": 2
+      }
+    ],
+    "id": "b8681b21-26e9-4102-8150-85fbf7b71f96",
+    "last_finding_number": 10,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T06:22:29.405894+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T06:22:45.068603+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T06:40:46.173906+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T06:40:46.185800+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-16T06:47:11.172701+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T06:47:31.374469+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T07:00:37.956586+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T07:00:37.978282+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-16T07:02:03.085499+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T07:02:24.430315+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T07:11:30.948246+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T07:11:30.968979+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-16T07:12:11.355111+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 3,
+      "step": "owner decision"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-16T07:11:30.968979+00:00",
+    "by": "owner",
+    "choice": "accept",
+    "file": "src/forge/slack_transport.py",
+    "reason": "Owner accepted the two rare multi-channel mid-initial-catchup disconnect and >4096 live-wakes-during-history-outage-restart corner cases as Known Issues to ship zero-miss Slack delivery in v1.2.65",
+    "wait_id": "b22cb3b7-bc6d-4c84-833a-d0c26688e98f",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "da25d698-c887-46ec-a6b9-2fc11faece99",
+    "head": "85a4cce96b3f60c55433b936e076c13e578ebd34",
+    "keys": {
+      "the open P0 catch-up advances past missed messages on older history pages in src/forge/slack_transport.py": 2,
+      "the open P0 live traffic can move the recovery cursor past an unresolved outage in src/forge/slack_transport.py": 2,
+      "the open P0 not done: socket mode catch-up skips missed messages when a channel has no saved cursor in src/forge/slack_transport.py": 2
+    },
+    "round": 2
+  },
+  "touch_ids": [
+    "9f6cae5f65c0c7eecc186085",
+    "b38333f941fea3909158d5bf",
+    "f3145ef279335461633f32c7"
+  ],
+  "touch_tracking": true,
+  "touches": 3,
+  "why": "Prevent missed Slack messages by supporting mid-message mentions, buffering unarmed session wakes, and running a one-shot history catch-up on listener connect",
+  "worker": "antigravity"
+}

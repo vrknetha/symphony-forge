@@ -1938,3 +1938,992 @@ def test_3_shared_channel_multi_project_routing():
             repo_root / ".codex/skills/forge/run-reference.md",
         ):
             assert synced.read_text(encoding="utf-8") == ref_text
+
+
+FAKE_THREAD_FOLLOW_CLIENT = '''
+import json as _json
+import os as _os
+from pathlib import Path as _Path
+import threading as _threading
+import time as _time
+from types import SimpleNamespace as _SimpleNamespace
+import slack_sdk as _slack_sdk
+import slack_sdk.socket_mode as _socket_mode
+
+_real_monotonic = _time.monotonic
+
+
+def _fake_monotonic():
+    offset_file = _os.environ.get("FORGE_TEST_CLOCK_OFFSET")
+    if offset_file:
+        p = _Path(offset_file)
+        if p.exists():
+            try:
+                return _real_monotonic() + float(p.read_text(encoding="utf-8").strip())
+            except ValueError:
+                pass
+    return _real_monotonic()
+
+
+_time.monotonic = _fake_monotonic
+
+
+class _ThreadFollowWebClient:
+    def __init__(self, *, token, logger=None, **kwargs):
+        self.token = token
+
+    def auth_test(self, **kwargs):
+        bot_uid = _os.environ.get("FORGE_TEST_BOT_USER_ID", "UBOT1")
+        bot_id = _os.environ.get("FORGE_TEST_BOT_ID", "B1")
+        return {"ok": True, "user_id": bot_uid, "bot_id": bot_id, "team_id": "T1"}
+
+    def conversations_history(self, *, channel, limit=1, **kwargs):
+        return {"ok": True, "messages": []}
+
+    def reactions_add(self, *, channel, timestamp, name, **kwargs):
+        log_env = _os.environ.get("FORGE_TEST_REACTIONS")
+        if log_env:
+            with _Path(log_env).open("a", encoding="utf-8") as handle:
+                handle.write(_json.dumps({"op": "add", "channel": channel, "ts": timestamp, "name": name}) + "\\n")
+        return {"ok": True}
+
+    def reactions_remove(self, *, channel, timestamp, name, **kwargs):
+        log_env = _os.environ.get("FORGE_TEST_REACTIONS")
+        if log_env:
+            with _Path(log_env).open("a", encoding="utf-8") as handle:
+                handle.write(_json.dumps({"op": "remove", "channel": channel, "ts": timestamp, "name": name}) + "\\n")
+        return {"ok": True}
+
+    def chat_postMessage(self, *, channel, text, thread_ts=None, blocks=None, **kwargs):
+        log_path = _Path(_os.environ["FORGE_TEST_POSTS"])
+        existing = log_path.read_text(encoding="utf-8").splitlines() if log_path.exists() else []
+        seq = len(existing) + 1
+        ts = f"1700000500.{seq:06d}"
+        entry = {
+            "channel": channel,
+            "text": text,
+            "blocks": blocks,
+            "ts": ts,
+            "thread_ts": thread_ts,
+        }
+        with log_path.open("a", encoding="utf-8") as handle:
+            handle.write(_json.dumps(entry) + "\\n")
+        pre_spec = _os.environ.get("FORGE_TEST_PRE_RETURN_SPEC")
+        if pre_spec:
+            spec = _json.loads(_Path(pre_spec).read_text(encoding="utf-8"))
+            event_payload = {
+                "team_id": "T1",
+                "event_id": spec["event_id"],
+                "event": {
+                    "type": "message",
+                    "subtype": "bot_message",
+                    "bot_id": spec["bot_id"],
+                    "channel": channel,
+                    "text": text,
+                    "ts": ts,
+                    "thread_ts": thread_ts or ts,
+                },
+            }
+            for ev_file in spec["events_files"]:
+                with _Path(ev_file).open("a", encoding="utf-8") as handle:
+                    handle.write(_json.dumps({
+                        "type": "event",
+                        "envelope_id": spec["envelope_id"],
+                        "payload": event_payload,
+                    }) + "\\n")
+            for done_file in spec["done_files"]:
+                deadline = _real_monotonic() + 10.0
+                done_path = _Path(done_file)
+                while _real_monotonic() < deadline:
+                    if done_path.exists() and spec["envelope_id"] in done_path.read_text(encoding="utf-8").splitlines():
+                        break
+                    _time.sleep(0.02)
+        return {"ok": True, "channel": channel, "ts": ts}
+
+
+class _ThreadFollowSocketModeClient:
+    def __init__(self, *, app_token, web_client, logger, auto_reconnect_enabled=False):
+        self.app_token = app_token
+        self.socket_mode_request_listeners = []
+        self._connected = False
+        self._closed = False
+
+    def is_connected(self):
+        return self._connected
+
+    def connect(self):
+        self._connected = True
+        _threading.Thread(target=self._watch_events, daemon=True).start()
+
+    def _watch_events(self):
+        events_file = _Path(_os.environ["FORGE_TEST_EVENTS"])
+        done_file = _os.environ.get("FORGE_TEST_DONE")
+        offset = 0
+        while not self._closed:
+            if events_file.exists():
+                data = events_file.read_text(encoding="utf-8")
+                if len(data) > offset:
+                    chunk = data[offset:]
+                    offset = len(data)
+                    for line in chunk.splitlines():
+                        if not line.strip():
+                            continue
+                        item = _json.loads(line)
+                        if item.get("type") == "event":
+                            req = _SimpleNamespace(
+                                type="events_api",
+                                envelope_id=item["envelope_id"],
+                                payload=item["payload"],
+                            )
+                            self.socket_mode_request_listeners[0](self, req)
+                            if done_file:
+                                with _Path(done_file).open("a", encoding="utf-8") as handle:
+                                    handle.write(item["envelope_id"] + "\\n")
+            _time.sleep(0.02)
+
+    def send_socket_mode_response(self, response):
+        acks = _os.environ.get("FORGE_TEST_ACKS")
+        if acks:
+            with _Path(acks).open("a", encoding="utf-8") as handle:
+                handle.write(response.envelope_id + "\\n")
+
+    def close(self):
+        self._connected = False
+        self._closed = True
+
+
+_socket_mode.SocketModeClient = _ThreadFollowSocketModeClient
+_slack_sdk.WebClient = _ThreadFollowWebClient
+'''
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_4_active_thread_follow_replies():
+    with tempfile.TemporaryDirectory(prefix="sux2-tf-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        home = root / "home"
+        home.mkdir()
+        stub = root / "stub"
+        stub.mkdir()
+        (stub / "sitecustomize.py").write_text(FAKE_THREAD_FOLLOW_CLIENT, encoding="utf-8")
+
+        repo_dir = _init_git_repo(root / "repo-main", user_name="Ravi")
+        posts_log = root / "posts.jsonl"
+        clock_offset = root / "clock-offset.txt"
+
+        # Two listeners in the same workspace/channel:
+        # Listener A (U1, B1, sessions=["main", "ui"]), Listener B (U2, B2, sessions=["main", "ops"]).
+        xdg_a = root / "cfg-a"
+        xdg_b = root / "cfg-b"
+        events_a = root / "events-a.jsonl"
+        events_b = root / "events-b.jsonl"
+        acks_a = root / "acks-a.log"
+        acks_b = root / "acks-b.log"
+        done_a = root / "done-a.log"
+        done_b = root / "done-b.log"
+        reactions_a = root / "reactions-a.jsonl"
+        reactions_b = root / "reactions-b.jsonl"
+
+        def _write_listener_cfg(xdg_dir: Path, *, user_id: str, bot_user_id: str, sessions: list[str]) -> None:
+            cfg_dir = xdg_dir / "forge"
+            cfg_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            cfg_path = cfg_dir / "slack.toml"
+            cfg_path.write_text(
+                f'app_token = "xapp-{user_id}"\n'
+                f'bot_token = "xoxb-{user_id}"\n'
+                'team_id = "T1"\n'
+                f'user_id = "{user_id}"\n'
+                f'bot_user_id = "{bot_user_id}"\n\n'
+                "[bots]\n"
+                'B1 = "U1"\n'
+                'B2 = "U2"\n\n'
+                "[people]\n"
+                'ravi = "U1"\n'
+                'sakshi = "U2"\n'
+                'alex = "U3"\n\n'
+                f"[projects.{json.dumps(str(repo_dir))}]\n"
+                'channel = "C1"\n'
+                f"sessions = {json.dumps(sessions)}\n",
+                encoding="utf-8",
+            )
+            cfg_path.chmod(0o600)
+
+        _write_listener_cfg(xdg_a, user_id="U1", bot_user_id="UBOT1", sessions=["main", "ui"])
+        _write_listener_cfg(xdg_b, user_id="U2", bot_user_id="UBOT2", sessions=["main", "ops"])
+
+        clean_env = {
+            k: v for k, v in os.environ.items()
+            if k not in (
+                "FORGE_SLACK_APP_TOKEN", "FORGE_SLACK_BOT_TOKEN",
+                "T3_ACP_MCP_NODE", "ANTIGRAVITY_CONVERSATION_ID",
+                "ANTIGRAVITY_APP_DATA_DIR", "CODEX_THREAD_ID", "CLAUDECODE",
+            )
+            and not k.startswith("T3_CODE_")
+        }
+        env_a = {
+            **clean_env,
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(xdg_a),
+            "PYTHONPATH": os.pathsep.join([str(stub), str(SOURCE)]),
+            "FORGE_TEST_POSTS": str(posts_log),
+            "FORGE_TEST_EVENTS": str(events_a),
+            "FORGE_TEST_ACKS": str(acks_a),
+            "FORGE_TEST_DONE": str(done_a),
+            "FORGE_TEST_REACTIONS": str(reactions_a),
+            "FORGE_TEST_BOT_USER_ID": "UBOT1",
+            "FORGE_TEST_BOT_ID": "B1",
+            "FORGE_TEST_CLOCK_OFFSET": str(clock_offset),
+        }
+        env_b = {
+            **clean_env,
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(xdg_b),
+            "PYTHONPATH": os.pathsep.join([str(stub), str(SOURCE)]),
+            "FORGE_TEST_POSTS": str(posts_log),
+            "FORGE_TEST_EVENTS": str(events_b),
+            "FORGE_TEST_ACKS": str(acks_b),
+            "FORGE_TEST_DONE": str(done_b),
+            "FORGE_TEST_REACTIONS": str(reactions_b),
+            "FORGE_TEST_BOT_USER_ID": "UBOT2",
+            "FORGE_TEST_BOT_ID": "B2",
+        }
+
+        child_procs: list[subprocess.Popen] = []
+
+        def run_slack(env: dict[str, str], *args: str, extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+            run_env = {**env, **(extra_env or {})}
+            return subprocess.run(
+                [sys.executable, "-P", "-m", "forge.slack", *args],
+                cwd=repo_dir, env=run_env, capture_output=True, text=True, timeout=15,
+            )
+
+        def status_sessions(env: dict[str, str]) -> dict[str, dict]:
+            res = run_slack(env, "status", "--json")
+            assert res.returncode == 0, res.stderr
+            return {item["session"]: item for item in json.loads(res.stdout)["sessions"]}
+
+        def start_wait(env: dict[str, str], session: str) -> subprocess.Popen:
+            proc = subprocess.Popen(
+                [sys.executable, "-P", "-m", "forge.slack", "wait", session],
+                cwd=repo_dir, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            child_procs.append(proc)
+            _wait_until(
+                lambda: status_sessions(env).get(session, {}).get("mode") == "wait",
+                message=f"wait {session} did not arm",
+            )
+            return proc
+
+        def push_and_wait(targets: list[tuple[Path, Path]], env_id: str, payload: dict) -> None:
+            record = json.dumps({"type": "event", "envelope_id": env_id, "payload": payload}) + "\n"
+            for ev_file, _ in targets:
+                with ev_file.open("a", encoding="utf-8") as handle:
+                    handle.write(record)
+            for _, done_file in targets:
+                _wait_until(
+                    lambda df=done_file: df.exists() and env_id in df.read_text(encoding="utf-8").splitlines(),
+                    message=f"event {env_id} did not finish processing",
+                )
+
+        def human_payload(ev_id: str, user: str, text: str, ts: str, thread_ts: str | None = None) -> dict:
+            ev: dict[str, object] = {"type": "message", "channel": "C1", "user": user, "text": text, "ts": ts}
+            if thread_ts is not None:
+                ev["thread_ts"] = thread_ts
+            return {"team_id": "T1", "event_id": ev_id, "event": ev}
+
+        def bot_payload(ev_id: str, bot_id: str, text: str, ts: str, thread_ts: str | None = None) -> dict:
+            ev: dict[str, object] = {
+                "type": "message", "subtype": "bot_message", "bot_id": bot_id,
+                "channel": "C1", "text": text, "ts": ts,
+            }
+            if thread_ts is not None:
+                ev["thread_ts"] = thread_ts
+            return {"team_id": "T1", "event_id": ev_id, "event": ev}
+
+        def read_reactions(path: Path) -> list[dict]:
+            if not path.exists():
+                return []
+            return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+        def read_posts() -> list[dict]:
+            if not posts_log.exists():
+                return []
+            return [json.loads(line) for line in posts_log.read_text(encoding="utf-8").splitlines() if line]
+
+        try:
+            assert run_slack(env_a, "listen", "--background").returncode == 0
+            assert run_slack(env_b, "listen", "--background").returncode == 0
+
+            # 1. Full flow with a distinct human teammate listed in [people] (alex = U3, no bot in [bots]):
+            #    human question -> coordinator ordinary answer (--to alex) -> unaddressed human
+            #    follow-up from U3 wakes ONLY Listener A main with via="thread_follow" + eyes reaction,
+            #    while an unlisted human (U_STRANGER) stays ignored.
+            w_a_main = start_wait(env_a, "main")
+            w_a_ui = start_wait(env_a, "ui")
+            w_b_main = start_wait(env_b, "main")
+            t1 = "1700000601.000100"
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-1",
+                human_payload("ev-tf-1", "U3", "<@U1> check build", t1),
+            )
+            r1 = json.loads(w_a_main.communicate(timeout=5)[0])
+            assert r1["event_id"] == "ev-tf-1"
+            assert r1["sender"] == "U3"
+            assert "via" not in r1
+            assert w_a_ui.poll() is None
+            assert w_b_main.poll() is None
+
+            # Coordinator replies to human teammate (--to alex) in thread t1; send + echoed bot event keep tracking.
+            ans = run_slack(
+                env_a, "send", "--to", "alex", "--session", "main",
+                "--thread", t1, "--ack-ts", t1, "Build is green.",
+            )
+            assert ans.returncode == 0, ans.stderr
+            last_post = read_posts()[-1]
+            assert last_post["text"].splitlines()[0] == "<@U3>"
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-1-ans",
+                bot_payload("ev-tf-1-ans", "B1", last_post["text"], last_post["ts"], t1),
+            )
+
+            # Teammate U3 posts an unaddressed follow-up in thread t1 -> wakes ONLY Listener A main with via="thread_follow".
+            w_a_main = start_wait(env_a, "main")
+            t1_followup = "1700000601.000200"
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-2",
+                human_payload("ev-tf-2", "U3", "thanks, can you also check tests?", t1_followup, t1),
+            )
+            r2 = json.loads(w_a_main.communicate(timeout=5)[0])
+            assert r2["event_id"] == "ev-tf-2"
+            assert r2["sender"] == "U3"
+            assert r2["via"] == "thread_follow"
+            assert r2["thread_ts"] == t1
+            assert w_a_ui.poll() is None
+            assert w_b_main.poll() is None
+            assert any(
+                r["op"] == "add" and r["ts"] == t1_followup and r["name"] == "eyes"
+                for r in read_reactions(reactions_a)
+            )
+
+            # Unlisted stranger (not in user_id, [bots], or [people]) wakes NOBODY even in an active thread.
+            w_a_main = start_wait(env_a, "main")
+            push_and_wait(
+                [(events_a, done_a)], "tf-stranger-ign",
+                human_payload("ev-tf-stranger", "U_STRANGER", "random reply", "1700000601.000220", t1),
+            )
+            assert w_a_main.poll() is None
+
+            # Coordinator-initiated unaddressed thread root (--to omitted) tracks its returned ts.
+            root_send = run_slack(env_a, "send", "--session", "main", "Release checklist started.")
+            assert root_send.returncode == 0, root_send.stderr
+            root_ts = json.loads(root_send.stdout)["thread_ts"]
+            push_and_wait(
+                [(events_a, done_a)], "tf-root-follow",
+                human_payload("ev-tf-root-follow", "U3", "include the migration note", "1700000601.000250", root_ts),
+            )
+            r_root = json.loads(w_a_main.communicate(timeout=5)[0])
+            assert r_root["event_id"] == "ev-tf-root-follow"
+            assert r_root["sender"] == "U3"
+            assert r_root["via"] == "thread_follow"
+
+            # Unaddressed bot reply in tracked thread t1 wakes NOBODY (no bot loop).
+            w_a_main = start_wait(env_a, "main")
+            push_and_wait(
+                [(events_a, done_a)], "tf-bot-ign",
+                bot_payload("ev-tf-bot-ign", "B1", "From U1 main\n[fyi] automated update", "1700000601.000300", t1),
+            )
+            push_and_wait(
+                [(events_a, done_a)], "tf-bot-plain",
+                bot_payload("ev-tf-bot-plain", "B2", "plain bot reply in thread", "1700000601.000400", t1),
+            )
+            assert w_a_main.poll() is None
+            assert w_a_ui.poll() is None
+
+            # Unaddressed top-level human message (not a thread reply) wakes NOBODY.
+            push_and_wait(
+                [(events_a, done_a)], "tf-top-ign",
+                human_payload("ev-tf-top-ign", "U3", "general channel chat", "1700000601.000500"),
+            )
+            assert w_a_main.poll() is None
+
+            # 2. Two-listener human handoff: human hands thread t1 from Listener A to Listener B,
+            #    then posts an untagged follow-up -> ONLY Listener B wakes, Listener A stays silent.
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-handoff-human",
+                human_payload("ev-tf-ho-h", "U3", "<@U2> can you take over this thread?", "1700000601.000600", t1),
+            )
+            rb1 = json.loads(w_b_main.communicate(timeout=5)[0])
+            assert rb1["event_id"] == "ev-tf-ho-h"
+            assert w_a_main.poll() is None
+
+            w_b_main = start_wait(env_b, "main")
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-handoff-follow",
+                human_payload("ev-tf-ho-f", "U3", "here are the logs", "1700000601.000700", t1),
+            )
+            rb2 = json.loads(w_b_main.communicate(timeout=5)[0])
+            assert rb2["event_id"] == "ev-tf-ho-f"
+            assert rb2["via"] == "thread_follow"
+            assert w_a_main.poll() is None
+            assert w_a_ui.poll() is None
+
+            # 3. Local same-laptop handoff (main -> ui) in BOTH event orderings:
+            # 3a. Send-then-event ordering on thread t_loc1.
+            t_loc1 = "1700000602.000100"
+            push_and_wait([(events_a, done_a)], "tf-loc1-init", human_payload("ev-loc1-init", "U1", "<@U1> start", t_loc1))
+            assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-loc1-init"
+
+            w_a_main = start_wait(env_a, "main")
+            ho_send1 = run_slack(
+                env_a, "send", "--to", "ravi ui:", "--session", "main",
+                "--thread", t_loc1, "--kind", "handoff", "Handing UI work over.",
+            )
+            assert ho_send1.returncode == 0, ho_send1.stderr
+            ho_post1 = read_posts()[-1]
+            push_and_wait(
+                [(events_a, done_a)], "tf-loc1-ho",
+                bot_payload("ev-loc1-ho", "B1", ho_post1["text"], ho_post1["ts"], t_loc1),
+            )
+            assert json.loads(w_a_ui.communicate(timeout=5)[0])["event_id"] == "ev-loc1-ho"
+            assert w_a_main.poll() is None
+
+            w_a_ui = start_wait(env_a, "ui")
+            push_and_wait(
+                [(events_a, done_a)], "tf-loc1-follow",
+                human_payload("ev-loc1-follow", "U1", "use the compact layout", "1700000602.000200", t_loc1),
+            )
+            r_loc1 = json.loads(w_a_ui.communicate(timeout=5)[0])
+            assert r_loc1["event_id"] == "ev-loc1-follow"
+            assert r_loc1["via"] == "thread_follow"
+            assert w_a_main.poll() is None
+
+            # 3b. Event-then-send ordering on thread t_loc2:
+            #     Event arrives & tracks ui BEFORE slack_post.send calls untrack_thread(..., session="main").
+            t_loc2 = "1700000603.000100"
+            push_and_wait([(events_a, done_a)], "tf-loc2-init", human_payload("ev-loc2-init", "U1", "<@U1> start 2", t_loc2))
+            assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-loc2-init"
+
+            w_a_main = start_wait(env_a, "main")
+            w_a_ui = start_wait(env_a, "ui")
+            pre_spec_local = root / "pre-local.json"
+            pre_spec_local.write_text(json.dumps({
+                "event_id": "ev-loc2-ho",
+                "envelope_id": "tf-loc2-ho",
+                "bot_id": "B1",
+                "events_files": [str(events_a)],
+                "done_files": [str(done_a)],
+            }), encoding="utf-8")
+            ho_send2 = run_slack(
+                env_a, "send", "--to", "ravi ui:", "--session", "main",
+                "--thread", t_loc2, "--kind", "handoff", "Handing over before send returns.",
+                extra_env={"FORGE_TEST_PRE_RETURN_SPEC": str(pre_spec_local)},
+            )
+            assert ho_send2.returncode == 0, ho_send2.stderr
+            assert json.loads(w_a_ui.communicate(timeout=5)[0])["event_id"] == "ev-loc2-ho"
+            assert w_a_main.poll() is None
+
+            # Untagged human follow-up MUST still wake ui (untrack session="main" did not erase ui!).
+            w_a_ui = start_wait(env_a, "ui")
+            push_and_wait(
+                [(events_a, done_a)], "tf-loc2-follow",
+                human_payload("ev-loc2-follow", "U1", "looks sharp", "1700000603.000200", t_loc2),
+            )
+            r_loc2 = json.loads(w_a_ui.communicate(timeout=5)[0])
+            assert r_loc2["event_id"] == "ev-loc2-follow"
+            assert r_loc2["via"] == "thread_follow"
+            assert w_a_main.poll() is None
+
+            # 4. Outgoing remote coordinator handoff (Listener A main -> Listener B ops) in BOTH event orders:
+            # 4a. Send-then-event on t_rem1.
+            t_rem1 = "1700000604.000100"
+            push_and_wait([(events_a, done_a)], "tf-rem1-init", human_payload("ev-rem1-init", "U1", "<@U1> deploy", t_rem1))
+            assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-rem1-init"
+
+            w_a_main = start_wait(env_a, "main")
+            w_b_ops = start_wait(env_b, "ops")
+            rem_send1 = run_slack(
+                env_a, "send", "--to", "sakshi ops:", "--session", "main",
+                "--thread", t_rem1, "--kind", "handoff", "Over to ops.",
+            )
+            assert rem_send1.returncode == 0, rem_send1.stderr
+            rem_post1 = read_posts()[-1]
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-rem1-ho",
+                bot_payload("ev-rem1-ho", "B1", rem_post1["text"], rem_post1["ts"], t_rem1),
+            )
+            assert json.loads(w_b_ops.communicate(timeout=5)[0])["event_id"] == "ev-rem1-ho"
+            assert w_a_main.poll() is None
+
+            w_b_ops = start_wait(env_b, "ops")
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-rem1-follow",
+                human_payload("ev-rem1-follow", "U1", "ship to staging", "1700000604.000200", t_rem1),
+            )
+            r_rem1 = json.loads(w_b_ops.communicate(timeout=5)[0])
+            assert r_rem1["event_id"] == "ev-rem1-follow"
+            assert r_rem1["via"] == "thread_follow"
+            assert w_a_main.poll() is None
+
+            # 4b. Event-then-send on t_rem2.
+            t_rem2 = "1700000605.000100"
+            push_and_wait([(events_a, done_a)], "tf-rem2-init", human_payload("ev-rem2-init", "U1", "<@U1> deploy 2", t_rem2))
+            assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-rem2-init"
+
+            w_a_main = start_wait(env_a, "main")
+            w_b_ops = start_wait(env_b, "ops")
+            pre_spec_rem = root / "pre-rem.json"
+            pre_spec_rem.write_text(json.dumps({
+                "event_id": "ev-rem2-ho",
+                "envelope_id": "tf-rem2-ho",
+                "bot_id": "B1",
+                "events_files": [str(events_a), str(events_b)],
+                "done_files": [str(done_a), str(done_b)],
+            }), encoding="utf-8")
+            rem_send2 = run_slack(
+                env_a, "send", "--to", "sakshi ops:", "--session", "main",
+                "--thread", t_rem2, "--kind", "handoff", "Over to ops (event first).",
+                extra_env={"FORGE_TEST_PRE_RETURN_SPEC": str(pre_spec_rem)},
+            )
+            assert rem_send2.returncode == 0, rem_send2.stderr
+            assert json.loads(w_b_ops.communicate(timeout=5)[0])["event_id"] == "ev-rem2-ho"
+            assert w_a_main.poll() is None
+
+            w_b_ops = start_wait(env_b, "ops")
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-rem2-follow",
+                human_payload("ev-rem2-follow", "U1", "confirmed on staging", "1700000605.000200", t_rem2),
+            )
+            r_rem2 = json.loads(w_b_ops.communicate(timeout=5)[0])
+            assert r_rem2["event_id"] == "ev-rem2-follow"
+            assert r_rem2["via"] == "thread_follow"
+            assert w_a_main.poll() is None
+
+            # 5. Tracked thread followed by forge-all broadcast AND replies from BOTH listeners ->
+            #    thread stays ambiguous so untagged human reply wakes NOBODY until one coordinator
+            #    is explicitly addressed again.
+            t_bc = "1700000606.000100"
+            push_and_wait([(events_a, done_a)], "tf-bc-init", human_payload("ev-bc-init", "U3", "<@U1> check release", t_bc))
+            assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-bc-init"
+
+            w_a_main = start_wait(env_a, "main")
+            w_a_ui = start_wait(env_a, "ui")
+            w_b_main = start_wait(env_b, "main")
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-all",
+                human_payload("ev-bc-all", "U3", "forge-all pause deploys", "1700000606.000200", t_bc),
+            )
+            assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-bc-all"
+            assert json.loads(w_a_ui.communicate(timeout=5)[0])["event_id"] == "ev-bc-all"
+            assert json.loads(w_b_main.communicate(timeout=5)[0])["event_id"] == "ev-bc-all"
+
+            # Both listeners reply in-thread to the broadcast (one with --to alex, one unaddressed).
+            bc_reply_a = run_slack(
+                env_a, "send", "--to", "alex", "--session", "main",
+                "--thread", t_bc, "Listener A paused.",
+            )
+            assert bc_reply_a.returncode == 0, bc_reply_a.stderr
+            bc_post_a = read_posts()[-1]
+            bc_reply_b = run_slack(
+                env_b, "send", "--session", "main",
+                "--thread", t_bc, "Listener B paused.",
+            )
+            assert bc_reply_b.returncode == 0, bc_reply_b.stderr
+            bc_post_b = read_posts()[-1]
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-ra",
+                bot_payload("ev-bc-ra", "B1", bc_post_a["text"], bc_post_a["ts"], t_bc),
+            )
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-rb",
+                bot_payload("ev-bc-rb", "B2", bc_post_b["text"], bc_post_b["ts"], t_bc),
+            )
+
+            w_a_main = start_wait(env_a, "main")
+            w_a_ui = start_wait(env_a, "ui")
+            w_b_main = start_wait(env_b, "main")
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-silent",
+                human_payload("ev-bc-silent", "U3", "anyone seeing errors?", "1700000606.000300", t_bc),
+            )
+            assert w_a_main.poll() is None
+            assert w_a_ui.poll() is None
+            assert w_b_main.poll() is None
+
+            # Explicitly address ui -> re-tracks ui on Listener A, so next untagged reply wakes ui only.
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-pick",
+                human_payload("ev-bc-pick", "U3", "<@U1> ui: take this thread", "1700000606.000400", t_bc),
+            )
+            assert json.loads(w_a_ui.communicate(timeout=5)[0])["event_id"] == "ev-bc-pick"
+            assert w_a_main.poll() is None
+            assert w_b_main.poll() is None
+
+            w_a_ui = start_wait(env_a, "ui")
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-resumed",
+                human_payload("ev-bc-resumed", "U3", "fix the header spacing", "1700000606.000500", t_bc),
+            )
+            r_bc = json.loads(w_a_ui.communicate(timeout=5)[0])
+            assert r_bc["event_id"] == "ev-bc-resumed"
+            assert r_bc["via"] == "thread_follow"
+            assert w_a_main.poll() is None
+            assert w_b_main.poll() is None
+
+            # 6. 24-hour TTL expiry: follow-up at 20h (before original deadline) wakes main without
+            #    extending the deadline; follow-up at 25h (after original deadline) wakes NOBODY.
+            t_ttl = "1700000607.000100"
+            push_and_wait([(events_a, done_a)], "tf-ttl-init", human_payload("ev-ttl-init", "U3", "<@U1> track ttl", t_ttl))
+            assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-ttl-init"
+
+            w_a_main = start_wait(env_a, "main")
+            clock_offset.write_text("72000\n", encoding="utf-8")
+            push_and_wait(
+                [(events_a, done_a)], "tf-ttl-before",
+                human_payload("ev-ttl-before", "U3", "still tracking at 20h?", "1700000607.000200", t_ttl),
+            )
+            r_ttl_before = json.loads(w_a_main.communicate(timeout=5)[0])
+            assert r_ttl_before["event_id"] == "ev-ttl-before"
+            assert r_ttl_before["via"] == "thread_follow"
+
+            # Coordinator replies at 20h -> must still respect original 24h deadline.
+            ttl_ans = run_slack(
+                env_a, "send", "--to", "alex", "--session", "main",
+                "--thread", t_ttl, "Still on it.",
+            )
+            assert ttl_ans.returncode == 0, ttl_ans.stderr
+            ttl_post = read_posts()[-1]
+            push_and_wait(
+                [(events_a, done_a)], "tf-ttl-ans",
+                bot_payload("ev-ttl-ans", "B1", ttl_post["text"], ttl_post["ts"], t_ttl),
+            )
+
+            w_a_main = start_wait(env_a, "main")
+            clock_offset.write_text("90000\n", encoding="utf-8")
+            push_and_wait(
+                [(events_a, done_a)], "tf-ttl-expired",
+                human_payload("ev-ttl-expired", "U3", "still following after 24h?", "1700000607.000300", t_ttl),
+            )
+            assert w_a_main.poll() is None
+
+            # Explicit mention after expiry wakes main and starts a fresh 24h window.
+            push_and_wait(
+                [(events_a, done_a)], "tf-ttl-rearm",
+                human_payload("ev-ttl-rearm", "U3", "<@U1> waking again", "1700000607.000400", t_ttl),
+            )
+            assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-ttl-rearm"
+            clock_offset.unlink(missing_ok=True)
+
+            # Stop both listeners cleanly.
+            for proc in child_procs:
+                if proc.poll() is None:
+                    proc.terminate()
+                    proc.wait(timeout=5)
+            assert run_slack(env_a, "stop").returncode == 0
+            assert run_slack(env_b, "stop").returncode == 0
+        finally:
+            for proc in child_procs:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=3)
+            _cleanup_inbox_listener(xdg_a, "U1", env_a, root)
+            _cleanup_inbox_listener(xdg_b, "U2", env_b, root)
+
+        # 7. Guides stay under 61,500 bytes and document active thread-follow replies.
+        repo_root = SOURCE.parent
+        assert len((repo_root / "src/forge/templates/skill.md").read_bytes()) < 61_500
+        ref_text = (repo_root / "src/forge/templates/run-reference.md").read_text(encoding="utf-8")
+        assert "Active thread-follow replies" in ref_text
+        assert '"via": "thread_follow"' in ref_text
+        for synced in (
+            repo_root / ".claude/skills/forge/run-reference.md",
+            repo_root / ".codex/skills/forge/run-reference.md",
+        ):
+            assert synced.read_text(encoding="utf-8") == ref_text
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_5_enriched_item_cards_and_verified_unblocks():
+    with tempfile.TemporaryDirectory(prefix="sux2-cards-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        home = root / "home"
+        home.mkdir()
+        xdg = root / "config"
+        posts_log = root / "posts.jsonl"
+        stub = root / "stub"
+        stub.mkdir()
+        (stub / "sitecustomize.py").write_text(FAKE_SETUP_WEB_CLIENT, encoding="utf-8")
+
+        def git(cwd: Path, *args: str, date: str | None = None) -> str:
+            env = {**os.environ}
+            if date is not None:
+                env["GIT_AUTHOR_DATE"] = date
+                env["GIT_COMMITTER_DATE"] = date
+            proc = subprocess.run(
+                ["git", *args],
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            return proc.stdout.strip()
+
+        def init_committed_repo(path: Path, *, branch: str = "main") -> Path:
+            path.mkdir(parents=True, exist_ok=True)
+            git(path, "init", "-q", "-b", branch)
+            git(path, "config", "user.name", "Ravi")
+            git(path, "config", "user.email", "ravi@example.com")
+            return path.resolve()
+
+        # Repo 1: real origin/main with story plans GC06 and GC07.
+        bare = root / "origin.git"
+        bare.mkdir()
+        git(bare, "init", "-q", "--bare", "-b", "main")
+        repo = init_committed_repo(root / "shop")
+        git(repo, "remote", "add", "origin", str(bare))
+
+        plan_gc06 = (
+            "# Release checkout\n\n"
+            "## What changes for you\n\n"
+            "- Checkout ships cleanly.\n\n"
+            "## Done when\n\n"
+            "1. All parts land.\n\n"
+            "## Tasks\n\n"
+            "New moving parts: none\n\n"
+            "| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| PART-A | Part A | First prerequisite | 1 | `a.py` | `tests/test_a.py` | none | no | |\n"
+            "| PART-B | Part B | Second prerequisite | 1 | `b.py` | `tests/test_b.py` | none | no | |\n"
+            "| EARLY | Early | Already merged dependent | 1 | `e.py` | `tests/test_e.py` | PART-A | no | |\n"
+            "| RELEASE | Release | Waits for A and B | 1 | `r.py` | `tests/test_r.py` | PART-A, PART-B | no | |\n"
+            "| LATER | Later | Waits for Release | 1 | `l.py` | `tests/test_l.py` | RELEASE | no | |\n\n"
+            "## Risks\n\n"
+            "Risks: none one-way.\n"
+        )
+        plan_gc07 = (
+            "# Followup story\n\n"
+            "## What changes for you\n\n"
+            "- Cross-story followup lands.\n\n"
+            "## Done when\n\n"
+            "1. Followup lands.\n\n"
+            "## Tasks\n\n"
+            "New moving parts: none\n\n"
+            "| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| FOLLOWUP | Followup | Cross-story dependent | 1 | `f.py` | `tests/test_f.py` | GC06/PART-A, GC06/PART-B | no | |\n\n"
+            "## Risks\n\n"
+            "Risks: none one-way.\n"
+        )
+
+        (repo / "plans").mkdir(parents=True)
+        (repo / "plans/GC06.md").write_text(plan_gc06, encoding="utf-8")
+        (repo / "plans/GC07.md").write_text(plan_gc07, encoding="utf-8")
+        git(repo, "add", "plans/GC06.md", "plans/GC07.md")
+        git(repo, "commit", "-q", "-m", "Add plans", date="2026-12-15T09:00:00Z")
+        git(repo, "push", "-q", "-u", "origin", "main")
+        git(repo, "remote", "set-head", "origin", "main")
+
+        # Repo 2: missing default branch and missing plan (only branch `wip`),
+        # plus GitHub HTTPS origin to verify events.jsonl-only PR URL derivation.
+        repo_unverified = init_committed_repo(root / "no-main", branch="wip")
+        git(repo_unverified, "remote", "add", "origin", "https://github.com/acme/other.git")
+        (repo_unverified / "README.md").write_text("hi\n", encoding="utf-8")
+        git(repo_unverified, "add", "README.md")
+        git(repo_unverified, "commit", "-q", "-m", "Init wip", date="2026-12-15T09:00:00Z")
+
+        # Write local Forge records matching close.py:1085 and board_facts.py:369-387.
+        forge_dir = repo / ".git/forge"
+        forge_dir.mkdir(parents=True, exist_ok=True)
+        (forge_dir / "events.jsonl").write_text(
+            json.dumps({
+                "id": "ev-pr-628",
+                "item": "GC06/PART-A",
+                "event": "pull request published",
+                "at": "2026-12-15T09:30:00+00:00",
+                "round": 1,
+                "number": 628,
+            }) + "\n",
+            encoding="utf-8",
+        )
+        (forge_dir / "prs-cache.json").write_text(
+            json.dumps({
+                "at": "2026-12-15T09:35:00+00:00",
+                "open_snapshot": [
+                    {
+                        "number": 629,
+                        "url": "https://github.com/acme/shop/pull/629",
+                        "headRefName": "task/GC06-PART-B",
+                        "state": "OPEN",
+                    },
+                ],
+                "data": {
+                    "open": [],
+                    "weeks": [
+                        {
+                            "start": "2026-12-14T00:00:00+00:00",
+                            "complete": True,
+                            "prs": [
+                                {
+                                    "number": 628,
+                                    "url": "https://github.com/acme/shop/pull/628",
+                                    "headRefName": "task/GC06-PART-A",
+                                    "state": "MERGED",
+                                },
+                            ],
+                        },
+                    ],
+                },
+            }),
+            encoding="utf-8",
+        )
+
+        # Repo 2 has events.jsonl only (no prs-cache.json) and GitHub origin URL.
+        other_forge_dir = repo_unverified / ".git/forge"
+        other_forge_dir.mkdir(parents=True, exist_ok=True)
+        (other_forge_dir / "events.jsonl").write_text(
+            json.dumps({
+                "id": "ev-pr-701",
+                "item": "GC06/PART-A",
+                "event": "pull request published",
+                "at": "2026-12-15T09:30:00+00:00",
+                "round": 1,
+                "number": 701,
+            }) + "\n",
+            encoding="utf-8",
+        )
+
+        cfg_dir = xdg / "forge"
+        cfg_dir.mkdir(parents=True)
+        cfg_file = cfg_dir / "slack.toml"
+        cfg_file.write_text(
+            'app_token = "xapp-1-cards"\n'
+            'bot_token = "xoxb-cards"\n'
+            'team_id = "T1"\n'
+            'user_id = "U1"\n'
+            'machine = "laptop"\n\n'
+            '[bots]\n'
+            'B1 = "U1"\n\n'
+            '[people]\n'
+            'ravi = "U1"\n\n'
+            f'[projects."{repo}"]\n'
+            'channel = "C1"\n'
+            'sessions = ["main"]\n\n'
+            f'[projects."{repo_unverified}"]\n'
+            'channel = "C2"\n'
+            'sessions = ["main"]\n',
+            encoding="utf-8",
+        )
+        os.chmod(cfg_file, 0o600)
+
+        env = {
+            **os.environ,
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(xdg),
+            "PYTHONPATH": os.pathsep.join((str(stub), str(SOURCE))),
+            "FORGE_TEST_POSTS": str(posts_log),
+        }
+
+        def send_card(cwd: Path, *args: str) -> dict:
+            before = len(posts_log.read_text(encoding="utf-8").splitlines()) if posts_log.exists() else 0
+            proc = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "send", *args],
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            assert proc.returncode == 0, proc.stdout + proc.stderr
+            lines = posts_log.read_text(encoding="utf-8").splitlines()
+            assert len(lines) == before + 1
+            return json.loads(lines[-1])
+
+        def section_text(post: dict) -> str:
+            return post["blocks"][0]["text"]["text"]
+
+        # 1. Shipped item NOT yet merged on origin/main -> clickable PR link shown, Unblocks omitted.
+        p1 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-A", "Shipped PART-A.")
+        assert "<https://github.com/acme/shop/pull/628|PR #628>" in section_text(p1)
+        assert "Unblocks:" not in section_text(p1)
+
+        # 2. Merge PART-A and EARLY (at T1), leaving PART-B unmerged.
+        tasks_dir = repo / ".factory/stories/GC06/tasks"
+        tasks_dir.mkdir(parents=True, exist_ok=True)
+        (tasks_dir / "PART-A.json").write_text(json.dumps({"branch": "task/GC06-PART-A", "status": "done"}), encoding="utf-8")
+        (tasks_dir / "EARLY.json").write_text(json.dumps({"branch": "task/GC06-EARLY", "status": "done"}), encoding="utf-8")
+        git(repo, "add", ".factory/stories/GC06/tasks/PART-A.json", ".factory/stories/GC06/tasks/EARLY.json")
+        git(repo, "commit", "-q", "-m", "Merge PART-A and EARLY", date="2026-12-15T10:00:00Z")
+        git(repo, "push", "-q", "origin", "main")
+
+        # PART-A is merged, EARLY is already merged, PART-B is still unmerged -> Unblocks omitted.
+        p2 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-A", "Shipped PART-A.")
+        assert "<https://github.com/acme/shop/pull/628|PR #628>" in section_text(p2)
+        assert "Unblocks:" not in section_text(p2)
+        assert "GC06/EARLY" not in section_text(p2)
+        assert "GC06/RELEASE" not in section_text(p2)
+
+        # 3. Merge PART-B (at T2 > T1). Now both prerequisites of RELEASE and FOLLOWUP are merged,
+        # and PART-B is the last prerequisite to merge.
+        (tasks_dir / "PART-B.json").write_text(json.dumps({"branch": "task/GC06-PART-B", "status": "done"}), encoding="utf-8")
+        git(repo, "add", ".factory/stories/GC06/tasks/PART-B.json")
+        git(repo, "commit", "-q", "-m", "Merge PART-B", date="2026-12-15T11:00:00Z")
+        git(repo, "push", "-q", "origin", "main")
+
+        p3 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-B", "Merged PART-B.")
+        s3 = section_text(p3)
+        assert "<https://github.com/acme/shop/pull/629|PR #629> · Unblocks: GC06/RELEASE, GC07/FOLLOWUP" in s3
+        assert "GC06/EARLY" not in s3
+        assert "GC06/LATER" not in s3
+
+        # 4. Delayed shipped card for earlier prerequisite PART-A (T1 < T2) must NOT credit PART-A.
+        p4 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-A", "Late shipped notice for PART-A.")
+        s4 = section_text(p4)
+        assert "<https://github.com/acme/shop/pull/628|PR #628>" in s4
+        assert "Unblocks:" not in s4
+
+        # 5. Non-shipped kind shows PR link without Unblocks.
+        p5 = send_card(repo, "--kind", "fyi", "--item", "GC06/PART-B", "Heads up on PART-B.")
+        s5 = section_text(p5)
+        assert "<https://github.com/acme/shop/pull/629|PR #629>" in s5
+        assert "Unblocks:" not in s5
+
+        # 6. Body deduplication: do not repeat PR #629 or GC06/RELEASE already in body.
+        p6 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-B", "Merged PR #629 — GC06/RELEASE is ready.")
+        s6 = section_text(p6)
+        assert s6.endswith("\nUnblocks: GC07/FOLLOWUP")
+        assert "<https://github.com/acme/shop/pull/629|PR #629>" not in s6
+
+        p7 = send_card(
+            repo, "--kind", "shipped", "--item", "GC06/PART-B",
+            "Merged https://github.com/acme/shop/pull/629; unblocks GC06/RELEASE and GC07/FOLLOWUP.",
+        )
+        assert len(section_text(p7).splitlines()) == 2  # lead + body only; no duplicate metadata line
+
+        # 7. Missing default branch / missing plan omits Unblocks cleanly while still deriving PR URL
+        # from events.jsonl + GitHub origin remote when prs-cache.json is absent.
+        p8 = send_card(repo_unverified, "--kind", "shipped", "--item", "GC06/PART-A", "Shipped without main.")
+        s8 = section_text(p8)
+        assert "<https://github.com/acme/other/pull/701|PR #701>" in s8
+        assert "Unblocks:" not in s8
+
+        # 8. Unknown item without local PR records omits metadata cleanly.
+        p9 = send_card(repo, "--kind", "fyi", "--item", "GC06/LATER", "Queued for later.")
+        assert len(section_text(p9).splitlines()) == 2
+
+        # 9. Guides stay under 61,500 bytes and document enriched item cards.
+        repo_root = SOURCE.parent
+        assert len((repo_root / "src/forge/templates/skill.md").read_bytes()) < 61_500
+        ref_text = (repo_root / "src/forge/templates/run-reference.md").read_text(encoding="utf-8")
+        assert "Enriched item cards" in ref_text
+        assert "Unblocks:" in ref_text
+        for synced in (
+            repo_root / ".claude/skills/forge/run-reference.md",
+            repo_root / ".codex/skills/forge/run-reference.md",
+        ):
+            assert synced.read_text(encoding="utf-8") == ref_text
