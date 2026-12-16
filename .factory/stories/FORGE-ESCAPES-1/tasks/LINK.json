@@ -1,0 +1,13 @@
+{
+  "accounting_since": "2026-12-16T14:50:06.628122+00:00",
+  "branch": "task/FORGE-ESCAPES-1-LINK",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T14:50:06.612704+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
