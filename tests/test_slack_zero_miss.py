@@ -24,6 +24,7 @@ import os as _os
 from pathlib import Path as _Path
 import sys as _sys
 import threading as _threading
+import time as _time
 from types import SimpleNamespace as _SimpleNamespace
 import slack_sdk as _slack_sdk
 import slack_sdk.socket_mode as _socket_mode
@@ -57,18 +58,37 @@ class _ZeroMissWebClient:
                 }) + "\\n")
         return {"ok": True}
 
-    def conversations_history(self, *, channel, oldest=None, inclusive=None, limit=100, **kwargs):
+    def conversations_history(self, *, channel, oldest=None, inclusive=None, limit=100, cursor=None, **kwargs):
         calls_env = _os.environ.get("FORGE_TEST_HISTORY_CALLS")
         if calls_env:
             with _Path(calls_env).open("a", encoding="utf-8") as handle:
                 handle.write(_json.dumps({
-                    "channel": channel, "oldest": oldest, "inclusive": inclusive, "limit": limit,
+                    "channel": channel, "oldest": oldest, "inclusive": inclusive,
+                    "limit": limit, "cursor": cursor,
                 }) + "\\n")
+        hold_ch = _os.environ.get("FORGE_TEST_HISTORY_HOLD_CHANNEL")
+        hold_active = _os.environ.get("FORGE_TEST_HISTORY_HOLD_ACTIVE")
+        hold_ready = _os.environ.get("FORGE_TEST_HISTORY_HOLD_READY")
+        hold_release = _os.environ.get("FORGE_TEST_HISTORY_HOLD_RELEASE")
+        if (hold_ch == channel and hold_active and hold_ready and hold_release
+                and _Path(hold_active).exists()):
+            _Path(hold_ready).write_text("holding", encoding="utf-8")
+            deadline = _time.monotonic() + 10.0
+            while not _Path(hold_release).exists() and _time.monotonic() < deadline:
+                _time.sleep(0.02)
         hist_env = _os.environ.get("FORGE_TEST_HISTORY_FILE")
         if hist_env and _Path(hist_env).exists():
             data = _json.loads(_Path(hist_env).read_text(encoding="utf-8"))
-            msgs = list(data.get(channel, []))
-            return {"ok": True, "messages": msgs}
+            spec = data.get(channel, [])
+            if isinstance(spec, dict):
+                if "error" in spec:
+                    return {"ok": False, "error": spec["error"]}
+                pages = spec.get("pages")
+                if isinstance(pages, dict):
+                    page = pages.get(cursor or "", {"messages": []})
+                    return {"ok": True, **page}
+            if isinstance(spec, list):
+                return {"ok": True, "messages": list(spec)}
         return {"ok": True, "messages": []}
 
 
@@ -78,6 +98,7 @@ class _ZeroMissSocketModeClient:
         self.app_token = app_token
         self.socket_mode_request_listeners = []
         self.message_listeners = []
+        self.on_close_listeners = []
         self._session_seq = 0
         self._connected = False
         self._ack_path = _Path(_os.environ["FORGE_TEST_ACKS"])
@@ -101,12 +122,16 @@ class _ZeroMissSocketModeClient:
             item = _json.loads(line)
             kind = item.get("type")
             if kind == "reconnect":
+                for listener in list(self.on_close_listeners):
+                    listener(1006, "reconnect")
                 self._session_seq += 1
                 self._connected = True
                 hello = {"type": "hello", "num_connections": 1}
-                for listener in list(self.message_listeners):
-                    listener(self, hello, _json.dumps(hello))
-                print(f"RECONNECTED {self.session_id()}", flush=True)
+                def _run_hello(h=hello, sid=self.session_id()):
+                    for listener in list(self.message_listeners):
+                        listener(self, h, _json.dumps(h))
+                    print(f"RECONNECTED {sid}", flush=True)
+                _threading.Thread(target=_run_hello, daemon=True).start()
                 continue
             if kind == "same_hello":
                 hello = {"type": "hello", "num_connections": 1}
@@ -199,6 +224,7 @@ def _start_zm_listener(
     history_file: Path | None = None,
     history_calls: Path | None = None,
     bot_user_id: str = "UBOT1",
+    extra_env: dict[str, str] | None = None,
 ):
     ack_path = root / f"acks-{label}.log"
     env = {
@@ -215,6 +241,8 @@ def _start_zm_listener(
         env["FORGE_TEST_HISTORY_FILE"] = str(history_file)
     if history_calls is not None:
         env["FORGE_TEST_HISTORY_CALLS"] = str(history_calls)
+    if extra_env:
+        env.update(extra_env)
     proc = subprocess.Popen(
         [sys.executable, "-m", "forge.slack", "listen"],
         cwd=checkout, env=env, stdin=subprocess.PIPE,
@@ -311,11 +339,11 @@ def test_1_mid_message_mentions_wake_main_while_preserving_precedence():
             assert _read_line(proc.stderr) == f"Waiting for Slack messages on session {session}."
             return proc
 
-        prim, ack_prim, _, _, _, prim_threads = _start_zm_listener(
+        prim, _ack_prim, _, _, _, prim_threads = _start_zm_listener(
             root, "prim", home, checkout, primary_cfg, fake_modules,
             reactions_log=reactions_log, bot_user_id="UBOT1",
         )
-        sec, ack_sec, _, _, _, sec_threads = _start_zm_listener(
+        sec, _ack_sec, _, _, _, sec_threads = _start_zm_listener(
             root, "sec", home, checkout, secondary_cfg, fake_modules,
             reactions_log=reactions_log, bot_user_id="UBOT2",
         )
@@ -324,16 +352,18 @@ def test_1_mid_message_mentions_wake_main_while_preserving_precedence():
             ui_w = arm_wait(primary_cfg, "ui")
             sec_w = arm_wait(secondary_cfg, "vm-main")
 
-            # 1. Mid-message <@U1> from listed human U2 wakes main only; secondary (main=false) ignores it.
+            # 1. Mid-message <@U1> from listed human U2 wakes main only; secondary (main=false) ignores it,
+            #    proven by sending a subsequent explicit vm-main barrier and checking it is sec_w's first receipt.
             ts_mid_user = "1700001001.000100"
             for proc in (prim, sec):
                 _send_human(proc, "mid-user", text="Hey team, <@U1> please check the build", ts=ts_mid_user, user="U2")
             out, err = main_w.communicate(timeout=5)
             assert main_w.returncode == 0, err
             assert json.loads(out)["event_id"] == "mid-user"
-            assert ui_w.poll() is None
-            _wait_until(lambda: ack_sec.exists() and "env-mid-user" in ack_sec.read_text(encoding="utf-8"))
-            assert sec_w.poll() is None
+            _send_human(sec, "sec-barrier", text="<@U1> vm-main: barrier", ts="1700001001.000200", user="U2")
+            sec_out, sec_err = sec_w.communicate(timeout=5)
+            assert sec_w.returncode == 0, sec_err
+            assert json.loads(sec_out)["event_id"] == "sec-barrier"
             _wait_until(lambda: any(
                 r["timestamp"] == ts_mid_user and r["name"] == "eyes" and r["token"] == "xoxb-prim"
                 for r in _read_jsonl(reactions_log)
@@ -347,17 +377,15 @@ def test_1_mid_message_mentions_wake_main_while_preserving_precedence():
             out, err = main_w.communicate(timeout=5)
             assert main_w.returncode == 0, err
             assert json.loads(out)["event_id"] == "mid-bot"
-            assert ui_w.poll() is None
 
-            # 3. Precedence: leading <@U1> ui: routes to ui (not main) and tracks thread to ui;
-            #    an unaddressed follow-up in that thread containing mid-message <@U1> stays on ui.
+            # 3. Precedence: leading <@U1> ui: routes to ui (first receipt on ui_w, proving mid-user/mid-bot
+            #    did not wake ui) and tracks thread to ui; unaddressed follow-up with mid-message <@U1> stays on ui.
             main_w = arm_wait(primary_cfg, "main")
             t_ui = "1700001004.000100"
             _send_human(prim, "lead-ui", text="<@U1> ui: check spacing with <@U1>", ts=t_ui, user="U2")
             out_ui, err_ui = ui_w.communicate(timeout=5)
             assert ui_w.returncode == 0, err_ui
             assert json.loads(out_ui)["event_id"] == "lead-ui"
-            assert main_w.poll() is None
 
             ui_w = arm_wait(primary_cfg, "ui")
             _send_human(
@@ -370,10 +398,10 @@ def test_1_mid_message_mentions_wake_main_while_preserving_precedence():
             follow_receipt = json.loads(out_follow)
             assert follow_receipt["event_id"] == "follow-ui-mid"
             assert follow_receipt["via"] == "thread_follow"
-            assert main_w.poll() is None
 
             # 4. Precedence: leading handoff to <@U2> mentioning <@U1> mid-sentence clears thread tracking
-            #    and does NOT wake main (neither on the handoff nor on a subsequent untagged reply).
+            #    and does NOT wake main (neither on the handoff nor on a subsequent untagged reply),
+            #    proven by a subsequent explicit wake arriving as main_w's first receipt.
             t_ho = "1700001005.000100"
             _send_human(prim, "ho-init", text="<@U1> start thread", ts=t_ho, user="U3")
             assert json.loads(main_w.communicate(timeout=5)[0])["event_id"] == "ho-init"
@@ -389,8 +417,14 @@ def test_1_mid_message_mentions_wake_main_while_preserving_precedence():
                 text="here are the logs for you",
                 ts="1700001005.000300", user="U3", thread_ts=t_ho,
             )
-            _wait_until(lambda: "env-ho-after-untagged" in ack_prim.read_text(encoding="utf-8"))
-            assert main_w.poll() is None
+            _send_human(
+                prim, "ho-barrier",
+                text="<@U1> barrier after handoff",
+                ts="1700001005.000400", user="U3",
+            )
+            ho_out, ho_err = main_w.communicate(timeout=5)
+            assert main_w.returncode == 0, ho_err
+            assert json.loads(ho_out)["event_id"] == "ho-barrier"
         finally:
             for proc in waiters:
                 if proc.poll() is None:
@@ -422,11 +456,12 @@ def test_2_unarmed_session_wakes_buffer_and_drain_on_wait_and_channel():
             "PYTHONPATH": os.pathsep.join((str(SOURCE), os.environ.get("PYTHONPATH", ""))),
         }
 
-        listener, ack_path, _, stderr_lines, stderr_lock, threads = _start_zm_listener(
+        listener, _ack_path, _, stderr_lines, stderr_lock, threads = _start_zm_listener(
             root, "buf", home, checkout, cfg_root, fake_modules, reactions_log=reactions_log,
         )
         channel_procs: list[subprocess.Popen] = []
         channel_readers: list[threading.Thread] = []
+        waiters: list[subprocess.Popen] = []
 
         def stderr_text() -> str:
             with stderr_lock:
@@ -520,7 +555,70 @@ def test_2_unarmed_session_wakes_buffer_and_drain_on_wait_and_channel():
             assert drained_api.returncode == 0, drained_api.stderr
             assert json.loads(drained_api.stdout)["event_id"] == "unarmed-ovf-1"
             assert "1 earlier Slack message(s) were dropped" in drained_api.stderr
+
+            # 4. Undelivered buffered wakes survive listener restart without duplicating already-delivered wakes.
+            chan_proc.stdin.close()
+            chan_proc.wait(timeout=5)
+            channel_procs.remove(chan_proc)
+            reader.join(timeout=5)
+            channel_readers.remove(reader)
+            _stop_listener(listener, threads)
+            listener = None
+
+            listener, _, _, _, _, threads = _start_zm_listener(
+                root, "buf-restart-1", home, checkout, cfg_root, fake_modules, reactions_log=reactions_log,
+            )
+            ui_w = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", "ui"],
+                cwd=checkout, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            waiters.append(ui_w)
+            assert _read_line(ui_w.stderr) == "Waiting for Slack messages on session ui."
+
+            ts_pending = "1700002010.000100"
+            ts_delivered = "1700002011.000100"
+            _send_human(listener, "buf-survives-restart", text="<@U1> buffered before restart", ts=ts_pending, user="U2")
+            _send_human(listener, "ui-delivered-before-restart", text="<@U1> ui: already delivered", ts=ts_delivered, user="U2")
+            ui_out, ui_err = ui_w.communicate(timeout=5)
+            assert ui_w.returncode == 0, ui_err
+            assert json.loads(ui_out)["event_id"] == "ui-delivered-before-restart"
+            _wait_until(lambda: reactions_for(ts_pending) == ["warning"])
+            cursor_path = cfg_root / "forge" / "slack" / "cursor-U1.json"
+            _wait_until(
+                lambda: cursor_path.exists()
+                and json.loads(cursor_path.read_text(encoding="utf-8")).get("C1") == ts_delivered
+            )
+
+            # Restart listener before main connects: main drains ts_pending (adding :eyes:),
+            # while ui does NOT receive a duplicate of ts_delivered.
+            _stop_listener(listener, threads)
+            listener = None
+            listener, _, _, _, _, threads = _start_zm_listener(
+                root, "buf-restart-2", home, checkout, cfg_root, fake_modules, reactions_log=reactions_log,
+            )
+            after_restart_main = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=checkout, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert after_restart_main.returncode == 0, after_restart_main.stderr
+            assert json.loads(after_restart_main.stdout)["event_id"] == "buf-survives-restart"
+            _wait_until(lambda: reactions_for(ts_pending) == ["warning", "eyes"])
+
+            ui_w2 = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", "ui"],
+                cwd=checkout, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            waiters.append(ui_w2)
+            assert _read_line(ui_w2.stderr) == "Waiting for Slack messages on session ui."
+            _send_human(listener, "ui-after-restart-barrier", text="<@U1> ui: fresh", ts="1700002012.000100", user="U2")
+            ui2_out, ui2_err = ui_w2.communicate(timeout=5)
+            assert ui_w2.returncode == 0, ui2_err
+            assert json.loads(ui2_out)["event_id"] == "ui-after-restart-barrier"
         finally:
+            for proc in waiters:
+                if proc.poll() is None:
+                    proc.terminate()
+                    proc.wait(timeout=5)
             for proc in channel_procs:
                 if proc.stdin:
                     try:
@@ -531,7 +629,8 @@ def test_2_unarmed_session_wakes_buffer_and_drain_on_wait_and_channel():
             for reader in channel_readers:
                 reader.join(timeout=5)
                 assert not reader.is_alive()
-            _stop_listener(listener, threads)
+            if listener is not None:
+                _stop_listener(listener, threads)
 
 
 @pytest.mark.platform
@@ -552,27 +651,15 @@ def test_3_history_catchup_on_connect_and_reconnect_with_private_cursor_and_dedu
             (repo_a, "C1", ["main"], True),
             (repo_b, "C2", ["ops"], True),
         ])
-        slack_dir = cfg_root / "forge" / "slack"
-        slack_dir.mkdir(mode=0o700, parents=True)
-        cursor_path = slack_dir / "cursor-U1.json"
-        cursor_path.write_text(
-            json.dumps({"C1": "1700003000.000100", "C2": "1700003000.000100"}) + "\n",
-            encoding="utf-8",
-        )
-        cursor_path.chmod(0o600)
+        cursor_path = cfg_root / "forge" / "slack" / "cursor-U1.json"
+        assert not cursor_path.exists()
 
         history_file = root / "history.json"
         history_calls = root / "history-calls.jsonl"
-        history_file.write_text(json.dumps({
-            "C1": [
-                {"type": "message", "user": "U2", "text": "<@U1> missed while down", "ts": "1700003002.000100"},
-                {"type": "message", "user": "U2", "text": "regular chat", "ts": "1700003001.000100"},
-                {"type": "message", "user": "U2", "text": "<@U1> at cursor old", "ts": "1700003000.000100"},
-            ],
-            "C2": [
-                {"type": "message", "user": "U2", "text": "hey <@U1> ops down", "ts": "1700003003.000100"},
-            ],
-        }), encoding="utf-8")
+        hold_active = root / "hold-active"
+        hold_ready = root / "hold-ready"
+        hold_release = root / "hold-release"
+        history_file.write_text(json.dumps({"C1": [], "C2": []}), encoding="utf-8")
 
         client_env = {
             **os.environ,
@@ -581,40 +668,31 @@ def test_3_history_catchup_on_connect_and_reconnect_with_private_cursor_and_dedu
             "PYTHONPATH": os.pathsep.join((str(SOURCE), os.environ.get("PYTHONPATH", ""))),
         }
 
-        listener, ack_path, stdout_q, _, _, threads = _start_zm_listener(
+        listener, _ack_path, stdout_q, _, _, threads = _start_zm_listener(
             root, "hist", home, repo_a, cfg_root, fake_modules,
             history_file=history_file, history_calls=history_calls,
+            extra_env={
+                "FORGE_TEST_HISTORY_HOLD_CHANNEL": "C1",
+                "FORGE_TEST_HISTORY_HOLD_ACTIVE": str(hold_active),
+                "FORGE_TEST_HISTORY_HOLD_READY": str(hold_ready),
+                "FORGE_TEST_HISTORY_HOLD_RELEASE": str(hold_release),
+            },
         )
         waiters: list[subprocess.Popen] = []
+
+        def _trigger_reconnect(expected_sid: str) -> None:
+            assert listener.stdin is not None
+            listener.stdin.write(json.dumps({"type": "reconnect"}) + "\n")
+            listener.stdin.flush()
+            assert stdout_q.get(timeout=5) == f"RECONNECTED {expected_sid}"
+
         try:
-            # 1. Initial connect runs one conversations.history pass per channel and persists 0600 cursor.
+            # 1. Empty channels with NO pre-existing cursor file: listener creates 0600 cursor file
+            #    with baseline "0", performs zero periodic polling, and recovers first missed wake on reconnect.
             _wait_until(lambda: len(_read_jsonl(history_calls)) == 2)
-            initial_calls = _read_jsonl(history_calls)
-            assert {c["channel"] for c in initial_calls} == {"C1", "C2"}
-            assert all(c["oldest"] == "1700003000.000100" and c["inclusive"] is False for c in initial_calls)
-
-            _wait_until(
-                lambda: json.loads(cursor_path.read_text(encoding="utf-8")) == {
-                    "C1": "1700003002.000100",
-                    "C2": "1700003003.000100",
-                }
-            )
+            _wait_until(lambda: cursor_path.exists())
             assert stat.S_IMODE(cursor_path.stat().st_mode) == 0o600
-
-            # Missed messages buffered on connect drain immediately on wait (and old cursor msg was skipped).
-            res_c1 = subprocess.run(
-                [sys.executable, "-m", "forge.slack", "wait", "main"],
-                cwd=repo_a, env=client_env, capture_output=True, text=True, timeout=5,
-            )
-            assert res_c1.returncode == 0, res_c1.stderr
-            assert json.loads(res_c1.stdout)["ts"] == "1700003002.000100"
-
-            res_c2 = subprocess.run(
-                [sys.executable, "-m", "forge.slack", "wait", "ops"],
-                cwd=repo_b, env=client_env, capture_output=True, text=True, timeout=5,
-            )
-            assert res_c2.returncode == 0, res_c2.stderr
-            assert json.loads(res_c2.stdout)["ts"] == "1700003003.000100"
+            assert json.loads(cursor_path.read_text(encoding="utf-8")) == {"C1": "0", "C2": "0"}
 
             # Same-session hello does not trigger a redundant catch-up, and no periodic polling occurs.
             assert listener.stdin is not None
@@ -624,7 +702,162 @@ def test_3_history_catchup_on_connect_and_reconnect_with_private_cursor_and_dedu
             time.sleep(0.25)
             assert len(_read_jsonl(history_calls)) == 2
 
-            # 2. Live message before reconnect advances cursor and is deduplicated on reconnect catch-up.
+            history_file.write_text(json.dumps({
+                "C1": [
+                    {"type": "message", "user": "U2", "text": "<@U1> first ever wake during outage", "ts": "1700003001.000100"},
+                ],
+                "C2": [],
+            }), encoding="utf-8")
+            _trigger_reconnect("sess-2")
+            _wait_until(lambda: len(_read_jsonl(history_calls)) == 4)
+            _wait_until(lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == "1700003001.000100")
+            assert stat.S_IMODE(cursor_path.stat().st_mode) == 0o600
+
+            res_first = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert res_first.returncode == 0, res_first.stderr
+            assert json.loads(res_first.stdout)["ts"] == "1700003001.000100"
+
+            # 2. Multi-page pagination: older addressed wake on page 2 is fetched and delivered before cursor advances.
+            history_file.write_text(json.dumps({
+                "C1": {
+                    "pages": {
+                        "": {
+                            "messages": [
+                                {"type": "message", "user": "U2", "text": "newer chatter on page 1", "ts": "1700003003.000100"},
+                            ],
+                            "has_more": True,
+                            "response_metadata": {"next_cursor": "page-2"},
+                        },
+                        "page-2": {
+                            "messages": [
+                                {"type": "message", "user": "U2", "text": "<@U1> missed on older page 2", "ts": "1700003002.000100"},
+                            ],
+                            "has_more": False,
+                            "response_metadata": {"next_cursor": ""},
+                        },
+                    },
+                },
+                "C2": [],
+            }), encoding="utf-8")
+            _trigger_reconnect("sess-3")
+            _wait_until(lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == "1700003003.000100")
+            calls_after_page = _read_jsonl(history_calls)
+            assert any(c["channel"] == "C1" and c["cursor"] == "page-2" for c in calls_after_page)
+
+            res_p2 = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert res_p2.returncode == 0, res_p2.stderr
+            assert json.loads(res_p2.stdout)["ts"] == "1700003002.000100"
+
+            # 3a. Live traffic on C2 while C1 catch-up is in flight must NOT advance C2's recovery cursor past outage.
+            ops_w = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", "ops"],
+                cwd=repo_b, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            waiters.append(ops_w)
+            assert _read_line(ops_w.stderr) == "Waiting for Slack messages on session ops."
+
+            hold_active.write_text("1", encoding="utf-8")
+            history_file.write_text(json.dumps({
+                "C1": [],
+                "C2": [
+                    {"type": "message", "user": "U2", "text": "<@U1> ops live during c1 hold", "ts": "1700003012.000100"},
+                    {"type": "message", "user": "U2", "text": "<@U1> ops missed during outage", "ts": "1700003010.000100"},
+                ],
+            }), encoding="utf-8")
+            listener.stdin.write(json.dumps({"type": "reconnect"}) + "\n")
+            listener.stdin.flush()
+            _wait_until(hold_ready.exists, message="C1 history call did not pause")
+
+            _send_human(
+                listener, "ops-live-inflight",
+                text="<@U1> ops live during c1 hold",
+                ts="1700003012.000100", user="U2", channel="C2",
+            )
+            ops_live_out, ops_live_err = ops_w.communicate(timeout=5)
+            assert ops_w.returncode == 0, ops_live_err
+            assert json.loads(ops_live_out)["event_id"] == "ops-live-inflight"
+            assert json.loads(cursor_path.read_text(encoding="utf-8"))["C2"] == "0"
+
+            hold_release.write_text("go", encoding="utf-8")
+            assert stdout_q.get(timeout=5) == "RECONNECTED sess-4"
+            hold_active.unlink(missing_ok=True)
+            hold_ready.unlink(missing_ok=True)
+            hold_release.unlink(missing_ok=True)
+            _wait_until(lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C2"] == "1700003012.000100")
+
+            # C2 recovered 3010 and deduplicated 3012 (which was already delivered live).
+            res_ops_missed = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "ops"],
+                cwd=repo_b, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert res_ops_missed.returncode == 0, res_ops_missed.stderr
+            assert json.loads(res_ops_missed.stdout)["ts"] == "1700003010.000100"
+
+            # 3b. Transient C2 history failure: live traffic on C2 still does not advance C2's cursor,
+            #     so the next reconnect recovers the missed message without duplicating the live one.
+            ops_w2 = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", "ops"],
+                cwd=repo_b, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            waiters.append(ops_w2)
+            assert _read_line(ops_w2.stderr) == "Waiting for Slack messages on session ops."
+
+            history_file.write_text(json.dumps({
+                "C1": [],
+                "C2": {"error": "internal_error"},
+            }), encoding="utf-8")
+            _trigger_reconnect("sess-5")
+
+            _send_human(
+                listener, "ops-live-while-failing",
+                text="<@U1> live while history down",
+                ts="1700003022.000100", user="U2", channel="C2",
+            )
+            ops2_out, ops2_err = ops_w2.communicate(timeout=5)
+            assert ops_w2.returncode == 0, ops2_err
+            assert json.loads(ops2_out)["event_id"] == "ops-live-while-failing"
+            assert json.loads(cursor_path.read_text(encoding="utf-8"))["C2"] == "1700003012.000100"
+
+            history_file.write_text(json.dumps({
+                "C1": [],
+                "C2": [
+                    {"type": "message", "user": "U2", "text": "<@U1> live while history down", "ts": "1700003022.000100"},
+                    {"type": "message", "user": "U2", "text": "<@U1> missed before transient fail", "ts": "1700003020.000100"},
+                ],
+            }), encoding="utf-8")
+            _trigger_reconnect("sess-6")
+            _wait_until(lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C2"] == "1700003022.000100")
+
+            res_ops_rec = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "ops"],
+                cwd=repo_b, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert res_ops_rec.returncode == 0, res_ops_rec.stderr
+            assert json.loads(res_ops_rec.stdout)["ts"] == "1700003020.000100"
+
+            # 4. Deduplication by BOTH timestamp (history + delayed live) AND event_id independently
+            #    (repeated event_id with a distinct timestamp).
+            history_file.write_text(json.dumps({
+                "C1": [
+                    {"type": "message", "user": "U2", "text": "<@U1> recovered from history", "ts": "1700003030.000100"},
+                ],
+                "C2": [],
+            }), encoding="utf-8")
+            _trigger_reconnect("sess-7")
+            _wait_until(lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == "1700003030.000100")
+            res_hist = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert res_hist.returncode == 0, res_hist.stderr
+            assert json.loads(res_hist.stdout)["ts"] == "1700003030.000100"
+
             main_w = subprocess.Popen(
                 [sys.executable, "-m", "forge.slack", "wait", "main"],
                 cwd=repo_a, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -632,37 +865,16 @@ def test_3_history_catchup_on_connect_and_reconnect_with_private_cursor_and_dedu
             waiters.append(main_w)
             assert _read_line(main_w.stderr) == "Waiting for Slack messages on session main."
 
-            _send_human(listener, "ev-live-4", text="<@U1> live before drop", ts="1700003004.000100", user="U2")
-            live_out, live_err = main_w.communicate(timeout=5)
-            assert main_w.returncode == 0, live_err
-            assert json.loads(live_out)["event_id"] == "ev-live-4"
-            _wait_until(
-                lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == "1700003004.000100"
-            )
+            # Delayed live copy with same ts as history (distinct event_id) is skipped by ts dedup;
+            # next delivered receipt is ev-dup-id.
+            _send_human(listener, "ev-late-ts-dup", text="<@U1> recovered from history", ts="1700003030.000100", user="U2")
+            _send_human(listener, "ev-dup-id", text="<@U1> first copy of event id", ts="1700003031.000100", user="U2")
+            first_id_out, first_id_err = main_w.communicate(timeout=5)
+            assert main_w.returncode == 0, first_id_err
+            assert json.loads(first_id_out)["event_id"] == "ev-dup-id"
 
-            # History on reconnect includes both the already-delivered live ts AND a newly missed ts.
-            history_file.write_text(json.dumps({
-                "C1": [
-                    {"type": "message", "user": "U2", "text": "<@U1> missed during drop", "ts": "1700003005.000100"},
-                    {"type": "message", "user": "U2", "text": "<@U1> live before drop", "ts": "1700003004.000100"},
-                ],
-                "C2": [],
-            }), encoding="utf-8")
-
-            listener.stdin.write(json.dumps({"type": "reconnect"}) + "\n")
-            listener.stdin.flush()
-            assert stdout_q.get(timeout=5) == "RECONNECTED sess-2"
-            _wait_until(lambda: len(_read_jsonl(history_calls)) == 4)
-
-            # Re-arming main receives ONLY 1700003005.000100 (1700003004.000100 was deduplicated).
-            res_reconn = subprocess.run(
-                [sys.executable, "-m", "forge.slack", "wait", "main"],
-                cwd=repo_a, env=client_env, capture_output=True, text=True, timeout=5,
-            )
-            assert res_reconn.returncode == 0, res_reconn.stderr
-            assert json.loads(res_reconn.stdout)["ts"] == "1700003005.000100"
-
-            # 3. Delayed live events_api with the same ts as a history-recovered message is deduplicated.
+            # Repeated event_id with a DIFFERENT timestamp is skipped specifically by event_id dedup;
+            # next delivered receipt is ev-after-id-dup.
             main_w2 = subprocess.Popen(
                 [sys.executable, "-m", "forge.slack", "wait", "main"],
                 cwd=repo_a, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -670,12 +882,13 @@ def test_3_history_catchup_on_connect_and_reconnect_with_private_cursor_and_dedu
             waiters.append(main_w2)
             assert _read_line(main_w2.stderr) == "Waiting for Slack messages on session main."
 
-            _send_human(listener, "ev-late-dup", text="<@U1> missed during drop", ts="1700003005.000100", user="U2")
-            _send_human(listener, "ev-fresh-after", text="<@U1> fresh after dup", ts="1700003006.000100", user="U2")
-            after_out, after_err = main_w2.communicate(timeout=5)
-            assert main_w2.returncode == 0, after_err
-            assert json.loads(after_out)["event_id"] == "ev-fresh-after"
+            _send_human(listener, "ev-dup-id", text="<@U1> duplicate event id new ts", ts="1700003032.000100", user="U2")
+            _send_human(listener, "ev-after-id-dup", text="<@U1> fresh after event id dup", ts="1700003033.000100", user="U2")
+            after_id_out, after_id_err = main_w2.communicate(timeout=5)
+            assert main_w2.returncode == 0, after_id_err
+            assert json.loads(after_id_out)["event_id"] == "ev-after-id-dup"
         finally:
+            hold_release.write_text("cleanup", encoding="utf-8")
             for proc in waiters:
                 if proc.poll() is None:
                     proc.terminate()
