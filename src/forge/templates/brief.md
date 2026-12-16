@@ -189,7 +189,10 @@ Other agent-recorded allowances must match the whole diff.
 Every `Not done:` finding blocks a fix, including one about builder details.
 An unmet Done-when item blocks even below the score bar or in a light review.
 If close prints a `forge fix amend` step, wait for the coordinator to update Done when before
-more work. Leave dropping or restoring the fix to the owner and coordinator; a dropped fix
+more work. For a fix that repairs a confirmed regression, the coordinator links it with
+`--regression-of <origin>` and optional `--escape-kind` (`fix-forward`, `revert`, or `release-failure`)
+on `forge fix start` or `forge fix amend` (metadata-only amends leave Done when and pending stops intact).
+Leave dropping or restoring the fix to the owner and coordinator; a dropped fix
 must be restored before reusing its checkout. Confirmed merges save verified work
 under `.git/forge/recovery/<item>/` before removal; see `run-reference.md` and the
 drop rule in `SKILL.md`. Leave kept files until the owner decides.

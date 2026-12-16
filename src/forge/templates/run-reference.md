@@ -490,6 +490,18 @@ This plan update keeps the code review when no other reviewed input changed.
 For a fix, follow the printed `forge fix amend` step to update its Done when before more work.
 Narrow stays a choice at a stuck-worker stop. Review-loop stops use more, split or accept.
 
+## Confirmed regressions
+
+When a fix repairs a confirmed regression from a merged change on the default branch, pass
+`--regression-of <origin>` on `forge fix start` or on an active fix's `forge fix amend <fix> --because "<why>"`,
+with an optional `--escape-kind` (`fix-forward`, `revert`, or `release-failure`; defaults to `fix-forward`,
+or keeps the saved kind on amend). `<origin>` accepts a merged story part (`KEY/TASK`), merged fix slug,
+pull request number (`#123` or `123`), or commit SHA in the default branch's merged history.
+Forge verifies the reference against the freshly fetched default branch and refuses unrecognized,
+ambiguous, non-default-branch, or self-referencing origins, as well as `--escape-kind` without
+`--regression-of` when no link is saved yet. A regression-metadata-only `forge fix amend` (without
+`--done` or `--append`) leaves Done when, pending stops, and worker questions untouched.
+
 You can continue, close and merge published work on another machine with `forge work`, `forge close` and `forge merge`.
 Before every work round, Forge fetches and merges the default branch before it reads settings or writes the brief. Routing settings (tools, workers, models) come from the default branch unless the branch changed that key.
 When .test_durations is the only conflict, work and close keep both JSON objects' entries, use the default branch's values for shared keys, and commit the merge. This also applies when close replays a stacked item after its parent merges. A rejected automatic commit aborts the merge and keeps the usual conflict stop. Any other conflict keeps the usual stop.
