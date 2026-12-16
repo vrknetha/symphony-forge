@@ -205,8 +205,12 @@ The team needs one ordered view of its work.
     ) + "\n\nNew moving parts: none\n\n## Risks\n\nRisks: none\n"
 
     client.write(f"plans/{STORY}.md", doc)
-    client.write(f".factory/stories/{STORY}/story.json",
-                 json.dumps({"doc": f"plans/{STORY}.md", "title": "One work queue", "status": "approved"}))
+    # Record the current viewer as approver so the unassigned PICK part stays Can start now
+    # under the queue's approver visibility guard.
+    client.write(f".factory/stories/{STORY}/story.json", json.dumps({
+        "doc": f"plans/{STORY}.md", "title": "One work queue", "status": "approved",
+        "approval": {"login": "queue-user"},
+    }))
     client.write("plans/roadmap.json", json.dumps({"items": [
         {"key": STORY, "title": "One work queue"},
         {"key": "QUEUE-DONE", "title": "Completed story"},
