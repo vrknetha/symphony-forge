@@ -793,7 +793,10 @@ raise SystemExit(0)
             # Omit trailing newline so server's readline waits until close() delivers EOF,
             # guaranteeing the peer is already closed before the channel writer writes.
             dead_chan.sendall(
-                json.dumps({"action": "channel", "channel": "C1", "session": "ui"}).encode()
+                json.dumps({
+                    "action": "channel", "channel": "C1", "session": "ui",
+                    "checkout": str(checkout.resolve()),
+                }).encode()
             )
             dead_chan.close()
             _wait_until(

@@ -12,7 +12,7 @@ from slack_sdk import WebClient
 from slack_sdk.socket_mode import SocketModeClient
 from slack_sdk.socket_mode.response import SocketModeResponse
 
-from forge import slack_format, slack_inbox, slack_post
+from forge import slack, slack_format, slack_inbox, slack_post
 
 HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>\s]+)>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
 BOT_ADDRESS = re.compile(r"^(?:forge-all|<@([^>\s]+)>(?:[ \t]+([^\s:]+):)?)$")
@@ -31,11 +31,7 @@ def _socket_connected(client) -> bool:
 
 def listen(directory: Path, config: dict) -> None:
     user = config["user_id"]
-    projects = {project["channel"]: project["sessions"] for project in config["projects"].values()}
-    project_main = {
-        project["channel"]: bool(project.get("main", True))
-        for project in config["projects"].values()
-    }
+    projects, channel_tokens, channel_main, session_checkouts = slack.channel_routing(config)
     owners = config["bots"]
     humans = {user, *owners.values()}
     seen = OrderedDict()
@@ -91,6 +87,7 @@ def listen(directory: Path, config: dict) -> None:
         directory,
         user,
         projects,
+        session_checkouts=session_checkouts,
         on_delivered=lambda ch, ts: _resolve_delivery(ch, ts, delivered=True),
         on_failed=lambda ch, ts: _resolve_delivery(ch, ts, delivered=False),
     )
@@ -144,13 +141,15 @@ def listen(directory: Path, config: dict) -> None:
             if target not in targets:
                 return
             if session is None:
-                if not project_main[channel]:
+                main_target = channel_main[channel]
+                if main_target is None:
                     return
-                sessions = [configured[0]]
+                sessions = [main_target]
             else:
-                if session not in configured:
+                resolved = channel_tokens[channel].get(session)
+                if resolved is None:
                     return
-                sessions = [session]
+                sessions = [resolved]
         else:
             sessions = configured
         sessions = [name for name in sessions if not (sender == user and name == sender_session)]

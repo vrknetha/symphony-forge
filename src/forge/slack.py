@@ -102,16 +102,18 @@ def config(directory: Path) -> dict:
     projects = data.get("projects")
     if not isinstance(projects, dict) or not projects:
         raise ValueError("Set [projects] in slack.toml.")
-    channels = set()
-    for project in projects.values():
-        channel = project.get("channel") if isinstance(project, dict) else None
-        sessions = project.get("sessions") if isinstance(project, dict) else None
-        if (not isinstance(channel, str) or not channel or channel in channels
+    by_channel: dict[str, list[tuple[str, dict]]] = {}
+    for project_path, project in projects.items():
+        if not isinstance(project, dict):
+            raise ValueError("Give each Slack project a channel and named sessions.")
+        channel = project.get("channel")
+        sessions = project.get("sessions")
+        if (not isinstance(channel, str) or not channel
                 or not isinstance(sessions, list) or not sessions
                 or not all(isinstance(name, str) and name and name.split() == [name]
                            and ":" not in name for name in sessions)
                 or len(set(sessions)) != len(sessions)):
-            raise ValueError("Give each Slack project a distinct channel and named sessions.")
+            raise ValueError("Give each Slack project a channel and distinct named sessions.")
         alias = project.get("alias")
         if alias is not None and (
                 not isinstance(alias, str) or not alias or alias.split() != [alias]
@@ -125,8 +127,90 @@ def config(directory: Path) -> dict:
         is_main = project.get("main", True)
         if not isinstance(is_main, bool):
             raise ValueError("Set main to true or false in [projects] in slack.toml.")
-        channels.add(channel)
+        by_channel.setdefault(channel, []).append((project_path, project))
+    for channel, entries in by_channel.items():
+        if len(entries) <= 1:
+            continue
+        seen_aliases: set[str] = set()
+        seen_sessions: set[str] = set()
+        token_targets: dict[str, tuple[str, str]] = {}
+        main_count = 0
+        for project_path, project in entries:
+            alias = project.get("alias")
+            sessions = project["sessions"]
+            if not alias:
+                raise ValueError(
+                    f"Projects sharing Slack channel {channel} must each set a distinct alias "
+                    "in slack.toml (pass --alias in forge-slack setup)."
+                )
+            if alias in seen_aliases:
+                raise ValueError(
+                    f"Duplicate alias '{alias}' on shared Slack channel {channel}; "
+                    "give each project on that channel a distinct alias in slack.toml."
+                )
+            seen_aliases.add(alias)
+            if project.get("main", True):
+                main_count += 1
+            for sess_name in sessions:
+                if sess_name in seen_sessions:
+                    raise ValueError(
+                        f"Duplicate session '{sess_name}' on shared Slack channel {channel}; "
+                        "give each project on that channel distinct session names in slack.toml."
+                    )
+                seen_sessions.add(sess_name)
+                target = (project_path, sess_name)
+                existing_target = token_targets.get(sess_name)
+                if existing_target is not None and existing_target != target:
+                    raise ValueError(
+                        f"Routing token '{sess_name}' collides across aliases and sessions on "
+                        f"Slack channel {channel}; give every project on that channel distinct "
+                        "aliases and session names in slack.toml."
+                    )
+                token_targets[sess_name] = target
+            alias_target = (project_path, sessions[0])
+            existing_target = token_targets.get(alias)
+            if existing_target is not None and existing_target != alias_target:
+                raise ValueError(
+                    f"Routing token '{alias}' collides across aliases and sessions on "
+                    f"Slack channel {channel}; give every project on that channel distinct "
+                    "aliases and session names in slack.toml."
+                )
+            token_targets[alias] = alias_target
+        if main_count > 1:
+            raise ValueError(
+                f"Multiple projects on shared Slack channel {channel} have main = true; "
+                "set main = false (or pass --secondary) on secondary projects in slack.toml."
+            )
     return data
+
+
+def channel_routing(data: dict) -> tuple[
+    dict[str, list[str]],
+    dict[str, dict[str, str]],
+    dict[str, str | None],
+    dict[tuple[str, str], str],
+]:
+    """Build per-channel session lists, token-to-session maps, main sessions, and checkout owners."""
+    all_sessions: dict[str, list[str]] = {}
+    token_to_session: dict[str, dict[str, str]] = {}
+    main_session: dict[str, str | None] = {}
+    session_checkouts: dict[tuple[str, str], str] = {}
+    for project_path, project in data["projects"].items():
+        channel = project["channel"]
+        sessions = project["sessions"]
+        all_sessions.setdefault(channel, []).extend(sessions)
+        tokens = token_to_session.setdefault(channel, {})
+        for sess_name in sessions:
+            tokens[sess_name] = sess_name
+            session_checkouts[(channel, sess_name)] = project_path
+        alias = project.get("alias")
+        if isinstance(alias, str) and alias:
+            tokens.setdefault(alias, sessions[0])
+        if project.get("main", True):
+            main_session[channel] = sessions[0]
+        else:
+            main_session.setdefault(channel, None)
+    return all_sessions, token_to_session, main_session, session_checkouts
 
 
 def _warn_dropped(session: str, dropped: int) -> None:
@@ -475,14 +559,16 @@ def _stop_listener(directory: Path, data: dict) -> int:
     raise ValueError(f"Slack listener (pid {pid}) did not stop within {int(STOP_TIMEOUT)}s.")
 
 
-def channel_session(path: Path, channel: str, session: str, *, replace: bool = False) -> None:
+def channel_session(path: Path, channel: str, session: str, *, checkout: str | None = None,
+                    replace: bool = False) -> None:
     """Offer the local inbox as a Claude Code stdio channel and reconnect if the listener restarts."""
     output = Lock()
     done = Event()
     current_conn_lock = Lock()
-    initial_conn, initial_stream, initial_reply = slack_inbox._connect(
-        path, {"action": "channel", "channel": channel, "session": session, "replace": replace},
-    )
+    initial_request = {"action": "channel", "channel": channel, "session": session, "replace": replace}
+    if checkout:
+        initial_request["checkout"] = checkout
+    initial_conn, initial_stream, initial_reply = slack_inbox._connect(path, initial_request)
     current_conn = [initial_conn]
     _warn_dropped(session, int(initial_reply.get("dropped_before") or 0))
 
@@ -527,11 +613,16 @@ def channel_session(path: Path, channel: str, session: str, *, replace: bool = F
                     return
                 delay = min(delay * 2, 0.5)
                 try:
-                    conn, stream, reply = slack_inbox._connect(
-                        path,
-                        {"action": "channel", "channel": channel, "session": session,
-                         "replace": False},
-                    )
+                    reconnect_request = {
+                        "action": "channel", "channel": channel, "session": session,
+                        "replace": False,
+                    }
+                    if checkout:
+                        reconnect_request["checkout"] = checkout
+                    conn, stream, reply = slack_inbox._connect(path, reconnect_request)
+                except slack_inbox.CheckoutMismatchError as error:
+                    print(f"forge-slack: {error}", file=sys.stderr, flush=True)
+                    return
                 except (ValueError, OSError):
                     continue
                 with current_conn_lock:
@@ -775,7 +866,7 @@ def main(argv=None) -> int:
 
                 message, _ = slack_inbox.wait_one(
                     path, project["channel"], args.session,
-                    replace=args.replace, on_armed=announce,
+                    checkout=str(checkout), replace=args.replace, on_armed=announce,
                 )
                 print(json.dumps(message))
             elif args.command == "bind":
@@ -796,7 +887,10 @@ def main(argv=None) -> int:
                         file=sys.stderr, flush=True,
                     )
             else:
-                channel_session(path, project["channel"], args.session, replace=args.replace)
+                channel_session(
+                    path, project["channel"], args.session,
+                    checkout=str(checkout), replace=args.replace,
+                )
     except KeyboardInterrupt:
         return 0
     except (ValueError, OSError, repo.Refused) as error:

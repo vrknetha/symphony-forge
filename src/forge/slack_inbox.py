@@ -1,5 +1,5 @@
 """The owner-only local inbox shared by all of a person's Slack sessions."""
-from collections import deque
+from collections import OrderedDict, deque
 from contextlib import contextmanager
 import hashlib
 import json
@@ -19,6 +19,10 @@ REARM_QUEUE_LIMIT = 64
 CHANNEL_OUTBOX_LIMIT = 64
 WRITE_TIMEOUT = 2.0
 CODEX_FAILURE_WORDS = ("warning", "failed", "not resumed", "could not resume", "did not resume")
+
+
+class CheckoutMismatchError(ValueError):
+    """Raised when a session registration's checkout no longer owns (channel, session)."""
 
 
 def private(path: Path, info: os.stat_result, kind: int, mode: int) -> None:
@@ -222,11 +226,13 @@ class LocalInbox:
     """Route incoming Slack receipts to open Claude sessions and Codex threads."""
 
     def __init__(self, directory: Path, user: str, allowed_sessions: dict[str, list[str]],
-                 *, on_delivered=None, on_failed=None, pid: int | None = None,
+                 *, session_checkouts: dict[tuple[str, str], str] | None = None,
+                 on_delivered=None, on_failed=None, pid: int | None = None,
                  is_connected=None) -> None:
         self._directory = directory
         self._bindings_path = bindings_file(directory, user)
         self._allowed_sessions = {ch: list(names) for ch, names in allowed_sessions.items()}
+        self._session_checkouts = dict(session_checkouts or {})
         self._pid = os.getpid() if pid is None else pid
         self._connected = False
         self._is_connected = is_connected
@@ -239,6 +245,7 @@ class LocalInbox:
         self._queues: dict[tuple[str, str], deque] = {}
         self._dropped: dict[tuple[str, str], int] = {}
         self._codex: dict[tuple[str, str], tuple[str, str]] = {}
+        self._warned_mismatches: OrderedDict[tuple[str, str, str, str | None, str | None], None] = OrderedDict()
         self._stop = Event()
         self._load_bindings(allowed_sessions)
 
@@ -347,6 +354,7 @@ class LocalInbox:
                 return
         if not isinstance(raw, dict):
             return
+        dropped_mismatch = False
         for channel, entries in raw.items():
             if channel not in allowed_sessions or not isinstance(entries, dict):
                 continue
@@ -360,7 +368,22 @@ class LocalInbox:
                     canonical = validate_thread_uuid(thread)
                 except ValueError:
                     continue
+                expected_checkout = self._session_checkouts.get((channel, session))
+                if expected_checkout is not None and checkout != expected_checkout:
+                    self._logger.warning(
+                        "Dropped persisted Codex binding for session %s on channel %s: "
+                        "saved checkout %s no longer matches configured project %s. "
+                        "Re-bind from %s with forge-slack bind %s.",
+                        session, channel, checkout, expected_checkout, expected_checkout, session,
+                    )
+                    dropped_mismatch = True
+                    continue
                 self._codex[(channel, session)] = (canonical, checkout)
+        if dropped_mismatch:
+            try:
+                self._save_bindings_locked(self._codex)
+            except (OSError, ValueError):
+                pass
 
     def _save_bindings_locked(self, bindings: dict[tuple[str, str], tuple[str, str]]) -> None:
         data: dict[str, dict[str, dict[str, str]]] = {}
@@ -565,11 +588,63 @@ class LocalInbox:
                 _send_bounded(connection, {"ok": False, "error": "Invalid Slack session request."})
                 return
             key = (channel, session)
+            if action not in ("bind", "wait", "channel"):
+                _send_bounded(connection, {"ok": False, "error": "Unknown Slack inbox action."})
+                return
+            if self._session_checkouts:
+                expected_checkout = self._session_checkouts.get(key)
+                req_checkout = request.get("checkout")
+                has_checkout = isinstance(req_checkout, str) and bool(req_checkout)
+                if expected_checkout is None or not has_checkout or req_checkout != expected_checkout:
+                    mismatch_key = (
+                        action,
+                        channel,
+                        session,
+                        req_checkout if has_checkout else None,
+                        expected_checkout,
+                    )
+                    should_warn = False
+                    with self._lock:
+                        if mismatch_key not in self._warned_mismatches:
+                            self._warned_mismatches[mismatch_key] = None
+                            if len(self._warned_mismatches) > 256:
+                                self._warned_mismatches.popitem(last=False)
+                            should_warn = True
+                    if should_warn:
+                        if not has_checkout:
+                            self._logger.warning(
+                                "Rejected Slack %s registration for session %s on channel %s "
+                                "without a checkout path (likely a pre-upgrade client; further "
+                                "identical rejections will be suppressed). Restart forge-slack %s "
+                                "%s from %s.",
+                                action, session, channel, action, session,
+                                expected_checkout or "its configured project checkout",
+                            )
+                        else:
+                            self._logger.warning(
+                                "Rejected Slack %s registration for session %s on channel %s: "
+                                "checkout %r does not match configured project %r "
+                                "(further identical rejections will be suppressed).",
+                                action, session, channel, req_checkout, expected_checkout,
+                            )
+                    error_msg = (
+                        f"Slack {action} registration for session {session} on channel {channel} "
+                        "omitted its checkout path. Restart this session from the configured "
+                        "project checkout."
+                        if not has_checkout
+                        else (
+                            f"Checkout {req_checkout} no longer owns Slack session {session} on "
+                            f"channel {channel}. Re-run from the configured project checkout."
+                        )
+                    )
+                    _send_bounded(connection, {
+                        "ok": False,
+                        "code": "checkout_mismatch",
+                        "error": error_msg,
+                    })
+                    return
             if action == "bind":
                 self._handle_bind(connection, key, request)
-                return
-            if action not in ("wait", "channel"):
-                _send_bounded(connection, {"ok": False, "error": "Unknown Slack inbox action."})
                 return
             immediate_message = None
             dropped = 0
@@ -755,7 +830,10 @@ def _connect(path: Path, request: dict) -> tuple[socket.socket, object, dict]:
             raise ValueError("The Slack listener closed the connection.")
         reply = json.loads(reply_line)
         if not reply.get("ok"):
-            raise ValueError(reply.get("error") or "Could not connect to the Slack listener.")
+            message = reply.get("error") or "Could not connect to the Slack listener."
+            if reply.get("code") == "checkout_mismatch":
+                raise CheckoutMismatchError(message)
+            raise ValueError(message)
         connection.settimeout(None)
         return connection, stream, reply
     except (FileNotFoundError, ConnectionRefusedError):
@@ -766,11 +844,12 @@ def _connect(path: Path, request: dict) -> tuple[socket.socket, object, dict]:
         raise
 
 
-def wait_one(path: Path, channel: str, session: str, *, replace: bool = False,
-             on_armed=None) -> tuple[dict, int]:
-    connection, stream, reply = _connect(
-        path, {"action": "wait", "channel": channel, "session": session, "replace": replace},
-    )
+def wait_one(path: Path, channel: str, session: str, *, checkout: str | None = None,
+             replace: bool = False, on_armed=None) -> tuple[dict, int]:
+    payload = {"action": "wait", "channel": channel, "session": session, "replace": replace}
+    if checkout:
+        payload["checkout"] = checkout
+    connection, stream, reply = _connect(path, payload)
     dropped = int(reply.get("dropped_before") or 0)
     try:
         if on_armed is not None:
@@ -803,10 +882,12 @@ def bind_codex(path: Path, channel: str, session: str, thread: str, checkout: st
 
 
 @contextmanager
-def open_channel(path: Path, channel: str, session: str, *, replace: bool = False):
-    connection, stream, reply = _connect(
-        path, {"action": "channel", "channel": channel, "session": session, "replace": replace},
-    )
+def open_channel(path: Path, channel: str, session: str, *, checkout: str | None = None,
+                 replace: bool = False):
+    payload = {"action": "channel", "channel": channel, "session": session, "replace": replace}
+    if checkout:
+        payload["checkout"] = checkout
+    connection, stream, reply = _connect(path, payload)
     try:
         with stream:
             yield stream, int(reply.get("dropped_before") or 0)
