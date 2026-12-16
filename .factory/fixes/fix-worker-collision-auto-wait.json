@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 167,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -24,32 +24,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "d292609507b6394f887568c1b98db23a2fde1bc1282d1681cf8c619b0fcf59ad",
-    "changed": "5961d41b1488d91fe3f4c576cead2a8cd3a5ae56f094698a2542269b63b567ff",
-    "commit": "718655ab2b8c87754f23faded2d2d8d61bb35ca6",
+    "branch_diff": "749d434d557b6e36f44cd7264c63afb32cb8a8278c531be989a76ca1f3753cf9",
+    "changed": "f130c7b903ae16c67af76d669b6a68450f4f6969a7467b8498503e0bc02bb5c7",
+    "commit": "fbdec13eca9894c4c1852719089e81e670cb8dc8",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - the runner collides with a manual worker.\nThe child prints its marker before triggering lock acquisition, and the holder creates its marker immediately after acquiring the lock. The test releases the lock as soon as both markers appear, without establishing that the runner has deferred another launch. An implementation that classifies busy as a lock wait but immediately retries can still pass all assertions if the lock is released before the second child checks it. Keep the holder active through an observable runner scheduling opportunity, verify that no second child starts while it holds the lock, then release it and verify automatic completion.",
-        "file": "tests/test_runner_uses_land_outcomes.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 167,
-        "priority": "P1",
-        "title": "Test: a live worker collision waits and resumes automatically without creating a 'Needs you' stop",
-        "work": 2
-      }
-    ],
-    "id": "6f335678-de78-416d-9ce9-965ea21d3898",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "382692ef-b9ef-4f1e-8d48-ea2725709866",
     "last_finding_number": 1,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T15:40:27.694702+00:00",
@@ -80,6 +67,10 @@
       "at": "2026-12-16T16:09:00.984509+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T16:14:45.211287+00:00",
+      "step": "review"
     }
   ],
   "stop": {
