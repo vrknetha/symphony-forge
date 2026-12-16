@@ -1,13 +1,16 @@
 """Receive Slack Socket Mode events on one connection per person."""
 from collections import OrderedDict
 from decimal import Decimal, InvalidOperation
+import json
 import logging
 import os
 from pathlib import Path
 import re
 import signal
+import stat
 import threading
 from threading import Event, Lock, Thread
+import time
 
 from slack_sdk import WebClient
 from slack_sdk.socket_mode import SocketModeClient
@@ -20,7 +23,6 @@ HUMAN_MENTION = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>")
 BOT_ADDRESS = re.compile(r"^(?:forge-all|<@([^>\s]+)>(?:[ \t]+([^\s:]+):)?)$")
 BOT_FROM = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)$")
 HISTORY_CATCHUP_LIMIT = 100
-HISTORY_MAX_PAGES = 50
 
 
 def _parse_ts(value: str) -> Decimal | None:
@@ -67,11 +69,14 @@ def listen(directory: Path, config: dict) -> None:
     lock = Lock()
     catchup_lock = Lock()
     catchup_needed: set[str] = set(projects)
-    live_high_water: dict[str, str] = {}
-    last_catchup_session: list[str | None] = [None]
-    initial_catchup_done = Event()
+    live_high_water: dict[str, tuple[int, str]] = {}
+    conn_gen = [0]
+    last_seen_session: list[str | None] = [None]
+    initial_catchup_started = [False]
+    connect_ts = [f"{time.time():.6f}"]
     logger = logging.getLogger("forge.slack")
     cursor_path = slack_inbox.cursor_file(directory, user)
+    delivered_path = cursor_path.with_name(f"delivered-{user}.json")
     try:
         cursors = slack_inbox.read_cursors(cursor_path)
     except (OSError, ValueError):
@@ -82,6 +87,32 @@ def listen(directory: Path, config: dict) -> None:
         for ch, ts in cursors.items()
         if (parsed := _parse_ts(ts)) is not None
     }
+    outstanding_seen: dict[str, dict[str, str]] = {}
+    if delivered_path.exists():
+        try:
+            fd = os.open(delivered_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as stream:
+                slack_inbox.private(delivered_path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+                raw_delivered = json.load(stream)
+        except (OSError, ValueError):
+            raw_delivered = {}
+            logger.warning("Could not read Slack delivered-wake file; starting with empty dedup cache.")
+        if isinstance(raw_delivered, dict):
+            for ch, entries in raw_delivered.items():
+                if ch not in projects or not isinstance(entries, dict):
+                    continue
+                floor = startup_cursors.get(ch)
+                kept: dict[str, str] = {}
+                for ts, ev_id in entries.items():
+                    parsed = _parse_ts(ts) if isinstance(ts, str) else None
+                    if parsed is None or (floor is not None and parsed <= floor):
+                        continue
+                    kept[ts] = ev_id if isinstance(ev_id, str) else ""
+                    seen_ts[(ch, ts)] = None
+                    if isinstance(ev_id, str) and ev_id:
+                        seen[ev_id] = None
+                if kept:
+                    outstanding_seen[ch] = kept
     sdk_log = logging.Logger("forge.slack.sdk")
     sdk_log.disabled = True
     stop = Event()
@@ -156,23 +187,64 @@ def listen(directory: Path, config: dict) -> None:
         except (OSError, ValueError):
             logger.warning("Could not save Slack cursor file.")
 
-    def _record_live_ts(channel: str, ts: str) -> None:
+    def _persist_delivered(snapshot: dict[str, dict[str, str]]) -> None:
+        if not snapshot and not delivered_path.exists():
+            return
+        try:
+            slack_inbox.write_private_text(
+                delivered_path, ".delivered", json.dumps(snapshot, indent=2, sort_keys=True) + "\n",
+            )
+        except (OSError, ValueError):
+            logger.warning("Could not save Slack delivered-wake file.")
+
+    def _prune_outstanding_locked(channel: str, cutoff_ts: str | None) -> bool:
+        cutoff = _parse_ts(cutoff_ts) if cutoff_ts is not None else None
+        entries = outstanding_seen.get(channel)
+        if cutoff is None or not entries:
+            return False
+        remaining = {
+            ts: ev_id for ts, ev_id in entries.items()
+            if (p := _parse_ts(ts)) is not None and p > cutoff
+        }
+        if len(remaining) == len(entries):
+            return False
+        if remaining:
+            outstanding_seen[channel] = remaining
+        else:
+            outstanding_seen.pop(channel, None)
+        return True
+
+    def _record_live_ts(channel: str, ts: str, event_id: str) -> None:
         parsed = _parse_ts(ts)
         if parsed is None:
             return
-        snapshot = None
+        cursor_snapshot = None
+        delivered_snapshot = None
         with lock:
-            live_high_water[channel] = _newer_ts(live_high_water.get(channel), ts) or ts
+            cur_gen = conn_gen[0]
+            prev_hw = live_high_water.get(channel)
+            prev_ts = prev_hw[1] if prev_hw is not None and prev_hw[0] == cur_gen else None
+            live_high_water[channel] = (cur_gen, _newer_ts(prev_ts, ts) or ts)
             if channel in catchup_needed:
-                return
-            current = cursors.get(channel)
-            current_parsed = _parse_ts(current) if current is not None else None
-            if current_parsed is not None and parsed <= current_parsed:
-                return
-            cursors[channel] = ts
-            snapshot = dict(cursors)
-        if snapshot is not None:
-            _persist_cursors(snapshot)
+                if (channel, ts) in seen_ts:
+                    ch_seen = outstanding_seen.setdefault(channel, {})
+                    if ch_seen.get(ts) != event_id:
+                        ch_seen[ts] = event_id
+                        while len(ch_seen) > 4096:
+                            ch_seen.pop(next(iter(ch_seen)))
+                        delivered_snapshot = {c: dict(v) for c, v in outstanding_seen.items() if v}
+            else:
+                current = cursors.get(channel)
+                current_parsed = _parse_ts(current) if current is not None else None
+                if current_parsed is None or parsed > current_parsed:
+                    cursors[channel] = ts
+                    cursor_snapshot = dict(cursors)
+                    if _prune_outstanding_locked(channel, ts):
+                        delivered_snapshot = {c: dict(v) for c, v in outstanding_seen.items() if v}
+        if cursor_snapshot is not None:
+            _persist_cursors(cursor_snapshot)
+        if delivered_snapshot is not None:
+            _persist_delivered(delivered_snapshot)
 
     local = slack_inbox.LocalInbox(
         directory,
@@ -214,7 +286,7 @@ def listen(directory: Path, config: dict) -> None:
             _route_message(message, channel, text, timestamp, event_id)
         finally:
             if not from_history and isinstance(timestamp, str) and timestamp:
-                _record_live_ts(channel, timestamp)
+                _record_live_ts(channel, timestamp, event_id)
 
     def _route_message(
         message: dict,
@@ -464,13 +536,15 @@ def listen(directory: Path, config: dict) -> None:
             return
         _process_message(message, event_id, from_history=False)
 
-    def _catchup_channels() -> None:
+    def _catchup_channels(pass_gen: int) -> None:
         history_fn = getattr(web_client, "conversations_history", None)
         if not callable(history_fn):
             with lock:
-                catchup_needed.clear()
+                if conn_gen[0] == pass_gen:
+                    catchup_needed.clear()
             return
         updated = False
+        delivered_changed = False
         for channel in projects:
             if stop.is_set():
                 return
@@ -486,6 +560,10 @@ def listen(directory: Path, config: dict) -> None:
                     logger.warning(
                         "Slack history catch-up failed for channel %s%s.", channel, detail,
                     )
+                    with lock:
+                        if cursors.get(channel) is None:
+                            cursors[channel] = connect_ts[0]
+                            updated = True
                     continue
                 if hasattr(response, "get") and not response.get("ok", True):
                     code = response.get("error")
@@ -493,25 +571,42 @@ def listen(directory: Path, config: dict) -> None:
                     logger.warning(
                         "Slack history catch-up failed for channel %s%s.", channel, detail,
                     )
+                    with lock:
+                        if cursors.get(channel) is None:
+                            cursors[channel] = connect_ts[0]
+                            updated = True
                     continue
                 raw_messages = response.get("messages") if hasattr(response, "get") else None
                 if not isinstance(raw_messages, list):
+                    with lock:
+                        if cursors.get(channel) is None:
+                            cursors[channel] = connect_ts[0]
+                            updated = True
                     continue
                 baseline = "0"
                 for msg in raw_messages:
                     if isinstance(msg, dict) and isinstance(msg.get("ts"), str):
                         baseline = _newer_ts(baseline, msg["ts"]) or baseline
                 with lock:
-                    target_ts = _newer_ts(baseline, live_high_water.get(channel)) or baseline
-                    cursors[channel] = target_ts
-                    catchup_needed.discard(channel)
+                    if conn_gen[0] == pass_gen:
+                        hw = live_high_water.get(channel)
+                        hw_ts = hw[1] if hw is not None and hw[0] == pass_gen else None
+                        target_ts = _newer_ts(baseline, hw_ts) or baseline
+                        cursors[channel] = target_ts
+                        catchup_needed.discard(channel)
+                        if _prune_outstanding_locked(channel, target_ts):
+                            delivered_changed = True
+                    else:
+                        cursors[channel] = baseline
                 updated = True
                 continue
             by_ts: dict[str, tuple[Decimal, dict]] = {}
             page_cursor: str | None = None
+            page_latest: str | None = None
             seen_page_cursors: set[str] = set()
+            seen_latest: set[Decimal] = set()
             failed = False
-            for _ in range(HISTORY_MAX_PAGES):
+            while True:
                 if stop.is_set():
                     return
                 call_kwargs: dict[str, object] = {
@@ -522,6 +617,8 @@ def listen(directory: Path, config: dict) -> None:
                 }
                 if page_cursor is not None:
                     call_kwargs["cursor"] = page_cursor
+                elif page_latest is not None:
+                    call_kwargs["latest"] = page_latest
                 try:
                     response = history_fn(**call_kwargs)
                 except Exception as err:
@@ -544,6 +641,9 @@ def listen(directory: Path, config: dict) -> None:
                 if not isinstance(raw_messages, list):
                     failed = True
                     break
+                latest_bound = _parse_ts(page_latest) if page_latest is not None else None
+                page_min_parsed: Decimal | None = None
+                page_min_ts: str | None = None
                 for msg in raw_messages:
                     if not isinstance(msg, dict):
                         continue
@@ -551,15 +651,34 @@ def listen(directory: Path, config: dict) -> None:
                     parsed = _parse_ts(msg_ts) if isinstance(msg_ts, str) else None
                     if parsed is None or parsed <= cursor_parsed:
                         continue
+                    if latest_bound is not None and parsed >= latest_bound:
+                        continue
                     by_ts.setdefault(msg_ts, (parsed, msg))
+                    if page_min_parsed is None or parsed < page_min_parsed:
+                        page_min_parsed = parsed
+                        page_min_ts = msg_ts
                 has_more = bool(response.get("has_more")) if hasattr(response, "get") else False
+                if not has_more:
+                    break
                 meta = response.get("response_metadata") if hasattr(response, "get") else None
                 next_cursor = meta.get("next_cursor") if isinstance(meta, dict) else None
-                if (not has_more or not isinstance(next_cursor, str)
-                        or not next_cursor or next_cursor in seen_page_cursors):
-                    break
-                seen_page_cursors.add(next_cursor)
-                page_cursor = next_cursor
+                if isinstance(next_cursor, str) and next_cursor and next_cursor not in seen_page_cursors:
+                    seen_page_cursors.add(next_cursor)
+                    page_cursor = next_cursor
+                    page_latest = None
+                    continue
+                if (page_min_parsed is not None and page_min_ts is not None
+                        and page_min_parsed > cursor_parsed and page_min_parsed not in seen_latest):
+                    seen_latest.add(page_min_parsed)
+                    page_cursor = None
+                    page_latest = page_min_ts
+                    continue
+                logger.warning(
+                    "Slack history catch-up stopped early for channel %s (incomplete pagination).",
+                    channel,
+                )
+                failed = True
+                break
             if failed:
                 continue
             candidates = sorted(
@@ -575,33 +694,53 @@ def listen(directory: Path, config: dict) -> None:
                 _process_message(enriched, f"history:{channel}:{msg_ts}", from_history=True)
                 max_history_ts = _newer_ts(max_history_ts, msg_ts) or max_history_ts
             with lock:
-                target_ts = _newer_ts(max_history_ts, live_high_water.get(channel)) or max_history_ts
+                if conn_gen[0] == pass_gen:
+                    hw = live_high_water.get(channel)
+                    hw_ts = hw[1] if hw is not None and hw[0] == pass_gen else None
+                    target_ts = _newer_ts(max_history_ts, hw_ts) or max_history_ts
+                    catchup_needed.discard(channel)
+                else:
+                    target_ts = max_history_ts
                 if target_ts is not None and cursors.get(channel) != target_ts:
                     cursors[channel] = target_ts
                     updated = True
-                catchup_needed.discard(channel)
+                if _prune_outstanding_locked(channel, target_ts):
+                    delivered_changed = True
         if updated:
             with lock:
                 snapshot = dict(cursors)
             _persist_cursors(snapshot)
+        if delivered_changed:
+            with lock:
+                deliv_snapshot = {c: dict(v) for c, v in outstanding_seen.items() if v}
+            _persist_delivered(deliv_snapshot)
 
     def _run_catchup(*, session_id: str | None = None, from_hello: bool = False) -> None:
-        with catchup_lock:
+        with lock:
             if stop.is_set():
                 return
             if from_hello:
-                if session_id is not None and session_id == last_catchup_session[0]:
+                if initial_catchup_started[0] and session_id is not None and session_id == last_seen_session[0]:
                     return
-                last_catchup_session[0] = session_id
-                initial_catchup_done.set()
-                with lock:
-                    catchup_needed.update(projects)
+                initial_catchup_started[0] = True
+                last_seen_session[0] = session_id
+                conn_gen[0] += 1
+                catchup_needed.update(projects)
+                live_high_water.clear()
+                pass_gen = conn_gen[0]
             else:
-                if initial_catchup_done.is_set():
+                if initial_catchup_started[0]:
                     return
-                last_catchup_session[0] = session_id
-                initial_catchup_done.set()
-            _catchup_channels()
+                initial_catchup_started[0] = True
+                last_seen_session[0] = session_id
+                pass_gen = conn_gen[0]
+        with catchup_lock:
+            if stop.is_set():
+                return
+            with lock:
+                if conn_gen[0] != pass_gen:
+                    return
+            _catchup_channels(pass_gen)
 
     def _on_socket_message(sock_client, message, _raw_message=None) -> None:
         if isinstance(message, dict) and message.get("type") == "hello":
@@ -609,7 +748,9 @@ def listen(directory: Path, config: dict) -> None:
 
     def _on_socket_close(_code=None, _reason=None) -> None:
         with lock:
+            conn_gen[0] += 1
             catchup_needed.update(projects)
+            live_high_water.clear()
 
     inbox_path = slack_inbox.inbox(directory, user)
     pid_path = slack_inbox.pid_file(directory, user)
@@ -642,6 +783,7 @@ def listen(directory: Path, config: dict) -> None:
             close_listeners = getattr(client, "on_close_listeners", None)
             if isinstance(close_listeners, list):
                 close_listeners.append(_on_socket_close)
+            connect_ts[0] = f"{time.time():.6f}"
             client.connect()
             if not stop.is_set():
                 local.set_connected(True)

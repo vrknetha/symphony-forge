@@ -74,7 +74,7 @@ def pending_file(directory: Path, user: str) -> Path:
     return _slack_dir(directory) / f"pending-{_user_hash(user)}.json"
 
 
-def _write_private_text(path: Path, prefix: str, content: str) -> None:
+def write_private_text(path: Path, prefix: str, content: str) -> None:
     temp_path = path.parent / f"{prefix}-{uuid.uuid4().hex}.tmp"
     fd = os.open(temp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     try:
@@ -122,11 +122,11 @@ def read_cursors(path: Path) -> dict[str, str]:
 
 
 def write_cursors(path: Path, cursors: dict[str, str]) -> None:
-    _write_private_text(path, ".cursor", json.dumps(cursors, indent=2, sort_keys=True) + "\n")
+    write_private_text(path, ".cursor", json.dumps(cursors, indent=2, sort_keys=True) + "\n")
 
 
 def write_pid_file(path: Path, pid: int) -> None:
-    _write_private_text(path, ".pid", f"{pid}\n")
+    write_private_text(path, ".pid", f"{pid}\n")
 
 
 def read_pid_file(path: Path) -> int | None:
@@ -506,7 +506,7 @@ class LocalInbox:
         data: dict[str, dict[str, dict[str, str]]] = {}
         for (channel, session), (thread, checkout) in bindings.items():
             data.setdefault(channel, {})[session] = {"thread": thread, "checkout": checkout}
-        _write_private_text(self._bindings_path, ".bindings", json.dumps(data, indent=2) + "\n")
+        write_private_text(self._bindings_path, ".bindings", json.dumps(data, indent=2) + "\n")
 
     def _load_pending(self, allowed_sessions: dict[str, list[str]]) -> None:
         if not self._pending_path.exists():
@@ -563,7 +563,7 @@ class LocalInbox:
         if not data and not self._pending_path.exists():
             return
         try:
-            _write_private_text(self._pending_path, ".pending", json.dumps(data, indent=2) + "\n")
+            write_private_text(self._pending_path, ".pending", json.dumps(data, indent=2) + "\n")
         except (OSError, ValueError):
             self._logger.warning("Could not save Slack pending wakes file.")
 

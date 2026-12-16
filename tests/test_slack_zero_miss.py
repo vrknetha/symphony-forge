@@ -58,14 +58,30 @@ class _ZeroMissWebClient:
                 }) + "\\n")
         return {"ok": True}
 
-    def conversations_history(self, *, channel, oldest=None, inclusive=None, limit=100, cursor=None, **kwargs):
+    def conversations_history(self, *, channel, oldest=None, latest=None, inclusive=None, limit=100, cursor=None, **kwargs):
         calls_env = _os.environ.get("FORGE_TEST_HISTORY_CALLS")
         if calls_env:
             with _Path(calls_env).open("a", encoding="utf-8") as handle:
                 handle.write(_json.dumps({
-                    "channel": channel, "oldest": oldest, "inclusive": inclusive,
-                    "limit": limit, "cursor": cursor,
+                    "channel": channel, "oldest": oldest, "latest": latest,
+                    "inclusive": inclusive, "limit": limit, "cursor": cursor,
                 }) + "\\n")
+        result = {"ok": True, "messages": []}
+        hist_env = _os.environ.get("FORGE_TEST_HISTORY_FILE")
+        if hist_env and _Path(hist_env).exists():
+            data = _json.loads(_Path(hist_env).read_text(encoding="utf-8"))
+            spec = data.get(channel, [])
+            if isinstance(spec, dict):
+                if "error" in spec:
+                    result = {"ok": False, "error": spec["error"]}
+                else:
+                    pages = spec.get("pages")
+                    if isinstance(pages, dict):
+                        key = cursor if cursor else (f"latest:{latest}" if latest else "")
+                        page = pages.get(key, {"messages": []})
+                        result = {"ok": True, **page}
+            elif isinstance(spec, list):
+                result = {"ok": True, "messages": list(spec)}
         hold_ch = _os.environ.get("FORGE_TEST_HISTORY_HOLD_CHANNEL")
         hold_active = _os.environ.get("FORGE_TEST_HISTORY_HOLD_ACTIVE")
         hold_ready = _os.environ.get("FORGE_TEST_HISTORY_HOLD_READY")
@@ -76,20 +92,7 @@ class _ZeroMissWebClient:
             deadline = _time.monotonic() + 10.0
             while not _Path(hold_release).exists() and _time.monotonic() < deadline:
                 _time.sleep(0.02)
-        hist_env = _os.environ.get("FORGE_TEST_HISTORY_FILE")
-        if hist_env and _Path(hist_env).exists():
-            data = _json.loads(_Path(hist_env).read_text(encoding="utf-8"))
-            spec = data.get(channel, [])
-            if isinstance(spec, dict):
-                if "error" in spec:
-                    return {"ok": False, "error": spec["error"]}
-                pages = spec.get("pages")
-                if isinstance(pages, dict):
-                    page = pages.get(cursor or "", {"messages": []})
-                    return {"ok": True, **page}
-            if isinstance(spec, list):
-                return {"ok": True, "messages": list(spec)}
-        return {"ok": True, "messages": []}
+        return result
 
 
 class _ZeroMissSocketModeClient:
@@ -894,3 +897,260 @@ def test_3_history_catchup_on_connect_and_reconnect_with_private_cursor_and_dedu
                     proc.terminate()
                     proc.wait(timeout=5)
             _stop_listener(listener, threads)
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="The local inbox uses owner-only Unix sockets")
+def test_4_compound_outage_recovery_edge_cases():
+    with tempfile.TemporaryDirectory(prefix="szm4-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        home = root / "home"
+        home.mkdir()
+        repo_a = _init_repo(root / "repo-a")
+        fake_modules = root / "fake"
+        fake_modules.mkdir()
+        (fake_modules / "sitecustomize.py").write_text(FAKE_ZERO_MISS_SDK, encoding="utf-8")
+
+        cfg_root = root / "cfg"
+        _write_cfg(cfg_root, [(repo_a, "C1", ["main"], True)])
+        cursor_path = cfg_root / "forge" / "slack" / "cursor-U1.json"
+        delivered_path = cfg_root / "forge" / "slack" / "delivered-U1.json"
+
+        history_file = root / "history.json"
+        history_calls = root / "history-calls.jsonl"
+        hold_active = root / "hold-active"
+        hold_ready = root / "hold-ready"
+        hold_release = root / "hold-release"
+
+        client_env = {
+            **os.environ,
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(cfg_root),
+            "PYTHONPATH": os.pathsep.join((str(SOURCE), os.environ.get("PYTHONPATH", ""))),
+        }
+        hold_env = {
+            "FORGE_TEST_HISTORY_HOLD_CHANNEL": "C1",
+            "FORGE_TEST_HISTORY_HOLD_ACTIVE": str(hold_active),
+            "FORGE_TEST_HISTORY_HOLD_READY": str(hold_ready),
+            "FORGE_TEST_HISTORY_HOLD_RELEASE": str(hold_release),
+        }
+
+        waiters: list[subprocess.Popen] = []
+        listener = None
+        threads: list[threading.Thread] = []
+
+        def _trigger_reconnect(proc, out_q: queue.Queue[str], expected_sid: str) -> None:
+            assert proc.stdin is not None
+            proc.stdin.write(json.dumps({"type": "reconnect"}) + "\n")
+            proc.stdin.flush()
+            assert out_q.get(timeout=5) == f"RECONNECTED {expected_sid}"
+
+        try:
+            # 1. Failed initial history request on a newly configured channel with no saved cursor:
+            #    preserves a connect-time baseline so the first missed wake on reconnect is delivered.
+            history_file.write_text(json.dumps({"C1": {"error": "internal_error"}}), encoding="utf-8")
+            listener, _, stdout_q, _, _, threads = _start_zm_listener(
+                root, "c4-1", home, repo_a, cfg_root, fake_modules,
+                history_file=history_file, history_calls=history_calls, extra_env=hold_env,
+            )
+            _wait_until(lambda: cursor_path.exists())
+            assert stat.S_IMODE(cursor_path.stat().st_mode) == 0o600
+            initial_baseline = json.loads(cursor_path.read_text(encoding="utf-8"))["C1"]
+
+            first_ts = f"{float(initial_baseline) + 10.0:.6f}"
+            history_file.write_text(json.dumps({
+                "C1": [
+                    {"type": "message", "user": "U2", "text": "<@U1> wake after failed initial history", "ts": first_ts},
+                ],
+            }), encoding="utf-8")
+            _trigger_reconnect(listener, stdout_q, "sess-2")
+            _wait_until(lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == first_ts)
+
+            res_first = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert res_first.returncode == 0, res_first.stderr
+            assert json.loads(res_first.stdout)["ts"] == first_ts
+
+            # 2a. Pagination beyond 50 pages (52 pages): oldest missed wake on page 52 is recovered.
+            base_sec = int(float(first_ts)) + 100
+            pages_52: dict[str, dict] = {}
+            for idx in range(52):
+                key = "" if idx == 0 else f"p-{idx + 1}"
+                msg_ts = f"{base_sec + (52 - idx)}.000100"
+                is_last = idx == 51
+                msg_text = "<@U1> wake on page 52" if is_last else f"chatter page {idx + 1}"
+                pages_52[key] = {
+                    "messages": [{"type": "message", "user": "U2", "text": msg_text, "ts": msg_ts}],
+                    "has_more": not is_last,
+                    "response_metadata": {"next_cursor": "" if is_last else f"p-{idx + 2}"},
+                }
+            history_file.write_text(json.dumps({"C1": {"pages": pages_52}}), encoding="utf-8")
+            _trigger_reconnect(listener, stdout_q, "sess-3")
+            expected_max_52 = f"{base_sec + 52}.000100"
+            expected_min_52 = f"{base_sec + 1}.000100"
+            _wait_until(lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == expected_max_52)
+
+            res_52 = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert res_52.returncode == 0, res_52.stderr
+            assert json.loads(res_52.stdout)["ts"] == expected_min_52
+
+            # 2b. has_more=True without a next_cursor falls back to latest=<min_ts> (inclusive=False);
+            #     unprogressable has_more=True with empty messages does NOT advance the cursor.
+            ts_lat_hi = f"{base_sec + 102}.000100"
+            ts_lat_lo = f"{base_sec + 101}.000100"
+            history_file.write_text(json.dumps({
+                "C1": {
+                    "pages": {
+                        "": {
+                            "messages": [{"type": "message", "user": "U2", "text": "newer no cursor", "ts": ts_lat_hi}],
+                            "has_more": True,
+                            "response_metadata": {"next_cursor": ""},
+                        },
+                        f"latest:{ts_lat_hi}": {
+                            "messages": [{"type": "message", "user": "U2", "text": "<@U1> wake via latest fallback", "ts": ts_lat_lo}],
+                            "has_more": False,
+                            "response_metadata": {"next_cursor": ""},
+                        },
+                    },
+                },
+            }), encoding="utf-8")
+            _trigger_reconnect(listener, stdout_q, "sess-4")
+            _wait_until(lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == ts_lat_hi)
+            res_lat = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert res_lat.returncode == 0, res_lat.stderr
+            assert json.loads(res_lat.stdout)["ts"] == ts_lat_lo
+
+            # Incomplete pagination (has_more=True, empty cursor, empty messages) preserves cursor.
+            history_file.write_text(json.dumps({
+                "C1": {"pages": {"": {"messages": [], "has_more": True, "response_metadata": {"next_cursor": ""}}}},
+            }), encoding="utf-8")
+            _trigger_reconnect(listener, stdout_q, "sess-5")
+            assert json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == ts_lat_hi
+
+            # 3. Mid-catchup reconnect generation isolation: while sess-6's C1 catch-up is paused,
+            #    sess-7 reconnects and delivers a live wake (ts_gen7_live). Releasing sess-6 must NOT
+            #    merge ts_gen7_live or skip ts_gen7_missed from the second outage.
+            ts_gen6_end = f"{base_sec + 201}.000100"
+            ts_gen7_missed = f"{base_sec + 202}.000100"
+            ts_gen7_live = f"{base_sec + 203}.000100"
+
+            main_w = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            waiters.append(main_w)
+            assert _read_line(main_w.stderr) == "Waiting for Slack messages on session main."
+
+            hold_active.write_text("1", encoding="utf-8")
+            history_file.write_text(json.dumps({
+                "C1": [{"type": "message", "user": "U2", "text": "chatter before second drop", "ts": ts_gen6_end}],
+            }), encoding="utf-8")
+            assert listener.stdin is not None
+            listener.stdin.write(json.dumps({"type": "reconnect"}) + "\n")
+            listener.stdin.flush()
+            _wait_until(hold_ready.exists, message="sess-6 C1 history call did not pause")
+
+            # While sess-6 is held in C1 catch-up, sess-7 reconnects and receives live wake ts_gen7_live.
+            listener.stdin.write(json.dumps({"type": "reconnect"}) + "\n")
+            listener.stdin.flush()
+            _send_human(listener, "ev-gen7-live", text="<@U1> live on sess-7", ts=ts_gen7_live, user="U2")
+            gen7_live_out, gen7_live_err = main_w.communicate(timeout=5)
+            assert main_w.returncode == 0, gen7_live_err
+            assert json.loads(gen7_live_out)["event_id"] == "ev-gen7-live"
+
+            # Prepare history for sess-7's upcoming pass BEFORE releasing sess-6 (sess-6 already
+            # snapshotted its own page before pausing on hold_release).
+            history_file.write_text(json.dumps({
+                "C1": [
+                    {"type": "message", "user": "U2", "text": "<@U1> live on sess-7", "ts": ts_gen7_live},
+                    {"type": "message", "user": "U2", "text": "<@U1> missed in second outage", "ts": ts_gen7_missed},
+                ],
+            }), encoding="utf-8")
+            hold_active.unlink(missing_ok=True)
+            hold_release.write_text("go", encoding="utf-8")
+            seen_reconn = {stdout_q.get(timeout=5), stdout_q.get(timeout=5)}
+            assert seen_reconn == {"RECONNECTED sess-6", "RECONNECTED sess-7"}
+            hold_ready.unlink(missing_ok=True)
+            hold_release.unlink(missing_ok=True)
+            _wait_until(lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == ts_gen7_live)
+
+            res_gen7 = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert res_gen7.returncode == 0, res_gen7.stderr
+            assert json.loads(res_gen7.stdout)["ts"] == ts_gen7_missed
+
+            # 4. Delivered live wake during failed history does NOT replay after listener restart,
+            #    while the missed outage wake IS recovered.
+            ts_outage_missed = f"{base_sec + 301}.000100"
+            ts_outage_live = f"{base_sec + 302}.000100"
+            ts_after_restart = f"{base_sec + 303}.000100"
+
+            history_file.write_text(json.dumps({"C1": {"error": "internal_error"}}), encoding="utf-8")
+            _trigger_reconnect(listener, stdout_q, "sess-8")
+
+            main_w2 = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            waiters.append(main_w2)
+            assert _read_line(main_w2.stderr) == "Waiting for Slack messages on session main."
+
+            _send_human(listener, "ev-live-during-fail", text="<@U1> delivered before restart", ts=ts_outage_live, user="U2")
+            out_lf, err_lf = main_w2.communicate(timeout=5)
+            assert main_w2.returncode == 0, err_lf
+            assert json.loads(out_lf)["event_id"] == "ev-live-during-fail"
+            _wait_until(lambda: delivered_path.exists())
+            assert stat.S_IMODE(delivered_path.stat().st_mode) == 0o600
+            assert json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == ts_gen7_live
+
+            # Restart listener while history now succeeds and returns both ts_outage_live and ts_outage_missed.
+            _stop_listener(listener, threads)
+            listener = None
+            history_file.write_text(json.dumps({
+                "C1": [
+                    {"type": "message", "user": "U2", "text": "<@U1> delivered before restart", "ts": ts_outage_live},
+                    {"type": "message", "user": "U2", "text": "<@U1> missed before restart", "ts": ts_outage_missed},
+                ],
+            }), encoding="utf-8")
+            listener, _, stdout_q, _, _, threads = _start_zm_listener(
+                root, "c4-2", home, repo_a, cfg_root, fake_modules,
+                history_file=history_file, history_calls=history_calls,
+            )
+            _wait_until(lambda: json.loads(cursor_path.read_text(encoding="utf-8"))["C1"] == ts_outage_live)
+
+            # First receipt is ts_outage_missed; next receipt is fresh barrier (ts_outage_live was NOT replayed).
+            res_rec = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, capture_output=True, text=True, timeout=5,
+            )
+            assert res_rec.returncode == 0, res_rec.stderr
+            assert json.loads(res_rec.stdout)["ts"] == ts_outage_missed
+
+            main_w3 = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=repo_a, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            waiters.append(main_w3)
+            assert _read_line(main_w3.stderr) == "Waiting for Slack messages on session main."
+            _send_human(listener, "ev-after-fail-restart", text="<@U1> fresh after restart", ts=ts_after_restart, user="U2")
+            out_ar, err_ar = main_w3.communicate(timeout=5)
+            assert main_w3.returncode == 0, err_ar
+            assert json.loads(out_ar)["event_id"] == "ev-after-fail-restart"
+        finally:
+            hold_release.write_text("cleanup", encoding="utf-8")
+            for proc in waiters:
+                if proc.poll() is None:
+                    proc.terminate()
+                    proc.wait(timeout=5)
+            if listener is not None:
+                _stop_listener(listener, threads)
