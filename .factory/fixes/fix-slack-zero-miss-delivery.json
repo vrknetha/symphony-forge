@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T06:22:29.405894+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T06:22:45.068603+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "731ef4a4c0284455b9a09787595eb3c903035dc3",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Prevent missed Slack messages by supporting mid-message mentions, buffering unarmed session wakes, and running a one-shot history catch-up on listener connect"
+  "why": "Prevent missed Slack messages by supporting mid-message mentions, buffering unarmed session wakes, and running a one-shot history catch-up on listener connect",
+  "worker": "antigravity"
 }
