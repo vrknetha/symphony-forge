@@ -69,14 +69,13 @@ def test_2_question_blocks_work_and_close_until_answered(repo, monkeypatch, sdk_
         gh.respond("pr", "list", exit=1, stderr="GitHub is unavailable\n")
     question = "Question: May I use the existing parser?"
     monkeypatch.setenv("STUB_SAY", "\n\n" + question)
-    before = repo.git("rev-list", "--count", "HEAD", cwd=folder)
+    before = repo.git("rev-parse", "HEAD", cwd=folder)
     asked = repo.forge("work", "BOARD/PAGE")
     assert asked.returncode == 0, asked.stderr
     assert question in asked.stdout and 'forge work BOARD/PAGE --note "<answer>"' in asked.stdout
-    # Old contract: the status and durable chat binding were the only two Forge commits.
-    # New contract (FORGE-RUNNER-EVENTS-1/VM): before a PR exists, close.share_wait also commits
-    # the open worker question and wait ID to branch state so another clone can see it.
-    assert int(repo.git("rev-list", "--count", "HEAD", cwd=folder)) == int(before) + 3
+    # The worker commits no code or answer; only Forge bookkeeping under .factory/ changes.
+    changed = repo.git("diff", "--name-only", f"{before}..HEAD", cwd=folder).splitlines()
+    assert changed and all(path.startswith(".factory/") for path in changed), changed
     record = repo.path / ".git" / "forge" / "threads" / "task" / "BOARD" / "PAGE.json"
     assert json.loads(record.read_text("utf-8"))["question"] == question
 

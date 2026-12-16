@@ -1,4 +1,4 @@
-"""Disconnected VM runner publishes stops, respects human merge, and resumes on answer."""
+"""Disconnected VM runner publishes stops, respects merge settings, and resumes on answer."""
 from __future__ import annotations
 
 STORY = "FORGE-RUNNER-EVENTS-1"
@@ -6,20 +6,23 @@ STORY = "FORGE-RUNNER-EVENTS-1"
 import json
 import os
 import signal
+import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 from conftest import GH_STUB, _install
 from test_close import env  # noqa: F401 -- pytest fixture import
-from test_land import URL, land  # noqa: F401 -- pytest fixture import
+from test_land import URL, _agent, land  # noqa: F401 -- pytest fixture import
 from test_runner_moves_approved_work_to_merge import (
     MULTI_GH,
     TWO_PART_PLAN,
     _approve,
     _install_process_tracker,
+    _lock_is_free,
     _setup_two_part_story,
     _wait_for,
     runner_cleanup,  # noqa: F401 -- pytest fixture cleans up background runner
@@ -118,52 +121,79 @@ def _install_vm_claude(bin_dir: Path) -> None:
     module.write_text(source, encoding="utf-8")
 
 
+def _install_push_blocker(remote_dir: Path, marker: Path) -> None:
+    hook = remote_dir / "hooks" / "pre-receive"
+    script = (
+        f"#!{sys.executable}\n"
+        "import pathlib, sys\n"
+        f"marker = pathlib.Path({marker.as_posix()!r})\n"
+        "for line in sys.stdin:\n"
+        "    old, new, ref = line.strip().split()\n"
+        "    if marker.exists() and ref == 'refs/heads/task/SHOP-1-ONE' and set(old) != {'0'}:\n"
+        "        sys.stderr.write('Simulated VM offline push rejection\\n')\n"
+        "        sys.exit(1)\n"
+    )
+    hook.write_text(script, encoding="utf-8")
+    hook.chmod(hook.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+
 def _stop_runner(config_dir: Path) -> None:
     info = config_dir / "forge" / "runner.json"
+    lock = config_dir / "forge" / "runner.lock"
     if not info.is_file():
         return
     try:
         pid = int(json.loads(info.read_text(encoding="utf-8")).get("pid", 0))
     except (OSError, ValueError):
         return
-    if pid > 0:
-        for sig in (signal.SIGTERM, signal.SIGKILL):
+    if pid <= 0:
+        return
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, timeout=10)
+    else:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            return
+        deadline = time.monotonic() + 2.5
+        while time.monotonic() < deadline and not _lock_is_free(lock):
+            time.sleep(0.05)
+        if not _lock_is_free(lock):
             try:
-                os.kill(pid, sig)
+                os.kill(pid, signal.SIGKILL)
             except OSError:
                 return
-            import time
-            for _ in range(50):
-                try:
-                    os.kill(pid, 0)
-                except OSError:
-                    return
-                time.sleep(0.05)
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline and not _lock_is_free(lock):
+        time.sleep(0.05)
 
 
 @pytest.mark.platform
 def test_4_vm_publishes_and_resumes(land, tmp_path, monkeypatch, claude_payload):
     """Test-audit: proves a detached VM runner advances approved work while the owner clone is
-    inactive, publishes a pre-PR worker question in branch state, continues independent work,
-    delivers human-safe Ready notices (never forge merge when merge = 'human' and never stale
-    Ready after a head change), resumes on VM answer, and keeps VM-local stops in --offline."""
+    inactive, surfaces failed pre-PR pushes in --offline and recovers on retry, delivers passive
+    owning-checkout and human-safe Ready notices (proving fresh-listener stale-Ready rejection
+    after head change and merge.py refusal under merge='human'), resumes after a VM answer, and
+    requires Ready before merging under merge='agent'."""
     owner = land.repo
     vm_dir = tmp_path / "vm"
     vm_config = tmp_path / "vm-config"
     vm_home = tmp_path / "vm-home"
     vm_config.mkdir()
     vm_home.mkdir()
-    remote = str(tmp_path / "remote.git")
-    owner.git("clone", "-q", remote, str(vm_dir))
+    remote_dir = tmp_path / "remote.git"
+    owner.git("clone", "-q", str(remote_dir), str(vm_dir))
     vm = owner.at(vm_dir)
 
     _install_vm_gh(land, tmp_path, vm_dir)
     _install_vm_claude(owner.bin)
+    block_push = tmp_path / "block-one-push"
+    _install_push_blocker(remote_dir, block_push)
     land.gh.respond("api", "user", stdout="alice\n")
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.2")
 
-    # Owner publishes one approved two-part story and one unapproved draft story, then goes inactive.
+    # Owner publishes an approved two-part story and an unapproved draft story, then goes inactive.
     owner.write("plans/DRAFT-1.md", UNAPPROVED_PLAN)
     owner.write(".factory/stories/DRAFT-1/story.json", json.dumps({"status": "draft", "branch": "story/DRAFT-1"}))
     owner.git("add", "plans/DRAFT-1.md", ".factory/stories/DRAFT-1/story.json")
@@ -193,53 +223,53 @@ def test_4_vm_publishes_and_resumes(land, tmp_path, monkeypatch, claude_payload)
         return path.read_text(encoding="utf-8") if path.is_file() else "<no vm runner log>"
 
     try:
+        # Block the pre-PR question push first to verify real VM-local failure reporting and recovery.
+        block_push.touch()
         vm.git("fetch", "-q", "origin")
         vm.git("pull", "-q", "--ff-only", "origin", "main")
-        # Plain forge next on the VM wakes the detached runner once and returns.
         woke = run_vm("next")
         assert woke.returncode == 0, woke.stdout + woke.stderr
 
-        # Detached VM runner starts SHOP-1/ONE (pre-PR worker question) and SHOP-1/TWO (Ready, human merge),
-        # while leaving unapproved DRAFT-1/HOLD untouched.
         pr_two = owner.bin / "pr-task-SHOP-1-TWO.json"
         pr_one = owner.bin / "pr-task-SHOP-1-ONE.json"
 
-        def one_question_published() -> bool:
-            if not owner.git("ls-remote", "origin", "refs/heads/task/SHOP-1-ONE"):
-                return False
-            owner.git("fetch", "-q", "origin", "task/SHOP-1-ONE")
-            raw = owner.git("show", "origin/task/SHOP-1-ONE:.factory/stories/SHOP-1/tasks/ONE.json")
-            data = json.loads(raw) if raw.strip() else {}
-            wq = data.get("worker_question") or {}
-            return "Which API version should this use?" in wq.get("question", "") and bool(wq.get("wait_id"))
+        def one_push_failure_recorded() -> bool:
+            offline = run_vm("next", "--offline")
+            return ("SHOP-1/ONE needs you:" in offline.stdout
+                    and "Could not publish the worker question for SHOP-1/ONE" in offline.stdout
+                    and "push -u origin task/SHOP-1-ONE" in offline.stdout)
 
         def two_ready_for_human() -> bool:
-            if not pr_two.is_file():
-                return False
-            return '"ready":' in json.loads(pr_two.read_text(encoding="utf-8")).get("body", "")
+            return pr_two.is_file() and '"ready":' in json.loads(pr_two.read_text(encoding="utf-8")).get("body", "")
 
-        _wait_for(lambda: one_question_published() and two_ready_for_human(), timeout=45, detail=vm_log)
+        _wait_for(lambda: one_push_failure_recorded() and two_ready_for_human(), timeout=60, detail=vm_log)
         assert not pr_one.exists(), "SHOP-1/ONE must publish its question before a pull request exists"
         assert not (owner.bin / "merged-task-SHOP-1-TWO").exists(), "human merge must wait"
         assert not owner.git("ls-remote", "origin", "refs/heads/task/DRAFT-1-HOLD"), "unapproved work must stay put"
 
+        # Restore connectivity and complete the outstanding pre-PR question push through Forge.
+        block_push.unlink()
+        republish = run_vm("close", "SHOP-1/ONE")
+        assert republish.returncode != 0 and "Which API version should this use?" in republish.stderr
+
         # Owner's clone fetches and runs passive forge next --wait:
-        # 1) Receives pre-PR worker question directed to the VM immediately from fetched branch state.
+        # 1) Receives pre-PR question directed to the owning checkout; no local runner starts.
         owner.git("fetch", "-q", "origin")
         notice = owner.forge("next", "--wait", timeout=30)
         assert notice.returncode == 0, notice.stdout + notice.stderr
         assert "SHOP-1/ONE needs you:" in notice.stdout, notice.stdout
         assert "Which API version should this use?" in notice.stdout, notice.stdout
-        assert 'on the VM or owning checkout, run forge work SHOP-1/ONE --note "<answer>"' in notice.stdout, notice.stdout
+        assert 'Next: on the owning checkout, run forge work SHOP-1/ONE --note "<answer>"' in notice.stdout, notice.stdout
+        assert not (tmp_path / "config" / "forge" / "runner.json").exists()
 
-        # 2) Next wait does not repeat SHOP-1/ONE; WaitWatcher discovers SHOP-1/TWO is Ready and
-        # delivers a human-safe merge notice (never conflict, never forge merge when merge = 'human').
+        # 2) Next wait does not repeat SHOP-1/ONE; discovers SHOP-1/TWO is Ready with passive
+        # human-merge guidance (resume `forge next --wait`, never plain `forge next` or `forge merge`).
         ready_notice = owner.forge("next", "--wait", timeout=30)
         assert ready_notice.returncode == 0, ready_notice.stdout + ready_notice.stderr
         assert "SHOP-1/ONE" not in ready_notice.stdout, ready_notice.stdout
         assert "SHOP-1/TWO needs you:" in ready_notice.stdout, ready_notice.stdout
         assert "SHOP-1/TWO is ready; a human merges its pull request:" in ready_notice.stdout, ready_notice.stdout
-        assert "Next: merge https://" in ready_notice.stdout, ready_notice.stdout
+        assert "Next: merge https://" in ready_notice.stdout and "then forge next --wait" in ready_notice.stdout, ready_notice.stdout
         assert "forge merge SHOP-1/TWO" not in ready_notice.stdout, ready_notice.stdout
         assert "Resolve the merge conflict." not in ready_notice.stdout, ready_notice.stdout
 
@@ -248,37 +278,42 @@ def test_4_vm_publishes_and_resumes(land, tmp_path, monkeypatch, claude_payload)
         assert refused_merge.returncode != 0
         assert 'merge = "human"' in refused_merge.stderr, refused_merge.stderr
 
-        # After a head change on SHOP-1/TWO without re-closing, no stale Ready notice appears.
+        # Move SHOP-1/TWO's PR head without re-closing so its recorded Ready commit is now stale.
         two_tree = tmp_path / "vm-SHOP-1-TWO"
-        vm.write("../vm-SHOP-1-TWO/extra.txt", "follow-up\n")
+        (two_tree / "extra.txt").write_text("follow-up\n", encoding="utf-8")
         subprocess.run(["git", "add", "extra.txt"], cwd=two_tree, check=True)
         subprocess.run(["git", "commit", "-q", "-m", "Move PR head"], cwd=two_tree, check=True)
         subprocess.run(["git", "push", "-q", "origin", "task/SHOP-1-TWO"], cwd=two_tree, check=True)
-        owner.git("fetch", "-q", "origin")
 
-        # Reconnect to the VM, answer SHOP-1/ONE in its owning checkout, and verify progress resumes
-        # and the old pre-PR question clears from the pushed branch state.
+        # Reconnect to the VM, answer SHOP-1/ONE in the owning checkout, and wait for it to reach Ready.
         answered = run_vm("work", "SHOP-1/ONE", "--note", "Use v2")
         assert answered.returncode == 0, answered.stdout + answered.stderr
-        owner.git("fetch", "-q", "origin")
-        cleared_state = json.loads(owner.git("show", "origin/task/SHOP-1-ONE:.factory/stories/SHOP-1/tasks/ONE.json"))
-        assert "worker_question" not in cleared_state, cleared_state
         _wait_for(lambda: pr_one.is_file() and '"ready":' in json.loads(pr_one.read_text(encoding="utf-8")).get("body", ""),
-                  timeout=45, detail=vm_log)
+                  timeout=60, detail=vm_log)
 
-        # Owner's clone receives Ready for SHOP-1/ONE and no stale Ready for SHOP-1/TWO.
-        second = owner.forge("next", "--wait", timeout=30)
-        assert second.returncode == 0, second.stdout + second.stderr
-        assert "SHOP-1/ONE is ready; a human merges its pull request:" in second.stdout, second.stdout
-        assert "SHOP-1/TWO" not in second.stdout, second.stdout
+        # A brand-new listener clone that has NEVER consumed SHOP-1/TWO's Ready notice fetches and runs
+        # `forge next --wait`: it must see SHOP-1/ONE Ready, never the cleared question, and never a
+        # stale Ready notice for SHOP-1/TWO's moved head.
+        fresh_dir = tmp_path / "fresh-listener"
+        owner.git("clone", "-q", str(remote_dir), str(fresh_dir))
+        fresh = owner.at(fresh_dir)
+        fresh.git("fetch", "-q", "origin")
+        fresh_wait = fresh.forge("next", "--wait", timeout=30)
+        assert fresh_wait.returncode == 0, fresh_wait.stdout + fresh_wait.stderr
+        assert "SHOP-1/ONE is ready; a human merges its pull request:" in fresh_wait.stdout, fresh_wait.stdout
+        assert "Which API version should this use?" not in fresh_wait.stdout, fresh_wait.stdout
+        assert "SHOP-1/TWO" not in fresh_wait.stdout, fresh_wait.stdout
 
-        # VM-local failures remain available via `forge next --offline` on the VM.
-        runner_state = vm_dir / ".git" / "forge" / "runner.json"
-        saved = json.loads(runner_state.read_text(encoding="utf-8")) if runner_state.is_file() else {}
-        saved.setdefault("failures", []).append("VM-local disk check failed.")
-        runner_state.write_text(json.dumps(saved), encoding="utf-8")
-        offline = run_vm("next", "--offline")
-        assert offline.returncode == 0, offline.stdout + offline.stderr
-        assert "VM-local disk check failed." in offline.stdout, offline.stdout
+        # Under merge = "agent", agent merge still requires Ready: unready SHOP-1/TWO is refused,
+        # while Ready SHOP-1/ONE merges cleanly.
+        _agent(land)
+        vm.git("fetch", "-q", "origin")
+        vm.git("pull", "-q", "--ff-only", "origin", "main")
+        unready_merge = run_vm("merge", "SHOP-1/TWO")
+        assert unready_merge.returncode != 0
+        assert "head changed" in unready_merge.stderr or "ready record" in unready_merge.stderr, unready_merge.stderr
+        ready_merge = run_vm("merge", "SHOP-1/ONE")
+        assert ready_merge.returncode == 0, ready_merge.stdout + ready_merge.stderr
+        assert (owner.bin / "merged-task-SHOP-1-ONE").exists()
     finally:
         _stop_runner(vm_config)

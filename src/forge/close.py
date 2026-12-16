@@ -214,6 +214,10 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         check_stop(item, state, top)
     question = owner_choices.worker_question(top, item, branch_pr(top, state))
     if question:
+        if (state.get("worker_question") and state.get("branch")
+                and repo.run("git", "rev-parse", f"origin/{state['branch']}", cwd=top).stdout.strip()
+                != repo.git("rev-parse", "HEAD", cwd=top)):
+            share_wait(top, item, state, push=True)
         repo.refuse(REFUSALS["question"], item=item, question=question)
     if cfg["test_place"] == "ci" and not cfg["checks"]:
         repo.refuse(REFUSALS["no_checks"])
@@ -764,21 +768,27 @@ def share_wait(top: Path, item: str, state: dict[str, Any], push: bool = False, 
             checks.push_after_checks(top, branch)
         _refresh_record(top, item, state, pr)
         return
-    if not question and not clear_question:
+    if not question and not clear_question and not push:
         return
-    current = repo.read_state(item, top) or state
+    current, what = repo.read_state(item, top) or state, "worker question"
     if question:
         current["worker_question"] = {"question": question[0], "wait_id": question[1], "at": repo.now()}
         repo.commit_state(f"{item} waits for an answer", repo.write_state(item, current, top), top=top)
         state["worker_question"], push = current["worker_question"], True
-    elif (current.get("worker_question") or {}).get("wait_id") == clear_question:
-        current.pop("worker_question", None)
-        repo.commit_state(f"Clear the answered question for {item}", repo.write_state(item, current, top), top=top)
-        state.pop("worker_question", None)
-        push = True
+    elif clear_question:
+        what = "answered question clearance"
+        if (current.get("worker_question") or {}).get("wait_id") == clear_question:
+            current.pop("worker_question", None)
+            repo.commit_state(f"Clear the answered question for {item}", repo.write_state(item, current, top), top=top)
+            state.pop("worker_question", None)
+            push = True
     if push and repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0:
-        with contextlib.suppress(repo.Refused, subprocess.CalledProcessError):
+        from forge import stops
+        try:
             checks.push_after_checks(top, branch)
+            stops.clear_failure(top, f"share-wait:{item}")
+        except (repo.Refused, subprocess.CalledProcessError) as exc:
+            stops.share_wait_failed(top, item, branch, what, exc)
 
 
 def merger(top: Path, state: dict[str, Any]) -> str:

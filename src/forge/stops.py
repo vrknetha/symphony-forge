@@ -428,6 +428,17 @@ def offline_report(top: Path) -> int:
     return 0
 
 
+def share_wait_failed(top: Path, item: str, branch: str, what: str, exc: Exception) -> None:
+    """Record a failed pre-PR wait push so the VM surfaces it in offline/wait notices."""
+    problem = (exc.problem if isinstance(exc, repo.Refused) else
+               (getattr(exc, "stderr", "") or str(exc))).strip().splitlines()[0]
+    msg = (f"Could not publish the {what} for {item} ({branch}): {problem}\n"
+           f"Next: git -C {repo.quote(str(top))} push -u origin {branch}")
+    head = repo.run("git", "rev-parse", "HEAD", cwd=top).stdout.strip()
+    failure(top, msg, source=f"share-wait:{item}", identity=f"{branch}:{head}")
+    print(f"Warning: {msg}", file=sys.stderr, flush=True)
+
+
 def failure(top: Path, message: str, *, source: str = "", identity: str = "") -> None:
     """Save a terminal result even if the runner exits before a chat reads it."""
     path = _path(top)
@@ -640,26 +651,29 @@ def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str,
     branch = state.get("branch") or (pr or {}).get("headRefName") or ""
     readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
     stage, _ = nextstep._item_readiness(item, readiness_state, top, runs=[], pr=pr, fetch=False)
+
+    def on_owner(cmd: str) -> str:
+        return f"on the owning checkout, run {cmd}" if remote_checkout else cmd
+
     for wait in nextstep.person_waits(top, item, readiness_state, stage or "started", pr):
         reason = wait["detail"]
         if wait["reason"] == "review loop":
             reason = reason or review.stop_question(top, item, readiness_state)
-            step = close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(item=item)
+            step = on_owner(close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(item=item))
         elif wait["reason"] == "worker question":
-            cmd = close.REFUSALS["question"][1].format(item=item)
-            step = f"on the VM or owning checkout, run {cmd}" if remote_checkout and not pr else cmd
+            step = on_owner(close.REFUSALS["question"][1].format(item=item))
         elif wait["reason"] == "merge":
             url = (pr or {}).get("url") or ""
             if close.merger(top, readiness_state) == "agent":
-                reason, step = f"{item} is ready to merge.", f"forge merge {item}"
+                reason, step = f"{item} is ready to merge.", on_owner(f"forge merge {item}")
             elif url:
                 reason = f"{item} is ready; a human merges its pull request: {url}"
-                step = f"merge {url}, then forge next"
+                step = f"merge {url}, then forge next --wait"
             else:
                 reason = f"{item} is ready; a human merges its pull request."
-                step = "merge its pull request on GitHub, then forge next"
+                step = "merge its pull request on GitHub, then forge next --wait"
         else:
-            reason, step = "Resolve the merge conflict.", f"forge close {item}"
+            reason, step = "Resolve the merge conflict.", on_owner(f"forge close {item}")
         return item, reason, f"Next: {step}"
     return None
 
@@ -707,7 +721,8 @@ def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tu
             merged.append((item, reason, work_queue._next_line(shared["next_step"])))
             seen.add(item)
             continue
-        if row := _remote_wait_stop(top, item, {"branch": branch}, pr):
+        if row := _remote_wait_stop(top, item, {"branch": branch}, pr,
+                                    remote_checkout=item not in items or items[item].tree is None):
             merged.append(row)
             seen.add(item)
     return has_relevant, merged
