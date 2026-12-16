@@ -119,23 +119,100 @@
       "security": false,
       "title": "Follow-up: Exercise the lifecycle timeout and unsafe-stop refusal paths",
       "work": 2
+    },
+    {
+      "area": "_start_background_listener() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 319,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Cancelling background startup leaves the detached listener running",
+      "work": 2
+    },
+    {
+      "area": "_inspect_listener_pid() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 413,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Stop rejects valid macOS listeners whose Python executable path contains spaces",
+      "work": 2
+    },
+    {
+      "area": "_build_status() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 225,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Unavailable listener status reports invented zero queues and unarmed sessions",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7885a2a6c10cd3c1823a94cc1ee53ce0432484bf5684ca2c9a74dbec188e85ad",
-    "changed": "cd49ebb4774e804c37a3ab660ac1d1c96f0817c042dc6ed88d438b68ff3b7053",
-    "commit": "a8cc3438b52f207cf832f9d7beb33a73d17d502f",
+    "branch_diff": "3f8872ebb7ca40957ca2a689a6cfc19743aa6f4304d54c496157a015aa182962",
+    "changed": "c1ced71fd9bd2a57afdcc6ce0fede339695ba836bf786f34aaca39ec20e3533d",
+    "commit": "5a68b7b5636fe5d1347e13f62b23a447ae5c8bfb",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "b471cc41-0760-4245-b8ba-99dae810072e",
-    "last_finding_number": 9,
+    "finding_numbers": {
+      "1": 10,
+      "2": 11,
+      "3": 12
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a developer presses Ctrl-C while waiting for a slow Slack connection.\nThe child starts in a separate session at line 313. Interrupting the readiness loop bypasses the termination and wait logic at line 330, so the child can subsequently connect, process messages and prevent another start even though the launch was cancelled. Keep ownership of the child until readiness succeeds and terminate and reap it on interrupted startup. The existing held-connect fake can exercise this path.\nAdds work: clean up interrupted startup; F 2 x H 2 = 4; 2 x C = 2",
+        "file": "src/forge/slack.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 319,
+        "priority": "P1",
+        "title": "Cancelling background startup leaves the detached listener running",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a macOS developer runs Forge from a virtual environment under a directory such as `Work Projects`.\nThe [macOS ps implementation](https://github.com/apple-oss-distributions/adv_cmds/blob/main/ps/print.c#L210-L239) joins arguments with spaces without shell quoting. `shlex.split(cmdline)` therefore splits the interpreter path into multiple tokens. `_is_listener_cmdline` rejects the second fragment before reaching `-P -m forge.slack listen`, and line 449 refuses to stop the verified inbox owner. Preserve argument boundaries when inspecting the process on macOS, while retaining the UID, lock and live PID checks.\nAdds work: handle spaces in the executable path; F 2 x H 2 = 4; 2 x C = 4",
+        "file": "src/forge/slack.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 413,
+        "priority": "P1",
+        "title": "Stop rejects valid macOS listeners whose Python executable path contains spaces",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a coordinator queries status after upgrading Forge while an older listener still holds the inbox lock.\nThe new unavailable-status handling correctly reports `running: true` and `connected: null`, but the same response fills every configured session with `mode: unarmed`, `armed: false` and `queued: 0` without receiving any session data. A machine consumer can consequently report an empty inbox while messages are waiting. This is separate from the settled configuration-change case and occurs with an unchanged configuration. Represent unavailable session state and counts as unknown or omit the live session entries. Extend the existing legacy-listener assertion to check this response.",
+        "file": "src/forge/slack.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 225,
+        "priority": "P1",
+        "title": "Unavailable listener status reports invented zero queues and unarmed sessions",
+        "work": 2
+      }
+    ],
+    "id": "0fb9c7d1-8cae-4b86-bc73-b0059a925bf3",
+    "last_finding_number": 12,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T14:04:17.777431+00:00",
@@ -171,6 +248,10 @@
       "at": "2026-12-16T00:02:03.893736+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T00:10:38.464410+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
