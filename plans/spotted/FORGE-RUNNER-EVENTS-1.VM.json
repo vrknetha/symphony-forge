@@ -67,6 +67,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_vm_runner.py\tTest: Prove the disconnected VM publishes its first question without manual recovery\tFORGE-RUNNER-EVENTS-1/VM",
+      "kind": "bug",
+      "path": "tests/test_vm_runner.py",
+      "line": 251,
+      "text": "Test: Prove the disconnected VM publishes its first question without manual recovery",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_vm_runner.py\tTest: a VM publishes stops the owner can see and act on under the existing approval and merge settings\tFORGE-RUNNER-EVENTS-1/VM",
       "kind": "bug",
       "path": "tests/test_vm_runner.py",
@@ -94,6 +105,17 @@
       "path": "src/forge/close.py",
       "line": 791,
       "text": "Not done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/stops.py\tPreserve human-only merge rules for pull requests discovered by the watcher",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 737,
+      "text": "Preserve human-only merge rules for pull requests discovered by the watcher",
       "from": "review",
       "item": "FORGE-RUNNER-EVENTS-1/VM",
       "status": "open",
