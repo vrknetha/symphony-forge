@@ -91,7 +91,7 @@
     "last_finding_number": 3,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -106,13 +106,18 @@
     {
       "at": "2026-12-16T15:07:09.430467+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-16T15:07:15.614033+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "9814c30c06dfcafa41a5fa60e8730930a0223310",
+    "close": "210f7687-af6e-489a-8230-c7ce21beb2c0",
+    "head": "8f8007864113e7cdaeb0a02bae30feddecc0df50",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
