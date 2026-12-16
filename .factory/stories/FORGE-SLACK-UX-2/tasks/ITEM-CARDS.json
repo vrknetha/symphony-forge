@@ -35,7 +35,7 @@
       "gain": 3,
       "harm": 3,
       "line": 294,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -58,67 +58,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "69ad6588ed91874099cca3b15b0a69f90f0135af1a1d1ff7f6b4eaa56f882ecb",
-    "changed": "c09acf686378c31b45592ea18175ff4a3645c418e89478ac4219534fb9f4fd5e",
-    "commit": "ed99019055acff2ac4afc5ce67e48f22a93e21c5",
+    "branch_diff": "7aa5260fc275932a301ac2ce14f78ab304387d5350cd1fd34ca39586380ce94b",
+    "changed": "28e1418138455600122bf45376520e5fa3454d1ec7fe4a44adc6ba2e0f6096f0",
+    "commit": "927034f3690f078bcfeb850e87b99420287313dc",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a coordinator writes \u201cMerged PR #629\u201d in a shipped update.\nThe formatter treats a plain PR number as an existing link and suppresses the available URL. The resulting card contains no clickable PR link. The URL substring check also mistakes `/pull/6290` for `/pull/629`. The new test at tests/test_slack_ux2.py:2900 explicitly expects the missing link. Turn the existing plain PR reference into a Slack link when the URL is known, and deduplicate actual URLs using a complete match.",
-        "file": "src/forge/slack_format.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 200,
-        "priority": "P1",
-        "title": "Not done: Messages sent with an item key include its published pull request link from Forge's real local records when available",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a coordinator sends a delayed shipped notice for an earlier prerequisite.\nLines 550\u2013553 decide merge order from timestamps and consult commit ancestry only for ties. A later commit with an earlier timestamp therefore lets the older prerequisite claim the unblock. [Git documents that clock skew can violate topological order](https://git-scm.com/docs/commit-graph). Verification also fails open when a downstream merge lookup raises at line 535 or the ancestry command errors at line 570. Require positive evidence that each prerequisite landed no later than the shipped commit, and omit candidates whose downstream status or ordering cannot be established. Exercise reversed commit timestamps in the command-level test.",
-        "file": "src/forge/slack_post.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 552,
-        "priority": "P1",
-        "title": "Not done: list only verified newly unblocked story parts whose prerequisites (including the shipped item itself) are all merged",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - an existing single-channel repository upgrades and runs forge sync.\nThe legacy configuration is created specifically for the installed status command. Its XDG directory is supplied only to that invocation, and the assertions check the parsed channel and sessions without checking the file afterward. This proof would pass if upgrade or sync replaced an existing configuration, or if status rewrote it after loading. Put the legacy configuration in the environment used by the upgrade and sync steps, then verify its contents and permissions remain unchanged and the installed command can still read it.",
-        "file": "tests/test_upgrade_to_installed_release.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 294,
-        "priority": "P1",
-        "title": "Test: Existing repositories receive the updates on upgrade while keeping existing configurations working unchanged",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\nCase: normal use - a detailed update already occupies most of a Slack section.\nThe formatter appends metadata to the existing section without checking the resulting length. A previously valid 2,980-character section exceeds [Slack's 3,000-character limit](https://docs.slack.dev/reference/block-kit/blocks/section-block/) with an ordinary PR link, making the entire post invalid. Put the metadata in a separate section when it would overflow the original one.\nAdds work: check the combined section length and separate overflowing metadata; F 1 x H 2 = 2; 2 x C = 2",
-        "file": "src/forge/slack_format.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 232,
-        "priority": "P2",
-        "title": "Follow-up: Keep enriched cards within Slack's section text limit",
-        "work": 2
-      }
-    ],
-    "id": "1d2c343f-38ba-403f-bcb1-1c7266643164",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "76a61d67-583d-4c2b-919d-4b31e7fedc9c",
     "last_finding_number": 4,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T14:04:17.777431+00:00",
@@ -169,6 +121,10 @@
       "at": "2026-12-16T06:40:53.728573+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T06:45:28.226317+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
