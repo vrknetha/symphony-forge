@@ -3,12 +3,25 @@
   "branch": "fix/value-effort-risk",
   "done_when": "The guide tells agents to score every option they propose, every plan and every blocking review finding on value, effort and risk from 1 to 5, marked as judgement and not measurement, ranked and shown as a table; stop questions show each finding's scores; the README explains how Forge does this with worked examples; new and upgraded repos get the guide",
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-10-11T15:22:40.205045+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T08:30:42.988524+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "why": "Options, review findings and plans reach the owner as long lists with no sense of which matter most; scoring each on value, effort and risk makes the choice quick"
+  "stuck": {
+    "close": null,
+    "head": "67613c3e2e6513602f03ffcad4714387393f188b",
+    "keys": {},
+    "round": null
+  },
+  "why": "Options, review findings and plans reach the owner as long lists with no sense of which matter most; scoring each on value, effort and risk makes the choice quick",
+  "worker": "antigravity"
 }
