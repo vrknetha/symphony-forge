@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_review_cause.py\tTest: Every code review records whether it immediately followed a clean AI review\tFORGE-REVIEWCAUSE-1/RECORD",
+      "kind": "bug",
+      "path": "tests/test_review_cause.py",
+      "line": 120,
+      "text": "Test: Every code review records whether it immediately followed a clean AI review",
+      "from": "blocking",
+      "item": "FORGE-REVIEWCAUSE-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_review_cause.py\tTest: Every code review run during close prints and records the plain-English cause that triggered it\tFORGE-REVIEWCAUSE-1/RECORD",
+      "kind": "bug",
+      "path": "tests/test_review_cause.py",
+      "line": 224,
+      "text": "Test: Every code review run during close prints and records the plain-English cause that triggered it",
+      "from": "blocking",
+      "item": "FORGE-REVIEWCAUSE-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
