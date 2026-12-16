@@ -46,10 +46,8 @@ $story_files
 
 Fix and commit merge conflicts from `forge land`. Ask the owner if you need a product decision.
 
-In the Forge source repo, resolve guide body conflicts in `src/forge/templates/skill.md`.
-Body-only edits reach both hosts immediately. If the generated entries conflict or need refreshing,
-run `uv run --frozen forge sync` and stage the refreshed entries before committing.
-If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
+In the Forge source repo, resolve guide conflicts in `src/forge/templates/skill.md`, run
+`uv run --frozen forge sync` if generated entries conflict, and align `docs/guide.md` if it conflicts.
 
 $delegation
 - Edit files only inside this checkout.
@@ -188,11 +186,11 @@ Other agent-recorded allowances must match the whole diff.
 
 Every `Not done:` finding blocks a fix, including one about builder details.
 An unmet Done-when item blocks even below the score bar or in a light review.
-If close prints a `forge fix amend` step, wait for the coordinator to update Done when before
-more work. Leave dropping or restoring the fix to the owner and coordinator; a dropped fix
-must be restored before reusing its checkout. Confirmed merges save verified work
-under `.git/forge/recovery/<item>/` before removal; see `run-reference.md` and the
-drop rule in `SKILL.md`. Leave kept files until the owner decides.
+If close prints `forge fix amend`, wait for the coordinator to update Done when. For a confirmed
+regression, the coordinator links it with `--regression-of <origin>` and `--escape-kind` on
+`forge fix start` or `fix amend`. Only the owner and coordinator drop or restore a fix (restore
+before reusing its checkout). Confirmed merges save local work under `.git/forge/recovery/<item>/`;
+leave kept files for the owner (see `run-reference.md`).
 
 Never run `forge fix allow-large`. After the owner agrees, the coordinator can record the fix allowance during an open round.
 If the commit hook refuses a fix that exceeds five files, stop and report the refusal in your last message.
