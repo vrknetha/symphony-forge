@@ -21,6 +21,39 @@
       "item": "FORGE-ESCAPES-1/LINK",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/escapes.py\tRefuse regression amendments when the remote default branch cannot be verified",
+      "kind": "edge",
+      "path": "src/forge/escapes.py",
+      "line": 24,
+      "text": "Refuse regression amendments when the remote default branch cannot be verified",
+      "from": "review",
+      "item": "FORGE-ESCAPES-1/LINK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/escapes.py\tReject unverifiable Forge item landings at shallow history boundaries",
+      "kind": "edge",
+      "path": "src/forge/escapes.py",
+      "line": 59,
+      "text": "Reject unverifiable Forge item landings at shallow history boundaries",
+      "from": "review",
+      "item": "FORGE-ESCAPES-1/LINK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/escapes.py\tResolve hexadecimal origins as commit IDs without accepting named Git refs",
+      "kind": "edge",
+      "path": "src/forge/escapes.py",
+      "line": 165,
+      "text": "Resolve hexadecimal origins as commit IDs without accepting named Git refs",
+      "from": "review",
+      "item": "FORGE-ESCAPES-1/LINK",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }

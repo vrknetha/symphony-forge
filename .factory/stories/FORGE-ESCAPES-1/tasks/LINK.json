@@ -41,23 +41,100 @@
       "security": false,
       "title": "Later: METRICS owns the board summary and installed-release upgrade proof for item 3",
       "work": 3
+    },
+    {
+      "area": "default_ref() in src/forge/escapes.py",
+      "file": "src/forge/escapes.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 24,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Refuse regression amendments when the remote default branch cannot be verified",
+      "work": 2
+    },
+    {
+      "area": "_landing_commit() in src/forge/escapes.py",
+      "file": "src/forge/escapes.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 59,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Reject unverifiable Forge item landings at shallow history boundaries",
+      "work": 2
+    },
+    {
+      "area": "resolve_regression() in src/forge/escapes.py",
+      "file": "src/forge/escapes.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 165,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Resolve hexadecimal origins as commit IDs without accepting named Git refs",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "36791c8a21ec6c63d35243c8e29723b12940409394c696e67f5c798459809616",
-    "changed": "55b4f56ecdf0ff0197c78e0ba490897a4ace9767fa7cd11c5fe6b994654c48ad",
-    "commit": "aa3decfe676240cff890d63a4b221aa422e006da",
+    "branch_diff": "79ea0c5d4a12391c2be6d4c40b706bc18324316c18bf1c4b06fc4dfbe60ca194",
+    "changed": "8b4d54ed6c893008428da5bde59221e42ba78bc2cb63eff8d00d8f7050388cfe",
+    "commit": "b901d8ccb1cea087b88153bce6376c6e1b8d7177",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "1ee98984-8fe4-4cf2-8e0c-e05bcddadbad",
-    "last_finding_number": 3,
+    "finding_numbers": {
+      "1": 4,
+      "2": 5,
+      "3": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an adopted checkout has a restricted fetch refspec and a local default branch containing unpushed commits.\n`default_ref` explicitly returns the local branch when the remote-tracking ref cannot be resolved. Both the already-merged check and origin verification in `fix amend` then use that local history while reporting verification against `origin/<default>`. This permits an unpushed commit to be recorded as a confirmed merged origin. Fetch the discovered remote branch explicitly or refuse the amendment if it cannot be verified. The divergent-branch test only exercises a checkout where the remote-tracking ref exists.",
+        "file": "src/forge/escapes.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 24,
+        "priority": "P1",
+        "title": "Refuse regression amendments when the remote default branch cannot be verified",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a developer links an older merged fix from a shallow checkout.\n`_landing_commit` accepts the first apparent addition of the record. [Git treats shallow boundary commits as roots](https://git-scm.com/docs/shallow), and [git log normally compares roots against an empty tree](https://git-scm.com/docs/git-log). Consequently, a depth-one checkout can attribute every existing Forge record to the current default-branch tip, regardless of when it landed. The unrestricted fallback can also substitute a later record edit for an unavailable addition. Require evidence of the actual landing, deepening the history or refusing the link when it cannot be established.",
+        "file": "src/forge/escapes.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 59,
+        "priority": "P1",
+        "title": "Reject unverifiable Forge item landings at shallow history boundaries",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a repository has a hexadecimal branch or release tag, such as `feed` or `20260101`.\n`rev-parse --verify <raw>^{commit}` accepts [symbolic Git references](https://git-scm.com/docs/gitrevisions) as well as abbreviated object IDs. If the named ref points to a default-branch ancestor, the resolver accepts it even when the resulting SHA does not begin with the supplied characters. This can silently attribute a nonexistent fix slug or mistyped commit prefix to an unrelated change. Resolve the input as an unambiguous object-ID prefix and verify the resulting commit before saving it.",
+        "file": "src/forge/escapes.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 165,
+        "priority": "P1",
+        "title": "Resolve hexadecimal origins as commit IDs without accepting named Git refs",
+        "work": 2
+      }
+    ],
+    "id": "1469e857-935b-45da-85c1-0b947c4fd888",
+    "last_finding_number": 6,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T14:50:06.612704+00:00",
@@ -85,6 +162,10 @@
       "at": "2026-12-16T15:53:15.415388+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T16:05:01.070494+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
