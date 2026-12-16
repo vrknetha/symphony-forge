@@ -7,11 +7,29 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b07bc3538b420c7112074fd051dcbc41c2979d49baa707e069a0a29fcfabad77",
+    "changed": "9047af8c97731e2c78a6cd98713d281469903e21faecebced1344df3cdad6909",
+    "commit": "c6510741f49eb2937698706dee0a9d386e1704fd",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4b44bfbb-d3bf-44a1-acc3-150c34dedf9c",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T04:20:12.928023+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T04:26:05.007023+00:00",
+      "step": "review"
     }
   ],
   "touch_tracking": true,
