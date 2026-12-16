@@ -2,8 +2,217 @@
   "accounting_since": "2026-12-16T11:49:01.067728+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-VM",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "share_wait() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 780,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
+      "work": 2
+    },
+    {
+      "area": "_remote_wait_stop() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 657,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Remote stop instructions can start a competing runner in the listening checkout",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 865,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    },
+    {
+      "area": "test_4_vm_publishes_and_resumes() in tests/test_vm_runner.py",
+      "file": "tests/test_vm_runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 273,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: a VM publishes stops the owner can see and act on under the existing approval and merge settings",
+      "work": 2
+    },
+    {
+      "area": "test_28_sync() in tests/test_setup.py",
+      "file": "tests/test_setup.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 174,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: New repos get this behavior at setup and existing repos get it on upgrade, with guidance for starting the VM coordinator and receiving",
+      "work": 2
+    },
+    {
+      "area": "_stop_runner() in tests/test_vm_runner.py",
+      "file": "tests/test_vm_runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 130,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests own and clean up every process they start",
+      "work": 2
+    },
+    {
+      "area": "test_4_vm_publishes_and_resumes() in tests/test_vm_runner.py",
+      "file": "tests/test_vm_runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 278,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches",
+      "work": 2
+    },
+    {
+      "area": "test_4_vm_publishes_and_resumes() in tests/test_vm_runner.py",
+      "file": "tests/test_vm_runner.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 228,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Exercise a pre-PR question published after the listener starts waiting",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9bac34d0a439830cda4e2db7340d342dcd5b34945982dd94c67fa83cb718df6f",
+    "changed": "d692639bf0d8408a25ab4e135cedfad8d53efca0180f8b607c3c3ce2dc4a52eb",
+    "commit": "53c16c84f290a08a2a78b842c761e7f4158bbf57",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7,
+      "8": 8
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - the VM loses connectivity or a checked push is refused when a worker asks a question.\nThe pre-PR publication path suppresses both `repo.Refused` and `CalledProcessError` from `push_after_checks`. The VM can therefore stop locally while the owner sees no question in the other clone. The same suppression can leave an answered question published. Surface the failed publication through the existing runner failure reporting and provide a way to complete the outstanding push.",
+        "file": "src/forge/close.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 780,
+        "priority": "P1",
+        "title": "Not done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - the owner receives a human-merge notice on the laptop and follows its next step.\nBoth human-merge instructions at lines 657 and 660 end with plain `forge next`. The new guide explicitly says that command wakes the detached runner, so following the notice activates the listening clone while the VM owns delivery. Line 650 also drops the owning-checkout instruction for worker questions once a PR exists. Keep the listener passive by directing work commands to the owning checkout and telling the listener to resume `forge next --wait`.",
+        "file": "src/forge/stops.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 657,
+        "priority": "P1",
+        "title": "Remote stop instructions can start a competing runner in the listening checkout",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Gate\nCase: normal use - validating the disconnected coordinator and the guidance delivered to clients.\nThe recorded live commands exercise offline reporting and incompatible flags. Neither starts the VM runner, receives a published decision in another clone, nor resumes work after an answer. Reading the template and upgrade test source also does not exercise setup or upgrade. Record the actual user-facing walkthrough and observed results for both covered items.",
+        "file": "src/forge/templates/skill.md",
+        "gain": 4,
+        "harm": 2,
+        "line": 865,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a previously Ready PR receives another commit, or the repository uses agent merge.\nThe test consumes TWO's Ready notice before changing its head, then checks that a single subsequent wait returns ONE. Ordinary notice deduplication or ordering can satisfy that assertion even if TWO is still incorrectly considered Ready. Exercise the changed head from a listener that has never consumed its Ready notice. The supplied proof also exercises only human merge and would pass if agent merge proceeded before Ready. Include command-level evidence for that setting.",
+        "file": "tests/test_vm_runner.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 273,
+        "priority": "P1",
+        "title": "Test: a VM publishes stops the owner can see and act on under the existing approval and merge settings",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - an existing client upgrades to the installed release.\nThe added assertions inspect the current package metadata and the two guides in the sync fixture. They would still pass if the installed-release upgrade left an existing client's guides unchanged. The proof list supplies no installed-release upgrade result establishing delivery of the VM instructions and preservation of settings. Include the existing upgrade check's observed result and verify the upgraded guides against the shipped guidance.",
+        "file": "tests/test_setup.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 174,
+        "priority": "P1",
+        "title": "Test: New repos get this behavior at setup and existing repos get it on upgrade, with guidance for starting the VM coordinator and receiving",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - running the new platform test on Windows with a live detached runner.\nThe standard requires \u201cTests own and clean up every process they start, even after a crash.\u201d Building the signal tuple accesses [Unix-only SIGKILL](https://docs.python.org/3.11/library/signal.html#signal.SIGKILL) before sending any signal, so Windows teardown raises and leaves the runner behind. The subsequent `os.kill(pid, 0)` probe also has [different Windows semantics](https://docs.python.org/3.11/library/os.html#os.kill). Use platform-safe process cleanup for the VM runner.",
+        "file": "tests/test_vm_runner.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 130,
+        "priority": "P1",
+        "title": "Standard: Tests own and clean up every process they start",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the VM runner fails locally or its persistence implementation changes.\nThe standard says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d Lines 276\u2013279 manufacture a failure in runner.json, so the test passes even if the runner never persists actual failures. Lines 211\u2013214 and 264\u2013265 also assert private question fields, and tests/test_steer_question.py:79 requires exactly three commits. Trigger a real failure through the worker fixture and verify notices, recovery and question clearance through the CLI without requiring a particular commit count or record layout.",
+        "file": "tests/test_vm_runner.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 278,
+        "priority": "P1",
+        "title": "Standard: Tests check behaviour at the boundary the user touches",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nThe test repeatedly fetches the task branch until the question exists, then fetches again before starting `forge next --wait`. This proves delivery from an already refreshed clone. It does not establish that the documented outstanding wait discovers a later pre-PR question. The changed wait-state reader uses remote-tracking refs and the watcher path shown handles open PRs. Start the listener before publication and verify delivery without another manual fetch.",
+        "file": "tests/test_vm_runner.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 228,
+        "priority": "P2",
+        "title": "Follow-up: Exercise a pre-PR question published after the listener starts waiting",
+        "work": 2
+      }
+    ],
+    "id": "45337c5d-44a4-4e5e-b86e-8220eb788c96",
+    "last_finding_number": 8,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -109,6 +318,10 @@
       "at": "2026-12-16T11:49:23.265141+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T12:20:48.024143+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
