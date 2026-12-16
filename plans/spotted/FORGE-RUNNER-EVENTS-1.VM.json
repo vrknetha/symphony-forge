@@ -78,11 +78,33 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/close.py\tNot done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 791,
+      "text": "Not done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_vm_runner.py\tFollow-up: Exercise a pre-PR question published after the listener starts waiting",
       "kind": "edge",
       "path": "tests/test_vm_runner.py",
       "line": 228,
       "text": "Follow-up: Exercise a pre-PR question published after the listener starts waiting",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_vm_runner.py\tStandard: Tests check behaviour at the boundary the user touches",
+      "kind": "edge",
+      "path": "tests/test_vm_runner.py",
+      "line": 291,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
       "from": "review",
       "item": "FORGE-RUNNER-EVENTS-1/VM",
       "status": "open",
