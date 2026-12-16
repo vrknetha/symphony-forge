@@ -9,7 +9,7 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, checks, close, codex, dependency_time, docskip, fasttest, github, init, pr_database, prcheck, quicktest, repo, review, review_skip, story, task, time_records
+from forge import board_facts, checks, close, codex, dependency_time, docskip, fasttest, github, init, pr_database, prcheck, quicktest, repo, review, review_cause, review_skip, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -334,9 +334,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     else:
                         print(f"Pull request CI runs the combined change's tests. "
                               f"If the wait ends, run forge merge {item} after the checks pass.", flush=True)
-                    state["review"].update(
-                        changed=review.fingerprint(combined, item, worktree, state, checked_default),
-                        branch_diff=review.fingerprint(combined, item, worktree, state, checked_default, branch_diff=True))
+                    review_cause.refresh_review(state["review"], combined, item, worktree, state, checked_default)
                     close._save(worktree, item, state, "Keep the review on the combined change")
                     head = repo.git("rev-parse", "HEAD", cwd=worktree)
                     checks.push_after_checks(worktree, branch, slot=getattr(args, "check_slot", None))
