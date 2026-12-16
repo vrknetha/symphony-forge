@@ -5,7 +5,7 @@
   "done_when": "1) In src/forge/land_outcome.py, classify codex.REFUSALS['busy'] as a 'lock' wait (matching land.REFUSALS['item_locked']); 2) in src/forge/runner.py, when a runner child exits with a 'lock' wait or a live worker holds the item's lock, watch the active worker/land lock and retry automatically once it releases instead of creating an owner stop; 3) prove via subprocess test in tests/test_runner_uses_land_outcomes.py (or a focused runner test) that a live worker collision waits and resumes automatically without creating a 'Needs you' stop, while preserving existing owner stops on real refusals; new and existing repos get this via normal install/upgrade.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -49,7 +49,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T15:40:27.694702+00:00",
@@ -68,12 +68,23 @@
       "at": "2026-12-16T15:51:38.927692+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-16T16:08:35.256269+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T15:51:38.927692+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_runner_uses_land_outcomes.py",
-    "wait_id": "2ede0bd0-2ea4-4c9a-ba55-0a47009acc45"
+    "reason": "Owner chose one more round to tighten the lock-wait test so it proves no second child launches while the lock is held.",
+    "wait_id": "2ede0bd0-2ea4-4c9a-ba55-0a47009acc45",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -81,7 +92,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "5409ed2c5cd9a1edbf341450"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "When a manual forge work/close/land holds a live worker lock and the background runner collides with it, codex.REFUSALS['busy'] is not classified as a lock wait, causing a permanent owner stop instead of waiting for the live worker to exit.",
   "worker": "antigravity"
 }
