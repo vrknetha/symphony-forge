@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_escapes.py\tTest: Prove a metadata-only amendment leaves the fix blocked on its existing owner wait\tFORGE-ESCAPES-1/LINK",
+      "kind": "bug",
+      "path": "tests/test_escapes.py",
+      "line": 144,
+      "text": "Test: Prove a metadata-only amendment leaves the fix blocked on its existing owner wait",
+      "from": "blocking",
+      "item": "FORGE-ESCAPES-1/LINK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_escapes.py\tTest: Verify default-branch membership and active-fix restrictions on regression links\tFORGE-ESCAPES-1/LINK",
+      "kind": "bug",
+      "path": "tests/test_escapes.py",
+      "line": 96,
+      "text": "Test: Verify default-branch membership and active-fix restrictions on regression links",
+      "from": "blocking",
+      "item": "FORGE-ESCAPES-1/LINK",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
