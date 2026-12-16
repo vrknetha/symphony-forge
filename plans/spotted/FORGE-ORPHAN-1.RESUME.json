@@ -65,6 +65,17 @@
       "item": "FORGE-ORPHAN-1/RESUME",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_orphan_runner.py\tGate: Cleanup retry test depends on private recovery records",
+      "kind": "edge",
+      "path": "tests/test_orphan_runner.py",
+      "line": 390,
+      "text": "Gate: Cleanup retry test depends on private recovery records",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
