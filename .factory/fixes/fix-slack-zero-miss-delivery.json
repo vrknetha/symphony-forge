@@ -5,7 +5,7 @@
   "done_when": "In src/forge/slack_transport.py and src/forge/slack_inbox.py: (1) listed humans' messages containing <@USER_ID> or <@BOT_USER_ID> anywhere in the message body (not only at index 0) wake the channel's main session, while leading <@ID> <session>: routing and thread-follow/handoff rules continue to take precedence; (2) addressed messages arriving when a session has no armed wait or channel are buffered per (channel, session) up to the bounded queue limit while still logging the unarmed warning and adding :warning: immediately (preserving existing tests), and drain immediately when forge-slack wait or channel connects (adding :eyes: on delivery); (3) on Socket Mode connect and reconnect, the listener runs one conversations.history catch-up pass per configured channel using a private 0600 per-user cursor file (~/.config/forge/slack/cursor-<user_id>.json) with zero periodic polling and full deduplication by ts/event_id; all existing tests in tests/test_slack_ux.py, tests/test_slack_ux2.py, and tests/test_slack_wake.py continue passing and new offline tests in tests/test_slack_zero_miss.py prove all three behaviors; both modules stay under 1,200 lines.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "known": [
     {
@@ -200,7 +200,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T06:22:29.405894+00:00",
@@ -240,12 +240,23 @@
       "at": "2026-12-16T07:00:37.978282+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-16T07:02:03.085499+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T07:00:37.978282+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/slack_transport.py",
-    "wait_id": "4be6984f-8ffc-4e5f-8278-b505a4ba2e05"
+    "reason": "Owner chose one more round to fix all 4 remaining compound-outage edge cases (unbounded pagination or safe resumption beyond 5,000 messages, failed initial history baseline, mid-catchup reconnect generation isolation, and persisted live-wake dedupe across history-failure restart)",
+    "wait_id": "4be6984f-8ffc-4e5f-8278-b505a4ba2e05",
+    "worker_round": 2
   },
   "stuck": {
     "close": "9114f25e-aac5-47ec-a0de-750f945ca305",
@@ -259,10 +270,11 @@
     "round": 1
   },
   "touch_ids": [
-    "9f6cae5f65c0c7eecc186085"
+    "9f6cae5f65c0c7eecc186085",
+    "b38333f941fea3909158d5bf"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Prevent missed Slack messages by supporting mid-message mentions, buffering unarmed session wakes, and running a one-shot history catch-up on listener connect",
   "worker": "antigravity"
 }
