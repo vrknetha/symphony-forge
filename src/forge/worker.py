@@ -24,10 +24,10 @@ HERE = Path(__file__).parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
 TEST_PATHS = repo.TEST_PATHS
 REVIEW_LOOP = (
-    "A fix gets one full review. A story part gets up to two. "
-    "Ordinary open findings become named follow-ups at the limit. "
-    "Repair an open P0 or required finding in the first round. If either remains open "
-    "after the second review, wait for the owner's choice of one more round, split or accept. "
+    "A fix gets one full review. A story part gets up to two. Ordinary open findings become named follow-ups at the limit. "
+    "Repair an open P0 or required finding in the first round. If either remains open after the second review, wait for the owner's choice of one more round, split or accept. "
+    "From round two, new blocking P1 `Simpler:` findings also stay open and wait for the owner's choice at the review limit. "
+    "When repairing a finding, choose the smallest sufficient fix and reuse any existing helper named in the finding (or explain in the commit why the existing path cannot cover the case) rather than building a larger custom subsystem. "
     "If close applied the owner's policy for a lower required finding, complete that repair round. "
     "At the cold-read limit, open story notes become checks the builders must prove. "
     "A spec or decision keeps them as accepted risks.")

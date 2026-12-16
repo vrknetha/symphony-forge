@@ -800,9 +800,10 @@ The first worker brief points to the standards and release notes. It includes th
 design notes for screen work and for a fix started without a kind. For work marked as non-screen,
 it points to the design files.
 
-**Finding forms.** `Simpler: <cut> → <replacement>` is P2, or P1 when a new moving part isn't
-named in the story. Untraced work: `Cut or defer: <item>`. An unmet Done-when item:
-`Not done: <item>` (P1). A missing rule-11 basic is its own P1, never `Simpler:`.
+**Finding forms.** `Simpler: <cut> → <replacement>` is P2 advice, or P1 (including on repair
+rounds) for an unnamed moving part or demonstrable substantial over-engineering. Untraced work:
+`Cut or defer: <item>`. Unmet Done-when: `Not done: <item>` (P1). A missing rule-11 basic is
+its own P1, never `Simpler:`.
 Every `Not done:` finding blocks a fix, including one about builder details.
 For a story task, a `Not done` finding blocks only when it names a covered Done-when item
 the change misses as written. A case the Done-when does not name, such as another language, platform, shell,
