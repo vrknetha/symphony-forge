@@ -61,9 +61,10 @@ New repos get these rules at setup. Existing repos get them on upgrade.
 The owner can set added_work_min_gain to 3, 4 or 5 and always_block to a list of kinds in
 forge.toml. Record the owner's settings in a fix whose `--done` names `forge.toml`. They apply after it merges, from the default
 branch. `Adds work: <what>` marks a finding that asks for another check, retry, guard or flag.
-An unfloored fix-now finding below the minimum becomes a Known issue with its scores and reason.
-Harm 4 or more, Gain 5 and every score floor still block. `Must: <kind>: <gap>` holds a listed
-kind at any score, even for a rare case or in a light review. The worker cannot decline it.
+An unfloored fix-now finding below the minimum, or with `F x H < 2 x C`, becomes a follow-up in
+Known issues with its scores and reason. Harm 4 or more, Gain 5, Security, Data loss, Migration,
+approved `Not done:` blockers, and every score floor still block. `Must: <kind>: <gap>` holds a
+listed kind at any score, even for a rare case or in a light review. The worker cannot decline it.
 Only the owner can accept it. Without these settings, new and existing repos keep today's bar.
 An upgrade adds no setting. Plan reads and prototype sign-off keep today's bar.
 
