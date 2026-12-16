@@ -145,7 +145,7 @@
     "last_finding_number": 8,
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "status": "fixing",
   "steps": [
     {
@@ -290,6 +290,11 @@
       "choice": "more",
       "round": 3,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T10:52:33.366363+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -302,14 +307,13 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "77b44c99-78a9-4b29-82e9-84759005802e",
-    "head": "ffcb2096601f359176cfa5284d488790de4b84a0",
+    "close": "f897a902-7f04-46d0-8a36-e793cebd12c9",
+    "head": "49d682aed0fc376907a90b3e9192fab76aa70275",
     "keys": {
-      "the open P0 not done: 2. one wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens in src/forge/github_watch.py": 2,
-      "the open P0 runner can record a merge for the wrong pull request in src/forge/github_watch.py": 2,
-      "the open P0 test: 2. one wait returns when a new stop arrives or no work remains, without timer polling in tests/test_wait_for_teammate_stop.py": 2
+      "the open P0 not done: 2. one wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens in src/forge/github_watch.py": 3,
+      "the open P0 runner can record a merge for the wrong pull request in src/forge/github_watch.py": 3
     },
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "052159b714d6671b4479cc70",
