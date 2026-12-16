@@ -2,8 +2,123 @@
   "accounting_since": "2026-12-16T03:17:39.989502+00:00",
   "branch": "task/FORGE-SLACK-UX-2-THREAD-FOLLOW",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "listen.event() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 187,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Human replies inside an active single-coordinator thread wake that coordinator automatically without re-tagging",
+      "work": 3
+    },
+    {
+      "area": "_should_track_outgoing() in src/forge/slack_post.py",
+      "file": "src/forge/slack_post.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 273,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: stay silent on ambiguous broadcast threads until one destination is named",
+      "work": 3
+    },
+    {
+      "area": "listen.event() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 221,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Human replies inside an active single-coordinator thread wake that coordinator automatically for up to 24 hours",
+      "work": 2
+    },
+    {
+      "area": "test_4_active_thread_follow_replies() in tests/test_slack_ux2.py",
+      "file": "tests/test_slack_ux2.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 2271,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 4. Active thread-follow replies, broadcast ambiguity and 24-hour expiry",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "fdc408774c346f2e4cc4e7191c2636274e81a7599d290e52781a21b9416425ee",
+    "changed": "b1ba75bb25ad9ce82ccc128d3fcab318c571f11585693872eaa9e9a6a93a6210",
+    "commit": "677cb107de33fced5b3b0887dd1fb75018896e5e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a coordinator answers a human teammate and that teammate replies without tagging anyone.\nThe sender check at slack_transport.py:187 accepts only the local user and configured bot owners. A teammate listed solely in `[people]` is excluded, even though the new outgoing logic tracks ordinary answers to them. Conversely, every other accepted human is a bot owner, so slack_post.py:299 and slack_transport.py:157 classify an ordinary answer to them as a handoff and clear tracking. The ordinary teammate conversation therefore has no working path outside self-replies. Reconcile the trusted-human and ordinary-reply rules so a human teammate can complete this flow without being treated as a coordinator handoff.",
+        "file": "src/forge/slack_transport.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 187,
+        "priority": "P1",
+        "title": "Not done: Human replies inside an active single-coordinator thread wake that coordinator automatically without re-tagging",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - two coordinators on different laptops respond to the same forge-all discussion without specifying a destination.\nEvery unaddressed send returns True here and registers its own listener as the thread owner. Neither listener clears its subscription when the other sends an unaddressed bot reply. Consequently both coordinators wake on the next plain human reply, even though the broadcast thread has multiple participants and nobody selected a destination. Preserve the ambiguity across these replies until ownership is unambiguous.",
+        "file": "src/forge/slack_post.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 273,
+        "priority": "P1",
+        "title": "Not done: stay silent on ambiguous broadcast threads until one destination is named",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a human follows up after 23 hours and posts again after 25 hours without another coordinator message or explicit address.\nThe automatic follow-up branch sets should_track to True. The delivery loop at slack_transport.py:254\u2013255 consequently calls track_thread again, replacing the original timestamp with the current monotonic time. Human replies alone can keep the subscription alive indefinitely. Preserve the existing expiry when delivering an automatic follow-up and renew it only on a qualifying coordinator send or addressed wake.",
+        "file": "src/forge/slack_transport.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 221,
+        "priority": "P1",
+        "title": "Not done: Human replies inside an active single-coordinator thread wake that coordinator automatically for up to 24 hours",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a teammate continues a conversation, multiple coordinators answer a broadcast, or a human replies before the subscription expires.\nThe named proof uses U1's own listener to answer `--to ravi`, which resolves to U1, and sends the follow-up as U1. This exercises the self-addressed path and misses the broken ordinary teammate path. The broadcast case at tests/test_slack_ux2.py:2492\u20132503 has no intervening coordinator replies, and the expiry case at lines 2523\u20132534 advances the clock without any earlier follow-up. All three implementation defects can therefore pass the named proof. Extend the existing command-level test with distinct human identities, two listeners replying to a broadcast, and a follow-up before the original 24-hour deadline followed by another after it.",
+        "file": "tests/test_slack_ux2.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 2271,
+        "priority": "P1",
+        "title": "Test: 4. Active thread-follow replies, broadcast ambiguity and 24-hour expiry",
+        "work": 2
+      }
+    ],
+    "id": "5af6bf4d-7afd-4ef9-8e83-8a748044afda",
+    "last_finding_number": 4,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T14:04:17.777431+00:00",
@@ -37,6 +152,10 @@
       "at": "2026-12-16T03:25:39.427762+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T04:20:59.686090+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
