@@ -648,7 +648,10 @@ raise SystemExit(1)
             stalled = socket.socket(socket.AF_UNIX)
             raw_sockets.append(stalled)
             stalled.connect(str(inbox_sock))
-            stalled.sendall(json.dumps({"action": "channel", "channel": "C1", "session": "main"}).encode() + b"\n")
+            stalled.sendall(json.dumps({
+                "action": "channel", "channel": "C1", "session": "main",
+                "checkout": str(checkout.resolve()),
+            }).encode() + b"\n")
             # Intentionally NEVER read from `stalled` while flooding main with >64 messages.
             for idx in range(90):
                 _send_event(listener, f"flood-{idx}", text=f"<@U1> flood-payload-{idx}")
