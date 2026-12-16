@@ -31,6 +31,7 @@ Report once when every open item needs the owner or no work is left.
 If it says `No work is left.`, wait for new work. Check with `forge board` or `forge next`.
 
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
+Link confirmed regressions on fixes with `--regression-of <origin>` and `--escape-kind` ([details](run-reference.md#confirmed-regressions)).
 
 `forge next` shows the next command and five rows.
 Use `forge next --offline` for local runner status and saved owner stops.
@@ -683,10 +684,8 @@ If the upgrade's fix name belongs to a dropped or restored fix with no other wor
 reuses it; otherwise the refusal names the restore, close, stash or work command. Keep active
 or uncommitted work and finish the named step first.
 
-Before starting another upgrade, it removes an earlier upgrade's leftover worktree and local
-branch when its pull request has merged and the checkout has no unpushed or uncommitted work.
-An open upgrade or local work still refuses and stays in place. Ignored configuration and data
-also stay in place; only recognized cache directories may be discarded.
+Before a new upgrade, it removes a merged earlier upgrade's clean worktree and local branch,
+keeping ignored data and non-cache files; open or dirty checkouts stay and refuse.
 
 1. Ask which release to move to, recommending the newest.
 2. Follow the upgrade's `Next:` line for any steps required before installation.
