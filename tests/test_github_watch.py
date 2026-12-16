@@ -32,17 +32,10 @@ def test_5_concurrent_waiters_share_updates(client, fake_clock, monkeypatch):
 from pathlib import Path
 subprocess._time = time.monotonic
 offset = Path({offset.as_posix()!r})
-seen_file = offset.with_name(f"seen-{{os.getpid()}}")
-last_seen = [None]
+paused_file = offset.with_name(f"paused-{{os.getpid()}}")
+last_paused = [None]
 def fake_monotonic():
-    value = float(offset.read_text(encoding="utf-8"))
-    if value != last_seen[0]:
-        last_seen[0] = value
-        try:
-            seen_file.write_text(str(value), encoding="utf-8")
-        except OSError:
-            pass
-    return value
+    return float(offset.read_text(encoding="utf-8"))
 time.monotonic = fake_monotonic
 wait = threading.Condition.wait
 sleep = time.sleep
@@ -54,15 +47,25 @@ def wait_for_clock(seconds):
     else:
         sleep(seconds)
 def advance_on_clock_change(self, timeout=None):
-    if timeout and sys._getframe(1).f_code.co_filename.endswith("runner_events.py"):
+    wait_frame = sys._getframe(1)
+    if timeout and wait_frame.f_code.co_filename.endswith("runner_events.py"):
+        caller = sys._getframe(2)
+        if caller.f_code.co_filename.endswith("github_watch.py") and caller.f_code.co_name == "pause":
+            value = wait_frame.f_locals.get("now")
+            if value is not None and value != last_paused[0]:
+                last_paused[0] = value
+                try:
+                    paused_file.write_text(str(value), encoding="utf-8")
+                except OSError:
+                    pass
         return wait(self, min(timeout, 0.05))
     return wait(self, timeout)
 threading.Condition.wait = advance_on_clock_change
 time.sleep = wait_for_clock
 ''', encoding="utf-8")
 
-    def seen(pid):
-        marker = clock / f"seen-{pid}"
+    def paused(pid):
+        marker = clock / f"paused-{pid}"
         try:
             return float(marker.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -130,8 +133,9 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
                     [sys.executable, str(env.repo.bin / "forge"), "close", f"build-{n}"],
                     cwd=where, stdin=subprocess.DEVNULL, stdout=files.enter_context(outputs[n].open("wb")),
                     stderr=files.enter_context(errors[n].open("wb"))))
-            until(lambda: all("Waiting: tests is still running" in p.read_text(encoding="utf-8")
-                              for p in outputs))
+            until(lambda: (all("Waiting: tests is still running" in p.read_text(encoding="utf-8")
+                               for p in outputs)
+                           and all(paused(proc.pid) >= 0 for proc in processes)))
             final_head = env.repo.git("rev-parse", "HEAD", cwd=places[1])
             statuses = f"/commits/{final_head}/status?"
             check_path_0 = f"/commits/{env.repo.git('rev-parse', 'HEAD', cwd=places[0])}/check-runs?"
@@ -145,12 +149,13 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
                            and any('If-None-Match: "b1-v1"' in " ".join(c)
                                    for c in env.gh_calls("api", path=check_path_1))
                            and len(env.gh_calls("api", path=statuses)) > status_reads
-                           and len(env.gh_calls("api", "graphql", query="pullRequest(number:")) >= 1))
+                           and len(env.gh_calls("api", "graphql", query="pullRequest(number:")) >= 1
+                           and all(paused(proc.pid) >= 65 for proc in processes)))
             reads_after_304 = len(env.gh_calls("api", path="/check-runs?"))
 
             # Before the doubled delay (65 + 120 = 185), both waiters observe t=130 without issuing a request.
             advance(130)
-            until(lambda: all(seen(proc.pid) >= 130 for proc in processes))
+            until(lambda: all(paused(proc.pid) >= 130 for proc in processes))
             assert len(env.gh_calls("api", path="/check-runs?")) == reads_after_304
 
             # At 190, GitHub returns 429 with Retry-After: 45 (rate-limited until 235).
@@ -158,10 +163,10 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
             until(lambda: ((env.repo.bin / "throttled").exists()
                            and any("GitHub rate limit reached." in p.read_text(encoding="utf-8")
                                    for p in errors)
-                           and all(seen(proc.pid) >= 190 for proc in processes)))
+                           and all(paused(proc.pid) >= 190 for proc in processes)))
             reads_when_throttled = len(env.gh_calls("api", path="/check-runs?"))
             advance(215)
-            until(lambda: all(seen(proc.pid) >= 215 for proc in processes))
+            until(lambda: all(paused(proc.pid) >= 215 for proc in processes))
             assert len(env.gh_calls("api", path="/check-runs?")) == reads_when_throttled
 
             status_reads = len(env.gh_calls("api", path=statuses))
@@ -178,7 +183,8 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
             assert len(calls) == 2 and all(
                 all(f"pullRequest(number:{number})" in " ".join(call) for number in pulls)
                 for call in calls)
-            until(lambda: len(env.gh_calls("api", path=statuses)) > status_reads)
+            until(lambda: (len(env.gh_calls("api", path=statuses)) > status_reads
+                           and paused(processes[1].pid) >= 245))
             status_reads = len(env.gh_calls("api", path=statuses))
 
             # Progress on build-1 at 245 reset its check delay back to 60 (due at 305), before its PR read.
