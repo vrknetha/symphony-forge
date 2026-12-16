@@ -67,6 +67,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/github_watch.py\tNot done: 2. One wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens",
+      "kind": "edge",
+      "path": "src/forge/github_watch.py",
+      "line": 542,
+      "text": "Not done: 2. One wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/stops.py\tUnrelated open pull requests prevent the no-work return",
       "kind": "edge",
       "path": "src/forge/stops.py",
