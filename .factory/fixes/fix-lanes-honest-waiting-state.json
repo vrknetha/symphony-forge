@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-16T04:46:24.419106+00:00",
+  "base": "de5d0a94ce085b4a38f2bd5fd95bdc842d1fc2e0",
+  "branch": "fix/fix-lanes-honest-waiting-state",
+  "done_when": "When a queued run has place 0 but is not yet admitted (waiting for memory or machine load), forge lanes reports it as waiting (naming memory or machine load) rather than running, keeping machine.py within the 1,200-line ceiling and preserving existing forge lanes --json keys.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T04:46:24.400748+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Make forge lanes report waiting on memory or machine load instead of running when a front-of-line entry is not yet admitted"
+}
