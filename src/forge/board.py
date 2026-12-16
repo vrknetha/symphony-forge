@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, approval, board_facts, board_graph, codex, item_time, machine, native, plan_scope, repo, review_skip, story, task
+from forge import __version__, approval, board_facts, board_graph, codex, item_time, machine, native, plan_scope, repo, review_cause, story, task
 
 COMMANDS = [{
     "words": "board", "run": "board", "changes_state": False,
@@ -824,13 +824,9 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     if fixes:
         maps.insert(0, {"id": "fixes", "kind": "fixes", "title": "Fixes", "parts": fixes, "planned": True})
     board_graph.place(maps)
-    event_lines = {"run start": "started", "run end": "finished", "review result": "Review "}
-    recent = [{"time": e.get("at"), "item": e.get("item"), "line":
-               " ".join((e.get("question") or "Worker asked a question").split()) if e.get("event") == "worker question" else
-               "Review " + review_skip.label(e) if e.get("event") == "review result" else
-               {"work": "Worker", "worker": "Worker", "ci": "Checks", "read": "Plan read",
-                "test": "Tests", "review": "Review"}.get(e.get("kind"), "Run") + " " + event_lines[e["event"]]}
-              for e in recorded if e.get("kind") != "forge" and e.get("event") in (*event_lines, "worker question")][-20:]
+    recent = [{"time": e.get("at"), "item": e.get("item"), "line": review_cause.event_line(e)}
+              for e in recorded if e.get("kind") != "forge"
+              and e.get("event") in ("run start", "run end", "review result", "worker question")][-20:]
     time_records.save_body_validation(top)
     return {"version": __version__, "repo_root": repo_root(top),
             **({} if summary else {"daily_start_to_merge": time_records.daily_median(list(items.values()), viewer=viewer)}),
@@ -846,6 +842,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             "queue": workqueue.rows(top, history, github, prs,
                                     any(entry["reason"] == "failed run" for entry in team["needs_you"])),
             "dependency_maps": maps, "team": team, "events": recent,
+            "review_repeats": review_cause.summary(recorded, timings),
             "lanes": machine.view(read_only=True), "machine": machine.load()}
 
 
