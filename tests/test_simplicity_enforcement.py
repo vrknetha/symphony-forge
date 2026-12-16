@@ -66,7 +66,7 @@ def test_1_p1_simpler_blocks_while_advisory_simpler_passes(env):
     assert p3_existing["title"] in passed.stdout
 
 
-def test_2_repair_round_p1_simpler_stays_blocking_through_round_limit(env):
+def test_2_repair_round_p1_simpler_blocks_through_round_limit(env):
     _setup_client(env)
     item, where = env.start_task()
     round1_blocker = finding("P1", "Saving drops the basket")
@@ -92,7 +92,7 @@ def test_2_repair_round_p1_simpler_stays_blocking_through_round_limit(env):
     assert "Ready:" not in second.stdout
 
     repair_prompt = " ".join(env.prompt().split("## Repair review", 1)[1].split())
-    assert "over-engineering introduced by the repair as P1 `Simpler:` under `Raise: Simplicity`" in repair_prompt
+    assert "repair-introduced over-engineering as P1 `Simpler:` under `Raise: Simplicity`" in repair_prompt
 
 
 def test_3_fresh_and_resumed_worker_briefs_include_smallest_fix_guidance(env):

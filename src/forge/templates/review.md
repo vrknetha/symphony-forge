@@ -1,8 +1,4 @@
-<!-- The review instructions `forge close` hands to Autoreview. review.py joins the blocks that
-apply (task or fix, then the functional check or promote block, then the rules) and fills each
-dollar-sign name. The standards block rides as a separate prompt file on every review.
-review.run also adds the review-rules block to every review, sign-off included, when the repo's
-AGENTS.md has them. -->
+<!-- Review prompt blocks joined by review.py. -->
 
 <!-- task -->
 Review this branch. It is one part of a story, "$name", and it is meant to deliver:
@@ -170,11 +166,10 @@ Raise, under one of these lines:
 - Test: a missing or hollow test for a Done-when item's own behaviour.
 - Moving part: a new dependency, service, datastore, queue, background job or abstraction layer
   that the plan's `New moving parts` line doesn't name or, in a plan, that no Done-when item needs.
-- Simplicity: demonstrable, substantial over-engineering in the diff (such as duplicating an
-  existing helper, adding a custom parser/cache/state machine where an existing path works, dead
-  wrappers/abstraction layers, or speculative persistence/recovery not required by Done-when)
-  backed by concrete evidence naming the exact removable code, the simpler replacement or existing
-  helper, the behavior preserved, and the meaningful cost avoided.
+- Simplicity: demonstrable, substantial over-engineering in the diff (duplicate helper, custom
+  parser/cache/state machine where an existing path works, dead wrapper/layer, or speculative
+  persistence/recovery not required by Done-when), naming the removable code, simpler replacement
+  or existing helper, preserved behavior, and meaningful cost avoided.
 - Not needed: a large addition that no source asks for and that no sourced item needs: a new
   table, background job, workflow or settings flag, or about 150 lines or more. A source is a
   client note in
@@ -258,11 +253,10 @@ Gain 4, or Gain 3 with Harm 3, blocks the merge only with Work 1 or 2. Every oth
 finding is a follow-up fix, even a Gain 3 finding with Harm 1 or 2 and Work 1 or 2.
 Gain 1 or 2 is lived with. Findings below the bar let the merge go on.
 Every finding under a Raise line is P0 or P1. P2 and P3 are only the advice
-forms this page names (advisory `Simpler:`, `Later:`, `Follow-up:`,
+forms this page names (`Simpler:`, `Later:`, `Follow-up:`,
 `Simpler (existing):`, a small `Not needed:`), which need no Raise line
-and, scored Gain 1 or 2, never block the merge or start another round; a P1
-`Simpler:` finding under `Raise: Simplicity` follows the normal Gain/Work/Harm
-bar above. Report nothing else.
+and, scored Gain 1 or 2, never block; P1 `Simpler:` under `Raise: Simplicity`
+follows the score bar above. Report nothing else.
 
 A `Not done` finding is P1 only when this branch can meet it. Two cases are P2 advice instead:
 - work that needs another task's code not yet on the default branch is a P2 `Later:` finding
@@ -338,33 +332,28 @@ titled `Not done: <the item>`, quoting the owner-approved item. Never ask for un
 ## Build simple
 $moving_parts
 
-An added abstraction layer belongs only at the edge to an outside service. Keep business logic
-in domain services and pure computation in helpers. Required module boundaries, controllers
-and data access keep their roles, without extra wrappers.
+Add an abstraction layer only at an external-service edge; keep business logic in domain services
+and pure computation in helpers, without extra wrappers around required boundaries.
 
-Check the diff's largest addition against deletion or existing repo code; report a finding only
-when concrete evidence exists (never require a simplicity finding when none exists).
-Complexity the diff adds that no Done-when item needs is a defect, not a style preference:
-- report demonstrable, substantial over-engineering meeting the concrete-evidence bar as a P1
-  finding titled `Simpler: <what to cut> → <what replaces it>` with `Raise: Simplicity`, scored
-  on the normal Gain/Work/Harm bar (blocking when it meets the bar, even when the overall feature
-  is sourced);
+Check the diff's largest addition against deletion or existing repo code; report only with
+concrete evidence (never require a finding when none exists).
+Added complexity not needed by Done-when is a defect, not style:
+- report demonstrable, substantial over-engineering with concrete evidence as P1
+  `Simpler: <what to cut> → <what replaces it>` (`Raise: Simplicity`), scored on the normal bar
+  (blocking when it holds, even for a sourced feature);
 - make it P1 when the diff adds a new dependency, service, datastore, queue, background job or
   abstraction layer that the New moving parts line above doesn't name;
-- keep minor wrappers, naming preferences and equally valid designs advisory as P2
-  `Simpler: <what to cut> → <what replaces it>` scored Gain 1 or 2;
+- keep minor wrappers, naming preferences and equally valid designs advisory as P2 `Simpler:`
+  scored Gain 1 or 2;
 - structure the standards page requires for a concern the diff really has (a provider for an
   external service, typed request and response types for an endpoint) is not a finding;
 - validation, authorization, secrets handling, data-loss protection and accessibility are never
   "simpler": a missing one is its own P1 finding;
-- complexity the diff didn't add, in a file the branch changes, is an advisory P3 titled
-  `Simpler (existing): <what>`.
+- pre-existing complexity in a changed file is advisory P3 `Simpler (existing): <what>`.
 
-Report reader load under this Simpler rule: a wrapper or adapter with one caller, a layer that
-repeats the next layer's methods and arguments, or module or global state where a local variable
-or return value works. Can a new reader answer "where does X come from?" and "what can change X?"
-in about 30 seconds? Score the finding with the normal Gain/Work/Harm bar; reader load alone does
-not make it P1. Keep structure that the standards require for a real concern.
+Report reader load under `Simpler:`: a single-caller wrapper/adapter, pass-through layer, or
+module/global state where a local or return value works (can a reader tell where X comes from and
+what changes it in 30 seconds?); reader load alone is not P1.
 
 Follow the design-skill rules in the Frontend section of `forge-standards.md`.
 Report a missing impeccable pass on a UI change or an animation ruled out by the
@@ -570,10 +559,9 @@ of the whole branch or proof list.
 If an earlier finding has a migration floor and this change adds or edits no migration,
 score Harm from the evidence in that finding.
 
-Raise new findings for P0 regressions or P0 problems that happen in normal use, for unmet
-mandatory checks (`Not done:`, `Must:`, `Gate:`, `Constitution:`) or unmet listed plan checks,
-and for demonstrable, substantial over-engineering introduced by the repair as P1 `Simpler:`
-under `Raise: Simplicity`.
+Raise new findings for P0 regressions or P0 problems that happen in normal use, unmet
+mandatory checks (`Not done:`, `Must:`, `Gate:`, `Constitution:`), unmet listed plan checks,
+and repair-introduced over-engineering as P1 `Simpler:` under `Raise: Simplicity`.
 A round-one fix that breaks the main path counts as a P0; score it Harm 4 or more.
 Ordinary findings still open at the round limit become named follow-ups. After two reviews, an open P0 or unmet required finding needs the owner's choice unless a standing policy covers the lower required finding.
 
@@ -654,13 +642,8 @@ as the first line of each finding's body, before its evidence.
 Harm floor: a note raised under Security or Data loss, or one that names a migration, scores
 Harm 4 or more. Forge raises a lower Harm to 4 and marks the line `(floor: <why>)`.
 
-- Raise a finding only after you check it against the code at the current commit, and name the
-  file and line.
-- A `Not done` finding scores Gain by how much of the Done-when stays unmet: the main case unmet is
-  Gain 4 or 5; one more rare combination on a clause whose main case works is Gain 1 or 2. When
-  earlier rounds already raised that clause, say so and propose to narrow the clause.
-- Only you score. The coordinator and the worker never change a score, and notes in a proof list
-  do not lower one.
+- Check every finding against the current commit and name its file and line.
+- Only you score; the coordinator and worker never change a score.
 
 The exact docs/product/BRIEF.md answers page section reviewed and quoted by the sign-off decision:
 

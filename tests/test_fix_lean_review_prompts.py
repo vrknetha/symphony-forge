@@ -64,11 +64,10 @@ def test_1_review_and_cold_read_weigh_likelihood(env, adopted):
     review_done = ("- Not done: an unmet owner-approved Done-when item, quoted as written "
                    "in the finding's title.")
     review_simplicity = ("- Simplicity: demonstrable, substantial over-engineering in the diff "
-                         "(such as duplicating an existing helper, adding a custom parser/cache/state "
-                         "machine where an existing path works, dead wrappers/abstraction layers, or "
-                         "speculative persistence/recovery not required by Done-when) backed by "
-                         "concrete evidence naming the exact removable code, the simpler replacement "
-                         "or existing helper, the behavior preserved, and the meaningful cost avoided.")
+                         "(duplicate helper, custom parser/cache/state machine where an existing "
+                         "path works, dead wrapper/layer, or speculative persistence/recovery not "
+                         "required by Done-when), naming the removable code, simpler replacement "
+                         "or existing helper, preserved behavior, and meaningful cost avoided.")
     assert cold_done in boundary[0]
     assert review_done in boundary[1]
     assert review_simplicity in boundary[1]
