@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 273,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -110,56 +110,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "c9c14de5f27eb308d45dbf2443f9fad335e841b89baef29af908ff32795a3fd9",
-    "changed": "9d46c6428ca8e82953564a7f7a67704ade91af57d881226ae5bb1a3cb522b979",
-    "commit": "462263aff8230677bbe1a8b005fb42378115efb9",
+    "branch_diff": "6988cfbbf08825c798da4fe00d3e802a7898b7efee0497fabf0714736e3d01c7",
+    "changed": "7c962c0227493ad435f4bfe27d2509837303bfdcbf00c7b3d100fbe5d739d283",
+    "commit": "ca79a1442692b5bdb8d76855f2db94686b9c1647",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 4,
-      "3": 7
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a checked publication is refused and the owner follows the VM's recovery instruction.\nThe failure is now recorded, but `stops.py:436` directs the owner to run a raw Git push even when `checks.push_after_checks` raised `repo.Refused`. That skips the refused Forge check and the failure-clearing call at `close.py:789`. The new `forge close` retry only handles an outstanding question, so it cannot retry an answered question's failed clearance through that path. Provide a checked recovery path for both operations and direct the owner to it.",
-        "file": "src/forge/close.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 791,
-        "priority": "P1",
-        "title": "Not done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a previously Ready pull request receives another commit.\nThe fresh listener removes the deduplication problem, but it still performs only one wait while ONE is also Ready. If TWO incorrectly remains Ready and ONE is delivered first, every assertion at lines 302\u2013305 passes. The later agent-merge refusal tests a different command. Exercise the changed head with no competing Ready notice that can satisfy the wait and conceal TWO's stale notice.",
-        "file": "tests/test_vm_runner.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 305,
-        "priority": "P1",
-        "title": "Test: a VM publishes stops the owner can see and act on under the existing approval and merge settings",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the VM answers a pre-PR question and subsequently opens a pull request.\nThe standard requires \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d Lines 243 and 291 still require the literal JSON fragment `\"ready\":` in the pull request body. The clearance check also runs only after that pull request exists, when its record can supersede the pre-PR branch question. A broken clearance can therefore escape the test. Verify disappearance through the listener before the PR takes over and use observable readiness instead of parsing the embedded record.",
-        "file": "tests/test_vm_runner.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 291,
-        "priority": "P1",
-        "title": "Standard: Tests check behaviour at the boundary the user touches",
-        "work": 2
-      }
-    ],
-    "id": "ed402eb9-98dc-4ede-a12f-602efd055a7a",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "74e528d6-a7e1-4bb7-b4ca-7ee0c93be0a1",
     "last_finding_number": 8,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -295,6 +258,10 @@
       "at": "2026-12-16T12:51:50.099121+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T12:59:36.007333+00:00",
+      "step": "review"
     }
   ],
   "stop": {
