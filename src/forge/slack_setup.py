@@ -446,19 +446,57 @@ def run_setup(
             channel.strip() if channel is not None
             else (_prompt_optional("Slack channel ID (C... or G...)", default_channel) or "")
         )
+        shared_peers = [
+            proj for path_str, proj in (existing_projects or {}).items()
+            if path_str != checkout_key and isinstance(proj, dict) and proj.get("channel") == resolved_channel
+        ]
+        peer_tokens = {
+            tok
+            for peer in shared_peers
+            for tok in (
+                *(s for s in (peer.get("sessions") or []) if isinstance(s, str)),
+                *([peer["alias"]] if isinstance(peer.get("alias"), str) and peer["alias"] else []),
+            )
+        }
+        peer_has_main = any(peer.get("main", True) for peer in shared_peers)
+        existing_alias = (
+            existing_project.get("alias")
+            if existing_project and isinstance(existing_project.get("alias"), str)
+            else None
+        )
+        default_alias = existing_alias
+        if not default_alias and shared_peers:
+            candidate_alias = checkout.name
+            if candidate_alias and candidate_alias.split() == [candidate_alias] and ":" not in candidate_alias:
+                default_alias = candidate_alias
         if sessions is not None:
             resolved_sessions = [item.strip() for item in sessions]
         else:
-            default_sessions = ", ".join(existing_sessions) if existing_sessions else "main"
-            raw_sessions = _prompt_optional("Session names (comma-separated)", default_sessions) or default_sessions
+            if existing_sessions:
+                default_sessions = ", ".join(existing_sessions)
+            elif shared_peers and "main" in peer_tokens:
+                default_sessions = f"{default_alias}-main" if default_alias else "project-main"
+            else:
+                default_sessions = "main"
+            sess_label = (
+                "Session names (comma-separated, distinct on shared channel)"
+                if shared_peers
+                else "Session names (comma-separated)"
+            )
+            raw_sessions = _prompt_optional(sess_label, default_sessions) or default_sessions
             resolved_sessions = [part.strip() for part in re.split(r"[,\s]+", raw_sessions) if part.strip()]
         resolved_name = (
             name.strip() if name is not None
             else _prompt_optional("Your friendly name for [people] (optional)")
         )
+        alias_label = (
+            "Project alias (required for shared channel)"
+            if shared_peers
+            else "Project alias (optional)"
+        )
         resolved_alias = (
             alias.strip() if alias is not None
-            else _prompt_optional("Project alias (optional)")
+            else _prompt_optional(alias_label, default_alias)
         )
         resolved_machine = (
             machine_label.strip() if machine_label is not None
@@ -467,11 +505,18 @@ def run_setup(
         if secondary:
             resolved_secondary = True
         else:
-            existing_is_secondary = bool(existing_project and existing_project.get("main") is False)
-            prompt = "Secondary machine (main = false)? [Y/n]: " if existing_is_secondary else "Secondary machine (main = false)? [y/N]: "
+            default_secondary = bool(
+                (existing_project and existing_project.get("main") is False)
+                or peer_has_main
+            )
+            prompt = (
+                "Secondary machine/project (main = false)? [Y/n]: "
+                if default_secondary
+                else "Secondary machine/project (main = false)? [y/N]: "
+            )
             raw_sec = input(prompt).strip().lower()
             if not raw_sec:
-                resolved_secondary = None
+                resolved_secondary = True if (peer_has_main and existing_project is None) else None
             elif raw_sec in ("y", "yes"):
                 resolved_secondary = True
             else:
@@ -575,7 +620,12 @@ def run_setup(
         projects[checkout_key] = project_entry
         candidate["projects"] = projects
 
-        saved = _write_validated(directory, candidate)
+        try:
+            saved = _write_validated(directory, candidate)
+        except ValueError as error:
+            if latest is not None and "left untouched" not in str(error):
+                raise ValueError(f"{error} Existing slack.toml was left untouched.") from None
+            raise
 
     bot_user_note = f", bot_user_id {bot_user_id}" if bot_user_id else ""
     output = [

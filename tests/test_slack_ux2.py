@@ -493,7 +493,7 @@ def test_1_guided_setup_and_people_name_addressing():
         assert "already mapped to U1" in name_conflict.stderr
         assert config_path.read_bytes() == original_bytes
 
-        # 11. Invalid merged config (duplicate channel C1 on repo_b) refuses before writing.
+        # 11. Invalid merged config (second repo joining C1 without distinct aliases) refuses before writing.
         broken_merge = run_slack(
             "setup", "--non-interactive", "--tokens-stdin",
             "--user-id", "U1", "--channel", "C1",
@@ -501,7 +501,7 @@ def test_1_guided_setup_and_people_name_addressing():
             stdin_text=json.dumps({"app_token": app_2, "bot_token": bot_2}),
         )
         assert broken_merge.returncode == 1
-        assert "distinct channel" in broken_merge.stderr
+        assert "distinct alias" in broken_merge.stderr
         assert config_path.read_bytes() == original_bytes
 
         # 12. Valid second-project merge via --tokens-stdin with DISTINCT replacement credentials
@@ -773,6 +773,9 @@ class _StubWebClient:
 
     def auth_test(self, **kwargs):
         return {"ok": True, "user_id": "UBOT1", "bot_id": "B1", "team_id": "T1"}
+
+    def conversations_history(self, *, channel, limit=1, **kwargs):
+        return {"ok": True, "messages": []}
 
     def reactions_add(self, *, channel, timestamp, name, **kwargs):
         return {"ok": True}
@@ -1394,3 +1397,427 @@ def test_2_status_and_background_listener_lifecycle():
                         proc.wait(timeout=3)
             _cleanup_inbox_listener(xdg, "U1", env, root)
             _cleanup_inbox_listener(xdg_other, "U1", env, root)
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_3_shared_channel_multi_project_routing():
+    import queue as _queue
+    import threading as _threading
+
+    with tempfile.TemporaryDirectory(prefix="sux2-shared-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        home = root / "home"
+        home.mkdir()
+        xdg = root / "config"
+        stub = root / "stub"
+        stub.mkdir()
+        (stub / "sitecustomize.py").write_text(FAKE_LIFECYCLE_CLIENT, encoding="utf-8")
+
+        events_file = root / "events.jsonl"
+        acks_file = root / "acks.log"
+        closed_file = root / "closed.log"
+        codex_log = root / "codex.jsonl"
+
+        fake_bin = root / "bin"
+        fake_bin.mkdir()
+        fake_codex = fake_bin / "codex"
+        fake_codex.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, os, sys\n"
+            "from pathlib import Path\n"
+            "with Path(os.environ['FORGE_TEST_CODEX_LOG']).open('a', encoding='utf-8') as h:\n"
+            "    h.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+            "print('resumed')\n",
+            encoding="utf-8",
+        )
+        fake_codex.chmod(0o755)
+
+        repo_ukti = _init_git_repo(root / "ukti")
+        repo_ml = _init_git_repo(root / "mainline")
+
+        app_secret = "xapp-shared-secret"
+        bot_secret = "xoxb-shared-secret"
+
+        env = {
+            **{
+                k: v for k, v in os.environ.items()
+                if k not in ("FORGE_SLACK_APP_TOKEN", "FORGE_SLACK_BOT_TOKEN", "CODEX_THREAD_ID")
+            },
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(xdg),
+            "PATH": f"{fake_bin}{os.pathsep}{os.environ.get('PATH', '')}",
+            "PYTHONPATH": os.pathsep.join([str(stub), str(SOURCE)]),
+            "FORGE_TEST_EVENTS": str(events_file),
+            "FORGE_TEST_ACKS": str(acks_file),
+            "FORGE_TEST_CLOSED": str(closed_file),
+            "FORGE_TEST_CODEX_LOG": str(codex_log),
+        }
+
+        def run_slack(*args: str, cwd: Path = repo_ukti, extra_env: dict[str, str] | None = None):
+            return subprocess.run(
+                [sys.executable, "-P", "-m", "forge.slack", *args],
+                cwd=cwd,
+                env={**env, **(extra_env or {})},
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+
+        def write_cfg(toml_text: str) -> Path:
+            cfg_dir = xdg / "forge"
+            cfg_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            cfg_path = cfg_dir / "slack.toml"
+            cfg_path.write_text(toml_text, encoding="utf-8")
+            cfg_path.chmod(0o600)
+            return cfg_path
+
+        def base_toml(projects_block: str) -> str:
+            return (
+                f'app_token = "{app_secret}"\n'
+                f'bot_token = "{bot_secret}"\n'
+                'team_id = "T1"\n'
+                'user_id = "U1"\n'
+                'bot_user_id = "UBOT1"\n\n'
+                "[bots]\n"
+                'B1 = "U1"\n\n'
+                f"{projects_block}"
+            )
+
+        def proj_block(path: Path, *, channel: str = "C1", sessions: list[str],
+                       alias: str | None = None, main: bool | None = None) -> str:
+            lines = [
+                f"[projects.{json.dumps(str(path))}]",
+                f'channel = "{channel}"',
+                f"sessions = {json.dumps(sessions)}",
+            ]
+            if alias is not None:
+                lines.append(f'alias = "{alias}"')
+            if main is not None:
+                lines.append(f"main = {'true' if main else 'false'}")
+            return "\n".join(lines) + "\n\n"
+
+        # 1. Config collision refusals and allowed exceptions on shared channel C1.
+        refusal_cases = [
+            (
+                "missing alias",
+                proj_block(repo_ukti, sessions=["ukti-main"], alias="ukti", main=True)
+                + proj_block(repo_ml, sessions=["ml-main"], main=False),
+                "distinct alias",
+            ),
+            (
+                "duplicate alias",
+                proj_block(repo_ukti, sessions=["ukti-main"], alias="ukti", main=True)
+                + proj_block(repo_ml, sessions=["ml-main"], alias="ukti", main=False),
+                "Duplicate alias",
+            ),
+            (
+                "duplicate session",
+                proj_block(repo_ukti, sessions=["main"], alias="ukti", main=True)
+                + proj_block(repo_ml, sessions=["main"], alias="mainline", main=False),
+                "Duplicate session",
+            ),
+            (
+                "alias colliding with other project's session (alias first)",
+                proj_block(repo_ukti, sessions=["ukti-main"], alias="ui", main=True)
+                + proj_block(repo_ml, sessions=["ui"], alias="mainline", main=False),
+                "collides across aliases and sessions",
+            ),
+            (
+                "alias colliding with other project's session (session first)",
+                proj_block(repo_ml, sessions=["ui"], alias="mainline", main=False)
+                + proj_block(repo_ukti, sessions=["ukti-main"], alias="ui", main=True),
+                "collides across aliases and sessions",
+            ),
+            (
+                "alias colliding with own non-first session",
+                proj_block(repo_ukti, sessions=["ukti-main", "ukti"], alias="ukti", main=True)
+                + proj_block(repo_ml, sessions=["ml-main"], alias="mainline", main=False),
+                "collides across aliases and sessions",
+            ),
+            (
+                "two main = true projects on shared channel",
+                proj_block(repo_ukti, sessions=["ukti-main"], alias="ukti", main=True)
+                + proj_block(repo_ml, sessions=["ml-main"], alias="mainline", main=True),
+                "main = false",
+            ),
+        ]
+        for label, block, expected_err in refusal_cases:
+            write_cfg(base_toml(block))
+            res = run_slack("status", "--json")
+            assert res.returncode == 1, f"expected refusal for {label}, got 0"
+            assert expected_err in res.stderr, f"{label}: {res.stderr}"
+
+        # Allowed exception: project's own alias matching its own FIRST session name.
+        write_cfg(base_toml(
+            proj_block(repo_ukti, sessions=["ukti", "ukti-ui"], alias="ukti", main=True)
+            + proj_block(repo_ml, sessions=["mainline", "ml-ops"], alias="mainline", main=False),
+        ))
+        assert run_slack("status", "--json").returncode == 0
+
+        # Single-project channel without alias keeps working unchanged.
+        write_cfg(base_toml(proj_block(repo_ukti, sessions=["main", "ui"])))
+        assert run_slack("status", "--json").returncode == 0
+
+        # 2. Second-repo `forge-slack setup` merge on existing channel C1:
+        #    refusals leave existing slack.toml untouched; valid merge writes both repos.
+        cfg_path = xdg / "forge" / "slack.toml"
+        cfg_path.unlink()
+        setup_env = {"FORGE_SLACK_APP_TOKEN": app_secret, "FORGE_SLACK_BOT_TOKEN": bot_secret}
+        first_setup = run_slack(
+            "setup", "--non-interactive",
+            "--user-id", "U1", "--channel", "C1",
+            "--alias", "ukti", "--session", "ukti-main", "--session", "ukti-ui",
+            cwd=repo_ukti, extra_env=setup_env,
+        )
+        assert first_setup.returncode == 0, first_setup.stderr
+        saved_after_first = cfg_path.read_bytes()
+
+        for bad_flags, expected_msg in (
+            (["--session", "ml-main", "--secondary"], "distinct alias"),
+            (["--alias", "mainline", "--session", "ukti-main", "--secondary"], "Duplicate session"),
+            (["--alias", "ukti-ui", "--session", "ml-main", "--secondary"], "collides across aliases"),
+            (["--alias", "mainline", "--session", "ml-main"], "main = false"),
+        ):
+            bad_merge = run_slack(
+                "setup", "--non-interactive",
+                "--user-id", "U1", "--channel", "C1", *bad_flags,
+                cwd=repo_ml, extra_env=setup_env,
+            )
+            assert bad_merge.returncode == 1, bad_flags
+            assert expected_msg in bad_merge.stderr, (bad_flags, bad_merge.stderr)
+            assert cfg_path.read_bytes() == saved_after_first
+
+        second_setup = run_slack(
+            "setup", "--non-interactive",
+            "--user-id", "U1", "--channel", "C1",
+            "--alias", "mainline", "--session", "ml-main", "--session", "ml-ops", "--secondary",
+            cwd=repo_ml, extra_env=setup_env,
+        )
+        assert second_setup.returncode == 0, second_setup.stderr
+        merged_cfg = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+        assert merged_cfg["projects"][str(repo_ukti)] == {
+            "channel": "C1", "sessions": ["ukti-main", "ukti-ui"], "alias": "ukti",
+        }
+        assert merged_cfg["projects"][str(repo_ml)] == {
+            "channel": "C1", "sessions": ["ml-main", "ml-ops"], "alias": "mainline", "main": False,
+        }
+
+        # 3. Live routing across two projects in one shared channel + restart ownership checks.
+        child_procs: list[subprocess.Popen] = []
+
+        def status_json() -> dict:
+            res = run_slack("status", "--json")
+            assert res.returncode == 0, res.stderr
+            return json.loads(res.stdout)
+
+        def sessions_map() -> dict[str, dict]:
+            return {item["session"]: item for item in status_json()["sessions"]}
+
+        def push_event(payload: dict, env_id: str) -> None:
+            with events_file.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps({"type": "event", "envelope_id": env_id, "payload": payload}) + "\n")
+
+        def make_human_msg(ev_id: str, ts: str, text: str) -> dict:
+            return {
+                "team_id": "T1", "event_id": ev_id,
+                "event": {"type": "message", "channel": "C1", "user": "U1", "text": text, "ts": ts},
+            }
+
+        def make_bot_msg(ev_id: str, ts: str, text: str) -> dict:
+            return {
+                "team_id": "T1", "event_id": ev_id,
+                "event": {
+                    "type": "message", "subtype": "bot_message", "bot_id": "B1",
+                    "channel": "C1", "text": text, "ts": ts,
+                },
+            }
+
+        def read_codex_calls() -> list[list[str]]:
+            if not codex_log.exists():
+                return []
+            return [json.loads(line) for line in codex_log.read_text(encoding="utf-8").splitlines() if line]
+
+        def start_wait(cwd: Path, session: str) -> subprocess.Popen:
+            proc = subprocess.Popen(
+                [sys.executable, "-P", "-m", "forge.slack", "wait", session],
+                cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            child_procs.append(proc)
+            _wait_until(
+                lambda: sessions_map().get(session, {}).get("mode") == "wait",
+                message=f"wait {session} did not arm",
+            )
+            return proc
+
+        def start_channel(cwd: Path, session: str):
+            proc = subprocess.Popen(
+                [sys.executable, "-P", "-m", "forge.slack", "channel", session],
+                cwd=cwd, env=env,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            child_procs.append(proc)
+            out_q: _queue.Queue[dict] = _queue.Queue()
+            err_lines: list[str] = []
+
+            def _read_out():
+                assert proc.stdout is not None
+                for line in proc.stdout:
+                    if line.strip():
+                        out_q.put(json.loads(line))
+
+            def _read_err():
+                assert proc.stderr is not None
+                for line in proc.stderr:
+                    err_lines.append(line)
+
+            _threading.Thread(target=_read_out, daemon=True).start()
+            _threading.Thread(target=_read_err, daemon=True).start()
+            assert proc.stdin is not None
+            proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}) + "\n")
+            proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+            proc.stdin.flush()
+            init_resp = out_q.get(timeout=5)
+            assert init_resp["id"] == 1
+            _wait_until(
+                lambda: sessions_map().get(session, {}).get("mode") == "channel",
+                message=f"channel {session} did not arm",
+            )
+            return proc, out_q, err_lines
+
+        try:
+            started = run_slack("listen", "--background")
+            assert started.returncode == 0, started.stderr
+
+            # Bind Codex to ml-ops (repo_ml) and open Claude channel on ukti-ui (repo_ukti).
+            bound = run_slack("bind", "ml-ops", "--thread", UUID_API, cwd=repo_ml)
+            assert bound.returncode == 0, bound.stderr
+            chan_proc, chan_q, chan_err = start_channel(repo_ukti, "ukti-ui")
+
+            # (a) @user ukti: wakes ukti-main ONLY.
+            w_ukti = start_wait(repo_ukti, "ukti-main")
+            w_ml = start_wait(repo_ml, "ml-main")
+            push_event(make_human_msg("ev-ukti", "1700000201.000100", "<@U1> ukti: check build"), "env-1")
+            out_ukti, err_ukti = w_ukti.communicate(timeout=5)
+            assert w_ukti.returncode == 0, err_ukti
+            assert json.loads(out_ukti)["event_id"] == "ev-ukti"
+            assert w_ml.poll() is None
+
+            # (b) @user mainline: wakes ml-main ONLY.
+            push_event(make_human_msg("ev-ml", "1700000202.000100", "<@U1> mainline: deploy check"), "env-2")
+            out_ml, err_ml = w_ml.communicate(timeout=5)
+            assert w_ml.returncode == 0, err_ml
+            assert json.loads(out_ml)["event_id"] == "ev-ml"
+
+            # (c) @user ukti-ui: wakes ukti-ui channel.
+            push_event(make_human_msg("ev-ui", "1700000203.000100", "<@U1> ukti-ui: check button"), "env-3")
+            ui_notif = chan_q.get(timeout=5)
+            assert ui_notif["params"]["meta"]["event_id"] == "ev-ui"
+
+            # (d) Bare <@U1> wakes ONLY the single main = true project's first session (ukti-main).
+            w_ukti = start_wait(repo_ukti, "ukti-main")
+            w_ml = start_wait(repo_ml, "ml-main")
+            push_event(make_human_msg("ev-bare", "1700000204.000100", "<@U1> status check"), "env-4")
+            out_bare, _ = w_ukti.communicate(timeout=5)
+            assert json.loads(out_bare)["event_id"] == "ev-bare"
+            assert w_ml.poll() is None
+
+            # (e) forge-all from bot session ukti-main wakes ml-main, ukti-ui, and ml-ops (skips ukti-main).
+            w_ukti = start_wait(repo_ukti, "ukti-main")
+            before_codex = len(read_codex_calls())
+            push_event(
+                make_bot_msg(
+                    "ev-all", "1700000205.000100",
+                    "forge-all\nFrom U1 ukti-main\n[fyi] Shared release ready.",
+                ),
+                "env-5",
+            )
+            out_ml_all, _ = w_ml.communicate(timeout=5)
+            assert json.loads(out_ml_all)["event_id"] == "ev-all"
+            ui_all = chan_q.get(timeout=5)
+            assert ui_all["params"]["meta"]["event_id"] == "ev-all"
+            _wait_until(
+                lambda: len(read_codex_calls()) == before_codex + 1,
+                message="forge-all did not deliver to ml-ops Codex binding",
+            )
+            assert w_ukti.poll() is None
+            w_ukti.terminate()
+            w_ukti.wait(timeout=5)
+
+            # 4. Restart listener after swapping session ownership between repo_ukti and repo_ml:
+            #    - persisted Codex binding for ml-ops (saved checkout repo_ml) is dropped on restart
+            #    - reconnecting Claude channel for ukti-ui (started from repo_ukti) is rejected
+            assert run_slack("stop").returncode == 0
+            write_cfg(base_toml(
+                proj_block(repo_ukti, sessions=["ukti-main", "ml-ops"], alias="ukti", main=False)
+                + proj_block(repo_ml, sessions=["ml-main", "ukti-ui"], alias="mainline", main=False),
+            ))
+            restarted = run_slack("listen", "--background")
+            assert restarted.returncode == 0, restarted.stderr
+
+            # (a) Persisted Codex binding for ml-ops was dropped with a warning; status is unarmed.
+            smap = sessions_map()
+            assert smap["ml-ops"]["mode"] == "unarmed"
+            log_text = (xdg / "forge" / "slack" / "listener.log").read_text(encoding="utf-8")
+            assert "Dropped persisted Codex binding for session ml-ops" in log_text
+            codex_before_moved = len(read_codex_calls())
+            push_event(make_human_msg("ev-moved-codex", "1700000206.000100", "<@U1> ml-ops: ping"), "env-6")
+            _wait_until(
+                lambda: "env-6" in acks_file.read_text(encoding="utf-8"),
+                message="ev-moved-codex was not acked",
+            )
+            assert len(read_codex_calls()) == codex_before_moved
+
+            # (b) Reconnecting Claude channel for ukti-ui (from repo_ukti) was rejected.
+            _wait_until(
+                lambda: any("no longer owns Slack session ukti-ui" in line for line in chan_err),
+                message="reconnecting stale Claude channel was not rejected on checkout mismatch",
+            )
+            assert sessions_map()["ukti-ui"]["mode"] == "unarmed"
+            push_event(make_human_msg("ev-moved-ui", "1700000207.000100", "<@U1> ukti-ui: ping"), "env-7")
+            _wait_until(
+                lambda: "env-7" in acks_file.read_text(encoding="utf-8"),
+                message="ev-moved-ui was not acked",
+            )
+            assert chan_q.empty()
+
+            # (c) With both projects main = false, bare <@U1> wakes nobody, while <@U1> mainline: wakes ml-main.
+            w_ukti_2 = start_wait(repo_ukti, "ukti-main")
+            w_ml_2 = start_wait(repo_ml, "ml-main")
+            push_event(make_human_msg("ev-bare-none", "1700000208.000100", "<@U1> nobody home"), "env-8")
+            _wait_until(
+                lambda: "env-8" in acks_file.read_text(encoding="utf-8"),
+                message="ev-bare-none was not acked",
+            )
+            push_event(make_human_msg("ev-ml-2", "1700000209.000100", "<@U1> mainline: wake up"), "env-9")
+            out_ml_2, _ = w_ml_2.communicate(timeout=5)
+            assert json.loads(out_ml_2)["event_id"] == "ev-ml-2"
+            assert w_ukti_2.poll() is None
+            w_ukti_2.terminate()
+            w_ukti_2.wait(timeout=5)
+
+            assert chan_proc.stdin is not None
+            chan_proc.stdin.close()
+            chan_proc.wait(timeout=5)
+            assert run_slack("stop").returncode == 0
+        finally:
+            for proc in child_procs:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=3)
+            _cleanup_inbox_listener(xdg, "U1", env, root)
+
+        # 5. Guides stay under 61,500 bytes and document shared channels.
+        repo_root = SOURCE.parent
+        assert len((repo_root / "src/forge/templates/skill.md").read_bytes()) < 61_500
+        ref_text = (repo_root / "src/forge/templates/run-reference.md").read_text(encoding="utf-8")
+        assert "Shared-channel multi-project routing" in ref_text
+        for synced in (
+            repo_root / ".claude/skills/forge/run-reference.md",
+            repo_root / ".codex/skills/forge/run-reference.md",
+        ):
+            assert synced.read_text(encoding="utf-8") == ref_text
