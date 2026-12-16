@@ -16,7 +16,7 @@ _HOME_APP_DATA_ROOTS = (
     Path(".gemini") / "antigravity-ide",
 )
 _T3_PROVIDERS_ROOT = Path(".t3") / "userdata" / "providers" / "antigravity"
-_HEX64 = re.compile(r"[0-9a-f]{64}")
+_HEX64 = re.compile(r"[0-9a-fA-F]{64}")
 
 
 @dataclass(frozen=True)
@@ -86,8 +86,7 @@ def inspect(payload: dict[str, Any], choices: list[str]) -> tuple[Action | None,
     root = payload.get("rootConversationId")
     invocation = payload.get("invocationNum")
     count = payload.get("initialNumSteps")
-    if ("FORGE_WORKER" in os.environ or "FORGE_RUNNER" in os.environ
-            or os.environ.get("CLAUDECODE") or os.environ.get("CODEX_THREAD_ID")):
+    if any(name in os.environ for name in ("FORGE_WORKER", "FORGE_RUNNER", "CLAUDECODE", "CODEX_THREAD_ID")):
         return None, "not in an owner Antigravity chat session"
     if payload.get("hookEventName") != "PreInvocation" or "hook_event_name" in payload:
         return None, "payload is not an Antigravity PreInvocation hook event"

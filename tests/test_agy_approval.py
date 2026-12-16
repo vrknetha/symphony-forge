@@ -257,7 +257,7 @@ def test_6_preinvocation_without_env_vars_records_approval_and_rejects_spoofs(
     home = tmp_path / "home"
     state = story / ".factory/stories/SHOP/story.json"
     diag = repo.path / ".git/forge/agy-approval-diag.txt"
-    hex64 = "a" * 64
+    hex64 = "c" * 64
     t3_root = home / ".t3/userdata/providers/antigravity" / hex64 / "antigravity-acp"
     t3_log = t3_root / "brain/chat/.system_generated/logs/transcript.jsonl"
     t3_log.parent.mkdir(parents=True)
@@ -266,14 +266,21 @@ def test_6_preinvocation_without_env_vars_records_approval_and_rejects_spoofs(
     approve_event.pop("rootConversationId")
 
     # Worker, runner, Claude, Codex, and mismatched ANTIGRAVITY_CONVERSATION_ID env vars are rejected.
-    for key, value, expected in (
+    blocked_envs = [
         ("FORGE_WORKER", "1", "not in an owner Antigravity chat session"),
         ("FORGE_RUNNER", "1", "not in an owner Antigravity chat session"),
         ("CLAUDECODE", "1", "not in an owner Antigravity chat session"),
         ("CODEX_THREAD_ID", "thr-codex", "not in an owner Antigravity chat session"),
         ("ANTIGRAVITY_CONVERSATION_ID", "other", "conversationId does not match active session"),
-        ("ANTIGRAVITY_CONVERSATION_ID", "", "conversationId does not match active session"),
-    ):
+    ]
+    if os.name == "posix":
+        # Windows removes empty environment variables on setenv; POSIX preserves present-but-empty markers.
+        blocked_envs.extend([
+            ("CLAUDECODE", "", "not in an owner Antigravity chat session"),
+            ("CODEX_THREAD_ID", "", "not in an owner Antigravity chat session"),
+            ("ANTIGRAVITY_CONVERSATION_ID", "", "conversationId does not match active session"),
+        ])
+    for key, value, expected in blocked_envs:
         with monkeypatch.context() as blocked:
             blocked.setenv(key, value)
             _silent(repo, approve_event)
@@ -289,7 +296,6 @@ def test_6_preinvocation_without_env_vars_records_approval_and_rejects_spoofs(
         home / ".gemini/other/brain/chat/.system_generated/logs/transcript.jsonl",
         home / ".t3/userdata/providers/antigravity" / ("a" * 63) / "antigravity-acp/brain/chat/.system_generated/logs/transcript.jsonl",
         home / ".t3/userdata/providers/antigravity" / ("g" * 64) / "antigravity-acp/brain/chat/.system_generated/logs/transcript.jsonl",
-        home / ".t3/userdata/providers/antigravity" / ("A" * 64) / "antigravity-acp/brain/chat/.system_generated/logs/transcript.jsonl",
     ]
     for bad_log in bad_logs:
         bad_log.parent.mkdir(parents=True, exist_ok=True)
@@ -313,11 +319,12 @@ def test_6_preinvocation_without_env_vars_records_approval_and_rejects_spoofs(
     assert "is waiting for approval" in repo.forge("next").stdout
     assert json.loads(state.read_text("utf-8"))["human_touches"] == 0
 
-    # Allow-listed HOME app-data roots record touches without ANTIGRAVITY_CONVERSATION_ID or ANTIGRAVITY_APP_DATA_DIR.
+    # Allow-listed HOME app-data roots (including uppercase 64-hex T3 dirs) record touches without env vars.
     for idx, (rel_root, filename) in enumerate((
         (".gemini/antigravity-cli", "transcript_full.jsonl"),
         (".gemini/antigravity", "transcript_full.jsonl"),
         (".gemini/antigravity-ide", "transcript.jsonl"),
+        (f".t3/userdata/providers/antigravity/{'A' * 64}/antigravity-acp", "transcript.jsonl"),
     ), start=1):
         root_log = home / rel_root / "brain/chat/.system_generated/logs" / filename
         root_log.parent.mkdir(parents=True, exist_ok=True)
