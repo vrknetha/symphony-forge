@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-16T14:03:31.462883+00:00",
+  "base": "5c2778d73b7a4c0731453f51c5fd1aa23c3d77a3",
+  "branch": "fix/fix-agy-preinvocation-hook-env",
+  "done_when": "In src/forge/agy_approval.py, accept genuine Antigravity PreInvocation hook invocations when ANTIGRAVITY_CONVERSATION_ID is unset in the hook process environment\u2014mirroring agychat.context's SessionStart fallback\u2014while still rejecting FORGE_WORKER, FORGE_RUNNER, CLAUDECODE, CODEX_THREAD_ID, hook_event_name, non-PreInvocation payloads, and any ANTIGRAVITY_CONVERSATION_ID mismatch when the env var is present; when ANTIGRAVITY_APP_DATA_DIR is unset, verify transcriptPath strictly inside allow-listed Antigravity app-data roots under HOME (~/.gemini/antigravity-cli, ~/.gemini/antigravity, ~/.gemini/antigravity-ide, and ~/.t3/userdata/providers/antigravity/<64-hex>/antigravity-acp) plus brain/<conversationId>/.system_generated/logs/{transcript_full.jsonl,transcript.jsonl} with symlink/resolve checks; prove both approval recording and security rejections (Codex/Claude/worker/runner env, mismatched ANTIGRAVITY_CONVERSATION_ID, and arbitrary outside transcript paths) via subprocess tests in tests/test_agy_approval.py.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T14:03:31.440936+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Antigravity PreInvocation hook subprocesses in T3 Code do not inherit ANTIGRAVITY_CONVERSATION_ID (or ANTIGRAVITY_APP_DATA_DIR), so agy_approval.inspect rejects every hook call with 'not in an owner Antigravity chat session'."
+}
