@@ -55,6 +55,14 @@ def test_1_only_the_approvers_runner_starts_an_unassigned_waiting_part(
     assert not repo.git("ls-remote", "origin", tag), log()
 
     monkeypatch.setenv("FORGE_NO_RUNNER", "1")
+    # Under the same non-approver identity, manual advice stays distinct from automatic start permission.
+    advice = repo.forge("next")
+    assert advice.returncode == 0, advice.stdout + advice.stderr
+    assert "Next: forge task start SHOP-1/TWO" in advice.stdout, advice.stdout
+    assert "Runner's next action: start SHOP-1/TWO" not in advice.stdout, advice.stdout
+    queued = repo.forge("next", "--queue")
+    assert queued.returncode == 0, queued.stdout + queued.stderr
+    assert "[SHOP-1/TWO] · Waiting · Automatic start cannot verify the approver." in queued.stdout, queued.stdout
     if legacy_approval:
         monkeypatch.delenv("GIT_AUTHOR_EMAIL")
         land.gh.respond("api", "user", stdout="alice\n")

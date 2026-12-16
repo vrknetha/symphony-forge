@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, board, close, codex, doctor, event_log, land, land_outcome, machine, merge, nextstep, repo, runner_log, stops, story, task
-from forge import ideas, plan_scope, runner_batch, runner_claim, runner_recovery, work_queue, workqueue
+from forge import ideas, runner_batch, runner_claim, runner_recovery, work_queue, workqueue
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "FORGE_BOX_GUEST", "CI")
 _RESTART = 75
@@ -177,36 +177,6 @@ def resume_after_install(top: Path) -> None:
 def _local_started(top: Path) -> list[tuple[str, str, Path | None, dict[str, Any]]]:
     """Started, non-dropped local task/fix items (with or without a worktree)."""
     return work_queue.runner_local_started(top)
-
-
-def _part_work(top: Path, unstarted: dict[str, dict[str, str]], local: set[str],
-               unavailable: set[str]) -> tuple[set[str], bool]:
-    """Find local start candidates and whether to wait for a change to task refs."""
-    if not unstarted:
-        return set(), False
-    main = story.landed_ref(top)
-    try:
-        busy = task._started(main, top)
-    except subprocess.CalledProcessError as error:
-        # A merge can delete a task ref between listing it and reading it.
-        if error.cmd[:2] != ["git", "ls-tree"] or repo.run(
-                "git", "show-ref", "--verify", "--quiet", error.cmd[4], cwd=top).returncode != 1:
-            raise
-        return set(), True
-    elsewhere = {item for item in busy.keys() - local
-                 if not stops.stopped(top, item) and not stops.parked(top, item)}
-    waits = {item: set(task.waits_for(item, plan_scope.after_parts(top, item.split("/", 1)[0], row),
-                                     task.cell_list(row.get("Scope", "")), busy))
-             for item, row in unstarted.items() if item not in unavailable}
-    for blockers in waits.values():
-        blockers.difference_update({item for item in blockers if task._merged(main, item, top)})
-    active = (busy.keys() & (local | elsewhere)) - unavailable
-    # A part waiting on the owner also stalls every part that depends on it.
-    while stalled := {item for item, blockers in waits.items() if blockers - active - waits.keys()}:
-        for item in stalled:
-            del waits[item]
-    return {item for item, blockers in waits.items() if not blockers}, any(
-        blockers & elsewhere for blockers in waits.values())
 
 
 def _transient(text: str) -> bool:
@@ -842,16 +812,32 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                            stops.parked(top, item, tree)
                                            and (top, item) not in polling
                                            and not _ready_for_human(top, item, tree, state)))
-                    ready, elsewhere = _part_work(top, unstarted, local_names, unavailable)
+                    in_flight = {item for root, item in running if root == top}
+                    try:
+                        eligibility = workqueue.start_eligibility(
+                            top, local=local_names, unavailable=unavailable,
+                            exclude=recovered_keys, in_flight=in_flight)
+                    except Exception as exc:
+                        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+                            raise
+                        _log_append(top, f"[runner] startable failed: {exc}\n")
+                        schedule_repo_retry(top, now, "Forge could not check which parts can start.")
+                        continue
+                    to_start = [entry.item for entry in eligibility.parts if entry.can_start_automatically]
+                    elsewhere = eligibility.waiting_elsewhere
+                    has_unblocked = any(
+                        not entry.blockers and entry.hold is None and entry.item not in unavailable
+                        for entry in eligibility.parts
+                    )
                     resumed: set[tuple[Path, str]] = set()  # full-run waits that ended this pass
                     default = repo.default_branch(top)
                     published_routine, active_claims = runner_recovery.routine_claims(
                         top, running=running, quiet=quiet, polling=polling,
                         merged_items=merged_by_repo.get(top, []), retries=retries, now=now)
-                    needs_fetch = ready or elsewhere or waiting_merge or top in tidy_needed or reserved or bool(published_routine)
+                    needs_fetch = bool(to_start) or has_unblocked or elsewhere or waiting_merge or top in tidy_needed or reserved or bool(published_routine)
                     if needs_fetch:
                         check_dependencies = any("dependency" in polling[key] for key in waiting_merge)
-                        refs = [] if ready or top in tidy_needed or check_dependencies else [default]
+                        refs = [] if to_start or has_unblocked or top in tidy_needed or check_dependencies else [default]
                         fetched = repo.run("git", "fetch", "-q", "origin", *refs, cwd=top)
                         if fetched.returncode != 0:
                             if _DISK_FULL in f"{fetched.stderr}{fetched.stdout}":
@@ -882,10 +868,20 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             for key in held:
                                 update_poll(key, None)
                                 resumed.add(key)
-                        current, unstarted = work_queue.runner_current_parts(top)
+                        current, _ = work_queue.runner_current_parts(top)
                         current |= recovered_approved
-                        unstarted = {k: v for k, v in unstarted.items() if k not in recovered_keys}
-                        ready, elsewhere = _part_work(top, unstarted, local_names, unavailable)
+                        try:
+                            eligibility = workqueue.start_eligibility(
+                                top, local=local_names, unavailable=unavailable,
+                                exclude=recovered_keys, in_flight=in_flight)
+                        except Exception as exc:
+                            if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+                                raise
+                            _log_append(top, f"[runner] startable failed: {exc}\n")
+                            schedule_repo_retry(top, now, "Forge could not check which parts can start.")
+                            continue
+                        to_start = [entry.item for entry in eligibility.parts if entry.can_start_automatically]
+                        elsewhere = eligibility.waiting_elsewhere
                     if top in tidy_needed:
                         try:
                             runner_events.tidy_finished(doctor.tidy_finished, top)
@@ -897,17 +893,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         local_items, refreshed_plans, pending_after = runner_recovery.refresh_after_tidy(
                             top, use_recovery=use_recovery, quiet=quiet, forge_dir=forge_dir,
                             attempts=attempts, retries=retries, now=now, retry_wait=_retry_wait, log=_log_append)
+                        local_names = {item for item, *_ in local_items}
                         pending_active |= pending_after
                         if refreshed_plans is not None:
                             plans = refreshed_plans
-                    try:
-                        to_start = [part for part in nextstep.startable(top) if part in ready] if ready else []
-                    except Exception as exc:
-                        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-                            raise
-                        _log_append(top, f"[runner] startable failed: {exc}\n")
-                        schedule_repo_retry(top, now, "Forge could not check which parts can start.")
-                        continue
                     start_retry = False
                     claim_failed = ""
                     if elsewhere:
@@ -1000,7 +989,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 start_retry = True
                                 continue
                             else:
-                                if item in _part_work(top, {item: unstarted[item]}, local_names, unavailable)[0]:
+                                recheck = workqueue.start_eligibility(
+                                    top, local=local_names, unavailable=unavailable,
+                                    exclude=recovered_keys, in_flight=in_flight)
+                                if any(entry.item == item and entry.can_start_automatically for entry in recheck.parts):
                                     quiet.add(key)
                                 continue
                             branch = "task/" + item.replace("/", "-")

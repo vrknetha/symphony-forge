@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -19,6 +21,32 @@ APPROVER_WAIT = (
 TRAIN = re.compile(r"Forge merge train: (.+) \(do not merge\)")
 NEXT_ITEM = re.compile(r"Next: forge (task start|work|close|merge|land) (\S+)")
 PART_KEY = re.compile(r"(?<![\w/-])[A-Z][A-Z0-9-]*/[A-Z0-9][A-Z0-9-]*(?![\w/-])")
+_UNSET = object()
+
+
+@dataclass(frozen=True)
+class PartEligibility:
+    """Structured eligibility for one unstarted story part, shared across queue, next and runner."""
+    item: str
+    story: str
+    part: str
+    blockers: tuple[str, ...]
+    assignee: str | None
+    who: str
+    can_start_manually: bool
+    can_start_automatically: bool
+    stacked_base: str | None = None
+    manual_error: repo.Refused | None = None
+    hold: tuple[str, str] | None = None
+    plan_wait: tuple[str, str] | None = None
+    approver_wait: bool = False
+
+
+@dataclass(frozen=True)
+class EligibilityPlan:
+    """Ordered unstarted-part eligibility and whether any eligible part waits on remote work."""
+    parts: tuple[PartEligibility, ...]
+    waiting_elsewhere: bool = False
 
 
 def _saved(top: Path) -> dict[str, bool]:
@@ -149,18 +177,8 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
                            state=state, action=" ".join(action.split()), group=None))
 
     for key, (path, record, plan, parts) in planned.items():
-        approved = (record.get("approval") or {}).get("hash")
-        current_approval = not approved or approved == story.approval_hash(plan)
-        story_owner = task.owner(plan)
-
-        @cache
-        def plan_wait() -> tuple[str, str] | None:
-            return _plan_wait(top, key, record, plan, path, history)
-
-        @cache
-        def approver_ok() -> bool:
-            return approval.runner_is_approver(top, key, record.get("approval") or {})
-
+        pending_parts: dict[str, Item] = {}
+        row_items: list[tuple[str, str, Item | None, Item | None]] = []
         for part, spec in parts.items():
             item, branch = f"{key}/{part}", f"task/{key}-{part}"
             tree = trees.get(branch)
@@ -175,15 +193,21 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             if (state.get("status") == "dropped" or (finished and not tree)
                     or (record.get("status") == "done" and not finished)):
                 continue
+            row_items.append((part, item, state, pr))
+            if not state and not pr:
+                pending_parts[part] = spec
+        eligibility = story_eligibility(
+            top, key, plan, record, path, parts, pending_parts, history["landed"], history,
+            busy=busy(), owner_stops=owner_stops, check_viewer=False,
+        )
+        for part, item, state, pr in row_items:
             if state:
-                status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
+                status, action = _started(top, item, state, trees.get(f"task/{key}-{part}"), pr,
+                                          full_run_failed, owner_stops, slot_waits, title, landed)
             elif pr:
                 status, action = "Waiting", CHECK_WAIT
-            elif current_approval:
-                status, action = (owner_stops.get(item) or plan_wait()
-                                  or _unstarted(top, item, spec, parts, history, busy(), title,
-                                                assigned=bool(task.developer(spec) or story_owner),
-                                                approver_ok=approver_ok))
+            elif part in eligibility:
+                status, action = _unstarted_row(eligibility[part], title)
             else:
                 continue
             add(item, "Story part", title(item), status, action)
@@ -232,12 +256,30 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
     return queue
 
 
-def _plan_wait(top: Path, key: str, record: Item, plan: str, path: Path | None, history: Item) -> tuple[str, str] | None:
-    main = history["landed"]
+def _approval_current(key: str, record: Item, plan: str, path: Path | None) -> bool:
+    if path is not None:
+        return approval.waiting_digest(key, path) is None
+    approved = (record.get("approval") or {}).get("hash")
+    return not approved or approved == story.approval_hash(plan)
+
+
+def _plan_wait(top: Path, key: str, record: Item, plan: str, path: Path | None,
+               history: Item | None) -> tuple[str, str] | None:
+    main = history["landed"] if history is not None else story.landed_ref(top)
     ref = story.plan_ref(top, key, history)
-    notes = board._read(top, path if path and ref == f"story/{key}" else ref, f"plans/{key}.read.md", history)
+    local_plan = path is not None and ref == f"story/{key}" and (path / "plans" / f"{key}.md").is_file()
+    if local_plan:
+        notes_path, state_path = path / "plans" / f"{key}.read.md", path / repo.state_path(key)
+        notes = notes_path.read_text(encoding="utf-8") if notes_path.is_file() else ""
+        saved = state_path.read_text(encoding="utf-8") if state_path.is_file() else ""
+    elif history is not None:
+        notes = board._read(top, path if path and ref == f"story/{key}" else ref, f"plans/{key}.read.md", history)
+        saved = json.dumps(record)
+    else:
+        notes = story.show(top, ref, f"plans/{key}.read.md") or ""
+        saved = story.show(top, ref, repo.state_path(key)) or json.dumps(record)
     try:
-        if story.rounds(notes, json.dumps(record)):
+        if story.rounds(notes, saved):
             story.gate(key, f"plans/{key}.md", notes, repo.blob_hash(plan), plan, top)
     except repo.Refused:
         return "Waiting", "Wait for the updated plan to pass its review."
@@ -246,24 +288,214 @@ def _plan_wait(top: Path, key: str, record: Item, plan: str, path: Path | None, 
     return None
 
 
-def _unstarted(top: Path, item: str, spec: Item, parts: Item, history: Item, busy: dict[str, list[str]],
-               title: Callable[[str], str], *, assigned: bool = False,
-               approver_ok: Callable[[], bool] | None = None) -> tuple[str, str]:
-    main = history["landed"]
-    after = plan_scope.after_parts(top, item.split("/", 1)[0], spec, parts, history)
-    scope = task.cell_list(spec.get("Scope", ""))
-    _, error = repo.command_fact(("can start", item, tuple(after), tuple(scope), main), top,
-                                 lambda: task.can_start(item, after, scope, busy, main, top))
-    pending = [dep for dep in task.waits_for(item, after, scope, busy) if not task._merged(main, dep, top)]
-    if pending or error:
-        files = next((line.removeprefix("Scope overlap: ").rstrip(".") for line in str(error).splitlines()
+def story_eligibility(
+    top: Path,
+    key: str,
+    plan: str,
+    record: Item,
+    path: Path | None,
+    parts: dict[str, Item],
+    unstarted: Iterable[str],
+    main: str,
+    history: Item | None = None,
+    *,
+    busy: dict[str, list[str]] | None = None,
+    owner_stops: dict[str, tuple[str, str]] | None = None,
+    unavailable: set[str] | None = None,
+    check_approval: bool = True,
+    plan_wait: tuple[str, str] | None | object = _UNSET,
+    check_viewer: bool = True,
+    warn_login: bool = True,
+    automatic_only: bool = False,
+    in_flight: set[str] | None = None,
+) -> dict[str, PartEligibility]:
+    """Compute structured manual and automatic start eligibility for one story's unstarted parts."""
+    names = list(unstarted)
+    if not names:
+        return {}
+    if check_approval and not _approval_current(key, record, plan, path):
+        return {}
+    busy_map = task._started(main, top, history) if busy is None else busy
+    story_wait = _plan_wait(top, key, record, plan, path, history) if plan_wait is _UNSET else plan_wait
+    story_held = stops.stopped(top, key)
+    story_owner = task.owner(plan)
+    blocked_items = unavailable or set()
+    active_children = in_flight or set()
+
+    @cache
+    def approver_ok() -> bool:
+        return approval.runner_is_approver(top, key, record.get("approval") or {})
+
+    @cache
+    def viewer_login() -> str | None:
+        return task.github_login(top, warn=warn_login)
+
+    found: dict[str, PartEligibility] = {}
+    for part in names:
+        item = f"{key}/{part}"
+        spec = parts[part]
+        after = spec["after"] if "after" in spec else plan_scope.after_parts(top, key, spec, parts, history)
+        scope = spec["scope"] if "scope" in spec else task.cell_list(spec.get("Scope", ""))
+        pending = tuple(dep for dep in task.waits_for(item, after, scope, busy_map)
+                        if dep in active_children or not task._merged(main, dep, top))
+        hold = (owner_stops.get(item) if owner_stops is not None
+                else (("Held", "You paused this work.") if stops.stopped(top, item) else None))
+        if story_held and hold is None:
+            hold = ("Held", "You paused this work.")
+        if automatic_only:
+            stacked_base, manual_error = None, None
+        else:
+            stacked_base, manual_error = repo.command_fact(
+                ("can start", item, tuple(after), tuple(scope), main), top,
+                lambda: task.can_start(item, after, scope, busy_map, main, top))
+        assignee = task.developer(spec) or story_owner
+        who = assignee or "approver"
+        manual_ready = hold is None and story_wait is None and manual_error is None
+        auto_ready = hold is None and story_wait is None and not pending and item not in blocked_items
+        approver_wait = False
+        if assignee:
+            if check_viewer and (manual_ready or auto_ready):
+                login = viewer_login()
+                same_user = bool(login and assignee.casefold() == login.casefold())
+                if manual_ready and login is not None and not same_user:
+                    manual_ready = False
+                if auto_ready and not same_user:
+                    auto_ready = False
+            elif not check_viewer:
+                auto_ready = False
+        elif auto_ready and not approver_ok():
+            auto_ready = False
+            approver_wait = True
+        found[part] = PartEligibility(
+            item=item,
+            story=key,
+            part=part,
+            blockers=pending,
+            assignee=assignee,
+            who=who,
+            can_start_manually=manual_ready,
+            can_start_automatically=auto_ready,
+            stacked_base=stacked_base,
+            manual_error=manual_error,
+            hold=hold,
+            plan_wait=story_wait if isinstance(story_wait, tuple) else None,
+            approver_wait=approver_wait,
+        )
+    return found
+
+
+def _unstarted_row(entry: PartEligibility, title: Callable[[str], str]) -> tuple[str, str]:
+    if entry.hold:
+        return entry.hold
+    if entry.plan_wait:
+        return entry.plan_wait
+    if entry.blockers or entry.manual_error:
+        files = next((line.removeprefix("Scope overlap: ").rstrip(".")
+                      for line in str(entry.manual_error or "").splitlines()
                       if line.startswith("Scope overlap: ")), "")
-        blockers = ", ".join(f'“{title(dep)}”' for dep in pending)
+        blockers = ", ".join(f'“{title(dep)}”' for dep in entry.blockers)
         detail = f" before changing {files}" if files else ""
         return "Waiting", f"Wait for {blockers} to merge{detail}." if blockers else "Wait for earlier work to merge."
-    if not assigned and approver_ok is not None and not approver_ok():
+    if entry.approver_wait:
         return "Waiting", APPROVER_WAIT
     return "Can start now", "Start building."
+
+
+def start_eligibility(
+    top: Path,
+    *,
+    history: Item | None = None,
+    local: Iterable[str] = (),
+    unavailable: Iterable[str] = (),
+    exclude: Iterable[str] = (),
+    in_flight: Iterable[str] = (),
+    prs: dict[str, Item] | None = None,
+    merged_prs: set[str] | None = None,
+) -> EligibilityPlan:
+    """Return ordered eligibility for all unstarted approved story parts."""
+    main = history["landed"] if history is not None else story.landed_ref(top)
+    local_set, unavailable_set, exclude_set = set(local), set(unavailable), set(exclude)
+    active_children = set(in_flight)
+    merged_set, prs_map = merged_prs or set(), prs or {}
+    try:
+        busy = task._started(main, top, history)
+    except subprocess.CalledProcessError as error:
+        # A merge can delete a task ref between listing it and reading it.
+        if error.cmd[:2] != ["git", "ls-tree"] or repo.run(
+                "git", "show-ref", "--verify", "--quiet", error.cmd[4], cwd=top).returncode != 1:
+            raise
+        return EligibilityPlan((), waiting_elsewhere=True)
+    trees = history["worktrees"] if history is not None and "worktrees" in history else story.worktrees(top)
+    plans = nextstep._stories(top, history)
+    story_refs = history["ref_states"] if history is not None else nextstep.branch_tips(top)
+    for ref in story_refs:
+        if ref.startswith("refs/heads/story/") and (key := ref.removeprefix("refs/heads/story/")) not in plans:
+            state = story.state_of(top, key, story.plan_ref(top, key, history), history)
+            if state.get("status") != "dropped":
+                plans[key] = None, state, ""
+    main_checkout = Path(board.repo_root(top))
+    roadmap = {entry["key"]: entry.get("status") for entry in repo.roadmap(main_checkout)}
+    owner_stops = {
+        item: (("Held", "You paused this work.") if stops.stopped(top, item) else ("Needs you", reason))
+        for item, reason, _ in stops.open_list(top)
+    }
+    by_item: dict[str, PartEligibility] = {}
+    for key, (path, record, _) in plans.items():
+        if roadmap.get(key) in ("dropped", "superseded"):
+            continue
+        if record.get("status") in ("done", "dropped"):
+            continue
+        if not (record.get("approval") or record.get("status") == "approved"):
+            continue
+        plan = story._plan(top, key, history=history)
+        if not _approval_current(key, record, plan, path):
+            continue
+        story_title = record.get("title") or key
+        if (nextstep._native_round(top, key, story_title, "Grill")
+                or any(run.get("kind") == "read" for run in board.active_runs(top, key))):
+            story_wait: tuple[str, str] | None = ("Waiting", "Wait for the updated plan to pass its review.")
+            parts = {name: spec for name, spec in task.rows(task.sections(plan)).items()
+                     if repo.ITEM.fullmatch(f"{key}/{name}")}
+        else:
+            try:
+                doc = story.parse(plan, top, history=history, key=key)
+            except ValueError:
+                story_wait = ("Needs you", "Fix the malformed story plan.")
+                parts = {name: spec for name, spec in task.rows(task.sections(plan)).items()
+                         if repo.ITEM.fullmatch(f"{key}/{name}")}
+            else:
+                parts = {row["id"]: row for row in doc["tasks"] if repo.ITEM.fullmatch(f"{key}/{row['id']}")}
+                story_wait = _plan_wait(top, key, record, plan, path, history)
+        unstarted = []
+        for part in parts:
+            item, branch = f"{key}/{part}", f"task/{key}-{part}"
+            if (item in busy or item in local_set or item in exclude_set
+                    or branch in trees or branch in merged_set or branch in prs_map):
+                continue
+            if repo.state_path(item) in history["states"] if history is not None else task._merged(main, item, top):
+                continue
+            unstarted.append(part)
+        entries = story_eligibility(
+            top, key, plan, record, path, parts, unstarted, main, history,
+            busy=busy, owner_stops=owner_stops, unavailable=unavailable_set,
+            check_approval=False, plan_wait=story_wait, check_viewer=True,
+            warn_login=False, automatic_only=True, in_flight=active_children,
+        )
+        for entry in entries.values():
+            by_item[entry.item] = entry
+    ordered = tuple(by_item[item] for item in ordered_ids(top, by_item))
+    elsewhere = {item for item in busy.keys() - local_set
+                 if not stops.stopped(top, item) and not stops.parked(top, item)}
+    waits = {
+        entry.item: set(entry.blockers)
+        for entry in ordered
+        if entry.item not in unavailable_set and entry.hold is None and entry.plan_wait is None
+    }
+    active = (busy.keys() & (local_set | elsewhere)) - unavailable_set
+    while stalled := {item for item, blockers in waits.items() if blockers - active - waits.keys()}:
+        for item in stalled:
+            del waits[item]
+    return EligibilityPlan(parts=ordered, waiting_elsewhere=any(blockers & elsewhere for blockers in waits.values()))
 
 
 def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | None, full_run_failed: bool,
