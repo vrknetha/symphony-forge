@@ -838,3 +838,15 @@ queue until both recorded paths are gone and the saved copy still verifies. Retr
 state matches the verified copy or clean head. If Git already unregistered the checkout and
 left a folder behind, Forge keeps that folder, its pending row naming the location, and the
 verified copy so the owner can inspect and remove the leftover folder manually.
+
+## Confirmed regressions
+
+When a fix repairs a confirmed regression from a merged change on the default branch, pass
+`--regression-of <origin>` on `forge fix start` or on an active fix's `forge fix amend <fix> --because "<why>"`,
+with an optional `--escape-kind` (`fix-forward`, `revert`, or `release-failure`; defaults to `fix-forward`,
+or keeps the saved kind on amend). `<origin>` accepts a merged story part (`KEY/TASK`), merged fix slug,
+pull request number (`#123` or `123`), or commit SHA in the default branch's merged history.
+Forge verifies the reference against the freshly fetched default branch and refuses unrecognized,
+ambiguous, non-default-branch, or self-referencing origins, as well as `--escape-kind` without
+`--regression-of` when no link is saved yet. A regression-metadata-only `forge fix amend` (without
+`--done` or `--append`) leaves Done when, pending stops, and worker questions untouched.
