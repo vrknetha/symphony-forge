@@ -54,6 +54,14 @@
     "findings": [],
     "id": "c81f8a27-9ed0-446a-b5b6-8fd1aece6d95",
     "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "8fa02db2c8ca1cb7c25c7ee83f482c5410617cd528c96dadf9b7bc9a67ab6a74",
+      "proof": "c49e7ab2ef0742f60367bfa6afa63f9409b9f38fcc30b8b1aab5f88e4b2d18bd",
+      "requirements": "2b6770ca5fc5bf8ff05a613ce4b64e80ae8cf258547a0149ea4c36f7bfc628c9",
+      "review_level": "P1",
+      "tests_workflows": "ebeb147ffb7e53f69b377da2e2a0c342a433e4f0e8c08751889f256edeedf036"
+    },
     "status": "clean"
   },
   "round": 2,
