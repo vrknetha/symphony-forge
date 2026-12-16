@@ -269,7 +269,7 @@ class LocalInbox:
     def __init__(self, directory: Path, user: str, allowed_sessions: dict[str, list[str]],
                  *, session_checkouts: dict[tuple[str, str], str] | None = None,
                  on_delivered=None, on_failed=None, pid: int | None = None,
-                 is_connected=None) -> None:
+                 is_connected=None, on_before_request=None) -> None:
         self._directory = directory
         self._bindings_path = bindings_file(directory, user)
         self._pending_path = pending_file(directory, user)
@@ -278,6 +278,7 @@ class LocalInbox:
         self._pid = os.getpid() if pid is None else pid
         self._connected = False
         self._is_connected = is_connected
+        self._on_before_request = on_before_request
         self._lock = Lock()
         self._logger = logging.getLogger("forge.slack")
         self._on_delivered = on_delivered
@@ -301,6 +302,15 @@ class LocalInbox:
         with self._lock:
             self._is_connected = probe
 
+    def update_routing(
+        self,
+        allowed_sessions: dict[str, list[str]],
+        session_checkouts: dict[tuple[str, str], str] | None = None,
+    ) -> None:
+        with self._lock:
+            self._allowed_sessions = {ch: list(names) for ch, names in allowed_sessions.items()}
+            self._session_checkouts = dict(session_checkouts or {})
+
     def track_thread(
         self,
         channel: str,
@@ -313,11 +323,11 @@ class LocalInbox:
                 and isinstance(thread_ts, str) and thread_ts
                 and isinstance(session, str) and session):
             return False
-        if session not in self._allowed_sessions.get(channel, ()):
-            return False
         now = time.monotonic()
         key = (channel, thread_ts)
         with self._lock:
+            if session not in self._allowed_sessions.get(channel, ()):
+                return False
             existing = self._threads.get(key)
             if existing is not None and now - existing[1] >= THREAD_TTL_SECONDS:
                 del self._threads[key]
@@ -749,6 +759,8 @@ class LocalInbox:
             if not line:
                 return
             request = json.loads(line)
+            if self._on_before_request is not None:
+                self._on_before_request()
             action = request.get("action")
             if action == "status":
                 _send_bounded(connection, self.status_snapshot())
@@ -785,8 +797,10 @@ class LocalInbox:
             if action not in ("bind", "wait", "channel"):
                 _send_bounded(connection, {"ok": False, "error": "Unknown Slack inbox action."})
                 return
-            if self._session_checkouts:
-                expected_checkout = self._session_checkouts.get(key)
+            with self._lock:
+                checkouts = self._session_checkouts
+            if checkouts:
+                expected_checkout = checkouts.get(key)
                 req_checkout = request.get("checkout")
                 has_checkout = isinstance(req_checkout, str) and bool(req_checkout)
                 if expected_checkout is None or not has_checkout or req_checkout != expected_checkout:

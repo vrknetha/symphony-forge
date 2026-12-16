@@ -23,6 +23,45 @@ HUMAN_MENTION = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>")
 BOT_ADDRESS = re.compile(r"^(?:forge-all|<@([^>\s]+)>(?:[ \t]+([^\s:]+):)?)$")
 BOT_FROM = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)$")
 HISTORY_CATCHUP_LIMIT = 100
+CONFIG_POLL_INTERVAL = 0.25
+
+
+def _file_stamp(path: Path) -> tuple[int, int, int] | None:
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    return (info.st_ino, info.st_mtime_ns, info.st_size)
+
+
+def _watched_stamps(
+    directory: Path, project_paths: tuple[str, ...],
+) -> tuple[tuple[str, tuple[int, int, int] | None], ...]:
+    paths = [directory / "slack.toml", *(Path(p) / "forge.toml" for p in project_paths)]
+    return tuple((str(p), _file_stamp(p)) for p in paths)
+
+
+def _build_routing_state(cfg: dict, auto_bot_user: str | None) -> dict:
+    projects, channel_tokens, channel_main, session_checkouts = slack.channel_routing(cfg)
+    owners = dict(cfg["bots"])
+    people_uids = set((cfg.get("people") or {}).values())
+    user_id = cfg["user_id"]
+    humans = {user_id, *owners.values(), *people_uids}
+    other_bot_owners = {owner for owner in owners.values() if owner != user_id}
+    eff_bot_user = cfg.get("bot_user_id") or auto_bot_user
+    targets = {user_id, eff_bot_user} if eff_bot_user else {user_id}
+    return {
+        "projects": projects,
+        "channel_tokens": channel_tokens,
+        "channel_main": channel_main,
+        "session_checkouts": session_checkouts,
+        "owners": owners,
+        "people_uids": people_uids,
+        "humans": humans,
+        "other_bot_owners": other_bot_owners,
+        "targets": targets,
+        "project_paths": tuple(cfg["projects"].keys()),
+    }
 
 
 def _parse_ts(value: str) -> Decimal | None:
@@ -58,17 +97,14 @@ def _socket_connected(client) -> bool:
 
 def listen(directory: Path, config: dict) -> None:
     user = config["user_id"]
-    projects, channel_tokens, channel_main, session_checkouts = slack.channel_routing(config)
-    owners = config["bots"]
-    people_uids = set((config.get("people") or {}).values())
-    humans = {user, *owners.values(), *people_uids}
-    other_bot_owners = {owner for owner in owners.values() if owner != user}
+    init_projects, _, _, _ = slack.channel_routing(config)
     seen = OrderedDict()
     seen_ts: OrderedDict[tuple[str, str], None] = OrderedDict()
     outcomes: OrderedDict[tuple[str, str], dict] = OrderedDict()
     lock = Lock()
+    reload_lock = Lock()
     catchup_lock = Lock()
-    catchup_needed: set[str] = set(projects)
+    catchup_needed: set[str] = set(init_projects)
     live_high_water: dict[str, tuple[int, str]] = {}
     conn_gen = [0]
     last_seen_session: list[str | None] = [None]
@@ -99,7 +135,7 @@ def listen(directory: Path, config: dict) -> None:
             logger.warning("Could not read Slack delivered-wake file; starting with empty dedup cache.")
         if isinstance(raw_delivered, dict):
             for ch, entries in raw_delivered.items():
-                if ch not in projects or not isinstance(entries, dict):
+                if ch not in init_projects or not isinstance(entries, dict):
                     continue
                 floor = startup_cursors.get(ch)
                 kept: dict[str, str] = {}
@@ -118,8 +154,8 @@ def listen(directory: Path, config: dict) -> None:
     stop = Event()
     web_client = WebClient(token=config["bot_token"], logger=sdk_log)
     react_client = slack_post.reaction_client(config["bot_token"])
-    bot_user = config.get("bot_user_id")
-    if not bot_user:
+    auto_bot_user: str | None = None
+    if not config.get("bot_user_id"):
         try:
             auth = web_client.auth_test()
             resolved = (
@@ -134,8 +170,41 @@ def listen(directory: Path, config: dict) -> None:
                 "set bot_user_id in slack.toml to accept bot mentions."
             )
         if isinstance(resolved, str) and resolved.startswith(("U", "W")):
-            bot_user = resolved
-    targets = {user, bot_user} if bot_user else {user}
+            auto_bot_user = resolved
+    routing = [_build_routing_state(config, auto_bot_user)]
+    last_stamps = [_watched_stamps(directory, routing[0]["project_paths"])]
+
+    def _maybe_reload_config() -> None:
+        with reload_lock:
+            stamps = _watched_stamps(directory, routing[0]["project_paths"])
+            if stamps == last_stamps[0]:
+                return
+            last_stamps[0] = stamps
+            try:
+                reloaded = slack.config(directory)
+            except (ValueError, OSError) as err:
+                detail = slack._sanitize_log_text(str(err), config)
+                logger.warning(
+                    "Ignoring invalid Slack config reload (%s); keeping previous active routing.",
+                    detail,
+                )
+                return
+            if reloaded["user_id"] != user or reloaded["team_id"] != config["team_id"]:
+                logger.warning(
+                    "Ignoring Slack config reload because user_id or team_id changed; "
+                    "restart forge-slack listen to apply.",
+                )
+                return
+            if reloaded["app_token"] != config["app_token"] or reloaded["bot_token"] != config["bot_token"]:
+                logger.warning(
+                    "Slack token changed on disk; restart forge-slack listen to reconnect with new tokens. "
+                    "Applying updated routing rules.",
+                )
+            new_rt = _build_routing_state(reloaded, auto_bot_user)
+            routing[0] = new_rt
+            last_stamps[0] = _watched_stamps(directory, new_rt["project_paths"])
+            local.update_routing(new_rt["projects"], new_rt["session_checkouts"])
+            logger.info("Reloaded Slack configuration.")
 
     def _resolve_delivery(channel: str, ts: str, *, delivered: bool) -> None:
         reaction = None
@@ -249,10 +318,11 @@ def listen(directory: Path, config: dict) -> None:
     local = slack_inbox.LocalInbox(
         directory,
         user,
-        projects,
-        session_checkouts=session_checkouts,
+        routing[0]["projects"],
+        session_checkouts=routing[0]["session_checkouts"],
         on_delivered=lambda ch, ts: _resolve_delivery(ch, ts, delivered=True),
         on_failed=lambda ch, ts: _resolve_delivery(ch, ts, delivered=False),
+        on_before_request=_maybe_reload_config,
     )
     for pending in local.pending_receipts():
         p_ch, p_ts, p_id = pending.get("channel"), pending.get("ts"), pending.get("event_id")
@@ -273,8 +343,9 @@ def listen(directory: Path, config: dict) -> None:
                 state["remaining"] += 1
 
     def _process_message(message: dict, event_id: str, *, from_history: bool = False) -> None:
+        rt = routing[0]
         channel = message.get("channel")
-        if (message.get("type") != "message" or channel not in projects
+        if (message.get("type") != "message" or channel not in rt["projects"]
                 or message.get("subtype") not in (None, "bot_message", "file_share", "thread_broadcast")):
             return
         text, timestamp = message.get("text"), message.get("ts")
@@ -283,7 +354,7 @@ def listen(directory: Path, config: dict) -> None:
         if parsed_ts is not None and startup_floor is not None and parsed_ts <= startup_floor:
             return
         try:
-            _route_message(message, channel, text, timestamp, event_id)
+            _route_message(message, channel, text, timestamp, event_id, rt)
         finally:
             if not from_history and isinstance(timestamp, str) and timestamp:
                 _record_live_ts(channel, timestamp, event_id)
@@ -294,6 +365,7 @@ def listen(directory: Path, config: dict) -> None:
         text: object,
         timestamp: object,
         event_id: str,
+        rt: dict,
     ) -> None:
         raw_thread = message.get("thread_ts")
         if raw_thread is None:
@@ -330,7 +402,14 @@ def listen(directory: Path, config: dict) -> None:
         via: str | None = None
         is_broadcast = False
         track_explicit = False
-        configured = projects[channel]
+        configured = rt["projects"][channel]
+        owners = rt["owners"]
+        people_uids = rt["people_uids"]
+        humans = rt["humans"]
+        other_bot_owners = rt["other_bot_owners"]
+        targets = rt["targets"]
+        channel_main = rt["channel_main"]
+        channel_tokens = rt["channel_tokens"]
         if is_bot:
             owner = owners.get(message.get("bot_id"))
             if not owner:
@@ -534,6 +613,7 @@ def listen(directory: Path, config: dict) -> None:
         event_id = payload.get("event_id")
         if not isinstance(message, dict) or not isinstance(event_id, str) or not event_id:
             return
+        _maybe_reload_config()
         _process_message(message, event_id, from_history=False)
 
     def _catchup_channels(pass_gen: int) -> None:
@@ -545,7 +625,7 @@ def listen(directory: Path, config: dict) -> None:
             return
         updated = False
         delivered_changed = False
-        for channel in projects:
+        for channel in list(routing[0]["projects"]):
             if stop.is_set():
                 return
             with lock:
@@ -725,7 +805,7 @@ def listen(directory: Path, config: dict) -> None:
                 initial_catchup_started[0] = True
                 last_seen_session[0] = session_id
                 conn_gen[0] += 1
-                catchup_needed.update(projects)
+                catchup_needed.update(routing[0]["projects"])
                 live_high_water.clear()
                 pass_gen = conn_gen[0]
             else:
@@ -749,7 +829,7 @@ def listen(directory: Path, config: dict) -> None:
     def _on_socket_close(_code=None, _reason=None) -> None:
         with lock:
             conn_gen[0] += 1
-            catchup_needed.update(projects)
+            catchup_needed.update(routing[0]["projects"])
             live_high_water.clear()
 
     inbox_path = slack_inbox.inbox(directory, user)
@@ -788,7 +868,8 @@ def listen(directory: Path, config: dict) -> None:
             if not stop.is_set():
                 local.set_connected(True)
                 _run_catchup(session_id=_client_session_id(client), from_hello=False)
-                stop.wait()
+                while not stop.wait(CONFIG_POLL_INTERVAL):
+                    _maybe_reload_config()
         except Exception:
             raise ValueError("Slack Socket Mode failed. Check the app token and the connection.") from None
         finally:

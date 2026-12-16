@@ -549,6 +549,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 "retrying CI", "thanks / got it",
                 "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
                 "3 turns", "--kind decision", "approval or merge gates",
+                "Shared repo `[slack]` defaults in `forge.toml`",
+                "[slack.bots]", "[slack.people]", "Live config hot-reload",
             ):
                 assert token in run_ref, token
         queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))

@@ -388,6 +388,9 @@ def run_setup(
 ) -> str:
     existing_path = directory / "slack.toml"
     existing = _load_existing(existing_path)
+    repo_slack = slack.repo_slack_config(checkout)
+    repo_channel = repo_slack.get("channel") if isinstance(repo_slack.get("channel"), str) else None
+    repo_alias = repo_slack.get("alias") if isinstance(repo_slack.get("alias"), str) else None
 
     app_token, bot_token = _collect_tokens(
         non_interactive=non_interactive, tokens_stdin=tokens_stdin,
@@ -413,7 +416,7 @@ def run_setup(
         resolved_user_id = (user_id or "").strip()
         if not resolved_user_id:
             raise ValueError("Pass --user-id (U... or W...) in --non-interactive mode.")
-        resolved_channel = (channel or "").strip()
+        resolved_channel = (channel if channel is not None else (repo_channel or "")).strip()
         if not resolved_channel:
             raise ValueError("Pass --channel (C... or G...) in --non-interactive mode.")
         if sessions is not None:
@@ -425,9 +428,14 @@ def run_setup(
         resolved_name = name.strip() if name is not None else None
         if name is not None and not resolved_name:
             raise ValueError("Pass a non-empty name for --name.")
-        resolved_alias = alias.strip() if alias is not None else None
-        if alias is not None and not resolved_alias:
-            raise ValueError("Pass a non-empty alias for --alias.")
+        if alias is not None:
+            resolved_alias = alias.strip()
+            if not resolved_alias:
+                raise ValueError("Pass a non-empty alias for --alias.")
+        elif existing_project and isinstance(existing_project.get("alias"), str) and existing_project.get("alias"):
+            resolved_alias = None
+        else:
+            resolved_alias = repo_alias
         resolved_machine = machine_label.strip() if machine_label is not None else None
         if machine_label is not None and not resolved_machine:
             raise ValueError("Pass a non-empty value for --machine.")
@@ -440,7 +448,7 @@ def run_setup(
         default_channel = (
             existing_project.get("channel")
             if existing_project and isinstance(existing_project.get("channel"), str)
-            else None
+            else repo_channel
         )
         resolved_channel = (
             channel.strip() if channel is not None
@@ -464,9 +472,10 @@ def run_setup(
             if existing_project and isinstance(existing_project.get("alias"), str)
             else None
         )
+        preferred_alias = existing_alias or repo_alias
         default_alias = (
-            existing_alias
-            if existing_alias and not (shared_peers and existing_alias in peer_tokens)
+            preferred_alias
+            if preferred_alias and not (shared_peers and preferred_alias in peer_tokens)
             else None
         )
         if not default_alias and shared_peers:
@@ -646,4 +655,15 @@ def run_setup(
     if share_name:
         output.append("  Under [people]:")
         output.append(f"    {_toml_key(share_name)} = {_toml_value(resolved_user_id)}")
+    output.extend([
+        "",
+        "Or share once in this repo's forge.toml (token-free):",
+        "  [slack.bots]",
+        f"  {_toml_key(bot_id)} = {_toml_value(resolved_user_id)}",
+    ])
+    if share_name:
+        output.extend([
+            "  [slack.people]",
+            f"  {_toml_key(share_name)} = {_toml_value(resolved_user_id)}",
+        ])
     return "\n".join(output)
