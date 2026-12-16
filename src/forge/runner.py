@@ -209,30 +209,6 @@ def _part_work(top: Path, unstarted: dict[str, dict[str, str]], local: set[str],
         blockers & elsewhere for blockers in waits.values())
 
 
-def _safe_pr_state(top: Path, branch: str) -> str | None:
-    """Check pull request state for `branch`; None on transient read failure."""
-    from forge import release
-
-    try:
-        production = release.setting(top)
-        prs = json.loads(close._gh(top, "pr", "list", "--head", branch, "--state", "all",
-                                   "--json", "state,baseRefName"))
-        states = {pr.get("state") for pr in prs if isinstance(pr, dict)
-                  and (production is None or pr.get("baseRefName") != production)}
-        return next((state for state in ("OPEN", "MERGED", "CLOSED") if state in states), "")
-    except Exception as exc:
-        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-            raise
-        _log_append(top, f"[runner] GitHub read failed for {branch}: {exc}\n")
-        return None
-
-
-def _safe_merged(top: Path, branch: str) -> bool | None:
-    """Check whether GitHub reports `branch` merged; None on transient read failure."""
-    state = _safe_pr_state(top, branch)
-    return True if state == "MERGED" else None if state is None else False
-
-
 def _transient(text: str) -> bool:
     return (any(marker in text for marker in (*repo.NETWORK, repo.REFUSALS["no_github"][0], "cannot lock ref"))
             or bool(_TRANSIENT_HTTP.search(text)))
@@ -369,7 +345,7 @@ def _item_dropped(top: Path, item: str) -> bool:
 
 
 def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
-    from forge import mainred, runner_events
+    from forge import github_watch, mainred, runner_events
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
     running_ready: set[tuple[Path, str]] = set()
@@ -397,6 +373,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     remote_checks: dict[Path, float] = {}
     remote_interval_env = os.environ.get("FORGE_RUNNER_PASS")
     remote_interval = float(remote_interval_env or "30")
+    poll_initial = min(_POLL_INITIAL, remote_interval) if remote_interval_env is not None else _POLL_INITIAL
+    poll_cap = min(_POLL_CAP, max(poll_initial * 4, remote_interval)) if remote_interval_env is not None else _POLL_CAP
     epoch = time.time() - time.monotonic()
     source_mtime = _source_mtime()
     last_wake = _wake_mtime(wake_path)
@@ -409,6 +387,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     events = runner_events.EventWaiter()
     events.arm_runner(wake_path, repos_file, Path(__file__).parent,
                       on_error=lambda msg: _log_append(disk_top, msg))
+    watches = github_watch.RunnerWatch(events, poll=poll_initial, max_poll=poll_cap, on_error=_log_append)
 
     def start_child(key: tuple[Path, str], proc: subprocess.Popen[bytes], out_path: Path, branch: str) -> None:
         running[key] = (proc, out_path, branch)
@@ -423,8 +402,12 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     def update_poll(key: tuple[Path, str], wait: dict[str, Any] | None) -> None:
         if wait is not None:
             polling[key] = wait
-        elif polling.pop(key, None) is None:
-            return
+            if watch_branch := wait.get("branch") or wait.get("watch_branch"):
+                watches.sync(*key, watch_branch, number=wait.get("number"))
+        else:
+            watches.unwatch(*key)
+            if polling.pop(key, None) is None:
+                return
         runner_info["polling"] = [[top.as_posix(), item] for top, item in polling]
         _write_json(info_path, runner_info)
 
@@ -578,6 +561,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         )
         pending_repos.intersection_update(remembered_set)
         pass_needed.intersection_update(remembered_set)
+        open_polling = watches.sync_open_pulls(remembered, remembered_set, now)
         current_wake = _wake_mtime(wake_path)
         wake_changed = current_wake != last_wake
         last_wake = current_wake
@@ -635,7 +619,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     schedule_item_retry(key, code, lines, now)
                 continue
             if outcome is None:
-                if not was_merged and _safe_merged(top, branch) is True:
+                if not was_merged and watches.check_once(top, branch) == "MERGED":
                     record_merge(top, item)
                     merge_happened = True
                 else:
@@ -690,8 +674,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 clear_item_retry(key)
                 if stops.recovery(top, item).get("kind") == "routine":
                     stops.lift(top, item, keep_stop=True)
-                update_poll(key, {"branch": branch, "delay": _POLL_INITIAL,
-                                  "next": now + _POLL_INITIAL, "deadline": float("inf")})
+                queued_url = next((line.removeprefix(f"{item} is queued on GitHub: ") for line in reversed(lines)
+                                   if line.startswith(f"{item} is queued on GitHub: ")), "")
+                update_poll(key, {"branch": branch, "number": github_watch.pr_number(outcome.detail or queued_url),
+                                  "next": now + poll_initial, "deadline": float("inf")})
                 if reason == "human" and (claimed is None or runner_claim.is_recipient(
                         top, claimed[0], originating=claimed[1])):
                     url = outcome.detail
@@ -700,7 +686,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 next_step=f"Next: merge {url}")
             elif reason in ("repair", "dependency", "full_run"):
                 clear_item_retry(key)
-                update_poll(key, {reason: outcome.detail, "deadline": float("inf")})
+                entry: dict[str, Any] = {reason: outcome.detail, "deadline": float("inf")}
+                if reason in ("repair", "dependency") and outcome.detail:
+                    entry.update(watch_branch=github_watch.item_branch(outcome.detail), next=now + poll_initial)
+                update_poll(key, entry)
                 if reason == "full_run":
                     problem = outcome.message.splitlines()[0]
                     stops.failure(top, f"{problem} Forge is waiting for a passing run.",
@@ -749,16 +738,19 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 quiet.add(key)
                 pass_needed.add(top)
                 continue
-            if "branch" in info and now >= info["next"]:
-                pr_state = _safe_pr_state(top, info["branch"])
+            if info.get("branch") or info.get("watch_branch"):
+                pr_state, next_due = watches.poll(
+                    top, item, now, due_at=info.get("next", 0.0), stop_on_closed="branch" in info)
                 if pr_state == "MERGED":
-                    record_merge(top, item)
+                    if "branch" in info:
+                        record_merge(top, item)
+                    else:
+                        pass_needed.add(top)
                     merge_happened = True
-                elif pr_state == "CLOSED":
+                elif pr_state == "CLOSED" and "branch" in info:
                     record_closed_pr(top, item)
                 else:
-                    info["delay"] = min(info["delay"] * 2, _POLL_CAP)
-                    info["next"] = now + info["delay"]
+                    info["next"] = next_due
 
         # 3. Scan on a wake, event, merge, due retry or scheduled remote check.
         for key, due in list(retries.items()):
@@ -1027,7 +1019,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             continue
                         if not was_merged and stops.parked(top, item, tree):
                             if _ready_for_human(top, item, tree, state):
-                                pr_state = _safe_pr_state(top, branch)
+                                pr_state = watches.check_once(top, branch)
                                 if pr_state == "MERGED":
                                     record_merge(top, item)
                                     merge_happened = True
@@ -1036,8 +1028,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 elif pr_state is None:
                                     schedule_item_retry(key, 0, [], now)
                                 else:
-                                    update_poll(key, {"branch": branch, "delay": _POLL_INITIAL,
-                                                      "next": now + _POLL_INITIAL, "deadline": float("inf")})
+                                    update_poll(key, {"branch": branch, "next": now + poll_initial,
+                                                      "deadline": float("inf")})
                             continue
                         # ponytail: a running land --all owns every part in close, named or not;
                         # record the names it took if that wait ever hurts.
@@ -1161,7 +1153,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         if merge_happened or (pass_needed & remembered_set):
             return True
         if not (running or polling or retries or repo_retries or stop_retries or pass_needed
-                or pending_repos or remote_checks):
+                or pending_repos or remote_checks or open_polling):
             if _wake_mtime(wake_path) != last_wake or events.has_pending():
                 return True
             for top in sorted(worked_repos):
@@ -1191,7 +1183,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 continue
             if result is not None:
                 return result
-            events.wait(None if "paused" in runner_info else runner_events.next_deadline(
-                retries, repo_retries, stop_retries, remote_checks, polling, epoch))
+            events.wait(None if "paused" in runner_info else watches.merge_deadline(
+                runner_events.next_deadline(retries, repo_retries, stop_retries, remote_checks, polling, epoch)))
     finally:
+        watches.close()
         events.close()

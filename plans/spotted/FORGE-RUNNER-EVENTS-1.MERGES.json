@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/github_watch.py\tClosed dependency PRs permanently stop receiving updates\tFORGE-RUNNER-EVENTS-1/MERGES",
+      "kind": "bug",
+      "path": "src/forge/github_watch.py",
+      "line": 581,
+      "text": "Closed dependency PRs permanently stop receiving updates",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/github_watch.py\tNot done: 2. One wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens\tFORGE-RUNNER-EVENTS-1/MERGES",
+      "kind": "bug",
+      "path": "src/forge/github_watch.py",
+      "line": 364,
+      "text": "Not done: 2. One wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/github_watch.py\tRunner can record a merge for the wrong pull request\tFORGE-RUNNER-EVENTS-1/MERGES",
+      "kind": "bug",
+      "path": "src/forge/github_watch.py",
+      "line": 556,
+      "text": "Runner can record a merge for the wrong pull request",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/stops.py\tUnrelated open pull requests prevent the no-work return\tFORGE-RUNNER-EVENTS-1/MERGES",
+      "kind": "bug",
+      "path": "src/forge/stops.py",
+      "line": 672,
+      "text": "Unrelated open pull requests prevent the no-work return",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_github_watch.py\tStandard: Tests build their own data, don't depend on order, and never sleep\tFORGE-RUNNER-EVENTS-1/MERGES",
+      "kind": "bug",
+      "path": "tests/test_github_watch.py",
+      "line": 135,
+      "text": "Standard: Tests build their own data, don't depend on order, and never sleep",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_wait_for_teammate_stop.py\tTest: 2. One wait returns when a new stop arrives or no work remains, without timer polling\tFORGE-RUNNER-EVENTS-1/MERGES",
+      "kind": "bug",
+      "path": "tests/test_wait_for_teammate_stop.py",
+      "line": 57,
+      "text": "Test: 2. One wait returns when a new stop arrives or no work remains, without timer polling",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/github_watch.py\tNot done: 2. One wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens",
+      "kind": "edge",
+      "path": "src/forge/github_watch.py",
+      "line": 542,
+      "text": "Not done: 2. One wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/stops.py\tUnrelated open pull requests prevent the no-work return",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 667,
+      "text": "Unrelated open pull requests prevent the no-work return",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_github_watch.py\tStandard: Tests build their own data, don't depend on order, and never sleep",
+      "kind": "edge",
+      "path": "tests/test_github_watch.py",
+      "line": 163,
+      "text": "Standard: Tests build their own data, don't depend on order, and never sleep",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
