@@ -134,7 +134,7 @@
     "last_finding_number": 8,
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "status": "fixing",
   "steps": [
     {
@@ -300,6 +300,11 @@
       "choice": "more",
       "round": 4,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T11:26:26.579473+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -312,13 +317,12 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "f897a902-7f04-46d0-8a36-e793cebd12c9",
-    "head": "49d682aed0fc376907a90b3e9192fab76aa70275",
+    "close": "d6b0afba-510d-4f26-bff8-bd90cad3ed67",
+    "head": "4a7546552d3e7c5496c7c4a837c335621dcdf2d2",
     "keys": {
-      "the open P0 not done: 2. one wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens in src/forge/github_watch.py": 3,
-      "the open P0 runner can record a merge for the wrong pull request in src/forge/github_watch.py": 3
+      "the open P0 not done: 2. one wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens in src/forge/github_watch.py": 4
     },
-    "round": 3
+    "round": 4
   },
   "touch_ids": [
     "052159b714d6671b4479cc70",
