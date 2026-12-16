@@ -643,7 +643,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
 
     # After upgrade, pause the unrelated after-upgrade fix through the CLI without recreating the
     # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old
-    # as well as pick up orphan-before-upgrade without `forge next` or a new start.
+    # as well as pick up orphan-before-upgrade on its FIRST eligible pass without `forge next`
+    # or a new start (independently of parked-old, after-upgrade, or timer rescans).
     assert not orphan_tree.exists()
     stopped_after = installed_repo.forge("stop", item)
     assert stopped_after.returncode == 0, stopped_after.stdout + stopped_after.stderr
@@ -651,6 +652,19 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     upgrade.env.gh.respond("pr", "view", stdout=json.dumps({"url": "https://github.com/acme/shop/pull/7"}))
     upgrade.env.reviews(CLEAN, CLEAN, CLEAN, CLEAN)
     state_file = tmp_path / "config" / "forge" / "runner.json"
+    release_others = tmp_path / "release-other-items"
+    gh_path = upgrade.repo.bin / "gh"
+    gh_original = gh_path.read_text(encoding="utf-8")
+    hold_hook = (
+        "import os as _hold_os, pathlib as _hold_p, time as _hold_t\n"
+        f"_hold_cwd = _hold_os.getcwd()\n"
+        f"if ({parked_item!r} in _hold_cwd or {item!r} in _hold_cwd) and not _hold_p.Path({release_others.as_posix()!r}).exists():\n"
+        "    _hold_end = _hold_t.monotonic() + 60\n"
+        f"    while not _hold_p.Path({release_others.as_posix()!r}).exists() and _hold_t.monotonic() < _hold_end:\n"
+        "        _hold_t.sleep(0.05)\n"
+    )
+    first_nl = gh_original.index("\n") + 1
+    gh_path.write_text(gh_original[:first_nl] + hold_hook + gh_original[first_nl:], encoding="utf-8")
 
     def _upgrade_runner_detail() -> str:
         log = (runner_dir / "runner.log").read_text("utf-8") if (runner_dir / "runner.log").exists() else ""
@@ -678,14 +692,29 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             run_installed.setenv("PYTHONPATH", os.pathsep.join(
                 filter(None, (str(idle_site), os.environ.get("PYTHONPATH")))))
             run_installed.setenv("FORGE_RUNNER_TICK", "0.05")
-            run_installed.setenv("FORGE_RUNNER_PASS", "0.2")
+            # Disable periodic timer rescans so orphan pickup must happen on the first eligible pass.
+            run_installed.setenv("FORGE_RUNNER_PASS", "3600")
             run_installed.setenv("FORGE_NETWORK_RETRY_WAIT", "0.05")
             started_runner = installed_repo.forge("lanes")
             assert started_runner.returncode == 0, started_runner.stdout + started_runner.stderr
+        # While parked-old and after-upgrade are still held in their first GitHub call (neither has
+        # exited to trigger another pass) and timer rescans are disabled, orphan-before-upgrade must
+        # already be picked up on the runner's first eligible pass and reach Ready.
+        _wait_for(
+            lambda: orphan_tree.is_dir()
+            and (runner_dir / "runner.log").exists()
+            and f"Ready: {orphan_item} has a clean review and green checks." in (runner_dir / "runner.log").read_text("utf-8"),
+            timeout=60,
+            detail=_upgrade_runner_detail,
+        )
+        log_during_first_pass = (runner_dir / "runner.log").read_text("utf-8")
+        assert f"Ready: {parked_item}" not in log_during_first_pass, log_during_first_pass
+        assert f"Ready: {item}" not in log_during_first_pass, log_during_first_pass
+        # Now release parked-old and after-upgrade and confirm parked-old also completes recovery.
+        release_others.touch()
         _wait_for(
             lambda: (runner_dir / "runner.log").exists()
             and f"Ready: {parked_item} has a clean review and green checks." in (runner_dir / "runner.log").read_text("utf-8")
-            and f"Ready: {orphan_item} has a clean review and green checks." in (runner_dir / "runner.log").read_text("utf-8")
             and f"{parked_item} is ready; a human merges its pull request" in installed_repo.forge("next", "--offline").stdout
             and f"{orphan_item} is ready; a human merges its pull request" in installed_repo.forge("next", "--offline").stdout,
             timeout=90,
@@ -701,6 +730,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert f"{orphan_item} is ready; a human merges its pull request" in offline_after.stdout, offline_after.stdout
         assert "This fix pins Forge v1.0.0" not in offline_after.stdout, offline_after.stdout
     finally:
+        release_others.touch()
+        gh_path.write_text(gh_original, encoding="utf-8")
         if state_file.is_file():
             pid = json.loads(state_file.read_text(encoding="utf-8")).get("pid")
             if isinstance(pid, int):

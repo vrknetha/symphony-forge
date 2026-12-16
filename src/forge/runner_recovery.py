@@ -173,10 +173,11 @@ def partition(
             release = item.removeprefix(upgrade.PREFIX).replace("-", ".")
             if upgrade.made(item, entry.state, release):
                 continue
-        if entry.path is None:
-            shared = work_queue.published_stop(entry.pr)
-            if shared is not None and shared.get("kind") != "routine":
+        shared = work_queue.published_stop(entry.pr)
+        if shared is not None and shared.get("kind") != "routine":
+            if entry.path is None or shared.get("head") == entry.head:
                 continue
+        if entry.path is None:
             if shared is None and "/" in item and _assigned_to_other(top, item, entries, login_cache):
                 continue
         work_items.append((item, entry.branch, entry.path, entry.state))

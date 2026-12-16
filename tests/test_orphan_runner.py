@@ -3,36 +3,41 @@
 Test-audit:
 1. Protects the runner's consumption of the shared recovery inventory across agent-merge (with
    failing-then-passing checks and overlapping sources), human-merge (polling Ready without
-   merging), pending merged-worktree cleanup retry (including unregistered leftover visibility
-   from Plan read note 1), and worktree-less planning branches reaching owner approval.
-2. Any regression in runner inventory pickup, merge-policy dispatch, deduplication of overlapping
-   sources, pending-cleanup retry without builder relaunch, or planrun pickup fails this test.
+   merging), recovered story tasks with local published-owner-stop exclusion, pending
+   merged-worktree cleanup retry at the real Git boundary (including unregistered leftover
+   visibility from Plan read note 1), and worktree-less planning branches reaching owner approval.
+2. Any regression in runner inventory pickup, recovered task/story dispatch, local published
+   owner-stop exclusion, merge-policy dispatch, deduplication of overlapping sources, real
+   Git-boundary pending-cleanup retry without builder relaunch, or planrun pickup fails this test.
 3. Closest existing test: tests/test_runner_moves_approved_work_to_merge.py (local-only runner).
-   New file because none of the existing runner tests cover worktree-less recovered items,
-   pending-cleanup retries, or recovered planning branches from setup.
+   New file because none of the existing runner tests cover worktree-less recovered fixes/tasks,
+   local published owner-stop exclusion, Git-boundary pending-cleanup retries, or recovered
+   planning branches from setup.
 4. No production seam needed; exercises the real background runner, forge next, forge lanes,
-   forge land, planrun, and the existing Git/GitHub/worker test fixtures.
+   forge doctor --fix, forge land, planrun, and third-party Git/GitHub/worker edge stubs only.
 """
 from __future__ import annotations
 
 import json
 import os
 import shutil
-import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
+from conftest import _install
 from test_close import CLEAN, GREEN, env  # noqa: F401 -- pytest fixture import
 from test_land import _agent, _red_checks, land  # noqa: F401 -- pytest fixture import
 from test_runner_moves_approved_work_to_merge import (  # noqa: F401 -- pytest fixture import
     TWO_PART_PLAN,
+    _approve,
     _human_merge,
     _install_multi_gh,
     _runner_exited,
     _runner_log,
+    _setup_two_part_story,
     _wait_for,
     runner_cleanup,
 )
@@ -45,7 +50,7 @@ pytestmark = pytest.mark.platform
 
 
 def _install_plan_runner_gh(land, tmp_path: Path) -> None:
-    """Install MULTI_GH with open/merged PR listing, failing-head check support, and GraphQL FinishedFolders."""
+    """Install MULTI_GH with open/merged PR listing, failing-first-check support, and GraphQL FinishedFolders."""
     _install_multi_gh(land, tmp_path)
     _patch_multi_gh(land)
     gh = land.repo.bin / "gh"
@@ -65,6 +70,54 @@ if _fail_first.exists() and args[:4] == ["api", "--paginate", "--jq", ".check_ru
 '''
     marker = 'if args[:2] == ["pr", "list"] and "--head" not in args:'
     gh.write_text(source.replace(marker, check_hook + marker, 1), encoding="utf-8")
+
+
+def _install_git_remove_edge(land) -> None:
+    """Wrap the real git binary at the third-party edge to simulate worktree-remove failures."""
+    real_git = shutil.which("git")
+    assert real_git, "git must be available on PATH"
+    _install(land.repo.bin, "git", f'''#!{sys.executable}
+import os, pathlib, shutil, subprocess, sys
+
+here = pathlib.Path(__file__).resolve().parent
+real_git = {real_git!r}
+args = sys.argv[1:]
+
+# Detect `git ... worktree remove <target>` at the Git CLI boundary.
+idx = next((i for i in range(len(args) - 2) if args[i] == "worktree" and args[i + 1] == "remove"), -1)
+if idx >= 0:
+    target = args[idx + 2]
+    target_path = pathlib.Path(target)
+    branch = ""
+    if target_path.exists():
+        br = subprocess.run([real_git, "-C", target, "branch", "--show-current"],
+                            capture_output=True, text=True)
+        branch = br.stdout.strip()
+    fail_reg = here / "git-fail-remove-reg"
+    if branch == "fix/cleanup-reg" and fail_reg.exists():
+        remaining = int(fail_reg.read_text("utf-8").strip() or "0")
+        if remaining > 0:
+            fail_reg.write_text(str(remaining - 1), "utf-8")
+            sys.stderr.write("fatal: failed to remove worktree: directory busy\\n")
+            sys.exit(1)
+    unreg_flag = here / "git-unreg-remove-unreg"
+    if branch == "fix/cleanup-unreg" and unreg_flag.exists():
+        unreg_flag.unlink()
+        # Simulate Git unregistering the worktree metadata while leaving the directory on disk.
+        git_file = target_path / ".git"
+        if git_file.is_file():
+            text = git_file.read_text("utf-8").strip()
+            if text.startswith("gitdir:"):
+                admin = pathlib.Path(text.split(":", 1)[1].strip())
+                if not admin.is_absolute():
+                    admin = (target_path / admin).resolve()
+                shutil.rmtree(admin, ignore_errors=True)
+        sys.stderr.write("fatal: unregistered worktree metadata but directory remained\\n")
+        sys.exit(1)
+
+res = subprocess.run([real_git, *args])
+sys.exit(res.returncode)
+''')
 
 
 def _seed_old_orphan_fix(
@@ -104,7 +157,7 @@ def _seed_old_orphan_fix(
             "body": "<!-- forge:begin -->\n<!-- forge:end -->",
             "headRefName": branch, "baseRefName": "main", "headRefOid": head,
             "isCrossRepository": False,
-            "url": f"https://github.com/acme/client/pull/41",
+            "url": "https://github.com/acme/client/pull/41",
         }), encoding="utf-8")
     land.repo.git("worktree", "remove", "--force", str(tree))
     if not overlapping:
@@ -112,49 +165,32 @@ def _seed_old_orphan_fix(
     return branch, head
 
 
-def _seed_pending_cleanup(
-    land,
-    tmp_path: Path,
-    slug: str,
-    *,
-    unregister: bool = False,
-    write_record: bool = True,
-) -> tuple[Path, Path, Path, dict[str, object]]:
-    """Create a merged worktree and its pending.json cleanup record."""
+def _finish_merged_dirty_worktree(land, tmp_path: Path, slug: str, number: int) -> Path:
+    """Commit, merge, and dirty an already-started fix worktree with confirmed merged PR metadata."""
     branch = f"fix/{slug}"
-    started = land.repo.forge(
-        "fix", "start", f"Cleanup {slug}",
-        "--done", f"{slug} cleanup finishes",
-        "--slug", slug,
-    )
-    assert started.returncode == 0, started.stdout + started.stderr
     tree = tmp_path / f"repo-fix-{slug}"
     land.commit(tree, f"{slug}.txt", f"merged {slug}\n",
                 f"Done {slug}\n\nProof list:\n- Done when: check: {slug} cleanup finishes")
     head = land.repo.git("rev-parse", "HEAD", cwd=tree)
     land.repo.git("push", "-q", "-u", "origin", branch, cwd=tree)
-    # Merge the fix onto origin/main so it is already merged.
-    land.repo.git("merge", "-q", "--ff-only", branch)
+    land.repo.git("merge", "-q", "--no-edit", branch)
     land.repo.git("push", "-q", "origin", "main")
-    rec_dir = land.repo.path / ".git" / "forge" / "recovery" / slug
-    rec_dir.mkdir(parents=True, exist_ok=True)
-    moved = rec_dir / "removing"
-    pending_path = rec_dir / "pending.json"
-    record: dict[str, object] = {
-        "item": slug,
-        "branch": branch,
-        "head": head,
-        "original_path": str(tree.resolve()),
-        "moved_path": str(moved.resolve()),
-        "saved_copy": None,
-    }
-    if unregister:
-        # Simulate Git unregistering the checkout while leaving the folder behind on disk.
-        shutil.copytree(tree, moved)
-        land.repo.git("worktree", "remove", "--force", str(tree))
-    if write_record:
-        pending_path.write_text(json.dumps(record), encoding="utf-8")
-    return tree, moved, pending_path, record
+    merged_at = datetime.now(timezone.utc).isoformat()
+    (land.repo.bin / f"merged-fix-{slug}").write_text(head, encoding="utf-8")
+    (land.repo.bin / f"pr-fix-{slug}.json").write_text(json.dumps({
+        "number": number,
+        "state": "MERGED",
+        "body": "<!-- forge:begin -->\n<!-- forge:end -->",
+        "headRefName": branch,
+        "baseRefName": "main",
+        "headRefOid": head,
+        "mergedAt": merged_at,
+        "isCrossRepository": False,
+        "url": f"https://github.com/acme/client/pull/{number}",
+    }), encoding="utf-8")
+    # Add an untracked local file so real cleanup_merged_worktree saves and verifies a recovery copy.
+    (tree / "local-note.txt").write_text(f"unsaved note for {slug}\n", encoding="utf-8")
+    return tree
 
 
 def _wake_runner(land, monkeypatch) -> None:
@@ -170,17 +206,18 @@ def _wake_runner(land, monkeypatch) -> None:
 @pytest.mark.parametrize("case", [
     "agent_merge_check_retry_and_overlap",
     "human_merge_polls_without_merging",
+    "recovered_task_and_local_owner_stop",
     "merged_cleanup_retry_and_unregistered_leftover",
     "recovered_plan_reaches_owner_approval",
 ])
-def test_2_runner_resumes_recovered_work(case, land, tmp_path, monkeypatch, runner_cleanup):
+def test_2_runner_resumes_recovered_work(case, land, tmp_path, monkeypatch, claude_payload, runner_cleanup):
     _install_plan_runner_gh(land, tmp_path)
     runs = land.repo.bin / "claude-sdk-calls.jsonl"
 
     if case == "agent_merge_check_retry_and_overlap":
         # Freshly set-up repo with agent merge and a failing CI check followed by a passing check.
         _agent(land, 'merge = "agent"\n')
-        branch, head = _seed_old_orphan_fix(land, tmp_path, monkeypatch, "orphan-agent", overlapping=True)
+        branch, _ = _seed_old_orphan_fix(land, tmp_path, monkeypatch, "orphan-agent", overlapping=True)
         # Verify forge next (with auto-wake off) lists the same recovered item once.
         listed = land.repo.forge("next")
         assert listed.returncode == 0, listed.stdout + listed.stderr
@@ -206,7 +243,7 @@ def test_2_runner_resumes_recovered_work(case, land, tmp_path, monkeypatch, runn
         log = _runner_log(land)
         assert "Fix round 1 of 1: the worker fixes the failing checks." in log, log
         assert len(calls(runs)) == 1, f"{calls(runs)}\n{log}"
-        assert "[orphan-agent] Closing orphan-agent." in _runner_log(land)
+        assert "[orphan-agent] Closing orphan-agent." in log
 
     elif case == "human_merge_polls_without_merging":
         _agent(land, 'merge = "human"\n')
@@ -234,53 +271,148 @@ def test_2_runner_resumes_recovered_work(case, land, tmp_path, monkeypatch, runn
         )
         assert not land.gh_calls("pr", "merge")
 
+    elif case == "recovered_task_and_local_owner_stop":
+        # Approved story whose checkout is missing, with an unfinished recovered part (ONE),
+        # dependent part (TWO), and a separate local checkout carrying a published owner stop.
+        _agent(land, 'merge = "agent"\n')
+        key = "ORPHANSTORY"
+        story_folder = _setup_two_part_story(land, key=key, plan=TWO_PART_PLAN)
+        _approve(land, story_folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+        monkeypatch.delenv("CLAUDECODE", raising=False)
+        monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
+
+        item_one = f"{key}/ONE"
+        branch_one = f"task/{key}-ONE"
+        branch_two = f"task/{key}-TWO"
+        old = (datetime.now(timezone.utc) - timedelta(days=9)).isoformat()
+        with monkeypatch.context() as past:
+            past.setenv("FORGE_NOW", old)
+            started = land.repo.forge("task", "start", item_one)
+            assert started.returncode == 0, started.stdout + started.stderr
+        tree_one = tmp_path / f"repo-{key}-ONE"
+        assert tree_one.is_dir()
+        land.commit(tree_one, "one.txt", "first part\n",
+                    "Complete ONE\n\nProof list:\n- 1: check: First part is done.")
+        land.repo.git("push", "-q", "-u", "origin", branch_one, cwd=tree_one)
+        head_one = land.repo.git("rev-parse", "HEAD", cwd=tree_one)
+        (land.repo.bin / f"pr-task-{key}-ONE.json").write_text(json.dumps({
+            "number": 44, "state": "OPEN",
+            "body": "<!-- forge:begin -->\n<!-- forge:end -->",
+            "headRefName": branch_one, "baseRefName": "main", "headRefOid": head_one,
+            "isCrossRepository": False,
+            "url": "https://github.com/acme/client/pull/44",
+        }), encoding="utf-8")
+        # Remove both the task checkout/branch and the approved story checkout/branch so the
+        # runner must recover both the approved story and its missing part from shared inventory.
+        land.repo.git("worktree", "remove", "--force", str(tree_one))
+        land.repo.git("branch", "-D", branch_one)
+        land.repo.git("worktree", "remove", "--force", str(story_folder))
+        land.repo.git("branch", "-D", f"story/{key}")
+
+        # Seed a separate fix that ALREADY has a local checkout and NO local runner stop,
+        # but whose open PR carries a published owner stop from a teammate.
+        stopped_slug = "local-owner-stopped"
+        stopped_branch = f"fix/{stopped_slug}"
+        started_stop = land.repo.forge(
+            "fix", "start", "Local checkout with published owner stop",
+            "--done", "Owner resolves the stop first",
+            "--slug", stopped_slug,
+        )
+        assert started_stop.returncode == 0, started_stop.stdout + started_stop.stderr
+        stopped_tree = tmp_path / f"repo-fix-{stopped_slug}"
+        land.commit(stopped_tree, "owner-stop.txt", "waiting on owner\n",
+                    "Waiting on owner\n\nProof list:\n- Done when: check: Owner resolves the stop first")
+        land.repo.git("push", "-q", "-u", "origin", stopped_branch, cwd=stopped_tree)
+        stopped_head = land.repo.git("rev-parse", "HEAD", cwd=stopped_tree)
+        stop_marker = json.dumps({
+            "head": stopped_head, "kind": "owner",
+            "reason": "Owner review needed before continuing.",
+            "next_step": f"forge land {stopped_slug}",
+            "recipient_login": "alice",
+        })
+        (land.repo.bin / f"pr-fix-{stopped_slug}.json").write_text(json.dumps({
+            "number": 45, "state": "OPEN",
+            "body": f"<!-- forge:begin -->\n<!-- forge:runner-stop {stop_marker} -->\n<!-- forge:end -->",
+            "headRefName": stopped_branch, "baseRefName": "main", "headRefOid": stopped_head,
+            "isCrossRepository": False,
+            "url": "https://github.com/acme/client/pull/45",
+        }), encoding="utf-8")
+        assert stopped_tree.is_dir()
+
+        listed = land.repo.forge("next")
+        assert listed.returncode == 0, listed.stdout + listed.stderr
+        assert listed.stdout.count(f"{item_one} ") == 1, listed.stdout
+
+        land.reviews(CLEAN, CLEAN)
+        _wake_runner(land, monkeypatch)
+        _wait_for(
+            lambda: (land.repo.bin / "merge-order.jsonl").exists()
+            and branch_two in [json.loads(line) for line in (land.repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()]
+            and _runner_exited(tmp_path),
+            timeout=90,
+            detail=lambda: _runner_log(land),
+        )
+        merges = [json.loads(line) for line in (land.repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()]
+        assert merges == [branch_one, branch_two], merges
+        assert not tree_one.exists()
+        assert stopped_tree.is_dir(), "Local checkout with published owner stop must stay untouched"
+        assert f"[{stopped_slug}]" not in _runner_log(land), _runner_log(land)
+
     elif case == "merged_cleanup_retry_and_unregistered_leftover":
         _agent(land, 'merge = "agent"\n')
-        reg_tree, _, reg_pending, reg_record = _seed_pending_cleanup(
-            land, tmp_path, "cleanup-reg", unregister=False, write_record=False)
-        _, unreg_moved, unreg_pending, unreg_record = _seed_pending_cleanup(
-            land, tmp_path, "cleanup-unreg", unregister=True, write_record=False)
-        reg_pending.write_text(json.dumps(reg_record), encoding="utf-8")
-        unreg_pending.write_text(json.dumps(unreg_record), encoding="utf-8")
-        # Before waking the runner, forge next shows both pending records once without a build action.
+        # Start both fixes before marking either merged so fix start's own tidy never cleans the first.
+        for slug in ("cleanup-reg", "cleanup-unreg"):
+            started = land.repo.forge(
+                "fix", "start", f"Cleanup {slug}",
+                "--done", f"{slug} cleanup finishes",
+                "--slug", slug,
+            )
+            assert started.returncode == 0, started.stdout + started.stderr
+        reg_tree = _finish_merged_dirty_worktree(land, tmp_path, "cleanup-reg", number=51)
+        unreg_tree = _finish_merged_dirty_worktree(land, tmp_path, "cleanup-unreg", number=52)
+        _install_git_remove_edge(land)
+        # Fail git worktree remove twice for cleanup-reg (once during forge next to leave a
+        # real pending.json + registered checkout, once on the runner's first pass to prove retry).
+        fail_reg = land.repo.bin / "git-fail-remove-reg"
+        fail_reg.write_text("2", encoding="utf-8")
+        (land.repo.bin / "git-unreg-remove-unreg").write_text("1", encoding="utf-8")
+
+        # Run real `forge next` (auto-wake off) so doctor.tidy_finished creates genuine saved
+        # copies and pending.json records when Git refuses worktree removal at the Git boundary.
+        tidied = land.repo.forge("next")
+        assert tidied.returncode == 0, tidied.stdout + tidied.stderr
+        reg_pending = land.repo.path / ".git" / "forge" / "recovery" / "cleanup-reg" / "pending.json"
+        unreg_pending = land.repo.path / ".git" / "forge" / "recovery" / "cleanup-unreg" / "pending.json"
+        assert reg_pending.is_file(), "Real cleanup must record pending.json when Git refuses removal"
+        assert unreg_pending.is_file(), "Real cleanup must keep pending.json for unregistered leftover"
+        assert fail_reg.read_text("utf-8").strip() == "1"
+        unreg_record = json.loads(unreg_pending.read_text("utf-8"))
+        unreg_leftover = Path(unreg_record["moved_path"])
+        assert unreg_leftover.is_dir() and not unreg_tree.exists()
+
+        # Before waking the runner, forge next --queue shows both pending records once without a build action.
         queue_before = land.repo.forge("next", "--queue")
         assert queue_before.returncode == 0, queue_before.stdout + queue_before.stderr
         assert queue_before.stdout.count("[cleanup-reg]") == 1, queue_before.stdout
         assert queue_before.stdout.count("[cleanup-unreg]") == 1, queue_before.stdout
         assert "Finish cleaning up the checkout." in queue_before.stdout
 
-        # Fail the first worktree_recovery.finish_pending call for cleanup-reg to prove the runner
-        # retries a failure on a still-registered checkout through the shared cleanup entry point.
-        fail_once = tmp_path / "fail-cleanup-once"
-        fail_once.write_text("1", encoding="utf-8")
-        shim = land.repo.bin / "sitecustomize.py"
-        with shim.open("a", encoding="utf-8") as out:
-            out.write(f"""
-import pathlib as _p_rec
-try:
-    from forge import worktree_recovery as _wr
-    _orig_finish = _wr.finish_pending
-    def _flaky_finish(top, record, *, report=None):
-        flag = _p_rec.Path({fail_once.as_posix()!r})
-        if record.get("item") == "cleanup-reg" and flag.exists():
-            flag.unlink()
-            return False
-        return _orig_finish(top, record, report=report)
-    _wr.finish_pending = _flaky_finish
-except Exception:
-    pass
-""")
         _wake_runner(land, monkeypatch)
         _wait_for(
             lambda: not reg_pending.exists() and not reg_tree.exists() and _runner_exited(tmp_path),
             timeout=60,
             detail=lambda: _runner_log(land),
         )
-        assert not fail_once.exists(), "First cleanup failure should have triggered a runner retry"
+        assert fail_reg.read_text("utf-8").strip() == "0", (
+            "Runner should have retried after the Git-boundary worktree-remove refusal"
+        )
         assert not calls(runs), "Cleanup retry must never relaunch a builder"
+        # Saved recovery copy for cleanup-reg stays intact after pending.json clears.
+        reg_copies = list((land.repo.path / ".git" / "forge" / "recovery" / "cleanup-reg").glob("*/manifest.json"))
+        assert reg_copies, "Verified recovery copy must remain after pending cleanup completes"
         # Plan read note 1: the unregistered leftover stays on disk and visible once in the queue.
         assert unreg_pending.is_file()
-        assert unreg_moved.is_dir()
+        assert unreg_leftover.is_dir()
         queue_after = land.repo.forge("next", "--queue")
         assert queue_after.returncode == 0, queue_after.stdout + queue_after.stderr
         assert "[cleanup-reg]" not in queue_after.stdout
