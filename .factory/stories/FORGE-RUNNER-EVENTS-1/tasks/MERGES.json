@@ -211,7 +211,7 @@
     "last_finding_number": 8,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -314,13 +314,22 @@
     {
       "at": "2026-12-16T08:47:46.880055+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-16T08:47:52.424041+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "7b1be9abc95033d51d871a21622424e994771546",
-    "keys": {},
-    "round": null
+    "close": "4b9c2829-0324-4220-90f1-d54efe91c101",
+    "head": "3df83280501b983e6eff3221e4692bfecc88c9f5",
+    "keys": {
+      "the open P0 not done: 2. one wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens in src/forge/github_watch.py": 1,
+      "the open P0 runner can record a merge for the wrong pull request in src/forge/github_watch.py": 1,
+      "the open P0 test: 2. one wait returns when a new stop arrives or no work remains, without timer polling in tests/test_wait_for_teammate_stop.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
