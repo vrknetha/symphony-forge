@@ -65,6 +65,28 @@
       "item": "FORGE-RUNNER-EVENTS-1/MERGES",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/stops.py\tUnrelated open pull requests prevent the no-work return",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 667,
+      "text": "Unrelated open pull requests prevent the no-work return",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_github_watch.py\tStandard: Tests build their own data, don't depend on order, and never sleep",
+      "kind": "edge",
+      "path": "tests/test_github_watch.py",
+      "line": 163,
+      "text": "Standard: Tests build their own data, don't depend on order, and never sleep",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
