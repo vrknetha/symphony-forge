@@ -242,7 +242,7 @@
     "last_finding_number": 9,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -269,6 +269,11 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T06:47:31.374469+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -281,10 +286,15 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": null,
-    "head": "731ef4a4c0284455b9a09787595eb3c903035dc3",
-    "keys": {},
-    "round": null
+    "close": "9114f25e-aac5-47ec-a0de-750f945ca305",
+    "head": "de58215459ec3679703d8cad46e1f5bd57ced7de",
+    "keys": {
+      "the open P0 catch-up advances past missed messages on older history pages in src/forge/slack_transport.py": 1,
+      "the open P0 live traffic can move the recovery cursor past an unresolved outage in src/forge/slack_transport.py": 1,
+      "the open P0 not done: socket mode catch-up skips missed messages when a channel has no saved cursor in src/forge/slack_transport.py": 1,
+      "the open P0 undelivered buffered wakes are excluded from recovery after a listener restart in src/forge/slack_transport.py": 1
+    },
+    "round": 1
   },
   "touch_ids": [
     "9f6cae5f65c0c7eecc186085"
