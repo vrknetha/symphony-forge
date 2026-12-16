@@ -67,11 +67,44 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_runner_stops_one_item_and_tells_the_owner.py\tFlaky timing assertion in cold_read failed in CI group 2 with 58.935s < 59s while passing alone and passing on the previous identical code commit.",
+      "kind": "bug",
+      "path": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "line": 318,
+      "text": "Flaky timing assertion in cold_read failed in CI group 2 with 58.935s < 59s while passing alone and passing on the previous identical code commit.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/fasttest.py\tFollow guide references through imported test helpers",
       "kind": "edge",
       "path": "src/forge/fasttest.py",
       "line": 500,
       "text": "Follow guide references through imported test helpers",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/quicktest.py\tDisputed keep Follow guide references through imported test helpers: sibling helper directories are skipped",
+      "kind": "edge",
+      "path": "src/forge/quicktest.py",
+      "line": 456,
+      "text": "Disputed keep Follow guide references through imported test helpers: sibling helper directories are skipped",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/quicktest.py\tDisputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: named imports also trigger it",
+      "kind": "edge",
+      "path": "src/forge/quicktest.py",
+      "line": 476,
+      "text": "Disputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: named imports also trigger it",
       "from": "review",
       "item": "fix-guide-template-ci-selection",
       "status": "open",

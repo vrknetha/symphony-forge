@@ -60,48 +60,75 @@
       "security": false,
       "title": "Follow-up: Module imports in conftest.py can restore full-suite selection",
       "work": 2
+    },
+    {
+      "area": "guide_readers() in src/forge/quicktest.py",
+      "file": "src/forge/quicktest.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 456,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Disputed keep Follow guide references through imported test helpers: sibling helper directories are skipped",
+      "work": 2
+    },
+    {
+      "area": "guide_readers() in src/forge/quicktest.py",
+      "file": "src/forge/quicktest.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 476,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Disputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: named imports also trigger it",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "291df0e4f0521b12982bc3f1614e734f769e2e61ab102372fb79465525e8351a",
+    "branch_diff": "fb012904512dd7ecceabf1517dd7e296895abb55a6a0560515664729279c6ea8",
     "changed": "943afdc319bfb56c4aa3235b3400ae003e2eb74a2d39f54a9e888440ba33878e",
-    "commit": "9b79d4f6f9d23e22dbe8c362e18d3ab3122fd846",
+    "commit": "3fb2ace9119fb1b5471eb5c75f8af5203f19ed89",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 3,
-      "2": 4
+      "1": 5,
+      "2": 6
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a test uses `from helpers import skill_helper` and calls `skill_helper.read_installed_skill()`.\nWhen `tests/helpers/skill_helper.py` contains the only `SKILL.md` reference, the dependency is indexed under `skill_helper` at line 486. The ImportFrom handler records `helpers` as the module and `skill_helper` as a symbol instead. The lookup at line 507 consequently misses the dependency, so small mode can omit the importing test entirely. Resolve package imports of submodules as well as imports of individual symbols and cover this form in the selector regression test.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - tests live in tests/unit and import a guide reader from tests/helpers/skill_helper.py.\nThe new source filter only scans helpers inside directories containing collected tests or their descendants. With no test files directly in tests/, a sibling helpers directory is excluded. It also explicitly excludes nested fixtures directories. Consequently, even an ordinary named import such as `from tests.helpers.skill_helper import read_installed_skill` can leave the importing test unselected in small mode when the helper contains the only SKILL.md reference. This is a source-discovery failure before the previously reviewed import resolution runs. Include Python helpers under the applicable test root and cover this layout in the selector regression test.",
         "file": "src/forge/quicktest.py",
         "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 419,
+        "line": 456,
         "priority": "P1",
-        "title": "Resolve guide helpers imported through their Python package",
+        "title": "Disputed keep Follow guide references through imported test helpers: sibling helper directories are skipped",
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 2\nThe new regression fixture avoids selecting unrelated tests when conftest.py imports `unrelated_util` by name. The equivalent `import test_skill_host` followed by `test_skill_host.unrelated_util()` marks the module import as guide-related unconditionally because `name is None`. That marks conftest.py as a reader, and lines 487\u2013494 then select every test below it. A shared helper module containing one guide reader can therefore restore the full-suite run even when the fixture only uses an unrelated function. Track the accessed module members before propagating the dependency through conftest.py.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a test module imports guide_with_references by name and also exports an unrelated utility used by conftest.py.\nThe AST scanner places import statements in `other`. Because `guide_with_references` is itself a matching token, the module is marked entirely guide-related here. The named `from test_skill_host import unrelated_util` used by the new regression fixture then propagates that mark to conftest.py, selecting every descendant test. This occurs even without the whole-module import covered by the earlier finding. Track matching named imports as bound symbols so unrelated exports retain their independence, and exercise this form in the existing fixture.",
         "file": "src/forge/quicktest.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 511,
-        "priority": "P2",
-        "title": "Follow-up: Module imports in conftest.py can restore full-suite selection",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 476,
+        "priority": "P1",
+        "title": "Disputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: named imports also trigger it",
         "work": 2
       }
     ],
-    "id": "8b58b5e2-c282-4b6c-acbd-b17c33ae3e71",
-    "last_finding_number": 4,
+    "id": "44f01c80-a6e2-458a-8682-7ea90349d308",
+    "last_finding_number": 6,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T05:32:07.763142+00:00",
@@ -155,6 +182,10 @@
       "at": "2026-12-16T09:28:40.228905+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T09:35:16.230453+00:00",
+      "step": "review"
     }
   ],
   "stop": {
