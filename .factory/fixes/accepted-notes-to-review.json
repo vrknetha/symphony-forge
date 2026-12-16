@@ -3,8 +3,49 @@
   "branch": "fix/accepted-notes-to-review",
   "done_when": "The review of a story part is given the story's cold-read notes the owner accepted, narrowed away or left advisory, as known and accepted, and does not raise them again as blocking findings; new and upgraded repos get it",
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_story_part_review_receives_accepted_cut_and_advisory_cold_read_notes() in tests/test_story_review_known_cold_read_notes.py",
+      "file": "tests/test_story_review_known_cold_read_notes.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 93,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Accepted cold-read notes do not return as blocking findings",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "db802271e6d58fee1c716795f427327781858a2d59d240e1f8f553f9874c41e8",
+    "changed": "1fe4d757ca58c7db459e1178960b5766044815522256b27309cf1ed0d148d52e",
+    "commit": "4806dfccab45b184908abe307520bdcea6327c6c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A reviewer repeats an accepted cold-read finding without new evidence of harm.\nThe test supplies `CLEAN` at line 93, so closing successfully proves nothing about how a repeated blocking finding is handled. The prompt assertions verify that the reviewer receives the notes and instructions, but the test still passes if a repeat forces another review round. Exercise `forge close` with a reviewer response repeating an accepted finding and assert that it does not block closure.",
+        "file": "tests/test_story_review_known_cold_read_notes.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 93,
+        "priority": "P1",
+        "title": "Test: Accepted cold-read notes do not return as blocking findings",
+        "work": 2
+      }
+    ],
+    "id": "6ac3e5e6-e1f7-4278-b495-e3e8fdca07da",
+    "last_finding_number": 1,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-10-11T15:24:06.219895+00:00",
@@ -14,8 +55,22 @@
       "at": "2026-12-16T08:22:08.060320+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T08:35:46.446615+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T08:35:46.461979+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-16T08:35:46.461979+00:00",
+    "file": "tests/test_story_review_known_cold_read_notes.py",
+    "wait_id": "a7bad604-01f3-4402-98bb-d3ef5c77b022"
+  },
   "stuck": {
     "close": null,
     "head": "287e119015dc67a3f186c63d1ee7c23e910a8d0b",

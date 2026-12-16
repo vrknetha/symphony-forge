@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_story_review_known_cold_read_notes.py\tTest: Accepted cold-read notes do not return as blocking findings\taccepted-notes-to-review",
+      "kind": "bug",
+      "path": "tests/test_story_review_known_cold_read_notes.py",
+      "line": 93,
+      "text": "Test: Accepted cold-read notes do not return as blocking findings",
+      "from": "blocking",
+      "item": "accepted-notes-to-review",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
