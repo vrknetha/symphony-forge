@@ -173,13 +173,14 @@ def follow_up_reason(finding: dict[str, Any], *, missed: bool, approved_missed: 
 def clear_dismissal(dismissal: dict[str, Any], finding: dict[str, Any]) -> bool:
     """Whether bound_review should clear an earlier carried or known dismissal for a finding."""
     because = dismissal["because"]
-    if (dismissal.get("accepted") or because.startswith("known: Split into")
-            or (because.startswith("accepted by the owner:") and finding.get("priority") != "P0")):
+    if (dismissal.get("accepted")
+            or (because.startswith(("known: Split into", "accepted by the owner:"))
+                and finding.get("priority") != "P0")):
         return False
     if dismissal.get("carried") and holds(finding, "P0") and because.startswith((
             "known:", "fixed:", "accepted by the owner:")):
         return True
-    if not because.startswith("known:"):
+    if not because.startswith("known:") or because.startswith("known: Split into"):
         return False
     return bool(
         finding.get("required_done_when")

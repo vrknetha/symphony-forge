@@ -111,9 +111,14 @@ def test_6_below_added_work_value_and_floored_holds(
      {"priority": "P0", "title": "Flush writes", "gain": 5, "work": 2, "harm": 5,
       "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - crash"},
      True),
+    ({"finding": 1, "because": "known: Split into follow-up fix", "carried": True},
+     {"priority": "P0", "title": "Flush writes", "gain": 5, "work": 2, "harm": 5,
+      "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - crash"},
+     True),
 ], ids=[
     "carried-owner-accept-floored-rare-kept", "carried-split-floored-rare-kept",
     "carried-auto-rare-floored-cleared", "carried-owner-accept-literal-p0-cleared",
+    "carried-split-literal-p0-cleared",
 ])
 def test_7_clear_dismissal_and_remember_preserve_owner_decisions_and_refresh_rare(dismissal, finding, expected):
     assert clear_dismissal(dismissal, finding) is expected

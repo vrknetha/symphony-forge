@@ -218,6 +218,8 @@ def test_5_floored_rare_and_migration_findings_block_and_clear_reused_rare_follo
     carried_split["body"] = "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - carried split"
     carried_accepted = finding("P1", "Carried accepted rare data loss")
     carried_accepted["body"] = "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - carried accept"
+    escalated_split = finding("P0", "Escalated split data loss")
+    escalated_split["body"] = "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - escalated P0"
     state_file = fix_where / f".factory/fixes/{fix_item}.json"
     saved = json.loads(state_file.read_text("utf-8"))
     saved["known"] = [
@@ -236,11 +238,14 @@ def test_5_floored_rare_and_migration_findings_block_and_clear_reused_rare_follo
          "gain": 4, "work": 2, "harm": 4, "file": "app.py", "line": 1},
         {"priority": "P1", "title": carried_accepted["title"], "body": carried_accepted["body"],
          "gain": 4, "work": 2, "harm": 4, "file": "app.py", "line": 1},
+        {"priority": "P0", "title": escalated_split["title"], "body": escalated_split["body"],
+         "gain": 5, "work": 2, "harm": 5, "file": "app.py", "line": 1},
     ]
     saved["review"]["dismissals"] = [
         {"finding": 3, "because": "accepted by the owner: tracked elsewhere", "accepted": True},
         {"finding": 4, "because": "known: Split into follow-up fix", "carried": True},
         {"finding": 5, "because": "accepted by the owner: tracked elsewhere", "carried": True},
+        {"finding": 6, "because": "known: Split into follow-up fix", "carried": True},
     ]
     saved["review"]["status"] = "clean"
     state_file.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
@@ -249,6 +254,7 @@ def test_5_floored_rare_and_migration_findings_block_and_clear_reused_rare_follo
     assert len(env.review_calls()) == calls_before, "expected reused saved review without a new model call"
     assert reused.returncode == 1, reused.stdout + reused.stderr
     assert f"blocks the merge. {data_loss['title']}" in reused.stdout
+    assert f"blocks the merge. {escalated_split['title']}" in reused.stdout
     for kept_note in (split_note, accepted_note, carried_split, carried_accepted):
         assert f"blocks the merge. {kept_note['title']}" not in reused.stdout
     assert "Does not block: Split into follow-up fix." in reused.stdout
