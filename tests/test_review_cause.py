@@ -116,12 +116,31 @@ def _case_first_retry_and_product(env):
 
 
 def _case_open_findings(env):
+    # Clean AI review first, then a blocked AI review, then a repair review.
     item, where = env.start_fix()
-    env.reviews(blocked(finding("P0", "Greeting is missing", "app.py")))
+    env.reviews(CLEAN)
     first = env.close(item)
-    assert first.returncode == 1
+    assert first.returncode == 0, first.stdout + first.stderr
     assert f"Running AI review for {item}: first review." in first.stdout
 
+    env.open_pr(body(env.gh_calls("pr", "create")[-1]))
+    env.commit(where, "app.py", "print('broken')\n", "Introduce defect\n\nProof list:\n- Done when: check: ok")
+    env.reviews(blocked(finding("P0", "Greeting is missing", "app.py")))
+    second = env.close(item)
+    assert second.returncode == 1
+    assert f"Running AI review for {item} again after a clean review: product code changed." in second.stdout
+    events = _review_events(env, item)
+    timings = _review_timings(env, item)
+    assert events[-1]["outcome"] == "blocked"
+    assert events[-1]["cause"] == "product code changed"
+    assert events[-1]["after_clean"] is True
+    assert events[-1]["mechanical"] is False
+    assert timings[-1]["outcome"] == "blocked"
+    assert timings[-1]["cause"] == "product code changed"
+    assert timings[-1]["after_clean"] is True
+    assert timings[-1]["mechanical"] is False
+
+    # Repairing the open finding does not count as after_clean because the blocked review intervened.
     env.commit(where, "app.py", "print('hello world')\n", "Fix greeting\n\nProof list:\n- Done when: check: ok")
     env.reviews(CLEAN)
     repaired = env.close(item)
@@ -130,27 +149,41 @@ def _case_open_findings(env):
     assert "again after a clean review" not in repaired.stdout
     events = _review_events(env, item)
     timings = _review_timings(env, item)
+    assert events[-1]["outcome"] == "clean"
     assert events[-1]["cause"] == "open findings"
     assert events[-1]["after_clean"] is False
     assert events[-1]["mechanical"] is False
+    assert timings[-1]["outcome"] == "clean"
     assert timings[-1]["cause"] == "open findings"
     assert timings[-1]["after_clean"] is False
+    assert timings[-1]["mechanical"] is False
 
 
 def _case_changes_after_skip(env):
+    # Clean AI review first, then an intervening named skip, then a product change.
     item, where = env.start_fix()
+    env.reviews(CLEAN)
+    first = env.close(item)
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert f"Running AI review for {item}: first review." in first.stdout
+
+    env.open_pr(body(env.gh_calls("pr", "create")[-1]))
+    env.commit(where, "app.py", "print('skip me')\n", "Small change\n\nProof list:\n- Done when: check: ok")
     skipped = env.close(item, "--no-review", "--by", "A Person", "--reason", "Docs only")
     assert skipped.returncode == 0, skipped.stdout + skipped.stderr
     assert f"Running automatic check for {item}: skipped review." in skipped.stdout
     events = _review_events(env, item)
     timings = _review_timings(env, item)
+    assert events[-1]["outcome"] == "clean"
     assert events[-1]["cause"] == "skipped review"
     assert events[-1]["after_clean"] is False
     assert events[-1]["mechanical"] is True
+    assert timings[-1]["outcome"] == "clean"
     assert timings[-1]["cause"] == "skipped review"
+    assert timings[-1]["after_clean"] is False
     assert timings[-1]["mechanical"] is True
 
-    env.open_pr(body(env.gh_calls("pr", "create")[-1]))
+    # The intervening automatic skip broke the earlier clean AI review sequence.
     env.commit(where, "later.py", "print('later work')\n", "Later work\n\nProof list:\n- Done when: check: ok")
     env.reviews(CLEAN)
     reviewed = env.close(item)
@@ -164,6 +197,7 @@ def _case_changes_after_skip(env):
     assert events[-1]["mechanical"] is False
     assert timings[-1]["cause"] == "changes after skipped review"
     assert timings[-1]["after_clean"] is False
+    assert timings[-1]["mechanical"] is False
 
 
 def _case_switch_and_reviewer(env):
@@ -214,17 +248,24 @@ def _case_switch_and_reviewer(env):
 
 
 def _case_main_merge_refresh(env, tmp_path: Path):
-    # Path A: close.py refreshes clean review after main moves, then a proof-only edit runs.
-    item, where = env.start_fix()
+    # Path A: close.py refreshes clean review when main absorbs one of the reviewed product files.
+    item, where = env.start_fix({"app.py": "print('absorbed')\n", "extra.py": "print('branch only')\n"})
     env.reviews(CLEAN)
     assert env.close(item).returncode == 0
-    env.open_pr(body(env.gh_calls("pr", "create")[-1]))
+    initial_inputs = json.loads((where / ".factory/fixes" / f"{item}.json").read_text("utf-8"))["review"]["review_inputs"]
+    pr_body_a = body(env.gh_calls("pr", "create")[-1])
+    env.gh.respond("pr", "list", "--head", "fix/tidy-readme", stdout=json.dumps([
+        {"number": 7, "state": "OPEN", "body": pr_body_a, "isDraft": False, "mergeStateStatus": "BEHIND"},
+    ]))
     before_calls = len(env.review_calls())
 
-    _advance_main(env, tmp_path, "NEWS.md", "Main moved before close\n", "main-writer-close")
+    # Main absorbs app.py with the exact reviewed content, changing the branch's product diff.
+    _advance_main(env, tmp_path, "app.py", "print('absorbed')\n", "main-writer-close")
     reused = env.close(item)
     assert reused.returncode == 0, reused.stdout + reused.stderr
     assert len(env.review_calls()) == before_calls
+    refreshed_inputs = json.loads((where / ".factory/fixes" / f"{item}.json").read_text("utf-8"))["review"]["review_inputs"]
+    assert refreshed_inputs["product"] != initial_inputs["product"]
 
     env.repo.git("commit", "--allow-empty", "-q", "-m",
                  "Update proof\n\nProof list:\n- Done when: check: updated proof after close refresh",
@@ -238,7 +279,7 @@ def _case_main_merge_refresh(env, tmp_path: Path):
     assert events[-1]["after_clean"] is True
     assert events[-1]["mechanical"] is False
 
-    # Path B: merge.py refreshes clean review after main moves, then a proof-only edit runs.
+    # Path B: merge.py refreshes clean review when main absorbs one of the reviewed product files.
     env.repo.git("fetch", "-q", "origin", "main")
     env.repo.git("merge", "-q", "--ff-only", "origin/main")
     _agent(env)
@@ -247,10 +288,11 @@ def _case_main_merge_refresh(env, tmp_path: Path):
         "fix/merge-refresh-fix",
         ".factory/fixes/merge-refresh-fix.json",
         {"kind": "fix", "why": "Test merge refresh", "done_when": "Merge refreshes review inputs"},
-        {"second.py": "print('second')\n"},
+        {"absorbed.py": "print('absorbed via merge')\n", "second.py": "print('second')\n"},
     )
     env.reviews(CLEAN)
     assert env.close(item2).returncode == 0
+    initial_inputs2 = json.loads((where2 / ".factory/fixes" / f"{item2}.json").read_text("utf-8"))["review"]["review_inputs"]
     pr_body = body(env.gh_calls("pr", "create")[-1])
     head2 = env.repo.git("rev-parse", "HEAD", cwd=where2)
     env.gh.respond("pr", "list", "--head", "fix/merge-refresh-fix", stdout=json.dumps([
@@ -265,11 +307,12 @@ def _case_main_merge_refresh(env, tmp_path: Path):
     ]))
     # Fail gh pr merge so forge merge refreshes state["review"] and stops before merging the PR.
     env.gh.respond("pr", "merge", exit=1, stderr="stop after refresh")
-    _advance_main(env, tmp_path, "OTHER.md", "Main moved before merge\n", "main-writer-merge")
+    # Main absorbs absorbed.py with the exact reviewed content, changing the branch's product diff.
+    _advance_main(env, tmp_path, "absorbed.py", "print('absorbed via merge')\n", "main-writer-merge")
     merged = env.repo.forge("merge", item2)
     assert "main moved; Forge will merge it into this branch" in merged.stdout + merged.stderr
-    refreshed_state = json.loads((where2 / ".factory/fixes" / f"{item2}.json").read_text("utf-8"))
-    assert "review_inputs" in refreshed_state["review"]
+    refreshed_inputs2 = json.loads((where2 / ".factory/fixes" / f"{item2}.json").read_text("utf-8"))["review"]["review_inputs"]
+    assert refreshed_inputs2["product"] != initial_inputs2["product"]
 
     env.repo.git("commit", "--allow-empty", "-q", "-m",
                  "Update proof\n\nProof list:\n- Done when: check: updated proof after merge refresh",
@@ -346,25 +389,39 @@ def _case_legacy_pre_upgrade_clean(env):
 
 
 def _case_docs_only_mechanical(env):
-    # Seed an eligible docs/ file on main so modifying it in place qualifies for docs-only review.
+    # Seed an eligible docs/ file on main, get a clean AI review first, then drop the code change
+    # so an intervening mechanical docs-only check runs before a later product edit.
     env.commit(env.repo.path, "docs/guide.md", "# Guide\n\nOriginal text.\n", "Add guide")
     env.repo.git("push", "-q", "origin", "main")
 
-    item, where = env.start_fix({"docs/guide.md": "# Guide\n\nUpdated text.\n"})
+    item, where = env.start_fix({"docs/guide.md": "# Guide\n\nUpdated text.\n", "app.py": "print('v1')\n"})
+    env.reviews(CLEAN)
     first = env.close(item)
     assert first.returncode == 0, first.stdout + first.stderr
-    assert f"Running automatic check for {item}: docs-only review." in first.stdout
+    assert f"Running AI review for {item}: first review." in first.stdout
+    assert len(env.review_calls()) == 1
+
+    # Remove app.py so only the in-place docs/guide.md edit remains -> mechanical docs-only review.
+    env.open_pr(body(env.gh_calls("pr", "create")[-1]))
+    (where / "app.py").unlink()
+    env.repo.git("add", "-A", cwd=where)
+    env.repo.git("commit", "-q", "-m", "Keep docs edit only\n\nProof list:\n- Done when: check: ok", cwd=where)
+    docs_run = env.close(item)
+    assert docs_run.returncode == 0, docs_run.stdout + docs_run.stderr
+    assert f"Running automatic check for {item}: docs-only review." in docs_run.stdout
     events = _review_events(env, item)
     timings = _review_timings(env, item)
+    assert events[-1]["outcome"] == "clean"
     assert events[-1]["cause"] == "docs-only review"
     assert events[-1]["after_clean"] is False
     assert events[-1]["mechanical"] is True
+    assert timings[-1]["outcome"] == "clean"
     assert timings[-1]["cause"] == "docs-only review"
+    assert timings[-1]["after_clean"] is False
     assert timings[-1]["mechanical"] is True
-    assert env.review_calls() == []
+    assert len(env.review_calls()) == 1
 
-    # Following product edit runs a model review; the mechanical docs-only check broke after_clean.
-    env.open_pr(body(env.gh_calls("pr", "create")[-1]))
+    # Following product edit runs a model review; the intervening docs-only check broke after_clean.
     env.commit(where, "app.py", "print('now code')\n", "Add code\n\nProof list:\n- Done when: check: ok")
     env.reviews(CLEAN)
     second = env.close(item)
