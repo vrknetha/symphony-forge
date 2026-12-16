@@ -319,13 +319,30 @@ _SLACK_USER_ID = re.compile(r"^[UW][A-Za-z0-9]+$")
 _SLACK_CHANNEL_ID = re.compile(r"^[CG][A-Za-z0-9]+$")
 
 
+def _find_slack_secret_key(obj: Any, prefix: str = "") -> str | None:
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            path = f"{prefix}.{key}" if prefix else str(key)
+            if key in _SLACK_FORBIDDEN:
+                return path
+            found = _find_slack_secret_key(value, path)
+            if found is not None:
+                return found
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            found = _find_slack_secret_key(item, f"{prefix}[{idx}]")
+            if found is not None:
+                return found
+    return None
+
+
 def _slack_problem(table: Any) -> str:
     if not isinstance(table, dict):
         return "slack must be a table"
+    if secret_path := _find_slack_secret_key(table, "slack"):
+        return (f"{secret_path} is a Slack secret and must not be placed in forge.toml; "
+                "keep Slack tokens in private 0600 ~/.config/forge/slack.toml")
     for key in table:
-        if key in _SLACK_FORBIDDEN:
-            return (f"slack.{key} is a Slack secret and must not be placed in forge.toml; "
-                    "keep Slack tokens in private 0600 ~/.config/forge/slack.toml")
         if key not in _SLACK_KEYS:
             return f"slack can't set {key}; allowed keys are channel, alias, bots and people"
     if "channel" in table:
@@ -341,9 +358,6 @@ def _slack_problem(table: Any) -> str:
         if not isinstance(bots, dict):
             return "slack.bots must be a table mapping bot IDs to Slack user IDs"
         for bot_id, owner in bots.items():
-            if bot_id in _SLACK_FORBIDDEN:
-                return (f"slack.bots.{bot_id} is a Slack secret and must not be placed in forge.toml; "
-                        "keep Slack tokens in private 0600 ~/.config/forge/slack.toml")
             if (not isinstance(bot_id, str) or not bot_id
                     or not isinstance(owner, str) or not _SLACK_USER_ID.fullmatch(owner)):
                 return "slack.bots must map bot IDs to Slack user IDs (U... or W...)"
@@ -353,9 +367,6 @@ def _slack_problem(table: Any) -> str:
             return "slack.people must be a table mapping names to Slack user IDs"
         seen_people: set[str] = set()
         for person_name, uid in people.items():
-            if person_name in _SLACK_FORBIDDEN:
-                return (f"slack.people.{person_name} is a Slack secret and must not be placed in forge.toml; "
-                        "keep Slack tokens in private 0600 ~/.config/forge/slack.toml")
             if (not isinstance(person_name, str) or not person_name
                     or person_name.split() != [person_name] or ":" in person_name
                     or person_name.startswith("@") or person_name.lower() == "forge-all"
@@ -368,12 +379,12 @@ def _slack_problem(table: Any) -> str:
 
 
 def _config_problem(data: dict[str, Any]) -> str:
+    if secret_path := _find_slack_secret_key(data):
+        return (f"{secret_path} is a Slack secret and must not be placed in forge.toml; "
+                "keep Slack tokens in private 0600 ~/.config/forge/slack.toml")
     if "version" not in data:
         return "it has no version"
     for key, value in data.items():
-        if key in _SLACK_FORBIDDEN:
-            return (f"{key} is a Slack secret and must not be placed in forge.toml; "
-                    "keep Slack tokens in private 0600 ~/.config/forge/slack.toml")
         if key in ("boxes", "runners", "aws_runners"):
             if issue := config_problem(key, value):
                 return issue

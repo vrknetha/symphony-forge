@@ -43,11 +43,23 @@ def _watched_stamps(
 
 def _build_routing_state(cfg: dict, auto_bot_user: str | None) -> dict:
     projects, channel_tokens, channel_main, session_checkouts = slack.channel_routing(cfg)
-    owners = dict(cfg["bots"])
-    people_uids = set((cfg.get("people") or {}).values())
     user_id = cfg["user_id"]
-    humans = {user_id, *owners.values(), *people_uids}
-    other_bot_owners = {owner for owner in owners.values() if owner != user_id}
+    fallback_bots = dict(cfg["bots"])
+    fallback_people = dict(cfg.get("people") or {})
+    project_auth: dict[str, dict] = {}
+    channel_projects: dict[str, list[str]] = {}
+    for project_path, project in cfg["projects"].items():
+        ch = project["channel"]
+        channel_projects.setdefault(ch, []).append(project_path)
+        proj_bots = dict(project["bots"]) if isinstance(project.get("bots"), dict) else fallback_bots
+        proj_people = dict(project["people"]) if isinstance(project.get("people"), dict) else fallback_people
+        proj_people_uids = set(proj_people.values())
+        project_auth[project_path] = {
+            "owners": proj_bots,
+            "people_uids": proj_people_uids,
+            "humans": {user_id, *proj_bots.values(), *proj_people_uids},
+            "other_bot_owners": {owner for owner in proj_bots.values() if owner != user_id},
+        }
     eff_bot_user = cfg.get("bot_user_id") or auto_bot_user
     targets = {user_id, eff_bot_user} if eff_bot_user else {user_id}
     return {
@@ -55,13 +67,37 @@ def _build_routing_state(cfg: dict, auto_bot_user: str | None) -> dict:
         "channel_tokens": channel_tokens,
         "channel_main": channel_main,
         "session_checkouts": session_checkouts,
-        "owners": owners,
-        "people_uids": people_uids,
-        "humans": humans,
-        "other_bot_owners": other_bot_owners,
+        "project_auth": project_auth,
+        "channel_projects": channel_projects,
         "targets": targets,
         "project_paths": tuple(cfg["projects"].keys()),
     }
+
+
+def _cursor_file(directory: Path, user: str) -> Path:
+    return slack_inbox.pid_file(directory, user).with_name(f"cursor-{user}.json")
+
+
+def _read_cursors(path: Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        slack_inbox.private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+        try:
+            raw = json.load(stream)
+        except ValueError:
+            return {}
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        ch: ts for ch, ts in raw.items()
+        if isinstance(ch, str) and ch and isinstance(ts, str) and ts
+    }
+
+
+def _write_cursors(path: Path, cursors: dict[str, str]) -> None:
+    slack_inbox.write_private_text(path, ".cursor", json.dumps(cursors, indent=2, sort_keys=True) + "\n")
 
 
 def _parse_ts(value: str) -> Decimal | None:
@@ -111,10 +147,10 @@ def listen(directory: Path, config: dict) -> None:
     initial_catchup_started = [False]
     connect_ts = [f"{time.time():.6f}"]
     logger = logging.getLogger("forge.slack")
-    cursor_path = slack_inbox.cursor_file(directory, user)
+    cursor_path = _cursor_file(directory, user)
     delivered_path = cursor_path.with_name(f"delivered-{user}.json")
     try:
-        cursors = slack_inbox.read_cursors(cursor_path)
+        cursors = _read_cursors(cursor_path)
     except (OSError, ValueError):
         cursors = {}
         logger.warning("Could not read Slack cursor file; starting with empty catch-up cursors.")
@@ -252,7 +288,7 @@ def listen(directory: Path, config: dict) -> None:
 
     def _persist_cursors(snapshot: dict[str, str]) -> None:
         try:
-            slack_inbox.write_cursors(cursor_path, snapshot)
+            _write_cursors(cursor_path, snapshot)
         except (OSError, ValueError):
             logger.warning("Could not save Slack cursor file.")
 
@@ -403,16 +439,25 @@ def listen(directory: Path, config: dict) -> None:
         is_broadcast = False
         track_explicit = False
         configured = rt["projects"][channel]
-        owners = rt["owners"]
-        people_uids = rt["people_uids"]
-        humans = rt["humans"]
-        other_bot_owners = rt["other_bot_owners"]
+        session_checkouts = rt["session_checkouts"]
+        project_auth = rt["project_auth"]
+        ch_projects = rt["channel_projects"].get(channel, ())
         targets = rt["targets"]
         channel_main = rt["channel_main"]
         channel_tokens = rt["channel_tokens"]
+
+        def _clear_tracked_if_authorized(authorized: set[str]) -> None:
+            tracked = local.tracked_thread_session(channel, thread)
+            if tracked is not None and session_checkouts.get((channel, tracked)) in authorized:
+                _clear_tracked_once()
+
         if is_bot:
-            owner = owners.get(message.get("bot_id"))
-            if not owner:
+            bot_id = message.get("bot_id")
+            bot_owners = {
+                p: o for p in ch_projects
+                if (o := project_auth[p]["owners"].get(bot_id))
+            }
+            if not bot_owners:
                 return
             lines = text.splitlines()
             if not lines:
@@ -420,9 +465,13 @@ def listen(directory: Path, config: dict) -> None:
             address = BOT_ADDRESS.match(lines[0].strip())
             if not address:
                 unaddr_origin = BOT_FROM.match(lines[0].strip())
-                if unaddr_origin and unaddr_origin.group(1) == owner and is_thread_reply:
+                if unaddr_origin and is_thread_reply:
                     tracked = local.tracked_thread_session(channel, thread)
-                    if tracked is not None and (owner != user or unaddr_origin.group(2) != tracked):
+                    tracked_proj = session_checkouts.get((channel, tracked)) if tracked is not None else None
+                    tracked_owner = bot_owners.get(tracked_proj) if tracked_proj else None
+                    if (tracked is not None and tracked_owner
+                            and unaddr_origin.group(1) == tracked_owner
+                            and (tracked_owner != user or unaddr_origin.group(2) != tracked)):
                         _mark_ambiguous_once()
                 return
             if len(lines) < 2:
@@ -431,39 +480,56 @@ def listen(directory: Path, config: dict) -> None:
             if not origin:
                 return
             from_user, sender_session = origin.groups()
-            if from_user != owner:
+            authorized_projects = {p for p, o in bot_owners.items() if o == from_user}
+            if not authorized_projects:
                 return
-            sender = owner
+            sender = from_user
             body = "\n".join(lines[2:])
             target, session = address.groups()
             if target is None:
                 is_broadcast = True
-                sessions = configured
+                sessions = [
+                    name for name in configured
+                    if session_checkouts.get((channel, name)) in authorized_projects
+                ]
             elif target not in targets:
+                sender_proj = session_checkouts.get((channel, sender_session))
+                reply_auth = (
+                    project_auth.get(sender_proj)
+                    if sender_proj in authorized_projects
+                    else None
+                )
                 is_human_reply = (
                     sender == user
                     and session is None
-                    and target not in other_bot_owners
-                    and target in people_uids
+                    and reply_auth is not None
+                    and target not in reply_auth["other_bot_owners"]
+                    and target in reply_auth["people_uids"]
                     and slack_format.parse_kind(body, default="ask")[0] != "handoff"
                 )
                 if not is_human_reply:
-                    _clear_tracked_once()
+                    _clear_tracked_if_authorized(authorized_projects)
                 return
             else:
                 if session is None:
                     main_target = channel_main[channel]
                     if main_target is None:
                         if sender != user:
-                            _clear_tracked_once()
+                            _clear_tracked_if_authorized(authorized_projects)
                         return
-                    sessions = [main_target]
+                    candidate_sessions = [main_target]
                 else:
                     resolved = channel_tokens[channel].get(session)
                     if resolved is None:
-                        _clear_tracked_once()
+                        _clear_tracked_if_authorized(authorized_projects)
                         return
-                    sessions = [resolved]
+                    candidate_sessions = [resolved]
+                sessions = [
+                    name for name in candidate_sessions
+                    if session_checkouts.get((channel, name)) in authorized_projects
+                ]
+                if not sessions:
+                    return
                 track_explicit = True
             sessions = [name for name in sessions if not (sender == user and name == sender_session)]
             if not sessions:
@@ -473,7 +539,12 @@ def listen(directory: Path, config: dict) -> None:
         else:
             sender = message.get("user")
             sender_session = None
-            if not sender or sender not in humans:
+            if not sender:
+                return
+            authorized_projects = {
+                p for p in ch_projects if sender in project_auth[p]["humans"]
+            }
+            if not authorized_projects:
                 return
             address = HUMAN_ADDRESS.match(text)
             if address:
@@ -481,23 +552,32 @@ def listen(directory: Path, config: dict) -> None:
                 target, session = address.groups()
                 if target is None:
                     is_broadcast = True
-                    sessions = configured
+                    sessions = [
+                        name for name in configured
+                        if session_checkouts.get((channel, name)) in authorized_projects
+                    ]
                 elif target not in targets:
-                    _clear_tracked_once()
+                    _clear_tracked_if_authorized(authorized_projects)
                     return
                 else:
                     if session is None:
                         main_target = channel_main[channel]
                         if main_target is None:
-                            _clear_tracked_once()
+                            _clear_tracked_if_authorized(authorized_projects)
                             return
-                        sessions = [main_target]
+                        candidate_sessions = [main_target]
                     else:
                         resolved = channel_tokens[channel].get(session)
                         if resolved is None:
-                            _clear_tracked_once()
+                            _clear_tracked_if_authorized(authorized_projects)
                             return
-                        sessions = [resolved]
+                        candidate_sessions = [resolved]
+                    sessions = [
+                        name for name in candidate_sessions
+                        if session_checkouts.get((channel, name)) in authorized_projects
+                    ]
+                    if not sessions:
+                        return
                     track_explicit = True
             else:
                 tracked = (
@@ -505,13 +585,14 @@ def listen(directory: Path, config: dict) -> None:
                     if is_thread_reply and not text.lstrip().startswith("<@")
                     else None
                 )
-                if tracked is not None:
+                if tracked is not None and session_checkouts.get((channel, tracked)) in authorized_projects:
                     body = text
                     sessions = [tracked]
                     via = "thread_follow"
                 elif any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text)):
                     main_target = channel_main[channel]
-                    if main_target is None:
+                    if (main_target is None
+                            or session_checkouts.get((channel, main_target)) not in authorized_projects):
                         return
                     body = text
                     sessions = [main_target]

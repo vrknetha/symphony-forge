@@ -454,10 +454,17 @@ def run_setup(
             channel.strip() if channel is not None
             else (_prompt_optional("Slack channel ID (C... or G...)", default_channel) or "")
         )
-        shared_peers = [
-            proj for path_str, proj in (existing_projects or {}).items()
-            if path_str != checkout_key and isinstance(proj, dict) and proj.get("channel") == resolved_channel
-        ]
+        shared_peers = []
+        for path_str, proj in (existing_projects or {}).items():
+            if path_str == checkout_key or not isinstance(proj, dict):
+                continue
+            peer_repo = slack.repo_slack_config(Path(path_str))
+            peer_channel = proj.get("channel") or peer_repo.get("channel")
+            if peer_channel == resolved_channel:
+                eff_peer = dict(proj)
+                if "alias" not in eff_peer and "alias" in peer_repo:
+                    eff_peer["alias"] = peer_repo["alias"]
+                shared_peers.append(eff_peer)
         peer_tokens = {
             tok
             for peer in shared_peers
@@ -561,6 +568,8 @@ def run_setup(
                 if proj_path == checkout_key or not isinstance(proj, dict):
                     continue
                 retained_channel = proj.get("channel")
+                if not (isinstance(retained_channel, str) and retained_channel):
+                    retained_channel = slack.repo_slack_config(Path(proj_path)).get("channel")
                 if (isinstance(retained_channel, str) and retained_channel
                         and retained_channel not in verified_channels):
                     _verify_channel(client, retained_channel, bot_name)
@@ -623,13 +632,26 @@ def run_setup(
             else {}
         )
         project_entry = dict(latest_project) if latest_project is not None else {}
-        project_entry["channel"] = resolved_channel
+        inherit_channel = (
+            channel is None
+            and repo_channel is not None
+            and resolved_channel == repo_channel
+            and not (isinstance(project_entry.get("channel"), str) and project_entry.get("channel"))
+        )
+        inherit_alias = (
+            alias is None
+            and repo_alias is not None
+            and resolved_alias == repo_alias
+            and not (isinstance(project_entry.get("alias"), str) and project_entry.get("alias"))
+        )
+        if not inherit_channel:
+            project_entry["channel"] = resolved_channel
         project_entry["sessions"] = resolved_sessions
         if resolved_secondary is True:
             project_entry["main"] = False
         elif resolved_secondary is False and "main" in project_entry:
             project_entry["main"] = True
-        if resolved_alias:
+        if resolved_alias and not inherit_alias:
             project_entry["alias"] = resolved_alias
         projects[checkout_key] = project_entry
         candidate["projects"] = projects

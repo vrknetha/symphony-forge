@@ -97,34 +97,6 @@ def pid_file(directory: Path, user: str) -> Path:
     return _slack_dir(directory) / f"listener-{user}.pid"
 
 
-def cursor_file(directory: Path, user: str) -> Path:
-    if not user or "/" in user or "\\" in user or ".." in user or "\x00" in user:
-        raise ValueError("Set a valid user_id in slack.toml.")
-    return _slack_dir(directory) / f"cursor-{user}.json"
-
-
-def read_cursors(path: Path) -> dict[str, str]:
-    if not path.exists():
-        return {}
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
-        private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
-        try:
-            raw = json.load(stream)
-        except ValueError:
-            return {}
-    if not isinstance(raw, dict):
-        return {}
-    return {
-        ch: ts for ch, ts in raw.items()
-        if isinstance(ch, str) and ch and isinstance(ts, str) and ts
-    }
-
-
-def write_cursors(path: Path, cursors: dict[str, str]) -> None:
-    write_private_text(path, ".cursor", json.dumps(cursors, indent=2, sort_keys=True) + "\n")
-
-
 def write_pid_file(path: Path, pid: int) -> None:
     write_private_text(path, ".pid", f"{pid}\n")
 
@@ -302,14 +274,67 @@ class LocalInbox:
         with self._lock:
             self._is_connected = probe
 
+    def _close_waiter(self, waiter: dict) -> None:
+        waiter["closed"].set()
+        outbox = waiter.get("outbox")
+        if outbox is not None:
+            try:
+                outbox.put_nowait(None)
+            except queue.Full:
+                pass
+        try:
+            waiter["conn"].close()
+        except OSError:
+            pass
+
     def update_routing(
         self,
         allowed_sessions: dict[str, list[str]],
         session_checkouts: dict[tuple[str, str], str] | None = None,
     ) -> None:
+        new_allowed = {ch: list(names) for ch, names in allowed_sessions.items()}
+        new_checkouts = dict(session_checkouts or {})
+        stale_waiters: list[dict] = []
         with self._lock:
-            self._allowed_sessions = {ch: list(names) for ch, names in allowed_sessions.items()}
-            self._session_checkouts = dict(session_checkouts or {})
+            old_checkouts = self._session_checkouts
+            self._allowed_sessions = new_allowed
+            self._session_checkouts = new_checkouts
+
+            def _stale(key: tuple[str, str], owner: str | None) -> bool:
+                if key[1] not in new_allowed.get(key[0], ()):
+                    return True
+                expected = new_checkouts.get(key)
+                return expected is not None and owner is not None and owner != expected
+
+            for key in list(self._waiters):
+                if _stale(key, self._waiters[key].get("checkout") or old_checkouts.get(key)):
+                    waiter = self._waiters.pop(key)
+                    waiter["invalidated"] = True
+                    stale_waiters.append(waiter)
+            bindings_changed = False
+            for key in list(self._codex):
+                if _stale(key, self._codex[key][1]):
+                    del self._codex[key]
+                    bindings_changed = True
+            pending_changed = False
+            for key in set(self._rearming) | set(self._queues) | set(self._dropped):
+                if _stale(key, old_checkouts.get(key)):
+                    self._rearming.discard(key)
+                    if self._queues.pop(key, None) or self._dropped.pop(key, None):
+                        pending_changed = True
+            for tkey in list(self._threads):
+                tsess = self._threads[tkey][0]
+                if tsess is not None and _stale((tkey[0], tsess), old_checkouts.get((tkey[0], tsess))):
+                    del self._threads[tkey]
+            if bindings_changed:
+                try:
+                    self._save_bindings_locked(self._codex)
+                except (OSError, ValueError):
+                    pass
+            if pending_changed:
+                self._save_pending_locked()
+        for waiter in stale_waiters:
+            self._close_waiter(waiter)
 
     def track_thread(
         self,
@@ -598,17 +623,7 @@ class LocalInbox:
                 active = list(self._waiters.values())
                 self._waiters.clear()
             for waiter in active:
-                waiter["closed"].set()
-                outbox = waiter.get("outbox")
-                if outbox is not None:
-                    try:
-                        outbox.put_nowait(None)
-                    except queue.Full:
-                        pass
-                try:
-                    waiter["conn"].close()
-                except OSError:
-                    pass
+                self._close_waiter(waiter)
 
     def _drain_failed_outbox(self, outbox: queue.Queue) -> None:
         while True:
@@ -686,7 +701,12 @@ class LocalInbox:
             return
         error = None
         with self._lock:
-            if key in self._waiters:
+            if self._session_checkouts and self._session_checkouts.get(key) != checkout:
+                error = (
+                    f"Checkout {checkout} no longer owns Slack session {key[1]} on "
+                    f"channel {key[0]}. Re-run from the configured project checkout."
+                )
+            elif key in self._waiters:
                 error = "That Slack session is already waiting in Claude. Close it before binding Codex."
             elif key in self._rearming and not replace:
                 error = "That Slack session is waiting for Claude to re-arm. Pass --replace to hand it over to Codex."
@@ -857,8 +877,18 @@ class LocalInbox:
             immediate_message = None
             dropped = 0
             error = None
+            error_code = None
+            req_checkout = request.get("checkout")
+            reg_checkout = req_checkout if isinstance(req_checkout, str) and req_checkout else None
             with self._lock:
-                if key in self._waiters:
+                if self._session_checkouts and (
+                        reg_checkout is None or self._session_checkouts.get(key) != reg_checkout):
+                    error_code = "checkout_mismatch"
+                    error = (
+                        f"Checkout {reg_checkout} no longer owns Slack session {session} on "
+                        f"channel {channel}. Re-run from the configured project checkout."
+                    )
+                elif key in self._waiters:
                     error = "That Slack session is already waiting."
                 elif key in self._codex and not replace:
                     error = "That Slack session is bound to a Codex thread. Pass --replace to take it over."
@@ -887,7 +917,7 @@ class LocalInbox:
                             self._rearming.discard(key)
                             waiter = {
                                 "conn": connection, "mode": "wait", "delivered": False,
-                                "ready": Event(), "closed": Event(),
+                                "ready": Event(), "closed": Event(), "checkout": reg_checkout,
                             }
                             self._waiters[key] = waiter
                         else:
@@ -903,11 +933,14 @@ class LocalInbox:
                                 outbox.put_nowait((_encode({"message": item}), item))
                             waiter = {
                                 "conn": connection, "mode": "channel", "delivered": False,
-                                "outbox": outbox, "closed": Event(),
+                                "outbox": outbox, "closed": Event(), "checkout": reg_checkout,
                             }
                             self._waiters[key] = waiter
             if error is not None:
-                _send_bounded(connection, {"ok": False, "error": error})
+                reply_err: dict[str, object] = {"ok": False, "error": error}
+                if error_code:
+                    reply_err["code"] = error_code
+                _send_bounded(connection, reply_err)
                 return
             if immediate_message is not None:
                 try:
@@ -952,7 +985,7 @@ class LocalInbox:
                 with self._lock:
                     if self._waiters.get(key) is waiter:
                         del self._waiters[key]
-                    if action == "wait" and not waiter["delivered"]:
+                    if action == "wait" and not waiter["delivered"] and not waiter.get("invalidated"):
                         self._rearming.discard(key)
                         had_q = self._queues.pop(key, None)
                         had_d = self._dropped.pop(key, None)
@@ -993,31 +1026,18 @@ class LocalInbox:
                         self._waiters.pop(key, None)
                         waiter["closed"].set()
                         stale_conn = waiter["conn"]
-            elif key in self._rearming:
-                buffered = self._queues.setdefault(key, deque())
-                if len(buffered) >= REARM_QUEUE_LIMIT:
-                    dropped_overflow = buffered.popleft()
-                    self._dropped[key] = self._dropped.get(key, 0) + 1
-                    buffered.append(message)
-                    self._save_pending_locked()
-                else:
-                    buffered.append(message)
-                    self._save_pending_locked()
-                    return "buffered", None
             elif key in self._codex:
                 codex_target = self._codex[key]
-            elif buffer_unarmed:
+            elif key in self._rearming or buffer_unarmed:
+                unarmed_overflow = key not in self._rearming
                 buffered = self._queues.setdefault(key, deque())
                 if len(buffered) >= REARM_QUEUE_LIMIT:
                     dropped_overflow = buffered.popleft()
                     self._dropped[key] = self._dropped.get(key, 0) + 1
-                    buffered.append(message)
-                    unarmed_overflow = True
-                    self._save_pending_locked()
-                else:
-                    buffered.append(message)
-                    self._save_pending_locked()
-                    return "unregistered_buffered", None
+                buffered.append(message)
+                self._save_pending_locked()
+                if dropped_overflow is None:
+                    return ("unregistered_buffered" if unarmed_overflow else "buffered"), None
             else:
                 return "unregistered", None
         if dropped_overflow is not None:
@@ -1132,27 +1152,30 @@ def open_channel(path: Path, channel: str, session: str, *, checkout: str | None
         connection.close()
 
 
-def query_status(path: Path) -> dict | None:
-    if not path.exists():
-        return None
-    private(path, path.lstat(), stat.S_IFSOCK, 0o600)
+def _rpc_once(path: Path, payload: dict[str, object]) -> dict | None:
     connection = socket.socket(socket.AF_UNIX)
     try:
         connection.settimeout(WRITE_TIMEOUT)
         connection.connect(str(path))
-        connection.sendall(_encode({"action": "status"}))
+        connection.sendall(_encode(payload))
         with connection.makefile("rb") as stream:
             reply_line = stream.readline()
         if not reply_line:
             return None
         reply = json.loads(reply_line)
-        if not isinstance(reply, dict) or not reply.get("ok"):
-            return None
-        return reply
-    except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError, TimeoutError):
-        return None
+        return reply if isinstance(reply, dict) and reply.get("ok") else None
     finally:
         connection.close()
+
+
+def query_status(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    private(path, path.lstat(), stat.S_IFSOCK, 0o600)
+    try:
+        return _rpc_once(path, {"action": "status"})
+    except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError, TimeoutError):
+        return None
 
 
 def notify_thread(
@@ -1165,29 +1188,11 @@ def notify_thread(
 ) -> bool:
     if action not in ("track_thread", "untrack_thread", "mark_thread_ambiguous") or not path.exists():
         return False
-    try:
-        private(path, path.lstat(), stat.S_IFSOCK, 0o600)
-    except (OSError, ValueError):
-        return False
-    payload: dict[str, object] = {
-        "action": action,
-        "channel": channel,
-        "thread_ts": thread_ts,
-    }
+    payload: dict[str, object] = {"action": action, "channel": channel, "thread_ts": thread_ts}
     if session is not None:
         payload["session"] = session
-    connection = socket.socket(socket.AF_UNIX)
     try:
-        connection.settimeout(WRITE_TIMEOUT)
-        connection.connect(str(path))
-        connection.sendall(_encode(payload))
-        with connection.makefile("rb") as stream:
-            reply_line = stream.readline()
-        if not reply_line:
-            return False
-        reply = json.loads(reply_line)
-        return bool(isinstance(reply, dict) and reply.get("ok"))
+        private(path, path.lstat(), stat.S_IFSOCK, 0o600)
+        return _rpc_once(path, payload) is not None
     except (OSError, ValueError, TimeoutError):
         return False
-    finally:
-        connection.close()

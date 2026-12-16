@@ -70,11 +70,11 @@ def repo_slack_config(project_path: Path) -> dict:
         raw = tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeError):
         raise ValueError(f"Fix the TOML syntax in {path}.") from None
-    for secret_key in ("app_token", "bot_token"):
-        if secret_key in raw:
-            raise ValueError(
-                f"Refusing {secret_key} in {path}: keep Slack tokens in private 0600 ~/.config/forge/slack.toml."
-            )
+    secret_path = forge_settings._find_slack_secret_key(raw)
+    if secret_path is not None:
+        raise ValueError(
+            f"Refusing {secret_path} in {path}: keep Slack tokens in private 0600 ~/.config/forge/slack.toml."
+        )
     table = raw.get("slack")
     if table is None:
         return {}
@@ -82,6 +82,22 @@ def repo_slack_config(project_path: Path) -> dict:
     if problem:
         raise ValueError(f"Invalid [slack] in {path}: {problem}.")
     return dict(table)
+
+
+def _merge_people(
+    repo_people: dict[str, str] | None,
+    private_people: dict[str, str] | None,
+) -> dict[str, str]:
+    merged: dict[str, str] = {}
+    lower_to_key: dict[str, str] = {}
+    for source in (repo_people or {}, private_people or {}):
+        for person_name, uid in source.items():
+            prev_key = lower_to_key.get(person_name.lower())
+            if prev_key is not None and prev_key != person_name:
+                del merged[prev_key]
+            merged[person_name] = uid
+            lower_to_key[person_name.lower()] = person_name
+    return merged
 
 
 def config(directory: Path) -> dict:
@@ -129,22 +145,25 @@ def config(directory: Path) -> dict:
     if not isinstance(projects, dict) or not projects:
         raise ValueError("Set [projects] in slack.toml.")
     merged_projects: dict[str, dict] = {}
-    repo_bots_maps: list[dict[str, str]] = []
-    repo_people_maps: list[dict[str, str]] = []
+    any_repo_bots = False
     by_channel: dict[str, list[tuple[str, dict]]] = {}
     for project_path, project in projects.items():
         if not isinstance(project, dict):
             raise ValueError("Give each Slack project a channel and named sessions.")
         repo_slack = repo_slack_config(Path(project_path))
-        if isinstance(repo_slack.get("bots"), dict):
-            repo_bots_maps.append(repo_slack["bots"])
-        if isinstance(repo_slack.get("people"), dict):
-            repo_people_maps.append(repo_slack["people"])
+        repo_bots = repo_slack.get("bots") if isinstance(repo_slack.get("bots"), dict) else {}
+        repo_people = repo_slack.get("people") if isinstance(repo_slack.get("people"), dict) else {}
+        if repo_bots:
+            any_repo_bots = True
         merged_project = dict(project)
         if "channel" not in merged_project and "channel" in repo_slack:
             merged_project["channel"] = repo_slack["channel"]
         if "alias" not in merged_project and "alias" in repo_slack:
             merged_project["alias"] = repo_slack["alias"]
+        merged_project["bots"] = {**repo_bots, **(private_bots or {})}
+        proj_people = _merge_people(repo_people, private_people)
+        if proj_people or private_people is not None:
+            merged_project["people"] = proj_people
         channel = merged_project.get("channel")
         sessions = merged_project.get("sessions")
         if (not isinstance(channel, str) or not channel
@@ -168,25 +187,11 @@ def config(directory: Path) -> dict:
             raise ValueError("Set main to true or false in [projects] in slack.toml.")
         merged_projects[project_path] = merged_project
         by_channel.setdefault(channel, []).append((project_path, merged_project))
-    merged_bots: dict[str, str] = {}
-    for repo_bots in repo_bots_maps:
-        merged_bots.update(repo_bots)
-    if private_bots is not None:
-        merged_bots.update(private_bots)
-    elif not merged_bots:
+    if private_bots is None and not any_repo_bots:
         raise ValueError("Set a bot-to-user map in [bots] in slack.toml.")
-    data["bots"] = merged_bots
-    merged_people: dict[str, str] = {}
-    lower_to_key: dict[str, str] = {}
-    for source in (*repo_people_maps, private_people or {}):
-        for person_name, uid in source.items():
-            prev_key = lower_to_key.get(person_name.lower())
-            if prev_key is not None and prev_key != person_name:
-                del merged_people[prev_key]
-            merged_people[person_name] = uid
-            lower_to_key[person_name.lower()] = person_name
-    if merged_people or private_people is not None:
-        data["people"] = merged_people
+    data["bots"] = dict(private_bots) if private_bots is not None else {}
+    if private_people is not None:
+        data["people"] = dict(private_people)
     data["projects"] = merged_projects
     for channel, entries in by_channel.items():
         if len(entries) <= 1:
