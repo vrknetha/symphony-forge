@@ -23,7 +23,7 @@ from typing import Any, Callable, Literal
 from forge.close_remote import gh as _gh
 from forge.close_remote import blocked_in_ci, push_ready as _push_ready, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
 from forge.pr_block import bounded_body as _bounded_body
-from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, dependency_time, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, stops, story, sync, task, time_records
+from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, dependency_time, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_cause, review_skip, score, spotted, stops, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 REFUSALS = {
@@ -135,9 +135,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                 if reviewed and not repo.git("diff", "--name-only", head, "HEAD", "--", ".",
                                              *[f":(exclude){path}" for path in review.BOOKKEEPING],
                                              cwd=top):
-                    result.update(changed=review.fingerprint("HEAD", item, top, state, base),
-                                  branch_diff=review.fingerprint("HEAD", item, top, state, base,
-                                                                 branch_diff=True))
+                    review_cause.refresh_review(result, "HEAD", item, top, state, base)
             if choice == "switch":  # the next forge work runs this item on the other tool
                 state["tool"] = getattr(args, "tool", None) or SWITCH_WORKER.get(state["stop"]["tool"], "claude")
             if choice == "split" and (findings := score.open_findings(state.get("review") or {})):
@@ -165,8 +163,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                 result = state["review"]
                 base = f"origin/{repo.default_branch(top)}"
                 # Accept the current branch and plan. Changes after this choice need review.
-                result.update(changed=review.fingerprint("HEAD", item, top, state, base),
-                              branch_diff=review.fingerprint("HEAD", item, top, state, base, branch_diff=True))
+                review_cause.refresh_review(result, "HEAD", item, top, state, base)
                 dismissed = {d["finding"] for d in result["dismissals"]}
                 result["dismissals"].extend(
                     {"finding": number, "because": f"Human accepted the remaining finding: {reason}",
@@ -373,7 +370,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         repo.refuse((docs_check.refusal, f"update the release notes, then forge close {item}"))
     if repairs or records_only and review.blocking(result) or decisions and result.get("mechanical"):
         fresh = False
-    if result and review_skip.mechanical_problem(top, item, state, cfg, base, head, result, live_plan=True):
+    if mechanical_invalid := bool(result and review_skip.mechanical_problem(top, item, state, cfg, base, head, result, live_plan=True)):
         fresh = False
     if switch:
         fresh = fresh and result.get("mechanical") is True and not review.blocking(result)
@@ -381,7 +378,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                                any(d.get("accepted") for d in result.get("dismissals", []))):
         fresh = fresh and result.get("changed") == changed
     ci_repair = None
-    if (fresh or not local_tests) and choice != "accept" and autoreview.stale_migration_floor(result, top, f"origin/{default}", head):
+    if stale_migration := bool((fresh or not local_tests) and choice != "accept" and autoreview.stale_migration_floor(result, top, f"origin/{default}", head)):
         fresh = False
     elif not (fresh or local_tests or repairs or replayed or switch or skip or records_only):
         fresh = (ci_repair := review.ci_repair_review(top, item, state, base, head, (pr or {}).get("body") or "")) is True
@@ -395,6 +392,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                          "HEAD", cwd=top).returncode != 0):
             result["commit"] = repo.git("rev-parse", "HEAD", cwd=top)
             refreshed = True
+        if refreshed:
+            result["review_inputs"] = review_cause.review_inputs(head, item, top, state, base)
     requested = []
     for number, because in dismissals:
         finding = previous["findings"][number - 1]
@@ -418,8 +417,14 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                           {"status": "reviewing", "findings": [], "dismissals": []}, evidence,
                           lead=lead, verification="Local tests: running.")
         docs_only = docs_check.eligible
-        mechanical = switch or records_only or skip or docs_only or review_skip.upgrade_only(
+        upgrade_only = not (switch or records_only or skip or docs_only) and review_skip.upgrade_only(
             top, item, cfg, ancestor, head, [p for p in files if p], previous)
+        mechanical = bool(switch or records_only or skip or docs_only or upgrade_only)
+        cause, after_clean, current_inputs = review_cause.classify(
+            top, item, state, base, head, previous, switch=switch, records_only=records_only, skip=skip,
+            docs_only=docs_only, upgrade_only=upgrade_only, replayed=replayed, repairs=repairs,
+            stale_migration=stale_migration, mechanical_invalid=mechanical_invalid, decisions=decisions, ci_repair=ci_repair)
+        cause_fields = {"cause": cause, "after_clean": after_clean, "mechanical": mechanical}
         if not mechanical:
             cfg = review_retry.close_config(top, cfg, state, item, reviewer, skip, merge_reviewer,
                                             check_installed=True)
@@ -432,6 +437,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                               progress=getattr(args, "wait_for_progress", False),
                               slot=getattr(args, "check_slot", None))
             screen_run = (pr["number"], head, run)
+        print(review_cause.announcement(item, cause, mechanical=mechanical, after_clean=after_clean), flush=True)
         start, clock = repo.now(), time.monotonic()
         outcome = "failed"
         selected: dict[str, str] = {}
@@ -446,26 +452,22 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                        if local_tests else None)
             try:
                 if mechanical:
-                    head = repo.git("rev-parse", "HEAD", cwd=top)
-                    identity = repo.record_event(top, item, "review result", commit=head, outcome="clean", findings=[],
-                                                 review_round=review.round_number(top, item, state),
-                                                 **({"mechanical_reason": "docs-only"} if docs_only else {}),
-                                                 **({"skipped": skip} if skip else {}))
-                    result = {"id": identity, "commit": head, "findings": [], "dismissals": [],
-                              "changed": changed, "branch_diff": branch_diff, "mechanical": True,
-                              **({"mechanical_reason": "docs-only"} if docs_only else {}),
-                              **({"skipped": skip} if skip else {})}
+                    result = review_cause.record_mechanical(
+                        top, item, state, changed, branch_diff, current_inputs,
+                        docs_only=docs_only, skip=skip, **cause_fields)
                 else:
                     # Git retains earlier rounds; replay needs a full review of the integrated change.
                     result = review.run(top, item, state, cfg, review_ref, selected, {} if replayed or ci_repair is False or previous.get("skipped") else previous,
-                                        light=light, tested=test_note, screen_run=screen_run)
+                                        light=light, tested=test_note, screen_run=screen_run, cause=cause, after_clean=after_clean)
+                    result["review_inputs"] = review_cause.review_inputs(
+                        result["commit"], item, top, state, base, result.get("blocking_level"), result.get("findings"))
                 areas = _areas(top, result)
                 outcome = "blocked" if review.blocking(result) else "clean"
             finally:
                 if outcome == "failed":
                     repo.record_event(top, item, "review result", outcome=outcome, findings=None,
-                                      review_round=review.round_number(top, item, state))
-                repo.record_timing(top, item, "review", start, clock, outcome, selected)
+                                      review_round=review.round_number(top, item, state), **cause_fields)
+                repo.record_timing(top, item, "review", start, clock, outcome, selected, **cause_fields)
                 if testing is not None:
                     failed, tested = testing.result()
                     print(tested, flush=True)
