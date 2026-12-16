@@ -56,6 +56,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/runner_recovery.py\tDefer recovered work when a failed PR refresh leaves owner stops unknown",
+      "kind": "edge",
+      "path": "src/forge/runner_recovery.py",
+      "line": 122,
+      "text": "Defer recovered work when a failed PR refresh leaves owner stops unknown",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/runner_recovery.py\tFollow-up: Preserve the cleanup retry limit across runner rescans",
       "kind": "edge",
       "path": "src/forge/runner_recovery.py",
@@ -72,6 +83,17 @@
       "path": "tests/test_orphan_runner.py",
       "line": 390,
       "text": "Gate: Cleanup retry test depends on private recovery records",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_orphan_runner.py\tGate: Recovered planning test depends on the private story record",
+      "kind": "edge",
+      "path": "tests/test_orphan_runner.py",
+      "line": 427,
+      "text": "Gate: Recovered planning test depends on the private story record",
       "from": "review",
       "item": "FORGE-ORPHAN-1/RESUME",
       "status": "open",

@@ -93,37 +93,75 @@
       "security": false,
       "title": "Gate: Cleanup retry test depends on private recovery records",
       "work": 2
+    },
+    {
+      "area": "inventory() in src/forge/runner_recovery.py",
+      "file": "src/forge/runner_recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 122,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Defer recovered work when a failed PR refresh leaves owner stops unknown",
+      "work": 2
+    },
+    {
+      "area": "test_2_runner_resumes_recovered_work() in tests/test_orphan_runner.py",
+      "file": "tests/test_orphan_runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 427,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Gate: Recovered planning test depends on the private story record",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "4c7f814c6b508fe7b6fbd4f93c4d7ffc26ca907be1c9aae30d3e50d91453a88b",
-    "changed": "bf41b9c4c527613cf22553d983b876a2ebc6e234a21ec191bc1570c39ece6e1b",
-    "commit": "ac40e6e1b0ee8679adafd007bedab6c05061e678",
+    "branch_diff": "407f0be0b9ff3454b8a245fcfe4cb6f5aa9647720e8e578fab4bc50e7f5e58b8",
+    "changed": "1ed17fb3ccffd2e6e1888c6684c92f582a793dbc8bf85fd6aeb9fcba245f7417",
+    "commit": "ac414452b1cc778b2cf3e4b102408bbe81f2d9f4",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 7
+      "1": 8,
+      "2": 9
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Git refuses to remove a merged checkout after Forge moves it for cleanup.\nThe test audit requires tests to check behaviour at the user boundary and never depend on internal record formats. Lines 384\u2013390 read pending.json directly and extract its moved_path field, while line 411 assumes the recovery manifest layout. A behaviour-preserving change to those records would break this test. Also, line 402 checks disappearance of the original registered checkout path, which Forge has already moved before the removal attempt. Capture both actual removal targets in the Git wrapper and verify their registration, folder existence and queue visibility across the retry.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A teammate publishes an owner stop after the last cached PR snapshot, and GitHub temporarily fails to list open PRs.\nAt runner_recovery.py:122, the runner substitutes the cached snapshot after a failed live read. The exclusion at lines 176\u2013179 then relies on the stale PR body, allowing the recovered item into the dispatch list despite the newer owner stop. This also affects worktree-less items. Preserve the distinction between a successful refresh and unavailable PR state, and defer affected pickup until the runner can verify the published stop.",
+        "file": "src/forge/runner_recovery.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 122,
+        "priority": "P1",
+        "title": "Defer recovered work when a failed PR refresh leaves owner stops unknown",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - The runner recovers a planning branch and reaches owner approval.\nLines 427\u2013430 read and rewrite `.factory/stories/<key>/story.json` directly to supply the title asserted at line 441. A change to where Forge stores that title would break the test even if the command still recovered the plan correctly. The test standard requires that \u201cA behaviour-preserving refactor must not break a test.\u201d Use the planning fixture or the ordinary story command to establish the displayed title and retain the command-level approval assertions.",
         "file": "tests/test_orphan_runner.py",
         "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 390,
+        "line": 427,
         "priority": "P1",
-        "title": "Gate: Cleanup retry test depends on private recovery records",
+        "title": "Gate: Recovered planning test depends on the private story record",
         "work": 2
       }
     ],
-    "id": "25bfd33d-1c56-40b1-bff8-a88be90c5342",
-    "last_finding_number": 7,
+    "id": "4de0baba-2776-4462-b378-b581825628a6",
+    "last_finding_number": 9,
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-10T10:34:41.484952+00:00",
@@ -199,6 +237,10 @@
       "at": "2026-12-16T06:09:18.325010+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T06:28:23.064804+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
