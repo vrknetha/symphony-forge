@@ -858,9 +858,26 @@ _slack_sdk.WebClient = _StubWebClient
 
 
 def _pid_is_test_listener(pid: int) -> bool:
+    if Path("/proc").is_dir():
+        proc_dir = Path(f"/proc/{pid}")
+        try:
+            if proc_dir.stat().st_uid != os.getuid():
+                return False
+            status_text = (proc_dir / "status").read_text(encoding="utf-8", errors="replace")
+            for line in status_text.splitlines():
+                if line.startswith("State:") and line.split(":", 1)[1].strip().startswith("Z"):
+                    return False
+            tokens = [
+                part.decode("utf-8", errors="replace")
+                for part in (proc_dir / "cmdline").read_bytes().split(b"\x00")
+                if part
+            ]
+        except OSError:
+            return False
+        return "forge.slack" in tokens and tokens[-1:] == ["listen"]
     try:
         res = subprocess.run(
-            ["ps", "-o", "uid=,stat=,args=", "-p", str(pid)],
+            ["ps", "-ww", "-o", "uid=,stat=,args=", "-p", str(pid)],
             capture_output=True, text=True, timeout=5,
         )
     except (OSError, subprocess.SubprocessError):

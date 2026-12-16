@@ -364,9 +364,32 @@ def _is_listener_cmdline(tokens: list[str]) -> bool:
 
 
 def _inspect_listener_pid(pid: int) -> bool | None:
+    if Path("/proc").is_dir():
+        proc_dir = Path(f"/proc/{pid}")
+        try:
+            uid = proc_dir.stat().st_uid
+            status_text = (proc_dir / "status").read_text(encoding="utf-8", errors="replace")
+            raw_cmdline = (proc_dir / "cmdline").read_bytes()
+        except FileNotFoundError:
+            return None
+        except OSError:
+            return False
+        for line in status_text.splitlines():
+            if line.startswith("State:"):
+                if line.split(":", 1)[1].strip().startswith("Z"):
+                    return None
+                break
+        if uid != os.getuid():
+            return False
+        tokens = [
+            part.decode("utf-8", errors="replace")
+            for part in raw_cmdline.split(b"\x00")
+            if part
+        ]
+        return _is_listener_cmdline(tokens)
     try:
         result = subprocess.run(
-            ["ps", "-o", "uid=,stat=,args=", "-p", str(pid)],
+            ["ps", "-ww", "-o", "uid=,stat=,args=", "-p", str(pid)],
             capture_output=True, text=True, timeout=5,
         )
     except (OSError, subprocess.SubprocessError):
