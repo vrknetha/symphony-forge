@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T15:40:27.694702+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T15:40:45.716512+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "a7116245785997e2aca514b4d4a9d1b864f895dd",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "When a manual forge work/close/land holds a live worker lock and the background runner collides with it, codex.REFUSALS['busy'] is not classified as a lock wait, causing a permanent owner stop instead of waiting for the live worker to exit."
+  "why": "When a manual forge work/close/land holds a live worker lock and the background runner collides with it, codex.REFUSALS['busy'] is not classified as a lock wait, causing a permanent owner stop instead of waiting for the live worker to exit.",
+  "worker": "antigravity"
 }
