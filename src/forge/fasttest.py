@@ -497,11 +497,12 @@ def related(base: str, *, small: bool = False, round_files: list[str] | None = N
                     or re.search(r'''\b(?:Path|open)\(\s*f?["']\.github/workflows(?=[/"'])''', source)
                     or re.search(r'''["']\.github["']\s*\)?\s*/\s*["']workflows["']''', source)):
                 workflow_readers.add(path)
+    guide_readers = quicktest.guide_readers(files, tests, changed, source_root)
     everything = [path.as_posix() for path in tests]
     if small:
         workflow_readers = docskip.test_readers(readers, workflow_readers, source_root) if workflow_readers else set()
         return [path.as_posix() for path in tests
-                if path.as_posix() in changed or path in workflow_readers], everything, False, []
+                if path.as_posix() in changed or path in workflow_readers or path in guide_readers], everything, False, []
     fixtures = [Path(name).parent for name in changed if Path(name).name == "conftest.py"]
     shared_names = [name for name in changed
               if name == "conftest.py"
@@ -570,7 +571,7 @@ def related(base: str, *, small: bool = False, round_files: list[str] | None = N
         added.intersection_update(round_files)
     picked |= {path for path in readers
                if docskip.reads_file_relative(path.read_text("utf-8-sig"), inputs, added)}
-    picked = docskip.test_readers(readers, picked, source_root)  # Names match inside one app only.
+    picked = docskip.test_readers(readers, picked, source_root) | guide_readers  # Names match inside one app only.
     return sorted(path.as_posix() for path in picked if path in tests), everything, False, missed
 
 

@@ -1,0 +1,235 @@
+{
+  "items": [
+    {
+      "key": "bug\t.forge/review-tests.py\tNot done: A pull request whose branch has merged the default branch in runs the normal test groups, not one.\tbug-1522-the-one-group-run-widens-its-te",
+      "kind": "bug",
+      "path": ".forge/review-tests.py",
+      "line": 173,
+      "text": "Not done: A pull request whose branch has merged the default branch in runs the normal test groups, not one.",
+      "from": "blocking",
+      "item": "bug-1522-the-one-group-run-widens-its-te",
+      "status": "done",
+      "closed_by": "fix-guide-template-ci-selection"
+    },
+    {
+      "key": "bug\t.forge/review-tests.py\tPreserve Windows coverage for shared fixtures inside test modules\ttest-only-pr-runs-every-group",
+      "kind": "bug",
+      "path": ".forge/review-tests.py",
+      "line": 27,
+      "text": "Preserve Windows coverage for shared fixtures inside test modules",
+      "from": "blocking",
+      "item": "test-only-pr-runs-every-group",
+      "status": "done",
+      "closed_by": "fix-guide-template-ci-selection"
+    },
+    {
+      "key": "bug\t.forge/review-tests.py\tRegenerate the checked-in CI classifier from the changed source\tboard-change-runs-board-tests",
+      "kind": "bug",
+      "path": ".forge/review-tests.py",
+      "line": 85,
+      "text": "Regenerate the checked-in CI classifier from the changed source",
+      "from": "blocking",
+      "item": "board-change-runs-board-tests",
+      "status": "done",
+      "closed_by": "fix-guide-template-ci-selection"
+    },
+    {
+      "key": "bug\t.forge/review-tests.py\tRun one group for test-only pull requests without a branch merge\tbug-1522-the-one-group-run-widens-its-te",
+      "kind": "bug",
+      "path": ".forge/review-tests.py",
+      "line": 170,
+      "text": "Run one group for test-only pull requests without a branch merge",
+      "from": "blocking",
+      "item": "bug-1522-the-one-group-run-widens-its-te",
+      "status": "done",
+      "closed_by": "fix-guide-template-ci-selection"
+    },
+    {
+      "key": "bug\t.forge/review-tests.py\tThe generated file differs from current sync output.",
+      "kind": "bug",
+      "path": ".forge/review-tests.py",
+      "line": 1,
+      "text": "The generated file differs from current sync output.",
+      "from": "worker",
+      "item": "release-v1-2-46",
+      "status": "done",
+      "closed_by": "fix-guide-template-ci-selection"
+    },
+    {
+      "key": "bug\ttests/test_github_watch.py\tFlaky timeout in test_5_concurrent_waiters_share_updates[new] failed in CI group 6 and once locally while passing on origin/main.",
+      "kind": "bug",
+      "path": "tests/test_github_watch.py",
+      "line": 124,
+      "text": "Flaky timeout in test_5_concurrent_waiters_share_updates[new] failed in CI group 6 and once locally while passing on origin/main.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_guide_template_ci_selection.py\tTest: Verify that newly initialized repositories receive the updated workflow selector\tfix-guide-template-ci-selection",
+      "kind": "bug",
+      "path": "tests/test_guide_template_ci_selection.py",
+      "line": 69,
+      "text": "Test: Verify that newly initialized repositories receive the updated workflow selector",
+      "from": "blocking",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_stops_one_item_and_tells_the_owner.py\tDefault branch origin/main (38c6d3baa) fails test_3_4_runner_stops_one_item_and_tells_the_owner[cold_read] with JSONDecodeError because the PR body lacks the forge:runner-stop marker.",
+      "kind": "bug",
+      "path": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "line": 307,
+      "text": "Default branch origin/main (38c6d3baa) fails test_3_4_runner_stops_one_item_and_tells_the_owner[cold_read] with JSONDecodeError because the PR body lacks the forge:runner-stop marker.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_stops_one_item_and_tells_the_owner.py\tFlaky timing assertion in cold_read failed in CI group 2 with 58.935s < 59s while passing alone and passing on the previous identical code commit.",
+      "kind": "bug",
+      "path": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "line": 318,
+      "text": "Flaky timing assertion in cold_read failed in CI group 2 with 58.935s < 59s while passing alone and passing on the previous identical code commit.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_unfinished_work.py\tFlaky git index.lock collision in test_4_runner_restarts_without_waiter_and_recovers_every_seeded_item failed in CI group 5 while passing locally alone.",
+      "kind": "bug",
+      "path": "tests/test_runner_unfinished_work.py",
+      "line": 1,
+      "text": "Flaky git index.lock collision in test_4_runner_restarts_without_waiter_and_recovers_every_seeded_item failed in CI group 5 while passing locally alone.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_uses_land_outcomes.py\tFlaky push rejection on fix/base-result in dropped_dependency failed in CI group 1 while passing locally alone.",
+      "kind": "bug",
+      "path": "tests/test_runner_uses_land_outcomes.py",
+      "line": 129,
+      "text": "Flaky push rejection on fix/base-result in dropped_dependency failed in CI group 1 while passing locally alone.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_wake.py\tFlaky assertion in test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume failed in CI group 4 with returncode 0 instead of 1 while passing alone and on earlier identical commits.",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 689,
+      "text": "Flaky assertion in test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume failed in CI group 4 with returncode 0 instead of 1 while passing alone and on earlier identical commits.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_starter_timed_groups.py\tFailed in CI group 4 due to HTTP 403 from packages.microsoft.com during apt-get update while passing locally alone.",
+      "kind": "bug",
+      "path": "tests/test_starter_timed_groups.py",
+      "line": 145,
+      "text": "Failed in CI group 4 due to HTTP 403 from packages.microsoft.com during apt-get update while passing locally alone.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/fasttest.py\tFollow guide references through imported test helpers",
+      "kind": "edge",
+      "path": "src/forge/fasttest.py",
+      "line": 500,
+      "text": "Follow guide references through imported test helpers",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/quicktest.py\tDisputed keep Follow guide references through imported test helpers: fixture decorators are skipped",
+      "kind": "edge",
+      "path": "src/forge/quicktest.py",
+      "line": 393,
+      "text": "Disputed keep Follow guide references through imported test helpers: fixture decorators are skipped",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/quicktest.py\tDisputed keep Follow guide references through imported test helpers: sibling helper directories are skipped",
+      "kind": "edge",
+      "path": "src/forge/quicktest.py",
+      "line": 456,
+      "text": "Disputed keep Follow guide references through imported test helpers: sibling helper directories are skipped",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/quicktest.py\tDisputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: local utilities do too",
+      "kind": "edge",
+      "path": "src/forge/quicktest.py",
+      "line": 487,
+      "text": "Disputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: local utilities do too",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/quicktest.py\tDisputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: named imports also trigger it",
+      "kind": "edge",
+      "path": "src/forge/quicktest.py",
+      "line": 476,
+      "text": "Disputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: named imports also trigger it",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/quicktest.py\tDisputed keep Resolve guide helpers imported through their Python package: package exports are missed",
+      "kind": "edge",
+      "path": "src/forge/quicktest.py",
+      "line": 486,
+      "text": "Disputed keep Resolve guide helpers imported through their Python package: package exports are missed",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/quicktest.py\tFollow-up: Module imports in conftest.py can restore full-suite selection",
+      "kind": "edge",
+      "path": "src/forge/quicktest.py",
+      "line": 511,
+      "text": "Follow-up: Module imports in conftest.py can restore full-suite selection",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/quicktest.py\tResolve guide helpers imported through their Python package",
+      "kind": "edge",
+      "path": "src/forge/quicktest.py",
+      "line": 419,
+      "text": "Resolve guide helpers imported through their Python package",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
