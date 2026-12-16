@@ -7,8 +7,74 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "related() in src/forge/fasttest.py",
+      "file": "src/forge/fasttest.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 500,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Follow guide references through imported test helpers",
+      "work": 2
+    },
+    {
+      "area": "test_1_forge_guide_templates_select_guide_tests_without_forcing_shared_inputs() in tests/test_guide_template_ci_selection.py",
+      "file": "tests/test_guide_template_ci_selection.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 69,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify that newly initialized repositories receive the updated workflow selector",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "db2cfb8aaa59abc1fc07cf563f767e3b25ee828b84a6477934bdbe9af456211c",
+    "changed": "12857d51854012d582752917ef2d9fef671574efc928e965232c85535c8dbff9",
+    "commit": "fc424b3193eba5759c12c89098f4933084090a04",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a test imports a helper that reads the installed SKILL.md and asserts something about its contents.\nThe new selector scans only test files for literal tokens. In small mode it returns those matches directly, and in default mode line 574 adds them after dependency expansion. Consequently, a test importing a helper named `read_installed_skill` can be omitted when only the helper contains `SKILL.md`. The previous shared-input run covered that test. Collect guide matches from `readers` and propagate them through `docskip.test_readers` in both modes, as the workflow selector does. Add a regression fixture with an importing test and a separate guide-reading helper.",
+        "file": "src/forge/fasttest.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 500,
+        "priority": "P1",
+        "title": "Follow guide references through imported test helpers",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - a user initializes a repository and uses its generated workflow without running a separate sync.\nThe new-repository proof runs `forge sync` before inspecting or executing the selector. It would pass if initialization shipped a stale selector or omitted it entirely and sync repaired it. Check the selector immediately after `_fresh_client` succeeds, before the explicit sync. Comparing that file with the checked-in selector would also establish that the behavioral checks cover the same artifact used by the upgrade assertion, without relying on the helper's declaration name.",
+        "file": "tests/test_guide_template_ci_selection.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 69,
+        "priority": "P1",
+        "title": "Test: Verify that newly initialized repositories receive the updated workflow selector",
+        "work": 1
+      }
+    ],
+    "id": "5892fe5c-38d2-489c-bc32-d996cb367718",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-16T05:32:07.763142+00:00",
@@ -18,8 +84,22 @@
       "at": "2026-12-16T05:32:36.819990+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T05:48:53.913874+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T05:48:53.933683+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-16T05:48:53.933683+00:00",
+    "file": "tests/test_guide_template_ci_selection.py",
+    "wait_id": "cc4469c8-6fae-43a3-b68c-8866b91f18b5"
+  },
   "stuck": {
     "close": null,
     "head": "72a67c8f133b063b9c8f7696c7e748d319d430b5",

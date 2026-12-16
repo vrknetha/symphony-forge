@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\t.forge/review-tests.py\tNot done: A pull request whose branch has merged the default branch in runs the normal test groups, not one.\tbug-1522-the-one-group-run-widens-its-te",
+      "kind": "bug",
+      "path": ".forge/review-tests.py",
+      "line": 173,
+      "text": "Not done: A pull request whose branch has merged the default branch in runs the normal test groups, not one.",
+      "from": "blocking",
+      "item": "bug-1522-the-one-group-run-widens-its-te",
+      "status": "done",
+      "closed_by": "fix-guide-template-ci-selection"
+    },
+    {
+      "key": "bug\t.forge/review-tests.py\tPreserve Windows coverage for shared fixtures inside test modules\ttest-only-pr-runs-every-group",
+      "kind": "bug",
+      "path": ".forge/review-tests.py",
+      "line": 27,
+      "text": "Preserve Windows coverage for shared fixtures inside test modules",
+      "from": "blocking",
+      "item": "test-only-pr-runs-every-group",
+      "status": "done",
+      "closed_by": "fix-guide-template-ci-selection"
+    },
+    {
+      "key": "bug\t.forge/review-tests.py\tRegenerate the checked-in CI classifier from the changed source\tboard-change-runs-board-tests",
+      "kind": "bug",
+      "path": ".forge/review-tests.py",
+      "line": 85,
+      "text": "Regenerate the checked-in CI classifier from the changed source",
+      "from": "blocking",
+      "item": "board-change-runs-board-tests",
+      "status": "done",
+      "closed_by": "fix-guide-template-ci-selection"
+    },
+    {
+      "key": "bug\t.forge/review-tests.py\tRun one group for test-only pull requests without a branch merge\tbug-1522-the-one-group-run-widens-its-te",
+      "kind": "bug",
+      "path": ".forge/review-tests.py",
+      "line": 170,
+      "text": "Run one group for test-only pull requests without a branch merge",
+      "from": "blocking",
+      "item": "bug-1522-the-one-group-run-widens-its-te",
+      "status": "done",
+      "closed_by": "fix-guide-template-ci-selection"
+    },
+    {
+      "key": "bug\t.forge/review-tests.py\tThe generated file differs from current sync output.",
+      "kind": "bug",
+      "path": ".forge/review-tests.py",
+      "line": 1,
+      "text": "The generated file differs from current sync output.",
+      "from": "worker",
+      "item": "release-v1-2-46",
+      "status": "done",
+      "closed_by": "fix-guide-template-ci-selection"
+    },
+    {
+      "key": "bug\ttests/test_guide_template_ci_selection.py\tTest: Verify that newly initialized repositories receive the updated workflow selector\tfix-guide-template-ci-selection",
+      "kind": "bug",
+      "path": "tests/test_guide_template_ci_selection.py",
+      "line": 69,
+      "text": "Test: Verify that newly initialized repositories receive the updated workflow selector",
+      "from": "blocking",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/fasttest.py\tFollow guide references through imported test helpers",
+      "kind": "edge",
+      "path": "src/forge/fasttest.py",
+      "line": 500,
+      "text": "Follow guide references through imported test helpers",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
