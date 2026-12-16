@@ -1,5 +1,6 @@
 {
   "accounting_since": "2026-12-16T05:32:07.777064+00:00",
+  "allow_large": "Keep unused AST helper-import scanning out of shipped .forge/review-tests.py by placing guide_readers in quicktest.py (6 code files including synced .forge/review-tests.py)",
   "base": "deb6b450ec850ff00e4bfec73056d98d89a27dbf",
   "branch": "fix/fix-guide-template-ci-selection",
   "done_when": "Changes to Forge Markdown guide templates (src/forge/templates/*.md such as skill.md and *-reference.md, excluding starter templates) no longer force FORGE_PR_SHARED_INPUTS=true in review-tests.py or merge.py, and fasttest.py selects tests referencing those guides (including SKILL.md for skill.md) instead of running all 5,100 tests; client templates/ directories (such as site/templates/help.md) remain shared inputs, .forge/review-tests.py is synced, and both new and upgraded repos receive the updated workflow selector.",
