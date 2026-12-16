@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T07:21:04.264170+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T07:21:21.370851+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "8ea4c9c68848e5cbc8ef059a8889d76692c05974",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Support non-secret repo [slack] roster defaults in forge.toml and live config hot-reload in forge-slack listen"
+  "why": "Support non-secret repo [slack] roster defaults in forge.toml and live config hot-reload in forge-slack listen",
+  "worker": "antigravity"
 }
