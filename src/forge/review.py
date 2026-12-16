@@ -651,7 +651,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                         return 1, "\n".join(lines)
                     skipped = "\n".join([skipped, *lines])
                 return 0, skipped
-            from forge import fasttest
+            from forge import fasttest, repairtest
 
             env = {**os.environ, "FORGE_WORKER": "1"}
             if js_note_proof:
@@ -673,6 +673,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
             env.pop("FORGE_WORKER_TESTS", None)
             if not closing:
                 env["FORGE_WORKER_TESTS"] = "1"
+            repair = repairtest.prepare(top, item, command, env, hook, Path(preload_folder.name), enabled=closing and not always)
             start, clock = repo.now(), time.monotonic()
             with repo.record_run(top, timing_item, "test", lane_id=entry["id"],
                                  test_branch=branch if tracked else "") as ran:
@@ -715,7 +716,9 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                     with results.open("a", encoding="utf-8") as sink:
                         sink.write(fasttest.RETRY_HEADER)
                     env["FORGE_RETRY_FILES"] = str(results)
+                    env.pop("FORGE_REPAIR_PLAN", None)
                     flaky = failed
+                repairtest.finish(top, item, command, repair, results, done.returncode)
                 if flaky and done.returncode == 0:
                     done.stdout += "Flaky test files: " + ", ".join(flaky) + ". They passed on the one retry.\n"
                 if closing:

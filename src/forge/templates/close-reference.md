@@ -170,7 +170,10 @@ Close keeps the output for the worker: run
 In CI mode, close leaves test execution to the pull request's `tests` check. In local mode, close
 runs `fast_test` when set. Otherwise it uses the shipped pytest picker for changed tests
 and tests importing changed Python modules, Vitest's `--changed <base>`, or Jest's
-`--changedSince <base>` (including `__tests__` files). The pull request's CI runs the related
+`--changedSince <base>` (including `__tests__` files). After a failed check or test in local mode,
+close's next round runs the failed pytest tests first and skips passing test files whose inputs
+have not changed since their last pass; pull request CI still runs the full suite. New repos get
+this at init, and existing repos get it on upgrade and sync. The pull request's CI runs the related
 tests; the nightly full run covers the rest.
 Docs and brand-asset changes get the light review, which blocks only on P0 findings.
 Close and the generated `forge.yml` skip the test command when every changed path is Markdown
