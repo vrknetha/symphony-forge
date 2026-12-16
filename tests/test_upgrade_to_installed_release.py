@@ -34,6 +34,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 from datetime import timedelta
@@ -199,6 +200,27 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     )
     uv_stub.write_text(stub_source.replace(old_install_branch, real_install_branch, 1), encoding="utf-8")
 
+    legacy_cfg: Path | None = None
+    legacy_bytes: bytes | None = None
+    if os.name == "posix":
+        legacy_dir = tmp_path / "config" / "forge"
+        legacy_dir.mkdir(parents=True, exist_ok=True)
+        legacy_cfg = legacy_dir / "slack.toml"
+        legacy_cfg.write_text(
+            'app_token = "xapp-1-legacy"\n'
+            'bot_token = "xoxb-legacy"\n'
+            'team_id = "T_LEGACY"\n'
+            'user_id = "U_LEGACY"\n\n'
+            '[bots]\n'
+            'B_LEGACY = "U_LEGACY"\n\n'
+            f'[projects."{client.resolve()}"]\n'
+            'channel = "C_LEGACY"\n'
+            'sessions = ["main"]\n',
+            encoding="utf-8",
+        )
+        os.chmod(legacy_cfg, 0o600)
+        legacy_bytes = legacy_cfg.read_bytes()
+
     upgraded = subprocess.run(
         [sys.executable, str(upgrade.repo.bin / "uv"),
          *release_run("v1.2.58", "upgrade", installed_target_release["version"])],
@@ -259,10 +281,13 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
                 if call["args"][-1:] == [requirement]]) == 1
     forge_slack = tool_bin / forge_slack_name
     assert forge_slack.is_file(), list(tool_bin.iterdir())
-    slack_env = {
+    installed_env = {
         key: value for key, value in os.environ.items() if key != "PYTHONPATH"
     }
-    slack_env["XDG_CONFIG_HOME"] = str(tmp_path / "no-slack-config")
+    slack_env = {
+        **installed_env,
+        "XDG_CONFIG_HOME": str(tmp_path / "no-slack-config"),
+    }
     slack_help = subprocess.run(
         [str(forge_slack), "--help"],
         env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
@@ -274,33 +299,20 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     for subcommand in ("setup", "status", "stop"):
         assert subcommand in slack_help.stdout, subcommand
     if os.name == "posix":
-        legacy_xdg = tmp_path / "legacy-slack-config"
-        legacy_dir = legacy_xdg / "forge"
-        legacy_dir.mkdir(parents=True, exist_ok=True)
-        legacy_cfg = legacy_dir / "slack.toml"
-        legacy_cfg.write_text(
-            'app_token = "xapp-1-legacy"\n'
-            'bot_token = "xoxb-legacy"\n'
-            'team_id = "T_LEGACY"\n'
-            'user_id = "U_LEGACY"\n\n'
-            '[bots]\n'
-            'B_LEGACY = "U_LEGACY"\n\n'
-            f'[projects."{client.resolve()}"]\n'
-            'channel = "C_LEGACY"\n'
-            'sessions = ["main"]\n',
-            encoding="utf-8",
-        )
-        os.chmod(legacy_cfg, 0o600)
-        legacy_env = {**slack_env, "XDG_CONFIG_HOME": str(legacy_xdg)}
+        assert legacy_cfg is not None and legacy_bytes is not None
+        assert legacy_cfg.read_bytes() == legacy_bytes
+        assert stat.S_IMODE(legacy_cfg.stat().st_mode) == 0o600
         legacy_status = subprocess.run(
             [str(forge_slack), "status", "--json"],
-            env=legacy_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
+            env=installed_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
         )
         assert legacy_status.returncode == 0, legacy_status.stdout + legacy_status.stderr
         status_payload = json.loads(legacy_status.stdout)
         assert status_payload["running"] is False
         assert status_payload["projects"][0]["channel"] == "C_LEGACY"
         assert status_payload["projects"][0]["sessions"] == ["main"]
+        assert legacy_cfg.read_bytes() == legacy_bytes
+        assert stat.S_IMODE(legacy_cfg.stat().st_mode) == 0o600
     slack_manifest = subprocess.run(
         [str(forge_slack), "manifest"],
         env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
