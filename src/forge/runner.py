@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, board, close, codex, doctor, event_log, land, land_outcome, machine, merge, nextstep, repo, runner_log, stops, story, task
-from forge import ideas, runner_batch, runner_claim, runner_recovery, work_queue, workqueue
+from forge import ideas, native, runner_batch, runner_claim, runner_recovery, work_queue, workqueue
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "FORGE_BOX_GUEST", "CI")
 _RESTART = 75
@@ -364,10 +364,17 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         events.watch_child(proc, tag=("child", *key))
 
     def lock_free_or_watch(top: Path, item: str, kind: str = "land") -> bool:
-        if _lock_free(top, item, kind):
-            return True
-        events.watch_lock(repo.forge_dir(top) / f"{kind}-{item.replace('/', '-')}.lock", tag=("lock", top))
-        return False
+        if not _lock_free(top, item, kind):
+            events.watch_lock(repo.forge_dir(top) / f"{kind}-{item.replace('/', '-')}.lock", tag=("lock", top))
+            return False
+        if kind == "land" and item != "all":
+            lock = codex._item_file(top, item, ".lock", "Fix", create=False)
+            if native.lock_alive(lock) is True:
+                events.watch_worker_lock(lock, codex._json(lock), tag=("lock", top))
+                if native.lock_alive(lock) is True:
+                    return False
+            events.unwatch_path(lock)
+        return True
 
     def update_poll(key: tuple[Path, str], wait: dict[str, Any] | None) -> None:
         if wait is not None:
@@ -666,6 +673,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                   source="full_run", identity=problem)
             elif reason == "lock" or (reason == "progress" and outcome.detail in ("built", "batch")):
                 clear_item_retry(key)
+                if reason == "lock":
+                    lock_free_or_watch(top, item)
                 pending_repos.add(top)
             elif reason == "network":
                 retry_network(key, branch, proc.returncode, utc_now, outcome.message)
