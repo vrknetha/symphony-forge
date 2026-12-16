@@ -36,6 +36,16 @@ Orphan runner recovery audit:
 3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
    upgrade journey while `tests/test_orphan_runner.py` owns fresh-repo setup.
 4. No production seam is needed; use the real installed runner and Git/GitHub test edge.
+
+Review-cause board summary audit:
+1. Protect safe reading of pre-upgrade legacy review records (excluding ambiguous mechanical-to-model
+   transitions while retaining confirmed clean-to-clean model repeats as unattributed) and accurate
+   attribution of post-upgrade repeat close reviews in `forge board --json`.
+2. An upgrade could miscount pre-upgrade mechanical reviews as repeats or drop cause attribution on
+   post-upgrade repeat reviews.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
+   upgrade journey while `tests/test_review_cause.py` owns fresh-repo setup.
+4. No production seam is needed; use the real installed `forge close` and `forge board --json`.
 """
 
 import hashlib
@@ -535,6 +545,34 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         f'[stop {parked_item} {parked_sig}] "This fix pins Forge v1.0.0, but the default branch pins Forge {release}."\n',
         encoding="utf-8",
     )
+    # Seed pre-upgrade legacy review records: one mechanical->model pair (must not count as a repeat)
+    # and one confirmed clean->clean model pair (must stay readable under "unattributed").
+    legacy_events = [
+        {"id": "up-leg-mech-1", "item": "pre-upgrade-mech", "event": "review result", "round": 1,
+         "outcome": "clean", "at": "2026-11-10T01:00:00+00:00"},
+        {"id": "up-leg-mech-2", "item": "pre-upgrade-mech", "event": "review result", "round": 2,
+         "outcome": "clean", "at": "2026-11-10T01:01:00+00:00"},
+        {"id": "up-leg-mod-1", "item": "pre-upgrade-model", "event": "review result", "round": 1,
+         "outcome": "clean", "at": "2026-11-10T02:00:00+00:00"},
+        {"id": "up-leg-mod-2", "item": "pre-upgrade-model", "event": "review result", "round": 2,
+         "outcome": "clean", "at": "2026-11-10T02:01:00+00:00"},
+    ]
+    legacy_timings = [
+        {"item": "pre-upgrade-mech", "step": "review", "round": 1,
+         "start": "2026-11-10T00:59:59+00:00", "seconds": 1.0, "outcome": "clean"},
+        {"item": "pre-upgrade-mech", "step": "review", "round": 2,
+         "start": "2026-11-10T01:00:55+00:00", "seconds": 5.0, "outcome": "clean", "model": "gpt-5.3-codex"},
+        {"item": "pre-upgrade-model", "step": "review", "round": 1,
+         "start": "2026-11-10T01:59:55+00:00", "seconds": 5.0, "outcome": "clean", "model": "gpt-5.3-codex"},
+        {"item": "pre-upgrade-model", "step": "review", "round": 2,
+         "start": "2026-11-10T02:00:56+00:00", "seconds": 4.0, "outcome": "clean", "model": "gpt-5.3-codex"},
+    ]
+    with (runner_dir / "events.jsonl").open("a", encoding="utf-8") as handle:
+        for row in legacy_events:
+            handle.write(json.dumps(row) + "\n")
+    with (runner_dir / "timings.jsonl").open("a", encoding="utf-8") as handle:
+        for row in legacy_timings:
+            handle.write(json.dumps(row) + "\n")
     # Seed a worktree-less pre-upgrade fix pushed only to origin so the installed runner must
     # discover and finish it on its first eligible pass after the upgrade lands on local main.
     orphan_item = "orphan-before-upgrade"
@@ -798,6 +836,25 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     closed = installed_repo.forge("close", item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert "Human touches: 0\n" in body(upgrade.env.gh_calls("pr", "edit")[-1])
+    # A post-upgrade product edit triggers an attributed repeat review alongside legacy history.
+    upgrade.env.reviews(CLEAN)
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product WHERE id > 0; -- forge-db-ignore: reconcile old orders\n")
+    repeat_closed = installed_repo.forge("close", item)
+    assert repeat_closed.returncode == 0, repeat_closed.stdout + repeat_closed.stderr
+    assert f"Running AI review for {item} again after a clean review: product code changed." in repeat_closed.stdout
+    upgraded_board = installed_repo.forge("board", "--json")
+    assert upgraded_board.returncode == 0, upgraded_board.stdout + upgraded_board.stderr
+    board_payload = json.loads(upgraded_board.stdout)
+    repeats = board_payload["review_repeats"]
+    assert repeats["total"] == 2, repeats
+    assert repeats["clean"] == 2
+    assert repeats["blocked"] == 0
+    assert repeats["failed"] == 0
+    assert [entry["cause"] for entry in repeats["by_cause"]] == ["product code changed", "unattributed"]
+    assert any(
+        e["item"] == item and e["line"] == "Review clean (product code changed)"
+        for e in board_payload["events"]
+    ), board_payload["events"]
 
     # After upgrade, pause the unrelated after-upgrade fix through the CLI without recreating the
     # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old

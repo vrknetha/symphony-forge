@@ -331,12 +331,160 @@ def event_line(event: dict[str, Any]) -> str:
     return _RUN_KINDS.get(event.get("kind"), "Run") + " " + _EVENT_VERBS[kind]
 
 
+def _item_spans(
+    item_events: list[dict[str, Any]],
+) -> tuple[list[tuple[float, float, Any]], list[tuple[float, float]]]:
+    """Return (review_run_spans, wait_spans) for one item's events."""
+    run_ends = {e.get("run_id"): e for e in item_events if e.get("event") == "run end"}
+    run_spans: list[tuple[float, float, Any]] = []
+    wait_spans: list[tuple[float, float]] = []
+    for e in item_events:
+        kind = e.get("event")
+        if kind == "run start" and e.get("kind") == "review":
+            finish = run_ends.get(e.get("id"))
+            if finish and finish.get("end_known", True):
+                start, end = _when(e.get("at")), _when(finish.get("at"))
+                if start is not None and end is not None and end >= start:
+                    run_spans.append((start, end, e.get("round")))
+        elif kind == "lane joined":
+            finish = next(
+                (f for f in item_events if f.get("lane_id") == e.get("lane_id")
+                 and f.get("event") in ("lane admitted", "lane left")),
+                None,
+            )
+            if finish and finish.get("end_known", True):
+                start, end = _when(e.get("at")), _when(finish.get("at"))
+                if start is not None and end is not None and end > start:
+                    wait_spans.append((start, end))
+    return run_spans, wait_spans
+
+
+def _active_seconds(start: float, end: float, wait_spans: list[tuple[float, float]]) -> float:
+    """Duration of [start, end] excluding overlapping queue-wait intervals."""
+    if end <= start:
+        return 0.0
+    clipped = sorted(
+        (max(start, ws), min(end, we))
+        for ws, we in wait_spans
+        if we > start and ws < end
+    )
+    if not clipped:
+        return end - start
+    waited = 0.0
+    cur_s, cur_e = clipped[0]
+    for ws, we in clipped[1:]:
+        if ws <= cur_e:
+            cur_e = max(cur_e, we)
+        else:
+            waited += cur_e - cur_s
+            cur_s, cur_e = ws, we
+    waited += cur_e - cur_s
+    return max(0.0, (end - start) - waited)
+
+
+def _review_active_seconds(
+    event: dict[str, Any],
+    event_index: int,
+    item_reviews: list[dict[str, Any]],
+    item_timings: list[dict[str, Any]],
+    run_spans: list[tuple[float, float, Any]],
+    wait_spans: list[tuple[float, float]],
+) -> float:
+    """Active review duration for one repeat review event, excluding machine-queue wait."""
+    ev_at = _when(event.get("at"))
+    ev_round = event.get("round")
+    best_run: tuple[float, float, float] | None = None
+    if ev_at is not None:
+        for start, end, run_round in run_spans:
+            if ev_round is not None and run_round is not None and run_round != ev_round:
+                continue
+            if start - 2.0 <= ev_at <= end + 10.0:
+                gap = abs(ev_at - end)
+                if best_run is None or gap < best_run[0]:
+                    best_run = (gap, start, end)
+    if best_run is not None:
+        return _active_seconds(best_run[1], best_run[2], wait_spans)
+    timing = match_review_timing(event, item_reviews, item_timings, event_index=event_index)
+    if timing and isinstance(timing.get("seconds"), (int, float)) and timing["seconds"] >= 0:
+        t_start = _when(timing.get("start"))
+        if t_start is not None:
+            return _active_seconds(t_start, t_start + float(timing["seconds"]), wait_spans)
+        return float(timing["seconds"])
+    return 0.0
+
+
 def summary(events: list[dict[str, Any]], timings: list[dict[str, Any]]) -> dict[str, Any]:
     """Summarize repeat close reviews that ran right after a clean AI review."""
+    all_by_item: dict[str, list[dict[str, Any]]] = {}
+    reviews_by_item: dict[str, list[dict[str, Any]]] = {}
+    for event in events:
+        item = event.get("item")
+        if not isinstance(item, str) or not item or item == "client-signoff" or event.get("signoff") is True:
+            continue
+        all_by_item.setdefault(item, []).append(event)
+        if event.get("event") == "review result":
+            reviews_by_item.setdefault(item, []).append(event)
+
+    timings_by_item: dict[str, list[dict[str, Any]]] = {}
+    for row in timings:
+        item = row.get("item")
+        if (isinstance(item, str) and item and item != "client-signoff"
+                and row.get("step") == "review"):
+            timings_by_item.setdefault(item, []).append(row)
+
+    total = clean = blocked = failed = 0
+    total_seconds = 0.0
+    buckets: dict[str, dict[str, Any]] = {}
+
+    for item, item_reviews in reviews_by_item.items():
+        item_timings = timings_by_item.get(item, [])
+        spans: tuple[list[tuple[float, float, Any]], list[tuple[float, float]]] | None = None
+        for idx, event in enumerate(item_reviews):
+            if "after_clean" in event:
+                is_repeat = event.get("mechanical") is False and event.get("after_clean") is True
+            else:
+                prev = item_reviews[idx - 1] if idx > 0 else None
+                is_repeat = (
+                    prev is not None
+                    and prev.get("outcome") == "clean"
+                    and is_model_review(prev, item_reviews, item_timings, event_index=idx - 1)
+                    and is_model_review(event, item_reviews, item_timings, event_index=idx)
+                )
+            if not is_repeat:
+                continue
+
+            if spans is None:
+                spans = _item_spans(all_by_item.get(item, []))
+            secs = _review_active_seconds(event, idx, item_reviews, item_timings, spans[0], spans[1])
+            cause = str(event.get("cause") or "").strip() or "unattributed"
+            outcome = event.get("outcome")
+
+            total += 1
+            total_seconds += secs
+            bucket = buckets.setdefault(
+                cause, {"cause": cause, "count": 0, "clean": 0, "blocked": 0, "failed": 0, "seconds": 0.0},
+            )
+            bucket["count"] += 1
+            bucket["seconds"] += secs
+            if outcome == "clean":
+                clean += 1
+                bucket["clean"] += 1
+            elif outcome == "blocked":
+                blocked += 1
+                bucket["blocked"] += 1
+            elif outcome == "failed":
+                failed += 1
+                bucket["failed"] += 1
+
+    by_cause = [
+        {**bucket, "seconds": round(bucket["seconds"], 1)}
+        for bucket in sorted(buckets.values(), key=lambda b: (-b["count"], b["cause"]))
+    ]
     return {
-        "total": 0,
-        "by_cause": {},
-        "active_seconds": 0.0,
-        "caught_blocking": 0,
-        "stayed_clean": 0,
+        "total": total,
+        "clean": clean,
+        "blocked": blocked,
+        "failed": failed,
+        "seconds": round(total_seconds, 1),
+        "by_cause": by_cause,
     }

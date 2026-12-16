@@ -11,6 +11,7 @@ Test-audit answers:
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 
@@ -465,3 +466,147 @@ def test_1_record_review_causes(env, tmp_path, case):
         _case_legacy_pre_upgrade_clean(env)
     elif case == "docs_only_mechanical":
         _case_docs_only_mechanical(env)
+
+
+def test_2_board_summarizes_repeat_reviews(env, tmp_path):
+    """Board --json and --out show review causes in activity and summarize repeat AI reviews."""
+    # Real close runs producing attributed repeats across blocked, clean, and failed outcomes.
+    item, where = env.start_fix()
+    env.reviews(CLEAN)
+    assert env.close(item).returncode == 0
+    env.open_pr(body(env.gh_calls("pr", "create")[-1]))
+
+    # Repeat 1 (blocked): product code changed after clean AI review.
+    env.commit(where, "app.py", "print('bug')\n", "Introduce bug\n\nProof list:\n- Done when: check: ok")
+    env.reviews(blocked(finding("P0", "Buggy print", "app.py")))
+    assert env.close(item).returncode == 1
+    blocked_board = env.repo.forge("board", "--json")
+    assert blocked_board.returncode == 0, blocked_board.stdout + blocked_board.stderr
+    assert "Review blocked (product code changed)" in [
+        e["line"] for e in json.loads(blocked_board.stdout)["events"]
+    ]
+
+    # Repair (not a repeat): open findings after blocked review.
+    env.commit(where, "app.py", "print('fixed')\n", "Fix bug\n\nProof list:\n- Done when: check: ok")
+    env.reviews(CLEAN)
+    assert env.close(item).returncode == 0
+
+    # Repeat 2 (clean): product code changed after clean AI review.
+    env.commit(where, "app.py", "print('clean v2')\n", "Update app\n\nProof list:\n- Done when: check: ok")
+    env.reviews(CLEAN)
+    assert env.close(item).returncode == 0
+
+    # Repeat 3 (failed): proof changed after clean AI review.
+    env.repo.git("commit", "--allow-empty", "-q", "-m",
+                 "Update proof\n\nProof list:\n- Done when: check: updated proof", cwd=where)
+    env.reviews(FAILED, FAILED)
+    assert env.close(item).returncode != 0
+
+    # Append synthetic records for sign-off exclusion, pre-upgrade legacy handling, and queue-wait separation.
+    began = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+    at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
+    extra_events = [
+        # Client sign-off reviews run twice (both item == "client-signoff" and signoff: True) -> excluded.
+        {"id": "so-1", "item": "client-signoff", "event": "review result", "outcome": "clean",
+         "signoff": True, "at": at(0)},
+        {"id": "so-2", "item": "client-signoff", "event": "review result", "outcome": "clean",
+         "signoff": True, "after_clean": True, "mechanical": False, "cause": "product code changed", "at": at(10)},
+        {"id": "so-3", "item": "proto-fix", "event": "review result", "outcome": "clean",
+         "signoff": True, "after_clean": True, "mechanical": False, "cause": "product code changed", "at": at(20)},
+        # Pre-upgrade mechanical upgrade review (no model in timings) followed by model review -> NOT a repeat.
+        {"id": "leg-mech-1", "item": "legacy-upgrade", "event": "review result", "round": 1,
+         "outcome": "clean", "at": at(100)},
+        {"id": "leg-mech-2", "item": "legacy-upgrade", "event": "review result", "round": 2,
+         "outcome": "clean", "at": at(120)},
+        # Confirmed pre-upgrade clean-to-clean model repeat (both have model in timings) -> "unattributed".
+        {"id": "leg-mod-1", "item": "legacy-model", "event": "review result", "round": 1,
+         "outcome": "clean", "at": at(210)},
+        {"id": "leg-mod-2", "item": "legacy-model", "event": "review result", "round": 2,
+         "outcome": "clean", "at": at(224)},
+        # Repeat review that waited 60s in line before 5s of active review (modeled on test_14).
+        {"id": "q-prev", "item": "queued-fix", "event": "review result", "round": 1,
+         "outcome": "clean", "cause": "first review", "after_clean": False, "mechanical": False, "at": at(300)},
+        {"id": "q-run", "item": "queued-fix", "event": "run start", "kind": "review", "round": 2, "at": at(400)},
+        {"id": "q-join", "item": "queued-fix", "event": "lane joined", "kind": "review", "round": 2,
+         "lane_id": "q-lane", "at": at(400)},
+        {"id": "q-admit", "item": "queued-fix", "event": "lane admitted", "kind": "review", "round": 2,
+         "lane_id": "q-lane", "at": at(460)},
+        {"id": "q-end", "item": "queued-fix", "event": "run end", "kind": "review", "round": 2,
+         "run_id": "q-run", "at": at(465)},
+        {"id": "q-res", "item": "queued-fix", "event": "review result", "round": 2, "review_round": 2,
+         "outcome": "clean", "findings": [], "cause": "tests or workflows changed",
+         "after_clean": True, "mechanical": False, "at": at(465)},
+    ]
+    extra_timings = [
+        {"item": "legacy-upgrade", "step": "review", "round": 1, "start": at(99), "seconds": 1.0, "outcome": "clean"},
+        {"item": "legacy-upgrade", "step": "review", "round": 2, "start": at(115), "seconds": 5.0,
+         "outcome": "clean", "model": "gpt-5.3-codex"},
+        {"item": "legacy-model", "step": "review", "round": 1, "start": at(205), "seconds": 5.0,
+         "outcome": "clean", "model": "gpt-5.3-codex"},
+        {"item": "legacy-model", "step": "review", "round": 2, "start": at(220), "seconds": 4.2,
+         "outcome": "clean", "model": "gpt-5.3-codex"},
+        {"item": "queued-fix", "step": "review", "round": 2, "start": at(400), "seconds": 65.0,
+         "outcome": "clean", "model": "gpt-5.3-codex", "cause": "tests or workflows changed",
+         "after_clean": True, "mechanical": False},
+    ]
+    forge_dir = _forge_dir(env)
+    with (forge_dir / "events.jsonl").open("a", encoding="utf-8") as handle:
+        for row in extra_events:
+            handle.write(json.dumps(row) + "\n")
+    with (forge_dir / "timings.jsonl").open("a", encoding="utf-8") as handle:
+        for row in extra_timings:
+            handle.write(json.dumps(row) + "\n")
+
+    board_json = env.repo.forge("board", "--json")
+    assert board_json.returncode == 0, board_json.stdout + board_json.stderr
+    out_file = tmp_path / "board.json"
+    board_out = env.repo.forge("board", "--out", str(out_file))
+    assert board_out.returncode == 0, board_out.stdout + board_out.stderr
+
+    for data in (json.loads(board_json.stdout), json.loads(out_file.read_text("utf-8"))):
+        lines = [e["line"] for e in data["events"]]
+        assert "Review clean (product code changed)" in lines
+        assert "Review failed (proof or functional check changed)" in lines
+        assert "Review clean (tests or workflows changed)" in lines
+        # Pre-upgrade event with no cause preserves the exact existing format.
+        assert "Review clean" in lines
+
+        repeats = data["review_repeats"]
+        assert repeats["total"] == 5
+        assert repeats["clean"] == 3
+        assert repeats["blocked"] == 1
+        assert repeats["failed"] == 1
+        assert 9.2 <= repeats["seconds"] < 30.0
+
+        by_cause = repeats["by_cause"]
+        assert [row["cause"] for row in by_cause] == [
+            "product code changed",
+            "proof or functional check changed",
+            "tests or workflows changed",
+            "unattributed",
+        ]
+        by_name = {row["cause"]: row for row in by_cause}
+        assert by_name["product code changed"]["count"] == 2
+        assert by_name["product code changed"]["clean"] == 1
+        assert by_name["product code changed"]["blocked"] == 1
+        assert by_name["product code changed"]["failed"] == 0
+        assert by_name["proof or functional check changed"]["count"] == 1
+        assert by_name["proof or functional check changed"]["clean"] == 0
+        assert by_name["proof or functional check changed"]["blocked"] == 0
+        assert by_name["proof or functional check changed"]["failed"] == 1
+        assert by_name["tests or workflows changed"] == {
+            "cause": "tests or workflows changed",
+            "count": 1,
+            "clean": 1,
+            "blocked": 0,
+            "failed": 0,
+            "seconds": 5.0,
+        }
+        assert by_name["unattributed"] == {
+            "cause": "unattributed",
+            "count": 1,
+            "clean": 1,
+            "blocked": 0,
+            "failed": 0,
+            "seconds": 4.2,
+        }
