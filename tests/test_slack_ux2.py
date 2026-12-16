@@ -2140,7 +2140,8 @@ def test_4_active_thread_follow_replies():
                 'B2 = "U2"\n\n'
                 "[people]\n"
                 'ravi = "U1"\n'
-                'sakshi = "U2"\n\n'
+                'sakshi = "U2"\n'
+                'alex = "U3"\n\n'
                 f"[projects.{json.dumps(str(repo_dir))}]\n"
                 'channel = "C1"\n'
                 f"sessions = {json.dumps(sessions)}\n",
@@ -2254,58 +2255,76 @@ def test_4_active_thread_follow_replies():
             assert run_slack(env_a, "listen", "--background").returncode == 0
             assert run_slack(env_b, "listen", "--background").returncode == 0
 
-            # 1. Full flow: human question -> coordinator ordinary answer (--to ravi) ->
-            #    unaddressed human follow-up wakes the same tracked session with via="thread_follow"
-            #    and adds eyes reaction.
+            # 1. Full flow with a distinct human teammate listed in [people] (alex = U3, no bot in [bots]):
+            #    human question -> coordinator ordinary answer (--to alex) -> unaddressed human
+            #    follow-up from U3 wakes ONLY Listener A main with via="thread_follow" + eyes reaction,
+            #    while an unlisted human (U_STRANGER) stays ignored.
             w_a_main = start_wait(env_a, "main")
             w_a_ui = start_wait(env_a, "ui")
+            w_b_main = start_wait(env_b, "main")
             t1 = "1700000601.000100"
-            push_and_wait([(events_a, done_a)], "tf-1", human_payload("ev-tf-1", "U1", "<@U1> check build", t1))
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-1",
+                human_payload("ev-tf-1", "U3", "<@U1> check build", t1),
+            )
             r1 = json.loads(w_a_main.communicate(timeout=5)[0])
             assert r1["event_id"] == "ev-tf-1"
+            assert r1["sender"] == "U3"
             assert "via" not in r1
             assert w_a_ui.poll() is None
+            assert w_b_main.poll() is None
 
-            # Coordinator replies to human (--to ravi) in thread t1; send + echoed bot event keep tracking.
+            # Coordinator replies to human teammate (--to alex) in thread t1; send + echoed bot event keep tracking.
             ans = run_slack(
-                env_a, "send", "--to", "ravi", "--session", "main",
+                env_a, "send", "--to", "alex", "--session", "main",
                 "--thread", t1, "--ack-ts", t1, "Build is green.",
             )
             assert ans.returncode == 0, ans.stderr
             last_post = read_posts()[-1]
+            assert last_post["text"].splitlines()[0] == "<@U3>"
             push_and_wait(
-                [(events_a, done_a)], "tf-1-ans",
+                [(events_a, done_a), (events_b, done_b)], "tf-1-ans",
                 bot_payload("ev-tf-1-ans", "B1", last_post["text"], last_post["ts"], t1),
             )
 
-            # Human posts an unaddressed follow-up in thread t1 -> wakes ONLY main with via="thread_follow".
+            # Teammate U3 posts an unaddressed follow-up in thread t1 -> wakes ONLY Listener A main with via="thread_follow".
             w_a_main = start_wait(env_a, "main")
             t1_followup = "1700000601.000200"
             push_and_wait(
-                [(events_a, done_a)], "tf-2",
-                human_payload("ev-tf-2", "U1", "thanks, can you also check tests?", t1_followup, t1),
+                [(events_a, done_a), (events_b, done_b)], "tf-2",
+                human_payload("ev-tf-2", "U3", "thanks, can you also check tests?", t1_followup, t1),
             )
             r2 = json.loads(w_a_main.communicate(timeout=5)[0])
             assert r2["event_id"] == "ev-tf-2"
+            assert r2["sender"] == "U3"
             assert r2["via"] == "thread_follow"
             assert r2["thread_ts"] == t1
             assert w_a_ui.poll() is None
+            assert w_b_main.poll() is None
             assert any(
                 r["op"] == "add" and r["ts"] == t1_followup and r["name"] == "eyes"
                 for r in read_reactions(reactions_a)
             )
 
+            # Unlisted stranger (not in user_id, [bots], or [people]) wakes NOBODY even in an active thread.
+            w_a_main = start_wait(env_a, "main")
+            push_and_wait(
+                [(events_a, done_a)], "tf-stranger-ign",
+                human_payload("ev-tf-stranger", "U_STRANGER", "random reply", "1700000601.000220", t1),
+            )
+            assert w_a_main.poll() is None
+
             # Coordinator-initiated unaddressed thread root (--to omitted) tracks its returned ts.
             root_send = run_slack(env_a, "send", "--session", "main", "Release checklist started.")
             assert root_send.returncode == 0, root_send.stderr
             root_ts = json.loads(root_send.stdout)["thread_ts"]
-            w_a_main = start_wait(env_a, "main")
             push_and_wait(
                 [(events_a, done_a)], "tf-root-follow",
-                human_payload("ev-tf-root-follow", "U1", "include the migration note", "1700000601.000250", root_ts),
+                human_payload("ev-tf-root-follow", "U3", "include the migration note", "1700000601.000250", root_ts),
             )
             r_root = json.loads(w_a_main.communicate(timeout=5)[0])
             assert r_root["event_id"] == "ev-tf-root-follow"
+            assert r_root["sender"] == "U3"
             assert r_root["via"] == "thread_follow"
 
             # Unaddressed bot reply in tracked thread t1 wakes NOBODY (no bot loop).
@@ -2324,16 +2343,15 @@ def test_4_active_thread_follow_replies():
             # Unaddressed top-level human message (not a thread reply) wakes NOBODY.
             push_and_wait(
                 [(events_a, done_a)], "tf-top-ign",
-                human_payload("ev-tf-top-ign", "U1", "general channel chat", "1700000601.000500"),
+                human_payload("ev-tf-top-ign", "U3", "general channel chat", "1700000601.000500"),
             )
             assert w_a_main.poll() is None
 
             # 2. Two-listener human handoff: human hands thread t1 from Listener A to Listener B,
             #    then posts an untagged follow-up -> ONLY Listener B wakes, Listener A stays silent.
-            w_b_main = start_wait(env_b, "main")
             push_and_wait(
                 [(events_a, done_a), (events_b, done_b)], "tf-handoff-human",
-                human_payload("ev-tf-ho-h", "U1", "<@U2> can you take over this thread?", "1700000601.000600", t1),
+                human_payload("ev-tf-ho-h", "U3", "<@U2> can you take over this thread?", "1700000601.000600", t1),
             )
             rb1 = json.loads(w_b_main.communicate(timeout=5)[0])
             assert rb1["event_id"] == "ev-tf-ho-h"
@@ -2342,7 +2360,7 @@ def test_4_active_thread_follow_replies():
             w_b_main = start_wait(env_b, "main")
             push_and_wait(
                 [(events_a, done_a), (events_b, done_b)], "tf-handoff-follow",
-                human_payload("ev-tf-ho-f", "U1", "here are the logs", "1700000601.000700", t1),
+                human_payload("ev-tf-ho-f", "U3", "here are the logs", "1700000601.000700", t1),
             )
             rb2 = json.loads(w_b_main.communicate(timeout=5)[0])
             assert rb2["event_id"] == "ev-tf-ho-f"
@@ -2481,57 +2499,119 @@ def test_4_active_thread_follow_replies():
             assert r_rem2["via"] == "thread_follow"
             assert w_a_main.poll() is None
 
-            # 5. Tracked thread followed by forge-all broadcast -> untagged reply wakes NOBODY
-            #    until one coordinator is explicitly addressed again.
+            # 5. Tracked thread followed by forge-all broadcast AND replies from BOTH listeners ->
+            #    thread stays ambiguous so untagged human reply wakes NOBODY until one coordinator
+            #    is explicitly addressed again.
             t_bc = "1700000606.000100"
-            push_and_wait([(events_a, done_a)], "tf-bc-init", human_payload("ev-bc-init", "U1", "<@U1> check release", t_bc))
+            push_and_wait([(events_a, done_a)], "tf-bc-init", human_payload("ev-bc-init", "U3", "<@U1> check release", t_bc))
             assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-bc-init"
 
             w_a_main = start_wait(env_a, "main")
             w_a_ui = start_wait(env_a, "ui")
-            push_and_wait([(events_a, done_a)], "tf-bc-all", human_payload("ev-bc-all", "U1", "forge-all pause deploys", "1700000606.000200", t_bc))
+            w_b_main = start_wait(env_b, "main")
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-all",
+                human_payload("ev-bc-all", "U3", "forge-all pause deploys", "1700000606.000200", t_bc),
+            )
             assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-bc-all"
             assert json.loads(w_a_ui.communicate(timeout=5)[0])["event_id"] == "ev-bc-all"
+            assert json.loads(w_b_main.communicate(timeout=5)[0])["event_id"] == "ev-bc-all"
+
+            # Both listeners reply in-thread to the broadcast (one with --to alex, one unaddressed).
+            bc_reply_a = run_slack(
+                env_a, "send", "--to", "alex", "--session", "main",
+                "--thread", t_bc, "Listener A paused.",
+            )
+            assert bc_reply_a.returncode == 0, bc_reply_a.stderr
+            bc_post_a = read_posts()[-1]
+            bc_reply_b = run_slack(
+                env_b, "send", "--session", "main",
+                "--thread", t_bc, "Listener B paused.",
+            )
+            assert bc_reply_b.returncode == 0, bc_reply_b.stderr
+            bc_post_b = read_posts()[-1]
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-ra",
+                bot_payload("ev-bc-ra", "B1", bc_post_a["text"], bc_post_a["ts"], t_bc),
+            )
+            push_and_wait(
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-rb",
+                bot_payload("ev-bc-rb", "B2", bc_post_b["text"], bc_post_b["ts"], t_bc),
+            )
 
             w_a_main = start_wait(env_a, "main")
             w_a_ui = start_wait(env_a, "ui")
+            w_b_main = start_wait(env_b, "main")
             push_and_wait(
-                [(events_a, done_a)], "tf-bc-silent",
-                human_payload("ev-bc-silent", "U1", "anyone seeing errors?", "1700000606.000300", t_bc),
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-silent",
+                human_payload("ev-bc-silent", "U3", "anyone seeing errors?", "1700000606.000300", t_bc),
             )
             assert w_a_main.poll() is None
             assert w_a_ui.poll() is None
+            assert w_b_main.poll() is None
 
-            # Explicitly address ui -> re-tracks ui, so next untagged reply wakes ui only.
+            # Explicitly address ui -> re-tracks ui on Listener A, so next untagged reply wakes ui only.
             push_and_wait(
-                [(events_a, done_a)], "tf-bc-pick",
-                human_payload("ev-bc-pick", "U1", "<@U1> ui: take this thread", "1700000606.000400", t_bc),
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-pick",
+                human_payload("ev-bc-pick", "U3", "<@U1> ui: take this thread", "1700000606.000400", t_bc),
             )
             assert json.loads(w_a_ui.communicate(timeout=5)[0])["event_id"] == "ev-bc-pick"
             assert w_a_main.poll() is None
+            assert w_b_main.poll() is None
 
             w_a_ui = start_wait(env_a, "ui")
             push_and_wait(
-                [(events_a, done_a)], "tf-bc-resumed",
-                human_payload("ev-bc-resumed", "U1", "fix the header spacing", "1700000606.000500", t_bc),
+                [(events_a, done_a), (events_b, done_b)], "tf-bc-resumed",
+                human_payload("ev-bc-resumed", "U3", "fix the header spacing", "1700000606.000500", t_bc),
             )
             r_bc = json.loads(w_a_ui.communicate(timeout=5)[0])
             assert r_bc["event_id"] == "ev-bc-resumed"
             assert r_bc["via"] == "thread_follow"
             assert w_a_main.poll() is None
+            assert w_b_main.poll() is None
 
-            # 6. 24-hour TTL expiry: advance monotonic clock by > 24h; untagged human reply wakes NOBODY.
+            # 6. 24-hour TTL expiry: follow-up at 20h (before original deadline) wakes main without
+            #    extending the deadline; follow-up at 25h (after original deadline) wakes NOBODY.
             t_ttl = "1700000607.000100"
-            push_and_wait([(events_a, done_a)], "tf-ttl-init", human_payload("ev-ttl-init", "U1", "<@U1> track ttl", t_ttl))
+            push_and_wait([(events_a, done_a)], "tf-ttl-init", human_payload("ev-ttl-init", "U3", "<@U1> track ttl", t_ttl))
             assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-ttl-init"
 
             w_a_main = start_wait(env_a, "main")
-            clock_offset.write_text("86401\n", encoding="utf-8")
+            clock_offset.write_text("72000\n", encoding="utf-8")
+            push_and_wait(
+                [(events_a, done_a)], "tf-ttl-before",
+                human_payload("ev-ttl-before", "U3", "still tracking at 20h?", "1700000607.000200", t_ttl),
+            )
+            r_ttl_before = json.loads(w_a_main.communicate(timeout=5)[0])
+            assert r_ttl_before["event_id"] == "ev-ttl-before"
+            assert r_ttl_before["via"] == "thread_follow"
+
+            # Coordinator replies at 20h -> must still respect original 24h deadline.
+            ttl_ans = run_slack(
+                env_a, "send", "--to", "alex", "--session", "main",
+                "--thread", t_ttl, "Still on it.",
+            )
+            assert ttl_ans.returncode == 0, ttl_ans.stderr
+            ttl_post = read_posts()[-1]
+            push_and_wait(
+                [(events_a, done_a)], "tf-ttl-ans",
+                bot_payload("ev-ttl-ans", "B1", ttl_post["text"], ttl_post["ts"], t_ttl),
+            )
+
+            w_a_main = start_wait(env_a, "main")
+            clock_offset.write_text("90000\n", encoding="utf-8")
             push_and_wait(
                 [(events_a, done_a)], "tf-ttl-expired",
-                human_payload("ev-ttl-expired", "U1", "still following after 24h?", "1700000607.000200", t_ttl),
+                human_payload("ev-ttl-expired", "U3", "still following after 24h?", "1700000607.000300", t_ttl),
             )
             assert w_a_main.poll() is None
+
+            # Explicit mention after expiry wakes main and starts a fresh 24h window.
+            push_and_wait(
+                [(events_a, done_a)], "tf-ttl-rearm",
+                human_payload("ev-ttl-rearm", "U3", "<@U1> waking again", "1700000607.000400", t_ttl),
+            )
+            assert json.loads(w_a_main.communicate(timeout=5)[0])["event_id"] == "ev-ttl-rearm"
             clock_offset.unlink(missing_ok=True)
 
             # Stop both listeners cleanly.

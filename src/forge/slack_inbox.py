@@ -248,7 +248,7 @@ class LocalInbox:
         self._queues: dict[tuple[str, str], deque] = {}
         self._dropped: dict[tuple[str, str], int] = {}
         self._codex: dict[tuple[str, str], tuple[str, str]] = {}
-        self._threads: OrderedDict[tuple[str, str], tuple[str, float]] = OrderedDict()
+        self._threads: OrderedDict[tuple[str, str], tuple[str | None, float]] = OrderedDict()
         self._warned_mismatches: OrderedDict[tuple[str, str, str, str | None, str | None], None] = OrderedDict()
         self._stop = Event()
         self._load_bindings(allowed_sessions)
@@ -261,7 +261,14 @@ class LocalInbox:
         with self._lock:
             self._is_connected = probe
 
-    def track_thread(self, channel: str, thread_ts: str, session: str) -> bool:
+    def track_thread(
+        self,
+        channel: str,
+        thread_ts: str,
+        session: str,
+        *,
+        explicit: bool = False,
+    ) -> bool:
         if not (isinstance(channel, str) and channel
                 and isinstance(thread_ts, str) and thread_ts
                 and isinstance(session, str) and session):
@@ -271,7 +278,29 @@ class LocalInbox:
         now = time.monotonic()
         key = (channel, thread_ts)
         with self._lock:
+            existing = self._threads.get(key)
+            if existing is not None and now - existing[1] >= THREAD_TTL_SECONDS:
+                del self._threads[key]
+                existing = None
+            if not explicit and existing is not None:
+                prev_session, _prev_time = existing
+                if prev_session is None or prev_session != session:
+                    return False
+                self._threads.move_to_end(key)
+                return True
             self._threads[key] = (session, now)
+            self._threads.move_to_end(key)
+            while len(self._threads) > THREAD_MAP_LIMIT:
+                self._threads.popitem(last=False)
+        return True
+
+    def mark_thread_ambiguous(self, channel: str, thread_ts: str) -> bool:
+        if not (isinstance(channel, str) and channel and isinstance(thread_ts, str) and thread_ts):
+            return False
+        now = time.monotonic()
+        key = (channel, thread_ts)
+        with self._lock:
+            self._threads[key] = (None, now)
             self._threads.move_to_end(key)
             while len(self._threads) > THREAD_MAP_LIMIT:
                 self._threads.popitem(last=False)
@@ -629,7 +658,7 @@ class LocalInbox:
             if action == "status":
                 _send_bounded(connection, self.status_snapshot())
                 return
-            if action in ("track_thread", "untrack_thread"):
+            if action in ("track_thread", "untrack_thread", "mark_thread_ambiguous"):
                 channel = request.get("channel")
                 thread_ts = request.get("thread_ts")
                 session = request.get("session")
@@ -641,7 +670,9 @@ class LocalInbox:
                     if not (isinstance(session, str) and session):
                         _send_bounded(connection, {"ok": False, "error": "Invalid Slack thread request."})
                         return
-                    self.track_thread(channel, thread_ts, session)
+                    self.track_thread(channel, thread_ts, session, explicit=False)
+                elif action == "mark_thread_ambiguous":
+                    self.mark_thread_ambiguous(channel, thread_ts)
                 else:
                     if session is not None and not (isinstance(session, str) and session):
                         _send_bounded(connection, {"ok": False, "error": "Invalid Slack thread request."})
@@ -994,7 +1025,7 @@ def notify_thread(
     *,
     session: str | None = None,
 ) -> bool:
-    if action not in ("track_thread", "untrack_thread") or not path.exists():
+    if action not in ("track_thread", "untrack_thread", "mark_thread_ambiguous") or not path.exists():
         return False
     try:
         private(path, path.lstat(), stat.S_IFSOCK, 0o600)

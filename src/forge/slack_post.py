@@ -325,7 +325,11 @@ def _sync_thread_tracking(
         inbox_path = slack_inbox.inbox(directory, data["user_id"])
     except (OSError, ValueError):
         return
-    if _should_track_outgoing(data, project, chosen_session, address, normalized_kind):
+    if address == "forge-all":
+        slack_inbox.notify_thread(
+            inbox_path, "mark_thread_ambiguous", project["channel"], thread_ts,
+        )
+    elif _should_track_outgoing(data, project, chosen_session, address, normalized_kind):
         slack_inbox.notify_thread(
             inbox_path, "track_thread", project["channel"], thread_ts, session=chosen_session,
         )
