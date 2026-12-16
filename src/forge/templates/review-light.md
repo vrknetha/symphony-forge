@@ -42,6 +42,9 @@ $previous
 $rulings
 
 ## Known and accepted
+The owner, the coordinator or Forge already settled these notes, including cold-read notes the
+owner accepted, narrowed away or left advisory. Do not raise them again as blocking findings.
+Raise one again only with new evidence of harm, titled `Disputed keep <the note>: <the new harm>`.
 $accepted
 
 ## Checks the plan owes

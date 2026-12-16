@@ -45,14 +45,8 @@ def _open_blocking(result: dict[str, Any]) -> str:
 
 
 def _accepted(top: Path, item: str, history: list[dict[str, Any]]) -> str:
-    """A task's kept or deferred plan read notes, then this item's below-bar and accepted findings."""
-    found = []
-    if "/" in item:
-        key = item.partition("/")[0]
-        for number, block in read_notes.blocks(top, key).items():
-            kept = read_notes.DISPOSITION.search(block)
-            if kept and kept[1].lower() in ("keep", "defer") and not read_notes.assigned(block):
-                found.append(f"Plan read note {number}: {' '.join(block.split(None, 1)[1].split())}")
+    """A task's accepted, cut or advisory plan read notes, then this item's below-bar and accepted findings."""
+    found = read_notes.accepted(top, item.partition("/")[0]) if "/" in item else []
     for (file, title), reason in _settled(history).items():
         scores = next((f"; {line[0].strip()}" for result in history for f in result.get("findings", [])
                        if (f["file"], f["title"]) == (file, title) and (line := score.LINE.search(f["body"]))), "")

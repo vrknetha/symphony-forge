@@ -456,8 +456,10 @@ read and, for an edge case, the realistic scenario. No speculative suggestions: 
 not what might be nicer.
 
 ## Known and accepted
-The owner, the coordinator or Forge settled these notes; Forge ignores a repeat with the same title and file.
-Raise one again only with new evidence of harm, titled `Disputed keep <the note>: <the new harm>`.
+The owner, the coordinator or Forge already settled these notes, including cold-read notes the
+owner accepted, narrowed away or left advisory. Do not raise them again as blocking findings;
+Forge ignores a repeat with the same title and file. Raise one again only with new evidence of
+harm, titled `Disputed keep <the note>: <the new harm>`.
 $accepted
 
 ## Checks the plan owes

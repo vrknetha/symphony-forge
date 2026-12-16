@@ -150,6 +150,25 @@ def blocks(top: Path, key: str, head: str | None = None) -> dict[int, str]:
     return _findings(_record(_plan_file(top, key, ".read.md", head))[1])
 
 
+def accepted(top: Path, key: str, head: str | None = None) -> list[str]:
+    """Cold-read notes the owner accepted, narrowed away or left advisory."""
+    record, findings = _record(_plan_file(top, key, ".read.md", head))
+    accepted_read = bool(record.get("loop_choice") == "accept" and record.get("loop_reason"))
+    parts = ROUND.split(findings)
+    found = []
+    for round_number, text in zip(["1", *parts[1::2]], parts[::2]):
+        for number, block in _findings(text).items():
+            if assigned(block):
+                continue
+            disposition = DISPOSITION.search(block)
+            body = FINDING.sub("", block, count=1)
+            if (disposition and (disposition[1].lower() in ("cut", "defer") or disposition[2].strip())
+                    or accepted_read
+                    or not score.note_holds(body, int(round_number))):
+                found.append(f"Plan read note {number}: {' '.join(body.split())}")
+    return found
+
+
 def owed(top: Path, item: str, head: str | None = None) -> list[Note]:
     key, _, part = item.partition("/")
     if not part:
