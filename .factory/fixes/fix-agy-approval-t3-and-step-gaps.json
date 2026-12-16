@@ -7,8 +7,147 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "inspect() in src/forge/agy_approval.py",
+      "file": "src/forge/agy_approval.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 100,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Not done: Restrict the row-count fallback to gaps before the current turn",
+      "work": 3
+    },
+    {
+      "area": "inspect() in src/forge/agy_approval.py",
+      "file": "src/forge/agy_approval.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 115,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Keep approval evidence within the SYSTEM_MESSAGE-woken turn",
+      "work": 3
+    },
+    {
+      "area": "_exchange() in src/forge/agy_approval.py",
+      "file": "src/forge/agy_approval.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 144,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Record a diagnostic for malformed ask_question tool calls",
+      "work": 2
+    },
+    {
+      "area": "test_3_earlier_skipped_step_index_accepts_row_count_or_last_index() in tests/test_agy_approval.py",
+      "file": "tests/test_agy_approval.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 123,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Prove both initialNumSteps conventions with earlier skipped steps",
+      "work": 1
+    },
+    {
+      "area": "test_3_earlier_skipped_step_index_accepts_row_count_or_last_index() in tests/test_agy_approval.py",
+      "file": "tests/test_agy_approval.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 99,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list omits normal install and upgrade delivery",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ed637edb6e67504584a147ba8956f3c609d460dcb7fa4ea67b020e598e13a175",
+    "changed": "4a348014791ec238707d1215273720c248b06c0db767e7466520939a7a5a0d18",
+    "commit": "f5d65d2600f6ba98e7ec2f22071ca4fb6de38195",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - A transcript has a missing step between the current user request and the approval question.\nThe count check accepts the row count regardless of where steps were skipped. For example, USER_INPUT at index 0, an approval planner at 2 and its answer at 3 pass with initialNumSteps equal to 3. The previous check rejected this payload. The exchange check only verifies continuity between the planner and its answer, so the missing step could conceal another plan presentation. Restrict the new row-count fallback to transcripts whose current turn is complete and add a rejection case alongside the earlier-gap tests.",
+        "file": "src/forge/agy_approval.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 100,
+        "priority": "P1",
+        "title": "Not done: Restrict the row-count fallback to gaps before the current turn",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - A background task wakes the conversation after an earlier planner response displayed a plan.\nThe wake check accepts any completed system message before the question, but the steps passed to _question still include every planner response since the last USER_INPUT. Given a plan-only response, a background wake, an empty-content approval question and its answer, the fallback at lines 200\u2013206 can approve the plan from before the wake. Conversely, a fresh plan displayed after the wake can be rejected by the multiple-plan scan because of an earlier presentation. Establish the wake boundary for promptless turns and use it when selecting and checking the displayed plan.",
+        "file": "src/forge/agy_approval.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 115,
+        "priority": "P1",
+        "title": "Keep approval evidence within the SYSTEM_MESSAGE-woken turn",
+        "work": 3
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - Antigravity supplies a changed or malformed tool-call structure.\nThe early return combines malformed tool_calls with valid unrelated tool calls and returns an empty reason for both. For example, a planner containing a single ask_question object instead of a list, followed by its GENERIC result, fails validation silently because _record_agy_diagnostic ignores empty reasons. Distinguish malformed call structures from identifiable ordinary tool calls and record a fixed sanitized reason for the malformed case.",
+        "file": "src/forge/agy_approval.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 144,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Record a diagnostic for malformed ask_question tool calls",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - Antigravity reports the last step index plus one for a conversation with earlier skipped steps.\nBoth successful calls in test_3 supply the row count of 6. Neither supplies the last index plus one, which is 9 for the touch and 12 for the approval. The named regression test would pass if the parser accepted only row counts for these gapped conversations. Exercise the other convention on one of the successful calls and retain the mismatched-count rejection.",
+        "file": "tests/test_agy_approval.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 123,
+        "priority": "P1",
+        "title": "Test: Prove both initialNumSteps conventions with earlier skipped steps",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - An existing repository upgrades Forge and continues using its installed Antigravity hook.\nThe Done-when line explicitly requires subprocess proof of delivery through normal install and upgrade. The three proof entries cover transcript parsing, T3 payloads and diagnostics. None identifies a check that verifies installed hook dispatch after installation or upgrade. Identify the existing installation and upgrade coverage that establishes this, or extend the appropriate subprocess coverage to demonstrate it without duplicating the parser cases.",
+        "file": "tests/test_agy_approval.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 99,
+        "priority": "P1",
+        "title": "Gate: proof list omits normal install and upgrade delivery",
+        "work": 2
+      }
+    ],
+    "id": "18504337-34ac-4bc8-8ef3-eb65f9064bf8",
+    "last_finding_number": 5,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-16T12:46:26.643361+00:00",
@@ -18,8 +157,22 @@
       "at": "2026-12-16T12:47:01.729350+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T13:01:56.238373+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T13:01:56.251238+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-16T13:01:56.251238+00:00",
+    "file": "src/forge/agy_approval.py",
+    "wait_id": "73b017f1-50fd-4e82-994b-32f2c74bdb7c"
+  },
   "stuck": {
     "close": null,
     "head": "e44cc7161731bad30b0a6947ccf145b32ef8ce26",
