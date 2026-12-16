@@ -78,11 +78,33 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_slack_wake.py\tFlaky assertion in test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume failed in CI group 4 with returncode 0 instead of 1 while passing alone and on earlier identical commits.",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 689,
+      "text": "Flaky assertion in test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume failed in CI group 4 with returncode 0 instead of 1 while passing alone and on earlier identical commits.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/fasttest.py\tFollow guide references through imported test helpers",
       "kind": "edge",
       "path": "src/forge/fasttest.py",
       "line": 500,
       "text": "Follow guide references through imported test helpers",
+      "from": "review",
+      "item": "fix-guide-template-ci-selection",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/quicktest.py\tDisputed keep Follow guide references through imported test helpers: fixture decorators are skipped",
+      "kind": "edge",
+      "path": "src/forge/quicktest.py",
+      "line": 393,
+      "text": "Disputed keep Follow guide references through imported test helpers: fixture decorators are skipped",
       "from": "review",
       "item": "fix-guide-template-ci-selection",
       "status": "open",

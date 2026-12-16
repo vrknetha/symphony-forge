@@ -86,49 +86,50 @@
       "security": false,
       "title": "Disputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: named imports also trigger it",
       "work": 2
+    },
+    {
+      "area": "_module_symbol_info() in src/forge/quicktest.py",
+      "file": "src/forge/quicktest.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 393,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Disputed keep Follow guide references through imported test helpers: fixture decorators are skipped",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "fb012904512dd7ecceabf1517dd7e296895abb55a6a0560515664729279c6ea8",
-    "changed": "943afdc319bfb56c4aa3235b3400ae003e2eb74a2d39f54a9e888440ba33878e",
-    "commit": "3fb2ace9119fb1b5471eb5c75f8af5203f19ed89",
+    "branch_diff": "6d3b9e6be01f599b980d4c254082d1ec926ca7c0f414ffd53feaf97fe8c734fe",
+    "changed": "e9b2889b2e81592e15194cc89a503d2d35bba326a63c53a20038cb9cf92745a7",
+    "commit": "234d8b1dc35bf08a6b792a9961d6f82385027e79",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 5,
-      "2": 6
+      "1": 7
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - tests live in tests/unit and import a guide reader from tests/helpers/skill_helper.py.\nThe new source filter only scans helpers inside directories containing collected tests or their descendants. With no test files directly in tests/, a sibling helpers directory is excluded. It also explicitly excludes nested fixtures directories. Consequently, even an ordinary named import such as `from tests.helpers.skill_helper import read_installed_skill` can leave the importing test unselected in small mode when the helper contains the only SKILL.md reference. This is a source-discovery failure before the previously reviewed import resolution runs. Include Python helpers under the applicable test root and cover this layout in the selector regression test.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a test imports a parametrized pytest fixture whose parameters include SKILL.md.\nThe source slice starts at the function definition, excluding its decorators. For a helper declared with `@pytest.fixture(params=[\"SKILL.md\"])`, the module matches the guide token but the fixture is absent from its matching symbols. A test using `from skill_helper import guide_path` is consequently omitted in small mode. This is distinct from the earlier package and directory discovery findings because ordinary named imports from a sibling helper also fail. Include decorator lines when extracting each definition and cover this case in the selector regression test.",
         "file": "src/forge/quicktest.py",
         "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 456,
+        "line": 393,
         "priority": "P1",
-        "title": "Disputed keep Follow guide references through imported test helpers: sibling helper directories are skipped",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a test module imports guide_with_references by name and also exports an unrelated utility used by conftest.py.\nThe AST scanner places import statements in `other`. Because `guide_with_references` is itself a matching token, the module is marked entirely guide-related here. The named `from test_skill_host import unrelated_util` used by the new regression fixture then propagates that mark to conftest.py, selecting every descendant test. This occurs even without the whole-module import covered by the earlier finding. Track matching named imports as bound symbols so unrelated exports retain their independence, and exercise this form in the existing fixture.",
-        "file": "src/forge/quicktest.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 476,
-        "priority": "P1",
-        "title": "Disputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: named imports also trigger it",
+        "title": "Disputed keep Follow guide references through imported test helpers: fixture decorators are skipped",
         "work": 2
       }
     ],
-    "id": "44f01c80-a6e2-458a-8682-7ea90349d308",
-    "last_finding_number": 6,
+    "id": "336c0276-df83-47d9-8a86-2e846f38c402",
+    "last_finding_number": 7,
     "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T05:32:07.763142+00:00",
@@ -191,6 +192,10 @@
       "at": "2026-12-16T12:32:15.278886+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T12:35:55.167555+00:00",
+      "step": "review"
     }
   ],
   "stop": {
