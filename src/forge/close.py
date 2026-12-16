@@ -23,7 +23,7 @@ from typing import Any, Callable, Literal
 from forge.close_remote import gh as _gh
 from forge.close_remote import blocked_in_ci, push_ready as _push_ready, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
 from forge.pr_block import bounded_body as _bounded_body
-from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, dependency_time, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, story, sync, task, time_records
+from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, dependency_time, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_skip, score, spotted, stops, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 REFUSALS = {
@@ -213,6 +213,11 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     if not switch:
         check_stop(item, state, top)
     question = owner_choices.worker_question(top, item, branch_pr(top, state))
+    branch_name = state.get("branch")
+    if (branch_name and (question and state.get("worker_question") or stops.pending_failure(top, f"share-wait:{item}"))
+            and repo.run("git", "rev-parse", f"origin/{branch_name}", cwd=top).stdout.strip()
+            != repo.git("rev-parse", "HEAD", cwd=top)):
+        share_wait(top, item, state, push=True)
     if question:
         repo.refuse(REFUSALS["question"], item=item, question=question)
     if cfg["test_place"] == "ci" and not cfg["checks"]:
@@ -749,14 +754,35 @@ def branch_pr(top: Path, state: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-def share_wait(top: Path, item: str, state: dict[str, Any], push: bool = False) -> None:
-    """Forge just recorded a wait on a person: when the branch has a pull request, publish the
-    record (pushing first when the wait lives in the committed state), so every machine's board
-    sees the wait."""
-    if not blocked_in_ci(top, state) and (pr := branch_pr(top, state)):
+def share_wait(top: Path, item: str, state: dict[str, Any], push: bool = False, *,
+               question: tuple[str, str] | None = None, clear_question: str | None = None) -> None:
+    """Publish a person wait: on the pull request once open, or in branch state before one exists."""
+    if blocked_in_ci(top, state):
+        return
+    branch = state.get("branch") or repo.current_branch(top)
+    current = repo.read_state(item, top) or state
+    what = "answered question clearance" if clear_question else "worker question"
+    if clear_question and (current.get("worker_question") or {}).get("wait_id") == clear_question:
+        current.pop("worker_question", None)
+        repo.commit_state(f"Clear the answered question for {item}", repo.write_state(item, current, top), top=top)
+        state.pop("worker_question", None)
+        push = True
+    if pr := branch_pr(top, state):
         if push:
-            checks.push_after_checks(top, state.get("branch") or repo.current_branch(top))
+            checks.push_after_checks(top, branch)
+            stops.clear_failure(top, f"share-wait:{item}", remove_matching=f"for {item} ({branch}):")
         _refresh_record(top, item, state, pr)
+        return
+    if question:
+        current["worker_question"] = {"question": question[0], "wait_id": question[1], "at": repo.now()}
+        repo.commit_state(f"{item} waits for an answer", repo.write_state(item, current, top), top=top)
+        state["worker_question"], push = current["worker_question"], True
+    if push and repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0:
+        try:
+            checks.push_after_checks(top, branch)
+            stops.clear_failure(top, f"share-wait:{item}", remove_matching=f"for {item} ({branch}):")
+        except (repo.Refused, subprocess.CalledProcessError) as exc:
+            stops.share_wait_failed(top, item, branch, what, exc)
 
 
 def merger(top: Path, state: dict[str, Any]) -> str:

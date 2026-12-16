@@ -422,8 +422,27 @@ def offline_report(top: Path) -> int:
             lines.extend([f"{item} needs you:", reason, step])
     else:
         lines.append("No open stops.")
+    if failures := _read(_path(top)).get("failures"):
+        lines.extend(failures)
     print("\n".join(lines))
     return 0
+
+
+def share_wait_failed(top: Path, item: str, branch: str, what: str, exc: Exception) -> None:
+    """Record a failed pre-PR wait push so the VM surfaces a checked recovery step."""
+    problem = (exc.problem if isinstance(exc, repo.Refused) else
+               (getattr(exc, "stderr", "") or str(exc))).strip().splitlines()[0]
+    retry = f"forge close {item}"
+    step = (f"{exc.step}, then {retry}" if isinstance(exc, repo.Refused) and exc.step and retry not in exc.step
+            else exc.step if isinstance(exc, repo.Refused) and exc.step else retry)
+    msg = f"Could not publish the {what} for {item} ({branch}): {problem}\nNext: {step}"
+    head = repo.run("git", "rev-parse", "HEAD", cwd=top).stdout.strip()
+    failure(top, msg, source=f"share-wait:{item}", identity=f"{branch}:{head}")
+    print(f"Warning: {msg}", file=sys.stderr, flush=True)
+
+
+def pending_failure(top: Path, source: str) -> bool:
+    return source in _read(_path(top)).get("last_failure", {})
 
 
 def failure(top: Path, message: str, *, source: str = "", identity: str = "") -> None:
@@ -440,14 +459,19 @@ def failure(top: Path, message: str, *, source: str = "", identity: str = "") ->
         _write(path, data)
 
 
-def clear_failure(top: Path, source: str) -> None:
-    """Allow a new failure report after recovery, preserving unread notices."""
+def clear_failure(top: Path, source: str, *, remove_matching: str = "") -> None:
+    """Allow a new failure report after recovery, optionally removing recovered failure lines."""
     path = _path(top)
-    if source not in _read(path).get("last_failure", {}):
+    if source not in _read(path).get("last_failure", {}) and not remove_matching:
         return
     with codex._one_at_a_time(path):
         data = _read(path)
-        if data.get("last_failure", {}).pop(source, None) is not None:
+        changed = data.get("last_failure", {}).pop(source, None) is not None
+        if remove_matching and data.get("failures"):
+            kept = [msg for msg in data["failures"] if remove_matching not in msg]
+            if len(kept) != len(data["failures"]):
+                data["failures"], changed = kept, True
+        if changed:
             _write(path, data)
 
 
@@ -630,9 +654,46 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
     return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
+def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
+                      remote_checkout: bool = False) -> tuple[str, str, str] | None:
+    """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
+    from forge import close, nextstep, review
+
+    branch = state.get("branch") or (pr or {}).get("headRefName") or ""
+    readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
+    stage, _ = nextstep._item_readiness(item, readiness_state, top, runs=[], pr=pr, fetch=False)
+
+    def on_owner(cmd: str) -> str:
+        return f"on the owning checkout, run {cmd}" if remote_checkout else cmd
+
+    for wait in nextstep.person_waits(top, item, readiness_state, stage or "started", pr):
+        reason = wait["detail"]
+        if wait["reason"] == "review loop":
+            reason = reason or review.stop_question(top, item, readiness_state)
+            step = on_owner(close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(item=item))
+        elif wait["reason"] == "worker question":
+            step = on_owner(close.REFUSALS["question"][1].format(item=item))
+        elif wait["reason"] == "merge":
+            url = (pr or {}).get("url") or ""
+            merge_mode = ("human" if readiness_state.get("kind") == "adopt" or readiness_state.get("why") == close.WHY
+                          else repo.config(top)["merge"])
+            if merge_mode == "agent":
+                reason, step = f"{item} is ready to merge.", on_owner(f"forge merge {item}")
+            elif url:
+                reason = f"{item} is ready; a human merges its pull request: {url}"
+                step = f"merge {url}, then forge next --wait"
+            else:
+                reason = f"{item} is ready; a human merges its pull request."
+                step = "merge its pull request on GitHub, then forge next --wait"
+        else:
+            reason, step = "Resolve the merge conflict.", on_owner(f"forge close {item}")
+        return item, reason, f"Next: {step}"
+    return None
+
+
 def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tuple[bool, list[tuple[str, str, str]]]:
     """Surface open PR stops cached by the shared GitHub watcher without calling gh."""
-    from forge import close, github_watch, nextstep, review, work_queue
+    from forge import github_watch, work_queue
 
     watched = github_watch.cached_open_pulls(top)
     if not watched:
@@ -673,18 +734,10 @@ def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tu
             merged.append((item, reason, work_queue._next_line(shared["next_step"])))
             seen.add(item)
             continue
-        for wait in nextstep.person_waits(top, item, {}, "started", pr):
-            reason = wait["detail"]
-            if wait["reason"] == "review loop":
-                reason = reason or review.stop_question(top, item, {})
-                step = close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1]
-            elif wait["reason"] == "worker question":
-                step = close.REFUSALS["question"][1]
-            else:
-                reason, step = "Resolve the merge conflict.", "forge close {item}"
-            merged.append((item, reason, "Next: " + step.format(item=item)))
+        if row := _remote_wait_stop(top, item, {"branch": branch}, pr,
+                                    remote_checkout=item not in items or items[item].tree is None):
+            merged.append(row)
             seen.add(item)
-            break
     return has_relevant, merged
 
 
