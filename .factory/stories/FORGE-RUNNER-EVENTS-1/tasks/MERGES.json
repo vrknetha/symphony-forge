@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-16T08:10:11.883053+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-MERGES",
-  "human_touches": 2,
+  "human_touches": 3,
   "known": [
     {
       "area": "Subscription.open_pulls() in src/forge/github_watch.py",
@@ -135,7 +135,7 @@
     "status": "blocked"
   },
   "round": 4,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -293,12 +293,23 @@
       "at": "2026-12-16T11:10:26.064924+00:00",
       "round": 4,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-16T11:26:00.325630+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T11:10:26.064924+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/github_watch.py",
-    "wait_id": "3c65054d-c973-425e-bd22-7a1111a88437"
+    "reason": "Owner chose one more round to resolve outstanding remote branches without a known PR identity through an authoritative GitHub branch lookup when a PR opens and merges between refreshes",
+    "wait_id": "3c65054d-c973-425e-bd22-7a1111a88437",
+    "worker_round": 4
   },
   "stuck": {
     "close": "f897a902-7f04-46d0-8a36-e793cebd12c9",
@@ -311,9 +322,10 @@
   },
   "touch_ids": [
     "052159b714d6671b4479cc70",
-    "7d373250cbd68f90f2ae1f9f"
+    "7d373250cbd68f90f2ae1f9f",
+    "daaf9c4ab11bafdfd0a31d5f"
   ],
   "touch_tracking": true,
-  "touches": 2,
+  "touches": 3,
   "worker": "antigravity"
 }
