@@ -173,10 +173,13 @@ def follow_up_reason(finding: dict[str, Any], *, missed: bool, approved_missed: 
 def clear_dismissal(dismissal: dict[str, Any], finding: dict[str, Any]) -> bool:
     """Whether bound_review should clear an earlier carried or known dismissal for a finding."""
     because = dismissal["because"]
+    if (dismissal.get("accepted") or because.startswith("known: Split into")
+            or (because.startswith("accepted by the owner:") and finding.get("priority") != "P0")):
+        return False
     if dismissal.get("carried") and holds(finding, "P0") and because.startswith((
             "known:", "fixed:", "accepted by the owner:")):
         return True
-    if dismissal.get("accepted") or not because.startswith("known:") or because.startswith("known: Split into"):
+    if not because.startswith("known:"):
         return False
     return bool(
         finding.get("required_done_when")
@@ -299,6 +302,7 @@ def remember(known: list[dict[str, Any]], result: dict[str, Any], round_number: 
                 "work": f.get("work"), "harm": f.get("harm"), "outcome": outcome, "reason": reason,
                 "round": round_number, "area": areas.get(key, f["file"]), "security": bool(FLOORS[0][0].search(f["body"]))}))
         elif (by[key]["outcome"] == "open" or by[key]["reason"].startswith(ADDED_WORK_REASONS)
+              or (by[key]["reason"] in (RARE_REASON, f"known: {RARE_REASON}") and floored(f))
               or any(d.get("accepted") and d["finding"] == n for d in result["dismissals"])):
             by[key].update(outcome=outcome, reason=reason)
     # A repair review rechecks its previous open findings. Other known entries

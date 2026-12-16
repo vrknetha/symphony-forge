@@ -1,7 +1,9 @@
 """Score lines and dispositions for deterministic inputs."""
 import pytest
 
-from forge.score import added_work_value, bar, below_added_work_value, floored, holds, parse
+from forge.score import (
+    RARE_REASON, added_work_value, bar, below_added_work_value, clear_dismissal, floored, holds, parse, remember,
+)
 
 STORY = "FORGE-TESTCPU-1"
 
@@ -90,3 +92,48 @@ def test_6_below_added_work_value_and_floored_holds(
     assert holds(finding, "P0") is expected_holds_p0
     if not expected_floored and "Case: rare" in finding["body"]:
         assert holds(finding) is False
+
+
+@pytest.mark.parametrize(("dismissal", "finding", "expected"), [
+    ({"finding": 1, "because": "accepted by the owner: tracked elsewhere", "carried": True},
+     {"priority": "P1", "title": "Flush writes", "gain": 4, "work": 2, "harm": 4,
+      "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - shutdown"},
+     False),
+    ({"finding": 1, "because": "known: Split into follow-up fix", "carried": True},
+     {"priority": "P1", "title": "Flush writes", "gain": 4, "work": 2, "harm": 4,
+      "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - shutdown"},
+     False),
+    ({"finding": 1, "because": f"known: {RARE_REASON}", "carried": True},
+     {"priority": "P1", "title": "Flush writes", "gain": 4, "work": 2, "harm": 4,
+      "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - shutdown"},
+     True),
+    ({"finding": 1, "because": "accepted by the owner: tracked elsewhere", "carried": True},
+     {"priority": "P0", "title": "Flush writes", "gain": 5, "work": 2, "harm": 5,
+      "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - crash"},
+     True),
+], ids=[
+    "carried-owner-accept-floored-rare-kept", "carried-split-floored-rare-kept",
+    "carried-auto-rare-floored-cleared", "carried-owner-accept-literal-p0-cleared",
+])
+def test_7_clear_dismissal_and_remember_preserve_owner_decisions_and_refresh_rare(dismissal, finding, expected):
+    assert clear_dismissal(dismissal, finding) is expected
+
+    # remember refreshes a legacy automatic rare entry when the finding's floor makes it blocking,
+    # while leaving an unfloored rare entry untouched.
+    floored_entry = [{"title": "Flush writes", "file": "app.py", "line": 1, "gain": 4, "work": 2, "harm": 4,
+                      "outcome": "follow-up", "reason": RARE_REASON, "round": 1, "area": "app.py", "security": False}]
+    remember(floored_entry, {"findings": [{"priority": "P1", "title": "Flush writes", "file": "app.py", "line": 1,
+                                           "gain": 4, "work": 2, "harm": 4,
+                                           "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - shutdown"}],
+                             "dismissals": []}, 2, {})
+    assert floored_entry[0]["outcome"] == "open"
+    assert floored_entry[0]["reason"] == ""
+
+    unfloored_entry = [{"title": "Rare note", "file": "app.py", "line": 1, "gain": 4, "work": 1, "harm": 4,
+                        "outcome": "follow-up", "reason": RARE_REASON, "round": 1, "area": "app.py", "security": False}]
+    remember(unfloored_entry, {"findings": [{"priority": "P1", "title": "Rare note", "file": "app.py", "line": 1,
+                                             "gain": 4, "work": 1, "harm": 4,
+                                             "body": "Gain 4, Work 1, Harm 4\nCase: rare - edge"}],
+                               "dismissals": []}, 2, {})
+    assert unfloored_entry[0]["outcome"] == "follow-up"
+    assert unfloored_entry[0]["reason"] == RARE_REASON

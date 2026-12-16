@@ -208,13 +208,23 @@ def test_5_floored_rare_and_migration_findings_block_and_clear_reused_rare_follo
     assert "Rare case outside normal use" not in mig_refused.stdout
 
     # 3. Reused saved review clears old automatic "Rare case outside normal use" on a floored
-    # finding and blocks close, while preserving explicit owner split and owner acceptance.
+    # finding, refreshes its legacy Known issues entry to open, and blocks close, while preserving
+    # direct and carried owner splits and owner acceptances.
     split_note = finding("P1", "Split rare data loss")
     split_note["body"] = "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - split by owner"
     accepted_note = finding("P1", "Accepted rare data loss")
     accepted_note["body"] = "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - accepted by owner"
+    carried_split = finding("P1", "Carried split rare data loss")
+    carried_split["body"] = "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - carried split"
+    carried_accepted = finding("P1", "Carried accepted rare data loss")
+    carried_accepted["body"] = "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - carried accept"
     state_file = fix_where / f".factory/fixes/{fix_item}.json"
     saved = json.loads(state_file.read_text("utf-8"))
+    saved["known"] = [
+        {"title": data_loss["title"], "file": "app.py", "line": 1, "gain": 4, "work": 2, "harm": 4,
+         "outcome": "follow-up", "reason": "Rare case outside normal use", "round": 1,
+         "area": "app.py", "security": False},
+    ]
     saved["review"]["findings"] = [
         {**saved["review"]["findings"][0], "follow_up": "Rare case outside normal use"},
         {"priority": "P1", "title": split_note["title"], "body": split_note["body"],
@@ -222,9 +232,15 @@ def test_5_floored_rare_and_migration_findings_block_and_clear_reused_rare_follo
          "follow_up": "Split into follow-up fix"},
         {"priority": "P1", "title": accepted_note["title"], "body": accepted_note["body"],
          "gain": 4, "work": 2, "harm": 4, "file": "app.py", "line": 1},
+        {"priority": "P1", "title": carried_split["title"], "body": carried_split["body"],
+         "gain": 4, "work": 2, "harm": 4, "file": "app.py", "line": 1},
+        {"priority": "P1", "title": carried_accepted["title"], "body": carried_accepted["body"],
+         "gain": 4, "work": 2, "harm": 4, "file": "app.py", "line": 1},
     ]
     saved["review"]["dismissals"] = [
         {"finding": 3, "because": "accepted by the owner: tracked elsewhere", "accepted": True},
+        {"finding": 4, "because": "known: Split into follow-up fix", "carried": True},
+        {"finding": 5, "because": "accepted by the owner: tracked elsewhere", "carried": True},
     ]
     saved["review"]["status"] = "clean"
     state_file.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
@@ -233,13 +249,20 @@ def test_5_floored_rare_and_migration_findings_block_and_clear_reused_rare_follo
     assert len(env.review_calls()) == calls_before, "expected reused saved review without a new model call"
     assert reused.returncode == 1, reused.stdout + reused.stderr
     assert f"blocks the merge. {data_loss['title']}" in reused.stdout
-    assert f"blocks the merge. {split_note['title']}" not in reused.stdout
-    assert f"blocks the merge. {accepted_note['title']}" not in reused.stdout
+    for kept_note in (split_note, accepted_note, carried_split, carried_accepted):
+        assert f"blocks the merge. {kept_note['title']}" not in reused.stdout
     assert "Does not block: Split into follow-up fix." in reused.stdout
-    assert accepted_note["title"] not in reused.stderr
+    for dismissed_note in (accepted_note, carried_split, carried_accepted):
+        assert dismissed_note["title"] not in reused.stderr
     reloaded = json.loads(state_file.read_text("utf-8"))
     assert "follow_up" not in reloaded["review"]["findings"][0]
     assert reloaded["review"]["findings"][1]["follow_up"] == "Split into follow-up fix"
     assert reloaded["review"]["dismissals"] == [
         {"finding": 3, "because": "accepted by the owner: tracked elsewhere", "accepted": True},
+        {"finding": 4, "because": "known: Split into follow-up fix", "carried": True},
+        {"finding": 5, "because": "accepted by the owner: tracked elsewhere", "carried": True},
     ]
+    refreshed = next(entry for entry in reloaded["known"] if entry["title"] == data_loss["title"])
+    assert refreshed["outcome"] == "open"
+    assert refreshed["reason"] == ""
+    assert data_loss["title"] not in known(env, fix_where)
