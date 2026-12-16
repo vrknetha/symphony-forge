@@ -1,8 +1,13 @@
-"""Recover local stops and publish their display record on an existing pull request."""
+"""Recover local stops, shared inventory items, and pending cleanups for the runner."""
 from __future__ import annotations
 
+import contextlib
+import errno
 import json
 import re
+import shutil
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -83,3 +88,265 @@ def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) 
             return False
     updated = close._refresh_record(top, item, {}, pr, runner_stop=None if clear else public)
     return not clear and bool(_MARKER.search(updated))
+
+
+def inventory(top: Path) -> dict[str, Any]:
+    """Read the shared recovery inventory for one runner pass."""
+    from forge import board_facts, recovery
+
+    merged: set[str] = set()
+    if shutil.which("gh"):
+        live_open = board_facts._listing(top, "open", fields=board_facts.QUEUE_OPEN)
+        if live_open is not None:
+            board_facts.save_open_snapshot(top, live_open)
+            opened = live_open
+        else:
+            opened = board_facts.cached_open_prs(top)
+        live_merged = board_facts._listing(top, "merged", fields="headRefName,isCrossRepository")
+        if live_merged is not None:
+            merged = board_facts.same_repo_branches(live_merged)
+    else:
+        opened = board_facts.cached_open_prs(top)
+    return recovery.inventory(top, opened, merged, remote=True)
+
+
+def _assigned_to_other(top: Path, item: str, entries: dict[str, Any],
+                       login_cache: list[str | None]) -> bool:
+    from forge import story, task
+
+    key, tid = item.split("/", 1)
+    story_entry = entries.get(key)
+    plan_text = story_entry.plan if story_entry and story_entry.branch == f"story/{key}" else ""
+    if not plan_text:
+        plan_text = story._plan(top, key) or ""
+    if not plan_text:
+        return False
+    row = task.rows(task.sections(plan_text)).get(tid, {})
+    assigned = task.developer(row) or task.owner(plan_text)
+    if not assigned:
+        return False
+    if not login_cache:
+        login_cache.append(task.github_login(top, warn=False))
+    return assigned.casefold() != (login_cache[0] or "").casefold()
+
+
+def partition(
+    top: Path,
+    entries: dict[str, Any],
+    quiet: set[tuple[Path, str]],
+    forge_dir: Path,
+) -> tuple[
+    list[tuple[str, str, Path | None, dict[str, Any]]],
+    dict[str, tuple[Path | None, str]],
+    set[str],
+    bool,
+    set[str],
+]:
+    """Split the shared inventory into runner work items, eligible plans, approved stories and tidy flag."""
+    from forge import planrun, stops, upgrade, work_queue
+
+    work_items: list[tuple[str, str, Path | None, dict[str, Any]]] = []
+    plans: dict[str, tuple[Path | None, str]] = {}
+    approved_stories: set[str] = set()
+    needs_tidy = False
+    login_cache: list[str | None] = []
+    for item, entry in entries.items():
+        if entry.action == "cleanup":
+            if not entry.reason:
+                needs_tidy = True
+            continue
+        if entry.action not in ("local", "pickup"):
+            continue
+        if entry.branch.startswith("story/"):
+            if entry.state.get("approval") or entry.state.get("status") == "approved":
+                approved_stories.add(item)
+                continue
+            if (top, item) in quiet or stops.stopped(top, item) or stops.parked(top, item, entry.path):
+                continue
+            if entry.path is not None:
+                if planrun.eligible(item, entry.path, forge_dir / f"plan-{item}.lock"):
+                    plans[item] = (entry.path, "")
+            elif entry.waiting_plan:
+                plans[item] = (None, entry.head)
+            continue
+        if item.startswith(upgrade.PREFIX):
+            release = item.removeprefix(upgrade.PREFIX).replace("-", ".")
+            if upgrade.made(item, entry.state, release):
+                continue
+        if entry.path is None:
+            shared = work_queue.published_stop(entry.pr)
+            if shared is not None and shared.get("kind") != "routine":
+                continue
+            if shared is None and "/" in item and _assigned_to_other(top, item, entries, login_cache):
+                continue
+        work_items.append((item, entry.branch, entry.path, entry.state))
+    return work_items, plans, approved_stories, needs_tidy, set(entries)
+
+
+def _schedule_pending_retry(
+    top: Path,
+    item: str,
+    record: dict[str, Any],
+    attempts: dict[tuple[Path, str], int],
+    retries: dict[tuple[Path, str], float],
+    now: float,
+    retry_wait: Callable[[int], float],
+) -> bool:
+    from forge import story
+
+    key = (top, item)
+    registered = {Path(e["worktree"]).resolve() for e in story.live_worktree_entries(top)}
+    paths = {Path(record["original_path"]).resolve(), Path(record["moved_path"]).resolve()}
+    if paths & registered:
+        count = attempts.get(key, 0)
+        if count < 2:
+            attempts[key] = count + 1
+            retries[key] = now + retry_wait(count)
+            return True
+    attempts.pop(key, None)
+    retries.pop(key, None)
+    return False
+
+
+def retry_pending_cleanups(
+    top: Path,
+    attempts: dict[tuple[Path, str], int],
+    retries: dict[tuple[Path, str], float],
+    now: float,
+    retry_wait: Callable[[int], float],
+    log: Callable[[Path, str], None],
+    *,
+    schedule_only: bool = False,
+) -> tuple[set[str], list[str]]:
+    """Retry pending merged-worktree cleanups, bounding retries to still-registered checkouts."""
+    from forge import event_log, recovery, stops, worktree_recovery
+
+    pending = recovery.pending_cleanups(top)
+    active: set[str] = set()
+    completed: list[str] = []
+    for item, record in pending.items():
+        key = (top, item)
+        if key in retries and now < retries[key]:
+            active.add(item)
+            continue
+        if schedule_only:
+            if _schedule_pending_retry(top, item, record, attempts, retries, now, retry_wait):
+                active.add(item)
+            continue
+        try:
+            finished = worktree_recovery.finish_pending(top, record)
+        except OSError as exc:
+            if exc.errno == errno.ENOSPC:
+                raise
+            log(top, f"[runner] pending cleanup failed for {item}: {exc}\n")
+            finished = False
+        except (subprocess.SubprocessError, repo.Refused) as exc:
+            log(top, f"[runner] pending cleanup failed for {item}: {exc}\n")
+            finished = False
+        if finished:
+            attempts.pop(key, None)
+            retries.pop(key, None)
+            stops.lift(top, item)
+            with contextlib.suppress(OSError, subprocess.SubprocessError, repo.Refused):
+                event_log.clean_finished_item(top, item)
+            completed.append(item)
+        elif _schedule_pending_retry(top, item, record, attempts, retries, now, retry_wait):
+            active.add(item)
+    return active, completed
+
+
+def scan_repo(
+    top: Path,
+    *,
+    use_recovery: bool,
+    quiet: set[tuple[Path, str]],
+    forge_dir: Path,
+    attempts: dict[tuple[Path, str], int],
+    retries: dict[tuple[Path, str], float],
+    now: float,
+    retry_wait: Callable[[int], float],
+    log: Callable[[Path, str], None],
+    current: set[str],
+    unstarted: dict[str, dict[str, str]],
+) -> tuple[
+    list[tuple[str, str, Path | None, dict[str, Any]]],
+    dict[str, tuple[Path | None, str]],
+    set[str],
+    set[str],
+    set[str],
+    bool,
+    bool,
+]:
+    """Collect work items, plans and pending cleanups for one repo pass."""
+    from forge import planrun, stops, story, work_queue
+
+    if not use_recovery:
+        plans = {key: (tree, "") for key, tree in story.stories_here(top).items()
+                 if (top, key) not in quiet and not stops.stopped(top, key)
+                 and not stops.parked(top, key, tree)
+                 and planrun.eligible(key, tree, forge_dir / f"plan-{key}.lock")}
+        return work_queue.runner_local_started(top), plans, set(), set(), set(), False, False
+    pending_active, pending_done = retry_pending_cleanups(top, attempts, retries, now, retry_wait, log)
+    local_items, plans, approved, needs_tidy, keys = partition(top, inventory(top), quiet, forge_dir)
+    current |= approved
+    for item in keys:
+        unstarted.pop(item, None)
+    return local_items, plans, pending_active, approved, keys, needs_tidy, bool(pending_done)
+
+
+def routine_claims(
+    top: Path,
+    *,
+    running: dict[tuple[Path, str], Any],
+    quiet: set[tuple[Path, str]],
+    polling: dict[tuple[Path, str], Any],
+    merged_items: list[str],
+    retries: dict[tuple[Path, str], float],
+    now: float,
+) -> tuple[dict[str, str], set[str]]:
+    """Return routine-recovery candidates and active remote claim branches for one repo."""
+    from forge import runner_claim, stops, work_queue
+
+    unfinished_items, _ = work_queue.unfinished(top)
+    shared_stops = stops._read(stops._path(top)).get("shared_stops", {})
+    eligible_by_branch = {
+        entry.branch: entry.item
+        for entry in unfinished_items.values()
+        if entry.kind in ("task", "fix") and entry.unstarted_row is None
+        and (entry.remote_ref or entry.pr is not None or entry.item in shared_stops)
+        and (top, entry.item) not in running and (top, entry.item) not in quiet
+        and (top, entry.item) not in polling and not stops.stopped(top, entry.item)
+        and entry.item not in merged_items
+        and ((top, entry.item) not in retries or now >= retries[(top, entry.item)])
+        and (entry.tree is None and not entry.local_ref or not stops.parked(top, entry.item, entry.tree))
+    }
+    published_routine = runner_claim.routine_candidates(top, eligible_by_branch, shared_stops)
+    active_claims = runner_claim.active_claimed_branches(top) if eligible_by_branch else set()
+    return published_routine, active_claims
+
+
+def refresh_after_tidy(
+    top: Path,
+    *,
+    use_recovery: bool,
+    quiet: set[tuple[Path, str]],
+    forge_dir: Path,
+    attempts: dict[tuple[Path, str], int],
+    retries: dict[tuple[Path, str], float],
+    now: float,
+    retry_wait: Callable[[int], float],
+    log: Callable[[Path, str], None],
+) -> tuple[
+    list[tuple[str, str, Path | None, dict[str, Any]]],
+    dict[str, tuple[Path | None, str]] | None,
+    set[str],
+]:
+    """Refresh work items and schedule any newly created pending cleanups after tidy_finished."""
+    from forge import work_queue
+
+    if not use_recovery:
+        return work_queue.runner_local_started(top), None, set()
+    pending_active, _ = retry_pending_cleanups(
+        top, attempts, retries, now, retry_wait, log, schedule_only=True)
+    local_items, plans, *_ = partition(top, inventory(top), quiet, forge_dir)
+    return local_items, plans, pending_active

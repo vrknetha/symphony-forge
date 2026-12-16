@@ -42,6 +42,7 @@ changes priority across linked worktrees. Holds, dependencies and checks still a
 Forge checks local and published branches, checkouts, pull requests and saved starts.
 Early plans wait for checkout. Approved parts appear without one.
 Keep folders in place while checking cleanup records.
+The background runner uses this same recovered inventory to resume unfinished fixes, parts and early plans under the repo's merge setting, and retries pending merged-worktree cleanups automatically without relaunching a builder.
 Removed parts free their files. `forge next` names each branch once. The owner decides when to delete it.
 Add missing After entries so the runner waits. `forge task withdraw <KEY>/<TASK>` saves work and frees files.
 If `forge next` names another coordinator, use one chat to coordinate the repo.
@@ -673,6 +674,7 @@ this guide.
 After an upgrade, `forge handback` uses the release that opened the build round. Before a new
 round, `forge work` refreshes the work branch from the default branch, then selects the release
 and reads the shared review setting. New repos get the same behavior at setup or adoption.
+New and adopted repos get automatic runner recovery from setup. Existing repos recover earlier work automatically on their first eligible runner pass after the merged upgrade reaches the local default branch, keeping the upgrade's own fix out of recovered pickup.
 
 If upgrade refuses outside the default branch, move to the main checkout.
 Drop the current fix only if Forge started it and the owner agrees. Then switch to the default
