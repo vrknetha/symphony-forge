@@ -1,0 +1,37 @@
+{
+  "accounting_since": "2026-12-16T18:01:20.962269+00:00",
+  "branch": "task/FORGE-DISPATCH-1-READS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T14:59:42.251586+00:00",
+      "dependency": "FORGE-DISPATCH-1/QUEUE",
+      "ended_at": "2026-12-16T17:06:26.299285+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7eed74b0-8146-4f08-b31a-296ef71ac93e"
+    },
+    {
+      "at": "2026-12-16T17:34:18.592274+00:00",
+      "dependency": "FORGE-DISPATCH-1/QUEUE",
+      "ended_at": "2026-12-16T17:45:30Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "da37a3cd-b134-4d21-8c21-cf7026ca17bc"
+    },
+    {
+      "at": "2026-12-16T17:34:18.592358+00:00",
+      "dependency": "FORGE-REVIEWCAUSE-1/SUMMARY",
+      "ended_at": "2026-12-16T17:59:54Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "da79ee0b-dba0-47f6-960d-99acbd1319ac"
+    },
+    {
+      "at": "2026-12-16T18:01:20.947176+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
