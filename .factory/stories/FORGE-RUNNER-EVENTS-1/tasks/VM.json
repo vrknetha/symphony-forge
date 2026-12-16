@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-16T11:49:01.067728+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-VM",
-  "human_touches": 1,
+  "human_touches": 2,
   "known": [
     {
       "area": "share_wait() in src/forge/close.py",
@@ -139,8 +139,8 @@
       "gain": 4,
       "harm": 3,
       "line": 251,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the remaining test-only finding as a Known issue follow-up so VM can finish CI and unblock the 11 waiting story parts.",
       "round": 5,
       "security": false,
       "title": "Test: Prove the disconnected VM publishes its first question without manual recovery",
@@ -152,7 +152,13 @@
     "branch_diff": "327e5efc1022d9f12f5d16cee38f4eeb3f4e60ad7cf1d31a6427123e6a6bb21e",
     "changed": "da461c205aaf6d02b2e77db765a891a71c568714ea735fad549314b043886fc7",
     "commit": "403be7403273e23fb5f2b248e0d14f6e6a3c29e4",
-    "dismissals": [],
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the remaining test-only finding as a Known issue follow-up so VM can finish CI and unblock the 11 waiting story parts.",
+        "finding": 2
+      }
+    ],
     "family": "codex",
     "finding_numbers": {
       "1": 10,
@@ -183,10 +189,10 @@
     ],
     "id": "9343bf73-6e02-4c8d-bc0a-049a260eea35",
     "last_finding_number": 11,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
-  "status": "hotspot",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -349,12 +355,23 @@
       "at": "2026-12-16T14:47:21.510246+00:00",
       "round": 5,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-16T14:51:58.279046+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 5,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T14:47:21.510246+00:00",
+    "by": "owner",
+    "choice": "accept",
     "file": "tests/test_vm_runner.py",
-    "wait_id": "7c67075d-258f-4850-9193-d2131d03b977"
+    "reason": "Owner accepted the remaining test-only finding as a Known issue follow-up so VM can finish CI and unblock the 11 waiting story parts.",
+    "wait_id": "7c67075d-258f-4850-9193-d2131d03b977",
+    "worker_round": 5
   },
   "stuck": {
     "close": "9dad9aba-203c-42e4-9ca6-13e0e8bda135",
@@ -363,9 +380,10 @@
     "round": 4
   },
   "touch_ids": [
-    "9589c31f2ddf816fce7fd415"
+    "9589c31f2ddf816fce7fd415",
+    "fe94ba7ca84bfc3861ab3a6e"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "worker": "antigravity"
 }
