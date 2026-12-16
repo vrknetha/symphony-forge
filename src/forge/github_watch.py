@@ -413,8 +413,8 @@ class Subscription:
 
         return self._read(self.key, name, fetch, "pull")
 
-    def open_pulls(self) -> list[dict]:
-        """Read open pull requests with ETag support, track remote PR identities, and retry pending confirmations."""
+    def open_pulls(self, *, remote_branches: tuple[str, ...] = ()) -> list[dict]:
+        """Read open pull requests with ETag support, track remote PR identities, and confirm merges."""
         from forge import board_facts, release, repo, work_queue
 
         production = release.setting(self.top)
@@ -472,6 +472,7 @@ class Subscription:
                 self._save(state)
 
         confirmed_any = False
+        pending_branches = {branch for branch, _ in pending}
         for branch, number in pending:
             with subscribe(self.top, branch, "", self.poll, number=number,
                            max_poll=self.max_poll, include_state=True) as pr_watch:
@@ -512,12 +513,50 @@ class Subscription:
                     }
                 self._save(state)
 
+        # Resolve outstanding remote-tracking branches that have no open snapshot or known PR identity.
+        for branch in remote_branches:
+            if branch in current_open or branch in pending_branches:
+                continue
+            with subscribe(self.top, branch, "", self.poll, number=None,
+                           max_poll=self.max_poll, include_state=True) as pr_watch:
+                if time.monotonic() < pr_watch.next_due():
+                    continue
+                pr_watch.begin_pass()
+                try:
+                    body = pr_watch.pull()
+                except ReadError:
+                    continue
+            if not isinstance(body, dict) or body.get("headRefName") != branch:
+                continue
+            pr_state = body.get("state", "")
+            base = body.get("baseRefName", "")
+            head = body.get("headRefOid", "")
+            number = body.get("number")
+            if pr_state == "MERGED" and (production is None or (base and base != production)):
+                tip = repo.run("git", "rev-parse", "--verify", f"origin/{branch}", cwd=self.top)
+                local_tip = tip.stdout.strip() if tip.returncode == 0 else ""
+                with self._reader() as state:
+                    remote_prs = state.setdefault("remote_prs", {})
+                    remote_prs[branch] = {
+                        "number": number, "head": head, "state": "MERGED",
+                        "pending_confirm": False, "local_tip": local_tip,
+                    }
+                    self._save(state)
+                confirmed_any = True
+            elif pr_state == "OPEN" and type(number) is int and number > 0 and (production is None or base != production):
+                with self._reader() as state:
+                    remote_prs = state.setdefault("remote_prs", {})
+                    remote_prs[branch] = {
+                        "number": number, "head": head, "state": "OPEN", "pending_confirm": False,
+                    }
+                    self._save(state)
+
         self.changed = list_changed or confirmed_any
         if self.changed:
             board_facts.save_open_snapshot(self.top, normalized)
         return normalized
 
-    def open_pulls_due(self) -> float:
+    def open_pulls_due(self, remote_branches: tuple[str, ...] = ()) -> float:
         now = time.monotonic()
         state = run_files.read_record(self.path)
         limited = _limit_due(state.get("limit", {}), now)
@@ -525,11 +564,19 @@ class Subscription:
         row = targets.get(_OPEN_PULLS_KEY, {}).get(_OPEN_PULLS_NAME, {})
         due = row.get("due", 0.0) if isinstance(row, dict) else 0.0
         dues = [max(limited, due)]
-        for branch, info in state.get("remote_prs", {}).items():
+        remote_prs = state.get("remote_prs", {})
+        for branch, info in remote_prs.items():
             if isinstance(info, dict) and info.get("pending_confirm") and type(info.get("number")) is int:
                 p_row = targets.get(json.dumps([branch, ""]), {}).get(f"pull:{info['number']}", {})
                 p_due = p_row.get("due", 0.0) if isinstance(p_row, dict) else 0.0
                 dues.append(max(limited, p_due))
+        for branch in remote_branches:
+            info = remote_prs.get(branch)
+            if isinstance(info, dict) and (info.get("state") == "OPEN" or info.get("pending_confirm")):
+                continue
+            b_row = targets.get(json.dumps([branch, ""]), {}).get("pull:state", {})
+            b_due = b_row.get("due", 0.0) if isinstance(b_row, dict) else 0.0
+            dues.append(max(limited, b_due))
         return min(dues)
 
     def next_due(self, name: str | None = None, *, key: str | None = None) -> float:
@@ -749,35 +796,35 @@ class WaitWatcher:
         self._watch: Subscription | None = None
         self._due: float | None = None
 
-    def _ensure(self, now: float) -> Subscription:
+    def _ensure(self, now: float, remote_branches: tuple[str, ...] = ()) -> Subscription:
         if self._watch is None:
             self._cm = subscribe(self._top, "", "open-pulls", self._poll, pull=False, max_poll=self._max_poll)
             self._watch = self._cm.__enter__()
-            cached_due = self._watch.open_pulls_due()
+            cached_due = self._watch.open_pulls_due(remote_branches)
             self._due = max(cached_due, now + self._poll)
         return self._watch
 
-    def next_due(self, now: float) -> float:
-        self._ensure(now)
+    def next_due(self, now: float, remote_branches: tuple[str, ...] = ()) -> float:
+        self._ensure(now, remote_branches)
         assert self._due is not None
         return self._due
 
-    def poll_if_due(self, now: float) -> tuple[bool, float]:
-        watch = self._ensure(now)
+    def poll_if_due(self, now: float, remote_branches: tuple[str, ...] = ()) -> tuple[bool, float]:
+        watch = self._ensure(now, remote_branches)
         assert self._due is not None
         if now < self._due:
             return False, self._due
         watch.begin_pass()
         before_cache = _stat_sig(self._prs_cache)
         try:
-            watch.open_pulls()
+            watch.open_pulls(remote_branches=remote_branches)
         except ReadError as exc:
-            next_at = exc.retry_at or watch.open_pulls_due() or (now + self._poll)
+            next_at = exc.retry_at or watch.open_pulls_due(remote_branches) or (now + self._poll)
             self._due = max(next_at, now + 0.01)
             return False, self._due
         if self._events is not None:
             self._events.note_if_changed(self._prs_cache, before_cache)
-        next_at = watch.open_pulls_due() or (now + self._poll)
+        next_at = watch.open_pulls_due(remote_branches) or (now + self._poll)
         self._due = max(next_at, now + 0.01)
         return watch.changed, self._due
 

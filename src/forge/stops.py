@@ -701,7 +701,7 @@ def _confirmed_merged_remote_items(top: Path, items: dict[str, Any]) -> set[str]
     return merged
 
 
-def _wait_snapshot(top: Path) -> tuple[bool, bool, list[tuple[str, str, str]]]:
+def _wait_snapshot(top: Path) -> tuple[bool, bool, tuple[str, ...], list[tuple[str, str, str]]]:
     from forge import work_queue
 
     items, _ = work_queue.unfinished(top)
@@ -716,7 +716,11 @@ def _wait_snapshot(top: Path) -> tuple[bool, bool, list[tuple[str, str, str]]]:
     has_watched, remote = _watched_remote_stops(top, remote)
     has_work = has_work or has_watched
     has_remote = has_watched or any(entry.tree is None or entry.pr is not None for entry in remaining.values())
-    return has_work, has_remote, remote
+    remote_branches = tuple(sorted(
+        entry.branch for entry in remaining.values()
+        if entry.tree is None and not entry.local_ref and entry.pr is None and entry.remote_ref
+    ))
+    return has_work, has_remote, remote_branches, remote
 
 
 def wait_for_stop(top: Path) -> int:
@@ -759,7 +763,7 @@ def wait_for_stop(top: Path) -> int:
             while True:
                 events.begin_pass()
                 with repo.command_cache():
-                    has_work, has_remote, remote = _wait_snapshot(top)
+                    has_work, has_remote, remote_branches, remote = _wait_snapshot(top)
                     try:
                         count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt,
                                                       remote=remote, events=events)
@@ -779,12 +783,15 @@ def wait_for_stop(top: Path) -> int:
                     print("No work is left.")
                     return 0
                 while not events.has_pending():
-                    deadline = watcher.next_due(time.monotonic()) if watcher is not None and has_remote else None
+                    deadline = (
+                        watcher.next_due(time.monotonic(), remote_branches)
+                        if watcher is not None and has_remote else None
+                    )
                     events.wait(deadline)
                     if events.has_pending():
                         break
                     if watcher is not None and has_remote:
-                        changed, _ = watcher.poll_if_due(time.monotonic())
+                        changed, _ = watcher.poll_if_due(time.monotonic(), remote_branches)
                         if changed:
                             break
         finally:

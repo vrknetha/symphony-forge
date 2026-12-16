@@ -18,7 +18,9 @@ from test_runner_wait_for_stop import _waiting
 STORY = "the-wait-command-reads-local-runner-reco"
 
 
-@pytest.mark.parametrize("source", ["branch", "stale local branch", "pull request", "shared watcher"])
+@pytest.mark.parametrize("source", [
+    "branch", "stale local branch", "pull request", "shared watcher", "shared watcher merged between refreshes",
+])
 def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_path, monkeypatch, source):
     item, branch = "SHOP-1/ONE", "task/SHOP-1-ONE"
     at = "2026-12-10T12:00:00Z"
@@ -42,6 +44,100 @@ def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_
         # Retain a stale local branch after removing its worktree; the teammate's newer remote stop must still surface.
         repo.git("branch", branch, f"origin/{branch}")
     monkeypatch.setenv("FORGE_NOW", at)
+    if source == "shared watcher merged between refreshes":
+        # Test-audit: when a teammate opens and merges the final remote PR between open_pulls
+        # refreshes (so the PR never appears in any open snapshot and open_pulls keeps returning 304),
+        # passive `forge next --wait` resolves the outstanding remote branch via authoritative branch
+        # lookup and wakes to report "No work is left." without a local git fetch or runner wake.
+        version = repo.forge("--version").stdout.split()[-1]
+        repo.write("forge.toml", f'version = "{version}"\n')
+        head = peer.git("rev-parse", "HEAD")
+        peer.write("extra.txt", "second commit\n")
+        peer.git("add", "extra.txt")
+        peer.git("commit", "-m", "Push a follow-up commit")
+        peer.git("push", "origin", branch)
+        newer_head = peer.git("rev-parse", "HEAD")
+        assert newer_head != head
+        unrelated_pr = {
+            "number": 99, "state": "open", "body": "Unrelated docs PR",
+            "html_url": "https://github.com/acme/client/pull/99",
+            "head": {"ref": "feature/unrelated-pr", "sha": "0" * 40, "repo": {"full_name": "acme/client"}},
+            "base": {"ref": "main", "repo": {"full_name": "acme/client"}},
+        }
+        merge_between = repo.bin / "merge-between"
+        saw_304 = repo.bin / "saw-304"
+        saw_list = repo.bin / "saw-list"
+        _install(repo.bin, "gh", f'''#!{sys.executable}
+import json, pathlib, sys
+here = pathlib.Path(__file__).resolve().parent
+args = sys.argv[1:]
+with open(here / "gh-calls.jsonl", "a", encoding="utf-8") as log:
+    log.write(json.dumps(args) + "\\n")
+if args[:1] == ["api"] and "repos/{{owner}}/{{repo}}/pulls" in args[-1]:
+    inm = next((args[i + 1].split(": ", 1)[1] for i, a in enumerate(args[:-1])
+                if a == "-H" and args[i + 1].startswith("If-None-Match: ")), "")
+    if inm == '"pulls-empty"':
+        with open(here / "saw-304", "a", encoding="utf-8") as seen:
+            seen.write("empty\\n")
+        sys.stdout.write('HTTP/2 304\\nETag: "pulls-empty"\\n\\n')
+        sys.exit(0)
+    sys.stdout.write('HTTP/2 200\\nETag: "pulls-empty"\\n\\n' + json.dumps({unrelated_pr!r}) + "\\n")
+    sys.exit(0)
+if args[:2] == ["pr", "list"] and "--head" in args and {branch!r} in args and "--state" in args:
+    if (here / "merge-between").exists():
+        sys.stdout.write(json.dumps([{{
+            "number": 22, "headRefName": {branch!r}, "headRefOid": {newer_head!r},
+            "baseRefName": "main", "state": "MERGED", "mergeable": "UNKNOWN",
+            "mergeCommit": {{"oid": "8" * 40}},
+        }}]) + "\\n")
+        sys.exit(0)
+    with open(here / "saw-list", "a", encoding="utf-8") as seen:
+        seen.write("empty\\n")
+    sys.stdout.write("[]\\n")
+    sys.exit(0)
+sys.exit(1)
+''')
+        registry = tmp_path / "config" / "forge" / "repos"
+        runner_lock = tmp_path / "config" / "forge" / "runner.lock"
+        runner_info = tmp_path / "config" / "forge" / "runner.json"
+        trace = tmp_path / "wait-between-git.log"
+        output = tmp_path / "wait-between-output.log"
+        env = {k: v for k, v in os.environ.items() if k != "FORGE_NO_RUNNER"}
+        env.update({"FORGE_RUNNER_PASS": "0.1", "GIT_TRACE": trace.as_posix()})
+
+        def debug_info():
+            gh_log = repo.bin / "gh-calls.jsonl"
+            return (f"saw_304={saw_304.read_text('utf-8') if saw_304.exists() else ''!r}\n"
+                    f"saw_list={saw_list.read_text('utf-8') if saw_list.exists() else ''!r}\n"
+                    f"gh-calls:\n{gh_log.read_text('utf-8') if gh_log.exists() else '<missing>'}")
+
+        with output.open("w+b") as stream, subprocess.Popen(
+            [sys.executable, str(repo.bin / "forge"), "next", "--wait"],
+            cwd=repo.path, env=env, stdin=subprocess.DEVNULL,
+            stdout=stream, stderr=subprocess.STDOUT,
+        ) as wait:
+            try:
+                _wait_for(lambda: (saw_304.exists() and saw_304.read_text("utf-8").count("empty") >= 1
+                                   and saw_list.exists() and saw_list.read_text("utf-8").count("empty") >= 2),
+                          timeout=20, detail=debug_info)
+                assert wait.poll() is None, output.read_text(encoding="utf-8")
+                assert output.read_text(encoding="utf-8") == ""
+                wt = [line for line in trace.read_text("utf-8").splitlines() if "git worktree list" in line]
+                assert len(wt) <= 2, f"wt={wt}\n{debug_info()}"
+                merge_between.touch()
+                assert wait.wait(timeout=30) == 0, output.read_text(encoding="utf-8")
+            finally:
+                if wait.poll() is None:
+                    wait.kill()
+                wait.wait(timeout=10)
+        assert output.read_text(encoding="utf-8") == "No work is left.\n"
+        assert "git fetch" not in trace.read_text(encoding="utf-8")
+        assert not registry.exists() and not runner_lock.exists() and not runner_info.exists()
+        assert not list((repo.path / ".git" / "forge").glob("github-watch-*.sub"))
+        assert not list((repo.path / ".git" / "forge").glob("github-waiter-*.sub"))
+        assert repo.git("worktree", "list", "--porcelain").count("worktree ") == 1
+        return
+
     if source == "shared watcher":
         # Test-audit: with no local runner running, passive `forge next --wait` reads GitHub through
         # the shared watcher (ETag/304, no local fetch, no repeated worktree scans, no runner wake),
