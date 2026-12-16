@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T14:01:39.896246+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T14:01:59.341881+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "3c23df111b6ae89622a30dd64a0d3ddd8410954f",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Two CI tests flake under parallel load on main: test_github_watch.py::test_5_concurrent_waiters_share_updates[new] times out waiting for a status read after Retry-After, and test_runner_stops_one_item_and_tells_the_owner.py::test_3_4_runner_stops_one_item_and_tells_the_owner[cold_read] fails with empty runner-stop marker JSONDecodeError."
+  "why": "Two CI tests flake under parallel load on main: test_github_watch.py::test_5_concurrent_waiters_share_updates[new] times out waiting for a status read after Retry-After, and test_runner_stops_one_item_and_tells_the_owner.py::test_3_4_runner_stops_one_item_and_tells_the_owner[cold_read] fails with empty runner-stop marker JSONDecodeError.",
+  "worker": "antigravity"
 }
