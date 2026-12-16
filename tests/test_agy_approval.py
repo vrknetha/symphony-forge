@@ -245,3 +245,95 @@ def test_5_validation_failure_records_sanitized_diagnostic_in_git_forge(repo, mo
     good = _event(repo, log, 12, "review", _question(), _answer("Approve plan"))
     assert "Recorded the approval of Shoppers can save a basket." in _message(repo, good)
     assert not diag.exists()
+
+
+@pytest.mark.platform
+def test_6_preinvocation_without_env_vars_records_approval_and_rejects_spoofs(
+    repo, monkeypatch, tmp_path,
+):
+    story, _, _ = _chat(repo, monkeypatch, tmp_path)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_APP_DATA_DIR", raising=False)
+    home = tmp_path / "home"
+    state = story / ".factory/stories/SHOP/story.json"
+    diag = repo.path / ".git/forge/agy-approval-diag.txt"
+    hex64 = "c" * 64
+    t3_root = home / ".t3/userdata/providers/antigravity" / hex64 / "antigravity-acp"
+    t3_log = t3_root / "brain/chat/.system_generated/logs/transcript.jsonl"
+    t3_log.parent.mkdir(parents=True)
+
+    approve_event = _event(repo, t3_log, 0, "review", _question(), _answer("Approve plan"))
+    approve_event.pop("rootConversationId")
+
+    # Worker, runner, Claude, Codex, and mismatched ANTIGRAVITY_CONVERSATION_ID env vars are rejected.
+    blocked_envs = [
+        ("FORGE_WORKER", "1", "not in an owner Antigravity chat session"),
+        ("FORGE_RUNNER", "1", "not in an owner Antigravity chat session"),
+        ("CLAUDECODE", "1", "not in an owner Antigravity chat session"),
+        ("CODEX_THREAD_ID", "thr-codex", "not in an owner Antigravity chat session"),
+        ("ANTIGRAVITY_CONVERSATION_ID", "other", "conversationId does not match active session"),
+    ]
+    if os.name == "posix":
+        # Windows removes empty environment variables on setenv; POSIX preserves present-but-empty markers.
+        blocked_envs.extend([
+            ("CLAUDECODE", "", "not in an owner Antigravity chat session"),
+            ("CODEX_THREAD_ID", "", "not in an owner Antigravity chat session"),
+            ("ANTIGRAVITY_CONVERSATION_ID", "", "conversationId does not match active session"),
+        ])
+    for key, value, expected in blocked_envs:
+        with monkeypatch.context() as blocked:
+            blocked.setenv(key, value)
+            _silent(repo, approve_event)
+            assert expected in diag.read_text("utf-8"), (key, value)
+
+    # Non-PreInvocation and hook_event_name payloads never record approval.
+    _silent(repo, {**approve_event, "hookEventName": "SessionStart"})
+    _silent(repo, {**approve_event, "hook_event_name": "PostToolUse"})
+
+    # Outside, unlisted HOME, and malformed T3 provider paths are rejected.
+    bad_logs = [
+        tmp_path / "outside/brain/chat/.system_generated/logs/transcript.jsonl",
+        home / ".gemini/other/brain/chat/.system_generated/logs/transcript.jsonl",
+        home / ".t3/userdata/providers/antigravity" / ("a" * 63) / "antigravity-acp/brain/chat/.system_generated/logs/transcript.jsonl",
+        home / ".t3/userdata/providers/antigravity" / ("g" * 64) / "antigravity-acp/brain/chat/.system_generated/logs/transcript.jsonl",
+    ]
+    for bad_log in bad_logs:
+        bad_log.parent.mkdir(parents=True, exist_ok=True)
+        bad_event = _event(repo, bad_log, 0, "review", _question(), _answer("Approve plan"))
+        _silent(repo, bad_event)
+        assert "transcriptPath outside verified conversation logs directory" in diag.read_text("utf-8")
+
+    # Symlinked app-data root under HOME resolving outside is rejected on POSIX.
+    if os.name == "posix":
+        escape_root = tmp_path / "escaped-acp"
+        escape_log = escape_root / "brain/chat/.system_generated/logs/transcript.jsonl"
+        escape_log.parent.mkdir(parents=True)
+        _event(repo, escape_log, 0, "review", _question(), _answer("Approve plan"))
+        sym_acp = home / ".t3/userdata/providers/antigravity" / ("b" * 64) / "antigravity-acp"
+        sym_acp.parent.mkdir(parents=True)
+        sym_acp.symlink_to(escape_root)
+        sym_log = sym_acp / "brain/chat/.system_generated/logs/transcript.jsonl"
+        _silent(repo, {**approve_event, "transcriptPath": sym_log.as_posix()})
+        assert "resolves outside verified conversation logs directory" in diag.read_text("utf-8")
+
+    assert "is waiting for approval" in repo.forge("next").stdout
+    assert json.loads(state.read_text("utf-8"))["human_touches"] == 0
+
+    # Allow-listed HOME app-data roots (including uppercase 64-hex T3 dirs) record touches without env vars.
+    for idx, (rel_root, filename) in enumerate((
+        (".gemini/antigravity-cli", "transcript_full.jsonl"),
+        (".gemini/antigravity", "transcript_full.jsonl"),
+        (".gemini/antigravity-ide", "transcript.jsonl"),
+        (f".t3/userdata/providers/antigravity/{'A' * 64}/antigravity-acp", "transcript.jsonl"),
+    ), start=1):
+        root_log = home / rel_root / "brain/chat/.system_generated/logs" / filename
+        root_log.parent.mkdir(parents=True, exist_ok=True)
+        touch = _event(repo, root_log, idx * 4, "pick", _question(""), _answer("Blue"))
+        touch["cwd"] = story.as_posix()
+        _silent(repo, touch)
+        assert json.loads(state.read_text("utf-8"))["human_touches"] == idx
+
+    # Genuine T3 Code PreInvocation approval succeeds without ANTIGRAVITY_CONVERSATION_ID or ANTIGRAVITY_APP_DATA_DIR.
+    assert "Recorded the approval of Shoppers can save a basket." in _message(repo, approve_event)
+    assert not diag.exists()
+    assert "Next: forge task start SHOP/SAVE" in repo.forge("next").stdout
