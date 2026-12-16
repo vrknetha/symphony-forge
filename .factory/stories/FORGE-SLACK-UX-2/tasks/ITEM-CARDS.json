@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-16T06:22:26.003230+00:00",
   "branch": "task/FORGE-SLACK-UX-2-ITEM-CARDS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-15T14:04:17.777431+00:00",
@@ -39,7 +40,19 @@
     {
       "at": "2026-12-16T06:22:25.989654+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T06:22:48.902455+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "bdcf79fc64dd68dc5b6f9c832ad2b18502b26857",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
