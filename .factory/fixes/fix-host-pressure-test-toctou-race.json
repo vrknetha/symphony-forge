@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T16:46:25.344168+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T16:46:41.618978+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "0e49b0091cd3ec5a774b408a6a737056d6589523",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "tests/test_wait_reports_current_host_pressure.py flakes on main full CI runs with a 60s timeout at line 70 because switching from load to memory via two separate files lets a waiter read memory() before touch and _load_per_core() after unlink and admit prematurely."
+  "why": "tests/test_wait_reports_current_host_pressure.py flakes on main full CI runs with a 60s timeout at line 70 because switching from load to memory via two separate files lets a waiter read memory() before touch and _load_per_core() after unlink and admit prematurely.",
+  "worker": "antigravity"
 }
