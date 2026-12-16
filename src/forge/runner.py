@@ -824,8 +824,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     in_flight = {item for root, item in running if root == top}
                     try:
                         eligibility = workqueue.start_eligibility(
-                            top, local=local_names, unavailable=unavailable,
-                            exclude=recovered_keys, in_flight=in_flight)
+                            top, local=local_names, unavailable=unavailable, exclude=recovered_keys,
+                            in_flight=in_flight, candidates=unstarted, record_waits=True)
                     except Exception as exc:
                         if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
                             raise
@@ -877,12 +877,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             for key in held:
                                 update_poll(key, None)
                                 resumed.add(key)
-                        current, _ = work_queue.runner_current_parts(top)
+                        current, unstarted = work_queue.runner_current_parts(top)
                         current |= recovered_approved
+                        unstarted = {k: v for k, v in unstarted.items() if k not in recovered_keys}
                         try:
                             eligibility = workqueue.start_eligibility(
-                                top, local=local_names, unavailable=unavailable,
-                                exclude=recovered_keys, in_flight=in_flight)
+                                top, local=local_names, unavailable=unavailable, exclude=recovered_keys,
+                                in_flight=in_flight, candidates=unstarted, record_waits=True)
                         except Exception as exc:
                             if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
                                 raise
@@ -999,8 +1000,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 continue
                             else:
                                 recheck = workqueue.start_eligibility(
-                                    top, local=local_names, unavailable=unavailable,
-                                    exclude=recovered_keys, in_flight=in_flight)
+                                    top, local=local_names, unavailable=unavailable, exclude=recovered_keys,
+                                    in_flight=in_flight, candidates=(item,) if item in unstarted else ())
                                 if any(entry.item == item and entry.can_start_automatically for entry in recheck.parts):
                                     quiet.add(key)
                                 continue

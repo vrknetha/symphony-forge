@@ -10,7 +10,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from forge import approval, board, board_facts, codex, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task
+from forge import approval, board, board_facts, codex, dependency_time, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task
 
 Item = dict[str, Any]
 CHECK_WAIT = "Wait for the checks to finish."
@@ -409,10 +409,15 @@ def start_eligibility(
     unavailable: Iterable[str] = (),
     exclude: Iterable[str] = (),
     in_flight: Iterable[str] = (),
+    candidates: Iterable[str] | None = None,
+    record_waits: bool = False,
     prs: dict[str, Item] | None = None,
     merged_prs: set[str] | None = None,
 ) -> EligibilityPlan:
     """Return ordered eligibility for all unstarted approved story parts."""
+    allowed = set(candidates) if candidates is not None else None
+    if allowed is not None and not allowed:
+        return EligibilityPlan((), waiting_elsewhere=False)
     main = history["landed"] if history is not None else story.landed_ref(top)
     local_set, unavailable_set, exclude_set = set(local), set(unavailable), set(exclude)
     active_children = set(in_flight)
@@ -439,6 +444,7 @@ def start_eligibility(
         item: (("Held", "You paused this work.") if stops.stopped(top, item) else ("Needs you", reason))
         for item, reason, _ in stops.open_list(top)
     }
+    event_history = board._event_history(top)[1] if record_waits else None
     by_item: dict[str, PartEligibility] = {}
     for key, (path, record, _) in plans.items():
         if roadmap.get(key) in ("dropped", "superseded"):
@@ -451,6 +457,7 @@ def start_eligibility(
         if not _approval_current(key, record, plan, path):
             continue
         story_title = record.get("title") or key
+        doc: Item | None = None
         if (nextstep._native_round(top, key, story_title, "Grill")
                 or any(run.get("kind") == "read" for run in board.active_runs(top, key))):
             story_wait: tuple[str, str] | None = ("Waiting", "Wait for the updated plan to pass its review.")
@@ -469,6 +476,8 @@ def start_eligibility(
         unstarted = []
         for part in parts:
             item, branch = f"{key}/{part}", f"task/{key}-{part}"
+            if allowed is not None and item not in allowed:
+                continue
             if (item in busy or item in local_set or item in exclude_set
                     or branch in trees or branch in merged_set or branch in prs_map):
                 continue
@@ -479,8 +488,15 @@ def start_eligibility(
             top, key, plan, record, path, parts, unstarted, main, history,
             busy=busy, owner_stops=owner_stops, unavailable=unavailable_set,
             check_approval=False, plan_wait=story_wait, check_viewer=True,
-            warn_login=False, automatic_only=True, in_flight=active_children,
+            warn_login=False, automatic_only=not record_waits, in_flight=active_children,
         )
+        if record_waits and story_wait is None and doc is not None and entries and event_history is not None:
+            dependency_time.observe(
+                top, key, plan, record, doc["tasks"], main,
+                {part: list(entry.blockers) for part, entry in entries.items()},
+                {part: (entry.stacked_base, entry.manual_error) for part, entry in entries.items()},
+                event_history, record=True,
+            )
         for entry in entries.values():
             by_item[entry.item] = entry
     ordered = tuple(by_item[item] for item in ordered_ids(top, by_item))
