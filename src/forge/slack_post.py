@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import http.client
+import json
 import logging
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import re
 import subprocess
 import sys
 from typing import Any
+from urllib.parse import urlsplit
 
 from forge import slack_format
 
@@ -339,6 +341,255 @@ def _sync_thread_tracking(
         )
 
 
+def _origin_pr_url(top: Path, number: int) -> str | None:
+    from forge import repo
+
+    done = repo.run("git", "remote", "get-url", "origin", cwd=top)
+    if done.returncode != 0:
+        return None
+    origin = done.stdout.strip()
+    if not origin or Path(origin).is_absolute():
+        return None
+    if "://" not in origin:
+        host, colon, path = origin.partition(":")
+        if not colon:
+            return None
+        origin = f"ssh://{host}/{path}"
+    parsed = urlsplit(origin)
+    if parsed.scheme not in ("https", "http", "ssh", "git"):
+        return None
+    host = parsed.hostname or ""
+    if not host:
+        return None
+    parts = [part for part in parsed.path.strip("/").removesuffix(".git").split("/") if part]
+    if len(parts) < 2:
+        return None
+    scheme = "http" if parsed.scheme == "http" else "https"
+    port = f":{parsed.port}" if parsed.port and parsed.port not in (80, 443, 22, 9418) else ""
+    return f"{scheme}://{host}{port}/{'/'.join(parts)}/pull/{number}"
+
+
+def _cached_pr_records(top: Path) -> list[dict[str, Any]]:
+    from forge import board_facts, repo
+
+    records: list[dict[str, Any]] = []
+
+    def extend_valid(rows: Any) -> None:
+        if isinstance(rows, list):
+            records.extend(row for row in rows if isinstance(row, dict))
+
+    extend_valid(board_facts.cached_open_prs(top))
+    cache = repo._common_path(top) / "forge" / "prs-cache.json"
+    try:
+        saved = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        saved = None
+    if isinstance(saved, dict):
+        data = saved.get("data")
+        if isinstance(data, dict):
+            extend_valid(data.get("open"))
+            weeks = data.get("weeks")
+            if isinstance(weeks, list):
+                for week in weeks:
+                    if isinstance(week, dict):
+                        extend_valid(week.get("prs"))
+    return records
+
+
+def _local_pr_link(cwd: Path | None, item: str | None) -> tuple[int, str | None] | None:
+    if cwd is None or not item:
+        return None
+    from forge import repo, time_records
+    from forge.state.item_records import ITEM
+
+    match = ITEM.fullmatch(item)
+    if not match:
+        return None
+    try:
+        top = repo.root(cwd)
+    except (OSError, ValueError, repo.Refused, subprocess.CalledProcessError):
+        return None
+
+    published_number: int | None = None
+    try:
+        events = time_records.read(top, "events")
+    except (OSError, ValueError, repo.Refused, subprocess.CalledProcessError):
+        events = []
+    for event in reversed(events):
+        num = event.get("number")
+        if (
+            event.get("item") == item
+            and event.get("event") == "pull request published"
+            and isinstance(num, int)
+            and not isinstance(num, bool)
+            and num > 0
+        ):
+            published_number = num
+            break
+
+    try:
+        records = _cached_pr_records(top)
+    except (OSError, ValueError, repo.Refused, subprocess.CalledProcessError):
+        records = []
+
+    if published_number is not None:
+        for row in records:
+            if row.get("number") == published_number and slack_format._valid_pr_url(row.get("url")):
+                return published_number, str(row["url"])
+        return published_number, _origin_pr_url(top, published_number)
+
+    if match["task"]:
+        branches = {f"task/{match['key']}-{match['task']}"}
+    elif match["fix"]:
+        branches = {f"fix/{item}", f"forge/{item}"}
+    else:
+        branches = {f"story/{item}"}
+    try:
+        state = repo.read_state(item, top)
+    except (OSError, ValueError, repo.Refused):
+        state = None
+    if isinstance(state, dict) and isinstance(state.get("branch"), str) and state["branch"].strip():
+        branches.add(state["branch"].strip())
+
+    best_num: int | None = None
+    best_url: str | None = None
+    for row in records:
+        if row.get("headRefName") not in branches:
+            continue
+        num = row.get("number")
+        if not isinstance(num, int) or isinstance(num, bool) or num <= 0:
+            continue
+        url = str(row["url"]) if slack_format._valid_pr_url(row.get("url")) else None
+        if best_num is None or num > best_num or (num == best_num and url and not best_url):
+            best_num = num
+            best_url = url
+    if best_num is not None:
+        return best_num, best_url or _origin_pr_url(top, best_num)
+    return None
+
+
+def _verified_unblocks(cwd: Path | None, item: str | None) -> list[str]:
+    if cwd is None or not item:
+        return []
+    from forge import repo, story
+    from forge.git import item_records as git_item_records
+    from forge.state.item_records import ITEM
+
+    match = ITEM.fullmatch(item)
+    if not match or not match["task"]:
+        return []
+    key = match["key"]
+    try:
+        top = repo.root(cwd)
+        ref = story.landed_ref(top)
+    except (OSError, ValueError, repo.Refused, subprocess.CalledProcessError):
+        return []
+    if repo.run("git", "rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=top).returncode != 0:
+        return []
+    try:
+        if not git_item_records.merged(ref, item, top):
+            return []
+        shipped_path = repo.state_path(item)
+        shipped_at = story.merged_at(top, ref, shipped_path)
+        if not shipped_at:
+            return []
+        shipped_commit = repo.git(
+            "log", "--first-parent", "--diff-filter=A", "-1", "--format=%H", ref, "--", shipped_path,
+            cwd=top,
+        ).strip()
+        own_plan = story.show(top, ref, f"plans/{key}.md")
+        if not own_plan:
+            return []
+        own_parsed = story.parse(own_plan, top=top, ref=ref, key=key)
+    except (OSError, ValueError, repo.Refused, subprocess.CalledProcessError):
+        return []
+
+    candidate_stories: list[tuple[str, list[dict[str, Any]]]] = [(key, own_parsed["tasks"])]
+    ls_plans = repo.run("git", "ls-tree", "--name-only", ref, "plans/", cwd=top)
+    if ls_plans.returncode == 0:
+        for entry in sorted(ls_plans.stdout.splitlines()):
+            name = entry.strip().removeprefix("plans/")
+            if not name.endswith(".md"):
+                continue
+            other_key = name.removesuffix(".md")
+            if other_key == key or not story.KEY.fullmatch(other_key):
+                continue
+            other_text = story.show(top, ref, f"plans/{other_key}.md")
+            if not other_text or key not in other_text:
+                continue
+            try:
+                other_parsed = story.parse(other_text, top=top, ref=ref, key=other_key)
+            except (OSError, ValueError, repo.Refused, subprocess.CalledProcessError):
+                continue
+            candidate_stories.append((other_key, other_parsed["tasks"]))
+
+    merged_cache: dict[str, bool] = {item: True}
+    merged_at_cache: dict[str, str] = {item: shipped_at}
+    commit_cache: dict[str, str] = {item: shipped_commit}
+
+    def is_merged(target: str) -> bool:
+        if target not in merged_cache:
+            try:
+                merged_cache[target] = git_item_records.merged(ref, target, top)
+            except (OSError, ValueError, repo.Refused, subprocess.CalledProcessError):
+                merged_cache[target] = False
+        return merged_cache[target]
+
+    def merged_after_shipped(dep: str) -> bool:
+        if dep == item:
+            return False
+        if dep not in merged_at_cache:
+            try:
+                dep_path = repo.state_path(dep)
+                merged_at_cache[dep] = story.merged_at(top, ref, dep_path)
+            except (OSError, ValueError, repo.Refused, subprocess.CalledProcessError):
+                merged_at_cache[dep] = ""
+        dep_at = merged_at_cache[dep]
+        if not dep_at:
+            return True
+        if dep_at > shipped_at:
+            return True
+        if dep_at < shipped_at:
+            return False
+        if dep not in commit_cache:
+            try:
+                dep_path = repo.state_path(dep)
+                commit_cache[dep] = repo.git(
+                    "log", "--first-parent", "--diff-filter=A", "-1", "--format=%H", ref, "--", dep_path,
+                    cwd=top,
+                ).strip()
+            except (OSError, ValueError, repo.Refused, subprocess.CalledProcessError):
+                commit_cache[dep] = ""
+        dep_commit = commit_cache[dep]
+        if not dep_commit or not shipped_commit:
+            return True
+        if dep_commit == shipped_commit:
+            return False
+        return repo.run(
+            "git", "merge-base", "--is-ancestor", shipped_commit, dep_commit, cwd=top,
+        ).returncode == 0
+
+    unblocked: list[str] = []
+    seen: set[str] = set()
+    for story_key, tasks in candidate_stories:
+        for row in tasks:
+            downstream = f"{story_key}/{row['id']}"
+            if downstream in seen:
+                continue
+            after = row["after"]
+            if item not in after:
+                continue
+            if is_merged(downstream):
+                continue
+            if not all(is_merged(dep) for dep in after):
+                continue
+            if any(merged_after_shipped(dep) for dep in after):
+                continue
+            seen.add(downstream)
+            unblocked.append(downstream)
+    return unblocked
+
+
 def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
          to: str | None = None, session: str | None = None,
          thread_ts: str | None = None, ack_ts: str | None = None,
@@ -374,8 +625,20 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
         machine=resolved_machine,
         item=clean_item,
     )
+    pr_link = _local_pr_link(cwd, clean_item) if clean_item else None
+    unblocks = (
+        _verified_unblocks(cwd, clean_item)
+        if clean_item and normalized_kind == "shipped"
+        else []
+    )
+    meta = slack_format.format_item_meta(
+        text,
+        pr_number=pr_link[0] if pr_link else None,
+        pr_url=pr_link[1] if pr_link else None,
+        unblocks=unblocks,
+    )
     blocks = slack_format.format_blocks(
-        text, kind=normalized_kind, address=address, signature=signature,
+        text, kind=normalized_kind, address=address, signature=signature, meta=meta,
     )
     result = post_message(
         data["bot_token"], project["channel"], body, thread_ts=clean_thread, blocks=blocks,

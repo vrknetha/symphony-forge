@@ -2644,3 +2644,286 @@ def test_4_active_thread_follow_replies():
             repo_root / ".codex/skills/forge/run-reference.md",
         ):
             assert synced.read_text(encoding="utf-8") == ref_text
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_5_enriched_item_cards_and_verified_unblocks():
+    with tempfile.TemporaryDirectory(prefix="sux2-cards-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        home = root / "home"
+        home.mkdir()
+        xdg = root / "config"
+        posts_log = root / "posts.jsonl"
+        stub = root / "stub"
+        stub.mkdir()
+        (stub / "sitecustomize.py").write_text(FAKE_SETUP_WEB_CLIENT, encoding="utf-8")
+
+        def git(cwd: Path, *args: str, date: str | None = None) -> str:
+            env = {**os.environ}
+            if date is not None:
+                env["GIT_AUTHOR_DATE"] = date
+                env["GIT_COMMITTER_DATE"] = date
+            proc = subprocess.run(
+                ["git", *args],
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            return proc.stdout.strip()
+
+        def init_committed_repo(path: Path, *, branch: str = "main") -> Path:
+            path.mkdir(parents=True, exist_ok=True)
+            git(path, "init", "-q", "-b", branch)
+            git(path, "config", "user.name", "Ravi")
+            git(path, "config", "user.email", "ravi@example.com")
+            return path.resolve()
+
+        # Repo 1: real origin/main with story plans GC06 and GC07.
+        bare = root / "origin.git"
+        bare.mkdir()
+        git(bare, "init", "-q", "--bare", "-b", "main")
+        repo = init_committed_repo(root / "shop")
+        git(repo, "remote", "add", "origin", str(bare))
+
+        plan_gc06 = (
+            "# Release checkout\n\n"
+            "## What changes for you\n\n"
+            "- Checkout ships cleanly.\n\n"
+            "## Done when\n\n"
+            "1. All parts land.\n\n"
+            "## Tasks\n\n"
+            "New moving parts: none\n\n"
+            "| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| PART-A | Part A | First prerequisite | 1 | `a.py` | `tests/test_a.py` | none | no | |\n"
+            "| PART-B | Part B | Second prerequisite | 1 | `b.py` | `tests/test_b.py` | none | no | |\n"
+            "| EARLY | Early | Already merged dependent | 1 | `e.py` | `tests/test_e.py` | PART-A | no | |\n"
+            "| RELEASE | Release | Waits for A and B | 1 | `r.py` | `tests/test_r.py` | PART-A, PART-B | no | |\n"
+            "| LATER | Later | Waits for Release | 1 | `l.py` | `tests/test_l.py` | RELEASE | no | |\n\n"
+            "## Risks\n\n"
+            "Risks: none one-way.\n"
+        )
+        plan_gc07 = (
+            "# Followup story\n\n"
+            "## What changes for you\n\n"
+            "- Cross-story followup lands.\n\n"
+            "## Done when\n\n"
+            "1. Followup lands.\n\n"
+            "## Tasks\n\n"
+            "New moving parts: none\n\n"
+            "| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |\n"
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n"
+            "| FOLLOWUP | Followup | Cross-story dependent | 1 | `f.py` | `tests/test_f.py` | GC06/PART-A, GC06/PART-B | no | |\n\n"
+            "## Risks\n\n"
+            "Risks: none one-way.\n"
+        )
+
+        (repo / "plans").mkdir(parents=True)
+        (repo / "plans/GC06.md").write_text(plan_gc06, encoding="utf-8")
+        (repo / "plans/GC07.md").write_text(plan_gc07, encoding="utf-8")
+        git(repo, "add", "plans/GC06.md", "plans/GC07.md")
+        git(repo, "commit", "-q", "-m", "Add plans", date="2026-12-15T09:00:00Z")
+        git(repo, "push", "-q", "-u", "origin", "main")
+        git(repo, "remote", "set-head", "origin", "main")
+
+        # Repo 2: missing default branch and missing plan (only branch `wip`),
+        # plus GitHub HTTPS origin to verify events.jsonl-only PR URL derivation.
+        repo_unverified = init_committed_repo(root / "no-main", branch="wip")
+        git(repo_unverified, "remote", "add", "origin", "https://github.com/acme/other.git")
+        (repo_unverified / "README.md").write_text("hi\n", encoding="utf-8")
+        git(repo_unverified, "add", "README.md")
+        git(repo_unverified, "commit", "-q", "-m", "Init wip", date="2026-12-15T09:00:00Z")
+
+        # Write local Forge records matching close.py:1085 and board_facts.py:369-387.
+        forge_dir = repo / ".git/forge"
+        forge_dir.mkdir(parents=True, exist_ok=True)
+        (forge_dir / "events.jsonl").write_text(
+            json.dumps({
+                "id": "ev-pr-628",
+                "item": "GC06/PART-A",
+                "event": "pull request published",
+                "at": "2026-12-15T09:30:00+00:00",
+                "round": 1,
+                "number": 628,
+            }) + "\n",
+            encoding="utf-8",
+        )
+        (forge_dir / "prs-cache.json").write_text(
+            json.dumps({
+                "at": "2026-12-15T09:35:00+00:00",
+                "open_snapshot": [
+                    {
+                        "number": 629,
+                        "url": "https://github.com/acme/shop/pull/629",
+                        "headRefName": "task/GC06-PART-B",
+                        "state": "OPEN",
+                    },
+                ],
+                "data": {
+                    "open": [],
+                    "weeks": [
+                        {
+                            "start": "2026-12-14T00:00:00+00:00",
+                            "complete": True,
+                            "prs": [
+                                {
+                                    "number": 628,
+                                    "url": "https://github.com/acme/shop/pull/628",
+                                    "headRefName": "task/GC06-PART-A",
+                                    "state": "MERGED",
+                                },
+                            ],
+                        },
+                    ],
+                },
+            }),
+            encoding="utf-8",
+        )
+
+        # Repo 2 has events.jsonl only (no prs-cache.json) and GitHub origin URL.
+        other_forge_dir = repo_unverified / ".git/forge"
+        other_forge_dir.mkdir(parents=True, exist_ok=True)
+        (other_forge_dir / "events.jsonl").write_text(
+            json.dumps({
+                "id": "ev-pr-701",
+                "item": "GC06/PART-A",
+                "event": "pull request published",
+                "at": "2026-12-15T09:30:00+00:00",
+                "round": 1,
+                "number": 701,
+            }) + "\n",
+            encoding="utf-8",
+        )
+
+        cfg_dir = xdg / "forge"
+        cfg_dir.mkdir(parents=True)
+        cfg_file = cfg_dir / "slack.toml"
+        cfg_file.write_text(
+            'app_token = "xapp-1-cards"\n'
+            'bot_token = "xoxb-cards"\n'
+            'team_id = "T1"\n'
+            'user_id = "U1"\n'
+            'machine = "laptop"\n\n'
+            '[bots]\n'
+            'B1 = "U1"\n\n'
+            '[people]\n'
+            'ravi = "U1"\n\n'
+            f'[projects."{repo}"]\n'
+            'channel = "C1"\n'
+            'sessions = ["main"]\n\n'
+            f'[projects."{repo_unverified}"]\n'
+            'channel = "C2"\n'
+            'sessions = ["main"]\n',
+            encoding="utf-8",
+        )
+        os.chmod(cfg_file, 0o600)
+
+        env = {
+            **os.environ,
+            "HOME": str(home),
+            "XDG_CONFIG_HOME": str(xdg),
+            "PYTHONPATH": os.pathsep.join((str(stub), str(SOURCE))),
+            "FORGE_TEST_POSTS": str(posts_log),
+        }
+
+        def send_card(cwd: Path, *args: str) -> dict:
+            before = len(posts_log.read_text(encoding="utf-8").splitlines()) if posts_log.exists() else 0
+            proc = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "send", *args],
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            assert proc.returncode == 0, proc.stdout + proc.stderr
+            lines = posts_log.read_text(encoding="utf-8").splitlines()
+            assert len(lines) == before + 1
+            return json.loads(lines[-1])
+
+        def section_text(post: dict) -> str:
+            return post["blocks"][0]["text"]["text"]
+
+        # 1. Shipped item NOT yet merged on origin/main -> clickable PR link shown, Unblocks omitted.
+        p1 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-A", "Shipped PART-A.")
+        assert "<https://github.com/acme/shop/pull/628|PR #628>" in section_text(p1)
+        assert "Unblocks:" not in section_text(p1)
+
+        # 2. Merge PART-A and EARLY (at T1), leaving PART-B unmerged.
+        tasks_dir = repo / ".factory/stories/GC06/tasks"
+        tasks_dir.mkdir(parents=True, exist_ok=True)
+        (tasks_dir / "PART-A.json").write_text(json.dumps({"branch": "task/GC06-PART-A", "status": "done"}), encoding="utf-8")
+        (tasks_dir / "EARLY.json").write_text(json.dumps({"branch": "task/GC06-EARLY", "status": "done"}), encoding="utf-8")
+        git(repo, "add", ".factory/stories/GC06/tasks/PART-A.json", ".factory/stories/GC06/tasks/EARLY.json")
+        git(repo, "commit", "-q", "-m", "Merge PART-A and EARLY", date="2026-12-15T10:00:00Z")
+        git(repo, "push", "-q", "origin", "main")
+
+        # PART-A is merged, EARLY is already merged, PART-B is still unmerged -> Unblocks omitted.
+        p2 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-A", "Shipped PART-A.")
+        assert "<https://github.com/acme/shop/pull/628|PR #628>" in section_text(p2)
+        assert "Unblocks:" not in section_text(p2)
+        assert "GC06/EARLY" not in section_text(p2)
+        assert "GC06/RELEASE" not in section_text(p2)
+
+        # 3. Merge PART-B (at T2 > T1). Now both prerequisites of RELEASE and FOLLOWUP are merged,
+        # and PART-B is the last prerequisite to merge.
+        (tasks_dir / "PART-B.json").write_text(json.dumps({"branch": "task/GC06-PART-B", "status": "done"}), encoding="utf-8")
+        git(repo, "add", ".factory/stories/GC06/tasks/PART-B.json")
+        git(repo, "commit", "-q", "-m", "Merge PART-B", date="2026-12-15T11:00:00Z")
+        git(repo, "push", "-q", "origin", "main")
+
+        p3 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-B", "Merged PART-B.")
+        s3 = section_text(p3)
+        assert "<https://github.com/acme/shop/pull/629|PR #629> · Unblocks: GC06/RELEASE, GC07/FOLLOWUP" in s3
+        assert "GC06/EARLY" not in s3
+        assert "GC06/LATER" not in s3
+
+        # 4. Delayed shipped card for earlier prerequisite PART-A (T1 < T2) must NOT credit PART-A.
+        p4 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-A", "Late shipped notice for PART-A.")
+        s4 = section_text(p4)
+        assert "<https://github.com/acme/shop/pull/628|PR #628>" in s4
+        assert "Unblocks:" not in s4
+
+        # 5. Non-shipped kind shows PR link without Unblocks.
+        p5 = send_card(repo, "--kind", "fyi", "--item", "GC06/PART-B", "Heads up on PART-B.")
+        s5 = section_text(p5)
+        assert "<https://github.com/acme/shop/pull/629|PR #629>" in s5
+        assert "Unblocks:" not in s5
+
+        # 6. Body deduplication: do not repeat PR #629 or GC06/RELEASE already in body.
+        p6 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-B", "Merged PR #629 — GC06/RELEASE is ready.")
+        s6 = section_text(p6)
+        assert s6.endswith("\nUnblocks: GC07/FOLLOWUP")
+        assert "<https://github.com/acme/shop/pull/629|PR #629>" not in s6
+
+        p7 = send_card(
+            repo, "--kind", "shipped", "--item", "GC06/PART-B",
+            "Merged https://github.com/acme/shop/pull/629; unblocks GC06/RELEASE and GC07/FOLLOWUP.",
+        )
+        assert len(section_text(p7).splitlines()) == 2  # lead + body only; no duplicate metadata line
+
+        # 7. Missing default branch / missing plan omits Unblocks cleanly while still deriving PR URL
+        # from events.jsonl + GitHub origin remote when prs-cache.json is absent.
+        p8 = send_card(repo_unverified, "--kind", "shipped", "--item", "GC06/PART-A", "Shipped without main.")
+        s8 = section_text(p8)
+        assert "<https://github.com/acme/other/pull/701|PR #701>" in s8
+        assert "Unblocks:" not in s8
+
+        # 8. Unknown item without local PR records omits metadata cleanly.
+        p9 = send_card(repo, "--kind", "fyi", "--item", "GC06/LATER", "Queued for later.")
+        assert len(section_text(p9).splitlines()) == 2
+
+        # 9. Guides stay under 61,500 bytes and document enriched item cards.
+        repo_root = SOURCE.parent
+        assert len((repo_root / "src/forge/templates/skill.md").read_bytes()) < 61_500
+        ref_text = (repo_root / "src/forge/templates/run-reference.md").read_text(encoding="utf-8")
+        assert "Enriched item cards" in ref_text
+        assert "Unblocks:" in ref_text
+        for synced in (
+            repo_root / ".claude/skills/forge/run-reference.md",
+            repo_root / ".codex/skills/forge/run-reference.md",
+        ):
+            assert synced.read_text(encoding="utf-8") == ref_text
