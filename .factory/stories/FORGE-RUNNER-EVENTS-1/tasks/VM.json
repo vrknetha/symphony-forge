@@ -158,7 +158,7 @@
     "last_finding_number": 8,
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -290,6 +290,11 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T12:51:50.099121+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -302,12 +307,10 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "3ad62122-c794-4ed7-98a8-574c669bdbe4",
-    "head": "f76f12d8036b3067537fcdc461bdbfc06b2dfe5f",
-    "keys": {
-      "the open P0 not done: a vm advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings. in src/forge/close.py": 1
-    },
-    "round": 1
+    "close": "5919eb22-81f1-4490-b804-aa12c4928ddb",
+    "head": "88dbd7efc4e748c82742df3d7b9070ccce9dc5b9",
+    "keys": {},
+    "round": 2
   },
   "touch_ids": [
     "9589c31f2ddf816fce7fd415"
