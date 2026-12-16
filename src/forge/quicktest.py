@@ -2,38 +2,214 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
+import subprocess
 from pathlib import Path
 from typing import Any
 
-from forge import init
+from forge import init, repo
+
+
+def group_command(cfg: dict[str, Any]) -> str:
+    """The PR command, or the full command that Forge's pytest picker splits."""
+    command = cfg.get("fast_test") or cfg["test"]
+    return cfg["test"] if re.search(r"\bforge test --pytest(?:\s|$)", command) else command
+
+
+def group_warning(top: Path, cfg: dict[str, Any]) -> str:
+    """Explain why CI uses one group for an unsplittable test command."""
+    command = group_command(cfg)
+    if (cfg.get("groups", 1) > 1 and "{group}" not in command
+            and not repo.pytest_split(top, command)):
+        return ("CI uses one group because the test command has no {group} placeholder. "
+                "Add the runner's shard options with {group} and {groups} to use more groups.")
+    return ""
+
+
+NPM_VALUE_OPTIONS = ("--package", "-p", "--workspace", "-w", "--cache", "--prefix", "--registry",
+                     "--userconfig", "--globalconfig")
 
 
 def _npm_runner_index(words: list[str]) -> int:
-    index = 2
+    return _runner_index(words, 2, NPM_VALUE_OPTIONS)
+
+
+def _runner_index(words: list[str], index: int, value_options: tuple[str, ...]) -> int:
     while index < len(words) and words[index].startswith("-"):
         if words[index] == "--":
             return index + 1
-        index += 2 if words[index] in ("--package", "-p", "--workspace", "-w", "--cache",
-                                      "--prefix", "--registry", "--userconfig", "--globalconfig") else 1
+        index += 2 if words[index] in value_options else 1
     return index
 
 
-def test_parts(top: Path, command: str) -> list[tuple[str, str, str]]:
-    """Classify the same runner and setup parts for advice and Python-only execution."""
+def _scripts(top: Path) -> dict[str, str]:
     package = top / "package.json"
-    scripts = json.loads(package.read_text("utf-8")).get("scripts", {}) if package.is_file() else {}
+    return json.loads(package.read_text("utf-8")).get("scripts", {}) if package.is_file() else {}
+
+
+def _packages(top: Path) -> dict[str, Any]:
+    package_path = top / "package.json"
+    if not package_path.is_file():
+        return {}
+    try:
+        package = json.loads(package_path.read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(package, dict):
+        return {}
+    packages = {}
+    for section in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies"):
+        section_packages = package.get(section, {})
+        if isinstance(section_packages, dict):
+            packages.update(section_packages)
+    return packages
+
+
+def faster_checks(top: Path) -> None:
+    """Name faster checks that fit this repo without changing its setup."""
+    packages = _packages(top)
+    if "@typescript/native" not in packages and isinstance(packages.get("typescript"), str):
+        match = re.match(r"^[~^>=v]*(\d+(?:\.\d+){0,2})(?:\b|$)", packages["typescript"].strip())
+        if match and int(match[1].split(".", 1)[0]) < 7:
+            print("Faster type checks: TypeScript 7's native compiler can replace TypeScript "
+                  f"{match[1]} here. Follow \"Faster checks for an existing app\" in the Forge guide, "
+                  "then ask the owner.", flush=True)
+    if "eslint" in packages and "oxlint" not in packages:
+        print("Faster lint: Oxlint can replace ESLint here. Follow \"Faster checks for an existing app\" "
+              "in the Forge guide, then ask the owner.", flush=True)
+    if "oxlint" in packages and "@interfere/landmines" not in packages:
+        print("Honest tests: the landmines testing rules can stop mocks, fixed sleeps and retries in tests "
+              "here. Follow \"Faster checks for an existing app\" in the Forge guide, then ask the owner.",
+              flush=True)
+
+
+# Programs that only start another program, and the one word after Playwright or Cypress that runs tests.
+LAUNCHERS = {"npx", "npm", "pnpm", "yarn", "bun", "bunx", "corepack", "exec", "dlx", "cross-env"}
+BROWSER_RUNNERS = {"playwright": "test", "cypress": "run"}
+SHELL_OPERATORS = re.compile(r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|[<>]&(?:\d+|-)|(?P<operator>[&;|]+)""")
+
+
+def _operators(command: str):
+    return (match for match in SHELL_OPERATORS.finditer(command) if match["operator"])
+
+
+def _steps(command: str, operators: set[str]) -> list[str]:
+    parts = []
+    start = 0
+    for match in _operators(command):
+        if match["operator"] in operators:
+            parts.append(command[start:match.start()])
+            start = match.end()
+    return [*parts, command[start:]]
+
+
+def lint_steps(top: Path, cfg: dict, base: str) -> list[str]:
+    """Keep standalone lint invocations and the directory changes that lead to them."""
+    command = repo.grouped(top, group_command(cfg)).replace("{base}", base)
+    if "\n" in command.strip() or any(match["operator"] != "&&" for match in _operators(command)):
+        return []
+    steps = []
+    directories = []
+    for part in _steps(command, {"&&"}):
+        try:
+            words = shlex.split(part)
+        except ValueError:
+            return []
+        if words[:1] == ["cd"]:
+            if len(words) != 2:
+                return []
+            directories.append(part.strip())
+            top = top / words[1]
+            continue
+        if words[:2] == ["node", "scripts/test.mjs"] and (top / "package.json").is_file():
+            package = json.loads((top / "package.json").read_text("utf-8"))
+            manager = package.get("packageManager", "").partition("@")[0]
+            if manager not in ("pnpm", "yarn", "npm") or not package.get("scripts", {}).get("lint"):
+                continue
+            part = f"corepack {manager} run lint"
+            words = part.split()
+        if words[:1] == ["corepack"]:
+            words = words[1:]
+        package_run = words[:1] in (["npm"], ["pnpm"], ["yarn"], ["bun"])
+        if package_run or words[:1] in (["npx"], ["uv"], ["poetry"]):
+            options = (("--directory", "-C", "--project", "--python", "-p", "--with", "--group", "--package")
+                       if words[0] in ("uv", "poetry") else
+                       NPM_VALUE_OPTIONS + ("--cwd", "--dir", "-C", "--filter", "-F"))
+            index = _runner_index(words, 1, options)
+            if index < len(words) and words[index] in ("run", "run-script", "exec"):
+                index = _runner_index(words, index + 1, options)
+            words = words[index:]
+        if package_run and words[:1] == ["lint"]:
+            scripts = _scripts(top)
+            if any(re.search(r"\b(?:test|pytest|vitest|jest|playwright|cypress)\b", scripts.get(name, ""))
+                   for name in ("prelint", "lint", "postlint")):
+                continue
+        if words and re.fullmatch(r"(?:node|python(?:3(?:\.\d+)?)?)(?:\.exe)?", Path(words[0]).name):
+            words = words[2:] if words[1:2] == ["-m"] else words[1:]
+        if words and (Path(words[0]).stem in {"lint", "eslint", "oxlint", "flake8", "pylint"}
+                      or words[:2] == ["ruff", "check"]):
+            steps.append(" && ".join([*directories, part.strip()]))
+    return steps
+
+
+def _browser_step(part: str, scripts: dict[str, str]) -> bool:
+    """Is this step one Playwright or Cypress run, direct or as the only command of a package script?
+
+    A step or script that chains commands (&& ; | &), or a script that has a pre or post script
+    (npm runs those with it), does more than the browser run, so it is not one."""
+    if next(_operators(part), None):
+        return False
+    try:
+        words = shlex.split(part)
+        if words[:1] == ["corepack"]:
+            words = words[1:]
+        if words[:1] in (["npm"], ["pnpm"], ["yarn"], ["bun"]):
+            script = words[2] if len(words) > 2 and words[1] in ("run", "run-script") else (
+                words[1] if len(words) > 1 else "")
+            body = scripts.get(script)
+            if body is not None:
+                if next(_operators(body), None) or f"pre{script}" in scripts or f"post{script}" in scripts:
+                    return False
+                words = shlex.split(body)
+    except ValueError:
+        return False
+    if {"vitest", "jest"}.intersection(words):
+        return False
+    rest = iter(enumerate(words))
+    for index, word in rest:
+        if word.startswith("-"):  # a launcher option; an option's value is not a program
+            if word in NPM_VALUE_OPTIONS:
+                next(rest, None)
+            continue
+        name = word.replace("\\", "/").rsplit("/", 1)[-1]
+        if name in BROWSER_RUNNERS and words[index + 1:index + 2] == [BROWSER_RUNNERS[name]]:
+            return True
+        if name not in LAUNCHERS and "=" not in name:
+            return False  # another program, such as a lint step or a script runner
+    return False
+
+
+def test_parts(top: Path, command: str, *, classify_browser: bool = True,
+               follow_directories: bool = False) -> list[tuple[str, str, str]]:
+    """Classify the same runner and setup parts for advice and Python-only execution."""
+    scripts = _scripts(top)
     parts = []
     if command == init.NODE_TEST:
         command = command.partition("(")[2][:-1]
     # ponytail: recognize straight && pipelines and Forge's Node wrapper; adapt other shell flows in the agent.
-    for part in command.split("&&"):
+    for part in _steps(command, {"&&"}):
         part = part.strip()
         try:
             words = shlex.split(part)
         except ValueError:
             return []
+        if follow_directories and words[:1] == ["cd"] and len(words) == 2:
+            top = top / words[1]
+            if not top.is_dir():
+                return []
+            scripts = _scripts(top)
         names = [word.replace("\\", "/").rsplit("/", 1)[-1] for word in words]
         runner_words = words
         passthrough = ""
@@ -54,12 +230,113 @@ def test_parts(top: Path, command: str) -> list[tuple[str, str, str]]:
             kind = "python"
         elif words and words[0] in ("npm", "pnpm", "yarn", "bun") and len(words) > 1 and words[1] in ("ci", "install"):
             kind = "node-install"
+        elif classify_browser and kind not in ("vitest", "jest") and _browser_step(part, scripts):
+            kind = "browser"
         parts.append((kind, part, passthrough))
     return parts
 
 
+def round_js_commands(top: Path, setup: list[str], kind: str, part: str,
+                      passthrough: str, base: str) -> tuple[str, str] | None:
+    """Build a list-only invocation without running the standalone setup steps."""
+    cwd = top
+    context = []
+    for step in setup:
+        words = shlex.split(step)
+        if words[:1] == ["cd"]:
+            if len(words) != 2 or not (cwd / words[1]).is_dir():
+                return None
+            cwd = (cwd / words[1]).resolve()
+        if words[:1] in (["cd"], ["export"], ["set"]):
+            context.append(step)
+    words = shlex.split(part)
+    script_index = 2 if words[1:2] in (["run"], ["run-script"]) else 1
+    manager = words[0]
+    scripts = _scripts(cwd)
+    if (manager in {"npm", "pnpm", "yarn", "bun"} and len(words) > script_index
+            and (script := words[script_index]) in scripts):
+        body = scripts[script]
+        if next(_operators(body), None) or "pre" + script in scripts or "post" + script in scripts:
+            return None
+        launcher = ["npm", "exec", "--yes=false", "--"] if manager == "npm" else [manager, "exec"]
+        words = launcher + shlex.split(body) + [word for word in words[script_index + 1:] if word != "--"]
+    elif words[:2] == ["npm", "exec"] and "--" not in words:
+        index = _npm_runner_index(words)
+        words.insert(index, "--")
+        quote = subprocess.list2cmdline if os.name == "nt" else shlex.join
+        part = quote(words)
+    runner = next((index for index, word in enumerate(words)
+                   if word.replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".cmd") == kind), None)
+    if runner is None:
+        return None
+    if runner and words[0] not in LAUNCHERS:
+        return None
+    args = words[runner + 1:]
+    if any(word.split("=", 1)[0] in {"--onlyChanged", "-o", "--lastCommit", "--findRelatedTests",
+                                   "--watch", "--watchAll", "--related", "--listTests", "--json"} for word in args):
+        return None
+    flag = "--changed" if kind == "vitest" else "--changedSince"
+    selectors = [(word.split("=", 1)[0], word.partition("=")[2] or next(iter(args[i + 1:]), ""))
+                 for i, word in enumerate(args) if word.split("=", 1)[0] in {"--changed", "--changedSince"}]
+    if selectors and selectors != [(flag, base)]:
+        return None
+    quote = subprocess.list2cmdline if os.name == "nt" else shlex.join
+    changed = ([] if selectors else [flag, base]) + ([] if "--passWithNoTests" in args else ["--passWithNoTests"])
+    discovery = words[:]
+    if kind == "vitest":
+        if discovery[runner + 1:runner + 2] == ["run"]:
+            discovery.pop(runner + 1)
+        discovery.insert(runner + 1, "list")
+        discover_args = ["--filesOnly", "--json"]
+        if "--run" not in args:
+            changed.append("--run")
+    else:
+        discover_args = ["--listTests", "--json"]
+        if "--ci" not in args:
+            changed.append("--ci")
+    if discovery[:1] == ["npx"] and "--no-install" not in discovery[:runner]:
+        discovery.insert(1, "--no-install")
+    elif discovery[:2] == ["npm", "exec"] and "--yes=false" not in discovery[:runner]:
+        discovery.insert(2, "--yes=false")
+    return " && ".join([*context, quote(discovery + changed + discover_args)]), (
+        part + passthrough + " " + quote(changed))
+
+
+def _combined_script(top: Path, command: str) -> str:
+    """The first package script in the command whose body chains steps, or empty."""
+    if command == init.NODE_TEST:  # Forge's generated wrapper: look inside it
+        command = command.partition("(")[2][:-1]
+    try:
+        scripts = _scripts(top)
+        operators = {"&&", "||", ";", "|"}
+        for part in _steps(command, operators):
+            words = shlex.split(part)
+            if words[:1] == ["corepack"]:
+                words = words[1:]
+            if not words or words[0] not in ("npm", "pnpm", "yarn", "bun"):
+                continue
+            # `npm ci` and `npm install` are not package scripts, even when a script has that name.
+            if len(words) < 2 or words[1] in ("ci", "install"):
+                continue
+            name = words[2] if words[1] in ("run", "run-script") and len(words) > 2 else words[1]
+            # An operator inside quotes, such as a test name "a|b", is part of one step.
+            if any(match["operator"] in operators for match in _operators(scripts.get(name, ""))):
+                return name
+    except (OSError, ValueError, AttributeError):
+        pass  # no readable package scripts: skip this advice instead of crashing sync or setup
+    return ""
+
+
+def combined_note(top: Path, cfg: dict[str, Any]) -> None:
+    """One line for a combined test script with no fast_test; Forge suggests no command for it."""
+    if not cfg["fast_test"] and (script := _combined_script(top, cfg["test"])):
+        print(f'The test setting runs the combined script "{script}", so Forge cannot limit its tests '
+              "to the change. Write a fast_test for this repo as the Forge guide says, then ask the owner.",
+              flush=True)
+
+
 def suggest(top: Path, cfg: dict[str, Any]) -> None:
-    if cfg["fast_test"]:
+    if cfg["fast_test"] or _combined_script(top, cfg["test"]):  # combined_note names that case
         return
     python = any((top / marker).is_file() for marker in
                  ("pyproject.toml", "pytest.ini", "setup.py", "requirements.txt"))

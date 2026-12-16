@@ -20,3 +20,6 @@ dist/
 # Logs and local worktrees
 *.log
 .worktrees/
+forge.local.toml
+.forge/screens/
+.forge/wait/

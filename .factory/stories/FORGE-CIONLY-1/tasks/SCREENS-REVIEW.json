@@ -1,0 +1,87 @@
+{
+  "branch": "task/FORGE-CIONLY-1-SCREENS-REVIEW",
+  "chat": {
+    "approval": "62eb0fc109b2bcfe84f2e307d1888cfdb94ff167f7b62d06365c42d0e7d326a5",
+    "claude": null,
+    "conversation": "01a2706a-0cd8-70d3-8815-beaaf061e3b6",
+    "head": null,
+    "start": "0a54ad912ad4b34c77498970aa7f732645fb702a"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_fix_round() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 741,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Direct forge work and land summaries drop pre-review screen CI failures",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e3060f5afc31d5710898a683f93058d3b2a56ea8b5232b818c4e7e713850e41b",
+    "changed": "b97bdaa5107451bebaaeb547a1d62d28bf0e707c985eb3ce1c487cae349d5051",
+    "commit": "4e5df15f352f463d1db35e1df684d127c4641581",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 1, Work 1, Harm 1\nPre-merge git ancestry confirms `v1.2.59` (`da1e8e6dc8dc5d9c1f6a5df5f7107608d5108405`, commit `1fd89eba280a1876d0ecea0ac174a3379d8502b5`) is an ancestor of this branch and excludes `src/forge/review_screens.py` and `tests/test_ci_review_screens.py`. Final proof that the first release containing this change follows `v1.2.59` can only exist after merge.\nCheck: Verify the first Forge release containing this merged change has a version after v1.2.59 and record that order in the release proof.\nOwner: release coordinator",
+        "file": "src/forge/review_screens.py",
+        "follow_up": "Pending after merge",
+        "gain": 1,
+        "harm": 1,
+        "line": 1,
+        "priority": "P2",
+        "title": "After merge: This ships after v1.2.59.",
+        "work": 1
+      }
+    ],
+    "id": "3630cb09-8bdb-4739-b5b4-2ebb7c13b2a3",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T17:18:03.764242+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T17:18:45.972018+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T17:56:50.061287+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T17:56:54.723595+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:10:42.721988+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "ca9adfdc-c363-4030-bcd4-b2989b691556",
+    "head": "856f12de531c25452e94dfaf9913fe8666282792",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

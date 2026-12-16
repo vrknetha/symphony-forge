@@ -1,0 +1,60 @@
+{
+  "base": "a125a8e0df07917de74b24d25f15cf49271ad475",
+  "branch": "fix/forge-already-rewrites-absolute-paths-un",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22d5c-b82d-7721-a925-856aee7ad181",
+    "head": null,
+    "start": "50f87abcb7eb7579effd481cbba1b57ae9e743c8"
+  },
+  "done_when": "Two tests verify that an absolute path inside the review checkout is kept as a repository-relative path and that an outside path drops only its finding, with a note, while the review completes without a rerun.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2a1c9746181a2420258c3f92e9119ce960aeafd2ea9a527c8f567fa78f290c27",
+    "changed": "aac2f0b7e1253c8b956d13c4532cca931c1acd96f88324d0ebb2cff7776c641a",
+    "commit": "bb88c819b11f6fc63861f4ef963435d36f1a704f",
+    "dismissals": [],
+    "findings": [],
+    "id": "50748c54-6a60-4a7d-bc0e-bef8f5002c7a",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T16:49:18.308892+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T16:49:38.179832+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T16:58:47.505587+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T17:10:27.408130+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T17:28:40.225569+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f21a2009-fb35-4549-b7ba-410e7831f027",
+    "head": "73d8b496db1885901fa82d1a5fd99d979d7ca28e",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Forge already rewrites absolute paths under the review checkout, but it passes outside paths to the helper, which can reject the entire review and force a rerun.",
+  "worker": "codex"
+}

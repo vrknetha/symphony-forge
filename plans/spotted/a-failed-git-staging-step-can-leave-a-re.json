@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/checks.py\tpublish_on_exit still pushes an unreviewed commit when git add or git commit fails",
+      "kind": "edge",
+      "path": "src/forge/checks.py",
+      "line": 60,
+      "text": "publish_on_exit still pushes an unreviewed commit when git add or git commit fails",
+      "from": "review",
+      "item": "a-failed-git-staging-step-can-leave-a-re",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

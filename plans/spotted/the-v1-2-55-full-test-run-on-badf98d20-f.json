@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_ci_retries_failed_test_jobs.py\tGate: test_1_failed_test_jobs_retry_once_and_wait and test_2_other_failures_and_used_attempts_do_not_restart_ci\trerun-failed-group",
+      "kind": "bug",
+      "path": "tests/test_ci_retries_failed_test_jobs.py",
+      "line": 32,
+      "text": "Gate: test_1_failed_test_jobs_retry_once_and_wait and test_2_other_failures_and_used_attempts_do_not_restart_ci",
+      "from": "blocking",
+      "item": "rerun-failed-group",
+      "status": "done",
+      "closed_by": "the-v1-2-55-full-test-run-on-badf98d20-f"
+    },
+    {
+      "key": "bug\ttests/test_lanes_tests.py\tGive the new lane tests unique rule ownership\tFORGE-LANES-1/TESTS",
+      "kind": "bug",
+      "path": "tests/test_lanes_tests.py",
+      "line": 104,
+      "text": "Give the new lane tests unique rule ownership",
+      "from": "blocking",
+      "item": "FORGE-LANES-1/TESTS",
+      "status": "done",
+      "closed_by": "the-v1-2-55-full-test-run-on-badf98d20-f"
+    },
+    {
+      "key": "bug\ttests/test_lanes_tests.py\tNot done: forge stop ends a worker and its test run\tFORGE-LANES-1/TESTS",
+      "kind": "bug",
+      "path": "tests/test_lanes_tests.py",
+      "line": 222,
+      "text": "Not done: forge stop ends a worker and its test run",
+      "from": "blocking",
+      "item": "FORGE-LANES-1/TESTS",
+      "status": "done",
+      "closed_by": "the-v1-2-55-full-test-run-on-badf98d20-f"
+    },
+    {
+      "key": "bug\ttests/test_lanes_tests.py\tThe Ubuntu suite cannot confirm the Codex worker stopped; the case passes alone on the default branch, and the suite failure remains unresolved.",
+      "kind": "bug",
+      "path": "tests/test_lanes_tests.py",
+      "line": 309,
+      "text": "The Ubuntu suite cannot confirm the Codex worker stopped; the case passes alone on the default branch, and the suite failure remains unresolved.",
+      "from": "worker",
+      "item": "stacked-fix-count",
+      "status": "done",
+      "closed_by": "the-v1-2-55-full-test-run-on-badf98d20-f"
+    },
+    {
+      "key": "bug\ttests/test_lanes_tests.py\tThe dirty-picker case still expects the former empty-selection message after the command text changed.",
+      "kind": "bug",
+      "path": "tests/test_lanes_tests.py",
+      "line": 402,
+      "text": "The dirty-picker case still expects the former empty-selection message after the command text changed.",
+      "from": "worker",
+      "item": "waiting-part-names-a-merged-part",
+      "status": "done",
+      "closed_by": "the-v1-2-55-full-test-run-on-badf98d20-f"
+    },
+    {
+      "key": "edge\ttests/test_lanes_tests.py\tKill the Forge interpreter rather than its Windows launcher",
+      "kind": "edge",
+      "path": "tests/test_lanes_tests.py",
+      "line": 193,
+      "text": "Kill the Forge interpreter rather than its Windows launcher",
+      "from": "review",
+      "item": "FORGE-LANES-1/TESTS",
+      "status": "done",
+      "closed_by": "the-v1-2-55-full-test-run-on-badf98d20-f"
+    }
+  ]
+}

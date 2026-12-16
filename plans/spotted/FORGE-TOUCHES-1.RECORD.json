@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tplans/FORGE-TOUCHES-1.md\tThe part lists bare test filenames that the local test selector passes to pytest as missing paths.",
+      "kind": "bug",
+      "path": "plans/FORGE-TOUCHES-1.md",
+      "line": 47,
+      "text": "The part lists bare test filenames that the local test selector passes to pytest as missing paths.",
+      "from": "worker",
+      "item": "FORGE-TOUCHES-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_gencommit_guide.py\tThe guide test needs to allow the .forge/screens/ ignore entry that sync adds.",
+      "kind": "bug",
+      "path": "tests/test_gencommit_guide.py",
+      "line": 113,
+      "text": "The guide test needs to allow the .forge/screens/ ignore entry that sync adds.",
+      "from": "worker",
+      "item": "FORGE-TOUCHES-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_release_version.py\tThe default branch has stale render-check files and a stale ignore list.",
+      "kind": "bug",
+      "path": "tests/test_release_version.py",
+      "line": 68,
+      "text": "The default branch has stale render-check files and a stale ignore list.",
+      "from": "worker",
+      "item": "FORGE-TOUCHES-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_starter_app.py\tThe new TypeScript starter check expects the template ignore list, but setup now also ignores .forge/screens/.",
+      "kind": "bug",
+      "path": "tests/test_starter_app.py",
+      "line": 61,
+      "text": "The new TypeScript starter check expects the template ignore list, but setup now also ignores .forge/screens/.",
+      "from": "worker",
+      "item": "FORGE-TOUCHES-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_starter_tree.py\tFresh Python starter checks expect the template ignore list, but setup now also ignores .forge/screens/.",
+      "kind": "bug",
+      "path": "tests/test_starter_tree.py",
+      "line": 432,
+      "text": "Fresh Python starter checks expect the template ignore list, but setup now also ignores .forge/screens/.",
+      "from": "worker",
+      "item": "FORGE-TOUCHES-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/close.py\tA merged PR body over 65,536 bytes is now refused instead of trimmed, so the post-merge refresh keeps failing",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 971,
+      "text": "A merged PR body over 65,536 bytes is now refused instead of trimmed, so the post-merge refresh keeps failing",
+      "from": "review",
+      "item": "FORGE-TOUCHES-1/RECORD",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

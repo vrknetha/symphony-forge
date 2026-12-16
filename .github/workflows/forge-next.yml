@@ -1,107 +1,101 @@
 name: forge-next
 
-# Full suite: Linux on pull requests, all platforms on main and release tags; Windows installer checks on every event.
+# Pull requests run related Linux tests in forge.yml; plugin changes also run here. Nightly, release tag and manual runs also check installed-forge.
 
 on:
   pull_request:
+    paths:
+      - 'src/forge/mod/**'
+      - '.claude-plugin/marketplace.json'
+      - '.github/workflows/forge-next.yml'
   push:
-    branches: [main]
     tags: ['v*']
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
+# A newer pull request run cancels its predecessor; tags, nightly and manual runs stay independent.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 jobs:
-  windows-installers:
-    runs-on: windows-latest
+  plugin:
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --global @anthropic-ai/claude-code@2.1.322
       - uses: astral-sh/setup-uv@v6
-      - run: uv run --frozen --python 3.11 pytest tests/test_installers_explain_docker_start.py -q -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+      - name: Check and reload the plugin through the repository test entry
+        run: uv run --frozen --python 3.11 pytest tests/test_mod_sync.py -q -k 'native-plugin-checks or real-local-install' -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+      - name: Check that a real Claude Code session answers /forge
+        run: uv run --frozen --python 3.11 pytest tests/test_pane_session.py -q -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+      - name: Check that the pane draws real Forge data, including a large test log
+        run: uv run --frozen --python 3.11 pytest tests/test_pane_decision_and_test_output.py -q -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
 
-  plugin:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  installed-forge:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || matrix.os == 'macos-latest' && 20 || 10 }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --global @anthropic-ai/claude-code@2.1.291
-      - uses: astral-sh/setup-uv@v6
-      - name: Check and reload the plugin through the repository test entry
-        run: uv run --frozen --python 3.11 pytest tests/test_mod_sync.py -q -k 'native-plugin-checks or real-local-install' -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
-
-  tests:
-    env:
-      FORGE_CONTAINERS: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # Slower platforms need more runners as the suite grows.
-        include: >-
-          ${{ github.event_name == 'pull_request' &&
-            fromJSON('[{"os":"ubuntu-latest","group":1,"groups":6},
-            {"os":"ubuntu-latest","group":2,"groups":6},
-            {"os":"ubuntu-latest","group":3,"groups":6},
-            {"os":"ubuntu-latest","group":4,"groups":6},
-            {"os":"ubuntu-latest","group":5,"groups":6},
-            {"os":"ubuntu-latest","group":6,"groups":6}]') ||
-            fromJSON('[{"os":"ubuntu-latest","group":1,"groups":3},
-            {"os":"ubuntu-latest","group":2,"groups":3},
-            {"os":"ubuntu-latest","group":3,"groups":3},
-            {"os":"macos-latest","group":1,"groups":6},
-            {"os":"macos-latest","group":2,"groups":6},
-            {"os":"macos-latest","group":3,"groups":6},
-            {"os":"macos-latest","group":4,"groups":6},
-            {"os":"macos-latest","group":5,"groups":6},
-            {"os":"macos-latest","group":6,"groups":6},
-            {"os":"windows-latest","group":1,"groups":8},
-            {"os":"windows-latest","group":2,"groups":8},
-            {"os":"windows-latest","group":3,"groups":8},
-            {"os":"windows-latest","group":4,"groups":8},
-            {"os":"windows-latest","group":5,"groups":8},
-            {"os":"windows-latest","group":6,"groups":8},
-            {"os":"windows-latest","group":7,"groups":8},
-            {"os":"windows-latest","group":8,"groups":8}]') }}
-    runs-on: ${{ matrix.os }}
-    # Give the suite time to finish and pytest-timeout time to name a slow test.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 20 || 10 }}
-    steps:
-      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
         with:
-          fetch-depth: 0
-      - id: parent-tests
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python .forge/review-tests.py
+          python-version: '3.11'
       - uses: astral-sh/setup-uv@v6
-        if: steps.parent-tests.outputs.reuse != 'true'
-      # 3.11 is the oldest Python Forge supports. Parallel across the runner's cores, and split across
-      # runners where one runner is too slow.
-      - run: >-
-          uv run --python 3.11 pytest tests -q -n auto -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread --splits ${{ matrix.groups }} --group ${{ matrix.group }} --splitting-algorithm least_duration --durations-path .test_durations
-        if: steps.parent-tests.outputs.reuse != 'true'
-
-  net-lines:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-      - name: Print the pull request's net lines
-        # HEAD is the pull request merged into its base; HEAD^1 is the base.
+      - name: Check installed Antigravity commands for both approval choices
+        run: uv run --frozen --python 3.11 pytest -q tests/test_agy_chat_approval.py::test_5_installed_hooks_verify_each_approval
+      - name: Check direct and queued merges and independent catch-ups
+        run: >-
+          uv run --frozen --python 3.11 pytest -q
+          tests/test_runner_moves_approved_work_to_merge.py::test_10_failed_shared_check_holds_the_batch_until_its_signature_changes
+          tests/test_runner_moves_approved_work_to_merge.py::test_11_retry_rejects_a_head_changed_during_the_shared_run
+          tests/test_runner_moves_approved_work_to_merge.py::test_13_transient_pull_request_read_preserves_the_shared_batch
+          tests/test_runner_moves_approved_work_to_merge.py::test_14_a_held_pair_can_finish_after_members_or_workflow_change
+          tests/test_train_land_all.py::test_2_land_finishes_work_before_waiting_for_a_shared_retry
+          tests/test_merge_skips_ci_without_overlap.py::test_1_merge_reuses_checks_only_for_clean_independent_catch_ups
+          -n 3
+      - name: Check that file changes and child exits wake the runner
+        run: uv run --frozen --python 3.11 pytest -q -m platform tests/test_runner_events.py::test_1_runner_wakes_on_either_event
+      - name: Check Windows runner view and stop notices
+        if: runner.os == 'Windows'
+        run: >-
+          uv run --frozen --python 3.11 pytest -v --durations=5
+          -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+          tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity
+          tests/test_runner_stops_one_item_and_tells_the_owner.py::test_3_4_runner_stops_one_item_and_tells_the_owner
+          -m platform
+      - name: Install real Claude Code
+        shell: pwsh
         run: |
-          git diff --numstat HEAD^1 HEAD \
-            | awk '{a += $1; d += $2} END {printf "Net lines: %+d (%d added, %d removed)\n", a - d, a, d}' \
-            | tee -a "$GITHUB_STEP_SUMMARY"
+          $target = node -p 'process.platform + "-" + process.arch'
+          $package = "@anthropic-ai/claude-code-$target"
+          npm install --prefix "$env:RUNNER_TEMP/pane-claude" --no-save "$package@2.1.322"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = if ($IsWindows) { 'claude.exe' } else { 'claude' }
+          $claude = Join-Path $env:RUNNER_TEMP "pane-claude/node_modules/$package/$exe"
+          if (!(Test-Path $claude)) { throw "Claude Code executable missing at $claude" }
+          "FORGE_PANE_CLAUDE=$claude" >> $env:GITHUB_ENV
+          if ($IsWindows) {
+            "CLAUDE_CODE_GIT_BASH_PATH=$env:ProgramFiles\Git\bin\bash.exe" >> $env:GITHUB_ENV
+          }
+      - name: Open /forge with only system folders on PATH
+        run: uv run --frozen --python 3.11 pytest -q tests/test_desktop_pane_finds_installed_forge.py

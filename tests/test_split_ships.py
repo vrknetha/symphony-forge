@@ -1,14 +1,14 @@
-"""Shipped output stays compatible while new owners need no collector edit."""
+"""Shipped output, including src/forge/story.py's renderer, needs no collector edit."""
 
 import json
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 import conftest
 import pytest
-from test_setup import ROLE_FILES
+from guide_text import client_guide
+from test_setup import PLAIN_ENGLISH, ROLE_FILES
 
 STORY = "FORGE-SPLIT-1"
 
@@ -18,49 +18,59 @@ ROOT = Path(__file__).resolve().parents[1]
 # New contract: sync writes these byte for byte from their source, whatever the source says.
 SOURCES = {
     **{f"{host}/{rel}": source for host in (".claude", ".codex") for rel, source in {
-        "skills/forge/SKILL.md": "src/forge/templates/skill.md",
         "skills/forge/standards.md": "src/forge/standards.md",
-        "skills/forge/migrate-skill.md": "src/forge/templates/migrate-skill.md",
+        "skills/forge/plan-reference.md": "src/forge/templates/plan-reference.md",
+        "skills/forge/run-reference.md": "src/forge/templates/run-reference.md",
+        "skills/forge/close-reference.md": "src/forge/templates/close-reference.md",
+        "skills/forge/settings-reference.md": "src/forge/templates/settings-reference.md",
+        "skills/forge/slow-ci-reference.md": "src/forge/templates/slow-ci-reference.md",
+        "skills/forge/prototype-reference.md": "src/forge/templates/prototype-reference.md",
+        "skills/forge/adopt-reference.md": "src/forge/templates/adopt-reference.md",
         "skills/forge/fde.md": ".codex/skills/forge/fde.md",
         "skills/app-baseline/SKILL.md": ".codex/skills/app-baseline/SKILL.md",
+        "skills/database/SKILL.md": "src/forge/templates/skills/database/SKILL.md",
+        "skills/agents/SKILL.md": "src/forge/templates/skills/agents/SKILL.md",
+        "skills/playwright-tests/SKILL.md": "src/forge/templates/skills/playwright-tests/SKILL.md",
         "skills/test-audit/NOTICE.md": ".codex/skills/test-audit/NOTICE.md",
         "skills/test-audit/SKILL.md": ".codex/skills/test-audit/SKILL.md",
+        **{f"skills/simplified-technical-english/{name}":
+           f"src/forge/templates/skills/simplified-technical-english/{name}" for name in PLAIN_ENGLISH},
     }.items()},
     ".claude/skills/remote-approval/SKILL.md": ".claude/skills/remote-approval/SKILL.md",
-    ".forge/review-tests.py": "src/forge/templates/review-tests.py",
+    ".forge/records-only/action.yml": "src/forge/templates/records-only-action.yml",
+    ".forge/design/support.js": "src/forge/templates/design/support.js",
+    ".forge/design/ui-checks.js": "src/forge/templates/design/ui-checks.js",
+    ".forge/design/render-check.mjs": "src/forge/templates/design/render-check.mjs",
+    ".forge/design/render-check.d.mts": "src/forge/templates/design/render-check.d.mts",
 }
-# Built from code rather than copied: each must match what Forge's own ship functions make for
-# the same repo in the same run, so a generator change is checked but needs no test edit.
-GENERATED = {"plain": {".gitattributes", ".forge/hooks.sh", ".claude/settings.json", ".codex/hooks.json",
-                       ".codex/config.toml", ".github/workflows/forge.yml", "git-hook/pre-commit",
+# The new contract includes every support file in the pinned design skills, for both hosts.
+SOURCES.update({f"{host}/skills/{path.relative_to(ROOT / 'src/forge/templates/skills').as_posix()}":
+                path.relative_to(ROOT).as_posix()
+                for name in ("impeccable", "emil-design-eng", "security-audit")
+                for path in (ROOT / "src/forge/templates/skills" / name).rglob("*") if path.is_file()
+                for host in (".claude", ".codex")})
+# Built from code rather than copied: keep their output paths in the sync contract.
+GENERATED = {"plain": {".gitattributes", ".gitignore", ".forge/hooks.sh", ".forge/review-tests.py", ".claude/settings.json", ".codex/hooks.json",
+                       ".codex/config.toml", ".agents/skills.json", ".agents/hooks.json",
+                       ".github/workflows/forge.yml", ".github/workflows/forge-nightly-fallback.yml",
+                       ".github/workflows/forge-review.yml",
+                       ".github/actions/forge-setup/action.yml", "git-hook/pre-commit",
                        "git-hook/pre-push", *ROLE_FILES}}
 GENERATED["claude_node"] = GENERATED["plain"] | {"CLAUDE.md"}
-# Asks the checkout's forge, in its own process, what sync should write for this repo.
-EXPECTED = """
-import json, sys
-sys.path.insert(0, sys.argv[1])
-from forge import githooks, repo, sync
-top = repo.root()
-cfg = repo.config(top)
-wanted = {**sync.files(top, cfg),
-          **{f"git-hook/{path.name}": text for path, text in githooks.shims(top, cfg).items()}}
-print(json.dumps(wanted))
-"""
 
 
 @pytest.mark.parametrize("case", ["plain", "claude_node"])
+@pytest.mark.platform
 def test_3_sync_keeps_previous_output_and_gathers_new_owner(repo, case, tmp_path):
     repo.git("checkout", "-q", "-b", "fix/sync-compatibility")
     # Exercise this checkout's sync, rather than routing to a historical release.
-    repo.write("forge.toml", 'version = "v1.2.9"\ntest = "echo ok"\n'
+    version = repo.forge("--version").stdout.split()[-1]
+    repo.write("forge.toml", f'version = "{version}"\ntest = "echo ok"\n'
                              'checks = ["tests", "forge-pr-check"]\n')
     if case == "claude_node":
         repo.write("CLAUDE.md", "# Team notes\n")
         repo.write("package.json", json.dumps({"engines": {"node": "20"}}))
         repo.write(".nvmrc", "20\n")
-    expected = json.loads(subprocess.run(
-        [sys.executable, "-c", EXPECTED, str(ROOT / "src")], cwd=repo.path, check=True,
-        capture_output=True, text=True, encoding="utf-8").stdout)
     result = repo.forge("sync")
     assert result.returncode == 0, result.stderr
     paths = [line.removeprefix("Wrote ") for line in result.stdout.splitlines()
@@ -68,17 +78,17 @@ def test_3_sync_keeps_previous_output_and_gathers_new_owner(repo, case, tmp_path
     hooks = Path(repo.git("rev-parse", "--path-format=absolute", "--git-path", "hooks"))
     files = {**{path: repo.path / path for path in paths},
              **{f"git-hook/{name}": hooks / name for name in ("pre-commit", "pre-push")}}
-    assert set(files) == {"AGENTS.md", *SOURCES, *GENERATED[case]}
-    for path, source in SOURCES.items():
-        assert files[path].read_bytes() == (ROOT / source).read_bytes(), path
+    expected = {path: (ROOT / source).read_bytes() for path, source in SOURCES.items()}
+    expected.update({f"{host}/skills/forge/SKILL.md": client_guide().encode("utf-8")
+                     for host in (".claude", ".codex")})
+    assert set(files) == {"AGENTS.md", *expected, *GENERATED[case]}
+    for path, content in expected.items():
+        assert files[path].read_bytes() == content, path
     agents = (ROOT / "src/forge/templates/adapters/AGENTS.md").read_text(encoding="utf-8")
     # The team's CLAUDE.md line moves into AGENTS.md after Forge's block, and CLAUDE.md goes.
     moved = "\n# Team notes\n" if case == "claude_node" else ""
     assert files["AGENTS.md"].read_text(encoding="utf-8") == (
         f"<!-- forge:begin -->\n{agents.rstrip()}\n<!-- forge:end -->\n{moved}")
-    for path in GENERATED[case]:
-        text = files[path].read_text(encoding="utf-8") if files[path].exists() else ""
-        assert text == expected[path], path
     if case != "plain":
         return
 

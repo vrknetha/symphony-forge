@@ -1,0 +1,290 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack_inbox.py\tBuffered channel messages receive eyes before the channel writer delivers them\tFORGE-SLACK-UX-1/REACT-ROUTE",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 470,
+      "text": "Buffered channel messages receive eyes before the channel writer delivers them",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/REACT-ROUTE",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\tsrc/forge/slack_inbox.py\tExisting Claude channels retry rejected registrations indefinitely after a listener upgrade\tFORGE-SLACK-UX-2/SHARED-CHANNEL",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 599,
+      "text": "Existing Claude channels retry rejected registrations indefinitely after a listener upgrade",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SHARED-CHANNEL",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\tsrc/forge/slack_transport.py\tCatch-up advances past missed messages on older history pages\tfix-slack-zero-miss-delivery",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 458,
+      "text": "Catch-up advances past missed messages on older history pages",
+      "from": "blocking",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_transport.py\tLive traffic can move the recovery cursor past an unresolved outage\tfix-slack-zero-miss-delivery",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 432,
+      "text": "Live traffic can move the recovery cursor past an unresolved outage",
+      "from": "blocking",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_transport.py\tNot done: Delivered live wakes replay after a history failure and listener restart\tfix-slack-zero-miss-delivery",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 166,
+      "text": "Not done: Delivered live wakes replay after a history failure and listener restart",
+      "from": "blocking",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/slack_transport.py\tNot done: Human replies inside an active single-coordinator thread wake that coordinator automatically without re-tagging\tFORGE-SLACK-UX-2/THREAD-FOLLOW",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 187,
+      "text": "Not done: Human replies inside an active single-coordinator thread wake that coordinator automatically without re-tagging",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/THREAD-FOLLOW",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\tsrc/forge/slack_transport.py\tNot done: Socket Mode catch-up skips missed messages when a channel has no saved cursor\tfix-slack-zero-miss-delivery",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 461,
+      "text": "Not done: Socket Mode catch-up skips missed messages when a channel has no saved cursor",
+      "from": "blocking",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/slack_transport.py\tStandard: Never swallow unexpected errors or return success for them\tFORGE-SLACK-UX-2/LIFECYCLE",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 251,
+      "text": "Standard: Never swallow unexpected errors or return success for them",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\tsrc/forge/slack_transport.py\tUndelivered buffered wakes are excluded from recovery after a listener restart\tfix-slack-zero-miss-delivery",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 180,
+      "text": "Undelivered buffered wakes are excluded from recovery after a listener restart",
+      "from": "blocking",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux.py\tTest: Prove both recipient IDs work together and unrelated bot mentions are ignored\tfix-slack-bot-mentions",
+      "kind": "bug",
+      "path": "tests/test_slack_ux.py",
+      "line": 1421,
+      "text": "Test: Prove both recipient IDs work together and unrelated bot mentions are ignored",
+      "from": "blocking",
+      "item": "fix-slack-bot-mentions",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\ttests/test_slack_ux2.py\tStandard: Tests own and clean up every process they start\tFORGE-SLACK-UX-2/LIFECYCLE",
+      "kind": "bug",
+      "path": "tests/test_slack_ux2.py",
+      "line": 983,
+      "text": "Standard: Tests own and clean up every process they start",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\ttests/test_slack_ux2.py\tTest: 2. Background startup waits for Slack and shutdown closes the active connection\tFORGE-SLACK-UX-2/LIFECYCLE",
+      "kind": "bug",
+      "path": "tests/test_slack_ux2.py",
+      "line": 978,
+      "text": "Test: 2. Background startup waits for Slack and shutdown closes the active connection",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\ttests/test_slack_ux2.py\tTest: 4. Active thread-follow replies, broadcast ambiguity and 24-hour expiry\tFORGE-SLACK-UX-2/THREAD-FOLLOW",
+      "kind": "bug",
+      "path": "tests/test_slack_ux2.py",
+      "line": 2271,
+      "text": "Test: 4. Active thread-follow replies, broadcast ambiguity and 24-hour expiry",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/THREAD-FOLLOW",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\ttests/test_slack_ux2.py\tTest: Item 1 \u2014 guided setup writes valid credentials and verifies bot and channel access\tFORGE-SLACK-UX-2/SETUP-NAMES",
+      "kind": "bug",
+      "path": "tests/test_slack_ux2.py",
+      "line": 48,
+      "text": "Test: Item 1 \u2014 guided setup writes valid credentials and verifies bot and channel access",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\ttests/test_slack_ux2.py\tTest: Related projects can share one Slack channel using unambiguous aliases and session names without breaking single-project channels.\tFORGE-SLACK-UX-2/SHARED-CHANNEL",
+      "kind": "bug",
+      "path": "tests/test_slack_ux2.py",
+      "line": 1557,
+      "text": "Test: Related projects can share one Slack channel using unambiguous aliases and session names without breaking single-project channels.",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/SHARED-CHANNEL",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\ttests/test_slack_wake.py\tListener restart test intermittently times out with queue.Empty waiting for the reconnected channel event on origin/main.",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 628,
+      "text": "Listener restart test intermittently times out with queue.Empty waiting for the reconnected channel event on origin/main.",
+      "from": "worker",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\ttests/test_slack_wake.py\ttest_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume reads stderr_text() synchronously after barrier-3 without waiting for the stderr reader thread, causing flaky AssertionError on busy CI.",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 584,
+      "text": "test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume reads stderr_text() synchronously after barrier-3 without waiting for the stderr reader thread, causing flaky AssertionError on busy CI.",
+      "from": "worker",
+      "item": "two-tests-in-forge-always-tests-txt-are",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "bug\ttests/test_slack_zero_miss.py\tTest: Handoff and secondary-session exclusions are checked before routing completes\tfix-slack-zero-miss-delivery",
+      "kind": "bug",
+      "path": "tests/test_slack_zero_miss.py",
+      "line": 393,
+      "text": "Test: Handoff and secondary-session exclusions are checked before routing completes",
+      "from": "blocking",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_zero_miss.py\tTest: History catch-up never exercises a channel without a pre-existing cursor\tfix-slack-zero-miss-delivery",
+      "kind": "bug",
+      "path": "tests/test_slack_zero_miss.py",
+      "line": 558,
+      "text": "Test: History catch-up never exercises a channel without a pre-existing cursor",
+      "from": "blocking",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_zero_miss.py\tTest: The deduplication proof exercises timestamps but never repeats an event ID\tfix-slack-zero-miss-delivery",
+      "kind": "bug",
+      "path": "tests/test_slack_zero_miss.py",
+      "line": 673,
+      "text": "Test: The deduplication proof exercises timestamps but never repeats an event ID",
+      "from": "blocking",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_inbox.py\tNot done: warning only when every matched local session fails or is unarmed",
+      "kind": "edge",
+      "path": "src/forge/slack_inbox.py",
+      "line": 338,
+      "text": "Not done: warning only when every matched local session fails or is unarmed",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-1/REACT-ROUTE",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "edge\tsrc/forge/slack_transport.py\tNot done: Human replies inside an active single-coordinator thread wake that coordinator automatically for up to 24 hours",
+      "kind": "edge",
+      "path": "src/forge/slack_transport.py",
+      "line": 221,
+      "text": "Not done: Human replies inside an active single-coordinator thread wake that coordinator automatically for up to 24 hours",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/THREAD-FOLLOW",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "edge\ttests/test_slack_ux2.py\tFollow-up: Exercise the lifecycle timeout and unsafe-stop refusal paths",
+      "kind": "edge",
+      "path": "tests/test_slack_ux2.py",
+      "line": 1089,
+      "text": "Follow-up: Exercise the lifecycle timeout and unsafe-stop refusal paths",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "edge\ttests/test_slack_ux2.py\tGate: Windows test collection fails before the Slack platform skip",
+      "kind": "edge",
+      "path": "tests/test_slack_ux2.py",
+      "line": 7,
+      "text": "Gate: Windows test collection fails before the Slack platform skip",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "status": "done",
+      "closed_by": "fix-slack-zero-miss-delivery"
+    },
+    {
+      "key": "edge\ttests/test_slack_zero_miss.py\tStandard: Tests build their own data with factories, own that data, don't depend on order, and never sleep",
+      "kind": "edge",
+      "path": "tests/test_slack_zero_miss.py",
+      "line": 624,
+      "text": "Standard: Tests build their own data with factories, own that data, don't depend on order, and never sleep",
+      "from": "review",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_zero_miss.py\tStandard: Tests own and clean up every process they start, even after a crash",
+      "kind": "edge",
+      "path": "tests/test_slack_zero_miss.py",
+      "line": 318,
+      "text": "Standard: Tests own and clean up every process they start, even after a crash",
+      "from": "review",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

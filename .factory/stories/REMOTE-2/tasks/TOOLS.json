@@ -1,0 +1,48 @@
+{
+  "branch": "task/REMOTE-2-TOOLS",
+  "chat": {
+    "approval": "c4f0e17d445ece7f858adcad260bcd544618e9b1220e770d780f2c015e2de34b",
+    "claude": null,
+    "conversation": "01a23ff4-8d20-7001-b322-10e53d01c96c",
+    "head": null,
+    "start": "84b9c1c6a07a144760cc97e445b00f83b89821e1"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e5918e3d78d50c85b64577b8785941e58f1ea3f6ea800db318b19440b5e82652",
+    "changed": "f5eff820c36bafb7c2725397d765ed66dd20b8328f453630ad1d742f0115ea10",
+    "commit": "9479b481ad811696427b66f05ff5aad115fa3ad2",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "a235b2a8-a6a1-4c0d-b0b2-63ce3c9b3f49",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T07:27:58.350702+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T07:28:39.428266+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T07:51:37.483700+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "b27869e70e5533ffd949475ad00e563d29255373",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

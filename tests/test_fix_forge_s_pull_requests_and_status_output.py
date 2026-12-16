@@ -1,29 +1,47 @@
 """Owner-facing output from Forge's pull requests, board, and next command."""
 import json
+import re
 import pytest
-from test_close import CLEAN, blocked, body, env, finding  # noqa: F401 - command-level fixture
+from test_close import CLEAN, STORY_DOC, blocked, body, env as env, finding, pr_section
 from test_story import setup
 
 STORY = "forge-s-pull-requests-and-status-output"
 
+def _facts(tmp_path, repo):
+    """Every item's facts by ID, finished ones included, as `forge board --out` writes them."""
+    out = tmp_path / "board.json"
+    result = repo.forge("board", "--out", str(out))
+    assert result.returncode == 0, result.stderr
+    return {row["id"]: row for parent in json.loads(out.read_text("utf-8"))["items"]
+            for row in [parent, *parent["children"]]}
+
+
 def test_1_pr_title_and_labeled_body(env):
-    item, _ = env.start_task()
+    item, where = env.start_task()
+    env.commit(where, "prices.py", "currency = '€'\n",
+               "SHOP-T1: Show prices in euros abcdef123\n\nProof list:\n- 1: check: Read the price.")
     env.reviews(CLEAN)
     assert env.close(item).returncode == 0
     create = env.gh_calls("pr", "create")[-1]
     assert create[create.index("--title") + 1] == "Shoppers can save a basket: Save a basket"
-    assert body(create).startswith("Why: Shoppers lose their basket when they leave.\n"
-                                   "Done when: Shoppers can save their basket with one click\n")
+    published = body(create)
+    assert pr_section(published, "Summary").strip() == "Show prices in euros."
+    changes = pr_section(published, "What changed")
+    assert "Show prices in euros" in changes and "prices.py" in changes
+    assert ".factory" not in changes and "plans/" not in changes
+    assert ("Why: Shoppers lose their basket when they leave.\n"
+            "Done when: Shoppers can save their basket with one click\n") in published
 
 
 @pytest.mark.parametrize("why, expected", [
     ("The owner cannot tell which action to take from this very long pull request title "
      "when the first clause runs beyond the stated limit, with more details afterward",
-     "The owner cannot tell which action to take from this very long pull re"),
+     "The owner cannot tell which action to take from this very long pull"),
     ("Readers cannot tell what to do, because the title buries the action",
-     "Readers cannot tell what to do"),
+     "Readers cannot tell what to do, because the title buries the action"),
+    ("x" * 80, "x" * 70),
 ])
-def test_2_fix_title_uses_first_clause_and_seventy_characters(env, why, expected):
+def test_2_fix_title_is_at_most_seventy_characters(env, why, expected):
     item, _ = env.start_fix(why=why)
     env.reviews(CLEAN)
     assert env.close(item).returncode == 0
@@ -35,15 +53,18 @@ def test_2_fix_title_uses_first_clause_and_seventy_characters(env, why, expected
 
 @pytest.mark.parametrize("blocked_review", [False, True])
 def test_3_review_block_opens_with_plain_verdict_and_no_hash(env, blocked_review):
-    item, where = env.start_fix()
+    if blocked_review:
+        env.use_local_tests()
+    item, where = env.start_task()
     reviewed = env.repo.git("rev-parse", "HEAD", cwd=where)
     env.reviews(blocked(finding("P1", "A greeting is missing")) if blocked_review else CLEAN)
     assert env.close(item).returncode == (1 if blocked_review else 0)
     review = body(env.gh_calls("pr", "create")[-1]).split("<!-- forge:begin -->\n", 1)[1]
+    review = re.sub(r"<!--.*?-->", "", review, flags=re.S)
     # A clean review now opens with one count line instead of "The review found no serious problems."
     verdict = ("The review found serious problems." if blocked_review
                else "Review: clean, 0 dismissed, 0 advice.")
-    assert review.startswith(f"{verdict}\n")
+    assert pr_section(review, "Verification").startswith(f"{verdict}\n")
     assert reviewed[:12] not in review
 
 
@@ -76,31 +97,30 @@ def test_5_board_links_items_to_pull_requests(repo, gh, tmp_path):
     state.parent.mkdir(parents=True)
     state.write_text(json.dumps({"branch": "fix/tidy-up", "why": "Tidy up",
                                  "status": "waiting for checks"}))
-    gh.respond("pr", "list", "--state", "all", "--limit", "1000", "--json",
-               "headRefName,state,title,body,mergedAt,url", stdout=json.dumps([{
+    head = repo.git("rev-parse", "HEAD", cwd=fix)
+    gh.respond("pr", "list", "--state", "merged", "--limit", "1000", stdout="[]")
+    gh.respond("pr", "list", "--state", "open", "--limit", "1000", stdout=json.dumps([{
                    "headRefName": "fix/tidy-up", "state": "OPEN", "title": "Tidy up",
+                   "headRefOid": head,
                    "url": "https://github.com/acme/shop/pull/7"}]))
     # Open checks now come from the cached GraphQL query (FORGE-MOD-1), rather than
     # the old latest-25-of-all-states request. Links and ready-to-merge remain required.
     gh.respond("api", "graphql", stdout=json.dumps({"data": {"repository": {
-        "pullRequests": {"nodes": [{"headRefName": "fix/tidy-up", "commits": {
-            "nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
+        "pullRequests": {"nodes": [{"headRefName": "fix/tidy-up", "headRefOid": head,
+            "title": "Tidy up", "url": "https://github.com/acme/shop/pull/7", "commits": {
+            "nodes": [{"commit": {"oid": head, "statusCheckRollup": {"contexts": {"nodes": [
                 {"__typename": "CheckRun", "databaseId": 7, "name": "tests",
                  "status": "COMPLETED", "conclusion": "SUCCESS",
                  "completedAt": "2026-09-27T10:00:00Z"}]}}}}]}}]}}}}))
-    gh.respond("pr", "list", "--state", "all", "--limit", "1000", "--json",
-               "headRefName,state,title,body,mergedAt,files,statusCheckRollup", exit=1,
+    gh.respond("pr", "list", "--state", "merged", "--limit", "25", "--json",
+               "headRefName,headRefOid,state,title,body,mergedAt,mergedBy,url,files,statusCheckRollup", exit=1,
                stderr="GitHub timed out on the detailed bulk request")
-    out = tmp_path / "board.html"
-    result = repo.forge("board", "--out", str(out))
-    assert result.returncode == 0, result.stderr
-    page = out.read_text()
-    assert '<a href="https://github.com/acme/shop/pull/7">Tidy up</a>' in page
-    assert "Ready to merge" in page
+    fix = _facts(tmp_path, repo)["tidy-up"]
+    assert (fix["title"], fix["pr"]["url"]) == ("Tidy up", "https://github.com/acme/shop/pull/7")
     calls = [call for call in gh.calls() if call[:2] == ["pr", "list"]]
-    # SVG and text share the board snapshot; neither doubles the bulk requests.
-    assert len(calls) == 2
-    assert len([call for call in gh.calls() if call[:2] == ["api", "graphql"]]) == 1
+    # One board snapshot: one open list and seven weekly searches.
+    assert len(calls) == 8
+    assert len(gh.calls("api", "graphql", query="pullRequests(first: 25")) == 1
 
 
 def test_6_next_requires_a_close_receipt_and_names_findings(repo, gh):
@@ -141,15 +161,15 @@ def test_7_next_names_pr_after_successful_close(env):
 
 
 def test_8_next_names_finding_after_close_stops(env):
-    item, _ = env.start_fix()
+    item, _ = env.start_approved_task(STORY_DOC)
     env.reviews(blocked(finding("P1", "A greeting is missing")))
     assert env.close(item).returncode == 1
     result = env.repo.forge("next")
     assert result.returncode == 0, result.stderr
-    assert "Close stopped on The fix tidy-readme: A greeting is missing." in result.stdout
+    assert "Close stopped on SHOP/T1: A greeting is missing." in result.stdout
 
 
-def test_9_board_puts_active_work_first_and_folds_finished_fixes(repo, gh, tmp_path):
+def test_9_board_keeps_finished_fixes_with_their_pull_requests_beside_active_work(repo, gh, tmp_path):
     setup(repo, keys=("OLD", "LIVE"))
     repo.write("plans/roadmap.json", json.dumps({"items": [
         {"key": "OLD", "title": "An earlier story"},
@@ -172,12 +192,9 @@ def test_9_board_puts_active_work_first_and_folds_finished_fixes(repo, gh, tmp_p
         "headRefName": "fix/finished-fix", "state": "MERGED", "title": "A finished fix",
         "url": "https://github.com/acme/shop/pull/8",
         "mergedAt": "2026-09-26T10:00:00Z"}]))
-    out = tmp_path / "board.html"
-    result = repo.forge("board", "--out", str(out))
-    assert result.returncode == 0, result.stderr
-    page = out.read_text()
-    assert page.index("A current story") < page.index("An earlier story")
-    assert "<summary>1 finished fix</summary>" in page
-    assert page.index("An active fix") < page.index("<summary>1 finished fix</summary>")
-    assert '<a href="https://github.com/acme/shop/pull/8">A finished fix</a>' in page
-    assert "An active fix</b>: <span class=\"status\">In progress." in page
+    rows = _facts(tmp_path, repo)
+    finished, active = rows["finished-fix"], rows["active-fix"]
+    assert (finished["title"], finished["state"], finished["pr"]["url"]) == (
+        "A finished fix", "done", "https://github.com/acme/shop/pull/8")
+    assert (active["title"], active["state"]) == ("An active fix", "in progress")
+    assert (rows["LIVE"]["state"], rows["OLD"]["state"]) == ("planning", "done")

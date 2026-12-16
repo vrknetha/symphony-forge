@@ -1,0 +1,68 @@
+{
+  "base": "e2c540d364873d9145f70e9165f39590ca68c52b",
+  "branch": "fix/the-nightly-full-test-run-on-main-fails",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a239c1-bf08-7993-bce1-b20c42b9bd81",
+    "head": null,
+    "start": "a79e14dfddd377917ffd45f0e28b7c029ec704b0"
+  },
+  "done_when": "test_6_antigravity_plans_and_answers_with_the_other_tool passes on main and in the next nightly full run",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0b515ceb6ba6411650aa2971a74f0a7a4a71c8d6b71547c2be5bd83da93ec40d",
+    "changed": "477ae328cf3ffbe7f4f63badd6da8fecb041521b8030e24a818a0c4ccea6d531",
+    "commit": "d99026425c0764b742931b5c994341cf1e79bdc7",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe fix updates the Codex stub insertion marker in tests/test_runner_plans_a_story_to_approval.py:191-195 to match line 59 of tests/stubs/codex-app-server and asserts its presence so STUB_CODEX_TEXT is set on both cold-read turns. While pull request CI can verify the test on this branch, verifying that it passes on main and in the next nightly full run can only occur after merge.\nCheck: Confirm tests/test_runner_plans_a_story_to_approval.py::test_6_antigravity_plans_and_answers_with_the_other_tool passes on main and in the next scheduled Full test suite run of .github/workflows/forge.yml.\nOwner: Repo maintainer",
+        "file": "tests/test_runner_plans_a_story_to_approval.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 191,
+        "priority": "P2",
+        "title": "After merge: test_6_antigravity_plans_and_answers_with_the_other_tool passes on main and in the next nightly full run",
+        "work": 1
+      }
+    ],
+    "id": "4f90f679-45ea-474d-875d-678ceee07185",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-03T02:30:20.610137+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T02:35:26.284190+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T02:41:21.922341+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "59cd1a41951efb07461fa34378dc0f8f31ca736d",
+    "keys": {},
+    "round": null
+  },
+  "why": "The nightly full test run on main fails: tests/test_runner_plans_a_story_to_approval.py::test_6_antigravity_plans_and_answers_with_the_other_tool fails at line 217 because the cold-read notes hold the reader's config text instead of the stub's answer; it also fails locally on e2c540d36",
+  "worker": "codex"
+}

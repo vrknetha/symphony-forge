@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/release-notes/v1.2.58.md\tNot done: src/forge/release-notes/v1.2.58.md omits the merged AGENTS.md client rewrite (2bdf46b8d)\tforge-s-current-version-references-still-4",
+      "kind": "bug",
+      "path": "src/forge/release-notes/v1.2.58.md",
+      "line": 18,
+      "text": "Not done: src/forge/release-notes/v1.2.58.md omits the merged AGENTS.md client rewrite (2bdf46b8d)",
+      "from": "blocking",
+      "item": "forge-s-current-version-references-still-4",
+      "status": "done",
+      "closed_by": "the-v1-2-58-release-notes-miss-the-main"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "branch": "task/REMOTE-2-READ",
+  "chat": {
+    "approval": "c4f0e17d445ece7f858adcad260bcd544618e9b1220e770d780f2c015e2de34b",
+    "claude": null,
+    "conversation": "01a2402d-bc3e-7152-90eb-a0dda0359fa5",
+    "head": null,
+    "start": "1aeb1f2b30e9b013f6e62cc5e53783a8f84fbde9"
+  },
+  "known": [
+    {
+      "area": "read_family() in src/forge/roles.py",
+      "file": "src/forge/roles.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 160,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Host reader order lets an Antigravity coordinator's plan be cold-read by Antigravity while an independent laptop reader exists",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d021a64a1b87e2ab759cca1e1e684ca04c337bf6a59e166542cbd6d000197eed",
+    "changed": "ab2f837acb7138f459abcb9dc46905415941fe0c17079ad8073598bc34672d3e",
+    "commit": "7d50f0349f3aa103e5478786392ee611b0acdcc6",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0c8852b8-92c1-4c2b-8d26-83676336f3a1",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T08:30:32.629890+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T08:31:07.119979+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T08:59:28.568709+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-04T08:59:55.286007+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T09:05:46.070949+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e1abae70-68f8-4ecd-b192-775c494d22ab",
+    "head": "6e81181c01973b78cfbcb6601564f1c097b04f69",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}

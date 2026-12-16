@@ -1,0 +1,102 @@
+{
+  "accounting_since": "2026-12-14T01:37:49.508127+00:00",
+  "base": "ca9c55f3376660691db18f52681c7621c9345de5",
+  "branch": "fix/forge-looks-only-in-the-default-transcri",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a27234-2a50-78a1-b3cd-1d5796502a4d",
+    "head": null,
+    "start": "0d0a6c7170b2cfc54a59f1aa6cbbdecaccd954f9"
+  },
+  "done_when": "Forge records a valid Antigravity plan approval with optional Duration metadata from the verified session transcript under the configured app data directory or the default when unset, and rejects transcripts outside the expected path.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_approval_with_duration_requires_the_session_transcript() in tests/test_agy_session_transcript.py",
+      "file": "tests/test_agy_session_transcript.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 14,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Isolate host-side configuration for ANTIGRAVITY_APP_DATA_DIR",
+      "work": 1
+    }
+  ],
+  "review": {
+    "branch_diff": "a80a0137f51e73a73c7e49894ad33eeee7a9d0efced3608e1d26f6cfac661eb1",
+    "changed": "df816bdeaf9d6fda1ac2cf9374aba3f93d69265ce8ebe4cba3b7763e691252b6",
+    "commit": "b7f11d23b6580fb31ce6a257a2426ee9b4522fea",
+    "dismissals": [],
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e4e5dbdf-8351-4a23-b813-83388f812710",
+    "last_finding_number": 1,
+    "mechanical": true,
+    "skipped": {
+      "by": "vrknetha",
+      "reason": "Owner skipped extra review: PR #543 already passed review earlier and only added the 1-line ANTIGRAVITY_APP_DATA_DIR test isolation fix plus a clean main merge; Codex and Antigravity both touched it a"
+    },
+    "status": "clean"
+  },
+  "reviewer": "antigravity",
+  "round": 4,
+  "scope": [
+    "src/forge/agy_approval.py",
+    "tests/test_agy_chat_approval.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T01:37:49.494945+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T01:39:08.882412+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T01:50:00.126889+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T04:17:30.563633+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T04:39:12.190812+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T04:43:30.174487+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T04:50:08.635704+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "15bea628-ac4b-4c57-9ea8-aec4bfd73b30",
+    "head": "3c22a48fbbb09630c4d959fc5424ed5fa3864301",
+    "keys": {},
+    "round": 1
+  },
+  "touch_ids": [
+    "aeb9b7bba0c874e631dd4432"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Forge looks only in the default transcript directory and counts the optional duration line as an answer, so it rejects valid Antigravity chat approvals in T3 Code.",
+  "worker": "antigravity"
+}

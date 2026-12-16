@@ -1,0 +1,44 @@
+{
+  "approval": {
+    "at": "2026-12-01T11:07:58.407951+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_0124CDUB7XvSxVtLtjCEqmZV",
+    "hash": "f395f25b5f3f602889486473390d6b80adc56dce74b2a18ef879cc27631bffd7",
+    "round": 3,
+    "runtime": "claude",
+    "session": "c8745298-216f-41d1-8625-bee80a12af2b"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a230e3-9e0a-7f31-bebc-f91526b2a55d",
+    "head": null,
+    "start": "b677c09c6423c3018281924d73febec7854ab315"
+  },
+  "doc": "plans/FORGE-RUNNERS-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-01T08:54:17.654808+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T09:12:03.709772+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T09:27:14.031975+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T10:59:50.942095+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T11:07:58.408531+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Choose CI runners by provider name",
+  "touches": 1
+}

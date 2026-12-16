@@ -4,8 +4,9 @@ import subprocess
 
 STORY = "FIX-PEOPLE-USING-FORGE-THROUGH-THE-AGENT-DON"
 
-MOMENTS = ("A story plan shown for approval", "A cold read finding", "A part starting",
-           "A pull request ready", "A merge", "A prototype demo", "Sign-off")
+# The runner handles story findings. Specs and decisions still need coaching.
+MOMENTS = ("A story plan shown for approval", "A spec or decision cold-read finding",
+           "A part starting", "A pull request ready", "A merge", "A prototype demo", "Sign-off")
 RULES = ("first time each of these happens for a person",
          "one plain sentence saying what just happened and what they can do next",
          "never repeat it", "never name commands unless they ask")
@@ -50,6 +51,6 @@ def test_1_synced_and_new_client_skill_coaches_each_moment_once(repo, gh, tmp_pa
     gh.respond("api", stdout="{}")
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
                stdout='{"message":"Branch not protected","status":"404"}')
-    made = repo.forge("init", cwd=client)
+    made = repo.forge("init", "--actions", "yes", cwd=client)
     assert made.returncode == 0, made.stderr
     _assert_coaches_each_moment(_coaching(client))

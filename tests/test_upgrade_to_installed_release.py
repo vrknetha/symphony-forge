@@ -1,0 +1,794 @@
+"""Upgrade to the installed release while a real read holds a machine lane.
+
+Test-audit: protects upgrade completion without reinstalling a live release and
+repairs an older published task record in the same upgrade. The installed
+board must also show tokens from a pull request merged before the upgrade.
+Existing board cases cannot catch data lost in this journey. Use the real
+commands and the historical GitHub edge, with no production seam.
+
+Pull request base audit: Extend `test_1_upgrade_to_installed_release_continues_during_runs` to
+protect the generated test step's event base after an upgrade from v1.0.0. If sync keeps the old
+workflow, the test step cannot select tests from the pull request's checked base. This test owns the
+real upgrade path, while the fresh-client workflow test covers setup. No production seam is needed.
+
+Queue delivery audit:
+1. Protect the approved story part's presence in the queue after upgrading and both generated host
+   guides' move instructions.
+2. A release could update its guides but omit the shared queue command or lose the existing part.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; its current assertions cover
+   release history and guide sync, not the live queue.
+4. No production seam is needed; use the real upgraded command and GitHub test edge.
+
+Unfinished-work recovery audit:
+1. Protect reclassification and recovery of an existing parked item with a stale Forge pin after
+   upgrading to the installed release, and verify the updated stops/questions/teammate-recovery guide.
+2. A release could ship the new guide without reclassifying legacy runner.json parks on upgrade.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
+   upgrade journey while fresh-repo tests own setup and adoption.
+4. No production seam is needed; use the real installed binary and Git/GitHub test edge.
+
+Orphan runner recovery audit:
+1. Protect automatic runner pickup of worktree-less pre-upgrade work on the first eligible runner
+   pass after the merged upgrade reaches the local default branch, without `forge next` or a new
+   start, while excluding the upgrade's own fix and shipping the setup/upgrade guide text.
+2. A release could omit the upgrade pin boundary, skip shared inventory pickup on the first pass
+   after upgrade, or pick up the upgrade's own fix.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
+   upgrade journey while `tests/test_orphan_runner.py` owns fresh-repo setup.
+4. No production seam is needed; use the real installed runner and Git/GitHub test edge.
+"""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+import yaml
+
+from types import SimpleNamespace
+
+from claude_plugin_stub import _claude, _state
+from conftest import REAL_UV, ROOT, Repo, _install
+from guide_text import release_appendix
+from installed_release import installed_target_release, uv_no_index_config  # noqa: F401 -- pytest discovers the imported fixture here
+from test_close import CLEAN, GREEN, body, env  # noqa: F401
+from test_database_boundary_delivery import assert_boundary_guides
+from test_fix_agent_runs_wait_in_line import _other_repo, _until
+from test_board_after_upgrade import NOW, History
+from test_first_start_survives_history_changes import (
+    assert_rewritten_published_task_start, prepare_rewritten_published_task,
+)
+from test_lanes_agents import finish, hold_agents, start
+from test_recorded_wait_and_resume_times import start_tracked_fix
+from test_runner_moves_approved_work_to_merge import (  # noqa: F401 -- pytest fixture import
+    _lock_is_free,
+    _runner_lock,
+    _wait_for,
+    runner_cleanup,
+)
+from test_runner_wait_for_stop import assert_unfinished_work_guide
+from test_story import worktree
+from test_subagent_roles import _settings
+from test_board_server import (
+    assert_released_history, assert_released_http, capture_board, get, live,
+    released_story_and_fix,
+)
+from test_upgrade_command import (
+    MARK, Upgrade, assert_ready, ours, release_run, unsynced_up, up as upgrade,
+)  # noqa: F401
+from test_setup import _fresh_client
+
+STORY = "upgrade-no-install-no-refusal"
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("starter", ["react", "python"], ids=["typescript", "python"])
+def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
+        upgrade, installed_target_release, starter, tmp_path, monkeypatch):
+    """The target wheel restores UI skills and explicit sync reuses them offline."""
+    home = tmp_path / "home"
+    home.mkdir()
+    for variable in ("HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "CODEX_HOME"):
+        monkeypatch.setenv(variable, str(home))
+
+    client, initialized = _fresh_client(
+        upgrade.repo, upgrade.env.gh, tmp_path, "--starter", starter)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    stale_audit = "Older test-audit guidance.\n"
+    for host in (".claude", ".codex"):
+        (client / host / "skills/test-audit/SKILL.md").write_text(
+            stale_audit, encoding="utf-8")
+    client_repo = upgrade.repo.at(client)
+    config = client / "forge.toml"
+    original_settings = config.read_text(encoding="utf-8")
+    previous_settings, edits = re.subn(
+        r'^version = ".*"$', 'version = "v1.2.58"', original_settings, count=1, flags=re.M)
+    assert edits == 1
+    config.write_text(previous_settings, encoding="utf-8")
+
+    # Requiring a missing managed web skill makes the installed UI companion participate in
+    # the release sync for each existing starter stack.
+    for host in (".claude", ".codex"):
+        skill = client / host / "skills" / "animate"
+        assert (skill / "SKILL.md").is_file(), f"{starter} did not select the web skills"
+        shutil.rmtree(skill)
+
+    app_files = {path.relative_to(client): path.read_bytes()
+                 for root in ("apps", "libs")
+                 for path in (client / root).rglob("*") if path.is_file()}
+    root_files = {path.name: path.read_bytes() for path in client.iterdir()
+                  if path.is_file() and path.name in {
+                      "package.json", "pnpm-lock.yaml", "package-lock.json", "yarn.lock",
+                      "bun.lockb", "uv.lock", "pyproject.toml"}}
+    settings_paths = [".codex/config.toml", ".codex/hooks.json", ".claude/settings.json"]
+    settings_files = {path: (client / path).read_bytes() for path in settings_paths
+                      if (client / path).is_file()}
+    workflow_files = {path.relative_to(client): path.read_bytes()
+                      for path in (client / ".github/workflows").rglob("*") if path.is_file()}
+
+    client_repo.git("add", "-A", cwd=client)
+    client_repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "commit", "-q", "-m",
+                    "Pin the earlier Forge release", cwd=client)
+    client_repo.git("-c", f"core.hooksPath={tmp_path / 'no-hooks'}", "push", "-q", "origin", "main",
+                    cwd=client)
+
+    isolated_data = upgrade.repo.bin.parent / "data"
+    cache = isolated_data / "forge/companions/ui" / installed_target_release["version"].removeprefix("v")
+    monkeypatch.setenv("XDG_DATA_HOME", str(isolated_data))
+    monkeypatch.setenv("UV_CONFIG_FILE", uv_no_index_config(tmp_path))
+    monkeypatch.setenv("UV_FIND_LINKS", str(installed_target_release["feed"]))
+    monkeypatch.setenv("FORGE_TEST_RELEASE_SITE", str(installed_target_release["site"]))
+    monkeypatch.setenv("FORGE_TEST_RELEASE_VERSION", installed_target_release["version"])
+    client_repo.enable_sdks()
+    upgrade.env.reviews(CLEAN)
+    upgrade.env.checks(GREEN)
+
+    name = f"upgrade-forge-to-{installed_target_release['version'].replace('.', '-')}"
+    client_upgrade = Upgrade(upgrade.env, tmp_path)
+    client_upgrade.repo = client_repo
+    client_upgrade.folder = tmp_path / f"{client.name}-fix-{name}"
+    client_upgrade.version = "v1.2.58"
+    # The existing release launcher supplies the earlier caller. Keep its executable on PATH until
+    # upgrade installs the built target wheel over the same uv tool location.
+    historical = subprocess.run(
+        [sys.executable, str(upgrade.repo.bin / "uv"), *release_run("v1.2.58", "--version")],
+        cwd=client, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert historical.returncode == 0, historical.stdout + historical.stderr
+    tool_bin = tmp_path / "uvbin"
+    tool_bin.mkdir(exist_ok=True)
+    monkeypatch.setenv("UV_TOOL_BIN_DIR", str(tool_bin))
+    _install(
+        tool_bin, "uvx",
+        f"#!{sys.executable}\nimport subprocess, sys\n"
+        "args = [arg for arg in sys.argv[1:] if arg != '-q']\n"
+        f"sys.exit(subprocess.run([sys.executable, {str(upgrade.repo.bin / 'uv')!r}, 'tool', 'run', *args]).returncode)\n",
+    )
+    old_launcher = tmp_path / "releases/v1.2.58/forge"
+    shutil.copy2(old_launcher, tool_bin / "forge")
+    if os.name == "nt":
+        shutil.copy2(old_launcher.with_suffix(".cmd"), tool_bin / "forge.cmd")
+    forge_slack_name = "forge-slack.exe" if os.name == "nt" else "forge-slack"
+    forge_name = "forge.exe" if os.name == "nt" else "forge"
+    assert not (tool_bin / forge_slack_name).exists()
+
+    # Let forge upgrade's real `uv tool install` step update `tmp_path / "uvbin"` from the built
+    # target wheel so the upgraded installation exposes both `forge` and `forge-slack`.
+    uv_cache = subprocess.check_output([REAL_UV, "cache", "dir"], text=True, timeout=30).strip()
+    uv_stub = upgrade.repo.bin / "uv"
+    stub_source = uv_stub.read_text(encoding="utf-8")
+    old_install_branch = (
+        'if args[:2] == ["tool", "install"]:\n'
+        '    if (here / "uv-install-fails").exists():\n'
+        '        sys.exit("error: Failed to fetch the release: network is unreachable")\n'
+        '    put(here.parent / "uvbin" / "forge", launcher(release_of(args[-1]), "installed"))\n'
+        '    sys.exit(0)'
+    )
+    assert old_install_branch in stub_source
+    [core_wheel] = installed_target_release["feed"].glob("symphony_forge-*.whl")
+    expected_req = f"symphony-forge=={installed_target_release['version'].removeprefix('v')}"
+    real_install_branch = (
+        'if args[:2] == ["tool", "install"]:\n'
+        '    if (here / "uv-install-fails").exists():\n'
+        '        sys.exit("error: Failed to fetch the release: network is unreachable")\n'
+        f'    assert args[-1] == {expected_req!r}, args\n'
+        f'    real_env = {{k: v for k, v in os.environ.items() if k not in ("UV_NO_INDEX", "UV_CONFIG_FILE")}}\n'
+        f'    real_env["UV_CACHE_DIR"] = {uv_cache!r}\n'
+        f'    real_env["UV_TOOL_DIR"] = {str(tmp_path / "uvtools")!r}\n'
+        f'    real_env["UV_TOOL_BIN_DIR"] = {str(tool_bin)!r}\n'
+        '    (here.parent / "uvbin" / "forge.cmd").unlink(missing_ok=True)\n'
+        f'    cmd = [{REAL_UV!r}, "tool", "install", "--force", "--reinstall", "--python", '
+        f'{sys.executable!r}, {str(core_wheel)!r}]\n'
+        '    sys.exit(subprocess.run(cmd, env=real_env).returncode)'
+    )
+    uv_stub.write_text(stub_source.replace(old_install_branch, real_install_branch, 1), encoding="utf-8")
+
+    legacy_cfg: Path | None = None
+    legacy_bytes: bytes | None = None
+    if os.name == "posix":
+        legacy_dir = tmp_path / "config" / "forge"
+        legacy_dir.mkdir(parents=True, exist_ok=True)
+        legacy_cfg = legacy_dir / "slack.toml"
+        legacy_cfg.write_text(
+            'app_token = "xapp-1-legacy"\n'
+            'bot_token = "xoxb-legacy"\n'
+            'team_id = "T_LEGACY"\n'
+            'user_id = "U_LEGACY"\n\n'
+            '[bots]\n'
+            'B_LEGACY = "U_LEGACY"\n\n'
+            f'[projects."{client.resolve()}"]\n'
+            'channel = "C_LEGACY"\n'
+            'sessions = ["main"]\n',
+            encoding="utf-8",
+        )
+        os.chmod(legacy_cfg, 0o600)
+        legacy_bytes = legacy_cfg.read_bytes()
+
+    upgraded = subprocess.run(
+        [sys.executable, str(upgrade.repo.bin / "uv"),
+         *release_run("v1.2.58", "upgrade", installed_target_release["version"])],
+        cwd=client, capture_output=True, text=True, encoding="utf-8", timeout=600)
+    assert upgraded.returncode == 0, upgraded.stdout + upgraded.stderr
+    expected = ours(client_upgrade, release=installed_target_release["version"], name=name)
+    lines = upgraded.stdout.splitlines()
+    assert [line for line in lines if line in expected] == expected
+    assert any(line.startswith(f"Ready: {name} ") for line in lines), upgraded.stdout
+    assert client_upgrade.repo.git("for-each-ref", "--format=%(refname:short)",
+                                   "refs/heads/fix/") == f"fix/{name}"
+
+    for host in (".claude", ".codex"):
+        restored = client_upgrade.folder / host / "skills/animate/SKILL.md"
+        assert restored.is_file()
+        assert restored.read_bytes() == (
+            cache / "symphony_forge_ui/templates/skills/animate/SKILL.md").read_bytes()
+        audit = client_upgrade.show(f"{host}/skills/test-audit/SKILL.md", f"fix/{name}")
+        assert "forge test --handback" in audit
+        assert "proof list" in audit.lower()
+        assert "applicable ui rules" in audit.lower()
+        assert "standalone lint" in audit.lower()
+        assert "then rerun `forge test --handback`" in audit.lower()
+    assert app_files == {path.relative_to(client_upgrade.folder): path.read_bytes()
+                         for root in ("apps", "libs")
+                         for path in (client_upgrade.folder / root).rglob("*") if path.is_file()}
+    assert root_files == {path.name: path.read_bytes() for path in client_upgrade.folder.iterdir()
+                          if path.is_file() and path.name in root_files}
+    assert settings_files == {path: (client_upgrade.folder / path).read_bytes()
+                              for path in settings_files}
+    assert workflow_files == {path.relative_to(client_upgrade.folder): path.read_bytes()
+                              for path in (client_upgrade.folder / ".github/workflows").rglob("*")
+                              if path.is_file()}
+    expected_settings = previous_settings.replace(
+        'version = "v1.2.58"',
+        f'version = "{installed_target_release["version"]}"', 1).rstrip("\n")
+    assert client_upgrade.show("forge.toml", f"fix/{name}") == expected_settings
+
+    requirement = f"symphony-forge-ui=={installed_target_release['version'].removeprefix('v')}"
+    installs = [call for call in client_upgrade.uv()
+                if call["args"][-1:] == [requirement]]
+    assert len(installs) == 1, installs
+    assert (cache / "symphony_forge_ui" / "design_payload.py").is_file()
+
+    monkeypatch.delenv("UV_FIND_LINKS")
+    installed_forge = tool_bin / forge_name
+    assert installed_forge.is_file(), list(tool_bin.iterdir())
+    synced = subprocess.run([str(installed_forge), "sync"],
+                            cwd=client_upgrade.folder, capture_output=True, text=True,
+                            encoding="utf-8", timeout=240)
+    assert synced.returncode == 0, synced.stdout + synced.stderr
+    assert client_upgrade.repo.git("status", "--short", cwd=client_upgrade.folder) == ""
+    for host in (".claude", ".codex"):
+        audit = (client_upgrade.folder / host / "skills/test-audit/SKILL.md").read_text(
+            encoding="utf-8")
+        assert "forge test --handback" in audit
+    assert len([call for call in client_upgrade.uv()
+                if call["args"][-1:] == [requirement]]) == 1
+    forge_slack = tool_bin / forge_slack_name
+    assert forge_slack.is_file(), list(tool_bin.iterdir())
+    installed_env = {
+        key: value for key, value in os.environ.items() if key != "PYTHONPATH"
+    }
+    slack_env = {
+        **installed_env,
+        "XDG_CONFIG_HOME": str(tmp_path / "no-slack-config"),
+    }
+    slack_help = subprocess.run(
+        [str(forge_slack), "--help"],
+        env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
+    )
+    assert slack_help.returncode == 0, slack_help.stdout + slack_help.stderr
+    assert "forge-slack" in slack_help.stdout
+    assert "0600" in slack_help.stdout
+    assert "codex resume" in slack_help.stdout
+    for subcommand in ("setup", "status", "stop"):
+        assert subcommand in slack_help.stdout, subcommand
+    if os.name == "posix":
+        assert legacy_cfg is not None and legacy_bytes is not None
+        assert legacy_cfg.read_bytes() == legacy_bytes
+        assert stat.S_IMODE(legacy_cfg.stat().st_mode) == 0o600
+        legacy_status = subprocess.run(
+            [str(forge_slack), "status", "--json"],
+            env=installed_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
+        )
+        assert legacy_status.returncode == 0, legacy_status.stdout + legacy_status.stderr
+        status_payload = json.loads(legacy_status.stdout)
+        assert status_payload["running"] is False
+        assert status_payload["projects"][0]["channel"] == "C_LEGACY"
+        assert status_payload["projects"][0]["sessions"] == ["main"]
+        assert legacy_cfg.read_bytes() == legacy_bytes
+        assert stat.S_IMODE(legacy_cfg.stat().st_mode) == 0o600
+    slack_manifest = subprocess.run(
+        [str(forge_slack), "manifest"],
+        env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
+    )
+    assert slack_manifest.returncode == 0, slack_manifest.stdout + slack_manifest.stderr
+    manifest_data = json.loads(slack_manifest.stdout)
+    assert manifest_data["settings"]["socket_mode_enabled"] is True
+    assert "message.channels" in manifest_data["settings"]["event_subscriptions"]["bot_events"]
+    assert "channels:history" in manifest_data["oauth_config"]["scopes"]["bot"]
+    assert "reactions:write" in manifest_data["oauth_config"]["scopes"]["bot"]
+
+
+pytestmark = pytest.mark.platform
+
+
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
+def test_1_upgrade_to_installed_release_continues_during_runs(
+        upgrade, tmp_path, adopted, monkeypatch):
+    history = History(upgrade, monkeypatch, adopted=False)
+    history.story()
+    merged_url = "https://github.com/acme/shop/pull/321"
+    history.prs.append({
+        "number": 321, "state": "MERGED", "headRefName": "old-archive",
+        "title": "Keep an archive", "url": merged_url,
+        "mergedAt": (NOW - timedelta(days=1)).isoformat(),
+        "body": "## How it went\n\nBuild tokens: input 1,000 (cached 250), output 250\n",
+    })
+    published_item, started_at = prepare_rewritten_published_task(history)
+    release_clock = "2026-11-20T12:00:00+00:00"
+    with monkeypatch.context() as fixture_time:
+        fixture_time.setenv("FORGE_NOW", release_clock)
+        doc, tag = released_story_and_fix(
+            upgrade.repo, monkeypatch, key="ARCHIVE", tag="v9.0.0")
+        approved_plan = subprocess.check_output(
+            ["git", "show", f"{tag}:plans/ARCHIVE.md"], cwd=upgrade.repo.path)
+        assert approved_plan.decode("utf-8") == doc
+        full, trimmed = capture_board(upgrade.repo, tmp_path / "before-upgrade")
+        before = assert_released_history(full, "ARCHIVE", tag)
+        assert assert_released_history(trimmed, "ARCHIVE", tag) == before
+
+    release = upgrade.repo.forge("--version").stdout.split()[-1]
+    hooks = ".agents/hooks.json"
+    earlier = json.loads(upgrade.show(hooks, "main"))
+    client_hook = {"type": "command", "command": "echo client"}
+    earlier["forge-chat"]["PreInvocation"] = [client_hook]
+    old_command = """sh -c '. "$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel)/.forge/hooks.sh" && forge hook {} || exit 2' || exit 2"""
+    earlier["forge-chat"]["SessionStart"][0]["command"] = old_command.replace("{}", "context")
+    for matcher in earlier["forge-chat"]["PreToolUse"]:
+        matcher["hooks"][0]["command"] = old_command.replace("{}", "deny")
+    upgrade.on_main(hooks, json.dumps(earlier, indent=2) + "\n")
+    # Model the earlier generated workflow, before sync added the base to the test step.
+    workflow = ".github/workflows/forge.yml"
+    _, _, jobs = upgrade.show(workflow, "main").split("\n", 2)  # Drop the current header and digest.
+    workflow_prefix, step, after = jobs.partition('      - run: "forge test --change"\n')
+    base_line = "          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n"
+    workflow_prefix = workflow_prefix.replace(
+        "  push:\n    branches: ['forge-batch/**']\n", "")
+    upgrade.on_main(workflow, "# Generated by forge sync for Forge v1.0.0; forge sync rewrites it.\n"
+                    + workflow_prefix + step + after.replace(base_line, "", 1) + "\n")
+    settings = re.sub(r'^version = ".*"', 'version = "v1.0.0"', upgrade.toml(), count=1, flags=re.M)
+    settings = re.sub(r"^test_place = .*\n", "", settings, flags=re.M)
+    rule = "Leave the required change tests to pull request CI."
+    old_agents = "\n".join(line for line in upgrade.show("AGENTS.md", "main").splitlines()
+                           if rule not in line)
+    upgrade.on_main("AGENTS.md", old_agents + "\n")
+    # The fixture starts synced. Model guides from before line waivers existed.
+    for host in (".claude", ".codex"):
+        for guide in ("forge/close-reference.md", "database/SKILL.md"):
+            path = f"{host}/skills/{guide}"
+            upgrade.on_main(path, upgrade.show(path, "main").replace("forge-db-ignore", "old-rule") + "\n")
+    diagnostics = [f".claude/agents/{name}.md" for name in ("debugger", "security", "performance")]
+    for path in diagnostics:
+        previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
+        assert 'model: "claude-opus-5-5"' in previous
+        upgrade.on_main(path, previous + "\n")
+    # History.story installs a reader model. Replace it with the earlier release's selection
+    # and configure native Claude work so upgrade proves unused private SDKs stay absent.
+    settings = re.sub(r"^(?:tools|workers|models\.grill\.claude) = .*\n", "", settings, flags=re.M)
+    settings = ('tools = "claude"\nworkers = "claude"\n'
+                'models.grill.claude = { model = "opus", effort = "medium" }\n'
+                'models.explore.codex = { model = "gpt-6-luna", effort = "high" }\n' + settings)
+    upgrade.on_main("forge.toml", settings)
+    app_inputs = {"apps/mobile/package.json": '{"dependencies":{"expo":"*"}}',
+                  "apps/ios/App.swift": "struct App {}",
+                  "apps/api/app/catalog/models.py": (
+                      'class Product(Base):\n    __tablename__ = "product"\n'
+                      '    __table_args__ = {"schema": "catalog"}'),
+                  "apps/api/tests/test_module_schemas.py": 'SCHEMAS = ["catalog", "orders"]',
+                  ".forge/database-tests.toml": (
+                      '[[groups]]\nname = "conversations"\n'
+                      'tests = ["apps/api/test/conversations*.db.test.ts"]\n'
+                      'source = ["apps/api/src/conversations/**"]\n'
+                      'shared = ["prisma/schema.prisma"]\n'
+                      'command = "devtools/scripts/test-db.sh --workspace api apps/api/test/conversations.db.test.ts"')}
+    for path, content in app_inputs.items():
+        upgrade.on_main(path, content)
+    retired_guides = (".claude/skills/forge/migrate-skill.md", ".codex/skills/forge/migrate-skill.md")
+    for path in retired_guides:
+        upgrade.on_main(path, "# Retired migration guide\nRun `forge migrate`.\n")
+    preserved_old_files = {
+        "factory/forge.sh": "#!/bin/sh\necho old forge\n",
+        ".gstack/config.json": '{"mode": "legacy"}\n',
+    }
+    for path, content in preserved_old_files.items():
+        upgrade.on_main(path, content)
+    # Seed an old parked item with a legacy automatic park and stale v1.0.0 pin before upgrading
+    # so the upgrade itself must preserve the parked work until the installed runner recovers it.
+    parked_item = "parked-old"
+    parked_branch = f"fix/{parked_item}"
+    parked_tree = tmp_path / f"repo-fix-{parked_item}"
+    upgrade.repo.git("worktree", "add", "-q", "-b", parked_branch, str(parked_tree), "main")
+    parked_state = json.dumps({
+        "branch": parked_branch,
+        "status": "started",
+        "why": "Recover a parked fix after upgrade",
+        "done_when": "The parked fix refreshes its pin and reaches ready",
+        "kind": "mechanical",
+        "steps": [{"step": "start", "at": "2026-11-10T00:00:00+00:00"}],
+    })
+    upgrade.env.commit(parked_tree, f".factory/fixes/{parked_item}.json", parked_state)
+    upgrade.env.commit(
+        parked_tree,
+        "parked-old.txt",
+        "Old parked work\n",
+        "Old parked work\n\nProof list:\n- Done when: check: The parked fix refreshes its pin and reaches ready",
+    )
+    upgrade.repo.git("push", "-q", "-u", "origin", parked_branch, cwd=parked_tree)
+    parked_head = upgrade.repo.git("rev-parse", "HEAD", cwd=parked_tree)
+    parked_sig = hashlib.sha256(
+        json.dumps([parked_head, (parked_tree / f".factory/fixes/{parked_item}.json").read_text("utf-8"), ""],
+                   sort_keys=True).encode()
+    ).hexdigest()
+    runner_dir = upgrade.repo.path / ".git/forge"
+    runner_dir.mkdir(parents=True, exist_ok=True)
+    (runner_dir / "runner.json").write_text(
+        json.dumps({"stopped": ["SHOP/T1"], "told": {parked_item: parked_sig}}),
+        encoding="utf-8",
+    )
+    (runner_dir / "runner.log").write_text(
+        f'[stop {parked_item} {parked_sig}] "This fix pins Forge v1.0.0, but the default branch pins Forge {release}."\n',
+        encoding="utf-8",
+    )
+    # Seed a worktree-less pre-upgrade fix pushed only to origin so the installed runner must
+    # discover and finish it on its first eligible pass after the upgrade lands on local main.
+    orphan_item = "orphan-before-upgrade"
+    orphan_branch = f"fix/{orphan_item}"
+    orphan_tree = tmp_path / f"repo-fix-{orphan_item}"
+    upgrade.repo.git("worktree", "add", "-q", "-b", orphan_branch, str(orphan_tree), "main")
+    orphan_state = json.dumps({
+        "branch": orphan_branch,
+        "status": "started",
+        "why": "Recover a worktree-less fix present before upgrade",
+        "done_when": "The pre-upgrade orphan fix is picked up after upgrade",
+        "kind": "mechanical",
+        "steps": [{"step": "start", "at": "2026-11-10T00:00:00+00:00"}],
+    })
+    upgrade.env.commit(orphan_tree, f".factory/fixes/{orphan_item}.json", orphan_state)
+    upgrade.env.commit(
+        orphan_tree,
+        "orphan-before-upgrade.txt",
+        "Pre-upgrade orphan work\n",
+        "Pre-upgrade orphan work\n\nProof list:\n- Done when: check: The pre-upgrade orphan fix is picked up after upgrade",
+    )
+    upgrade.repo.git("push", "-q", "-u", "origin", orphan_branch, cwd=orphan_tree)
+    upgrade.repo.git("worktree", "remove", "--force", str(orphan_tree))
+    upgrade.repo.git("branch", "-D", orphan_branch)
+    upgrade.repo.git("update-ref", "-d", f"refs/remotes/origin/{orphan_branch}")
+    assert not orphan_tree.exists()
+    other = _other_repo(tmp_path, upgrade.repo.bin)
+    hold_agents(upgrade.env)
+    # Hold only the other repo's reader, not this upgrade's review service.
+    review = Path(os.environ["AUTOREVIEW"])
+    shutil.copyfile(review.with_name("autoreview-real"), review)
+    processes = []
+    try:
+        reader, output = start(other.path, tmp_path / "read", other, "read", "SHOP")
+        processes.append(reader)
+        marker = upgrade.repo.bin / f"started-{worktree(other, 'story/SHOP').name}"
+        _until(lambda: reader.poll() is not None or marker.exists(), "the reader")
+        assert reader.poll() is None, output.read_text("utf-8")
+
+        reviews_before = upgrade.env.review_calls()
+        if adopted:
+            result = upgrade.run(release)
+        else:
+            # Upgrade runs the new release's sync, which moves Forge's old plugin and must leave
+            # absent private SDKs uninstalled for a native Claude chat even with codex on PATH.
+            plugins = SimpleNamespace(bin=tmp_path / "claude-plugins")
+            plugins.bin.mkdir()
+            _claude(plugins, markets=[{"name": "forge", "source": "github", "repo": "knacklabs/symphony-forge"}],
+                    plugins=[{"id": "forge@forge", "version": "1.2.55", "scope": "user", "enabled": True}])
+            _install(plugins.bin, "codex", f"#!{sys.executable}\nprint('codex-cli 0.1.0')\n")
+            no_sdks = tmp_path / "upgrade-no-sdks"
+            with monkeypatch.context() as local:
+                local.delenv("CODEX_THREAD_ID", raising=False)
+                local.setenv("CLAUDECODE", "1")
+                local.setenv("FORGE_NO_RUNNER", "1")
+                local.setenv("XDG_DATA_HOME", str(no_sdks))
+                local.setenv("PATH", f"{plugins.bin}{os.pathsep}{os.environ['PATH']}")
+                result = upgrade.run(release)
+            assert not (no_sdks / "forge" / "claude-sdk").exists()
+            assert not (no_sdks / "forge" / "codex-sdk").exists()
+            assert not [call for call in upgrade.uv()
+                        if call["args"][:2] == ["pip", "install"]
+                        and call["args"][-1].startswith(("claude-agent-sdk==", "openai-codex=="))]
+            assert [row["id"] for row in _state(plugins)["plugins"]] == [
+                "symphony-forge@symphony-forge"], result.stdout + result.stderr
+            assert [row["name"] for row in _state(plugins)["markets"]] == ["symphony-forge"]
+
+        name = "upgrade-forge-to-" + release.replace(".", "-")
+        assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),
+                     release=release, name=name, extra_fixes=(parked_item,))
+        installed = json.loads(upgrade.show(hooks, f"fix/{name}"))
+        [kept, approval] = installed["forge-chat"]["PreInvocation"]
+        assert kept == client_hook and "forge hook approval" in approval["command"]
+        [startup] = installed["forge-chat"]["SessionStart"]
+        assert "forge hook context" in startup["command"]
+        tools = installed["forge-chat"]["PreToolUse"]
+        assert [entry["matcher"] for entry in tools] == ["run_command", "manage_task"]
+        for entry in tools:
+            [guard] = entry["hooks"]
+            assert "forge hook deny" in guard["command"]
+        assert ('For GitHub merge protection settings, follow the "GitHub merge protection" '
+                'section in .claude/skills/forge/SKILL.md or .codex/skills/forge/SKILL.md.') in result.stdout
+        # A missing snapshot input would send generated skills to model review.
+        assert upgrade.env.review_calls() == reviews_before
+        for path, content in app_inputs.items():
+            assert upgrade.show(path, f"fix/{name}") == content
+        for path, content in preserved_old_files.items():
+            assert upgrade.show(path, f"fix/{name}") == content.rstrip("\n")
+        commit = upgrade.repo.git("log", "-1", "--format=%H", "--grep", f"^Upgrade Forge to {release}$",
+                                  f"fix/{name}")
+        status_lines = upgrade.repo.git("diff-tree", "--no-commit-id", "--name-status", "-r", commit).splitlines()
+        deleted = {line.split("\t", 1)[1] for line in status_lines if line.startswith("D\t")}
+        for path in retired_guides:
+            assert path in deleted, status_lines
+            assert subprocess.run(["git", "cat-file", "-e", f"fix/{name}:{path}"],
+                                  cwd=upgrade.repo.path).returncode != 0
+        for host in (".claude", ".codex"):
+            for skill in ("animate", "animate-expo", "write-swift"):
+                assert f"name: {skill}" in upgrade.show(f"{host}/skills/{skill}/SKILL.md", commit)
+        workflows = ".github/workflows"
+        tests_workflow = upgrade.show(f"{workflows}/forge.yml", f"fix/{name}")
+        review_workflow = upgrade.show(f"{workflows}/forge-review.yml", f"fix/{name}")
+        triggers = yaml.load(tests_workflow, Loader=yaml.BaseLoader)["on"]
+        assert triggers["push"]["branches"] == ["forge-batch/**"]
+        [change_step] = re.findall(
+            r'(?ms)^      - run: "forge test --change"\n(.*?)(?=^      - |\Z)',
+            tests_workflow)
+        assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in change_step
+        assert "pull_request_target:" not in tests_workflow
+        assert "  merge_group:" in tests_workflow
+        assert "  database-tests:" in tests_workflow
+        assert "python -I -S .forge/pr-database.py select" in tests_workflow
+        assert upgrade.show(".forge/pr-database.py", f"fix/{name}") == (
+            ROOT / "src/forge/pr_database.py").read_text(encoding="utf-8").rstrip("\n")
+        assert "  workflow_run:" in review_workflow
+        assert "  review-merge-group:" in review_workflow
+        # The release fixture appends its marker to the source template. Both hosts
+        # must receive that whole release template, including the marker.
+        template = (ROOT / "src/forge/templates/skill.md").read_text(encoding="utf-8")
+        assert "## GitHub merge protection" in template
+        expected = (template + f"\n<!-- {MARK} {release} -->\n").strip() + release_appendix().rstrip("\n")
+        for host in (".claude", ".codex"):
+            folder = f"fix/{name}:{host}/skills/forge"
+            guide = upgrade.repo.git("show", f"{folder}/SKILL.md")
+            assert guide == expected
+            assert "forge next --queue" in guide
+            assert "forge next --move ITEM --before OTHER" in guide
+            assert "forge next --move ITEM --after OTHER" in guide
+            assert "Use `forge next --offline` for local runner status and saved owner stops." in guide
+            assert "Use plain `forge next` for current GitHub status." in guide
+            assert "install a private Codex or Claude SDK only for configured routes that use it" in guide
+            assert "existing repos get them on `forge upgrade <release>`" in guide
+            assert "pass mechanical review without a model" in guide
+            assert "](prototype-reference.md#mainline-deploy)" in guide
+            assert "](run-reference.md#slack-coordinator-setup)" in guide
+            assert "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)" in guide
+            assert "item cards & anti-noise" in guide
+            assert "forge migrate" not in guide
+            assert "migrate-skill.md" not in guide
+            assert "New and adopted repos get runner recovery from setup." in guide
+            assert "(excluding upgrade's fix)." in guide
+            assert_unfinished_work_guide(guide)
+            settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
+            assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref
+            assert "Initial migration" not in settings_ref
+            deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
+            assert "## Mainline Deploy\n" in deployment
+            assert "Deploy dev, and wait until dev reports healthy" in deployment
+            run_ref = upgrade.repo.git("show", f"{folder}/run-reference.md")
+            assert "## Slack coordinator setup\n" in run_ref
+            slow_ci_ref = upgrade.repo.git("show", f"{folder}/slow-ci-reference.md")
+            assert "### Related database tests on pull requests\n" in slow_ci_ref
+            for token in (
+                "forge-slack manifest", "forge-slack setup", "forge-slack status",
+                "forge-slack stop", "listen --background", "[people]",
+                "Shared-channel multi-project routing", "Active thread-follow replies",
+                '"via": "thread_follow"', "Enriched item cards", "Unblocks:",
+                "message.channels", "channels:history",
+                "reactions:write", "reinstall the app to the workspace",
+                "message.groups", "groups:history", "0600", "xapp-", "xoxb-",
+                "coordinator_name", ".names]", "separate Slack app", "main = false",
+                "Antigravity", "T3 Code · Codex", "T3 Code · Antigravity",
+                "forge-slack listen", "forge-slack wait", "forge-slack bind",
+                "codex resume", "--replace",
+                "--session <session> --thread <thread_ts> --ack-ts <ts> --kind <kind>",
+                "`ask` (default when `--to` is set), `handoff`, `blocked`, `decision`, `fyi` (default when `--to` is omitted), `claimed`, or `shipped`",
+                "dry developer wit", "zero puns", "starting work", "still running",
+                "retrying CI", "thanks / got it",
+                "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
+                "3 turns", "--kind decision", "approval or merge gates",
+            ):
+                assert token in run_ref, token
+        queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))
+        assert queue.returncode == 0, queue.stdout + queue.stderr
+        assert queue.stdout.count(published_item) == 1, queue.stdout
+        for path in diagnostics:
+            front = upgrade.show(path, f"fix/{name}").split("---", 2)[1].splitlines()
+            assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path
+        expected_settings = settings.replace('version = "v1.0.0"', f'version = "{release}"', 1)
+        assert upgrade.show("forge.toml", f"fix/{name}") == expected_settings.rstrip("\n")
+        assert rule in upgrade.show("AGENTS.md", f"fix/{name}")
+        assert _settings(worktree(upgrade.repo, f"fix/{name}"), "explorer") == (
+            ("gpt-6-luna", "high"), ("claude-haiku-5-5", "high"))
+        assert not [call for call in upgrade.uv() if call["args"][:2] == ["tool", "install"]]
+        assert reader.poll() is None, "Upgrade must leave the other repo's run alone"
+    finally:
+        finish(upgrade.repo, processes)
+    assert all(process.returncode == 0 for process in processes)
+    assert_rewritten_published_task_start(history, published_item, started_at)
+
+    # Audit: this is the same release journey, now through the first fix after
+    # landing the upgrade. A fresh setup cannot catch loss of coverage here.
+    landed = upgrade.repo.git("rev-parse", f"fix/{name}")
+    upgrade.repo.git("--git-dir", str(tmp_path / "remote.git"), "update-ref", "refs/heads/main", landed)
+    upgrade.repo.git("pull", "-q", "--ff-only", "origin", "main")
+    installed = upgrade.tmp / "releases" / release / "forge"
+    assert installed.is_file()
+    installed_repo = Repo(upgrade.repo.path, installed.parent)
+    assert_boundary_guides(installed_repo.path)
+    with monkeypatch.context() as fixture_time:
+        fixture_time.setenv("FORGE_NOW", release_clock)
+        full, trimmed = capture_board(installed_repo, tmp_path / "after-upgrade")
+        assert assert_released_history(full, "ARCHIVE", tag) == before
+        assert assert_released_history(trimmed, "ARCHIVE", tag) == before
+        with live(upgrade.repo, command=installed) as url:
+            assert assert_released_http(url, "ARCHIVE", tag, approved_plan) == before
+            status, _, data = get(url, "/board.json?page=insights")
+            assert status == 200
+            groups = json.loads(data)["team"]["heaviest_merges"]["groups"]
+            tokens_by_url = {row["url"]: row["tokens"] for group in groups for row in group["rows"]}
+            assert tokens_by_url.get(merged_url) == 1250
+    item, where = start_tracked_fix(upgrade.env, "after-upgrade")
+    upgrade.env.open_pr("")
+    upgrade.env.reviews(CLEAN)
+    query = "apps/api/app/orders/report.sql"
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product;\n")
+    refused = installed_repo.forge("close", item)
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert f"{query}:1 queries catalog.product" in refused.stderr
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product; -- forge-db-ignore: reconcile old orders\n")
+    closed = installed_repo.forge("close", item)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert "Human touches: 0\n" in body(upgrade.env.gh_calls("pr", "edit")[-1])
+
+    # After upgrade, pause the unrelated after-upgrade fix through the CLI without recreating the
+    # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old
+    # as well as pick up orphan-before-upgrade on its FIRST eligible pass without `forge next`
+    # or a new start (independently of parked-old, after-upgrade, or timer rescans).
+    assert not orphan_tree.exists()
+    stopped_after = installed_repo.forge("stop", item)
+    assert stopped_after.returncode == 0, stopped_after.stdout + stopped_after.stderr
+    upgrade.env.open_pr("")
+    upgrade.env.gh.respond("pr", "view", stdout=json.dumps({"url": "https://github.com/acme/shop/pull/7"}))
+    upgrade.env.reviews(CLEAN, CLEAN, CLEAN, CLEAN)
+    state_file = tmp_path / "config" / "forge" / "runner.json"
+    release_others = tmp_path / "release-other-items"
+    gh_path = upgrade.repo.bin / "gh"
+    gh_original = gh_path.read_text(encoding="utf-8")
+    hold_hook = (
+        "import os as _hold_os, pathlib as _hold_p, time as _hold_t\n"
+        f"_hold_cwd = _hold_os.getcwd()\n"
+        f"if ({parked_item!r} in _hold_cwd or {item!r} in _hold_cwd) and not _hold_p.Path({release_others.as_posix()!r}).exists():\n"
+        "    _hold_end = _hold_t.monotonic() + 60\n"
+        f"    while not _hold_p.Path({release_others.as_posix()!r}).exists() and _hold_t.monotonic() < _hold_end:\n"
+        "        _hold_t.sleep(0.05)\n"
+    )
+    first_nl = gh_original.index("\n") + 1
+    gh_path.write_text(gh_original[:first_nl] + hold_hook + gh_original[first_nl:], encoding="utf-8")
+
+    def _upgrade_runner_detail() -> str:
+        log = (runner_dir / "runner.log").read_text("utf-8") if (runner_dir / "runner.log").exists() else ""
+        outs = [f"--- {p.name} ---\n{p.read_text('utf-8', errors='replace')}"
+                for p in sorted(runner_dir.glob("land-*.log"))]
+        return f"LOG:\n{log}\nOUTS:\n" + "\n".join(outs)
+
+    idle_site = tmp_path / "idle-site"
+    idle_site.mkdir(exist_ok=True)
+    (idle_site / "sitecustomize.py").write_text(
+        "import os\n"
+        "if hasattr(os, 'getloadavg'):\n"
+        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
+        "try:\n"
+        "    from forge import machine\n"
+        "    machine.memory = lambda: dict(total_bytes=16_000_000_000, available_bytes=8_000_000_000)\n"
+        "    machine.busy_runners = lambda: 0\n"
+        "except Exception:\n"
+        "    pass\n",
+        encoding="utf-8",
+    )
+    try:
+        with monkeypatch.context() as run_installed:
+            run_installed.delenv("FORGE_NO_RUNNER", raising=False)
+            run_installed.setenv("PYTHONPATH", os.pathsep.join(
+                filter(None, (str(idle_site), os.environ.get("PYTHONPATH")))))
+            run_installed.setenv("FORGE_RUNNER_TICK", "0.05")
+            # Disable periodic timer rescans so orphan pickup must happen on the first eligible pass.
+            run_installed.setenv("FORGE_RUNNER_PASS", "3600")
+            run_installed.setenv("FORGE_NETWORK_RETRY_WAIT", "0.05")
+            started_runner = installed_repo.forge("lanes")
+            assert started_runner.returncode == 0, started_runner.stdout + started_runner.stderr
+        # While parked-old and after-upgrade are still held in their first GitHub call (neither has
+        # exited to trigger another pass) and timer rescans are disabled, orphan-before-upgrade must
+        # already be picked up on the runner's first eligible pass and reach Ready.
+        _wait_for(
+            lambda: orphan_tree.is_dir()
+            and (runner_dir / "runner.log").exists()
+            and f"Ready: {orphan_item} has a clean review and green checks." in (runner_dir / "runner.log").read_text("utf-8"),
+            timeout=60,
+            detail=_upgrade_runner_detail,
+        )
+        log_during_first_pass = (runner_dir / "runner.log").read_text("utf-8")
+        assert f"Ready: {parked_item}" not in log_during_first_pass, log_during_first_pass
+        assert f"Ready: {item}" not in log_during_first_pass, log_during_first_pass
+        # Now release parked-old and after-upgrade and confirm parked-old also completes recovery.
+        release_others.touch()
+        _wait_for(
+            lambda: (runner_dir / "runner.log").exists()
+            and f"Ready: {parked_item} has a clean review and green checks." in (runner_dir / "runner.log").read_text("utf-8")
+            and f"{parked_item} is ready; a human merges its pull request" in installed_repo.forge("next", "--offline").stdout
+            and f"{orphan_item} is ready; a human merges its pull request" in installed_repo.forge("next", "--offline").stdout,
+            timeout=90,
+            detail=_upgrade_runner_detail,
+        )
+        assert f'version = "{release}"' in (parked_tree / "forge.toml").read_text(encoding="utf-8")
+        assert orphan_tree.is_dir()
+        assert f'version = "{release}"' in (orphan_tree / "forge.toml").read_text(encoding="utf-8")
+        assert f"[{name}]" not in (runner_dir / "runner.log").read_text("utf-8")
+        offline_after = installed_repo.forge("next", "--offline")
+        assert offline_after.returncode == 0, offline_after.stderr
+        assert f"{parked_item} is ready; a human merges its pull request" in offline_after.stdout, offline_after.stdout
+        assert f"{orphan_item} is ready; a human merges its pull request" in offline_after.stdout, offline_after.stdout
+        assert "This fix pins Forge v1.0.0" not in offline_after.stdout, offline_after.stdout
+    finally:
+        release_others.touch()
+        gh_path.write_text(gh_original, encoding="utf-8")
+        if state_file.is_file():
+            pid = json.loads(state_file.read_text(encoding="utf-8")).get("pid")
+            if isinstance(pid, int):
+                try:
+                    if os.name != "nt":
+                        os.killpg(pid, signal.SIGTERM)
+                    else:
+                        os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+        _wait_for(lambda: _lock_is_free(_runner_lock(tmp_path)), timeout=30)
+        state_file.unlink(missing_ok=True)

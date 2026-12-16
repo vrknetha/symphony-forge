@@ -15,13 +15,12 @@ def _answers(calls, before):
 def test_1_full_access_turn_accepts_and_read_only_turn_declines(repo, monkeypatch, sdk_data, claude_session):
     folder, calls = _codex_repo(repo, monkeypatch, sdk_data)
 
-    # forge work: Codex never asks and its automatic reviewer isn't used, and each request that
-    # still arrives is accepted, so what it asks runs, and each acceptance is logged.
+    # forge work routes requests to Forge, where each is accepted and logged.
     built = repo.forge("work", "BOARD/PAGE")
     assert built.returncode == 0, built.stdout + built.stderr
     [start], [turn] = _sent(calls, "thread/start"), _sent(calls, "turn/start")
     for sent in (start, turn):
-        assert sent["approvalPolicy"] == "never" and "approvalsReviewer" not in sent
+        assert (sent["approvalPolicy"], sent["approvalsReviewer"]) == ("on-request", "user")
     assert _answers(calls, 0) == [(KNOWN, ACCEPT, True), (UNKNOWN, ACCEPT, True)]
     assert (folder / "ran-stub-ask-1").exists() and (folder / "ran-stub-ask-2").exists()
     log = (repo.path / ".git" / "forge" / "work-BOARD-PAGE.log").read_text(encoding="utf-8")
@@ -30,11 +29,18 @@ def test_1_full_access_turn_accepts_and_read_only_turn_declines(repo, monkeypatc
         assert f"Accepted Codex's request {method}" in log
     assert "Declined" not in built.stdout
 
-    # forge ask, a read-only turn: the same requests are declined and nothing runs.
+    # Cold reads retain the read-only approval boundary after the question command's removal.
     for name in ("ran-stub-ask-1", "ran-stub-ask-2"):
         (folder / name).unlink()
     before = len(_stub(calls))
-    asked = repo.forge("ask", "Where is the parser?", cwd=folder)
+    config = folder / "forge.toml"
+    config.write_text(config.read_text("utf-8") +
+                      '\n[models.grill.codex]\nmodel = "gpt-6-sol"\neffort = "high"\n', "utf-8")
+    doc = folder / "docs/specs/approval.md"
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    doc.write_text("# Read-only approval boundary\n", "utf-8")
+    monkeypatch.setenv("STUB_CODEX_TEXT", "No findings.")
+    asked = repo.forge("read", "approval", cwd=folder)
     assert asked.returncode == 0, asked.stdout + asked.stderr
     assert _sent(calls, "thread/start")[-1]["approvalPolicy"] == "never"
     assert _answers(calls, before) == [(KNOWN, DECLINE, False), (UNKNOWN, DECLINE, False)]

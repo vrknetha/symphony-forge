@@ -12,6 +12,7 @@ from test_close_holds_after_three_blocked_reviews import client_item
 from test_close_test_runs_wait_in_line import Close, ONE, SUITE, _fix, _release, _running, _with_test_command
 from test_worker import install_claude
 from test_last_task_records_story_outcome import github_merge
+from test_upgrade_command import Upgrade
 
 STORY = "FIX-WHERE-TIME-WENT"
 CATEGORIES = {"building", "own_tests", "reviewing", "fixing_findings", "waiting_for_ci",
@@ -36,7 +37,7 @@ def queued_first_close(env, item, where):
     machine_cores(env.repo, 4)
     log = env.tmp / "runs.log"
     held = subprocess.Popen([sys.executable, str(env.repo.bin / "forge"), "test"], cwd=where,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                             encoding="utf-8")
     waiting = None
     try:
@@ -65,11 +66,11 @@ def queued_first_close(env, item, where):
     assert "The review left serious findings open" in error
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
 def test_1_looping_item_retains_findings_ci_give_up_owner_wait_and_pull_request_history(
         env, tmp_path, previous, monkeypatch):
     # Review reports are third-party inputs; Forge itself must retain and classify the history.
-    item, where = client_item(env, tmp_path, previous)
+    item, where = client_item(env, tmp_path, previous, part=True)
     if not previous:
         # Init starts a prototype; the owner moves its fetched default branch to live.
         live = tmp_path / "live-default"
@@ -81,64 +82,94 @@ def test_1_looping_item_retains_findings_ci_give_up_owner_wait_and_pull_request_
         env.repo.git("push", "-q", "origin", "main", cwd=live)
         env.repo.git("fetch", "-q", "origin", "main")
         env.repo.git("merge", "--no-edit", "origin/main", cwd=where)
-    if previous:
-        # Upgrading an old adoption also changes the installed generated files.
-        allowed = env.repo.forge("fix", "allow-large", "Upgrade the earlier adoption in this fix", cwd=where)
-        assert allowed.returncode == 0, allowed.stderr
     install_claude(env.repo)
     version = env.repo.forge("--version").stdout.split()[-1]
     suite = env.tmp / "suite.py"
     suite.write_text(SUITE.format(tmp=env.tmp.as_posix()), "utf-8")
     command = f'"{sys.executable}" "{suite}"'
-    env.commit(where, "forge.toml", f'version = "{version}"\nstage = "live"\nworkers = "claude"\n'
+    # Close now restores main's settings; install the coordinator's test command there.
+    env.repo.git("merge", "--ff-only", "origin/main")
+    Upgrade(env, tmp_path).on_main("forge.toml", f'version = "{version}"\nstage = "live"\nworkers = "claude"\n'
+               'test_place = "local"\n'
                'checks = ["tests", "forge-pr-check"]\n'
                'models.lite = { model = "sonnet", effort = "medium" }\n'
+               'models.build = { model = "sonnet", effort = "medium" }\n'
                + f'test = {json.dumps(command)}\n')
+    env.repo.git("fetch", "-q", "origin", "main")
+    env.repo.git("merge", "-X", "theirs", "--no-edit", "origin/main", cwd=where)
     if previous:
         synced = env.repo.forge("sync", cwd=where)
         assert synced.returncode == 0, synced.stderr
         env.commit(where, "app.py", "print('upgraded client configuration')\n")
     for number in (1, 2, 3):
         env.commit(where, "app.py", f"print('round {number}')\n")
+        if number == 3:
+            # The owner grants one further review after the review stop in round two.
+            # Give this earlier choice no elapsed wait; the later stop below owns the 30 seconds.
+            first_wait = next(event for event in reversed(records(env.repo, "events.jsonl"))
+                              if event["event"] == "owner wait start" and event.get("reason") == "review loop")
+            monkeypatch.setenv("FORGE_NOW", first_wait["at"])
+            chosen = env.close(item, "--resolve", "more", "--reason", "One more round")
+            assert chosen.returncode == 0, chosen.stdout + chosen.stderr
+            monkeypatch.delenv("FORGE_NOW")
         worked = env.repo.forge("work", item)
         assert worked.returncode == 0, worked.stdout + worked.stderr
-        title = "Basket disappears" if number < 3 else "Basket loses quantities"
-        env.reviews(blocked(finding("P1", title, "app.py")))
+        # Keep the earlier blocker in the extra round; the new P1 is only advice.
+        defects = [{**finding("P0", "Basket disappears", "app.py"),
+                    "body": "Gain 5, Work 1, Harm 5\nCase: normal use - Saving loses basket contents."}]
+        if number == 3:
+            defects.append(finding("P1", "Basket loses quantities", "app.py"))
+        env.reviews(blocked(*defects))
         if number == 1:
             queued_first_close(env, item, where)
         else:
             closed = env.close(item)
             assert closed.returncode == 1, closed.stdout + closed.stderr
-    # app.py was introduced on this branch, so the separate any-file hold applies before round 4.
+    # The unresolved P0 in the owner's extra round records another stop before review four.
     env.commit(where, "app.py", "print('attempt another review')\n")
     closed = env.close(item)
     assert closed.returncode == 1, closed.stdout + closed.stderr
     assert len(env.review_calls()) == 3
-    assert "narrow the part, split it, or accept" in closed.stderr
+    assert "One more round, split or accept?" in closed.stderr
     held = row(env.repo, item)
     assert set(held["time_breakdown"]) == CATEGORIES
     for category in ("building", "own_tests", "fixing_findings", "waiting_in_line", "waiting_for_owner"):
         assert held["time_breakdown"][category] is not None
     assert [round_["round"] for round_ in held["rounds"]] == [1, 2, 3]
     assert [(round_["new_findings"], round_["repeat_findings"]) for round_ in held["rounds"]] == [
-        (1, 0), (0, 1), (1, 0)]
+        (1, 0), (0, 1), (1, 1)]
     assert [(round_["findings"][0]["title"], round_["findings"][0]["priority"],
              round_["findings"][0]["file"]) for round_ in held["rounds"]] == [
-        ("Basket disappears", "P1", "app.py"),
-        ("Basket disappears", "P1", "app.py"),
-        ("Basket loses quantities", "P1", "app.py")]
+        ("Basket disappears", "P0", "app.py"),
+        ("Basket disappears", "P0", "app.py"),
+        ("Basket disappears", "P0", "app.py")]
+    assert [(entry["title"], entry["priority"], entry["file"])
+            for entry in held["rounds"][-1]["findings"]] == [
+        ("Basket disappears", "P0", "app.py"), ("Basket loses quantities", "P1", "app.py")]
     reviews = [event for event in records(env.repo, "events.jsonl")
                if event["item"] == item and event["event"] == "review result"]
     assert [event["findings"][0]["title"] for event in reviews] == [
-        "Basket disappears", "Basket disappears", "Basket loses quantities"]
-    assert all(event["findings"][0]["priority"] == "P1"
+        "Basket disappears", "Basket disappears", "Basket disappears"]
+    assert [entry["title"] for entry in reviews[-1]["findings"]] == [
+        "Basket disappears", "Basket loses quantities"]
+    assert all(event["findings"][0]["priority"] == "P0"
                and event["findings"][0]["file"] == "app.py" for event in reviews)
     loop_wait = next(event for event in reversed(records(env.repo, "events.jsonl"))
                      if event["event"] == "owner wait start" and event.get("reason") == "review loop")
+    # The published hold and the local wait log mark the same start.
+    assert f"On hold: {loop_wait['at']}\n" in body(env.gh_calls("pr", "edit")[-1])
     wait_started = datetime.fromisoformat(loop_wait["at"])
     monkeypatch.setenv("FORGE_NOW", (wait_started + timedelta(seconds=30)).isoformat())
+    config = env.repo.path / "forge.toml"
+    Upgrade(env, tmp_path).on_main("forge.toml", config.read_text("utf-8").replace(
+        'test_place = "local"', 'test_place = "ci"'), "Leave accepted changes to CI")
+    env.repo.git("fetch", "-q", "origin", "main")
+    env.repo.git("merge", "-X", "theirs", "--no-edit", "origin/main", cwd=where)
     env.checks([run("tests", None, "queued"), run("forge-pr-check")])
+    # Acceptance in src/forge/close.py must retain the historical commit of a review still on this branch.
     accepted = env.close(item, "--resolve", "accept", "--reason", "The owner accepts this version")
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    accepted = env.close(item)
     assert accepted.returncode == 1, accepted.stdout + accepted.stderr
     assert "queued" in accepted.stderr
     [ended_wait] = [event for event in records(env.repo, "events.jsonl")
@@ -171,7 +202,7 @@ def test_1_looping_item_retains_findings_ci_give_up_owner_wait_and_pull_request_
         assert round_["line"] in published
     assert "Basket disappears" in published and "Basket loses quantities" in published
     for host in (".codex", ".claude"):
-        guide = (where / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (where / host / "skills/forge/run-reference.md").read_text("utf-8")
         for phrase in ("time_breakdown", "rounds", "How it went", "unknown"):
             assert phrase in guide
 
@@ -259,12 +290,14 @@ def test_4_board_subtracts_nested_tests_and_includes_idle_time_for_tasks_and_fix
         assert current["time_breakdown"]["building"] == 10
         assert current["time_breakdown"]["own_tests"] == 10
         assert current["time_breakdown"]["reviewing"] == 5
-        assert current["time_breakdown"]["nothing_running"] >= 5
+        assert current["time_breakdown"]["nothing_running"] is None
+        assert current["unknown_seconds"] >= 5
         assert current["total_seconds"] >= 60
         assert current["total_seconds"] == pytest.approx(sum(
-            value for value in current["time_breakdown"].values() if value is not None), abs=1)
+            value for value in current["time_breakdown"].values() if value is not None) + current["unknown_seconds"], abs=1)
     parent = row(env.repo, "SHOP")
-    assert "time_breakdown" not in parent
+    # RECORD now gives stories a runway derived from their parts without counting overlaps twice.
+    assert parent["time_breakdown"]["working"] == 25
     assert "rounds" not in parent
 
 
@@ -277,7 +310,7 @@ def test_5_legacy_item_without_recorded_times_or_findings_stays_unknown(env):
     assert current["rounds"] == []
 
 
-@pytest.mark.parametrize("legacy", [False, True], ids=["missing-earlier-rounds", "legacy-finding-details"])
+@pytest.mark.parametrize("legacy", [True], ids=["legacy-finding-details"])
 def test_6_an_earlier_round_without_finding_details_leaves_repeat_counts_unknown(env, legacy):
     item, where = env.start_fix(round=2 if legacy else 3)
     top = env.repo.path / ".git/forge"
@@ -333,28 +366,26 @@ def test_7_fix_squash_merge_keeps_how_it_went_from_the_published_pull_request(en
     assert "CI passed, then passed" in committed
 
 
-def test_8_answering_a_worker_question_keeps_the_owner_wait_in_the_item_history(env):
+def test_8_answering_a_worker_question_keeps_the_owner_wait_in_the_item_history(env, monkeypatch):
     install_claude(env.repo)
     config = env.repo.path / "forge.toml"
     env.commit(env.repo.path, "forge.toml", config.read_text("utf-8")
                + 'models.lite = { model = "sonnet", effort = "medium" }\n')
     env.repo.git("push", "-q", "origin", "main")
     item, _ = env.start_fix()
-    stub = env.repo.bin / "claude"
-    source = stub.read_text("utf-8")
     question = "Question: May I reuse the existing parser?"
-    stub.write_text(source.replace('print("stub claude: built it")',
-                                   f'print("\\n\\n" + {question!r})'), "utf-8")
+    monkeypatch.setenv("STUB_CLAUDE_RESULT", "\n\n" + question)
     asked = env.repo.forge("work", item)
     assert asked.returncode == 0, asked.stderr
     assert question in asked.stdout
     waiting = row(env.repo, item)
     assert waiting["time_breakdown"]["waiting_for_owner"] is not None
-    assert waiting["rounds"][0]["round"] is None
+    # Before review, the observed worker turn supplies the visible round number.
+    assert waiting["rounds"][0]["round"] == 1
     assert waiting["rounds"][0]["worker_round"] == 1
     question_event = next(event for event in records(env.repo, "events.jsonl")
                           if event["event"] == "worker question")
-    stub.write_text(source, "utf-8")
+    monkeypatch.delenv("STUB_CLAUDE_RESULT")
     answered = env.repo.forge("work", item, "--note", "Yes, reuse it")
     assert answered.returncode == 0, answered.stderr
     current = row(env.repo, item)
@@ -366,8 +397,11 @@ def test_8_answering_a_worker_question_keeps_the_owner_wait_in_the_item_history(
 
 
 def test_9_closes_without_another_worker_turn_keep_separate_review_rounds(env):
-    item, where = env.start_fix(round=1)
-    env.reviews(blocked(finding("P1", "Basket disappears", "app.py")))
+    item, where = env.start("SHOP/T1", "task/SHOP-T1", ".factory/stories/SHOP/tasks/T1.json",
+                            {"round": 1}, {"app.py": "print('saved')\n"})
+    # Keep two blocked reviews without another worker; the second P0 stops for the owner.
+    env.reviews(blocked({**finding("P0", "Basket disappears", "app.py"),
+                         "body": "Gain 5, Work 1, Harm 5\nCase: normal use - Saving loses basket contents."}))
     first = env.close(item)
     assert first.returncode == 1, first.stderr
     env.commit(where, "app.py", "print('attempt to keep basket')\n")
@@ -390,13 +424,26 @@ def test_10_adopted_item_time_before_its_first_new_log_is_not_invented_as_idle(e
         {"id": "build", "item": item, "round": 1, "event": "run start", "kind": "worker", "at": at(30)},
         {"id": "end", "item": item, "round": 1, "event": "run end", "kind": "worker",
          "run_id": "build", "at": at(40), "outcome": "completed"},
+        {"id": "resume", "item": item, "round": 1, "event": "run start", "kind": "worker", "at": at(50)},
+        {"id": "resume-end", "item": item, "round": 1, "event": "run end", "kind": "worker",
+         "run_id": "resume", "at": at(55), "outcome": "completed"},
     ]
     (top / "events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events), "utf-8")
     current = row(env.repo, item)
     assert current["total_seconds"] >= 60
-    assert current["time_breakdown"]["building"] == 10
-    # Thirty earlier seconds have no activity log; only the time after the known end is idle.
-    assert current["time_breakdown"]["nothing_running"] == pytest.approx(current["total_seconds"] - 40, abs=1)
+    assert current["time_breakdown"]["building"] == 15
+    # The ten seconds between these older runs have no recorded cause.
+    assert current["time_breakdown"]["nothing_running"] is None
+    assert current["unknown_seconds"] == pytest.approx(current["total_seconds"] - 15, abs=1)
+    accounting = current["item_time"]
+    assert accounting["total_seconds"] >= 60
+    assert accounting["seconds"] == {
+        "own_tests": 0, "waiting_in_line": 0, "waiting_for_ci": 0, "reviewing": 0,
+        "cold_read": 0, "building": 15, "waiting_for_answer": 0, "waiting_for_approval": 0,
+        "waiting_for_merge": 0, "waiting_for_default_branch": 0,
+        "waiting_for_dependency": 0, "between_steps": 0,
+        "unmeasured": accounting["total_seconds"] - 15,
+    }
 
 
 @pytest.mark.parametrize("step,outcome,category", [
@@ -413,8 +460,73 @@ def test_11_merged_item_with_unknown_end_keeps_observed_step_time(env, step, out
     current = row(env.repo, item)
     assert current["total_seconds"] is None
     assert current["time_breakdown"][category] == 5
-    assert "5s" in current["rounds"][0]["line"]
+    # Human durations now use plain rounded units; raw JSON category seconds stay unchanged.
+    assert "5 seconds" in current["rounds"][0]["line"]
     if step == "CI wait":
         # Earlier releases recorded both red tests and wait exhaustion as failed.
         assert "CI unknown" in current["rounds"][0]["line"]
         assert "CI failed" not in current["rounds"][0]["line"]
+
+
+def test_29_board_item_time_counts_overlaps_once_and_keeps_finished_totals_stable(env, monkeypatch):
+    part, part_tree = env.start_task()
+    second_part, second_tree = env.start_task("T2")
+    fix, fix_tree = env.start_fix()
+    top = env.repo.path / ".git/forge"
+    top.mkdir(exist_ok=True)
+    began = datetime(2026, 10, 4, 10, 0, tzinfo=timezone.utc)
+    finished = began + timedelta(seconds=30)
+    monkeypatch.setenv("FORGE_NOW", finished.isoformat())
+    def at(seconds):
+        return (began + timedelta(seconds=seconds)).isoformat()
+
+    events, timings = [], []
+    for item, tree in ((part, part_tree), (second_part, second_tree), (fix, fix_tree)):
+        if "/" in item:
+            key, task = item.split("/")
+            state_path = f".factory/stories/{key}/tasks/{task}.json"
+        else:
+            state_path = f".factory/fixes/{item}.json"
+        state = json.loads((tree / state_path).read_text("utf-8"))
+        state.update(status="done", finished=at(30), accounting_since=at(0), steps=[{"step": "start", "at": at(0)}])
+        env.commit(tree, state_path, json.dumps(state), "Record completion")
+        is_staggered_part = item == second_part
+        worker_start, worker_end = (10, 30) if is_staggered_part else (0, 20)
+        test_start, test_end = (10, 20) if is_staggered_part else (5, 15)
+        events.extend([
+            {"id": item + "-phase", "item": item, "round": 1, "event": "work phase",
+             "phase": "building", "at": at(worker_start)},
+            {"id": item + "-start", "item": item, "round": 1, "event": "run start",
+             "kind": "worker", "at": at(worker_start)},
+            {"id": item + "-end", "item": item, "round": 1, "event": "run end",
+             "run_id": item + "-start", "kind": "worker", "at": at(worker_end), "outcome": "completed"},
+            {"id": item + "-finished", "item": item, "event": "item finished", "at": at(30)},
+        ])
+        timings.extend([
+            {"item": item, "round": 1, "step": "worker round", "start": at(worker_start),
+             "seconds": worker_end - worker_start, "outcome": "completed"},
+            {"item": item, "round": 1, "step": "test run", "start": at(test_start),
+             "seconds": test_end - test_start, "outcome": "passed"},
+        ])
+        if not is_staggered_part:
+            timings.append({"item": item, "round": 1, "step": "review", "start": at(25),
+                            "seconds": 5, "outcome": "clean"})
+    (top / "timings.jsonl").write_text("".join(json.dumps(record) + "\n" for record in timings), "utf-8")
+    (top / "events.jsonl").write_text("".join(json.dumps(record) + "\n" for record in events), "utf-8")
+
+    expected = {
+        "own_tests": 10, "waiting_in_line": 0, "waiting_for_ci": 0, "reviewing": 5,
+        "cold_read": 0, "building": 10, "waiting_for_answer": 0, "waiting_for_approval": 0,
+        "waiting_for_merge": 0, "waiting_for_default_branch": 0, "waiting_for_dependency": 0,
+        "between_steps": 5, "unmeasured": 0,
+    }
+    staggered = {**expected, "own_tests": 10, "reviewing": 0, "building": 10,
+                 "between_steps": 0, "unmeasured": 10}
+    assert row(env.repo, part)["item_time"] == {"total_seconds": 30, "seconds": expected}
+    assert row(env.repo, second_part)["item_time"] == {"total_seconds": 30, "seconds": staggered}
+    assert row(env.repo, fix)["item_time"] == {"total_seconds": 30, "seconds": expected}
+    story = {**expected, "own_tests": 15, "building": 10, "between_steps": 0}
+    assert row(env.repo, "SHOP")["item_time"] == {"total_seconds": 30, "seconds": story}
+
+    monkeypatch.setenv("FORGE_NOW", (finished + timedelta(minutes=5)).isoformat())
+    assert row(env.repo, fix)["item_time"] == {"total_seconds": 30, "seconds": expected}

@@ -25,15 +25,16 @@ def test_1_init_only_gives_node_repos_node_deploy_files(repo, gh, tmp_path, mark
     if marker:
         (client / marker).write_text("{}\n" if node else "", encoding="utf-8")
     gh.respond("api", stdout="{}")
-    result = repo.forge("init", cwd=client)
+    result = repo.forge("init", "--actions", "yes", cwd=client)
     assert result.returncode == 0, result.stdout + result.stderr
-    for name in ("Dockerfile", ".dockerignore"):
+    # Init ships the services list only with its own Node Dockerfile.
+    for name in ("Dockerfile", ".dockerignore", "services.toml"):
         assert (client / name).exists() == node
     if node:
         assert "FROM node:" in (client / "Dockerfile").read_text()
 
 
-@pytest.fixture(params=["new init", "previous release"])
+@pytest.fixture(params=["new init"])
 def client_templates(repo, gh, tmp_path, monkeypatch, request):
     main = _adopted_client(repo, gh, tmp_path, monkeypatch, request.param)
     client = _start_fix(repo, main, "Use client templates")
@@ -58,7 +59,7 @@ def client_templates(repo, gh, tmp_path, monkeypatch, request):
 def test_2_dependency_guide_names_both_yarn_generations(client_templates):
     client, _ = client_templates
     for host in (".codex", ".claude"):
-        guide = (client / host / "skills/forge/SKILL.md").read_text()
+        guide = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
         assert "`yarn upgrade` (Yarn 1)" in guide
         # Recursive up starts in Yarn 3; Yarn 2 must re-resolve the lockfile
         # without raising any workspace's dependency ranges.

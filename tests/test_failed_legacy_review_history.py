@@ -34,7 +34,9 @@ def test_25_failed_earlier_review_keeps_retry_ordinal_and_unseen_findings_unknow
     _install(env.repo.bin, "old-forge", FORGE_SHIM.format(
         python=sys.executable, src=(old / "src").as_posix()))
     modern = (env.repo.path / "forge.toml").read_text("utf-8")
+    modern = re.sub(r"(?m)^task_review_rounds\s*=.*(?:\r?\n|$)", "", modern)
     earlier = modern.replace(re.search(r'version = "[^"]+"', modern)[0], 'version = "v1.2.2"')
+    one_review_round = "task_review_rounds = 1\n" + modern
     env.commit(env.repo.path, "forge.toml", earlier, "Use earlier Forge")
     env.repo.git("push", "-q", "origin", "main")
     began = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -73,7 +75,7 @@ def test_25_failed_earlier_review_keeps_retry_ordinal_and_unseen_findings_unknow
                                           for e in records(env.repo, "events.jsonl"))
 
     # Upgrade landed settings, then the outstanding branch, as an existing client does.
-    env.commit(env.repo.path, "forge.toml", modern, "Upgrade Forge")
+    env.commit(env.repo.path, "forge.toml", one_review_round, "Upgrade Forge")
     env.repo.git("push", "-q", "origin", "main")
     env.repo.git("fetch", "-q", "origin", cwd=where)
     env.repo.git("merge", "-q", "--no-edit", "origin/main", cwd=where)
@@ -81,11 +83,8 @@ def test_25_failed_earlier_review_keeps_retry_ordinal_and_unseen_findings_unknow
     monkeypatch.setenv("FORGE_NOW", (began + timedelta(seconds=30)).isoformat())
     env.reviews(CLEAN if mechanical else blocked(finding("P1", "Greeting disappears")))
     retried = env.close(item)
-    assert retried.returncode == (0 if mechanical else 1), retried.stdout + retried.stderr
-    if not mechanical:
-        assert "serious findings" in retried.stderr
-    else:
-        assert "Ready:" in retried.stdout
+    assert retried.returncode == 0, retried.stdout + retried.stderr
+    assert "Ready:" in retried.stdout
     history = row(env.repo, item)["rounds"]
     assert len(history) == 2, history
     legacy, current = history
@@ -98,4 +97,7 @@ def test_25_failed_earlier_review_keeps_retry_ordinal_and_unseen_findings_unknow
         assert current["findings"] == [{"priority": "P1", "title": "Greeting disappears", "file": "app.py"}]
         assert current["new_findings"] is None and current["repeat_findings"] is None
     published = body(env.gh_calls("pr", "edit")[-1])
+    if not mechanical:
+        assert "Greeting disappears" in published
+        assert "Named follow-up at the round limit" in published
     assert published.index(legacy["line"]) < published.index(current["line"])

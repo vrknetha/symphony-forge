@@ -14,7 +14,6 @@ from pathlib import Path
 import pytest
 
 from conftest import GH_STUB, ROOT, Repo, _install
-from test_board import seen
 from test_close import CLEAN, CODEX_STUB, GREEN, PIN, Forge
 from test_started_branches_claim_the_work import client  # noqa: F401
 from test_starter_names_survive_branch_cleanup import _github_squash, _start
@@ -79,9 +78,7 @@ def _observer(client, tmp_path):
     viewer = Repo(observer, client.bin)
     listing = viewer.forge("board", "--json")
     assert listing.returncode == 0, listing.stdout + listing.stderr
-    page = viewer.forge("board")
-    assert page.returncode == 0, page.stdout + page.stderr
-    return json.loads(listing.stdout)["items"], seen(observer / ".git/forge/board.html")
+    return json.loads(listing.stdout)["items"]
 
 
 def _plan(client, claude_payload, key, doc, rejected=False):
@@ -100,10 +97,13 @@ def _plan(client, claude_payload, key, doc, rejected=False):
 
 
 def _remove_plan(client, key, where):
-    client.git("worktree", "remove", str(where))
-    client.git("branch", "-D", f"story/{key}")
+    branch = f"story/{key}"
+    if where.exists():
+        client.git("worktree", "remove", str(where))
+    if client.git("branch", "--list", branch):
+        client.git("branch", "-D", branch)
     if client.git("ls-remote", "origin", f"refs/heads/story/{key}"):
-        client.git("push", "-q", "origin", "--delete", f"story/{key}")
+        client.git("push", "-q", "origin", "--delete", branch)
     client.git("fetch", "-q", "--prune", "origin")
     client.git("merge", "-q", "--ff-only", "origin/main")
 
@@ -122,7 +122,8 @@ def test_12_ownership_after_rejected_stacked_start_close_replay_and_cleanup(
     reject.chmod(0o755)
     try:
         started = client.forge("fix", "start", "Repair the follow-up", "--done",
-                               "Follow-up is repaired", "--slug", "followup", cwd=parent)
+                               "Follow-up is repaired", "--slug", "followup", "--parent",
+                               "fix/parent", cwd=parent)
         assert started.returncode == 0, started.stdout + started.stderr
         assert "Could not push fix/followup to GitHub; the work stays local." in started.stderr
     finally:
@@ -139,10 +140,9 @@ def test_12_ownership_after_rejected_stacked_start_close_replay_and_cleanup(
                               cwd=client.path, capture_output=True, text=True, encoding="utf-8")
     assert ancestry.returncode == 1, ancestry.stdout + ancestry.stderr
     assert not followup.exists()
-    rows, words = _observer(client, tmp_path)
+    rows = _observer(client, tmp_path)
     fix = next(row for row in rows if row["id"] == "followup")
     assert fix["started_by"] == "Original Followup Starter"
-    assert "Started by Original Followup Starter." in words, words
 
 
 def test_13_ownership_after_copied_plan_first_part_cleanup(
@@ -167,12 +167,9 @@ def test_13_ownership_after_copied_plan_first_part_cleanup(
     flow.commit(part, "src/checkout.py", "checkout = True\n", "Save the checkout")
     _finish(client, gh, tmp_path, "CHECK/SAVE", "task/CHECK-SAVE")
     _remove_plan(client, "CHECK", plan)
-    rows, words = _observer(client, tmp_path)
+    rows = _observer(client, tmp_path)
     story = next(row for row in rows if row["id"] == "CHECK")
     part = next(row for row in story["children"] if row["id"] == "CHECK/SAVE")
     assert story["started_by"] == "Original Story Starter"
     assert part["started_by"] == "Original Part Starter"
     assert story["approved_by"] == part["approved_by"] == "Plan Approver"
-    for sentence in ("Started by Original Story Starter.", "Started by Original Part Starter.",
-                     "Approved by Plan Approver."):
-        assert sentence in words, words

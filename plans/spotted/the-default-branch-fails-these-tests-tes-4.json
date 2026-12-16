@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_contracts.py\tThe doctor Ctrl-C check times out on both this branch and origin/main.",
+      "kind": "bug",
+      "path": "tests/test_contracts.py",
+      "line": 534,
+      "text": "The doctor Ctrl-C check times out on both this branch and origin/main.",
+      "from": "worker",
+      "item": "forge-close-reviews-first-and-only-then",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-4"
+    },
+    {
+      "key": "bug\ttests/test_contracts.py\tThe doctor Ctrl-C test times out locally on the default branch too.",
+      "kind": "bug",
+      "path": "tests/test_contracts.py",
+      "line": 534,
+      "text": "The doctor Ctrl-C test times out locally on the default branch too.",
+      "from": "worker",
+      "item": "simplify-ci-workflow",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-4"
+    },
+    {
+      "key": "bug\ttests/test_contracts.py\tThe doctor interrupt check times out locally on this branch and on the default branch.",
+      "kind": "bug",
+      "path": "tests/test_contracts.py",
+      "line": 534,
+      "text": "The doctor interrupt check times out locally on this branch and on the default branch.",
+      "from": "worker",
+      "item": "FORGE-MOD-1/VIEWS",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-4"
+    },
+    {
+      "key": "edge\tsrc/forge/repo.py\tDetect the retired aws_runners key using TOML parsing",
+      "kind": "edge",
+      "path": "src/forge/repo.py",
+      "line": 976,
+      "text": "Detect the retired aws_runners key using TOML parsing",
+      "from": "review",
+      "item": "the-default-branch-fails-these-tests-tes-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/repo.py\tPreserve the older-pin handoff for quoted `aws_runners` keys",
+      "kind": "edge",
+      "path": "src/forge/repo.py",
+      "line": 976,
+      "text": "Preserve the older-pin handoff for quoted `aws_runners` keys",
+      "from": "review",
+      "item": "the-default-branch-fails-these-tests-tes-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\tsrc/forge/repo.py\trepo.py is at exactly 1,200 lines, so the next change there needs a split first.",
+      "kind": "improve",
+      "path": "src/forge/repo.py",
+      "line": 1,
+      "text": "repo.py is at exactly 1,200 lines, so the next change there needs a split first.",
+      "from": "worker",
+      "item": "the-default-branch-fails-these-tests-tes-4",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

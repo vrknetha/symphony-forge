@@ -1,0 +1,51 @@
+{
+  "base": "bf435b35f65fb2c63857185337f2d104ef4e6413",
+  "branch": "fix/github-actions-runners-sometimes-exceed",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2267e-0e46-7750-97c3-b916bdc18ae5",
+    "head": null,
+    "start": "a25c68b7e373678781d97841a4a6fd82b141c1f5"
+  },
+  "done_when": "The pane speed test captures the GitHub Actions flag before test setup clears it and allows 0.6 seconds when the flag is true and 0.3 seconds everywhere else.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5b37d4ea3e896e6dbfc085ac8147f120746118004ccc0c8733686b81dfc90c8e",
+    "changed": "61381737b2a1612c66cee57663409239fd706722eede0ce71cadf9ad8f591bf1",
+    "commit": "b2d68826e13757fa6868ba16255c03c6c7883005",
+    "dismissals": [],
+    "findings": [],
+    "id": "beca2fec-6c8c-4bcf-8361-4bc822742e7d",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T08:48:25.148311+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T08:48:42.775041+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T08:54:19.452592+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "4d681e76af8ac6db3c73a5c8f4eeaa61e4cedd54",
+    "keys": {},
+    "round": null
+  },
+  "why": "GitHub Actions runners sometimes exceed the 0.3-second limit even after repeated measurements, and the test setup clears the GitHub Actions flag before the test runs.",
+  "worker": "codex"
+}

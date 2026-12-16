@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/antigravity.py\tFollow-up: an ask that already answered before a refusal is retried with only 'Continue', so the printed text can be a fragment",
+      "kind": "edge",
+      "path": "src/forge/antigravity.py",
+      "line": 594,
+      "text": "Follow-up: an ask that already answered before a refusal is retried with only 'Continue', so the printed text can be a fragment",
+      "from": "review",
+      "item": "an-empty-answer-or-an-unresolved-tool-re",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/nextstep.py\tFollow-up: a part stacked on a removed part waits with no next step",
+      "kind": "edge",
+      "path": "src/forge/nextstep.py",
+      "line": 716,
+      "text": "Follow-up: a part stacked on a removed part waits with no next step",
+      "from": "review",
+      "item": "a-retained-task-branch-can-still-make-fo",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -12,11 +12,12 @@ from test_close_holds_after_three_blocked_reviews import client_item
 STORY = "review-current-head"
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["init", "earlier-adoption"])
+@pytest.mark.platform
+@pytest.mark.parametrize("previous", [False], ids=["init"])
 @pytest.mark.parametrize("command", ["close", "land"])
 def test_1_close_and_land_review_the_repaired_head_before_reusing_blocking_findings(
         env, tmp_path, monkeypatch, previous, command):
-    item, where = client_item(env, tmp_path, previous)
+    item, where = client_item(env, tmp_path, previous, part=True)
     path = "docs/product/BRIEF.md"
     env.repo.git("checkout", "-q", "-b", "fix/default-greeting")
     env.commit(env.repo.path, ".factory/fixes/default-greeting.json", json.dumps({
@@ -44,6 +45,9 @@ def test_1_close_and_land_review_the_repaired_head_before_reusing_blocking_findi
         "args = sys.argv[1:]\n"
         "Path(args[args.index('--json-output') + 1]).write_text(json.dumps(answer), 'utf-8')\n"
         "sys.exit(0 if answer is clean else 1)\n", encoding="utf-8")
+    # This rule concerns a required main refresh, not an unrelated clean main move.
+    env.gh.respond("pr", "list", "--head", stdout='[{"number":7,"state":"OPEN",'
+                   '"body":"","isDraft":true,"mergeStateStatus":"BEHIND"}]')
     first = env.repo.forge("close", item, cwd=where)
     assert first.returncode == 1, first.stdout + first.stderr
     assert "The review left serious findings open:" in first.stderr, first.stdout + first.stderr

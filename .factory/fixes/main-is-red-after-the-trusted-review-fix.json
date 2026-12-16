@@ -1,0 +1,68 @@
+{
+  "base": "fad5663527675efae927cddfff8c0e995bad847e",
+  "branch": "fix/main-is-red-after-the-trusted-review-fix",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23a54-f313-7352-be02-3c6e585dfc9b",
+    "head": null,
+    "start": "5348a1c82272e8bda94807a738df15cfebf44e74"
+  },
+  "done_when": "test_windows_client_retries and every other test that reads forge-pr-check pass on main's full run",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c00bf32e387dc92f205dc8aebb0c22c5b8a4fbe6f1c98a4e81ecf2b8938401d8",
+    "changed": "01dffd810376f55095c8fd1fa470765cc836eaef81103a7dd049f2c12f4f477a",
+    "commit": "6f20e389f75430d0e200317dace8d4328083cf92",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\n\nAll updated tests in this branch correctly read `forge-pr-check` from `.github/workflows/forge-review.yml` and account for the new workflow in the sync inventories without altering product behaviour, but the Done-when clause requiring them to pass on `main`'s full run (including CI hosts with PowerShell installed) can only be verified after this pull request merges to `main`.\n\nCheck: After merging to `main`, verify that the full-suite CI workflow on `main` (including the Windows/PowerShell runner variants of `tests/test_windows_client_retries.py::test_3_windows_client_checks_retry_once`, `tests/test_ci_uv_install_retry.py`, `tests/test_package_installs_from_pypi.py::test_5_upgrade_opens_a_recovery_pull_request_on_a_protected_branch`, `tests/test_split_ships.py::test_3_sync_keeps_previous_output_and_gathers_new_owner`, and `tests/test_gencommit_guide.py::test_4_an_earlier_python_app_keeps_its_committed_files`) completes green.\nOwner: Pull request merger / repository owner",
+        "file": "tests/test_windows_client_retries.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 91,
+        "priority": "P2",
+        "title": "After merge: test_windows_client_retries and every other test that reads forge-pr-check pass on main's full run",
+        "work": 1
+      }
+    ],
+    "id": "8f0d2fd3-e0bf-4fe2-80fe-79f6ea359f6f",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-03T05:15:53.072160+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T05:16:13.931460+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T05:43:40.779364+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "774640cb33289b2e19eef5a304133339574e8d01",
+    "keys": {},
+    "round": null
+  },
+  "why": "Main is red after the trusted-review fix (PR 233) moved the forge-pr-check job from forge.yml to forge-review.yml: tests/test_windows_client_retries.py::test_3_windows_client_checks_retry_once fails with KeyError 'forge-pr-check' at line 91 (all its runner variants, on CI where PowerShell is installed), and at least one upgrade test still expects 'Checks failed on the pull request: forge-pr-check.'. Update every test that reads forge-pr-check from forge.yml to read it from the generated forge-review.yml; run the full suite to find all of them. Change no product behaviour.",
+  "worker": "codex"
+}

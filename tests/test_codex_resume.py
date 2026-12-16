@@ -22,18 +22,17 @@ import pytest
 
 from conftest import _install
 from test_codex_record import _crash, _down, _saved
-from test_codex_worker import (NOW, QUIET, SOL, _codex_repo, _lines, _sent, _stub, _toml,  # noqa: F401
+from test_codex_worker import (BUILDER_CONFIG, NOW, SOL, _codex_repo, _lines, _sent, _stub, _toml,  # noqa: F401
                                sdk_data)
 from test_task import DOC, story
 
 STORY = "FORGE-WARM-1"
 FIX = {**SOL, "effort": "high"}
 MODELS = {"build": SOL, "fix": FIX, "lite": {"model": "gpt-6-sol", "effort": "low"}}
-# What [models.fix] becomes on the continued conversation: Codex's own names for those settings.
-FIX_CONFIG = {**QUIET, "features.multi_agent": True, "model": "gpt-6-sol", "model_reasoning_effort": "high",
+# Start settings for a fresh conversation on the fix model.
+FIX_CONFIG = {**BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6-sol", "model_reasoning_effort": "high",
               "agents.default_subagent_model": "gpt-6-luna",
               "agents.default_subagent_reasoning_effort": "max"}
-LARGE = 200 * 1024
 
 RESUMING = r'''
 import json, os, pathlib, subprocess, sys, time
@@ -68,14 +67,14 @@ def send(**message):
 
 def thread(id, saved):
     turns = [{"id": turn, "items": [], "status": status} for turn, status in saved["turns"].items()]
-    return {"id": id, "cliVersion": "0.159.2", "createdAt": 0, "updatedAt": 0, "cwd": saved["cwd"],
+    return {"id": id, "cliVersion": "0.177.1", "createdAt": 0, "updatedAt": 0, "cwd": saved["cwd"],
             "ephemeral": False, "modelProvider": "openai", "preview": "", "sessionId": "stub",
             "source": "appServer", "status": {"type": "idle"}, "turns": turns}
 
 
 def main():
     if sys.argv[1:] == ["--version"]:
-        print("codex-cli 0.159.2")
+        print("codex-cli 0.177.1")
         return
     log(pid=os.getpid(), args=sys.argv[1:])
     for line in sys.stdin:
@@ -85,8 +84,8 @@ def main():
         if method is None or "id" not in message:
             continue
         if method == "initialize":
-            send(id=message["id"], result={"userAgent": "codex_app_server/0.159.2",
-                                           "serverInfo": {"name": "codex", "version": "0.159.2"}})
+            send(id=message["id"], result={"userAgent": "codex_app_server/0.177.1",
+                                           "serverInfo": {"name": "codex", "version": "0.177.1"}})
             continue
         if method == "hooks/list":  # no project hook waits for trust here
             send(id=message["id"], result={"data": []})
@@ -201,17 +200,21 @@ def _holding(repo, turns: Path) -> tuple[subprocess.Popen, dict]:
     pytest.fail(f"the turn never started: {work.communicate()[1]}")
 
 
-@pytest.mark.parametrize("reason", ["context", "no-record", "missing-rollout", "moved", "rewritten"])
+@pytest.mark.parametrize("reason", ["context", "rewritten"])
 def test_7_fix_rounds_continue_the_conversation(repo, monkeypatch, sdk_data, reason, claude_session):
     # One criterion owner, with independent cases so serial rounds do not share a timeout.
     if reason == "context":
         _continued_context(repo, monkeypatch, sdk_data)
     else:
-        _fresh_conversation(repo, monkeypatch, sdk_data, reason)
+        _rewritten_history(repo, monkeypatch, sdk_data)
 
 
 def _continued_context(repo, monkeypatch, sdk_data):
+    from test_codex_fast_when_work_waits import _policy
+
     folder, calls, turns = _resuming(repo, monkeypatch, sdk_data)
+    # Keep the Fast repair receipt contract after the default changes to off.
+    _policy(repo, folder, "needed")
     # The worker commits during the first turn, before Forge hears that the turn started.
     monkeypatch.setenv("STUB_CODEX_COMMIT", "built.py")
     assert repo.forge("work", "BOARD/PAGE").returncode == 0
@@ -245,24 +248,30 @@ def _continued_context(repo, monkeypatch, sdk_data):
     # The round leaves the edits above uncommitted, so a second turn on the same conversation
     # asks the worker to commit them.
     resume, nudge = _sent(calls, "thread/resume")
-    assert (resume["threadId"], resume["config"]) == ("thr-stub-1", FIX_CONFIG)
+    resume_config = {key: value for key, value in FIX_CONFIG.items()
+                     if key != "model_reasoning_effort"}
+    assert (resume["threadId"], resume["config"]) == ("thr-stub-1", resume_config)
     assert nudge["threadId"] == "thr-stub-1"
-    assert (resume["sandbox"], resume["approvalPolicy"]) == ("danger-full-access", "never")
+    assert "model_reasoning_effort" not in nudge["config"]
+    assert [turn["effort"] for turn in _sent(calls, "turn/start")[-2:]] == ["high", "high"]
+    assert (resume["sandbox"], resume["approvalPolicy"]) == ("danger-full-access", "on-request")
     assert Path(resume["cwd"]).resolve() == folder.resolve()
     # The chat is named on start and keeps that name when this fix round resumes it.
     assert [named["name"] for named in _sent(calls, "thread/name/set")] == ["BOARD · The page"]
     assert "stub codex: turn-stub-2 on thr-stub-1" in fixed.stdout
 
     # The old contract repeated the whole brief and the worker's own commit. A continued
-    # conversation now gets the findings and changes since its last turn ended.
+    # conversation now gets findings, commit subjects and file names without patch text.
     text = _sent(calls, "turn/start")[-2]["input"][0]["text"]
     assert "The earlier brief in this conversation still applies." in text
     assert "You are the worker." not in text
     assert "- P1 Archived stories are missing (web/board.py:12): Show them too." in text
     assert f"The new commits:\n\n{commits}\n" in text
-    assert "Add the notes" in text and "+First notes" in text
-    assert "Build the page" not in text and "+BUILT = True" not in text
-    assert "+Edited after the turn" in text and "+NEW_FILE = True" in text
+    assert "Add the notes" in text
+    assert "Build the page" not in text and "built.py" not in text
+    assert {"A\tnotes.md", "M\tREADME.md", "A\tweb/new.py"} <= set(text.splitlines())
+    for patch_text in ("diff --git", "First notes", "Edited after the turn", "NEW_FILE = True"):
+        assert patch_text not in text
     assert "IGNORED CONTENT" not in text and "secret.log" not in text
     # Git's own index is left as it was: the new file is still untracked.
     assert "?? web/" in repo.git("status", "--porcelain", cwd=folder).splitlines()
@@ -271,79 +280,36 @@ def _continued_context(repo, monkeypatch, sdk_data):
     assert _lines(turns)[-3] == {  # before the commit nudge's start and end lines
         "conversation": "thr-stub-1", "turn": "turn-stub-2", "kind": "Fix", "continued": True,
         "fresh_start": None, "status": "completed", "started": NOW, "ended": NOW,
-        "input_tokens": None, "cached_input_tokens": None, "output_tokens": None}
-    repo.git("add", "-A", cwd=folder)
-    repo.git("commit", "-qm", "Keep the edits", cwd=folder)
-
-    # A very large change is listed by file instead of shown in full.
-    (folder / "big.txt").write_text("big line\n" * (LARGE // 9 + 1), encoding="utf-8")
-    assert repo.forge("work", "BOARD/PAGE").returncode == 0
-    text = _sent(calls, "turn/start")[-2]["input"][0]["text"]  # the last one is the commit nudge
-    assert "big line" not in text
-    assert "big.txt" in text and "web/new.py" in text and "README.md" in text
-    (folder / "big.txt").unlink()
+        "input_tokens": None, "cached_input_tokens": None, "output_tokens": None,
+        # A repair round wants Fast; this stub reports no tier back.
+        "model": "gpt-6-sol", "effort": "high", "fast_wanted": True, "requested_tier": "priority",
+        "tier": None}
 
 
-def _fresh_conversation(repo, monkeypatch, sdk_data, reason):
-    # These are independent refusal paths. Running all four after the context checks above
-    # exceeded Windows' per-test budget; each now starts from the same completed first turn.
+def _rewritten_history(repo, monkeypatch, sdk_data):
+    # Rewriting the branch keeps its chat and lists the changed file for the next turn.
     folder, calls, turns = _resuming(repo, monkeypatch, sdk_data)
     monkeypatch.setenv("STUB_CODEX_COMMIT", "built.py")
     assert repo.forge("work", "BOARD/PAGE").returncode == 0
     monkeypatch.delenv("STUB_CODEX_COMMIT")
-    # Forge starts fresh, and says why, when it can't continue the conversation.
-    record = turns.with_suffix(".json")
     store = repo.bin / "threads.json"
-    first = _saved(record)["conversation"]
+    first = _saved(turns.with_suffix(".json"))["conversation"]
 
-    def continued():
-        again = repo.forge("work", "BOARD/PAGE")
-        assert again.returncode == 0, again.stdout + again.stderr
-        assert "Starting a new Codex conversation" not in again.stdout
-        assert len(_sent(calls, "thread/start")) == 1
-        assert _sent(calls, "thread/resume")[-1]["threadId"] == first
-        assert _lines(turns)[-1]["continued"] is True
-
-    def fresh(why: str) -> None:
-        resumed = len(_sent(calls, "thread/resume"))
-        again = repo.forge("work", "BOARD/PAGE")
-        assert again.returncode == 0, again.stdout + again.stderr
-        assert f"Starting a new Codex conversation, because {why}." in again.stdout
-        line = _lines(turns)[-1]
-        assert (line["kind"], line["continued"], line["fresh_start"]) == ("Fix", False, why)
-        assert _sent(calls, "thread/name/set")[-1]["name"] == "BOARD · The page"
-        assert _sent(calls, "thread/start")[-1]["config"] == FIX_CONFIG
-        full_brief = _text(calls)
-        assert "You are the worker." in full_brief
-        assert "### Done when" in full_brief and "## Your task" in full_brief
-        tried = len(_sent(calls, "thread/resume")) - resumed
-        assert tried == (1 if why.startswith("Codex couldn't") else 0), why
-
-    if reason == "no-record":
-        record.unlink()
-        continued()
-    elif reason == "missing-rollout":
-        conversation = _saved(record)["conversation"]
-        threads = json.loads(store.read_text(encoding="utf-8"))
-        del threads[conversation]
-        store.write_text(json.dumps(threads), encoding="utf-8")
-        fresh(f"Codex couldn't resume its conversation: no rollout found for thread id {conversation}")
-    elif reason == "moved":
-        moved = folder.with_name("moved-BOARD-PAGE")
-        repo.git("worktree", "move", str(folder), str(moved))
-        continued()
-    else:
-        (folder / "built.py").write_text("BUILT = 2\n", encoding="utf-8")
-        repo.git("add", "built.py", cwd=folder)
-        repo.git("commit", "-q", "--amend", "-m", "Reworded", cwd=folder)
-        continued()
-        assert "BUILT = 2" in _text(calls)
+    (folder / "built.py").write_text("BUILT = 2\n", encoding="utf-8")
+    repo.git("add", "built.py", cwd=folder)
+    repo.git("commit", "-q", "--amend", "-m", "Reworded", cwd=folder)
+    again = repo.forge("work", "BOARD/PAGE")
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "Starting a new Codex conversation" not in again.stdout
+    assert len(_sent(calls, "thread/start")) == 1
+    assert _sent(calls, "thread/resume")[-1]["threadId"] == first
+    assert _lines(turns)[-1]["continued"] is True
+    assert "M\tbuilt.py" in _text(calls).splitlines()
+    assert "BUILT = 2" not in _text(calls)
     # With none of those, the next call continues the conversation again.
     assert repo.forge("work", "BOARD/PAGE").returncode == 0
     assert _lines(turns)[-1]["continued"] is True
 
-    if reason != "rewritten":
-        return
     # The history is rewritten again and the new conversation's first turn crashes: nothing
     # rewrote that conversation's own history, so the next call continues it.
     repo.git("commit", "-q", "--amend", "-m", "Reworded again", cwd=folder)

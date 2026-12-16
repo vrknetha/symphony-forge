@@ -1,0 +1,54 @@
+{
+  "base": "62802021cdb7720657cd749ee6c08afb9cc554bb",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-12",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a244e7-6655-73f1-97a6-ee6c2f06beaf",
+    "head": null,
+    "start": "4aaf9fcd7a2de4046569b3615d8d322da1108798"
+  },
+  "done_when": "These tests pass on the default branch: tests/test_close.py::test_2_gates_check_outcomes[task_row_missing]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "395b6dd90fb9a65acfe520c0f06d6d9adeb5bb1e8f2faa2a25b2ac216362e6c9",
+    "changed": "57e1d7fadc5f669d5c6fdffbb8ebf9173d5a81438327293cb1737480f6a28c13",
+    "commit": "5fbb4d875637b7b255b3093ec59b1afbf50c3f1a",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "3df4c629-aa9d-4aa8-9aa8-e3c9426bcd80",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T17:57:47.398030+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T06:32:22.031501+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T06:34:47.141265+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "13fe86c0bda56ab1478cea411dea7c40f44cb6cd",
+    "keys": {},
+    "round": null
+  },
+  "why": "The default branch fails these tests: tests/test_close.py::test_2_gates_check_outcomes[task_row_missing]",
+  "worker": "codex"
+}

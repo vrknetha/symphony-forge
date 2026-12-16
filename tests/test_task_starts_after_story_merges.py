@@ -1,19 +1,18 @@
 """Story starts follow content history and the same overlap rules as forge next.
 
 Command regressions own the squash-date, automatic merge and overlap contracts;
-client commands prove the coordinator guidance reaches both installation paths.
+client commands prove the coordinator guidance reaches new clients.
 """
-import shutil
+
+from guide_text import guide_with_references
 
 import pytest
 
-from conftest import ROOT
 from test_close import env  # noqa: F401
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_plan_edits_on_the_default_branch import _saved
 from test_readloop_gates import read
 from test_task import DOC, story
-from test_upgrade_command import RELEASE, unsynced_up  # noqa: F401
 
 STORY = "FIX-AFTER-A-STORY-PART-MERGES-STARTING-THE-N"
 
@@ -51,6 +50,12 @@ def test_2_only_a_story_doc_difference_is_merged_into_the_story(repo):
 
 @pytest.mark.parametrize("other_story", [False, True], ids=["same-story", "another-story"])
 def test_3_next_names_the_unmerged_glob_overlap_instead_of_offering_start(repo, other_story):
+    # Same-story overlap can stack after review. Other stories wait for a merge.
+    version = repo.forge("--version").stdout.split()[-1]
+    repo.write("forge.toml", f'version = "{version}"\n')
+    repo.git("add", "forge.toml")
+    repo.git("commit", "-qm", "Configure the current release")
+    repo.git("push", "-q", "origin", "main")
     story(repo)
     assert repo.forge("task", "start", "BOARD/API").returncode == 0
     key = "OTHER" if other_story else "BOARD"
@@ -59,7 +64,10 @@ def test_3_next_names_the_unmerged_glob_overlap_instead_of_offering_start(repo, 
     repo.git("worktree", "add", "-q", str(repo.path.parent / f"story-{key}"), f"story/{key}")
     shown = repo.forge("next")
     assert shown.returncode == 0, shown.stderr
-    assert f"{key}/ROUTES waits for BOARD/API to merge first." in shown.stdout
+    expected = (f"{key}/ROUTES would change src/**/routes/*, which BOARD/API is changing and hasn't merged yet."
+                if other_story else
+                f"{key}/ROUTES builds on BOARD/API, whose latest changes haven't passed review.")
+    assert expected in shown.stdout
     assert f"Next: forge task start {key}/ROUTES" not in shown.stdout
     refused = repo.forge("task", "start", f"{key}/ROUTES")
     assert refused.returncode == 1 and "BOARD/API" in refused.stderr
@@ -67,7 +75,7 @@ def test_3_next_names_the_unmerged_glob_overlap_instead_of_offering_start(repo, 
 
 def _guidance(client):
     for host in (".codex", ".claude"):
-        text = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        text = " ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
         assert "content history, never commit dates" in text
         assert "only the story doc differs" in text
         assert "unmerged item" in text and "overlapping files" in text
@@ -75,20 +83,6 @@ def _guidance(client):
 
 def test_4_new_clients_receive_story_start_guidance(repo, gh, tmp_path):
     client = _new_repo(repo, gh, tmp_path)
-    result = repo.forge("init", cwd=client)
+    result = repo.forge("init", "--actions", "yes", cwd=client)
     assert result.returncode == 0, result.stdout + result.stderr
     _guidance(client)
-
-
-def test_5_earlier_adopted_clients_receive_story_start_guidance(unsynced_up):
-    up = unsynced_up
-    shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", up.repo.path, dirs_exist_ok=True)
-    up.repo.git("switch", "-qc", "adoption")
-    up.repo.git("add", "-A")
-    up.repo.git("commit", "-qm", "Adopt earlier Forge")
-    up.repo.git("switch", "-q", "main")
-    up.repo.git("merge", "-q", "--ff-only", "adoption")
-    up.repo.git("push", "-q", "origin", "main")
-    result = up.run(RELEASE)
-    assert result.returncode == 0, result.stdout + result.stderr
-    _guidance(up.folder)

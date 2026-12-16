@@ -7,22 +7,29 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+import tempfile
 import tomllib
+from contextlib import suppress
+from datetime import datetime, timedelta
+from itertools import islice
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
-from forge import __version__, checks, close, codex, init, machine, quicktest, repo, review, story, sync, task
+from forge import __version__, agent_tools, antigravity, checks, close, codex, design_skills, init, machine, quicktest, repo, review, story, sync, task
 
 COMMANDS = [{"words": "doctor", "run": "doctor", "changes_state": False,
     "help": "Check tools, versions, hooks, adapter drift and the named CI checks", "args": [(('--fix',), {"action": "store_true", "help":
-              "repair what doctor safely can: the pinned Forge, the Codex SDK, the git hooks, "
+              "repair what doctor safely can: the pinned Forge, the agent SDKs, the git hooks, "
               "the folders of finished work and the files forge sync writes"})], "position": 30,
     "listing": "| `forge doctor` | Checks tools, versions, hooks, generated-file drift and CI; one row per problem, each with a fix; `--fix` repairs what it safely can |",
 }]
 REFUSALS = {"problems": ("forge doctor found {count} problem(s); each row above gives its fix.", "forge doctor")}
 INSTALL = {"git": "install git from https://git-scm.com/downloads", "gh": "install gh from https://cli.github.com",
+    "codex": "npm install -g @openai/codex",
     "uv": "curl -LsSf https://astral.sh/uv/install.sh | sh", "claude": "npm install -g @anthropic-ai/claude-code",
-    "impeccable": "npx skills add pbakaus/impeccable -g", "emil-design-eng": "install emil-design-eng where the worker reads skills",
+    "impeccable": "npx skills add pbakaus/impeccable -g",
+    "emil-design-eng": "npx --yes skills add emilkowalski/skills --skill emil-design-eng -g --yes",
     "autoreview": (f"install skills/autoreview from https://github.com/openclaw/agent-skills at "
                    f"{review.AUTOREVIEW_PIN} into {review.HELPERS[0].parents[1]} or " f"{review.HELPERS[1].parents[1]}")}
 REPAIR = "forge doctor --fix"
@@ -38,13 +45,21 @@ def _forge_hooks(text: str) -> list[tuple[str, str]]:
         return [(event, hook["command"]) for event, groups in hooks.items() for group in groups
                 for hook in group.get("hooks", []) if sync.FORGE_COMMAND.search(hook.get("command", ""))]
     except (ValueError, AttributeError, TypeError, KeyError): return []
-def _codex_trusts(top: Path, config: Path) -> bool:
+def _codex_trust(top: Path, config: Path) -> tuple[bool, str]:
+    """Trusted only on an exact trusted [projects] entry for the checkout or its main checkout (each
+    as given or as its real path); a missing, untrusted or unreadable entry fails closed, and a
+    parent folder's entry never counts. Returns the verdict and the fix: the entry that blocks, or
+    the main checkout's entry to add."""
     common = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top))
-    roots = {top.resolve(), common.resolve().parent}
-    try:
-        projects = tomllib.loads(sync.read(config)).get("projects", {})
-        return any(Path(path).resolve() in roots and project.get("trust_level") == "trusted" for path, project in projects.items())
-    except (tomllib.TOMLDecodeError, AttributeError): return False
+    keys = {str(folder) for folder in (top, common.parent)} | {os.path.realpath(f) for f in (top, common.parent)}
+    try: levels = {key: project.get("trust_level") for key, project in tomllib.loads(sync.read(config)).get("projects", {}).items() if key in keys}
+    except (tomllib.TOMLDecodeError, AttributeError): levels = {}
+    blocking = next((key for key, level in sorted(levels.items()) if level != "trusted"), None)
+    if blocking: return False, (f'set trust_level = "trusted" under [projects.{json.dumps(blocking)}] in {config}; '
+                                "a parent folder's entry does not count")
+    return bool(levels), ("open Codex here and trust the project, or add trust_level = \"trusted\" under "
+                          f"[projects.{json.dumps(os.path.realpath(common.parent))}] in {config}, the main checkout, which "
+                          "covers every worktree Forge makes; a parent folder's entry does not count")
 def _last(done: subprocess.CompletedProcess[str] | Exception) -> str:
     if not isinstance(done, (subprocess.CompletedProcess, subprocess.CalledProcessError)): return str(done).partition("\nNext: ")[0]
     return ((done.stderr or "").strip() or (done.stdout or "").strip() or f"exit code {done.returncode}").splitlines()[-1]
@@ -57,24 +72,503 @@ def _files_fix_finished(top: Path, branch: str) -> bool:
     return isinstance(prs, list) and any(isinstance(pr, dict) and pr.get("state") in ("MERGED", "CLOSED") for pr in prs)
 def _open_files_fix(top: Path) -> str: return next((branch for branch in repo.git("for-each-ref", "--format=%(refname:short)",
                  "refs/heads/fix/forge-files-*", cwd=top).splitlines() if not _files_fix_finished(top, branch)), "")
-def _finished(top: Path, main: Path) -> list[tuple[Path, str, str]]:
-    if not shutil.which("gh"): return []
-    open_fix = _open_files_fix(top)
+def _cleanup_prs(gh: str, top: Path, branches: Iterable[str]) -> list[tuple[str, dict[str, Any]]]:
+    pending: dict[str, str | None] = dict.fromkeys(branches)
+    prs = []
+    while pending:
+        batch = {f"head_{branch.encode().hex()}": (branch, cursor)
+                 for branch, cursor in islice(pending.items(), 150)}
+        fields = [
+            f"{alias}: pullRequests(first: 25, headRefName: {json.dumps(branch, ensure_ascii=False)}, "
+            f"after: {json.dumps(cursor)}) {{ nodes {{ headRefOid state number body mergedAt "
+            "mergeCommit { oid message } mergedBy { __typename login } } "
+            "pageInfo { hasNextPage endCursor } }"
+            for alias, (branch, cursor) in batch.items()
+        ]
+        query = ("query FinishedFolders($owner: String!, $name: String!) { "
+                 "repository(owner: $owner, name: $name) { " + " ".join(fields) + " } }")
+        # A fresh, branch-filtered query avoids reading unrelated history or waiting for land's quota.
+        done = subprocess.run([gh, "api", "graphql", "-F", "query=@-", "-F", "owner={owner}", "-F", "name={repo}"],
+                              cwd=top, input=query.encode("utf-8"), capture_output=True, timeout=10)
+        if done.returncode: return []
+        response = json.loads(done.stdout)
+        if response.get("errors"): return []
+        pages = response["data"]["repository"]
+        for alias, (branch, cursor) in batch.items():
+            page = pages[alias]
+            nodes, info = page["nodes"], page["pageInfo"]
+            if not isinstance(nodes, list) or not all(
+                    isinstance(pr, dict) and isinstance(pr.get("headRefOid"), str)
+                    and pr.get("state") in ("OPEN", "MERGED", "CLOSED") for pr in nodes):
+                return []
+            if info["hasNextPage"] is True:
+                after = info["endCursor"]
+                if not isinstance(after, str) or not after or after == cursor: return []
+                pending[branch] = after
+            elif info["hasNextPage"] is False:
+                del pending[branch]
+            else:
+                return []
+            prs.extend((branch, pr) for pr in nodes)
+    return prs
+
+
+def _in_main(top: Path, heads: Iterable[str]) -> set[str]:
+    heads = list(dict.fromkeys(heads))
+    if not heads: return set()
+    landed = story.landed_ref(top)
+    trial = repo.run("git", "merge-tree", "--write-tree", "--no-messages", "--stdin", "-z", cwd=top,
+                     input=f"{landed} {landed}\n" + "".join(f"{landed} {head}\n" for head in heads))
+    if trial.returncode or not trial.stdout: return set()
+    base, *results, _ = trial.stdout.split("\0\0")
+    if len(results) != len(heads) or not base.startswith("1\0"): return set()
+    return {head for head, result in zip(heads, results) if result == base}
+
+
+def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
+              ) -> list[tuple[Path, str, str, str, bool, dict[str, Any] | None]]:
+    prefixes = ("story/", "task/", "fix/", "forge/")
+    # Even without linked worktrees, the primary checkout can be on a finished branch.
+    with suppress(OSError, UnicodeError):
+        if (not any(key in os.environ for key in ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE"))
+                and not (common / "worktrees").exists()):
+            head = (common / "HEAD").read_text(encoding="utf-8").strip()
+            if head.startswith("ref: refs/heads/") and not head.removeprefix("ref: refs/heads/").startswith(prefixes):
+                return []
+    names = {item.replace("/", "-") for item in requested}
+    trees = {}
+    for entry in story.live_worktree_entries(top):
+        ref = entry.get("branch", "")
+        if not ref.startswith("refs/heads/"): continue
+        branch = ref.removeprefix("refs/heads/")
+        if (branch.startswith(prefixes) and branch.partition("/")[2] not in names
+                and not codex.chat_checkout(Path(entry["worktree"]))):
+            trees[branch] = (entry["worktree"], entry["HEAD"])
+    if not trees: return []
+
+    # A newly created branch inherits a commit without finishing any work.
+    candidates = {}
+    for branch, (_, head) in trees.items():
+        with suppress(OSError):
+            with (common / "logs" / "refs" / "heads" / branch).open("rb") as log:
+                if log.readline().split(maxsplit=2)[:2] == [b"0" * len(head), head.encode("ascii")]:
+                    continue
+        candidates[branch] = head
+
+    in_main = set() if all_prs else _in_main(top, candidates.values())
+    if not all_prs and not in_main: return []
+    branches = trees if all_prs else [branch for branch, head in candidates.items() if head in in_main]
+    by_head: list[tuple[str, dict[str, Any]]] = []
+    if branches and (gh := shutil.which("gh")):
+        with suppress(AttributeError, KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError):
+            by_head = _cleanup_prs(gh, top, branches)
+    open_branches = {branch for branch, pr in by_head if pr["state"] == "OPEN"}
+    closed = {branch for branch, pr in by_head if pr["state"] == "CLOSED"}
+    closed_by_branch: dict[str, set[str]] = {}
+    merged_by_branch: dict[str, list[dict[str, Any]]] = {}
+    for branch, pr in by_head:
+        if pr["state"] == "MERGED":
+            merged_by_branch.setdefault(branch, []).append(pr)
+        elif pr["state"] == "CLOSED":
+            closed_by_branch.setdefault(branch, set()).add(pr["headRefOid"])
+    merged: dict[str, dict[str, Any]] = {}
+    for branch, (folder, head) in trees.items():
+        prs_for_branch = merged_by_branch.get(branch, [])
+        exact = next((pr for pr in prs_for_branch if pr["headRefOid"] == head), None)
+        if exact is not None:
+            merged[branch] = exact
+            continue
+        if not prs_for_branch:
+            continue
+        # Resolve an exact closed-head match before falling back to an ancestral merge.
+        closed_heads = closed_by_branch.get(branch, set())
+        if head in closed_heads:
+            continue
+        item = task.branch_item(branch, Path(folder))
+        ordered = sorted(prs_for_branch, key=lambda row: (row.get("mergedAt") or "", row.get("number") or 0), reverse=True)
+        for pr in ordered:
+            pr_head = pr["headRefOid"]
+            if repo.run("git", "merge-base", "--is-ancestor", pr_head, head, cwd=top).returncode:
+                continue
+            if item and story.show(top, pr_head, repo.state_path(item[0])) is None:
+                continue
+            if any(
+                closed_head != pr_head
+                and repo.run("git", "merge-base", "--is-ancestor", pr_head, closed_head, cwd=top).returncode == 0
+                and repo.run("git", "merge-base", "--is-ancestor", closed_head, head, cwd=top).returncode == 0
+                for closed_head in closed_heads
+            ):
+                continue
+            merged[branch] = pr
+            break
+    matching_closed = [f"refs/heads/{branch}" for branch in closed - merged.keys() - open_branches
+                       if any(pr_branch == branch and pr["headRefOid"] == trees[branch][1]
+                              and pr["state"] == "CLOSED" for pr_branch, pr in by_head)]
+    remote_heads = {}
+    if matching_closed:
+        heads = repo.run("git", "ls-remote", "--heads", "origin", *matching_closed, cwd=top, timeout=10)
+        if heads.returncode == 0:
+            remote_heads = dict(line.split("\t", 1)[::-1] for line in heads.stdout.splitlines() if "\t" in line)
+
+    if all_prs:
+        in_main = _in_main(top, (head for branch, head in candidates.items()
+                                 if branch not in merged.keys() | closed))
+    held_paths = {common.parent, top.resolve()}
     found = []
-    for branch, path in story.worktrees(top).items():
-        if (not branch.startswith(("story/", "task/", "fix/", "forge/")) or branch == open_fix or path.resolve() in (main, top.resolve())
-                or (path / ".gitmodules").exists()): continue
-        prs = _prs(top, branch, "--limit", "100", "--json", "headRefOid,state")
-        if not isinstance(prs, list) or len(prs) >= 100 or not all(isinstance(pr, dict) for pr in prs): continue
-        head = repo.git("rev-parse", f"refs/heads/{branch}", cwd=top)
-        states = {pr.get("state") for pr in prs if pr.get("headRefOid") == head}
-        state = "merged" if "MERGED" in states else "closed" if "CLOSED" in states else ""
-        if not state or any(pr.get("state") == "OPEN" for pr in prs): continue
-        status = repo.run("git", "status", "--porcelain", "--ignored", "--untracked-files=normal", cwd=path)
-        if status.returncode == 0 and all(line[3:] == "uv.lock" or (
-                line[:2] == "!!" and line.endswith("/") and Path(line[3:]).name in repo.CACHES)
-                for line in status.stdout.splitlines()): found.append((path, branch, state))
+    for branch, (folder, head) in trees.items():
+        if branch in merged:
+            state = "merged"
+        elif branch in closed:
+            state = "closed"
+        elif (all_prs and branch.startswith("story/") and story.KEY.fullmatch(branch[6:])
+              and (_story_done(top, branch[6:]) or
+                   (repo.read_state(branch[6:], Path(folder)) or {}).get("status") == "done")):
+            if not saved_commit(top, head): continue
+            state = "done"
+        elif branch in candidates and head in in_main:
+            state = "in main"
+        else:
+            continue
+        path = Path(folder).resolve()
+        if not path.is_dir(): continue
+        held = path in held_paths or branch in open_branches
+        if state == "closed":
+            held |= remote_heads.get(f"refs/heads/{branch}") != head
+        found.append((path, branch, head, state, held, merged.get(branch)))
     return found
+
+
+def saved_commit(top: Path, head: str) -> bool:
+    """A matching tree alone cannot prove that a local commit was pushed."""
+    return bool(repo.git("for-each-ref", "--count=1", f"--contains={head}", "--format=%(refname)",
+                         "refs/remotes/origin", cwd=top)) or repo.run(
+        "git", "merge-base", "--is-ancestor", head, story.landed_ref(top), cwd=top).returncode == 0
+
+
+def _removable(path: Path, ref: str, head: str) -> bool:
+    return (not (path / ".gitmodules").exists()
+            and repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=path) == ref
+            and repo.git("show-ref", "--hash", "--verify", "HEAD", cwd=path) == head
+            and not task.worktree_files(path))
+
+
+def _story_done(top: Path, name: str) -> bool:
+    landed = story.landed_ref(top)
+    state = story.json_of(story.show(top, landed, repo.state_path(name)))
+    if state.get("status") == "done": return True
+    try:
+        tasks = story.parse(story.show(top, landed, f"plans/{name}.md") or "")["tasks"]
+    except ValueError:
+        return False
+    paths = [repo.state_path(name + "/" + row["id"]) for row in tasks]
+    # Incomplete plans need no history lookup for tasks that have yet to merge.
+    return (len(repo.blob_texts(top, [f"{landed}:{path}" for path in paths])) == len(paths)
+            and story.completed(top, name, landed).get("status") == "done")
+
+
+def _ancestor_pids() -> set[int]:
+    """Return this process and its direct ancestor PIDs (e.g. a pin-handoff parent waiting on merge)."""
+    pids = {os.getpid()}
+    pid = os.getppid()
+    for _ in range(32):
+        if pid <= 1 or pid in pids:
+            break
+        pids.add(pid)
+        if sys.platform == "linux":
+            try:
+                stat_text = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+                pid = int(stat_text.rsplit(")", 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                break
+        elif sys.platform == "darwin":
+            done = subprocess.run(["/bin/ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True)
+            if done.returncode or not done.stdout.strip().isdigit():
+                break
+            pid = int(done.stdout.strip())
+        else:
+            break
+    return pids
+
+
+def _is_ancestor_cat_file(pid: int, ancestors: set[int]) -> bool:
+    """A parent forge process waiting on a pin handoff keeps a read-only git cat-file --batch open."""
+    if not ancestors:
+        return False
+    if sys.platform == "linux":
+        try:
+            stat_text = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+            ppid = int(stat_text.rsplit(")", 1)[1].split()[1])
+            if ppid not in ancestors:
+                return False
+            argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+            return len(argv) >= 3 and Path(os.fsdecode(argv[0])).name == "git" and argv[1:3] == [b"cat-file", b"--batch"]
+        except (OSError, ValueError, IndexError):
+            return False
+    if sys.platform == "darwin":
+        done = subprocess.run(["/bin/ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True)
+        parts = done.stdout.strip().split(None, 1)
+        if done.returncode or len(parts) < 2 or not parts[0].isdigit() or int(parts[0]) not in ancestors:
+            return False
+        argv = parts[1].split()
+        return len(argv) >= 3 and Path(argv[0]).name == "git" and argv[1:3] == ["cat-file", "--batch"]
+    return False
+
+
+def _checkout_in_use(path: Path, *, ignore_ancestors: bool = False) -> bool:
+    """A process with this working directory can still write after the worktree moves."""
+    folder = path.resolve()
+    ignored = _ancestor_pids() if ignore_ancestors else set()
+    if sys.platform == "darwin":
+        cwd = subprocess.run(["/usr/sbin/lsof", "-a", "-u", str(os.getuid()), "-d", "cwd", "-Fpn0"],
+                             capture_output=True, timeout=5, check=True)
+        current_pid = -1
+        for raw_field in cwd.stdout.split(b"\0"):
+            field = raw_field.lstrip(b"\r\n")
+            if field.startswith(b"p") and field[1:].isdigit():
+                current_pid = int(field[1:])
+            elif field.startswith(b"n/"):
+                if (current_pid not in ignored
+                        and Path(os.fsdecode(field[1:])).is_relative_to(folder)
+                        and not _is_ancestor_cat_file(current_pid, ignored)):
+                    return True
+        return False
+    if sys.platform == "linux":
+        proc = Path("/proc")
+        if not (proc / "self/cwd").is_symlink(): return True
+        for process in proc.iterdir():
+            if not process.name.isdecimal(): continue
+            pid = int(process.name)
+            if pid in ignored: continue
+            with suppress(OSError):
+                if ((process / "cwd").readlink().is_relative_to(folder)
+                        and not _is_ancestor_cat_file(pid, ignored)):
+                    return True
+        return False
+    # Windows holds a process's current directory open so Git cannot move it.
+    return os.name != "nt"
+
+
+def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
+                     restore_lock: bool) -> subprocess.CompletedProcess[str] | None:
+    from forge import githooks
+
+    if not restore_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
+        return None
+    # Git's removal check skips ignored files. Move away from the editor's path before checking them again.
+    scratch = Path(tempfile.mkdtemp(prefix=".forge-tidy-", dir=path.parent))
+    moved = scratch / "worktree"
+    try:
+        done = repo.run("git", "worktree", "move", str(path), str(moved), cwd=main)
+        if done.returncode: return done
+        if _checkout_in_use(moved) or not _removable(moved, ref, head): return None
+
+        if restore_lock:
+            if repo.run("git", "diff", "--cached", "--quiet", "--", "uv.lock", cwd=moved).returncode:
+                return None  # Tests do not stage their lockfile changes.
+            if repo.run("git", "diff", "--quiet", "--", "uv.lock", cwd=moved).returncode == 1:
+                repo.git("checkout", "--", "uv.lock", cwd=moved)
+
+        untracked = {moved / name for name in repo.git(
+            "ls-files", "--others", "--exclude-standard", "-z", cwd=moved).split("\0")}
+        for shim, expected in githooks.shims(moved, repo.config(moved)).items():
+            if shim in untracked and not shim.is_symlink() and sync.read(shim) == expected:
+                shim.unlink()
+        if not _removable(moved, ref, head): return None
+        return repo.run("git", "-c", "status.showUntrackedFiles=all", "worktree", "remove", str(moved), cwd=main)
+    finally:
+        if moved.exists():
+            restored = repo.run("git", "worktree", "move", str(moved), str(path), cwd=main)
+            if restored.returncode and report is not None:
+                report(f"Forge kept the worktree at {moved}: {_last(restored)}",
+                       f"git worktree move {repo.quote(str(moved))} {repo.quote(str(path))}")
+        with suppress(OSError):
+            scratch.rmdir()  # Never delete files if Git could not move the worktree back.
+
+
+def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool = False, report=None,
+                  requested: Iterable[str] = (), all_prs: bool = True) -> int:
+    """Remove finished worktrees whose committed changes are already saved."""
+    from forge import board, event_log, land, recovery, time_records, worktree_recovery
+
+    try:
+        if repo._pin(sync.read(top / "forge.toml")) != __version__: return 0
+        common = repo._common_path(top)
+        event_log.clean_test_output(top)
+        count = 0
+        pending_records = recovery.pending_cleanups(top)
+        if inspect_lock:
+            if report is not None:
+                for p_item, p_record in pending_records.items():
+                    moved, original = Path(p_record["moved_path"]), Path(p_record["original_path"])
+                    location = moved if moved.exists() else original if original.exists() else None
+                    if location is not None:
+                        report(f"Cleanup for {p_item} is still pending at {location}.")
+                    else:
+                        report(f"Cleanup record for {p_item} is still pending.")
+        else:
+            for p_item, p_record in list(pending_records.items()):
+                try:
+                    if worktree_recovery.finish_pending(top, p_record, report=report):
+                        count += 1
+                        if report is not None:
+                            print(f"- Fixed: finished pending cleanup for {p_item}.")
+                finally:
+                    with suppress(OSError, subprocess.SubprocessError, repo.Refused):
+                        event_log.clean_finished_item(top, p_item)
+        skip_items = set(requested) | recovery.cleanup_record_items(top)
+        finished = _finished(top, common, skip_items, all_prs)
+        if not finished: return count
+        # Old lane entries recorded the checkout as "repo", including while they waited for a place.
+        live = {Path(folder).resolve() for run in machine.entries()
+                if (folder := run.get("checkout_root") or run.get("repo"))}
+        main = common.parent
+        events = None
+    except (AttributeError, KeyError, TypeError, OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        return 0
+
+    clean = []
+    kept = dict.fromkeys(path for path, *_ in finished)
+    for path, branch, head, state, held, pr in finished:
+        ref = f"refs/heads/{branch}"
+        confirmed = None
+        try:
+            if held or path in live: continue
+            item = task.branch_item(branch, path)
+            if item:
+                name, state_record = item
+                if (branch.startswith("task/") and task.part_removed(top, name)
+                        and not task._merged(story.landed_ref(top), name, top)):
+                    del kept[path]
+                    continue
+                if branch.startswith("story/") and state not in ("merged", "done"):
+                    finished_story = state_record.get("status") in ("done", "dropped") or _story_done(top, name)
+                    if not finished_story or (state == "in main" and not saved_commit(top, head)):
+                        del kept[path]
+                        continue
+                if events is None:
+                    events = board._event_history(top)[1]
+                if board.active_runs(path, name, events.get(name, [])): continue
+                if state == "merged" and branch.startswith(("task/", "fix/")):
+                    pr_head = (pr or {}).get("headRefOid")
+                    head_matches = bool(pr_head and (
+                        pr_head == head
+                        or repo.run("git", "merge-base", "--is-ancestor", pr_head, head, cwd=top).returncode == 0))
+                    if (not pr or not head_matches
+                            or type(pr.get("number")) is not int
+                            or not isinstance(pr.get("body"), str)
+                            or not time_records.when(pr.get("mergedAt"))):
+                        continue
+                    confirmed = name
+                    if not any(row.get("event") == "item finished" for row in events.get(name, [])):
+                        repo.record_event(top, name, "item finished", at=pr["mergedAt"],
+                                          round=state_record.get("round"))
+                    close._refresh_record(top, name, state_record, pr)
+                receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
+                if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
+                    continue
+            if state == "merged":
+                if (path / ".gitmodules").exists():
+                    continue
+                _, _, local_changes = worktree_recovery.inspect_worktree(path)
+                advanced = bool(pr and pr.get("headRefOid") != head)
+                if inspect_lock and (local_changes or advanced):
+                    clean.append(str(path))
+                    del kept[path]
+                    continue
+                item_key = item[0] if item else worktree_recovery.item_for_branch(branch, path)
+                result = worktree_recovery.cleanup_merged_worktree(
+                    top, item_key, branch, path, merged_head=(pr or {}).get("headRefOid"),
+                )
+                if not result.removed:
+                    if report is not None and result.message:
+                        msg = result.message
+                        if result.saved_copy and str(result.saved_copy) not in msg:
+                            msg = f"{msg} Saved local work to {result.saved_copy}."
+                        report(msg, result.fix or REPAIR)
+                        del kept[path]
+                    elif result.saved_copy:
+                        print(f"Saved local work for {item_key or branch} to {result.saved_copy}.", file=sys.stderr)
+                    continue
+                count += 1
+                del kept[path]
+                if item and not confirmed:
+                    event_log.clean_test_output(top, item[0])
+                if report is not None:
+                    if not result.branch_deleted and result.branch_error:
+                        report(f"Removed {path}, but its branch {branch} is still here: "
+                               f"{result.branch_error.rstrip('.')}.", f"git branch -D {branch}")
+                    else:
+                        print(f"- Fixed: removed {path}, whose pull request is {state}.")
+                    if result.saved_copy:
+                        print(f"  Saved local work to {result.saved_copy}.")
+                elif result.saved_copy:
+                    print(f"Saved local work for {item_key or branch} to {result.saved_copy}.", file=sys.stderr)
+                continue
+            if not _removable(path, ref, head): continue
+            if inspect_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
+                clean.append(str(path))
+                del kept[path]
+                continue
+            with land.worktree_cleanup(main, branch.partition("/")[2]) as allowed:
+                if not allowed: continue
+                removed = _remove_finished(main, path, ref, head, report, restore_lock=restore_lock)
+            if removed is None: continue
+            if removed.returncode:
+                if report is not None:
+                    report(f"Forge couldn't remove {path}: {_last(removed)}",
+                           f"unlock it or close programs using it, then {REPAIR}")
+                    del kept[path]
+                continue
+            count += 1
+            del kept[path]
+            if item and not confirmed:
+                event_log.clean_test_output(top, item[0])
+            if repo.git("show-ref", "--hash", "--verify", ref, cwd=main) != head: continue
+            deleted = repo.run("git", "branch", "-D", branch, cwd=main)
+        except (OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+            continue
+        finally:
+            if confirmed:
+                with suppress(OSError, subprocess.SubprocessError, repo.Refused):
+                    event_log.clean_test_output(top, confirmed)
+                    event_log.clean_finished_item(top, confirmed)
+        if report is not None:
+            if deleted.returncode:
+                report(f"Removed {path}, but its branch {branch} is still here: "
+                       f"{_last(deleted).rstrip('.')}.", f"git branch -D {branch}")
+            elif state == "in main":
+                print(f"- Fixed: removed {path}. The default branch already has its changes.")
+            elif state == "done":
+                print(f"- Fixed: removed {path}. The story is complete and its commits are saved.")
+            else:
+                print(f"- Fixed: removed {path}, whose pull request is {state}.")
+    for path in kept:
+        print(f"Forge kept the finished worktree at {path}.",
+              file=sys.stderr if report is None else sys.stdout)
+    if clean and report is not None:
+        report(f"{len(clean)} folders hold finished work: {', '.join(clean)}.")
+    return count
+
+
+def _unbuilt(top: Path) -> list[tuple[str, str]]:
+    rows = []
+    landed = story.landed_ref(top)
+    now = datetime.fromisoformat(repo.now())
+    for branch, path in story.worktrees(top).items():
+        if not branch.startswith("fix/"): continue
+        item = task.branch_item(branch, path)
+        if not item: continue
+        name, state = item
+        if state.get("status") != "started": continue
+        started = next((step["at"] for step in state.get("steps", []) if step["step"] == "start"), None)
+        if not started or now - datetime.fromisoformat(started) <= timedelta(days=7): continue
+        # The start record is a commit. Inherited work and merges of main are not this fix's work.
+        commits = repo.git("rev-list", "--count", "--no-merges", branch, "--not",
+                           state["base"], landed, cwd=top)
+        if commits == "1":
+            rows.append((f"Fix {name} started more than seven days ago and has no work commits.",
+                         f'forge fix drop {name} --because "<reason>"'))
+    return rows
 def _contents(top: Path, specs: list[str]) -> dict[str, str]:
     if not specs: return {}
     done = subprocess.run([shutil.which("git") or "git", "cat-file", "--batch"], cwd=top,
@@ -149,7 +643,7 @@ def _history(top: Path, wanted: dict[str, str], ref: str) -> dict[str, str]:
     return latest
 
 def _changes(top: Path, cfg: dict[str, Any], wanted: dict[str, str],
-             ref: str) -> tuple[set[str], dict[str, str]]:
+             ref: str) -> tuple[set[str], dict[str, tuple[str, str | None]]]:
     if not wanted: return set(), {}
     status = repo.git("status", "--porcelain=v2", "-z", "--no-renames", "--untracked-files=all",
                       "--ignored", "--", *wanted, cwd=top)
@@ -178,24 +672,30 @@ def _changes(top: Path, cfg: dict[str, Any], wanted: dict[str, str],
              if commit in landed and subject.startswith(WHY)}
     commits = {last.partition(" ")[0] for last in latest.values()} & landed
     free = owned | _pin_changes(top, commits - owned)
-    held: dict[str, str] = {}
+    held: dict[str, tuple[str, str | None]] = {}
     for rel in wanted:
         if rel in dirty:
-            held[rel] = "has changes not committed yet, so doctor won't overwrite it"
+            held[rel] = (f"{rel} has changes not committed yet, so doctor won't overwrite it.", HAND)
         else:
             last = latest.get(rel, "")
             commit, _, subject = last.partition(" ")
-            held[rel] = ("" if not last or cfg["repo"] == "forge-source" or commit in free
-                         else f"was changed by hand ({subject}), so doctor won't overwrite it")
+            if not last or cfg["repo"] == "forge-source" or commit in free:
+                continue
+            problem = f"{rel} was changed by hand ({subject}), so doctor won't overwrite it."
+            if rel in {".claude/skills/playwright-tests/SKILL.md", ".codex/skills/playwright-tests/SKILL.md"}:
+                held[rel] = (f"{problem} forge doctor --fix can install Git hooks and keep this edit. "
+                             "forge sync can overwrite it.", None)
+            else:
+                held[rel] = (problem, HAND)
     return staged, held
 
 def _split(folder: Path, wanted: dict[str, str], staged: set[str],
-           held: dict[str, str]) -> tuple[list[str], list[tuple[str, str]], frozenset[str]]:
+           held: dict[str, tuple[str, str | None]]) -> tuple[list[str], list[tuple[str, str | None]], frozenset[str]]:
     differing = set(sync.differing(folder, wanted))
-    reasons = {rel: held.get(rel, "") for rel in wanted if rel in differing or rel in staged}
-    free = [rel for rel, reason in reasons.items() if not reason]
-    keep = {rel for rel, reason in reasons.items() if reason}
-    rows = [(f"{rel} {reason}.", HAND) for rel, reason in reasons.items() if reason]
+    changed = [rel for rel in wanted if rel in differing or rel in staged]
+    free = [rel for rel in changed if rel not in held]
+    keep = {rel for rel in changed if rel in held}
+    rows = [held[rel] for rel in changed if rel in held]
     if "AGENTS.md" in keep and "CLAUDE.md" in free:  # sync moves CLAUDE.md's lines into AGENTS.md
         free.remove("CLAUDE.md")
         keep.add("CLAUDE.md")
@@ -211,7 +711,7 @@ def _unfinished(name: str, branch: str, path: Path | None) -> tuple[str, str]:
     remove = (f'git worktree remove --force --force "{path}" and ' if path else "")
     return (f"Doctor's fix {name} isn't merged yet, so doctor started no new one.",
             f"finish it with forge close {name}, or remove it with {remove}git branch " f"-D {branch}, then {REPAIR}")
-def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tuple[str, str]]:
+def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tuple[str, str | None]]:
     ref, default = story.landed_ref(top), repo.default_branch(top)
     if branch := _open_files_fix(top): return [_unfinished(branch.removeprefix("fix/"), branch, story.worktrees(top).get(branch))]
     staged, changes = _changes(top, cfg, wanted, ref)
@@ -256,8 +756,8 @@ def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tupl
 def _rows(free: list[str]) -> list[tuple[str, str]]:
     return [(f"{rel} differs from what forge sync writes for the installed Forge v{__version__}.", REPAIR) for rel in free]
 
-def _files(top: Path, cfg: dict[str, Any], wanted: dict[str, str], fix: bool) -> list[tuple[str, str]]:
-    if linked := _linked(top, wanted): return linked
+def _files(top: Path, cfg: dict[str, Any], wanted: dict[str, str], fix: bool) -> list[tuple[str, str | None]]:
+    if linked := _linked(top, wanted): return [*linked]
     default = repo.default_branch(top)
     on_default, failed = repo.current_branch(top) == default, []
     if fix and on_default:
@@ -284,8 +784,23 @@ def _files(top: Path, cfg: dict[str, Any], wanted: dict[str, str], fix: bool) ->
 def doctor(args: argparse.Namespace) -> int:
     top = repo.root()
     cfg = repo.config(top)
+    if (cfg["test_place"] == "local" and set(cfg["checks"]) == {"forge-pr-check"}
+            and "test_place" not in tomllib.loads(sync.read(top / "forge.toml"))):
+        print('- Warning: Close runs tests on this machine because checks names only '
+              'forge-pr-check, which runs no app tests. Ask the agent to set '
+              'checks = ["forge-pr-check", "tests"] in a fix whose Done-when names '
+              'forge.toml, then run forge sync.')
+    if warning := quicktest.group_warning(top, cfg):
+        print(f"- Warning: {warning}")
+    test, fast = cfg["test"], cfg["fast_test"]
+    same_selection = (test != fast and bool(fast)
+                      and test.replace("{base}", "").split() == fast.replace("{base}", "").split())
+    if test and (same_selection or "{base}" in test or re.search(
+            r"\b(changed|changedSince|onlyChanged|affected|related)\b|--(?:pytest|change|lf|ff|last-failed)\b", test)):
+        print("- Warning: The nightly full run needs test to run the full suite. "
+              "The test command looks like a change selector. Keep change selection in fast_test.")
     install = sync.install_line(cfg["version"])
-    rows: list[tuple[str, str]] = []
+    rows: list[tuple[str, str | None]] = []
     def add(problem: str, fix: str = REPAIR) -> None: rows.append((problem, fix))
     pinned = "v" + cfg["version"].removeprefix("v")
     if pinned != f"v{__version__}":
@@ -302,23 +817,68 @@ def doctor(args: argparse.Namespace) -> int:
             said = _last(done) if done.returncode else "no forge is on PATH after uv installed it"
             add(f"{problem} Installing it failed: {said}", install)
         else: add(problem, REPAIR if repairs and not args.fix else install)
-    workers = cfg["workers"] if cfg["tools"] == "both" else cfg["tools"]
-    on_codex = workers != "claude"  # split runs Codex and Claude
-    needs_sdk = on_codex or bool(cfg["tools"] == "both" and os.environ.get("CLAUDECODE")
-                                and shutil.which(os.environ.get("CODEX_BIN") or "codex"))
-    sdk_failed = ""
-    if args.fix and needs_sdk and shutil.which("uv") and codex.sdk_problem():
-        try: codex.install()
-        except repo.Refused as refused: sdk_failed = str(refused).partition("\nNext: ")[0]
+    if args.fix and pinned == f"v{__version__}":
+        sync.preflight_ui(cfg)
+    workers = cfg["workers"] if cfg["tools"] == "both" else repo.worker_family(cfg, False)
+    antigravity_selected = workers == "antigravity" or cfg.get("reviews") == "antigravity"
+    if item := task.branch_item(repo.current_branch(top), top):
+        workers = item[1].get("tool") or workers
+    if antigravity_selected:
+        reader = cfg.get("reviews") or ("codex" if cfg["tools"] == "both" else cfg["tools"])
+        on_codex = workers in ("codex", "split") or reader == "codex"
+        on_claude = workers in ("claude", "split") or reader == "claude"
+    else:
+        on_codex = workers != "claude" or cfg["tools"] == "both"
+        on_claude = workers != "codex"
+    programs = {"codex": shutil.which(os.environ.get("CODEX_BIN") or "codex"),
+                "claude": shutil.which("claude")}
+    if (cfg["tools"] in programs and not programs[cfg["tools"]]
+            and (not antigravity_selected or cfg["tools"] == "codex" and on_codex
+                 or cfg["tools"] == "claude" and on_claude)):
+        add(f"{cfg['tools']} is not installed or not on PATH.", INSTALL[cfg["tools"]])
+    # Kits supply their own executables; their repair needs no standalone program.
+    routes = agent_tools.setup_routes(cfg, workers=workers)
+    sdk_routes = [driver for driver in routes if driver.private_sdk]
+    sdk_failed: dict[str, str] = {}
+    if args.fix and shutil.which("uv"):
+        for driver in sdk_routes:
+            if driver.health(reuse=False):
+                try: driver.install_sdk()
+                except repo.Refused as refused: sdk_failed[driver.family] = str(refused).partition("\nNext: ")[0]
     for tool in ("git", "gh", "uv"):
         if not shutil.which(tool): add(f"{tool} is not installed or not on PATH.", INSTALL[tool])
     if shutil.which("gh") and repo.run("gh", "auth", "status", cwd=top).returncode: add("gh is not signed in to GitHub.", "gh auth login")
-    if needs_sdk and (problem := sdk_failed or codex.sdk_problem()): add(problem)
+    if on_claude and programs["claude"] and init.signed_in("claude", top) is False:
+        add("Claude is not signed in.", "run claude and sign in")
+    if on_codex and init.signed_in("codex", top) is False:
+        add("Codex is not signed in.", "codex login")
+    if antigravity_selected:
+        if problem := agent_tools.tool("antigravity", cli=True).health():
+            add(problem, antigravity.INSTALL)
+        else:
+            signed_in, reason = antigravity.signed_in(top)
+            if signed_in is False:
+                add("Antigravity is not signed in.", "run agy and sign in")
+            elif signed_in is None:
+                add(f"Forge could not check Antigravity's sign-in: {reason}.",
+                    "run agy to check it, then forge doctor")
+            if os.environ.get("SSH_CONNECTION"):
+                signed_in, reason = antigravity.signed_in(top, mode="full")
+                if signed_in is False:
+                    add("Antigravity's full profile for this checkout is not signed in.", reason)
+                elif signed_in is None:
+                    add(f"Forge could not check Antigravity's sign-in for this checkout: {reason}.",
+                        "run agy to check it, then forge doctor")
+    for driver in sdk_routes:
+        if problem := sdk_failed.get(driver.family) or driver.health(reuse=False):
+            add(problem)
     try:  # the reviewer close runs, at the version Forge pins
         review.helper()
     except repo.Refused as refused: add(str(refused).partition("\nNext: ")[0], INSTALL["autoreview"])
     try:
-        wanted = sync.files(top, cfg)
+        wanted = sync.files(top, cfg, ui_install=False)
+        if cfg.get("repo") == "client" and not sync.ui_candidates(wanted):
+            print("- Note: Skipped UI skill verification. Run forge sync to install the matching UI skills.")
         compared = ("- Note: doctor compared the synced files with the installed Forge " f"v{__version__}")
         compared += "." if pinned == f"v{__version__}" else (
             f", not the pinned {pinned}.\n  To check with {pinned}: {install}, then run forge " "doctor again.")
@@ -342,18 +902,8 @@ def doctor(args: argparse.Namespace) -> int:
             except repo.Refused as refused:
                 problem, _, fix = str(refused).partition("\nNext: ")
                 add(problem, fix)
-    main = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).resolve().parent
-    finished = _finished(top, main)
-    if finished and not args.fix: add(f"{len(finished)} folders hold finished work: " f"{', '.join(str(path) for path, _, _ in finished)}.")
-    for path, branch, state in finished if args.fix else []:
-        removed = repo.run("git", "worktree", "remove", "--force", str(path), cwd=main)
-        if removed.returncode:
-            add(f"Forge couldn't remove {path}: {_last(removed)}", f"unlock it or close programs using it, then {REPAIR}")
-            continue
-        deleted = repo.run("git", "branch", "-D", branch, cwd=main)
-        if deleted.returncode: add(f"Removed {path}, but its branch {branch} is still here: "
-                         f"{_last(deleted).rstrip('.')}.", f"git branch -D {branch}")
-        else: print(f"- Fixed: removed {path}, whose pull request is {state}.")
+    rows += _unbuilt(top)
+    tidy_finished(top, inspect_lock=not args.fix, restore_lock=args.fix, report=add)
     rows += _files(top, cfg, wanted, args.fix and pinned == f"v{__version__}")
     if not shutil.which("sh"): add("sh isn't on PATH, so no host hook can run.", "install Git, which brings sh, and put it on PATH")
     elif wanted and sync.read(top / sync.LAUNCHER) != wanted.get(sync.LAUNCHER):
@@ -376,15 +926,20 @@ def doctor(args: argparse.Namespace) -> int:
                     said = (done.stderr.strip() or "it printed nothing").splitlines()
                     fix = next((line[6:] for line in said if line.startswith("Next: ")), install)
                     add(f"The {event} hook in {rel} fails with exit code " f"{done.returncode}{bare}: {said[0]}", fix)
-    if not cfg["checks"]: add("forge.toml names no checks, so close has nothing to wait for.", "ask your agent to set checks in forge.toml")
+    if cfg["test_place"] == "ci" and not cfg["checks"]:
+        add("forge.toml names no checks, so close has nothing to wait for.", "ask your agent to set checks in forge.toml")
     if shutil.which("gh"):
-        prs = _prs(top, repo.current_branch(top), "--json", "headRefOid,state")
+        from forge import citime
+        if warning := citime.warning(top):
+            print(f"- Warning: {warning}")
+        prs = _prs(top, repo.current_branch(top), "--json", "headRefOid,state,number,headRefName")
         for pr in prs if isinstance(prs, list) else []:
             if not isinstance(pr, dict) or pr.get("state") != "OPEN" or not pr.get("headRefOid"):
                 continue
             try:
-                if reason := checks.queued_reason(top, pr["headRefOid"]):
-                    add(reason, "make a matching runner available or correct runner in forge.toml, "
+                if reason := checks.queued_reason(top, pr["headRefOid"], number=pr.get("number"),
+                                                  branch=pr.get("headRefName") or ""):
+                    add(reason, "make a matching runner available or correct the setting in forge.toml, "
                         "then run forge sync only if you change the runner setting")
             except repo.Refused as error:
                 add(str(error).partition("\nNext: ")[0], "check gh auth status and GitHub access, "
@@ -405,50 +960,109 @@ def doctor(args: argparse.Namespace) -> int:
     if "python -m forge.fasttest" in cfg["fast_test"]:
         add("fast_test still runs python -m forge.fasttest in the client's environment.",
             'replace it with fast_test = "forge test --pytest {base}" in forge.toml')
-    if not cfg["test"]: add("forge.toml has no test command.", "ask your agent to set test in forge.toml, then run forge sync")
-    elif "tests" in cfg["checks"] and f"run: {json.dumps(cfg['test'])}" not in sync.read( top / sync.WORKFLOW_PATH):
-        add(f"The tests check in {sync.WORKFLOW_PATH} doesn't run forge.toml's test " "command.")
+    if not cfg["test"] and not repo.sample_data(top, cfg):
+        add("forge.toml has no test command.", "ask your agent to set test in forge.toml, then run forge sync")
+    elif cfg["test_place"] == "ci" and "tests" in cfg["checks"]:
+        workflow = sync.read(top / sync.WORKFLOW_PATH)
+        tests_job = re.search(r"^  tests:\n(.*?)(?=^  [\w-]+:\n|\Z)", workflow, re.M | re.S)
+        tests_job = tests_job[1] if tests_job else ""
+        if "forge test --change" not in tests_job:
+            add(f"The tests check in {sync.WORKFLOW_PATH} does not run forge test --change.")
     codex_config = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "config.toml"
-    trusted = _codex_trusts(top, codex_config)
-    trust = ("open Codex here and trust the project, or add " f'[projects."{top}"] with trust_level = "trusted" to {codex_config}')
+    trusted, trust = _codex_trust(top, codex_config)
     if on_codex and not trusted: add("Codex doesn't trust this project, so it would skip Forge's hooks and the "
                      "project's Codex settings.", trust)
     skills = {"claude": [Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"), top / ".claude"],
-              "codex": [codex_config.parent, Path.home() / ".agents", top / ".codex", top / ".agents"]}
-    package = top / "package.json"
-    packages = json.loads(sync.read(package)) if package.is_file() else {}
-    dependencies = {**packages.get("dependencies", {}), **packages.get("devDependencies", {})}
-    has_frontend = (any((top / path / "package.json").is_file() for path in ("frontend", "web", "apps/web"))
-                    or any(name in dependencies for name in ("react", "react-dom", "vue", "svelte", "@angular/core", "next", "vite")))
-    if has_frontend:
-        for host in (host for host in skills if cfg["tools"] == host or cfg["tools"] == "both"
-                     and (workers in (host, "split") or shutil.which(host))):
-            for skill in ("impeccable", "emil-design-eng"):
-                if not any((folder / "skills" / skill / "SKILL.md").is_file() for folder in skills[host]):
-                    add(f"{skill} is required for UI work but isn't installed where the " f"{host} worker reads skills.", INSTALL[skill])
+              "codex": [codex_config.parent, Path.home() / ".agents", top / ".codex", top / ".agents"],
+              "antigravity": [Path.home() / ".gemini/config", Path.home() / ".gemini/antigravity-cli",
+                              Path.home() / ".gemini", top / ".agents", top / ".codex"]}
+    hosts = [host for host in skills if cfg["tools"] == host or cfg["tools"] == "both"
+             and (workers in (host, "split") or shutil.which(host))
+             or host == "antigravity" and workers == "antigravity"]
+    client_hosts = set(hosts) & {"claude", "codex"} if cfg["repo"] == "client" else set()
+    required = design_skills.required(top) if client_hosts else ()
+    legacy = ()
+    if set(hosts) - client_hosts:
+        package = top / "package.json"
+        packages = json.loads(sync.read(package)) if package.is_file() else {}
+        dependencies = {**packages.get("dependencies", {}), **packages.get("devDependencies", {})}
+        if (any((top / path).is_file() for path in design_skills.WEB_FOLDERS)
+                or design_skills.WEB_DEPS.intersection(dependencies)):
+            legacy = ("impeccable", "emil-design-eng")
+    for host in hosts:
+        for skill in required if host in client_hosts else legacy:
+            if not any((folder / "skills" / skill / "SKILL.md").is_file() for folder in skills[host]):
+                add(f"{skill} is required for UI work but isn't installed where the "
+                    f"{host} worker reads skills.", REPAIR if host in client_hosts else INSTALL[skill])
     for line in codex.tidy(top): print(f"- {line}")
-    for problem, fix in rows: print(f"- {problem}\n  Fix: {fix}")
-    if "review" in cfg.get("models", {}):
-        print("- Note: reviews don't use forge.toml's review model; Autoreview runs on its own default model and effort.")
+    for problem, fix in rows:
+        print(f"- Warning: {problem}" if fix is None else f"- {problem}\n  Fix: {fix}")
+    rows = [(problem, fix) for problem, fix in rows if fix is not None]
+    if local := cfg.get("local"):
+        entries = [(kind, table) if "model" in table else (f"{kind}.{tool}", entry)
+                   for kind, table in local.get("models", {}).items()
+                   for tool, entry in ([("", table)] if "model" in table else table.items())]
+        print(f"- Note: {repo.LOCAL} overrides " + ", ".join(
+            [f"{key} = {local[key]}" for key in ("tools", "workers") if key in local]
+            + [f"models.{name} ({', '.join(f'{key} {value}' for key, value in entry.items())})"
+               for name, entry in entries]) + ".")
     if plan_note: print(f"- Note: {plan_note}")
+    quicktest.combined_note(top, cfg)
     quicktest.suggest(top, cfg)
-    if cfg["fast_test"]: print(f"- Note: close runs fast_test ({cfg['fast_test']}) instead of test, with {{base}} as "
-              "the merge base with the default branch; the pull request's tests check still runs " "the full test command.")
+    quicktest.faster_checks(top)
+    if cfg["fast_test"]: print(f"- Note: change tests use fast_test ({cfg['fast_test']}) instead of test, with {{base}} as "
+              "the merge base with the default branch" + (". The pull request's tests check runs related tests. "
+              "The nightly full run covers the rest"
+              if cfg["test_place"] == "ci" else "") + ".")
     if on_codex: print("- Note: when Codex asks you to approve Forge's hooks, approve them; Forge can't see " "whether you did.")
     elif cfg["tools"] == "both" and not trusted: print("- Note: Codex runs this repo's hooks only in a project it trusts, and it doesn't "
               f"trust this one yet.\n  Fix: {trust}")
     if rows:
         if compared: print(compared)
     else:
-        print(f"Everything {'checks' if trusted or cfg['tools'] == 'claude' else 'else checks'} out for Forge {cfg['version']}.")
+        print(f"Everything {'checks' if trusted or cfg['tools'] != 'both' else 'else checks'} out for Forge {cfg['version']}.")
         print(compared)
     cores = getattr(os, "process_cpu_count", os.cpu_count)() or 2
-    budget = machine.half_cores()
+    runners = machine.busy_runners()
+    budget = machine.half_cores(runners)
     print(f"This machine: {cores} cores, so {budget} agents at once and "
-          f"{machine.test_slots()} test runs at once, each on {budget} cores.")
-    fast = {"needed": "on for every fix, after the first repair round, or when other planned work waits",
-            "off": "off", "always": "always on"}[cfg["codex_fast"]]
-    print(f"- Codex Fast: {fast}; models without Fast run normally.")
+          f"{machine.test_slots(runners)} test processes shared by all runs.")
+    memory = machine.memory()
+    free = memory["available_bytes"]
+    available = "unknown" if free is None else f"{free / 1e9:.1f} GB"
+    print(f"Memory: {available} free, floor {machine.memory_floor(memory) / 1e9:.1f} GB.")
+    tests = [run for run in machine.entries() if run["kind"] == "test"]
+    processes = machine.test_allocation(tests)
+    print(f"Test processes in use: {processes}. Busy runners: {runners} ({runners} cores reserved).")
+    for run in tests:
+        if "processes" not in run:
+            print(f"Older-release test run: {run.get('title') or run.get('item') or run['repo_name']}; "
+                  f"counts as {machine.half_cores(0)} test processes.")
+    if os.name != "nt":
+        processes = repo.run("ps", "-axo", "command=")
+        if processes.returncode == 0 and re.search(
+                r"^(?:\S*/)?Runner\.Listener(?:\s|$)|"
+                r"^(?:(?:\S*/)?(?:bash|sh|dash|zsh)\s+)?(?:\S*/)?actions-runner/run\.sh(?:\s|$)",
+                processes.stdout, re.M):
+            print("- Warning: a GitHub Actions self-hosted runner runs on this machine. "
+                  "Its CPUs count against Forge's load limit.")
+    if on_codex:
+        fast = {"needed": "on for every fix, after the first repair round, or when other planned work waits",
+                "off": "off", "always": "always on"}[cfg["codex_fast"]]
+        from forge import event_log
+        history = event_log.read(top)
+        last = next((row for row in reversed(history) if row.get("event") == "codex speed"), None)
+        said = ("" if last is None else " The last Codex turn ran with Fast."
+                if last["tier"] not in (None, "default") and last["tier"] == last["requested_tier"] else
+                " Codex reported a different speed from the one Forge requested."
+                if last["tier"] not in (None, "default") else
+                " Codex did not report the last turn's speed." if last["tier"] is None else
+                " The last Codex turn wanted Fast, but Codex reported normal speed."
+                if last.get("fast_wanted") and last["requested_tier"] != "default" else
+                " The last Codex turn ran at normal speed.")
+        if last and last.get("fast_wanted") and last["requested_tier"] == "default":
+            said = f" The last Codex turn wanted Fast, but {last['model']} doesn't offer it." + said
+        print(f"- Codex Fast: {fast}; models without Fast run normally.{said}")
     claude = shutil.which("claude")
     version = None
     if claude:
@@ -461,5 +1075,7 @@ def doctor(args: argparse.Namespace) -> int:
             pass
     if not version or tuple(map(int, version.groups())) < (2, 1, 287):
         print("- Warning: Claude Code is missing or older than v2.1.287; upgrade Claude Code to use the Forge pane.")
+    from forge import host_access
+    print(host_access.report(top, cfg, item))
     if rows: repo.refuse(REFUSALS["problems"], count=len(rows))
     return 0

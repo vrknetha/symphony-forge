@@ -5,8 +5,14 @@ import os
 import shutil
 from pathlib import Path
 
+from conftest import _claude_sdk_env
 from test_close import PIN, ROOT, env  # noqa: F401  (env is a fixture)
+from test_host_access import without_host_access
 from test_setup import _executable, _fresh_client
+
+import pytest
+
+pytestmark = pytest.mark.platform
 
 STORY = "reviews-always-run-on-codex-so-a-team-wi"
 
@@ -22,6 +28,11 @@ def _claude_only(tmp_path: Path, monkeypatch, bin_dir: Path, helper: str = "") -
     monkeypatch.setenv("PATH", os.pathsep.join(
         [str(tools), *(folder for folder in os.environ["PATH"].split(os.pathsep)
                        if not shutil.which("codex", path=folder))]))
+    # The default repo fixture has both SDKs. A Claude-only machine has no
+    # Codex SDK either, even when there is no standalone codex command.
+    data = tmp_path / "claude-only-data"
+    _claude_sdk_env(data)
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
     monkeypatch.delenv("CODEX_BIN", raising=False)
     monkeypatch.delenv("AUTOREVIEW", raising=False)
     home = tmp_path / "home"
@@ -37,14 +48,16 @@ def test_1_close_without_codex_reviews_with_claude_on_autoreviews_defaults(
         env, tmp_path, monkeypatch):
     toml = env.repo.path / "forge.toml"
     env.commit(env.repo.path, "forge.toml", toml.read_text("utf-8")
-               + '\n[models.review]\nmodel = "gpt-6-sol"\neffort = "xhigh"\n'
+               + '\ntools = "claude"\n'
+               + '[models.review]\nmodel = "gpt-6-sol"\neffort = "xhigh"\n'
                + '\n[models.grill.claude]\nmodel = "opus"\neffort = "high"\n')
     env.repo.git("push", "-q", "origin", "main")
     _claude_only(tmp_path, monkeypatch, env.repo.bin,
                  (ROOT / "tests" / "stubs" / "autoreview").read_text("utf-8"))
     # close still reaches the gh stub (gh.CMD on Windows)
     assert Path(shutil.which("gh")).parent == env.repo.bin
-    item, _ = env.start_fix()
+    # A repo configured for one tool can still review work built with it.
+    item, _ = env.start_fix(worker="claude")
     env.open_pr("Readme greets new readers")
 
     closed = env.close(item)
@@ -53,7 +66,8 @@ def test_1_close_without_codex_reviews_with_claude_on_autoreviews_defaults(
     [call] = env.review_calls()  # the helper found under ~/.claude/skills ran
     options = dict(zip(call["args"][::2], call["args"][1::2]))
     assert options["--engine"] == "claude"
-    assert "--model" not in options and "--thinking" not in options
+    assert options["--model"] == "claude=claude-sonnet-5-5"
+    assert options["--thinking"] == "claude=high"
     assert "--codex-bin" not in call["args"]
 
 
@@ -62,7 +76,7 @@ def test_2_doctor_accepts_a_claude_only_setup(repo, gh, tmp_path, monkeypatch):
     assert init.returncode == 0, init.stderr
     toml = client / "forge.toml"
     toml.write_text(toml.read_text(encoding="utf-8").replace(
-        'workers = "split"', 'workers = "claude"', 1), encoding="utf-8")
+        'workers = "claude"', 'workers = "claude"\ntools = "claude"', 1), encoding="utf-8")
     gh.respond("auth", "status")
     _claude_only(tmp_path, monkeypatch, repo.bin)
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "no-codex"))
@@ -75,5 +89,6 @@ def test_2_doctor_accepts_a_claude_only_setup(repo, gh, tmp_path, monkeypatch):
     done = repo.forge("doctor", cwd=client)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "Autoreview" not in done.stdout
-    assert "checks out" in done.stdout
+    diagnostics = without_host_access(done.stdout)
+    assert "Autoreview" not in diagnostics
+    assert "checks out" in diagnostics

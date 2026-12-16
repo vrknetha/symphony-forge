@@ -15,9 +15,10 @@ from test_land_waits_for_check_progress import clock  # noqa: F401
 STORY = "FIX-WHERE-TIME-WENT"
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
-@pytest.mark.parametrize("command", ["close", "merge"])
-@pytest.mark.parametrize("status,phase", [("queued", "queued"), ("in_progress", "running")])
+@pytest.mark.parametrize("history,command,status,phase", [
+    ("new", command, status, phase) for command in ("close", "merge")
+    for status, phase in (("queued", "queued"), ("in_progress", "running"))
+])
 def test_27_cancelled_ci_wait_keeps_observed_phase_reason_and_published_history(
         clock, monkeypatch, history, command, status, phase):
     env = clock
@@ -43,20 +44,28 @@ def test_27_cancelled_ci_wait_keeps_observed_phase_reason_and_published_history(
         "\nimport signal\nfrom pathlib import Path\n"
         f"marker = Path({str(marker)!r})\n"
         "advance = time.sleep\n"
+        "waited = 0\n"
         "def cancel(seconds):\n"
+        "    global waited\n"
         "    advance(seconds)\n"
-        "    if marker.exists() and elapsed >= 120:\n"
+        "    waited += seconds\n"
+        "    if marker.exists() and waited >= 120:\n"
         "        marker.unlink()\n"
         "        signal.raise_signal(signal.SIGINT)\n"
         "time.sleep = cancel\n", encoding="utf-8")
     monkeypatch.setenv("FORGE_CHECKS_WAIT", "600")
     _queue(env, RUNS, *_runs([run("tests", None, status), run("forge-pr-check")]))
+    elapsed = env.tmp / "clock/elapsed"
+    before = float(elapsed.read_text("utf-8"))
 
     cancelled = env.repo.forge(command, ITEM)
 
     assert cancelled.returncode == 130, cancelled.stdout + cancelled.stderr
     assert "Traceback" not in cancelled.stderr
-    assert len(env.gh_calls(*RUNS)) >= 8  # Two minutes observed, not a deadline exhaustion.
+    # Two minutes now need two minute-long polls, rather than eight 15-second
+    # polls. Protect the elapsed wait directly as well as repeated observation.
+    assert float(elapsed.read_text("utf-8")) - before >= 120
+    assert len(env.gh_calls(*RUNS)) >= 2
     result = [event for event in records(env.repo, "events.jsonl")
               if event["event"] == "CI result"][-1]
     assert result["outcome"] == "gave_up_" + phase

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/review.py\tReworded dismissals carried in a repair review are marked as repair follow-ups and fail to reopen after edits\tFORGE-THINREVIEW-1/DISMISS",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 955,
+      "text": "Reworded dismissals carried in a repair review are marked as repair follow-ups and fail to reopen after edits",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/DISMISS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review_history.py\tReworded dismissal matching fails whenever --because cites a different line or file than the finding\tFORGE-THINREVIEW-1/DISMISS",
+      "kind": "bug",
+      "path": "src/forge/review_history.py",
+      "line": 165,
+      "text": "Reworded dismissal matching fails whenever --because cites a different line or file than the finding",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/DISMISS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

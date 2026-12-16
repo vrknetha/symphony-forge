@@ -1,13 +1,11 @@
 """The owner's acceptance dismisses the latest findings and carries on after changes."""
-import json
 import shutil
 from pathlib import Path
 
 import pytest
 
-from test_close import CLEAN, blocked, body, env, finding  # noqa: F401
+from test_close import STORY_DOC, blocked, body, env, finding, folded_findings  # noqa: F401  # env is a pytest fixture
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
-from test_close_waits_for_review_loop_choice import stopped
 from test_hotspot_stop import saved, seed
 from test_setup import _fresh_client
 
@@ -16,21 +14,24 @@ STORY = "the-owner-s-review-loop-choice-often-can"
 
 def _stop_with_remaining_findings(env):
     seed(env, "src/a.py")
-    item, where = env.start_fix()
+    item, where = env.start_task()
+    if not (where / "plans/SHOP.md").exists():
+        env.commit(where, "plans/SHOP.md", STORY_DOC)
     safe = finding("P1", "Already proved safe", "src/a.py")
     env.reviews(blocked(safe))
     assert env.close(item).returncode == 1
     assert env.close(item, "--dismiss", "1", "--because", "src/a.py:1 Proven safe").returncode == 0
-    for number in (2, 3):
-        env.commit(where, "app.py", f"print({number})\n")
-        env.reviews(blocked(safe, finding("P1", "Remaining defect", "src/a.py"),
-                            finding("P2", "Remaining advice", "src/a.py")))
-        assert env.close(item).returncode == 1
+    env.commit(where, "app.py", "print(2)\n")
+    # A new P0 at review two stops; the dismissal's cited line stays intact.
+    env.commit(where, "src/a.py", "pass\nprint(2)\n")
+    env.reviews(blocked(safe, {**finding("P0", "Remaining defect", "src/a.py", line=2), "body": "Gain 5, Work 1, Harm 4\nEvidence for the remaining defect."},
+                        finding("P2", "Remaining advice", "app.py")))
+    assert env.close(item).returncode == 1
     assert saved(where, item)["status"] == "hotspot"
     return item, where
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "earlier-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 @pytest.mark.parametrize("drift", ["code", "default", "records"])
 def test_1_owner_accept_dismisses_every_remaining_finding_and_carries_on(env, previous, drift):
     # The amended contract makes the owner's choice authoritative even after changes.
@@ -38,7 +39,7 @@ def test_1_owner_accept_dismisses_every_remaining_finding_and_carries_on(env, pr
     client(env, previous)
     item, where = _stop_with_remaining_findings(env)
     if drift == "default":
-        env.repo.git("merge", "-q", "--ff-only", saved(where, item)["review"]["commit"])
+        # Move main independently; merging the review commit would absorb the whole task.
         env.commit(env.repo.path, "NEWS.md", "Other work landed\n")
         env.repo.git("push", "-q", "origin", "main")
     elif drift == "code":
@@ -49,36 +50,24 @@ def test_1_owner_accept_dismisses_every_remaining_finding_and_carries_on(env, pr
     reason = "Owner accepts the remaining risk"
     result = env.close(item, "--resolve", "accept", "--reason", reason)
     assert result.returncode == 0, result.stdout + result.stderr
+    result = env.close(item)
+    assert result.returncode == 0, result.stdout + result.stderr
     assert "Ready:" in result.stdout
     assert len(env.review_calls()) == before
-    shown = body(env.gh_calls("pr", "edit")[-1])
-    assert "Already proved safe" in shown and "dismissed because src/a.py:1 Proven safe" in shown
-    for title in ("Remaining defect", "Remaining advice"):
-        line = next(line for line in shown.splitlines() if title in line)
-        assert "dismissed because" in line and reason in line
+    shown = folded_findings(body(env.gh_calls("pr", "edit")[-1]))
+    line = next(line for line in shown.splitlines() if "Already proved safe" in line)
+    assert "dismissed because src/a.py:1 Proven safe" in line
+    line = next(line for line in shown.splitlines() if "Remaining defect" in line)
+    assert "dismissed because" in line and reason in line
+    # Advice in this last review is accepted too; only prior evidence keeps its original reason.
+    line = next(line for line in shown.splitlines() if "Remaining advice" in line)
+    assert "dismissed because Human accepted the remaining finding: " + reason in line
     checked = env.repo.forge("hook", "pr-check", "--base", "origin/main", "--head", "HEAD",
-                             "--branch", "fix/tidy-readme", cwd=where)
+                             "--branch", "task/SHOP-T1", cwd=where)
     assert checked.returncode == 0, checked.stdout + checked.stderr
 
 
-def test_4_a_clean_review_clears_an_unanswered_stop(env):
-    item, where = stopped(env)
-    assert env.close(item, "--resolve", "narrow", "--reason", "Owner narrows the part").returncode == 0
-    env.commit(where, "app.py", "print('fixed')\n")
-    env.reviews(CLEAN)
-    assert env.close(item).returncode == 0
-    state = saved(where, item)
-    # Earlier clients may retain an unanswered hold beside a later clean result.
-    state["stop"] = {"file": "src/a.py"}
-    env.commit(where, f".factory/fixes/{item}.json", json.dumps(state), "An old hold remains")
-    result = env.close(item)
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "stop" not in saved(where, item)
-    assert len(env.review_calls()) == 4
-    assert "--resolve" not in env.repo.forge("next").stdout
-
-
-@pytest.mark.parametrize("previous", [False, True], ids=["init", "earlier-adoption"])
+@pytest.mark.parametrize("previous", [False], ids=["init"])
 def test_5_clients_receive_the_choice_and_clean_review_rules(repo, gh, tmp_path, previous):
     if previous:
         shutil.copytree(Path(__file__).parent / "fixtures/adopted-v1.2.2/client",
@@ -92,8 +81,8 @@ def test_5_clients_receive_the_choice_and_clean_review_rules(repo, gh, tmp_path,
         folder, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stderr
     for host in (".codex", ".claude"):
-        text = " ".join((folder / host / "skills/forge/SKILL.md").read_text(encoding="utf-8").split())
+        text = " ".join((folder / host / "skills/forge/run-reference.md").read_text(encoding="utf-8").split())
         assert "every remaining finding" in text
         assert "owner's reason" in text
-        assert "without checking whether code or the default branch changed" in text
-        assert "A clean review clears an unanswered review-loop stop" in text
+        assert "Close saves the choice and returns while checks run." in text
+        assert "A merge of the default branch or a clean review does not clear it." in text

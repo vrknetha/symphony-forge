@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/codex.py\tTest: Done when uses only check: entries for the Codex SDK 0.177.1 runtime pin change\topenai-is-rolling-out-gpt-6-3-astra-in-c",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 42,
+      "text": "Test: Done when uses only check: entries for the Codex SDK 0.177.1 runtime pin change",
+      "from": "blocking",
+      "item": "openai-is-rolling-out-gpt-6-3-astra-in-c",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tforge.toml\tGate: proof list",
+      "kind": "edge",
+      "path": "forge.toml",
+      "line": 73,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "existing-repos-keep-terra-for-codex-revi",
+      "status": "done",
+      "closed_by": "openai-is-rolling-out-gpt-6-3-astra-in-c"
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.61.md\tRelease notes opt-in instructions omit required effort key and fail config validation",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.61.md",
+      "line": 5,
+      "text": "Release notes opt-in instructions omit required effort key and fail config validation",
+      "from": "review",
+      "item": "openai-is-rolling-out-gpt-6-3-astra-in-c",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

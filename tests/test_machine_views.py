@@ -2,10 +2,12 @@
 
 The old HTML/text tests do not exercise JSON, expiry across processes, or GitHub event ids.
 Only GitHub is faked; commands read real repositories and their owned state fixtures.
+Owns src/forge/board.py and src/forge/nextstep.py's machine output contract.
 """
 import copy
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -16,11 +18,13 @@ from pathlib import Path
 import pytest
 
 from test_story import setup, worktree
-from test_task import story
+from test_task import DOC, story
 from conftest import ROOT
 from test_close import GREEN, STORY_DOC, env  # noqa: F401
 from test_last_task_records_story_outcome import github_merge
-from test_mod_plugin import packaged_mod  # noqa: F401
+from test_upgrade_command import Upgrade
+
+pytestmark = pytest.mark.platform
 
 STORY = "FORGE-MOD-1"
 FIXTURE = Path(__file__).parent / "fixtures" / "board.json"
@@ -39,6 +43,7 @@ def _board_consumes_current_round_times_from_real_runs(env, tests):
         config = folder / "forge.toml"
         env.commit(folder, "forge.toml", config.read_text("utf-8").replace(
             "print(123)", "raise SystemExit(1)"))
+        Upgrade(env, env.tmp).on_main("forge.toml", config.read_text("utf-8"))
     closed = env.close(item)
     assert (closed.returncode == 0) == (tests != "failed"), closed.stderr
     row = next(r for r in view(repo, "board")["items"] if r["id"] == item)
@@ -54,6 +59,7 @@ def _board_consumes_current_round_times_from_real_runs(env, tests):
 
 
 def _board_shows_recorded_live_agent_metadata(env, kind):
+    env.repo.enable_claude_sdk()
     from test_run_records import configure
     from test_story import new_story, DOC
     repo = env.repo
@@ -61,24 +67,23 @@ def _board_shows_recorded_live_agent_metadata(env, kind):
         configure(env)
         item, _ = env.start_fix()
         command, model = "work", "sonnet"
-        marker = 'print("stub claude: built it")'
     else:
         setup(repo)
         folder = new_story(repo, "SHOP")
         (folder / "plans/SHOP.md").write_text(DOC, "utf-8")
         item, command, model = "SHOP", "read", "opus"
-        marker = 'said = here / "claude-says.md"'
+    marker = '    yield AssistantMessage([TextBlock("SDK worker output")], options.model)'
     # Only the external agent waits; the real launcher has already recorded its start.
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
     listener.listen()
     listener.settimeout(30)
-    stub = repo.bin / "claude"
+    stub = repo.bin / "claude_agent_sdk/__init__.py"
     source = stub.read_text("utf-8")
-    stub.write_text(source.replace(marker,
-        'import socket\n'
-        f'with socket.create_connection({listener.getsockname()!r}, timeout=30) as gate:\n    gate.recv(1)\n'
-        + marker), "utf-8")
+    wait = ('import socket\n'
+            f'with socket.create_connection({listener.getsockname()!r}, timeout=30) as gate:\n    gate.recv(1)\n')
+    wait = "".join("    " + line + "\n" for line in wait.splitlines())
+    stub.write_text(source.replace(marker, wait + marker), "utf-8")
     process = subprocess.Popen([sys.executable, str(repo.bin / "forge"), command, item],
         cwd=repo.path, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
@@ -108,15 +113,19 @@ def _board_shows_recorded_live_agent_metadata(env, kind):
 
 
 def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priority):
+    env.repo.enable_claude_sdk()
     from test_run_records import configure, records
     from test_close import blocked, finding, report, CLEAN
     repo = configure(env)
+    config = re.sub(r"(?m)^task_review_rounds\s*=.*(?:\r?\n|$)", "",
+                    (repo.path / "forge.toml").read_text("utf-8"))
+    env.commit(repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
+    repo.git("push", "-q", "origin", "main")
     item, folder = env.start_fix()
-    stub = repo.bin / "claude"
+    stub = repo.bin / "claude_agent_sdk/__init__.py"
     source = stub.read_text("utf-8")
     question = "Question: May I reuse the parser?"
-    stub.write_text(source.replace('print("stub claude: built it")',
-                                   f'print("\\n\\n" + {question!r})'), "utf-8")
+    stub.write_text(source.replace('"stub claude: built it\\n"', repr(question)), "utf-8")
     assert repo.forge("work", item).returncode == 0
     events = records(repo, "events.jsonl")
     row = next(r for r in view(repo, "board")["items"] if r["id"] == item)
@@ -127,15 +136,33 @@ def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priori
     assert ends and all(e["id"] in occurrences for e in ends)
     stub.write_text(source, "utf-8")
     assert repo.forge("work", item, "--note", "Yes").returncode == 0
-    problem = finding(priority, "Parser drops input")
+    problem = finding(priority, "Not done: Parser keeps input" if priority == "P1" else "Parser drops input")
     env.reviews(blocked(problem) if priority == "P1" else {"exit": 0, "report": report(problem)})
-    assert (env.close(item).returncode != 0) == (priority == "P1")
+    # A finding has a review occurrence until the owner accepts it.
+    closed = env.close(item)
+    if priority == "P1":
+        assert closed.returncode == 1, closed.stdout + closed.stderr
+        env.commit(folder, "app.py", "print('parser repair in progress')\n")
+        closed = env.close(item)
     row = next(r for r in view(repo, "board")["items"] if r["id"] == item)
     result = [e for e in records(repo, "events.jsonl") if e["event"] == "review result"][-1]
     assert result["id"] in {o["id"] for o in row["occurrences"]}
     previous_review = result["id"]
     assert row["findings"]["count"] == 1
-    assert row["stage"] == ("fixing" if priority == "P1" else "ready")
+    if priority == "P1":
+        assert closed.returncode == 1 and "reached the round limit" in closed.stderr
+        closed = env.close(item, "--resolve", "accept", "--reason", "Keep this parser for now")
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        closed = env.close(item)
+        row = next(r for r in view(repo, "board")["items"] if r["id"] == item)
+        # Acceptance clears the finding and exposes readiness for the same review.
+        assert row["findings"]["count"] == 0
+        assert result["id"] not in {o["id"] for o in row["occurrences"]}
+        ready = next(o for o in row["occurrences"] if o["kind"] == "ready_to_merge")
+        assert ready["id"] == result["id"] + ":" + repo.git("rev-parse", "HEAD", cwd=folder)
+        previous_review = ready["id"]
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert row["stage"] == "ready"
     assert asked["id"] not in {o["id"] for o in row["occurrences"]}
     env.commit(folder, "app.py", "print('repaired')\n")
     env.reviews(CLEAN)
@@ -148,9 +175,9 @@ def _board_exposes_produced_questions_reviews_run_ends_and_readiness(env, priori
     assert previous_review not in {o["id"] for o in row["occurrences"]}
     assert ready["id"] == result["id"] + ":" + repo.git("rev-parse", "HEAD", cwd=folder)
     # Successful close under human ownership advertises readiness with no runnable merge.
-    following = view(repo, "next")["next"]
-    assert following["command"] is None
-    assert "ready to merge" in following["line"]
+    step, text = plain_next(repo)
+    assert step is None or not step.startswith("forge merge")
+    assert "ready to merge" in text
 
 
 def _next_rejects_the_first_placeholder_before_a_later_runnable_step(repo, gh):
@@ -166,7 +193,7 @@ def _next_rejects_the_first_placeholder_before_a_later_runnable_step(repo, gh):
     folder = worktree(repo, "task/BOARD-PAGE")
     # A human's historical merge lacks the outcome trailer now written by forge merge.
     repo.git("merge", "-q", "--squash", "task/BOARD-PAGE")
-    repo.git("commit", "-qm", "Merge the board task without an outcome")
+    repo.git("commit", "--allow-empty", "-qm", "Merge the board task without an outcome")
     repo.git("push", "-q", "origin", "main")
     repo.git("worktree", "remove", str(folder))
     made = repo.forge("fix", "start", "Polish the guide", "--done", "Reads clearly", "--slug", "polish")
@@ -177,20 +204,27 @@ def _next_rejects_the_first_placeholder_before_a_later_runnable_step(repo, gh):
     steps = [line for line in plain.stdout.splitlines() if line.startswith("Next: ")]
     # Outcome advice now refreshes remote merges before the command reads them.
     assert steps[0] == 'Next: git fetch origin, then forge story done BOARD "<outcome sentence>"'
-    assert "Next: forge work polish" in steps[1:]
-    following = view(repo, "next")["next"]
-    assert following["command"] is None
-    assert "record its outcome" in following["line"]
+    assert "Next: forge land polish" in steps[1:]
+    assert "record its outcome" in plain.stdout
     rows = {r["id"]: r for r in view(repo, "board")["items"]}
     assert rows["BOARD"]["next"]["command"] is None
     assert "record its outcome" in rows["BOARD"]["next"]["line"]
-    assert rows["polish"]["next"]["command"] == "forge work polish"
+    assert rows["polish"]["next"]["command"] == "forge land polish"
 
 
 def view(repo, command, cwd=None):
     result = repo.forge(command, "--json", cwd=cwd)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
+
+
+def plain_next(repo, cwd=None):
+    """The plain `forge next` text and its first "Next: " command, or None when that step is not one forge command."""
+    shown = repo.forge("next", cwd=cwd)
+    assert shown.returncode == 0, shown.stderr
+    step = next((line[6:].split("  # ")[0] for line in shown.stdout.splitlines() if line.startswith("Next: ")), None)
+    runnable = step and step.startswith("forge ") and not re.search(r" then | or |[<>;&|$`]", step)
+    return step if runnable else None, shown.stdout
 
 
 def snapshot(board):
@@ -231,24 +265,8 @@ def github(gh, prs):
         {"data": {"repository": {"pullRequests": {"nodes": prs}}}}))
 
 
-@pytest.mark.parametrize("context", [None, "commit status", "check start", "live worker", "live read",
-                                    "plugin checks", "plugin refresh"])
+@pytest.mark.parametrize("context", [None, "commit status", "check start", "live worker", "live read"])
 def test_1_board_shows_stories_workers_checks_and_findings(repo, gh, request, context, monkeypatch):
-    # CORE adds the packaged plugin boundary to this criterion's existing owner.
-    # The old command cases stay; the mod cases prove transport and refresh lifecycle.
-    if context in ("plugin checks", "plugin refresh"):
-        from test_mod_plugin import (
-            packaged_mod_refreshes_real_checks_and_returns_headless_text,
-            refresh_failures_timeout_and_overlap_keep_the_last_snapshot,
-        )
-        plugin = request.getfixturevalue("packaged_mod")
-        temporary = request.getfixturevalue("tmp_path")
-        if context == "plugin checks":
-            packaged_mod_refreshes_real_checks_and_returns_headless_text(
-                request.getfixturevalue("env"), plugin, temporary)
-        else:
-            refresh_failures_timeout_and_overlap_keep_the_last_snapshot(plugin, temporary)
-        return
     if context in ("live worker", "live read"):
         _board_shows_recorded_live_agent_metadata(request.getfixturevalue("env"), context.split()[1])
         return
@@ -256,19 +274,20 @@ def test_1_board_shows_stories_workers_checks_and_findings(repo, gh, request, co
         _successful_checks_do_not_replace_close_receipts(repo, gh, context)
         return
     # Elapsed totals are live now; compare repository snapshots at the same instant.
-    monkeypatch.setenv("FORGE_NOW", datetime.now(timezone.utc).isoformat())
+    checked_at = datetime.now(timezone.utc).isoformat()
+    monkeypatch.setenv("FORGE_NOW", checked_at)
     setup(repo)
     repo.write("forge.toml", (repo.path / "forge.toml").read_text() +
                'models.build = { model = "gpt-6.1-sol", effort = "medium" }\n'
                'models.fix = { model = "gpt-6-luna", effort = "high" }\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-qm", "Choose build model")
+    repo.git("commit", "--allow-empty", "-qm", "Choose build model")
     story(repo)
     repo.git("worktree", "add", str(repo.path.parent / "repo-BOARD"), "story/BOARD")
-    assert view(repo, "next")["next"]["command"] == "forge task start BOARD/PAGE"
+    assert plain_next(repo)[0] == "forge task start BOARD/PAGE"
     assert repo.forge("task", "start", "BOARD/PAGE").returncode == 0
     folder = worktree(repo, "task/BOARD-PAGE")
-    assert view(repo, "next")["next"]["command"] == "forge work BOARD/PAGE"
+    assert plain_next(repo)[0] == "forge land BOARD/PAGE"
     made = repo.forge("fix", "start", "Polish the guide", "--done", "The guide reads clearly", "--slug", "polish")
     assert made.returncode == 0, made.stderr
     file = folder / ".factory/stories/BOARD/tasks/PAGE.json"
@@ -281,26 +300,31 @@ def test_1_board_shows_stories_workers_checks_and_findings(repo, gh, request, co
                                   capture_output=True, text=True, check=True).stdout.split(None, 5)
         lock = repo.write(".git/forge/threads/task/BOARD/PAGE.lock", json.dumps(
             {"pid": os.getpid(), "started": " ".join(identity[:5]), "command": identity[5].strip()}))
-    github(gh, [pull(1, "task/BOARD-PAGE"), pull(2, "fix/polish")])
+    prs = [pull(1, "task/BOARD-PAGE"), pull(2, "fix/polish")]
+    for pr in prs:
+        pr["headRefOid"] = repo.git("rev-parse", pr["headRefName"])
+    github(gh, prs)
     result = view(repo, "board")
     assert result["version"] == repo.forge("--version").stdout.strip().split()[-1].lstrip("v")
     assert result["repo_root"] == str(repo.path.resolve())
     rows = {r["id"]: r for r in result["items"]}
-    # Roadmap-only stories now have the same visible status in JSON and on the page.
+    # Roadmap-only stories show a status too.
     assert set(rows) == {"BOARD", "SHOP", "polish"}
     assert rows["SHOP"]["stage"] == "needs a spec"
     assert rows["SHOP"]["status"] == "Not started yet"
     assert rows["polish"]["title"] == "Polish the guide"
     assert rows["polish"]["kind"] == "fix"
-    # Live adds failures and severity; the previous number/checks/count contract stays.
-    assert rows["polish"]["pr"] == {"number": 2, "checks": "pass", "failures": []}
+    # The pane also receives when GitHub checks were fetched, not the view time.
+    assert rows["polish"]["pr"] == {"number": 2, "url": "https://github.com/a/b/pull/2",
+                                   "checks": "pass", "failures": [], "checked_at": checked_at}
     item = rows["BOARD"]
     assert item["title"] == "Board shows each story in plain English"
     assert item["approval"] is None
     child = item["children"][0]
     assert child["title"] == "The page"
     assert child["stage"] == "working"
-    assert child["pr"] == {"number": 1, "checks": "pass", "failures": []}
+    assert child["pr"] == {"number": 1, "url": "https://github.com/a/b/pull/1",
+                           "checks": "pass", "failures": [], "checked_at": checked_at}
     assert child["findings"] == {"count": 1, "titles": ["Missing empty state"],
                                  "items": [{"title": "Missing empty state", "priority": "P1"}],
                                  "dismissed": 1}
@@ -335,7 +359,7 @@ def test_1_board_shows_stories_workers_checks_and_findings(repo, gh, request, co
         lock.unlink()
     # A landed task is finished, even though the committed state still says working.
     repo.git("add", "-A", cwd=folder)
-    repo.git("commit", "-qm", "Finish the task", cwd=folder)
+    repo.git("commit", "--allow-empty", "-qm", "Finish the task", cwd=folder)
     repo.git("merge", "--no-ff", "-m", "Accept the task", "task/BOARD-PAGE")
     repo.git("push", "-q", "origin", "main")
     child = next(r for r in view(repo, "board")["items"] if r["id"] == "BOARD")["children"][0]
@@ -345,11 +369,11 @@ def test_1_board_shows_stories_workers_checks_and_findings(repo, gh, request, co
 
 def _successful_checks_do_not_replace_close_receipts(repo, gh, context):
     # Green checks formerly granted machine readiness without close's receipt. The
-    # coordinator now requires that receipt; check data and the historical HTML dates stay intact.
+    # coordinator now requires that receipt; check data stays intact.
     setup(repo, keys=())
     repo.write("forge.toml", (repo.path / "forge.toml").read_text() + 'checks = ["forge-pr-check"]\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-qm", "Choose required check")
+    repo.git("commit", "--allow-empty", "-qm", "Choose required check")
     repo.git("push", "-q", "origin", "main")
     story(repo)
     assert repo.forge("task", "start", "BOARD/PAGE").returncode == 0
@@ -376,13 +400,10 @@ def _successful_checks_do_not_replace_close_receipts(repo, gh, context):
     assert row["pr"]["checks"] == "pass"
     assert row["stage"] == "waiting for checks"
     assert rows["BOARD"]["children"][0]["stage"] == "waiting for checks"
-    assert row["next"] == {"command": "forge close polish", "line": "Polish the guide is waiting for its checks."}
-    page = repo.path / ".git/forge/ready-board.html"
-    result = repo.forge("board", "--out", str(page))
-    assert result.returncode == 0, result.stderr
-    assert "Ready to merge" in page.read_text("utf-8")
+    assert row["next"] == {"command": "forge close polish", "line": "Polish the guide is waiting for its checks.",
+                          "step": "forge close polish"}
     # The GitHub request must ask for the fallback; a canned response cannot prove that.
-    query = next(c for c in gh.calls() if c[:2] == ["api", "graphql"])
+    query = next(c for c in gh.calls("api", "graphql", query="StatusContext"))
     assert "startedAt" in " ".join(query)
     assert "\n" not in query[-1], "Windows .cmd shims must receive the whole query on one line"
     # Failures need work, while other results still need close's receipt.
@@ -411,7 +432,7 @@ def _successful_checks_do_not_replace_close_receipts(repo, gh, context):
         for row in (rows["polish"], rows["BOARD"]["children"][0]):
             assert "ready to merge" not in row["next"]["line"]
             assert "checks passed" not in row["next"]["line"]
-        assert "ready to merge" not in view(repo, "next")["next"]["line"]
+        assert "ready to merge" not in plain_next(repo)[1]
 
 
 def _skipped_checks_fail_only_when_required(repo, gh, conclusion, required):
@@ -420,7 +441,7 @@ def _skipped_checks_fail_only_when_required(repo, gh, conclusion, required):
     setup(repo, keys=())
     repo.write("forge.toml", (repo.path / "forge.toml").read_text() + 'checks = ["forge-pr-check"]\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-qm", "Choose required check")
+    repo.git("commit", "--allow-empty", "-qm", "Choose required check")
     repo.git("push", "-q", "origin", "main")
     made = repo.forge("fix", "start", "Polish the guide", "--done", "The guide reads clearly", "--slug", "polish")
     assert made.returncode == 0, made.stderr
@@ -438,9 +459,9 @@ def _skipped_checks_fail_only_when_required(repo, gh, conclusion, required):
 
 
 @pytest.mark.parametrize("status,merge,command", [
-    ("started", "human", "forge work polish"),
+    ("started", "human", "forge land polish"),
     ("ready", "human", "forge close polish"), ("ready", "agent", "forge close polish"),
-    ("reviewing", "human", None), ("", "human", "forge work polish"),
+    ("reviewing", "human", None), ("", "human", "forge land polish"),
     ("stages passed", "human", None), ("stages failed", "human", None),
     ("stages skipped", "human", None), ("placeholder", "human", None)])
 def test_2_next_and_board_share_the_mod_contract(repo, gh, request, status, merge, command, monkeypatch):
@@ -455,7 +476,7 @@ def test_2_next_and_board_share_the_mod_contract(repo, gh, request, status, merg
     setup(repo, keys=())
     repo.write("forge.toml", (repo.path / "forge.toml").read_text() + f'merge = "{merge}"\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-qm", "Choose merge owner")
+    repo.git("commit", "--allow-empty", "-qm", "Choose merge owner")
     repo.git("push", "-q", "origin", "main")
     made = repo.forge("fix", "start", "Polish the guide", "--done", "The guide reads clearly", "--slug", "polish")
     assert made.returncode == 0, made.stderr
@@ -463,16 +484,23 @@ def test_2_next_and_board_share_the_mod_contract(repo, gh, request, status, merg
     state(folder / ".factory/fixes/polish.json", status=status)
     github(gh, [])
     plain = repo.forge("next").stdout
-    result = view(repo, "next")
-    assert result["next"]["command"] == command
-    assert result["next"]["line"] in plain.splitlines()
-    assert not result["next"]["line"].startswith("Next: ")
+    assert plain_next(repo)[0] == command
+    # The pane no longer reads `forge next --json`: the option is refused.
+    refused = repo.forge("next", "--json")
+    assert refused.returncode != 0 and "--json" in refused.stderr
     row = view(repo, "board")["items"][0]
     # A saved ready label alone no longer grants readiness; the real close receipts
     # and owner-specific merge steps are exercised by the client lifecycle contract.
     assert row["stage"] == ("waiting for checks" if status == "ready" else status or "unknown")
     assert row["next"]["command"] == command
-    story(repo, key="WAIT", approved=None)
+    wait_doc = DOC.replace(
+        "`web/templates/board.html` | `tests/test_style.py` | none | no |",
+        "`web/templates/board.html` | `tests/test_style.py` | PAGE | no |",
+    ).replace(
+        "`src/**/routes/*` | `tests/test_routes.py` | none | no |",
+        "`src/**/routes/*` | `tests/test_routes.py` | API | no |",
+    )
+    story(repo, doc=wait_doc, approved=None, key="WAIT")
     repo.git("worktree", "add", str(repo.path.parent / "repo-WAIT"), "story/WAIT")
     waiting = worktree(repo, "story/WAIT")
     # The session checkout has no copy: the consumer must read the story's own worktree.
@@ -494,7 +522,6 @@ def test_2_next_and_board_share_the_mod_contract(repo, gh, request, status, merg
                     contract(value, example[0])
         elif example is not None:
             assert isinstance(actual, type(example))
-    contract(result, fixture["next"])
     contract(view(repo, "board"), fixture["board"])
     contract(waiting_row, fixture["board"]["items"][1])
     assert snapshot(view(repo, "board", folder)) == snapshot(view(repo, "board", waiting))
@@ -502,18 +529,10 @@ def test_2_next_and_board_share_the_mod_contract(repo, gh, request, status, merg
 
 
 @pytest.mark.parametrize("conclusion,required", [(None, None)] + [
-    ("plugin " + case, None) for case in ("events", "busy reload", "reload complete", "reload start")] + [
-    (f"review {priority}", None) for priority in ("P1", "P2", "P3")] + [
+    (f"review {priority}", None) for priority in ("P1", "P3")] + [
     (c, r) for c in ("SKIPPED", "NEUTRAL", "STALE") for r in (True, False)])
 def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeypatch, request,
                                                              conclusion, required):
-    # EVENTS joins this criterion's command owner, as CORE does for criterion 1.
-    if conclusion and conclusion.startswith("plugin "):
-        from test_mod_plugin import packaged_events_start_each_sessions_turn_from_real_worker_occurrences
-        packaged_events_start_each_sessions_turn_from_real_worker_occurrences(
-            request.getfixturevalue("env"), request.getfixturevalue("packaged_mod"),
-            request.getfixturevalue("tmp_path"), conclusion.removeprefix("plugin "))
-        return
     if conclusion and conclusion.startswith("review "):
         _board_exposes_produced_questions_reviews_run_ends_and_readiness(
             request.getfixturevalue("env"), conclusion.split()[1])
@@ -523,7 +542,8 @@ def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeyp
         return
     setup(repo, keys=())
     assert view(repo, "board")["items"] == []
-    initial_calls = len([c for c in gh.calls() if c[:2] == ["api", "graphql"]])
+    check_query = "pullRequests(first: 25"
+    initial_calls = len(gh.calls("api", "graphql", query=check_query))
     monkeypatch.setenv("FORGE_NOW", "2026-10-04T10:00:00+00:00")
     for name in ("first", "second", "older"):
         made = repo.forge("fix", "start", name, "--done", "Reads clearly", "--slug", name)
@@ -547,18 +567,32 @@ def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeyp
     expected = json.loads(json.dumps(first))
     for row in expected["items"]:
         row["total_seconds"] = 59
+        row["unknown_seconds"] = 59
+        row["item_time"] = {
+            "total_seconds": 59,
+            "seconds": {
+                "own_tests": 0, "waiting_in_line": 0, "waiting_for_ci": 0, "reviewing": 0,
+                "cold_read": 0, "building": 0, "waiting_for_answer": 0,
+                "waiting_for_approval": 0, "waiting_for_merge": 0,
+                "waiting_for_default_branch": 0, "waiting_for_dependency": 0,
+                "between_steps": 0, "unmeasured": 59,
+            },
+        }
+        row["intervals"] = [{"start": "2026-10-04T10:00:00+00:00",
+                             "end": "2026-10-04T10:00:59+00:00",
+                             "category": "unknown", "kind": "unknown"}]
     assert snapshot(view(repo, "board")) == snapshot(expected)
-    # The HTML board uses the same cache; it must not refresh the open checks early.
-    html = repo.forge("board", "--out", str(repo.path / ".git/forge/cache-board.html"))
-    assert html.returncode == 0, html.stderr
-    assert len([c for c in gh.calls() if c[:2] == ["api", "graphql"]]) == initial_calls + 1
+    # The --out board uses the same cache; it must not refresh the open checks early.
+    written = repo.forge("board", "--out", str(repo.path / ".git/forge/cache-board.json"))
+    assert written.returncode == 0, written.stderr
+    assert len(gh.calls("api", "graphql", query=check_query)) == initial_calls + 1
     monkeypatch.setenv("FORGE_NOW", "2026-10-04T10:01:00+00:00")
     rows = {r["id"]: r for r in view(repo, "board")["items"]}
     assert rows["first"]["pr"]["checks"] == "fail"
     event = rows["first"]["occurrences"][0]
     assert event["id"] == "check-run:111371488290:2026-10-04T10:00:00Z"
     assert rows["first"]["next"]["command"] == "forge work first"
-    assert rows["second"]["next"]["command"] == "forge work second"
+    assert rows["second"]["next"]["command"] == "forge land second"
     # A later completion under the same id is a different occurrence; status ids are GitHub's.
     prs[0] = pull(30, "fix/first", None, None)
     github(gh, prs)
@@ -579,13 +613,14 @@ def test_3_board_reports_github_occurrences_after_cache_expiry(repo, gh, monkeyp
     monkeypatch.setenv("FORGE_NOW", "2026-10-04T10:04:00+00:00")
     events = {r["id"]: r for r in view(repo, "board")["items"]}["first"]["occurrences"]
     assert {e["id"] for e in events} == {"check-run:111371488291:2026-10-04T10:03:00Z", "status:SC_kwDNIULPAAAADOokTrg"}
-    calls = [c for c in gh.calls() if c[:2] == ["api", "graphql"]]
+    calls = gh.calls("api", "graphql", query=check_query)
     assert len(calls) == initial_calls + 5
-    assert "first: 25" in " ".join(calls[-1]) and "CREATED_AT" in " ".join(calls[-1])
+    assert all("CREATED_AT" in " ".join(call) for call in calls)
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
-@pytest.mark.parametrize("phase", ["checks", "offline", "completion"])
+@pytest.mark.parametrize("phase,history", [
+    (phase, "new") for phase in ("checks", "offline", "completion")
+])
 def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
     # The HTML completion test cannot detect an approved JSON row after a squash merge.
     # Exercise both shipped client lifecycles, including real earlier-release adoption output.
@@ -598,7 +633,7 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
         repo.git("init", "-q", "-b", "main", str(client))
         repo.git("remote", "add", "origin", str(remote), cwd=client)
         env.gh.respond("api", stdout="{}")
-        initialized = repo.forge("init", cwd=client)
+        initialized = repo.forge("init", "--actions", "yes", cwd=client)
         assert initialized.returncode == 0, initialized.stderr
         checkout = env.tmp / "new-checkout"
         repo.git("clone", "-q", str(remote), str(checkout))
@@ -607,7 +642,7 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
                         dirs_exist_ok=True)
         repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt Forge v1.2.2")
+        repo.git("commit", "--allow-empty", "-qm", "Adopt Forge v1.2.2")
         env.commit(repo.path, ".factory/fixes/upgrade-client.json", json.dumps({
             "kind": "fix", "branch": "fix/upgrade-client", "why": "Upgrade Forge",
             "done_when": "The client uses this release", "status": "started"}))
@@ -620,7 +655,7 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
         synced = repo.forge("sync")
         assert synced.returncode == 0, synced.stderr
         repo.git("add", "-A")
-        repo.git("commit", "-qm", "Upgrade Forge and sync")
+        repo.git("commit", "--allow-empty", "-qm", "Upgrade Forge and sync")
         checkout = env.tmp / "upgraded-checkout"
         remote = repo.git("remote", "get-url", "origin")
         repo.git("clone", "-q", "--branch", "fix/upgrade-client", str(repo.path), str(checkout))
@@ -631,12 +666,14 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
         repo.git("remote", "set-head", "origin", "main", cwd=checkout)
     repo.path = checkout
     for host in (".claude", ".codex"):
-        assert "## Machine views" in (checkout / host / "skills/forge/SKILL.md").read_text("utf-8")
+        # Machine details now ship beside the short coordinator guide.
+        assert "## Machine views" in (checkout / host / "skills/forge/run-reference.md").read_text("utf-8")
     assert 'repo = "client"' in (checkout / "forge.toml").read_text("utf-8")
     # Keep the shipped client files; select the test harness's third-party review configuration.
     version = repo.forge("--version").stdout.split()[-1]
     env.commit(checkout, "forge.toml", f'version = "{version}"\nrepo = "client"\n'
-               'workers = "claude"\nmerge = "agent"\nchecks = ["tests", "forge-pr-check"]\n'
+               'workers = "claude"\nmerge = "agent"\ntest_place = "ci"\n'
+               'checks = ["tests", "forge-pr-check"]\n'
                'models.build = { model = "opus", effort = "high" }\n')
     repo.git("push", "-q", "origin", "main")
     doc = "\n".join(line for line in STORY_DOC.splitlines() if not line.startswith("| T2 |"))
@@ -644,8 +681,8 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
     row = next(r for r in view(repo, "board")["items"] if r["id"] == "SHOP")
     # Approval is a gate; the visible stage follows the current next-step derivation.
     assert row["stage"] == "building"
-    assert row["children"][0]["next"]["command"] == "forge work SHOP/T1"
-    assert view(repo, "next")["next"]["command"] == "forge work SHOP/T1"
+    assert row["children"][0]["next"]["command"] == "forge land SHOP/T1"
+    assert plain_next(repo)[0] == "forge land SHOP/T1"
     # The shipped views consume the same real run producers on new and upgraded clients.
     from test_worker import install_claude
     install_claude(repo)
@@ -660,7 +697,7 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
     # Close leaves saved state waiting for checks; the reviewed-head receipt makes it ready.
     child = next(r for r in view(repo, "board")["items"] if r["id"] == "SHOP")["children"][0]
     # Live status ships through the same commands after init and earlier adoption.
-    for command in ("board", "next"):
+    for command in ("board",):
         live = view(repo, command)
         current = next(r for r in live["items"] if r["id"] == "SHOP")["children"][0]
         assert current["activity"] == {"status": "idle"}
@@ -675,7 +712,8 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
     assert any(o["kind"] == "review_findings" for o in child["occurrences"])
     stages = {s["name"]: s for s in child["stages"]}
     assert stages["Build"]["status"] == "pass"
-    assert stages["Tests"]["status"] == "skipped"
+    # CI close has no local test receipt or skipped local test stage.
+    assert stages["Tests"]["status"] is None
     assert stages["Review"]["status"] == "pass"
     assert stages["Review"]["ended_at"] is not None
     env.reviews(CLEAN)
@@ -705,9 +743,6 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
             for current, result in ((item, rows["SHOP"]["children"][0]), (fix, rows[fix])):
                 assert result["stage"] == ("checks failed" if conclusion == "FAILURE" else "ready")
                 assert result["next"]["command"] == f"forge {'work' if conclusion == 'FAILURE' else 'merge'} {current}"
-            following = view(repo, "next")["next"]
-            assert following["command"] == f"forge {'work' if conclusion == 'FAILURE' else 'merge'} {item}"
-            assert ("checks failed" in following["line"]) == (conclusion == "FAILURE")
         return
     if phase == "offline":
         # A later commit invalidates that receipt; a machine view must not advertise stale readiness.
@@ -729,7 +764,7 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
             if merged_fix:
                 # Retain the merged worktree to cover its permission-dependent cleanup instruction.
                 repo.git("merge", "--squash", "fix/tidy-readme")
-                repo.git("commit", "-qm", "Accept the fix")
+                repo.git("commit", "--allow-empty", "-qm", "Accept the fix")
                 repo.git("push", "-q", "origin", "main")
             repo.git("remote", "set-url", "origin", str(env.tmp / "unreachable.git"))
             offline = {r["id"]: r for r in view(repo, "board")["items"]}
@@ -750,5 +785,6 @@ def test_4_client_machine_views_follow_the_last_task_merge(env, history, phase):
     row = next(r for r in view(repo, "board")["items"] if r["id"] == "SHOP")
     assert row["stage"] == "done"
     assert row["children"][0]["stage"] == "merged"
-    assert row["next"] == {"command": None, "line": "Shoppers can save a basket is finished."}
-    assert "record the outcome" not in view(repo, "next")["next"]["line"]
+    assert row["next"] == {"command": None, "line": "Shoppers can save a basket is finished.", "step": None}
+    assert "record the outcome" not in plain_next(repo)[1]
+

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/ideas.py\tFollow-up: prerelease tag sort picks an older tag in release_lines",
+      "kind": "edge",
+      "path": "src/forge/ideas.py",
+      "line": 267,
+      "text": "Follow-up: prerelease tag sort picks an older tag in release_lines",
+      "from": "review",
+      "item": "FORGE-IDEATRACK-1/NOTICE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

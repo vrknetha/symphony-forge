@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.56.md\tDuplicate, contradictory, and inaccurate Workaround in v1.2.56 known issue",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 17,
+      "text": "Duplicate, contradictory, and inaccurate Workaround in v1.2.56 known issue",
+      "from": "review",
+      "item": "the-v1-2-56-full-test-run-github-run-468",
+      "status": "done",
+      "closed_by": "the-v1-2-56-release-notes-miss-the-story"
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.56.md\tGate: proof list",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 17,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "the-v1-2-56-full-test-run-github-run-468",
+      "status": "done",
+      "closed_by": "the-v1-2-56-release-notes-miss-the-story"
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.56.md\tGenerated Forge skill guides are out of sync with v1.2.56 release notes",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 17,
+      "text": "Generated Forge skill guides are out of sync with v1.2.56 release notes",
+      "from": "review",
+      "item": "the-v1-2-56-full-test-run-github-run-468",
+      "status": "done",
+      "closed_by": "the-v1-2-56-release-notes-miss-the-story"
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.56.md\tKeep the v1.2.56 known-issue Workaround on the bullet line so sync and upgrade do not drop it",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 18,
+      "text": "Keep the v1.2.56 known-issue Workaround on the bullet line so sync and upgrade do not drop it",
+      "from": "review",
+      "item": "the-v1-2-56-release-notes-miss-the-first",
+      "status": "done",
+      "closed_by": "the-v1-2-56-release-notes-miss-the-story"
+    },
+    {
+      "key": "simplify\tsrc/forge/release-notes/v1.2.56.md\tSimpler: missing Approach before code lines \u2192 record the three-line approach commit before edits",
+      "kind": "simplify",
+      "path": "src/forge/release-notes/v1.2.56.md",
+      "line": 17,
+      "text": "Simpler: missing Approach before code lines \u2192 record the three-line approach commit before edits",
+      "from": "review",
+      "item": "the-v1-2-56-full-test-run-github-run-468",
+      "status": "done",
+      "closed_by": "the-v1-2-56-release-notes-miss-the-story"
+    }
+  ]
+}

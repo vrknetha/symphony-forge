@@ -1,0 +1,134 @@
+{
+  "branch": "task/FORGE-CIBASE-1-MAINRED",
+  "chat": {
+    "approval": "3506b61e7f8e1e0d812e3f20cbd9b7191bd7e7ffcef35853511313637bc23902",
+    "claude": null,
+    "conversation": "01a226e6-626c-7d93-b111-06d3ef358e0c",
+    "head": null,
+    "start": "34597f2322e7606b1476553c432885d7f888823f"
+  },
+  "known": [
+    {
+      "area": "_land_one() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 176,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Releasing a branch after a dropped or stopped repair pushes records-only CI reuse and strips failed test logs",
+      "work": 1
+    },
+    {
+      "area": "_find_or_start() in src/forge/mainred.py",
+      "file": "src/forge/mainred.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 71,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "_find_or_start joins an already-stopped default-branch repair fix",
+      "work": 1
+    },
+    {
+      "area": "test_4_dropped_repair_releases_the_branch_once() in tests/test_land_main_red.py",
+      "file": "tests/test_land_main_red.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 130,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3: If the fix is dropped or stopped instead, the branches go back to their builders with one notice.",
+      "work": 1
+    },
+    {
+      "area": "test_1_two_branches_wait_for_one_default_branch_fix() in tests/test_land_main_red.py",
+      "file": "tests/test_land_main_red.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 71,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 1: Neither branch gets a builder round for that test, and both stay waiting.",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c5c491c9d9603e388960df219b8a470c08f7728c6cd425b6ffef9b3e6caebab5",
+    "changed": "4fff9e1fd28a26cfdb8e9f7e3febda39a0da0f6dee0df63e03a253a8a63260a5",
+    "commit": "b4e4985342a768abe1d195dad43da37603216fe8",
+    "dismissals": [],
+    "findings": [],
+    "id": "3b6c1958-aeca-4eeb-b689-38192a4e76dd",
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T10:42:21.017834+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T10:42:39.639181+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T11:08:30.963633+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T11:08:55.321411+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T11:15:39.103035+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T13:03:22.676526+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T13:10:28.239073+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T13:42:34.396584+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T13:48:22.497326+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T14:22:33.335999+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T14:30:32.578932+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "3334c341-c4ef-4c6f-ab79-87e6d237fe69",
+    "head": "e9e911627a10a7a6ff9fc3e7f544a9f76e89269c",
+    "keys": {},
+    "round": 4
+  },
+  "worker": "codex"
+}
