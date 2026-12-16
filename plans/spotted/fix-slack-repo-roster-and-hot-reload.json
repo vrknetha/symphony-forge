@@ -309,6 +309,17 @@
       "closed_by": "fix-slack-repo-roster-and-hot-reload"
     },
     {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tTest: Existing repos recover earlier work on the first eligible runner pass after the local default branch has the upgrade\tFORGE-ORPHAN-1/RESUME",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 688,
+      "text": "Test: Existing repos recover earlier work on the first eligible runner pass after the local default branch has the upgrade",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "done",
+      "closed_by": "fix-slack-repo-roster-and-hot-reload"
+    },
+    {
       "key": "bug\ttests/test_upgrade_to_installed_release.py\tTest: Existing repositories receive the updates on upgrade while keeping existing configurations working unchanged\tFORGE-SLACK-UX-2/ITEM-CARDS",
       "kind": "bug",
       "path": "tests/test_upgrade_to_installed_release.py",
