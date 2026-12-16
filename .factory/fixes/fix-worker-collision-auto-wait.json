@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-16T15:40:27.709294+00:00",
+  "base": "42e29d01fac875c6212a4bb4bd8c17b9626caa4f",
+  "branch": "fix/fix-worker-collision-auto-wait",
+  "done_when": "1) In src/forge/land_outcome.py, classify codex.REFUSALS['busy'] as a 'lock' wait (matching land.REFUSALS['item_locked']); 2) in src/forge/runner.py, when a runner child exits with a 'lock' wait or a live worker holds the item's lock, watch the active worker/land lock and retry automatically once it releases instead of creating an owner stop; 3) prove via subprocess test in tests/test_runner_uses_land_outcomes.py (or a focused runner test) that a live worker collision waits and resumes automatically without creating a 'Needs you' stop, while preserving existing owner stops on real refusals; new and existing repos get this via normal install/upgrade.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T15:40:27.694702+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "When a manual forge work/close/land holds a live worker lock and the background runner collides with it, codex.REFUSALS['busy'] is not classified as a lock wait, causing a permanent owner stop instead of waiting for the live worker to exit."
+}
