@@ -872,7 +872,8 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         base: str, selected: dict[str, str], previous: dict[str, Any],
         signoff_prompt: str = "", light: bool = False, tested: str = "",
         images: set[str] | None = None, only: set[str] | None = None,
-        screen_run: tuple[int, str, dict[str, Any]] | None = None) -> dict[str, Any]:
+        screen_run: tuple[int, str, dict[str, Any]] | None = None,
+        cause: str = "", after_clean: bool = False) -> dict[str, Any]:
     """Review the branch head and recover from an unfinished review when possible."""
     engine, remote = review_retry.placement(top,
         {**cfg, "reviews": ""} if signoff_prompt and cfg.get("reviews") == "antigravity" else cfg,
@@ -1088,7 +1089,8 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
             outcome="failed" if reason else "blocked" if serious else "clean",
             findings=None if reason else [{"title": finding["title"],
                                           "priority": finding["priority"],
-                                          "file": finding["file"]} for finding in findings])
+                                          "file": finding["file"]} for finding in findings],
+            **({"signoff": True} if signoff_prompt else {"cause": cause, "after_clean": after_clean, "mechanical": False}))
         if signoff_prompt:
             if reason:
                 problem, action = "The sign-off review did not finish: " + reason + ".", "check Autoreview"
