@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-16T18:54:41.048864+00:00",
   "branch": "task/FORGE-SIMPLICITY-1-ADDED-WORK",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "clear_dismissal() in src/forge/state/score.py",
@@ -78,7 +78,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T17:58:08.750853+00:00",
@@ -114,12 +114,23 @@
       "at": "2026-12-16T19:20:39.519753+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-16T23:51:45.113280+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T19:20:39.519753+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/state/score.py",
-    "wait_id": "42edbce6-31ea-451a-986c-e3b76c64caae"
+    "reason": "Owner chose one more round to fix the P0 escalation guard on carried owner splits",
+    "wait_id": "42edbce6-31ea-451a-986c-e3b76c64caae",
+    "worker_round": 2
   },
   "stuck": {
     "close": "66c4e8fc-e3cc-4c0f-9f77-85559e09285b",
@@ -127,6 +138,10 @@
     "keys": {},
     "round": 1
   },
+  "touch_ids": [
+    "3c3ffa1ed28553af285c53b8"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
