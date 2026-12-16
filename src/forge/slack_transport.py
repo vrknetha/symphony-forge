@@ -33,7 +33,9 @@ def listen(directory: Path, config: dict) -> None:
     user = config["user_id"]
     projects, channel_tokens, channel_main, session_checkouts = slack.channel_routing(config)
     owners = config["bots"]
-    humans = {user, *owners.values()}
+    people_uids = set((config.get("people") or {}).values())
+    humans = {user, *owners.values(), *people_uids}
+    other_bot_owners = {owner for owner in owners.values() if owner != user}
     seen = OrderedDict()
     outcomes: OrderedDict[tuple[str, str], dict] = OrderedDict()
     lock = Lock()
@@ -106,55 +108,136 @@ def listen(directory: Path, config: dict) -> None:
                 or message.get("subtype") not in (None, "bot_message", "file_share", "thread_broadcast")):
             return
         text, timestamp, event_id = message.get("text"), message.get("ts"), payload.get("event_id")
-        thread = message.get("thread_ts", timestamp)
+        raw_thread = message.get("thread_ts")
+        if raw_thread is None:
+            thread = timestamp
+            is_thread_reply = False
+        else:
+            thread = raw_thread
+            is_thread_reply = isinstance(raw_thread, str) and bool(raw_thread) and raw_thread != timestamp
         if not all(isinstance(value, str) and value for value in (text, timestamp, event_id, thread)):
             return
         is_bot = bool(message.get("bot_id") or message.get("subtype") == "bot_message")
+
+        def _record_event_once() -> bool:
+            with lock:
+                if event_id in seen:
+                    return False
+                seen[event_id] = None
+                if len(seen) > 4096:
+                    seen.popitem(last=False)
+            return True
+
+        def _clear_tracked_once(session_filter: str | None = None) -> None:
+            if _record_event_once():
+                local.untrack_thread(channel, thread, session=session_filter)
+
+        def _mark_ambiguous_once() -> None:
+            if _record_event_once():
+                local.mark_thread_ambiguous(channel, thread)
+
+        via: str | None = None
+        is_broadcast = False
+        track_explicit = False
+        configured = projects[channel]
         if is_bot:
             owner = owners.get(message.get("bot_id"))
             if not owner:
                 return
             lines = text.splitlines()
-            if len(lines) < 2:
+            if not lines:
                 return
             address = BOT_ADDRESS.match(lines[0].strip())
+            if not address:
+                unaddr_origin = BOT_FROM.match(lines[0].strip())
+                if unaddr_origin and unaddr_origin.group(1) == owner and is_thread_reply:
+                    tracked = local.tracked_thread_session(channel, thread)
+                    if tracked is not None and (owner != user or unaddr_origin.group(2) != tracked):
+                        _mark_ambiguous_once()
+                return
+            if len(lines) < 2:
+                return
             origin = BOT_FROM.match(lines[1].strip())
-            if not address or not origin:
+            if not origin:
                 return
             from_user, sender_session = origin.groups()
             if from_user != owner:
                 return
             sender = owner
             body = "\n".join(lines[2:])
+            target, session = address.groups()
+            if target is None:
+                is_broadcast = True
+                sessions = configured
+            elif target not in targets:
+                is_human_reply = (
+                    sender == user
+                    and session is None
+                    and target not in other_bot_owners
+                    and target in people_uids
+                    and slack_format.parse_kind(body, default="ask")[0] != "handoff"
+                )
+                if not is_human_reply:
+                    _clear_tracked_once()
+                return
+            else:
+                if session is None:
+                    main_target = channel_main[channel]
+                    if main_target is None:
+                        if sender != user:
+                            _clear_tracked_once()
+                        return
+                    sessions = [main_target]
+                else:
+                    resolved = channel_tokens[channel].get(session)
+                    if resolved is None:
+                        _clear_tracked_once()
+                        return
+                    sessions = [resolved]
+                track_explicit = True
+            sessions = [name for name in sessions if not (sender == user and name == sender_session)]
+            if not sessions:
+                if is_broadcast:
+                    _mark_ambiguous_once()
+                return
         else:
             sender = message.get("user")
             sender_session = None
             if not sender or sender not in humans:
                 return
             address = HUMAN_ADDRESS.match(text)
-            if not address:
-                return
-            body = text[address.end():]
-        target, session = address.groups()
-        configured = projects[channel]
-        if target is not None:
-            if target not in targets:
-                return
-            if session is None:
-                main_target = channel_main[channel]
-                if main_target is None:
+            if address:
+                body = text[address.end():]
+                target, session = address.groups()
+                if target is None:
+                    is_broadcast = True
+                    sessions = configured
+                elif target not in targets:
+                    _clear_tracked_once()
                     return
-                sessions = [main_target]
+                else:
+                    if session is None:
+                        main_target = channel_main[channel]
+                        if main_target is None:
+                            _clear_tracked_once()
+                            return
+                        sessions = [main_target]
+                    else:
+                        resolved = channel_tokens[channel].get(session)
+                        if resolved is None:
+                            _clear_tracked_once()
+                            return
+                        sessions = [resolved]
+                    track_explicit = True
             else:
-                resolved = channel_tokens[channel].get(session)
-                if resolved is None:
+                if not is_thread_reply or text.lstrip().startswith("<@"):
                     return
-                sessions = [resolved]
-        else:
-            sessions = configured
-        sessions = [name for name in sessions if not (sender == user and name == sender_session)]
-        if not sessions:
-            return
+                tracked = local.tracked_thread_session(channel, thread)
+                if tracked is None:
+                    return
+                body = text
+                sessions = [tracked]
+                via = "thread_follow"
         with lock:
             if event_id in seen:
                 return
@@ -169,6 +252,12 @@ def listen(directory: Path, config: dict) -> None:
             }
             if len(outcomes) > 4096:
                 outcomes.popitem(last=False)
+        if is_broadcast:
+            local.mark_thread_ambiguous(channel, thread)
+        elif track_explicit and len(sessions) == 1:
+            prev_session = local.tracked_thread_session(channel, thread)
+            if prev_session is not None and prev_session != sessions[0]:
+                local.untrack_thread(channel, thread, session=prev_session)
         kind, _ = slack_format.parse_kind(body, default="ask")
         receipt = {
             "text": text, "channel": channel, "event_id": event_id,
@@ -177,8 +266,12 @@ def listen(directory: Path, config: dict) -> None:
         }
         if sender_session is not None:
             receipt["sender_session"] = sender_session
+        if via is not None:
+            receipt["via"] = via
         for name in sessions:
             status, codex_thread = local.deliver(channel, name, receipt)
+            if track_explicit and len(sessions) == 1 and status in ("delivered", "buffered", "overflow"):
+                local.track_thread(channel, thread, name, explicit=True)
             if status == "delivered":
                 _resolve_delivery(channel, timestamp, delivered=True)
             elif status == "overflow":

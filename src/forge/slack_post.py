@@ -15,6 +15,7 @@ from forge import slack_format
 
 ADDRESS = re.compile(r"^(?:forge-all|<@[UW][A-Za-z0-9]+>(?:[ \t]+[^\s:]+:)?)$")
 _NAME_ADDRESS = re.compile(r"^@?([^\s:]+)(?: ([^\s:]+):)?$")
+_TARGET_ADDRESS = re.compile(r"^<@([UW][A-Za-z0-9]+)>(?: ([^\s:]+):)?$")
 
 
 def _validate_address(
@@ -261,6 +262,83 @@ def _resolve_person(
     return str(data["user_id"]).strip()
 
 
+def _should_track_outgoing(
+    data: dict[str, Any],
+    project: dict[str, Any],
+    chosen_session: str,
+    address: str | None,
+    normalized_kind: str,
+) -> bool:
+    if address is None:
+        return True
+    if address == "forge-all":
+        return False
+    match = _TARGET_ADDRESS.fullmatch(address)
+    if not match:
+        return False
+    target_id, target_token = match.groups()
+    my_user = data["user_id"]
+    my_bot_user = data.get("bot_user_id")
+    my_targets = {my_user, my_bot_user} if isinstance(my_bot_user, str) and my_bot_user else {my_user}
+    if target_id in my_targets:
+        from forge import slack
+
+        _, channel_tokens, channel_main, _ = slack.channel_routing(data)
+        channel = project["channel"]
+        if target_token is None:
+            main_session = channel_main.get(channel)
+            return main_session is None or main_session == chosen_session
+        resolved = channel_tokens.get(channel, {}).get(target_token)
+        return resolved == chosen_session
+    if target_token is not None or normalized_kind == "handoff":
+        return False
+    other_bot_owners = {
+        owner for owner in (data.get("bots") or {}).values()
+        if isinstance(owner, str) and owner != my_user
+    }
+    if target_id in other_bot_owners:
+        return False
+    people_uids = {
+        uid for uid in (data.get("people") or {}).values()
+        if isinstance(uid, str)
+    }
+    return target_id in people_uids
+
+
+def _sync_thread_tracking(
+    data: dict[str, Any],
+    project: dict[str, Any],
+    chosen_session: str,
+    address: str | None,
+    normalized_kind: str,
+    clean_thread: str | None,
+    thread_ts: str,
+) -> None:
+    if os.name != "posix":
+        return
+    directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "forge"
+    if not (directory / "slack").exists():
+        return
+    from forge import slack_inbox
+
+    try:
+        inbox_path = slack_inbox.inbox(directory, data["user_id"])
+    except (OSError, ValueError):
+        return
+    if address == "forge-all":
+        slack_inbox.notify_thread(
+            inbox_path, "mark_thread_ambiguous", project["channel"], thread_ts,
+        )
+    elif _should_track_outgoing(data, project, chosen_session, address, normalized_kind):
+        slack_inbox.notify_thread(
+            inbox_path, "track_thread", project["channel"], thread_ts, session=chosen_session,
+        )
+    elif clean_thread is not None:
+        slack_inbox.notify_thread(
+            inbox_path, "untrack_thread", project["channel"], clean_thread, session=chosen_session,
+        )
+
+
 def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
          to: str | None = None, session: str | None = None,
          thread_ts: str | None = None, ack_ts: str | None = None,
@@ -301,6 +379,9 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
     )
     result = post_message(
         data["bot_token"], project["channel"], body, thread_ts=clean_thread, blocks=blocks,
+    )
+    _sync_thread_tracking(
+        data, project, chosen_session, address, normalized_kind, clean_thread, result["thread_ts"],
     )
     result["kind"] = normalized_kind
     if clean_ack is not None:
