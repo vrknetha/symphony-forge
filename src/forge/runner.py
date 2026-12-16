@@ -393,6 +393,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     merged_by_repo: dict[Path, list[str]] = {}
     tidy_needed: set[Path] = set()
     pending_repos: set[Path] = set()
+    recovered_repos, remote_scan_repos = set(), set()
     remote_checks: dict[Path, float] = {}
     remote_interval_env = os.environ.get("FORGE_RUNNER_PASS")
     remote_interval = float(remote_interval_env or "30")
@@ -535,6 +536,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             merged.append(item)
             tidy_needed.add(top)
             pass_needed.add(top)
+            remote_scan_repos.add(top)
 
     def record_closed_pr(top: Path, item: str) -> None:
         key = (top, item)
@@ -554,6 +556,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         if stops.recovery(top, item).get("reason") != reason:
             stops.lift(top, item, keep_stop=True)
             stops.ended(top, item, 0, [], message=reason, next_step=step)
+            events.note_self_write(stops._path(top))
         quiet.add(key)
         pass_needed.add(top)
 
@@ -766,6 +769,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             if now >= due:
                 repo_retries.pop(top, None)
                 pass_needed.add(top)
+                remote_scan_repos.add(top)
         for top, due in list(stop_retries.items()):
             if utc_now >= due:
                 stop_retries.pop(top)
@@ -774,6 +778,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             if now >= due:
                 remote_checks.pop(top, None)
                 pass_needed.add(top)
+                remote_scan_repos.add(top)
 
         if not running and (code_changed or pass_needed) and _source_mtime() != source_mtime:
             return _RESTART
@@ -822,14 +827,18 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         _log_append(top, f"[runner] idea notice failed: {exc}\n")
                     current, unstarted = work_queue.runner_current_parts(top)
                     forge_dir = repo.forge_dir(top)
+                    remote_scan = use_recovery and (wake or top not in recovered_repos or top in remote_scan_repos)
                     scan = runner_recovery.scan_repo(
-                        top, use_recovery=use_recovery, quiet=quiet, forge_dir=forge_dir,
-                        attempts=attempts, retries=retries, now=now, retry_wait=_retry_wait,
-                        log=_log_append, current=current, unstarted=unstarted)
-                    local_items, plans, pending_active, recovered_approved, recovered_keys = scan[:5]
-                    if scan[6]:
+                        top, use_recovery=use_recovery, remote_scan=remote_scan, quiet=quiet, forge_dir=forge_dir,
+                        attempts=attempts, retries=retries, now=now, retry_wait=_retry_wait, log=_log_append,
+                        current=current, unstarted=unstarted)
+                    if remote_scan:
+                        recovered_repos.add(top)
+                        remote_scan_repos.discard(top)
+                    local_items, plans, pending_active, recovered_approved, recovered_keys, scan_tidy, scan_done = scan
+                    if scan_done:
                         worked_repos.add(top)
-                    if scan[5]:
+                    if scan_tidy:
                         tidy_needed.add(top)
                     held_batches = stops.held_batches(top)
                     reserved = {item for row in held_batches for item in row["members"]}
@@ -1054,34 +1063,23 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         claim = None
                         claim_recipient: str | None = None
                         claim_originating = False
-                        if branch in active_claims:
-                            remote_claim_wait = True
-                            pending_repos.add(top)
-                            continue
                         if item in published_routine:
-                            try:
-                                candidate = runner_claim.inspect_candidate(top, item, branch)
-                                if candidate is None:
-                                    if runner_claim.active_remote_claim(top, branch):
-                                        remote_claim_wait = True
-                                        pending_repos.add(top)
-                                        continue
-                                    if tree is None:
-                                        continue
-                                else:
-                                    claim = runner_claim.acquire(top, branch, candidate.head)
-                            except (repo.Refused, subprocess.CalledProcessError, ValueError) as exc:
-                                _log_append(top, f"[runner] Recovery claim failed for {item}: {exc}\n")
-                                claim_failed = f"Forge could not claim {item} for recovery."
-                                continue
-                            if candidate and not claim:
+                            status, claim, claim_recipient, claim_originating, err = runner_recovery.claim_routine(
+                                top, item, branch, has_tree=tree is not None, active_claims=active_claims,
+                                log=_log_append)
+                            if status == "wait":
                                 remote_claim_wait = True
                                 pending_repos.add(top)
                                 continue
-                            if candidate:
-                                claim_recipient = candidate.shared.get("recipient_login")
-                                claim_originating = runner_claim.is_originating_checkout(
-                                    top, item, branch, candidate.head)
+                            if status == "error":
+                                claim_failed = err
+                                continue
+                            if status == "skip":
+                                continue
+                        elif branch in active_claims:
+                            remote_claim_wait = True
+                            pending_repos.add(top)
+                            continue
                         if batch and item == approved:
                             batch.landing = item
                             pin = json.dumps([batch.target, {name: [local[name][0], head]

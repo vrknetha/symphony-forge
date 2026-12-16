@@ -560,8 +560,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "](run-reference.md#slack-coordinator-setup)" in guide
             assert "forge migrate" not in guide
             assert "migrate-skill.md" not in guide
-            assert "New and adopted repos get automatic runner recovery from setup." in guide
-            assert "keeping the upgrade's own fix out of recovered pickup." in guide
+            assert "New and adopted repos get runner recovery from setup." in guide
+            assert "(excluding upgrade's fix)." in guide
             assert_unfinished_work_guide(guide)
             settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
             assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref

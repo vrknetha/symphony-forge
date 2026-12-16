@@ -90,10 +90,29 @@ def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) 
     return not clear and bool(_MARKER.search(updated))
 
 
-def inventory(top: Path) -> dict[str, Any]:
+def _has_candidates(top: Path) -> bool:
+    """Whether local Git, origin Forge refs/start tags, cached PRs or cleanup records exist."""
+    from forge import board_facts, nextstep, recovery, story
+
+    if (any(recovery._items(b) for b in story.worktrees(top))
+            or board_facts.cached_open_prs(top)
+            or recovery.cleanup_record_items(top)):
+        return True
+    for ref in nextstep.branch_tips(top):
+        for prefix in ("refs/heads/", "refs/remotes/origin/"):
+            if ref.startswith(prefix) and recovery._items(ref.removeprefix(prefix)):
+                return True
+    return bool(recovery._published(top))
+
+
+def inventory(top: Path, *, remote: bool = True) -> dict[str, Any]:
     """Read the shared recovery inventory for one runner pass."""
     from forge import board_facts, recovery
 
+    if not remote:
+        return recovery.inventory(top, board_facts.cached_open_prs(top), set(), remote=False)
+    if not _has_candidates(top):
+        return {}
     merged: set[str] = set()
     if shutil.which("gh"):
         live_open = board_facts._listing(top, "open", fields=board_facts.QUEUE_OPEN)
@@ -158,15 +177,16 @@ def partition(
         if entry.action not in ("local", "pickup"):
             continue
         if entry.branch.startswith("story/"):
-            if entry.state.get("approval") or entry.state.get("status") == "approved":
-                approved_stories.add(item)
-                continue
-            if (top, item) in quiet or stops.stopped(top, item) or stops.parked(top, item, entry.path):
-                continue
             if entry.path is not None:
                 if planrun.eligible(item, entry.path, forge_dir / f"plan-{item}.lock"):
-                    plans[item] = (entry.path, "")
-            elif entry.waiting_plan:
+                    if not ((top, item) in quiet or stops.stopped(top, item) or stops.parked(top, item, entry.path)):
+                        plans[item] = (entry.path, "")
+                elif entry.state.get("approval") or entry.state.get("status") == "approved":
+                    approved_stories.add(item)
+            elif entry.state.get("approval") or entry.state.get("status") == "approved":
+                approved_stories.add(item)
+            elif entry.waiting_plan and not ((top, item) in quiet or stops.stopped(top, item)
+                                             or stops.parked(top, item, None)):
                 plans[item] = (None, entry.head)
             continue
         if item.startswith(upgrade.PREFIX):
@@ -260,6 +280,7 @@ def scan_repo(
     top: Path,
     *,
     use_recovery: bool,
+    remote_scan: bool = True,
     quiet: set[tuple[Path, str]],
     forge_dir: Path,
     attempts: dict[tuple[Path, str], int],
@@ -288,7 +309,8 @@ def scan_repo(
                  and planrun.eligible(key, tree, forge_dir / f"plan-{key}.lock")}
         return work_queue.runner_local_started(top), plans, set(), set(), set(), False, False
     pending_active, pending_done = retry_pending_cleanups(top, attempts, retries, now, retry_wait, log)
-    local_items, plans, approved, needs_tidy, keys = partition(top, inventory(top), quiet, forge_dir)
+    local_items, plans, approved, needs_tidy, keys = partition(
+        top, inventory(top, remote=remote_scan), quiet, forge_dir)
     current |= approved
     for item in keys:
         unstarted.pop(item, None)
@@ -326,6 +348,35 @@ def routine_claims(
     return published_routine, active_claims
 
 
+def claim_routine(
+    top: Path,
+    item: str,
+    branch: str,
+    *,
+    has_tree: bool,
+    active_claims: set[str],
+    log: Callable[[Path, str], None],
+) -> tuple[str, Any, str | None, bool, str]:
+    """Inspect and acquire a remote recovery claim for a published routine candidate."""
+    from forge import runner_claim
+
+    try:
+        candidate = runner_claim.inspect_candidate(top, item, branch)
+        if candidate is None:
+            if branch in active_claims or runner_claim.active_remote_claim(top, branch):
+                return "wait", None, None, False, ""
+            return ("skip" if not has_tree else "proceed"), None, None, False, ""
+        claim = runner_claim.acquire(top, branch, candidate.head)
+    except (repo.Refused, subprocess.CalledProcessError, ValueError) as exc:
+        log(top, f"[runner] Recovery claim failed for {item}: {exc}\n")
+        return "error", None, None, False, f"Forge could not claim {item} for recovery."
+    if not claim:
+        return "wait", None, None, False, ""
+    recipient = candidate.shared.get("recipient_login")
+    originating = runner_claim.is_originating_checkout(top, item, branch, candidate.head)
+    return "proceed", claim, recipient, originating, ""
+
+
 def refresh_after_tidy(
     top: Path,
     *,
@@ -349,5 +400,5 @@ def refresh_after_tidy(
         return work_queue.runner_local_started(top), None, set()
     pending_active, _ = retry_pending_cleanups(
         top, attempts, retries, now, retry_wait, log, schedule_only=True)
-    local_items, plans, *_ = partition(top, inventory(top), quiet, forge_dir)
+    local_items, plans, *_ = partition(top, inventory(top, remote=False), quiet, forge_dir)
     return local_items, plans, pending_active
