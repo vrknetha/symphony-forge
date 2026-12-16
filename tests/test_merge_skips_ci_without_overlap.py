@@ -76,7 +76,8 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     else:
         env.commit(other, "other.py", "OTHER = 1\n")
     blockers = {
-        "template": ("src/forge/templates/brief.md", "Shared builder instructions\n"),
+        # Client templates/ remain shared inputs; Forge's own src/forge/templates/*.md guides do not.
+        "template": ("site/templates/help.md", "Shared client template\n"),
         "forge.toml": ("forge.toml", (other / "forge.toml").read_text("utf-8") + "\n# New settings\n"),
         ".github/workflows/extra.yml": (".github/workflows/extra.yml", "name: Extra checks\n"),
         "uv.lock": ("uv.lock", "version = 1\n"),

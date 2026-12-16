@@ -9,7 +9,7 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, init, pr_database, prcheck, quicktest, repo, review, review_skip, story, task, time_records
+from forge import board_facts, checks, close, codex, dependency_time, docskip, fasttest, github, init, pr_database, prcheck, quicktest, repo, review, review_skip, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -123,7 +123,7 @@ def _shared_test_input(name: str) -> bool:
     path = Path(name)
     return (
         name.startswith((".github/workflows/", ".forge/"))
-        or "templates" in path.parts[:-1]
+        or "templates" in path.parts[:-1] and not docskip.is_forge_guide_template(name)
         or path.name in {"forge.toml", "conftest.py", "package.json", "pyproject.toml", "Pipfile",
                          "pytest.ini", "tox.ini", "setup.cfg", "pnpm-workspace.yaml", "nx.json",
                          "turbo.json", ".npmrc", ".nvmrc", ".node-version", ".python-version"}
