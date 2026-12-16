@@ -561,6 +561,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         )
         pending_repos.intersection_update(remembered_set)
         pass_needed.intersection_update(remembered_set)
+        open_polling = watches.sync_open_pulls(remembered, remembered_set, now)
         current_wake = _wake_mtime(wake_path)
         wake_changed = current_wake != last_wake
         last_wake = current_wake
@@ -736,7 +737,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 pass_needed.add(top)
                 continue
             if info.get("branch") or info.get("watch_branch"):
-                pr_state, next_due = watches.poll(top, item, now, due_at=info.get("next", 0.0))
+                pr_state, next_due = watches.poll(
+                    top, item, now, due_at=info.get("next", 0.0), stop_on_closed="branch" in info)
                 if pr_state == "MERGED":
                     if "branch" in info:
                         record_merge(top, item)
@@ -1149,7 +1151,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         if merge_happened or (pass_needed & remembered_set):
             return True
         if not (running or polling or retries or repo_retries or stop_retries or pass_needed
-                or pending_repos or remote_checks):
+                or pending_repos or remote_checks or open_polling):
             if _wake_mtime(wake_path) != last_wake or events.has_pending():
                 return True
             for top in sorted(worked_repos):
@@ -1179,8 +1181,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 continue
             if result is not None:
                 return result
-            events.wait(None if "paused" in runner_info else runner_events.next_deadline(
-                retries, repo_retries, stop_retries, remote_checks, polling, epoch))
+            events.wait(None if "paused" in runner_info else watches.merge_deadline(
+                runner_events.next_deadline(retries, repo_retries, stop_retries, remote_checks, polling, epoch)))
     finally:
         watches.close()
         events.close()

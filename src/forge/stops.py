@@ -637,18 +637,34 @@ def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tu
     watched = github_watch.cached_open_pulls(top)
     if not watched:
         return False, existing
+    landed = story.landed_ref(top)
     items, _ = work_queue.unfinished(top)
     by_branch = {entry.branch: entry.item for entry in items.values()}
     seen = {item for item, _, _ in existing}
     merged = list(existing)
+    has_relevant = False
     for pr in watched:
+        if pr.get("isCrossRepository") is True:
+            continue
         branch = pr.get("headRefName", "")
+        if not branch.startswith(work_queue._PREFIXES):
+            continue
         item = by_branch.get(branch)
         if not item:
             candidates = work_queue._branch_items(branch)
             if len(candidates) != 1:
                 continue
             item = candidates[0]
+        if story.KEY.fullmatch(item):
+            if story.completed(top, item, landed).get("status") == "done":
+                continue
+            if (story.state_of(top, item, story.plan_ref(top, item)) or {}).get("status") in ("done", "dropped"):
+                continue
+        elif task._merged(landed, item, top):
+            continue
+        elif "/" in item and (task._dropped(item.split("/", 1)[0], top, None) or task.part_removed(top, item)):
+            continue
+        has_relevant = True
         if item in seen:
             continue
         if (shared := work_queue.published_stop(pr)) is not None:
@@ -669,12 +685,12 @@ def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tu
             merged.append((item, reason, "Next: " + step.format(item=item)))
             seen.add(item)
             break
-    return True, merged
+    return has_relevant, merged
 
 
 def wait_for_stop(top: Path) -> int:
     """Wait for a change in local runner records, refs and the cached open PR snapshot."""
-    from forge import work_queue
+    from forge import github_watch, work_queue
     from forge.runner_events import EventWaiter
 
     common = repo._common_path(top)
@@ -686,7 +702,8 @@ def wait_for_stop(top: Path) -> int:
     except PermissionError:
         local_receipt.parent.mkdir(parents=True, exist_ok=True)
         receipt = local_receipt
-    with EventWaiter() as events:
+    with EventWaiter() as events, (
+            github_watch.watch_waiter(top) if receipt is None and path.parent.is_dir() else contextlib.nullcontext()):
         # Subscribe before reading or claiming anything. Watch the parent of each
         # record so changes made by atomic replacement are visible, too.
         for changed in (common / "HEAD", common / "packed-refs"):
@@ -694,7 +711,6 @@ def wait_for_stop(top: Path) -> int:
         if path.parent.is_dir():
             events.watch_path(path)
             events.watch_path(path.with_name("prs-cache.json"))
-            events.watch_path(path.with_name("github-watch.json"))
         refs = common / "refs"
         events.watch_path(refs, is_dir=True, recursive=True,
                           match=lambda ref: not ref.name.endswith(".lock"))

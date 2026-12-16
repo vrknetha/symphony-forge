@@ -201,10 +201,17 @@ if args[:2] == ["pr", "close"] and len(args) > 2 and args[2].isdigit():
 
 if args[:2] == ["pr", "list"] and "--head" in args:
     branch = args[args.index("--head") + 1]
+    extra_path = here / ("extra-prs-" + branch.replace("/", "-") + ".json")
+    extras = json.loads(extra_path.read_text("utf-8")) if extra_path.exists() else []
     data = saved_pr(branch)
+    rows = list(extras)
     if data:
-        state = "MERGED" if merged_file(branch).exists() else data.get("state", "OPEN")
-        answer(json.dumps([{{**data, "state": state, "isDraft": False}}]))
+        mf = merged_file(branch)
+        state = "MERGED" if mf.exists() else data.get("state", "OPEN")
+        oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
+        rows.append({{**data, "state": state, "headRefOid": oid, "mergeable": "MERGEABLE", "isDraft": False}})
+    if rows:
+        answer(json.dumps(rows))
 if args[:2] == ["pr", "view"]:
     ref = args[2]
     if ref.isdigit():
@@ -215,24 +222,26 @@ if args[:2] == ["pr", "view"]:
             mf = merged_file(branch)
             state = "MERGED" if mf.exists() else data.get("state", "OPEN")
             oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
+            pr_url = {url!r}.rsplit("/", 1)[0] + "/" + str(data.get("number", 7))
             if "--json" in args and "state" in args[args.index("--json") + 1]:
                 record_poll(branch)
             if "--jq" in args:
                 answer(state + "\\n")
             answer(json.dumps({{**data, "state": state, "headRefOid": oid,
-                               "title": ref, "isDraft": False, "url": {url!r}}}))
+                               "title": ref, "isDraft": False, "url": pr_url}}))
     branch = ref
     mf = merged_file(branch)
     data = saved_pr(branch) or {{}}
     state = "MERGED" if mf.exists() else data.get("state", "OPEN")
     oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
+    pr_url = {url!r}.rsplit("/", 1)[0] + "/" + str(data.get("number", 7))
     if "--json" in args and "state" in args[args.index("--json") + 1]:
         record_poll(branch)
     if "--jq" in args:
         answer(state + "\\n")
     answer(json.dumps({{**data, "number": data.get("number", 7), "state": state,
                        "baseRefName": "main", "headRefName": branch, "headRefOid": oid,
-                       "title": branch, "isDraft": False, "url": {url!r}}}))
+                       "title": branch, "isDraft": False, "url": pr_url}}))
 if args[:2] == ["pr", "merge"] and (here / "gh-fail-pr-merge").exists():
     answer("", 1, "error connecting to api.github.com\\n")
 if args[:2] == ["pr", "merge"]:

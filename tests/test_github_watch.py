@@ -28,11 +28,22 @@ def test_5_concurrent_waiters_share_updates(client, fake_clock, monkeypatch):
     monkeypatch.setenv("FORGE_CHECKS_WAIT", "600")
     clock = env.tmp / "clock"
     offset = clock / "elapsed"
-    (clock / "sitecustomize.py").write_text(f'''import subprocess, sys, threading, time
+    (clock / "sitecustomize.py").write_text(f'''import os, subprocess, sys, threading, time
 from pathlib import Path
 subprocess._time = time.monotonic
 offset = Path({offset.as_posix()!r})
-time.monotonic = lambda: float(offset.read_text(encoding="utf-8"))
+seen_file = offset.with_name(f"seen-{{os.getpid()}}")
+last_seen = [None]
+def fake_monotonic():
+    value = float(offset.read_text(encoding="utf-8"))
+    if value != last_seen[0]:
+        last_seen[0] = value
+        try:
+            seen_file.write_text(str(value), encoding="utf-8")
+        except OSError:
+            pass
+    return value
+time.monotonic = fake_monotonic
 wait = threading.Condition.wait
 sleep = time.sleep
 def wait_for_clock(seconds):
@@ -49,6 +60,13 @@ def advance_on_clock_change(self, timeout=None):
 threading.Condition.wait = advance_on_clock_change
 time.sleep = wait_for_clock
 ''', encoding="utf-8")
+
+    def seen(pid):
+        marker = clock / f"seen-{pid}"
+        try:
+            return float(marker.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return -1.0
 
     def advance(seconds):
         temp = clock / "next"
@@ -128,20 +146,22 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
                                    for c in env.gh_calls("api", path=check_path_1))
                            and len(env.gh_calls("api", path=statuses)) > status_reads
                            and len(env.gh_calls("api", "graphql", query="pullRequest(number:")) >= 1))
-            reads_after_304 = len(env.gh_calls("api", path=check_path_0))
+            reads_after_304 = len(env.gh_calls("api", path="/check-runs?"))
 
-            # Before the doubled delay (65 + 120 = 185), no new request fires.
+            # Before the doubled delay (65 + 120 = 185), both waiters observe t=130 without issuing a request.
             advance(130)
-            time.sleep(0.2)
-            assert len(env.gh_calls("api", path=check_path_0)) == reads_after_304
+            until(lambda: all(seen(proc.pid) >= 130 for proc in processes))
+            assert len(env.gh_calls("api", path="/check-runs?")) == reads_after_304
 
             # At 190, GitHub returns 429 with Retry-After: 45 (rate-limited until 235).
             advance(190)
-            until(lambda: (env.repo.bin / "throttled").exists())
-            reads_when_throttled = len(env.gh_calls("api", path=check_path_0))
+            until(lambda: ((env.repo.bin / "throttled").exists()
+                           and all("GitHub rate limit reached." in p.read_text(encoding="utf-8")
+                                   for p in errors)))
+            reads_when_throttled = len(env.gh_calls("api", path="/check-runs?"))
             advance(215)
-            time.sleep(0.2)
-            assert len(env.gh_calls("api", path=check_path_0)) == reads_when_throttled
+            until(lambda: all(seen(proc.pid) >= 215 for proc in processes))
+            assert len(env.gh_calls("api", path="/check-runs?")) == reads_when_throttled
 
             status_reads = len(env.gh_calls("api", path=statuses))
             advance(245)
@@ -174,11 +194,11 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
             assert len(env.gh_calls("pr", "ready")) == 1
             assert env.gh_calls("api", "graphql", query="pullRequest(number:") == calls
 
-            # After the last subscriber leaves, no tickets remain and advancing the clock makes no reads.
+            # After the last subscriber leaves, no tickets remain and no processes are left reading.
+            assert all(proc.poll() is not None for proc in processes)
             assert not list((env.repo.path / ".git" / "forge").glob("github-watch-*.sub"))
             total_calls = len(env.gh_calls())
             advance(450)
-            time.sleep(0.2)
             assert len(env.gh_calls()) == total_calls
         finally:
             for process in processes:
