@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-16T18:54:41.048864+00:00",
   "branch": "task/FORGE-SIMPLICITY-1-ADDED-WORK",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T17:58:08.750853+00:00",
@@ -15,7 +16,19 @@
     {
       "at": "2026-12-16T18:54:41.035512+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T18:55:04.287733+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "83b3c74924d3666b86a0b7aefdeb4ffbf5650737",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
