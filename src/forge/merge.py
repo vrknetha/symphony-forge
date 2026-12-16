@@ -9,7 +9,7 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, githooks, pr_database, prcheck, quicktest, repo, review, review_skip, story, task, time_records
+from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, init, pr_database, prcheck, quicktest, repo, review, review_skip, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -156,7 +156,14 @@ def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dic
             # The pull request status also covers classic branch protection.
             branch = quote(pr["baseRefName"], safe="")
             response = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/rules/branches/{branch}")
-            rules = json.loads(response.stdout) if not response.returncode else None
+            if not response.returncode:
+                rules = json.loads(response.stdout)
+            elif init.no_protection_plan(response) and re.search(
+                r'\bHTTP\s+403\b|"status"\s*:\s*"?403\b', response.stdout + response.stderr, re.I
+            ):
+                rules = []
+            else:
+                rules = None
             if not isinstance(rules, list) or any(
                 rule["type"] == "required_status_checks"
                 and rule["parameters"]["strict_required_status_checks_policy"] is not False
@@ -540,42 +547,39 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
 
 def _tidy_worktree(top: Path, item: str, branch: str, worktree: Path, head: str,
                    path: Path, receipt: dict) -> None:
+    from forge import worktree_recovery
+
     if not worktree.exists():
         print(f"Merged {item}. Its worktree was already removed.")
         if not receipt.get("pending_archives"):
             path.unlink(missing_ok=True)
         return
-    status = repo.git("status", "--porcelain", "-z", "--no-renames", "--untracked-files=all",
-                      cwd=worktree).split("\0")
-    untracked = {worktree / entry[3:] for entry in status if entry.startswith("?? ")}
-    generated = {path for path, text in githooks.shims(worktree, repo.config(worktree)).items()
-                 if path in untracked and not path.is_symlink() and path.read_text(encoding="utf-8") == text}
-    kept = [name for name in task.worktree_files(worktree) if worktree / name not in generated]
-    dirty = bool(kept)
-    advanced = repo.git("rev-parse", branch, cwd=worktree) != head
-    if advanced:
-        print(f"Merged {item}. Its worktree at {worktree} has local commits outside the merged pull request, so Forge left it and its local branch in place.")
-    elif dirty:
-        print(f"Merged {item}. Its worktree at {worktree} has uncommitted local files, so Forge left it "
-              f"and its local branch in place: {', '.join(kept[:3])}")
-    else:
-        for shim in generated:
-            shim.unlink()
-        # The pull request is merged, so a failed removal is only cleanup. Git may already have
-        # dropped the worktree's registration, which forge doctor needs, so the human deletes it.
-        if repo.run("git", "worktree", "remove", str(worktree), cwd=top).returncode:
-            dirty = True
-            print(f"Merged {item}. Forge could not fully remove its worktree at {worktree}; close any "
-                  f"program using that folder, then delete the folder {worktree}.")
+    result = worktree_recovery.cleanup_merged_worktree(
+        top, item, branch, worktree, merged_head=head, own_merge=True, locked=True,
+    )
+    if result.removed:
+        if result.saved_copy:
+            print(f"Merged {item}, saved local work to {result.saved_copy}, and removed its worktree and local branch.")
+            print("Restore commands:\n" + "\n".join(
+                f"  {cmd}" for cmd in worktree_recovery.restore_commands(result.saved_copy, branch)))
         else:
-            if repo.run("git", "show-ref", "--verify", f"refs/heads/{branch}", cwd=top).returncode == 0:
-                repo.git("branch", "-D", branch, cwd=top)
             print(f"Merged {item} and removed its worktree and local branch.")
-    if dirty or advanced or receipt.get("pending_archives"):
-        receipt["tidied"] = True
-        _save_ready(path, receipt)
-    else:
-        path.unlink(missing_ok=True)
+        if receipt.get("pending_archives"):
+            receipt["tidied"] = True
+            _save_ready(path, receipt)
+        else:
+            path.unlink(missing_ok=True)
+        return
+    extra = f" Saved local work to {result.saved_copy}." if result.saved_copy else ""
+    detail = result.message or f"Forge could not remove {worktree}."
+    print(f"Merged {item}. {detail}{extra}")
+    if result.saved_copy:
+        print("Restore commands:\n" + "\n".join(
+            f"  {cmd}" for cmd in worktree_recovery.restore_commands(result.saved_copy, branch)))
+    if result.fix:
+        print(f"Next: {result.fix}")
+    receipt["tidied"] = True
+    _save_ready(path, receipt)
 
 
 def _enable(top: Path) -> int:

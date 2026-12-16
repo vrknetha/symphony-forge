@@ -109,11 +109,14 @@ def test_3_already_merged_item_tidies_without_setting_guard(env, local_work, cha
 
     assert tidied.returncode == 0, tidied.stdout + tidied.stderr
     assert len(env.gh_calls("pr", "merge")) == calls
-    assert where.exists() == bool(local_work)
+    # Confirmed merges now save verified local work under .git/forge/recovery/ and remove the worktree.
+    assert not where.exists(), tidied.stdout
+    assert not env.repo.git("branch", "--list", "fix/tidy-readme")
+    assert not (env.repo.path / ".git/forge/ready" / f"{item}.json").exists()
+    copies = list((env.repo.path / ".git/forge/recovery" / item).glob("saved-*"))
     if local_work:
-        assert (where / local_work).read_text("utf-8") == "Keep this work\n"
-        if local_work.startswith(".husky/"):
-            assert ".husky" in tidied.stdout
+        assert len(copies) == 1 and str(copies[0]) in tidied.stdout, tidied.stdout
+        env.repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+        assert env.repo.git("show", f"FETCH_HEAD:{local_work}") == "Keep this work"
     else:
-        assert not env.repo.git("branch", "--list", "fix/tidy-readme")
-        assert not (env.repo.path / ".git/forge/ready" / f"{item}.json").exists()
+        assert not copies, tidied.stdout

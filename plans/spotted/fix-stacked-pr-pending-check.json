@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_stack_close.py\tTest: Verify pending status with the stacked parent as the PR base\tfix-stacked-pr-pending-check",
+      "kind": "bug",
+      "path": "tests/test_stack_close.py",
+      "line": 126,
+      "text": "Test: Verify pending status with the stacked parent as the PR base",
+      "from": "blocking",
+      "item": "fix-stacked-pr-pending-check",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -12,9 +12,12 @@ import time
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from forge import codex, repo, runner_log, story, task
+
+if TYPE_CHECKING:
+    from forge.runner_events import EventWaiter
 
 
 def _path(top: Path) -> Path:
@@ -519,6 +522,7 @@ def _merges(top: Path, data: dict[str, Any]) -> list[str]:
 
 def _claim(top: Path, path: Path, *, outcomes: bool,
            receipt: Path | None = None,
+           events: EventWaiter | None = None,
            remote: list[tuple[str, str, str]] | None = None) -> tuple[int, list[tuple[str, str, str]], list[str]]:
     from forge import approval
 
@@ -574,6 +578,8 @@ def _claim(top: Path, path: Path, *, outcomes: bool,
         if changed:
             if receipt is None:
                 _write(path, data)
+                if events is not None:
+                    events.note_self_write(path)
             else:
                 _write(receipt, {"reported": reported, "landed_commit": data.get("landed_commit"),
                                  "failures": failures,
@@ -624,38 +630,173 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
     return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
-def wait_for_stop(top: Path) -> int:
-    """Wait for a change in local runner records, refs and the cached open PR snapshot."""
+def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tuple[bool, list[tuple[str, str, str]]]:
+    """Surface open PR stops cached by the shared GitHub watcher without calling gh."""
+    from forge import close, github_watch, nextstep, review, work_queue
+
+    watched = github_watch.cached_open_pulls(top)
+    if not watched:
+        return False, existing
+    landed = story.landed_ref(top)
+    items, _ = work_queue.unfinished(top)
+    by_branch = {entry.branch: entry.item for entry in items.values()}
+    seen = {item for item, _, _ in existing}
+    merged = list(existing)
+    has_relevant = False
+    for pr in watched:
+        if pr.get("isCrossRepository") is True:
+            continue
+        branch = pr.get("headRefName", "")
+        if not branch.startswith(work_queue._PREFIXES):
+            continue
+        item = by_branch.get(branch)
+        if not item:
+            candidates = work_queue._branch_items(branch)
+            if len(candidates) != 1:
+                continue
+            item = candidates[0]
+        if story.KEY.fullmatch(item):
+            if story.completed(top, item, landed).get("status") == "done":
+                continue
+            if (story.state_of(top, item, story.plan_ref(top, item)) or {}).get("status") in ("done", "dropped"):
+                continue
+        elif task._merged(landed, item, top):
+            continue
+        elif "/" in item and (task._dropped(item.split("/", 1)[0], top, None) or task.part_removed(top, item)):
+            continue
+        has_relevant = True
+        if item in seen:
+            continue
+        if (shared := work_queue.published_stop(pr)) is not None:
+            question = shared.get("question")
+            reason = question["text"] if question else shared["reason"]
+            merged.append((item, reason, work_queue._next_line(shared["next_step"])))
+            seen.add(item)
+            continue
+        for wait in nextstep.person_waits(top, item, {}, "started", pr):
+            reason = wait["detail"]
+            if wait["reason"] == "review loop":
+                reason = reason or review.stop_question(top, item, {})
+                step = close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1]
+            elif wait["reason"] == "worker question":
+                step = close.REFUSALS["question"][1]
+            else:
+                reason, step = "Resolve the merge conflict.", "forge close {item}"
+            merged.append((item, reason, "Next: " + step.format(item=item)))
+            seen.add(item)
+            break
+    return has_relevant, merged
+
+
+def _confirmed_merged_remote_items(top: Path, items: dict[str, Any]) -> set[str]:
+    from forge import github_watch
+
+    merged: set[str] = set()
+    for item, entry in items.items():
+        if entry.tree is not None or entry.local_ref or entry.pr is not None or not entry.remote_ref:
+            continue
+        tip = repo.run("git", "rev-parse", "--verify", f"origin/{entry.branch}", cwd=top)
+        if tip.returncode == 0 and github_watch.is_merged_tip(top, entry.branch, tip.stdout.strip()):
+            merged.add(item)
+    return merged
+
+
+def _wait_snapshot(top: Path) -> tuple[bool, bool, tuple[str, ...], list[tuple[str, str, str]]]:
     from forge import work_queue
 
-    path = repo._common_path(top) / "forge" / "runner.json"
+    items, _ = work_queue.unfinished(top)
+    confirmed = _confirmed_merged_remote_items(top, items)
+    has_work, remote = work_queue.wait_state(top)
+    if confirmed:
+        remote = [row for row in remote if row[0] not in confirmed]
+        remaining = {item: entry for item, entry in items.items() if item not in confirmed}
+        has_work = bool(remaining)
+    else:
+        remaining = items
+    has_watched, remote = _watched_remote_stops(top, remote)
+    has_work = has_work or has_watched
+    has_remote = has_watched or any(entry.tree is None or entry.pr is not None for entry in remaining.values())
+    remote_branches = tuple(sorted(
+        entry.branch for entry in remaining.values()
+        if entry.tree is None and not entry.local_ref and entry.pr is None and entry.remote_ref
+    ))
+    return has_work, has_remote, remote_branches, remote
+
+
+def wait_for_stop(top: Path) -> int:
+    """Wait for a change in local runner records, refs and the shared open PR watcher."""
+    from forge import github_watch
+    from forge.runner_events import EventWaiter
+
+    common = repo._common_path(top)
+    path = common / "forge" / "runner.json"
+    prs_cache = path.with_name("prs-cache.json")
+    local_receipt = top / ".forge" / "wait" / "runner.json"
     receipt = None
-    tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
-    while True:
-        # Other processes can change the worktrees, Git refs and cached PR snapshot between polls.
-        with repo.command_cache():
-            has_work, remote = work_queue.wait_state(top)
-            try:
-                if receipt is None:
-                    path.parent.mkdir(exist_ok=True)
-                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
-            except PermissionError:
-                if receipt is not None:
-                    raise
-                directory = top / ".forge" / "wait"
-                directory.mkdir(parents=True, exist_ok=True)
-                receipt = directory / "runner.json"
-                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
-            if rows or notices:
-                for item, reason, step in rows:
-                    print(f"{item} needs you:\n{reason}\n{step}")
-                for notice in notices:
-                    print(notice)
-                return 0
-            if not (count or has_work):
-                print("No work is left.")
-                return 0
-        time.sleep(tick)
+    try:
+        path.parent.mkdir(exist_ok=True)
+    except PermissionError:
+        local_receipt.parent.mkdir(parents=True, exist_ok=True)
+        receipt = local_receipt
+    remote_env = os.environ.get("FORGE_RUNNER_PASS")
+    remote_interval = float(remote_env or "30")
+    open_poll = min(60.0, remote_interval) if remote_env is not None else 60.0
+    open_cap = min(1800.0, max(open_poll * 4, remote_interval)) if remote_env is not None else 1800.0
+    can_watch_remote = receipt is None and path.parent.is_dir()
+    with EventWaiter() as events, (
+            github_watch.watch_waiter(top) if can_watch_remote else contextlib.nullcontext()):
+        watcher = (
+            github_watch.WaitWatcher(top, events, prs_cache, poll=open_poll, max_poll=open_cap)
+            if can_watch_remote else None
+        )
+        try:
+            # Subscribe before reading or claiming anything. Watch the parent of each
+            # record so changes made by atomic replacement are visible, too.
+            for changed in (common / "HEAD", common / "packed-refs"):
+                events.watch_path(changed)
+            if path.parent.is_dir():
+                events.watch_path(path)
+                events.watch_path(prs_cache)
+            refs = common / "refs"
+            events.watch_path(refs, is_dir=True, recursive=True,
+                              match=lambda ref: not ref.name.endswith(".lock"))
+            while True:
+                events.begin_pass()
+                with repo.command_cache():
+                    has_work, has_remote, remote_branches, remote = _wait_snapshot(top)
+                    try:
+                        count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt,
+                                                      remote=remote, events=events)
+                    except PermissionError:
+                        if receipt is not None:
+                            raise
+                        local_receipt.parent.mkdir(parents=True, exist_ok=True)
+                        receipt = local_receipt
+                        count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
+                if rows or notices:
+                    for item, reason, step in rows:
+                        print(f"{item} needs you:\n{reason}\n{step}")
+                    for notice in notices:
+                        print(notice)
+                    return 0
+                if not (count or has_work or events.has_pending()):
+                    print("No work is left.")
+                    return 0
+                while not events.has_pending():
+                    deadline = (
+                        watcher.next_due(time.monotonic(), remote_branches)
+                        if watcher is not None and has_remote else None
+                    )
+                    events.wait(deadline)
+                    if events.has_pending():
+                        break
+                    if watcher is not None and has_remote:
+                        changed, _ = watcher.poll_if_due(time.monotonic(), remote_branches)
+                        if changed:
+                            break
+        finally:
+            if watcher is not None:
+                watcher.close()
 
 
 def _stop_log(path: Path, data: dict[str, Any]) -> dict[str, str]:

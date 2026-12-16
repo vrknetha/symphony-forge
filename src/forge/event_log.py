@@ -305,11 +305,15 @@ def attempt_ended(top: Path, lane_id: str) -> bool:
 def read(top: Path) -> list[dict[str, Any]]:
     from forge import item_time, machine
 
+    folder = repo._common_path(top) / "forge"
+    if not folder.is_dir():
+        return []
+
     def interrupted(open_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         identities = machine._identities({row["process"]["pid"] for row in open_runs})
         return [start for start in open_runs if not machine._running(start["process"], identities)]
 
-    rows = event_log.read(repo.forge_dir(top), interrupted, repo.command_fact("retained history", top, dict))
+    rows = event_log.read(folder, interrupted, repo.command_fact("retained history", top, dict))
     # Keep the parent's interruption in history, but its child can still own a live test lane.
     interrupted_tests = {row.get("run_id") for row in rows if row.get("event") == "run end"
                          and row.get("kind") == "test" and row.get("end_known") is False}

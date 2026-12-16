@@ -22,8 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.mark.platform
 def test_1_pull_requests_filter_plugin_changes():
     workflow = (ROOT / ".github/workflows/forge-next.yml").read_text(encoding="utf-8")
-    # The plugin is the only useful PR job here. Filter the event without
-    # allocating a separate runner to decide whether the plugin should start.
+    # The plugin is the only useful PR job here. Filter pull requests to plugin
+    # and workflow paths without allocating a separate selector runner;
+    # installed-forge runs only on nightly, release tag, and manual triggers.
     trigger = workflow.split("\n  pull_request:\n", 1)[1].split("\n  push:\n", 1)[0]
     paths = [shlex.split(value)[0] for value in re.findall(r"^      - (.+)$", trigger, re.M)]
     assert sorted(paths) == [
@@ -43,6 +44,8 @@ def test_1_pull_requests_filter_plugin_changes():
         (".claude-plugin/marketplace.json", True),
         (".github/workflows/forge-next.yml", True),
         ("src/forge/runner.py", False),
+        ("src/forge/runner_events.py", False),
+        ("tests/test_runner_events.py", False),
         ("src/forge/stops.py", False),
         ("src/forge/sync.py", False),
         ("src/forge/merge.py", False),
@@ -53,16 +56,19 @@ def test_1_pull_requests_filter_plugin_changes():
         (".github/workflows/forge.yml", False),
     ]:
         assert (permitted and any(fnmatchcase(path, pattern) for pattern in paths)) == expected, path
+    assert "os: [ubuntu-24.04, macos-latest, windows-latest]" in installed
     installed_guard = re.search(r"^    if: (.+)$", installed, re.M)
     assert installed_guard, "installed-forge must guard its trigger events"
-    for event, expected in [
-        ("schedule", True),
-        ("workflow_dispatch", True),
-        ("pull_request", False),
-        ("push", False),
+    for event, ref, expected in [
+        ("schedule", "refs/heads/main", True),
+        ("workflow_dispatch", "refs/heads/main", True),
+        ("push", "refs/tags/v1.2.3", True),
+        ("push", "refs/heads/main", False),
+        ("push", "refs/tags/other", False),
+        ("pull_request", "refs/pull/5/merge", False),
     ]:
         assert bool(expression(
-            "${{ " + installed_guard[1] + " }}", event_name=event)) == expected, event
+            "${{ " + installed_guard[1] + " }}", event_name=event, ref=ref)) == expected, (event, ref)
     assert "  schedule:\n    - cron: '17 3 * * *'" in workflow
     assert "  workflow_dispatch:\n" in workflow
     assert "  push:\n    tags: ['v*']" in workflow
