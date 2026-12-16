@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-16T16:15:37.140145+00:00",
   "branch": "task/FORGE-DISPATCH-1-QUEUE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T16:15:37.124504+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T16:16:00.103612+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "7607daedb8303ab1a2e04705b03fb4468695fb67",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
