@@ -45,6 +45,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/slack_transport.py\tNot done: Delivered live wakes replay after a history failure and listener restart\tfix-slack-zero-miss-delivery",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 166,
+      "text": "Not done: Delivered live wakes replay after a history failure and listener restart",
+      "from": "blocking",
+      "item": "fix-slack-zero-miss-delivery",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/slack_transport.py\tNot done: Human replies inside an active single-coordinator thread wake that coordinator automatically without re-tagging\tFORGE-SLACK-UX-2/THREAD-FOLLOW",
       "kind": "bug",
       "path": "src/forge/slack_transport.py",
