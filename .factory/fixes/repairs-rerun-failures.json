@@ -3,12 +3,25 @@
   "branch": "fix/repairs-rerun-failures",
   "done_when": "After a failed check or test, close's next round runs first the tests that failed, and runs no test again whose files are unchanged since its last pass; CI on the pull request still runs the full suite. New and existing client repos get it on init or upgrade plus sync, and a test covers both.",
   "kind": "fix",
-  "status": "started",
+  "round": 8,
+  "status": "working",
   "steps": [
     {
       "at": "2026-10-10T15:16:51+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T08:22:23.040606+00:00",
+      "round": 8,
+      "step": "resume"
     }
   ],
-  "why": "A repair round reruns everything even when one test failed"
+  "stuck": {
+    "close": null,
+    "head": "ce91f19b543a1a4e8b2c751c9c12b11e22e1f65c",
+    "keys": {},
+    "round": null
+  },
+  "why": "A repair round reruns everything even when one test failed",
+  "worker": "antigravity"
 }
