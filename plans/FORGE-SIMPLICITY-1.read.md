@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-16T17:30:49.964712+00:00
-seconds: 90.542
-read_hash: 276ce92ef896db274ebffb75aeef3ac48f2a0548
-round: 2
-passed: no
-doc_seen: 276ce92ef896db274ebffb75aeef3ac48f2a0548
+read_at: 2026-12-16T17:37:54.032307+00:00
+seconds: 58.586
+read_hash: d9ec4c82a6c89002b8413cb9397fe867328c2e29
+round: 3
+passed: yes
+doc_seen: d9ec4c82a6c89002b8413cb9397fe867328c2e29
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 4006506b8d11c8c9b25c9565e83c35e92496c8d2
+notes_seen: f8dd892e7e8440b8f98cd591883bc36b081587c8
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a27fe2-d935-70b3-adf8-a25f5a0a5ab7
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-16T17:29:19.223362+00:00
-run_ended_at: 2026-12-16T17:30:49.756948+00:00
+run_started_at: 2026-12-16T17:36:55.294456+00:00
+run_ended_at: 2026-12-16T17:37:53.864706+00:00
 ---
 # Cold read notes
 
@@ -139,3 +139,29 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Plan gap
     `plans/FORGE-SIMPLICITY-1.md:43–55,86` combines two independently demonstrable outcomes. Reviewers can block excessive complexity without changing builder instructions. Builders can receive the reuse rule without changing merge decisions. The proposed tests already demonstrate these outcomes separately.
     Gain 2, Work 2, Harm 1
+
+## Round 3
+
+17. Disputed keep 11: A migration finding already scored Harm 4 can still be released as rare.
+    Raise: Functional
+    Case: rare - A reviewer assigns Harm 4 to a P1 finding about a migration the branch changes and marks the case rare.
+    `plans/FORGE-SIMPLICITY-1.md:67–68` relies on a floor marker or an explicit migration flag. `src/forge/autoreview.py:208–218` skips findings already scored Harm 4 or higher, and `src/forge/state/score.py:53–54` adds the marker only when raising Harm. The proposed `floored(finding)` call therefore misses this protected finding. Preserve the migration decision even when Harm needs no adjustment and prove it through close.
+    Gain 4, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+18. Disputed keep 11: Previously saved rare-case follow-ups bypass the new protection after upgrade.
+    Raise: Data loss
+    Case: rare - An upgraded repository reuses a review containing a P1 data-loss finding previously classified as `Rare case outside normal use`.
+    `src/forge/close.py:346–347` reclassifies the saved review. `src/forge/state/score.py:146–147` returns false when `follow_up` is already set, independently of the proposed rare-case change. `src/forge/review.py:1130–1133` therefore cannot clear the old reason. Recheck automatic rare-case follow-ups against the protected floors while preserving explicit owner decisions.
+    Gain 4, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+19. Advisory: The corrected-figures test conflicts with the existing round limit.
+    Raise: Test
+    `plans/FORGE-SIMPLICITY-1.md:74` requires a repeated ordinary Gain 4 finding to block close on a later review. `src/forge/owner_choices.py:28–40` converts that finding to a follow-up on a fix's first blocking review or a story part's second review. Prove that the old dismissal clears and the normal round-limit rule applies. Use an initial story review to prove that passing figures can block.
+    Gain 3, Work 2, Harm 2
+
+20. Advisory: The event instructions require fields that the current review event does not contain.
+    Raise: Plan gap
+    `plans/FORGE-SIMPLICITY-1.md:82` calls `cause`, `after_clean` and `mechanical=False` existing fields. `src/forge/review.py:1086–1091` records none of them, and `src/forge/event_log.py:35–42` supplies none automatically. Remove those requirements and preserve the actual existing fields.
+    Gain 2, Work 1, Harm 1
