@@ -1,0 +1,109 @@
+{
+  "accounting_since": "2026-12-16T11:49:01.067728+00:00",
+  "branch": "task/FORGE-RUNNER-EVENTS-1-VM",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "ended_at": "2026-12-16T11:40:40.758154+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0d500271-6c7b-4a00-b8c9-d65045500643"
+    },
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/SSH",
+      "ended_at": "2026-12-15T20:09:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "84e73991-f899-43a9-adbd-804294cd984a"
+    },
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-NOTES-1/CMD",
+      "ended_at": "2026-12-14T03:19:44+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "12f5c484-c312-4c3b-b0be-c54f6db758e5"
+    },
+    {
+      "at": "2026-12-14T02:53:28.313522+00:00",
+      "dependency": "FORGE-RUNAGE-1/PICKUP",
+      "ended_at": "2026-12-14T11:03:58Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b89e5c7f-bc2d-49fb-97fa-060b358cbeba"
+    },
+    {
+      "at": "2026-12-14T03:25:02.544667+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T12:53:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8124586d-967f-475d-803f-177b457f7ebd"
+    },
+    {
+      "at": "2026-12-14T11:05:48.295879+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d876f6c0-9206-4baf-a33b-c59b141dab7b"
+    },
+    {
+      "at": "2026-12-14T16:50:47.818160+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b9bb6615-3b1a-43c7-a48e-d192be224de7"
+    },
+    {
+      "at": "2026-12-15T01:13:04.387792+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T16:12:07Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "878a391c-832c-49a7-9a7b-1a2ca8d1c676"
+    },
+    {
+      "at": "2026-12-15T01:13:04.387800+00:00",
+      "dependency": "FORGE-SLACK-1/SEND-CLAIM",
+      "ended_at": "2026-12-15T04:48:04Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "da5f6ebf-2a8b-4dcc-a285-5656d808daf7"
+    },
+    {
+      "at": "2026-12-15T07:05:50.199703+00:00",
+      "dependency": "FORGE-LANDOUTCOME-1/REPAIR",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c07579e0-4380-4c78-a8b4-f4fff4d5e001"
+    },
+    {
+      "at": "2026-12-15T16:18:06.506115+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/WAIT",
+      "ended_at": "2026-12-16T02:34:20Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f9afc69a-9a6b-4d24-b0b0-bdd41baa10d0"
+    },
+    {
+      "at": "2026-12-16T02:11:22.250310+00:00",
+      "dependency": "FORGE-ORPHAN-1/RESUME",
+      "ended_at": "2026-12-16T08:09:25Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c19ba89e-7f28-476c-b850-1bd31e70df14"
+    },
+    {
+      "at": "2026-12-16T11:49:01.054229+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
