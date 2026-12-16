@@ -248,7 +248,7 @@ def watched_request(cwd, *args):
 
 
 def pull_batch(cwd, numbers):
-    fields = "number headRefName headRefOid mergeable state mergeCommit { oid }"
+    fields = "number headRefName headRefOid baseRefName mergeable state mergeCommit { oid }"
     pulls = " ".join(f"p{number}: pullRequest(number:{number}) {{ {fields} }}" for number in numbers)
     query = ("query($owner:String!, $name:String!) { repository(owner:$owner, name:$name) { "
              + pulls + " } }")
