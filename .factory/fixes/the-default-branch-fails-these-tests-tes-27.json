@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-16T08:00:44.352463+00:00",
+  "base": "65f7dc79a4f0c922d31d1bd056f3ba78ed861a3e",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-27",
+  "done_when": "These tests pass on the default branch: tests/test_wait_reports_current_host_pressure.py::test_1_waiters_report_memory_and_load_then_start_in_order[new]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T08:00:44.337983+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_wait_reports_current_host_pressure.py::test_1_waiters_report_memory_and_load_then_start_in_order[new]"
+}
