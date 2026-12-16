@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-16T04:20:12.947543+00:00",
+  "base": "978e1e90fced18213df8f03230d9a93a941a3a93",
+  "branch": "fix/fix-macos-memory-status-level",
+  "done_when": "On macOS, machine.memory() includes kern.memorystatus_level from sysctl alongside vm_stat reclaimable pages, keeping single-line sysctl compatibility and still blocking when both kernel memorystatus_level and vm_stat are below the 10% floor.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T04:20:12.928023+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Use macOS kernel memorystatus_level alongside vm_stat when measuring available memory so Forge does not falsely stall healthy Macs below the 10% floor"
+}
