@@ -7,8 +7,74 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_cold_read_question_survives_failed_delivery_and_restart() in tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "file": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 319,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Restore the runner retry backoff checks",
+      "work": 2
+    },
+    {
+      "area": "test_5_concurrent_waiters_share_updates() in tests/test_github_watch.py",
+      "file": "tests/test_github_watch.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 54,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Remove the clock barrier's dependency on a private local variable",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "32ca68b128108c47d4b0ac98c2a9aae5b07b867992153414564834eeb95a981f",
+    "changed": "e9b0ca3b08ba08364b1d406e16952b87ee4e6ab7fb93be9db1a6cf64a239beda",
+    "commit": "69758bc0e67f6936da4d69afe1900f55f69ef86e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Gate\nCase: normal use - The runner retries a failed notification too early.\nThe new lower bounds accept retries after 45 and 105 seconds where the test previously required at least 59 and 119 seconds. A regression that shortens both retry delays by 15 seconds would now pass. Neither the missing branch push nor the reported empty-marker failure explains changing this contract. Preserve the original bounds and synchronize the timing measurement if it fluctuates under load.",
+        "file": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 319,
+        "priority": "P1",
+        "title": "Gate: Restore the runner retry backoff checks",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 1\nThe new synchronization reads `now` from another function's frame. Renaming that local variable without changing watcher behavior would silently suppress every pause marker and cause the test to time out. Capture the simulated timestamp in the existing fake clock and publish it at the wait boundary without inspecting the production function's locals.",
+        "file": "tests/test_github_watch.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 54,
+        "priority": "P2",
+        "title": "Follow-up: Remove the clock barrier's dependency on a private local variable",
+        "work": 2
+      }
+    ],
+    "id": "a3a5909d-a955-4a83-b473-98c16cce1a82",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T14:01:39.896246+00:00",
@@ -18,6 +84,10 @@
       "at": "2026-12-16T14:01:59.341881+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T14:21:05.304189+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
