@@ -5,7 +5,7 @@
   "done_when": "agy_approval.read accepts earlier skipped step_index values before the current turn (matching initialNumSteps against either row count or last step_index + 1), handles T3 Code PreInvocation payloads (optional rootConversationId, transcript.jsonl or transcript_full.jsonl inside the verified conversation logs directory, and ask_question approvals in turns woken by a background SYSTEM_MESSAGE) without weakening anti-spoofing checks; forge hook approval records a concise sanitized diagnostic reason in .git/forge when an Antigravity PreInvocation payload fails validation so owners and coordinators can see why; new and existing repos get this via normal install/upgrade, proved by subprocess tests in tests/test_agy_approval.py.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -147,7 +147,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T12:46:26.643361+00:00",
@@ -166,12 +166,23 @@
       "at": "2026-12-16T13:01:56.251238+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-16T13:46:05.376783+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T13:01:56.251238+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/agy_approval.py",
-    "wait_id": "73b017f1-50fd-4e82-994b-32f2c74bdb7c"
+    "reason": "Owner chose one more round to tighten current-turn step-gap and SYSTEM_MESSAGE security boundaries, malformed tool-call diagnostics, and initialNumSteps coverage.",
+    "wait_id": "73b017f1-50fd-4e82-994b-32f2c74bdb7c",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -179,7 +190,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "815b236898434322ef7c4d10"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Antigravity plan approvals and touches are silently rejected in T3 Code and conversations with skipped step_index values, with no diagnostic reason.",
   "worker": "antigravity"
 }
