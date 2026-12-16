@@ -323,6 +323,75 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         assert status_payload["projects"][0]["sessions"] == ["main"]
         assert legacy_cfg.read_bytes() == legacy_bytes
         assert stat.S_IMODE(legacy_cfg.stat().st_mode) == 0o600
+
+    # Upgraded repos accept non-secret [slack] in forge.toml across sync and forge-slack, and refuse tokens loudly.
+    upgraded_toml = client_upgrade.folder / "forge.toml"
+    original_upgraded_toml = upgraded_toml.read_bytes()
+    try:
+        upgraded_toml.write_text(
+            original_upgraded_toml.decode("utf-8")
+            + '\n[slack]\nchannel = "CUPGRADED1"\nalias = "upgraded"\n'
+            + '[slack.bots]\nBUP = "U2"\n'
+            + '[slack.people]\nsakshi = "U2"\n',
+            encoding="utf-8",
+        )
+        synced_slack = subprocess.run(
+            [str(installed_forge), "sync"],
+            cwd=client_upgrade.folder, capture_output=True, text=True,
+            encoding="utf-8", timeout=240,
+        )
+        assert synced_slack.returncode == 0, synced_slack.stdout + synced_slack.stderr
+        assert 'channel = "CUPGRADED1"' in upgraded_toml.read_text(encoding="utf-8")
+        if os.name == "posix":
+            upgraded_xdg = tmp_path / f"upgraded-slack-{starter}"
+            upgraded_dir = upgraded_xdg / "forge"
+            upgraded_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            upgraded_priv = upgraded_dir / "slack.toml"
+            upgraded_priv.write_text(
+                'app_token = "xapp-upgraded"\n'
+                'bot_token = "xoxb-upgraded"\n'
+                'team_id = "T1"\n'
+                'user_id = "U1"\n\n'
+                '[bots]\n'
+                'B1 = "U1"\n\n'
+                f'[projects.{json.dumps(str(client_upgrade.folder.resolve()))}]\n'
+                'sessions = ["main"]\n',
+                encoding="utf-8",
+            )
+            upgraded_priv.chmod(0o600)
+            upgraded_slack_env = {**installed_env, "XDG_CONFIG_HOME": str(upgraded_xdg)}
+            upgraded_status = subprocess.run(
+                [str(forge_slack), "status", "--json"],
+                cwd=client_upgrade.folder, env=upgraded_slack_env,
+                capture_output=True, text=True, encoding="utf-8", timeout=30,
+            )
+            assert upgraded_status.returncode == 0, upgraded_status.stdout + upgraded_status.stderr
+            upgraded_payload = json.loads(upgraded_status.stdout)
+            assert upgraded_payload["projects"][0]["channel"] == "CUPGRADED1"
+            assert upgraded_payload["projects"][0]["alias"] == "upgraded"
+
+        upgraded_toml.write_text(
+            original_upgraded_toml.decode("utf-8")
+            + '\n[extra]\napp_token = "xapp-bad"\n',
+            encoding="utf-8",
+        )
+        refused_sync = subprocess.run(
+            [str(installed_forge), "sync"],
+            cwd=client_upgrade.folder, capture_output=True, text=True,
+            encoding="utf-8", timeout=240,
+        )
+        assert refused_sync.returncode != 0
+        assert "app_token" in refused_sync.stderr and "0600" in refused_sync.stderr
+        if os.name == "posix":
+            refused_slack = subprocess.run(
+                [str(forge_slack), "status", "--json"],
+                cwd=client_upgrade.folder, env=upgraded_slack_env,
+                capture_output=True, text=True, encoding="utf-8", timeout=30,
+            )
+            assert refused_slack.returncode != 0
+            assert "app_token" in refused_slack.stderr and "0600" in refused_slack.stderr
+    finally:
+        upgraded_toml.write_bytes(original_upgraded_toml)
     slack_manifest = subprocess.run(
         [str(forge_slack), "manifest"],
         env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
@@ -635,6 +704,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 "retrying CI", "thanks / got it",
                 "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
                 "3 turns", "--kind decision", "approval or merge gates",
+                "Shared repo `[slack]` defaults in `forge.toml`",
+                "[slack.bots]", "[slack.people]", "Live config hot-reload",
             ):
                 assert token in run_ref, token
         queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))
