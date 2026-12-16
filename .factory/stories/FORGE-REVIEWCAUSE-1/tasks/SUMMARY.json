@@ -2,8 +2,57 @@
   "accounting_since": "2026-12-16T17:29:00.679704+00:00",
   "branch": "task/FORGE-REVIEWCAUSE-1-SUMMARY",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "test_2_board_summarizes_repeat_reviews() in tests/test_review_cause.py",
+      "file": "tests/test_review_cause.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 579,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify active review time accumulates across repeat reviews by cause",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "786a1eec1e5df2b02ce7dd9489d455d7a548e04f93ed8c124118ef54e0ecde65",
+    "changed": "83b290185c4f5e83133d43383d41d5cb5230240b3751a16c9a99b59949bc1061",
+    "commit": "c165bbbdbab20b57f30af84bd76af3e6bec17c0c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Two product changes trigger repeat reviews, one blocked and one clean. The exact duration assertions cover only single clean reviews. The lower bound of 9.2 seconds is already satisfied by those two fixtures, so the test passes if the board drops all blocked and failed review time or overwrites the accumulated duration for a repeated cause. Add deterministic durations for multiple repeats of the same cause, including a blocking outcome, and verify their combined contribution to both the cause and overall totals.",
+        "file": "tests/test_review_cause.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 579,
+        "priority": "P1",
+        "title": "Test: Verify active review time accumulates across repeat reviews by cause",
+        "work": 2
+      }
+    ],
+    "id": "be2c3403-9593-432e-bb18-c25c2bda4946",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "fa547ecda8b9bbace0dd1e4772ad95fcd762444f1d34d58b45250a4ad8efe0b8",
+      "product": "9638f4b3be4d8159f68ed621dab984b148e4d051742f8ce3f0df2eb9f588c0da",
+      "proof": "f59c36e750f7636423af39c87a61b7e941eef11bee455c6649c768102e5aad2e",
+      "requirements": "2b6770ca5fc5bf8ff05a613ce4b64e80ae8cf258547a0149ea4c36f7bfc628c9",
+      "review_level": "P1",
+      "tests_workflows": "b3f47fd6936858b81bbd6f493b590832740da3f87c01d960d781143911eedab5"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T14:55:19.015225+00:00",
@@ -21,6 +70,10 @@
       "at": "2026-12-16T17:29:26.680956+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T17:50:27.594170+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
