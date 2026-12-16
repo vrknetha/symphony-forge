@@ -92,8 +92,37 @@ def command_fact(kind: Any, cwd: str | os.PathLike[str] | None, read):
     return _command_cache[key]
 
 
+def seed_history(top: Path, history: dict[str, Any]) -> None:
+    """Expose a bulk history snapshot to this command's Git readers until a mutating Git command runs."""
+    if _command_cache is None:
+        return
+    common = _common_path(top)
+    _command_cache[("history snapshot", common)] = history
+    for blob, text in history.get("past notes", {}).items():
+        _command_cache[(("read blob", blob), common)] = text
+
+
+def history_snapshot(top: Path) -> dict[str, Any] | None:
+    if _command_cache is None:
+        return None
+    return _command_cache.get(("history snapshot", _common_path(top)))
+
+
 def read_blob(top: Path, name: str) -> str | None:
     """A blob's text or None; only object IDs can reuse text after a ref moves."""
+    if ":" in name and (snapshot := history_snapshot(top)) is not None:
+        docs = snapshot.get("docs")
+        if docs is not None:
+            if name in docs:
+                return docs[name]
+            ref, _, rel = name.partition(":")
+            doc_refs = snapshot.get("doc_refs", ())
+            if ref.startswith(("story/", "origin/story/", "task/", "origin/task/",
+                               "fix/", "origin/fix/", "forge/", "origin/forge/")) and ref not in doc_refs:
+                return None
+            if (ref in doc_refs
+                    and (rel == "forge.toml" or re.fullmatch(r"plans/[A-Z0-9][A-Z0-9-]*(\.read)?\.md", rel))):
+                return None
     def read() -> str | None:
         if ":" in name and not re.fullmatch(r"[\w./-]+(?:[~^]\d*)*", name.partition(":")[0]):
             done = run("git", "show", name, cwd=top)
@@ -261,6 +290,9 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
             and (args[1] in ("switch", "checkout", "worktree", "branch"))):
         _command_cache.pop(("worktrees", _common_path(cwd)), None)  # a checkout's branch or folder changed
         _command_cache.pop(("worktree listing", _common_path(cwd)), None)
+    if (_command_cache is not None and done.returncode == 0 and args[0] == "git"
+            and args[1] in ("fetch", "merge", "switch", "checkout", "worktree", "branch", "commit", "reset", "update-ref")):
+        _command_cache.pop(("history snapshot", _common_path(cwd)), None)
     if (_command_cache is not None and done.returncode == 0 and args[0] == "git"
             and args[1] in ("fetch", "merge", "switch", "checkout")):
         common = _common_path(cwd)

@@ -796,7 +796,14 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
                             raise
                         _log_append(top, f"[runner] idea notice failed: {exc}\n")
-                    current, unstarted = work_queue.runner_current_parts(top)
+                    try:
+                        current, unstarted = work_queue.runner_current_parts(top)
+                    except Exception as exc:
+                        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+                            raise
+                        _log_append(top, f"[runner] startable failed: {exc}\n")
+                        schedule_repo_retry(top, now, "Forge could not check which parts can start.")
+                        continue
                     forge_dir = repo.forge_dir(top)
                     remote_scan = use_recovery and (wake or top not in recovered_repos or top in remote_scan_repos)
                     scan = runner_recovery.scan_repo(
@@ -877,10 +884,10 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             for key in held:
                                 update_poll(key, None)
                                 resumed.add(key)
-                        current, unstarted = work_queue.runner_current_parts(top)
-                        current |= recovered_approved
-                        unstarted = {k: v for k, v in unstarted.items() if k not in recovered_keys}
                         try:
+                            current, unstarted = work_queue.runner_current_parts(top)
+                            current |= recovered_approved
+                            unstarted = {k: v for k, v in unstarted.items() if k not in recovered_keys}
                             eligibility = workqueue.start_eligibility(
                                 top, local=local_names, unavailable=unavailable, exclude=recovered_keys,
                                 in_flight=in_flight, candidates=unstarted, record_waits=True)

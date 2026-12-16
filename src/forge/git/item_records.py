@@ -4,7 +4,9 @@ import os
 from pathlib import Path
 from typing import Any
 
-from forge.git.transport import _common_path, current_branch, default_branch, forge_dir, git, read_blob, root, run
+from forge.git.transport import (
+    _common_path, current_branch, default_branch, forge_dir, git, history_snapshot, read_blob, root, run,
+)
 from forge.state import item_records
 from forge.state.item_records import ITEM, rows, sections
 from forge.state.settings import REFUSALS, refuse
@@ -26,14 +28,33 @@ def branch_item(branch: str, top: Path) -> tuple[str, dict[str, Any]] | None:
 
 def merged(main: str, item: str, top: Path | None = None) -> bool:
     """A story waits for every part. A part or fix waits for its state on the default branch."""
+    here = top or root()
+    if (snapshot := history_snapshot(here)) is not None and snapshot.get("landed") == main:
+        if "/" not in item and item.isupper():
+            parts = rows(sections(snapshot.get("docs", {}).get(f"{main}:plans/{item}.md", "")))
+            return bool(parts) and all(merged(main, f"{item}/{part}", here) for part in parts)
+        rel = item_records.state_path(item)
+        return rel in snapshot.get("states", ()) or rel in snapshot.get("omitted_fixes", ())
     if "/" not in item and item.isupper():
-        parts = rows(sections(show(main, f"plans/{item}.md", top) or ""))
-        return bool(parts) and all(merged(main, f"{item}/{part}", top) for part in parts)
-    return read_blob(top or root(), f"{main}:{item_records.state_path(item)}") is not None
+        parts = rows(sections(show(main, f"plans/{item}.md", here) or ""))
+        return bool(parts) and all(merged(main, f"{item}/{part}", here) for part in parts)
+    return read_blob(here, f"{main}:{item_records.state_path(item)}") is not None
+
+
+_SNAPSHOT_PREFIXES = (
+    "story/", "origin/story/", "task/", "origin/task/",
+    "fix/", "origin/fix/", "forge/", "origin/forge/",
+)
 
 
 def show(ref: str, rel: str, top: Path | None = None) -> str | None:
     """A file's text at a commit, or None when it isn't there."""
+    if top is not None and (snapshot := history_snapshot(top)) is not None:
+        docs = snapshot.get("docs")
+        if docs is not None and (key := f"{ref}:{rel}") in docs:
+            return docs[key]
+        if ref.startswith(_SNAPSHOT_PREFIXES) and ref not in snapshot.get("doc_refs", ()):
+            return None
     done = run("git", "show", f"{ref}:{rel}", cwd=top)
     return done.stdout if done.returncode == 0 else None
 
