@@ -1,8 +1,11 @@
 """SSH scripts, transfers and streamed output for a Linux machine."""
+import contextlib
+import json
 import posixpath
 import re
 import shlex
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
@@ -181,3 +184,126 @@ def stream(host: str, script: str, request: str, started: Callable[[int], None],
         finally:
             if process.poll() is None:
                 process.terminate()
+
+
+class CapacityWatch:
+    """Demand-only SSH subscription that tracks remote capacity openings until closed."""
+
+    def __init__(self, host: str, script: str, admission: dict[str, Any]) -> None:
+        self.host = host
+        self._script = script
+        self._admission = admission
+        self._process: subprocess.Popen[str] | None = None
+        self._thread: threading.Thread | None = None
+        self._available = 0
+        self._active: frozenset[str] = frozenset()
+        self._ended = False
+        self._closed = False
+        self._lock = threading.Lock()
+
+    def start(self, notify: Callable[[], None]) -> None:
+        with self._lock:
+            if self._closed or self._ended or self._process is not None:
+                return
+            try:
+                process = subprocess.Popen(
+                    [*SSH, self.host, PATH + self._script],
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                    text=True, encoding="utf-8", errors="replace",
+                )
+            except OSError:
+                self._ended = True
+                return
+            self._process = process
+
+        def _read() -> None:
+            try:
+                assert process.stdout is not None
+                for line in process.stdout:
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(event, dict):
+                        continue
+                    available = max(0, int(event.get("available") or 0))
+                    active = frozenset(str(round_id) for round_id in (event.get("active") or ()))
+                    with self._lock:
+                        if self._closed:
+                            break
+                        self._available = available
+                        self._active = active
+                    notify()
+            except OSError:
+                pass
+            finally:
+                with self._lock:
+                    self._available = 0
+                    self._ended = True
+                notify()
+
+        self._thread = threading.Thread(target=_read, name=f"forge-ssh-cap-{self.host}", daemon=True)
+        self._thread.start()
+
+    def active(self) -> bool:
+        with self._lock:
+            return not self._closed and not self._ended
+
+    def offer(self) -> tuple[str, int, frozenset[str]] | None:
+        with self._lock:
+            if self._closed or self._ended or self._available <= 0:
+                return None
+            return self.host, self._available, self._active
+
+    def admission(self) -> dict[str, Any]:
+        return {**self._admission, "free": True, "admitted": True, "remote_reserved": True}
+
+    def try_admit(self, runs: list[dict[str, Any]], lane: list[dict[str, Any]],
+                  mine: dict[str, Any], admitted: Callable[[dict[str, Any]], bool]) -> dict[str, Any] | None:
+        """Reserve a remote opening for one eligible waiter while tracking unreflected reservations."""
+        offer = self.offer()
+        if offer is not None:
+            host, available, active = offer
+            outstanding = sum(
+                1 for run in runs
+                if admitted(run) and run.get("provider") == "ssh" and run.get("host") == host
+                and run.get("remote_reserved") and run.get("round_id") not in active
+            )
+            ahead = sum(not admitted(run) and run.get("remote_host") == host for run in lane[:lane.index(mine)])
+            if outstanding + ahead < available:
+                mine.pop("remote_host", None)
+                return self.admission()
+        if self.active():
+            mine["remote_host"] = self.host
+        else:
+            mine.pop("remote_host", None)
+        return None
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            process = self._process
+            self._process = None
+            thread = self._thread
+            self._thread = None
+        if process is not None:
+            if process.stdin is not None:
+                with contextlib.suppress(OSError):
+                    process.stdin.close()
+            try:
+                process.wait(timeout=2.0)
+            except subprocess.TimeoutExpired:
+                with contextlib.suppress(OSError):
+                    process.terminate()
+                try:
+                    process.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    with contextlib.suppress(OSError):
+                        process.kill()
+                    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                        process.wait(timeout=1.0)
+            if process.stdout is not None:
+                with contextlib.suppress(OSError):
+                    process.stdout.close()
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=1.0)

@@ -237,7 +237,7 @@ def _work(args: argparse.Namespace) -> bool:
     family = repo.worker(config, "build", design, tool)[0]
     on_codex = family == "codex"
     on_agy = family == "antigravity"
-    remote = box_rounds.candidate(top, config, family, merge_first)
+    remote = box_rounds.candidate(top, config, family, merge_first, allow_busy=True)
 
     def local_native() -> bool:
         # Native Codex children inherit the coordinator's tier. The SDK can request normal speed.
@@ -298,6 +298,20 @@ def _work(args: argparse.Namespace) -> bool:
     # commit, and leave none running when this ends, whether it succeeds, fails or is interrupted.
     # The round then waits for one of the machine's agent slots.
     with contextlib.ExitStack() as holding:
+        def switch_local(reacquire: bool) -> None:
+            nonlocal is_native, kind, chosen, building, claude, owner, admission, thread, fresh
+            is_native = local_native()
+            if is_native:
+                kind = kind if claude_frontend else native_kind
+                chosen, building = build_choice(kind, is_native)
+            claude = (["--model", chosen["model"], "--effort", chosen["effort"]]
+                      if _ready(top, config, kind, family, design, is_native) else [])
+            owner, admission = box_rounds.fallback_work_slot(
+                holding, top, item, kind, chosen, admission,
+                is_native=is_native, on_codex=on_codex, building=building, reacquire=reacquire)
+            if is_native and reacquire:
+                thread, fresh = None, "the Linux machine did not accept the build"
+
         if is_native:
             owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
             print(building, flush=True)
@@ -305,8 +319,10 @@ def _work(args: argparse.Namespace) -> bool:
             holding.enter_context(codex.hold(top, item, kind, notes=True))
             if not remote and not on_codex:
                 print(building, flush=True)
-            admission = holding.enter_context(machine.agent_slot(
-                top, "work", item, chosen.get("model"), chosen.get("effort"), remote=remote))
+            was_busy = bool(remote and remote.get("busy"))
+            admission, remote = box_rounds.enter_work_slot(holding, top, item, chosen, remote)
+            if was_busy and not remote:
+                switch_local(False)
         box_rounds.require_recovered(top, item)
         if on_codex and not is_native and not remote:
             codex.recover(top, item)
@@ -394,27 +410,7 @@ def _work(args: argparse.Namespace) -> bool:
         if remote:
             remote = box_rounds.prepare(top, remote)
             if not remote:
-                is_native = local_native()
-                if is_native:
-                    if not claude_frontend:
-                        kind = native_kind
-                    chosen, building = build_choice(kind, is_native)
-                claude = _ready(top, config, kind, family, design, is_native)
-                if claude:
-                    claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
-                holding.close()
-                if is_native:
-                    print(building, flush=True)
-                    owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
-                    thread, fresh = None, "the Linux machine did not accept the build"
-                else:
-                    holding.enter_context(codex.hold(top, item, kind, notes=True))
-                    admission = holding.enter_context(machine.agent_slot(
-                        top, "work", item, chosen["model"], chosen["effort"]))
-                    if on_codex:
-                        codex.recover(top, item)
-                    else:
-                        print(building, flush=True)
+                switch_local(True)
                 box_rounds.require_recovered(top, item)
                 admission["round"] = round_number
         place = "sample" if repo.sample_data(top, config) else _test_place(top)

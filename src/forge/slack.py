@@ -3,15 +3,101 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
+import shlex
+import signal
 import stat
 import subprocess
 import sys
 from threading import Event, Lock, Thread
+import time
 import tomllib
 
 from forge import machine, repo, slack_inbox
+from forge.state import settings as forge_settings
 
 MANIFEST = Path(__file__).with_name("templates") / "slack-app-manifest.json"
+USER_ID_PATTERN = re.compile(r"^[UW][A-Za-z0-9]+$")
+BACKGROUND_START_TIMEOUT = 15.0
+STOP_TIMEOUT = 10.0
+_TOKEN_REDACT_PATTERN = re.compile(r"\b(?:xapp|xoxb)-[A-Za-z0-9._-]+")
+_FORBIDDEN_TOKEN_FLAGS = frozenset({
+    "--app-token",
+    "--bot-token",
+    "--app_token",
+    "--bot_token",
+    "-app-token",
+    "-bot-token",
+})
+
+
+def _contains_cli_token(argv: list[str]) -> bool:
+    is_setup = any(arg == "setup" for arg in argv)
+    for arg in argv:
+        lowered = arg.lower()
+        flag_name, has_eq, flag_value = lowered.partition("=")
+        if flag_name in _FORBIDDEN_TOKEN_FLAGS:
+            return True
+        if has_eq and ("xapp-" in flag_value or "xoxb-" in flag_value):
+            return True
+        if is_setup and ("xapp-" in lowered or "xoxb-" in lowered):
+            return True
+    return False
+
+
+class _SafeArgumentParser(argparse.ArgumentParser):
+    def __init__(self, *args, sanitize_errors: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._sanitize_errors = sanitize_errors
+
+    def error(self, message: str) -> None:
+        if self._sanitize_errors:
+            self.exit(
+                2,
+                "forge-slack setup: Invalid or unrecognized arguments. "
+                "Do not pass Slack tokens or JSON payloads on the command line; "
+                "run `forge-slack setup --help` for supported options.\n",
+            )
+        super().error(message)
+
+
+def repo_slack_config(project_path: Path) -> dict:
+    """Read and validate the optional non-secret [slack] section from a repo's forge.toml."""
+    path = project_path / "forge.toml"
+    if not path.is_file():
+        return {}
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeError):
+        raise ValueError(f"Fix the TOML syntax in {path}.") from None
+    secret_path = forge_settings._find_slack_secret_key(raw)
+    if secret_path is not None:
+        raise ValueError(
+            f"Refusing {secret_path} in {path}: keep Slack tokens in private 0600 ~/.config/forge/slack.toml."
+        )
+    table = raw.get("slack")
+    if table is None:
+        return {}
+    problem = forge_settings._slack_problem(table)
+    if problem:
+        raise ValueError(f"Invalid [slack] in {path}: {problem}.")
+    return dict(table)
+
+
+def _merge_people(
+    repo_people: dict[str, str] | None,
+    private_people: dict[str, str] | None,
+) -> dict[str, str]:
+    merged: dict[str, str] = {}
+    lower_to_key: dict[str, str] = {}
+    for source in (repo_people or {}, private_people or {}):
+        for person_name, uid in source.items():
+            prev_key = lower_to_key.get(person_name.lower())
+            if prev_key is not None and prev_key != person_name:
+                del merged[prev_key]
+            merged[person_name] = uid
+            lower_to_key[person_name.lower()] = person_name
+    return merged
 
 
 def config(directory: Path) -> dict:
@@ -34,32 +120,162 @@ def config(directory: Path) -> dict:
     for opt_key in ("machine", "coordinator_name"):
         if opt_key in data and not isinstance(data[opt_key], str):
             raise ValueError(f"Set {opt_key} to a string in slack.toml.")
-    bots = data.get("bots")
-    if not isinstance(bots, dict) or not all(isinstance(owner, str) for owner in bots.values()):
+    private_bots = data.get("bots")
+    if private_bots is not None and (
+            not isinstance(private_bots, dict)
+            or not all(isinstance(owner, str) for owner in private_bots.values())):
         raise ValueError("Set a bot-to-user map in [bots] in slack.toml.")
+    private_people = data.get("people")
+    if private_people is not None:
+        if not isinstance(private_people, dict):
+            raise ValueError("Set [people] to a name-to-user-ID map in slack.toml.")
+        seen_people: set[str] = set()
+        for person_name, uid in private_people.items():
+            if (not isinstance(person_name, str) or not person_name
+                    or person_name.split() != [person_name] or ":" in person_name
+                    or person_name.startswith("@") or person_name.lower() == "forge-all"
+                    or person_name.lower() in seen_people
+                    or not isinstance(uid, str) or not USER_ID_PATTERN.fullmatch(uid)):
+                raise ValueError(
+                    "Set [people] to unique single-word names (without ':' or whitespace) "
+                    "mapped to Slack user IDs (U... or W...) in slack.toml."
+                )
+            seen_people.add(person_name.lower())
     projects = data.get("projects")
     if not isinstance(projects, dict) or not projects:
         raise ValueError("Set [projects] in slack.toml.")
-    channels = set()
-    for project in projects.values():
-        channel = project.get("channel") if isinstance(project, dict) else None
-        sessions = project.get("sessions") if isinstance(project, dict) else None
-        if (not isinstance(channel, str) or not channel or channel in channels
+    merged_projects: dict[str, dict] = {}
+    any_repo_bots = False
+    by_channel: dict[str, list[tuple[str, dict]]] = {}
+    for project_path, project in projects.items():
+        if not isinstance(project, dict):
+            raise ValueError("Give each Slack project a channel and named sessions.")
+        repo_slack = repo_slack_config(Path(project_path))
+        repo_bots = repo_slack.get("bots") if isinstance(repo_slack.get("bots"), dict) else {}
+        repo_people = repo_slack.get("people") if isinstance(repo_slack.get("people"), dict) else {}
+        if repo_bots:
+            any_repo_bots = True
+        merged_project = dict(project)
+        if "channel" not in merged_project and "channel" in repo_slack:
+            merged_project["channel"] = repo_slack["channel"]
+        if "alias" not in merged_project and "alias" in repo_slack:
+            merged_project["alias"] = repo_slack["alias"]
+        merged_project["bots"] = {**repo_bots, **(private_bots or {})}
+        proj_people = _merge_people(repo_people, private_people)
+        if proj_people or private_people is not None:
+            merged_project["people"] = proj_people
+        channel = merged_project.get("channel")
+        sessions = merged_project.get("sessions")
+        if (not isinstance(channel, str) or not channel
                 or not isinstance(sessions, list) or not sessions
                 or not all(isinstance(name, str) and name and name.split() == [name]
                            and ":" not in name for name in sessions)
                 or len(set(sessions)) != len(sessions)):
-            raise ValueError("Give each Slack project a distinct channel and named sessions.")
-        names = project.get("names")
+            raise ValueError("Give each Slack project a channel and distinct named sessions.")
+        alias = merged_project.get("alias")
+        if alias is not None and (
+                not isinstance(alias, str) or not alias or alias.split() != [alias]
+                or ":" in alias):
+            raise ValueError("Set alias to a single word without ':' in [projects] in slack.toml.")
+        names = merged_project.get("names")
         if names is not None and (
                 not isinstance(names, dict)
                 or not all(isinstance(k, str) and isinstance(v, str) for k, v in names.items())):
             raise ValueError("Set [projects.<path>.names] to a session-to-name map in slack.toml.")
-        is_main = project.get("main", True)
+        is_main = merged_project.get("main", True)
         if not isinstance(is_main, bool):
             raise ValueError("Set main to true or false in [projects] in slack.toml.")
-        channels.add(channel)
+        merged_projects[project_path] = merged_project
+        by_channel.setdefault(channel, []).append((project_path, merged_project))
+    if private_bots is None and not any_repo_bots:
+        raise ValueError("Set a bot-to-user map in [bots] in slack.toml.")
+    data["bots"] = dict(private_bots) if private_bots is not None else {}
+    if private_people is not None:
+        data["people"] = dict(private_people)
+    data["projects"] = merged_projects
+    for channel, entries in by_channel.items():
+        if len(entries) <= 1:
+            continue
+        seen_aliases: set[str] = set()
+        seen_sessions: set[str] = set()
+        token_targets: dict[str, tuple[str, str]] = {}
+        main_count = 0
+        for project_path, project in entries:
+            alias = project.get("alias")
+            sessions = project["sessions"]
+            if not alias:
+                raise ValueError(
+                    f"Projects sharing Slack channel {channel} must each set a distinct alias "
+                    "in slack.toml (pass --alias in forge-slack setup)."
+                )
+            if alias in seen_aliases:
+                raise ValueError(
+                    f"Duplicate alias '{alias}' on shared Slack channel {channel}; "
+                    "give each project on that channel a distinct alias in slack.toml."
+                )
+            seen_aliases.add(alias)
+            if project.get("main", True):
+                main_count += 1
+            for sess_name in sessions:
+                if sess_name in seen_sessions:
+                    raise ValueError(
+                        f"Duplicate session '{sess_name}' on shared Slack channel {channel}; "
+                        "give each project on that channel distinct session names in slack.toml."
+                    )
+                seen_sessions.add(sess_name)
+                target = (project_path, sess_name)
+                existing_target = token_targets.get(sess_name)
+                if existing_target is not None and existing_target != target:
+                    raise ValueError(
+                        f"Routing token '{sess_name}' collides across aliases and sessions on "
+                        f"Slack channel {channel}; give every project on that channel distinct "
+                        "aliases and session names in slack.toml."
+                    )
+                token_targets[sess_name] = target
+            alias_target = (project_path, sessions[0])
+            existing_target = token_targets.get(alias)
+            if existing_target is not None and existing_target != alias_target:
+                raise ValueError(
+                    f"Routing token '{alias}' collides across aliases and sessions on "
+                    f"Slack channel {channel}; give every project on that channel distinct "
+                    "aliases and session names in slack.toml."
+                )
+            token_targets[alias] = alias_target
+        if main_count > 1:
+            raise ValueError(
+                f"Multiple projects on shared Slack channel {channel} have main = true; "
+                "set main = false (or pass --secondary) on secondary projects in slack.toml."
+            )
     return data
+
+
+def channel_routing(data: dict) -> tuple[
+    dict[str, list[str]],
+    dict[str, dict[str, str]],
+    dict[str, str | None],
+    dict[tuple[str, str], str],
+]:
+    """Build per-channel session lists, token-to-session maps, main sessions, and checkout owners."""
+    all_sessions: dict[str, list[str]] = {}
+    token_to_session: dict[str, dict[str, str]] = {}
+    main_session: dict[str, str | None] = {}
+    session_checkouts: dict[tuple[str, str], str] = {}
+    for project_path, project in data["projects"].items():
+        channel = project["channel"]
+        sessions = project["sessions"]
+        all_sessions.setdefault(channel, []).extend(sessions)
+        tokens = token_to_session.setdefault(channel, {})
+        for sess_name in sessions:
+            tokens[sess_name] = sess_name
+            session_checkouts[(channel, sess_name)] = project_path
+        alias = project.get("alias")
+        if isinstance(alias, str) and alias:
+            tokens.setdefault(alias, sessions[0])
+        if project.get("main", True):
+            main_session[channel] = sessions[0]
+        else:
+            main_session.setdefault(channel, None)
+    return all_sessions, token_to_session, main_session, session_checkouts
 
 
 def _warn_dropped(session: str, dropped: int) -> None:
@@ -71,14 +287,353 @@ def _warn_dropped(session: str, dropped: int) -> None:
         )
 
 
-def channel_session(path: Path, channel: str, session: str, *, replace: bool = False) -> None:
+def _sanitize_log_text(text: str, data: dict) -> str:
+    sanitized = text
+    for key in ("app_token", "bot_token"):
+        secret = data.get(key)
+        if isinstance(secret, str) and secret:
+            sanitized = sanitized.replace(secret, "[redacted]")
+    return _TOKEN_REDACT_PATTERN.sub("[redacted]", sanitized)
+
+
+def _log_size(log_path: Path) -> int:
+    if not log_path.exists():
+        return 0
+    try:
+        info = log_path.lstat()
+        slack_inbox.private(log_path, info, stat.S_IFREG, 0o600)
+        return info.st_size
+    except (OSError, ValueError):
+        return 0
+
+
+def _read_log_lines(log_path: Path, offset: int, data: dict) -> list[str]:
+    if not log_path.exists():
+        return []
+    try:
+        fd = os.open(log_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            slack_inbox.private(log_path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+            stream.seek(offset)
+            chunk = stream.read(4096).decode("utf-8", errors="replace")
+    except (OSError, ValueError):
+        return []
+    result: list[str] = []
+    for raw in chunk.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("forge-slack: "):
+            line = line[len("forge-slack: "):]
+        result.append(_sanitize_log_text(line, data))
+    return result
+
+
+def _read_startup_error(log_path: Path, offset: int, data: dict) -> str:
+    lines = _read_log_lines(log_path, offset, data)
+    return lines[-1] if lines else ""
+
+
+def _read_shutdown_error(log_path: Path, offset: int, data: dict) -> str:
+    for line in reversed(_read_log_lines(log_path, offset, data)):
+        if "Slack Socket Mode did not close cleanly" in line or "Slack Socket Mode close failed" in line:
+            return line
+    return ""
+
+
+def _build_status(directory: Path, data: dict) -> dict:
+    inbox_path = slack_inbox.inbox(directory, data["user_id"])
+    live = slack_inbox.query_status(inbox_path)
+    lock_held = True if live is not None else slack_inbox.is_lock_held(inbox_path)
+    status_unavailable = live is None and lock_held
+    live_by_key = {
+        (item["channel"], item["session"]): item
+        for item in (live.get("sessions", []) if live is not None else [])
+    }
+    projects: list[dict] = []
+    sessions: list[dict] = []
+    for path_str, project in data["projects"].items():
+        channel = project["channel"]
+        proj_entry: dict = {
+            "path": path_str,
+            "channel": channel,
+            "main": bool(project.get("main", True)),
+            "sessions": list(project["sessions"]),
+        }
+        if project.get("alias"):
+            proj_entry["alias"] = project["alias"]
+        projects.append(proj_entry)
+        for sess_name in project["sessions"]:
+            info = live_by_key.get((channel, sess_name))
+            if info is not None:
+                sessions.append(dict(info))
+            else:
+                sessions.append({
+                    "channel": channel,
+                    "session": sess_name,
+                    "mode": "unarmed",
+                    "armed": False,
+                    "queued": 0,
+                })
+    report: dict = {
+        "running": live is not None or lock_held,
+        "connected": (
+            bool(live.get("connected", False))
+            if live is not None
+            else (None if status_unavailable else False)
+        ),
+        "pid": live.get("pid") if live is not None else None,
+        "projects": projects,
+        "sessions": sessions,
+    }
+    if status_unavailable:
+        report["status_unavailable"] = True
+        report["note"] = (
+            "A live Slack listener holds the inbox lock but did not answer status requests "
+            "(likely an older foreground listener or an unresponsive process). Stop that "
+            "forge-slack listen process (for example with Ctrl-C in its terminal), then "
+            "restart with: forge-slack listen --background"
+        )
+    return report
+
+
+def _format_status(report: dict) -> str:
+    mode_labels = {
+        "wait": "armed (wait)",
+        "channel": "armed (channel)",
+        "codex": "bound (codex)",
+        "rearming": "re-arming (wait)",
+        "unarmed": "unarmed",
+    }
+    unavailable = bool(report.get("status_unavailable"))
+    if unavailable:
+        lines = [
+            "Slack listener: running (status unavailable; older or unresponsive listener)",
+            "Slack connection: unknown",
+        ]
+    elif report["running"]:
+        lines = [
+            f"Slack listener: running (pid {report['pid']})",
+            f"Slack connection: {'connected' if report['connected'] else 'disconnected'}",
+        ]
+    else:
+        lines = [
+            "Slack listener: stopped",
+            "Slack connection: disconnected",
+        ]
+    lines.append("Projects:")
+    sessions_by_key = {(item["channel"], item["session"]): item for item in report["sessions"]}
+    for project in report["projects"]:
+        alias_suffix = f", alias {project['alias']}" if project.get("alias") else ""
+        lines.append(f"  {project['path']} (channel {project['channel']}{alias_suffix}):")
+        if report["running"] and not unavailable:
+            for sess_name in project["sessions"]:
+                info = sessions_by_key.get((project["channel"], sess_name), {})
+                state = mode_labels.get(info.get("mode", "unarmed"), "unarmed")
+                queued = int(info.get("queued", 0))
+                lines.append(f"    {sess_name}: {state}, {queued} queued")
+        else:
+            lines.append(f"    sessions: {', '.join(project['sessions'])}")
+    if unavailable:
+        lines.append(
+            "Stop the existing forge-slack listen process (for example with Ctrl-C in its "
+            "terminal), then restart with: forge-slack listen --background"
+        )
+    elif not report["running"]:
+        lines.append("Start it with: forge-slack listen --background")
+    return "\n".join(lines)
+
+
+def _start_background_listener(directory: Path, data: dict) -> int:
+    inbox_path = slack_inbox.inbox(directory, data["user_id"])
+    if slack_inbox.is_lock_held(inbox_path) or slack_inbox.query_status(inbox_path) is not None:
+        raise ValueError("That Slack listener is already running.")
+    log_path = slack_inbox.log_file(directory)
+    log_fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
+    try:
+        info = os.fstat(log_fd)
+        slack_inbox.private(log_path, info, stat.S_IFREG, 0o600)
+        log_offset = info.st_size
+        proc = subprocess.Popen(
+            [sys.executable, "-P", "-m", "forge.slack", "listen"],
+            stdin=subprocess.DEVNULL,
+            stdout=log_fd,
+            stderr=log_fd,
+            start_new_session=True,
+            close_fds=True,
+        )
+    finally:
+        os.close(log_fd)
+    deadline = time.monotonic() + BACKGROUND_START_TIMEOUT
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            detail = _read_startup_error(log_path, log_offset, data)
+            if detail:
+                raise ValueError(f"Slack listener failed to start ({detail}). Check {log_path} for details.")
+            raise ValueError(f"Slack listener failed to start. Check {log_path} for details.")
+        live = slack_inbox.query_status(inbox_path)
+        if live is not None and live.get("pid") == proc.pid and live.get("connected"):
+            print(f"Slack listener started in the background (pid {proc.pid}).")
+            return 0
+        time.sleep(0.05)
+    proc.terminate()
+    try:
+        proc.wait(timeout=2)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=2)
+    raise ValueError(
+        f"Slack listener did not connect to Slack within {int(BACKGROUND_START_TIMEOUT)}s. "
+        f"Check {log_path} for details."
+    )
+
+
+def _is_listener_cmdline(tokens: list[str]) -> bool:
+    if not tokens:
+        return False
+    first = tokens[0]
+    if first == "forge-slack" or first.endswith("/forge-slack"):
+        return tokens[1:] == ["listen"]
+    idx = 1
+    while idx < len(tokens):
+        tok = tokens[idx]
+        if tok == "-m":
+            return (
+                idx + 2 < len(tokens)
+                and tokens[idx + 1] == "forge.slack"
+                and tokens[idx + 2:] == ["listen"]
+            )
+        if tok in ("-c", "--"):
+            return False
+        if tok.startswith("-"):
+            idx += 2 if tok in ("-W", "-X") else 1
+            continue
+        return (tok == "forge-slack" or tok.endswith("/forge-slack")) and tokens[idx + 1:] == ["listen"]
+    return False
+
+
+def _inspect_listener_pid(pid: int) -> bool | None:
+    if Path("/proc").is_dir():
+        proc_dir = Path(f"/proc/{pid}")
+        try:
+            uid = proc_dir.stat().st_uid
+            status_text = (proc_dir / "status").read_text(encoding="utf-8", errors="replace")
+            raw_cmdline = (proc_dir / "cmdline").read_bytes()
+        except FileNotFoundError:
+            return None
+        except OSError:
+            return False
+        for line in status_text.splitlines():
+            if line.startswith("State:"):
+                if line.split(":", 1)[1].strip().startswith("Z"):
+                    return None
+                break
+        if uid != os.getuid():
+            return False
+        tokens = [
+            part.decode("utf-8", errors="replace")
+            for part in raw_cmdline.split(b"\x00")
+            if part
+        ]
+        return _is_listener_cmdline(tokens)
+    try:
+        result = subprocess.run(
+            ["ps", "-ww", "-o", "uid=,stat=,args=", "-p", str(pid)],
+            capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    line = result.stdout.strip()
+    if result.returncode != 0 or not line:
+        return None
+    parts = line.split(None, 2)
+    if len(parts) < 3:
+        return False
+    uid_str, proc_stat, cmdline = parts
+    if proc_stat.startswith("Z"):
+        return None
+    try:
+        uid = int(uid_str)
+    except ValueError:
+        return False
+    if uid != os.getuid():
+        return False
+    try:
+        tokens = shlex.split(cmdline)
+    except ValueError:
+        tokens = cmdline.split()
+    return _is_listener_cmdline(tokens)
+
+
+def _stop_listener(directory: Path, data: dict) -> int:
+    pid_path = slack_inbox.pid_file(directory, data["user_id"])
+    inbox_path = slack_inbox.inbox(directory, data["user_id"])
+    lock_held = slack_inbox.is_lock_held(inbox_path)
+    live = slack_inbox.query_status(inbox_path)
+    if not pid_path.exists():
+        if lock_held:
+            raise ValueError(
+                "A live Slack listener holds the inbox lock without a PID file (likely an older "
+                "foreground listener). Stop that forge-slack listen process manually (for example "
+                "with Ctrl-C in its terminal) before restarting."
+            )
+        print("Slack listener is already stopped.")
+        return 0
+    pid = slack_inbox.read_pid_file(pid_path)
+    if not lock_held:
+        pid_path.unlink(missing_ok=True)
+        print("Slack listener is already stopped (removed stale PID file).")
+        return 0
+    if live is None:
+        raise ValueError(
+            "A live Slack listener holds the inbox lock but did not answer status requests "
+            "(likely an older or unresponsive listener). Stop that forge-slack listen process "
+            "manually (for example with Ctrl-C in its terminal) before restarting."
+        )
+    live_pid = live.get("pid")
+    if pid is None or live_pid != pid:
+        raise ValueError(
+            f"Refusing to stop PID {pid}: this inbox is owned by PID {live_pid}."
+        )
+    if _inspect_listener_pid(pid) is not True:
+        raise ValueError(
+            f"Refusing to stop PID {pid}: it does not belong to your forge-slack listen process."
+        )
+    log_path = slack_inbox.log_file(directory)
+    log_offset = _log_size(log_path)
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        pid_path.unlink(missing_ok=True)
+        print("Slack listener is already stopped.")
+        return 0
+    deadline = time.monotonic() + STOP_TIMEOUT
+    while time.monotonic() < deadline:
+        alive = _inspect_listener_pid(pid) is True
+        if (not alive and not pid_path.exists() and not inbox_path.exists()
+                and not slack_inbox.is_lock_held(inbox_path)):
+            close_detail = _read_shutdown_error(log_path, log_offset, data)
+            if close_detail:
+                raise ValueError(
+                    f"Stopped Slack listener (pid {pid}), but closing Slack Socket Mode failed "
+                    f"({close_detail}). Check {log_path} for details."
+                )
+            print(f"Stopped Slack listener (pid {pid}).")
+            return 0
+        time.sleep(0.05)
+    raise ValueError(f"Slack listener (pid {pid}) did not stop within {int(STOP_TIMEOUT)}s.")
+
+
+def channel_session(path: Path, channel: str, session: str, *, checkout: str | None = None,
+                    replace: bool = False) -> None:
     """Offer the local inbox as a Claude Code stdio channel and reconnect if the listener restarts."""
     output = Lock()
     done = Event()
     current_conn_lock = Lock()
-    initial_conn, initial_stream, initial_reply = slack_inbox._connect(
-        path, {"action": "channel", "channel": channel, "session": session, "replace": replace},
-    )
+    initial_request = {"action": "channel", "channel": channel, "session": session, "replace": replace}
+    if checkout:
+        initial_request["checkout"] = checkout
+    initial_conn, initial_stream, initial_reply = slack_inbox._connect(path, initial_request)
     current_conn = [initial_conn]
     _warn_dropped(session, int(initial_reply.get("dropped_before") or 0))
 
@@ -123,11 +678,16 @@ def channel_session(path: Path, channel: str, session: str, *, replace: bool = F
                     return
                 delay = min(delay * 2, 0.5)
                 try:
-                    conn, stream, reply = slack_inbox._connect(
-                        path,
-                        {"action": "channel", "channel": channel, "session": session,
-                         "replace": False},
-                    )
+                    reconnect_request = {
+                        "action": "channel", "channel": channel, "session": session,
+                        "replace": False,
+                    }
+                    if checkout:
+                        reconnect_request["checkout"] = checkout
+                    conn, stream, reply = slack_inbox._connect(path, reconnect_request)
+                except slack_inbox.CheckoutMismatchError as error:
+                    print(f"forge-slack: {error}", file=sys.stderr, flush=True)
+                    return
                 except (ValueError, OSError):
                     continue
                 with current_conn_lock:
@@ -171,8 +731,11 @@ def channel_session(path: Path, channel: str, session: str, *, replace: bool = F
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    is_setup = any(arg == "setup" for arg in raw_args)
+    parser = _SafeArgumentParser(
         prog="forge-slack", formatter_class=argparse.RawDescriptionHelpFormatter,
+        sanitize_errors=is_setup,
         epilog="""Setup on each laptop:
   1. Run `forge-slack manifest` and create a Slack app from that manifest.
      Public channels use `message.channels` with `channels:history`.
@@ -214,7 +777,42 @@ def main(argv=None) -> int:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("manifest", help="Print the shipped Slack app manifest JSON")
-    commands.add_parser("listen", help="Receive Slack events for configured projects")
+    setup_parser = commands.add_parser(
+        "setup",
+        help="Configure ~/.config/forge/slack.toml with token verification and channel check",
+        sanitize_errors=True,
+    )
+    setup_parser.add_argument(
+        "--non-interactive", action="store_true",
+        help="Read tokens from FORGE_SLACK_APP_TOKEN/FORGE_SLACK_BOT_TOKEN or --tokens-stdin without prompting",
+    )
+    setup_parser.add_argument(
+        "--tokens-stdin", action="store_true",
+        help="Read JSON {\"app_token\": ..., \"bot_token\": ...} from piped stdin (requires --non-interactive)",
+    )
+    setup_parser.add_argument("--user-id", help="Your Slack user ID (U... or W...)")
+    setup_parser.add_argument("--channel", help="Slack channel ID for this project (C... or G...)")
+    setup_parser.add_argument(
+        "--session", action="append", dest="sessions",
+        help="Session name for this project (repeatable; defaults to main)",
+    )
+    setup_parser.add_argument("--name", help="Your friendly teammate name for [people]")
+    setup_parser.add_argument("--alias", help="Optional single-word project alias")
+    setup_parser.add_argument("--machine", help="Optional machine label for Slack signatures")
+    setup_parser.add_argument(
+        "--secondary", action="store_true",
+        help="Mark this checkout as a secondary machine (main = false)",
+    )
+    listen_parser = commands.add_parser("listen", help="Receive Slack events for configured projects")
+    listen_parser.add_argument(
+        "--background", action="store_true",
+        help="Start the listener in the background and wait until Slack connects",
+    )
+    status_parser = commands.add_parser(
+        "status", help="Show Slack listener, connection, project, and session status",
+    )
+    status_parser.add_argument("--json", action="store_true", dest="as_json", help="Print status as JSON")
+    commands.add_parser("stop", help="Stop the running Slack listener cleanly")
     wait_parser = commands.add_parser("wait", help="Wait for one Slack message for a Claude session")
     wait_parser.add_argument("session")
     wait_parser.add_argument("--replace", action="store_true", help="Take over a Codex-bound session")
@@ -230,7 +828,10 @@ def main(argv=None) -> int:
     channel_parser.add_argument("--replace", action="store_true", help="Take over a Codex-bound session")
     send_parser = commands.add_parser("send", help="Post a project update or threaded reply to Slack")
     send_parser.add_argument("message", help="Message text to post")
-    send_parser.add_argument("--to", help="Destination: <@USER_ID>, <@USER_ID> <session>:, or forge-all")
+    send_parser.add_argument(
+        "--to",
+        help="Destination: <@USER_ID>, <@USER_ID> <session>:, <name>, @<name>, <name> <session>:, or forge-all",
+    )
     send_parser.add_argument(
         "--session",
         help="Sending session name from slack.toml (defaults to the first session)",
@@ -247,7 +848,15 @@ def main(argv=None) -> int:
     send_parser.add_argument("--item", help="Optional active story or task key for the signature")
     send_parser.add_argument("--host", help="Optional host label override (auto-detected when omitted)")
     send_parser.add_argument("--name", help="Optional custom coordinator name override")
-    args = parser.parse_args(argv)
+    if _contains_cli_token(raw_args):
+        print(
+            "forge-slack: Do not pass Slack tokens as command-line arguments. "
+            "Use interactive hidden prompts, FORGE_SLACK_APP_TOKEN and FORGE_SLACK_BOT_TOKEN, "
+            "or piped --tokens-stdin.",
+            file=sys.stderr,
+        )
+        return 2
+    args = parser.parse_args(raw_args)
     if args.command == "manifest":
         print(MANIFEST.read_text(encoding="utf-8"), end="")
         return 0
@@ -256,8 +865,37 @@ def main(argv=None) -> int:
         return 1
     directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "forge"
     try:
+        if args.command == "setup":
+            from forge import slack_setup
+
+            try:
+                checkout = machine.main_checkout(Path.cwd())
+            except subprocess.CalledProcessError:
+                raise ValueError("Run forge-slack setup from a project checkout.") from None
+            print(slack_setup.run_setup(
+                directory,
+                checkout=checkout,
+                non_interactive=args.non_interactive,
+                tokens_stdin=args.tokens_stdin,
+                user_id=args.user_id,
+                channel=args.channel,
+                sessions=args.sessions,
+                name=args.name,
+                alias=args.alias,
+                machine_label=args.machine,
+                secondary=args.secondary,
+            ))
+            return 0
         data = config(directory)
+        if args.command == "status":
+            report = _build_status(directory, data)
+            print(json.dumps(report) if args.as_json else _format_status(report))
+            return 0
+        if args.command == "stop":
+            return _stop_listener(directory, data)
         if args.command == "listen":
+            if args.background:
+                return _start_background_listener(directory, data)
             from forge import slack_transport
 
             slack_transport.listen(directory, data)
@@ -293,7 +931,7 @@ def main(argv=None) -> int:
 
                 message, _ = slack_inbox.wait_one(
                     path, project["channel"], args.session,
-                    replace=args.replace, on_armed=announce,
+                    checkout=str(checkout), replace=args.replace, on_armed=announce,
                 )
                 print(json.dumps(message))
             elif args.command == "bind":
@@ -314,7 +952,10 @@ def main(argv=None) -> int:
                         file=sys.stderr, flush=True,
                     )
             else:
-                channel_session(path, project["channel"], args.session, replace=args.replace)
+                channel_session(
+                    path, project["channel"], args.session,
+                    checkout=str(checkout), replace=args.replace,
+                )
     except KeyboardInterrupt:
         return 0
     except (ValueError, OSError, repo.Refused) as error:

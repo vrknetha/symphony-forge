@@ -42,6 +42,7 @@ changes priority across linked worktrees. Holds, dependencies and checks still a
 Forge checks local and published branches, checkouts, pull requests and saved starts.
 Early plans wait for checkout. Approved parts appear without one.
 Keep folders in place while checking cleanup records.
+The runner resumes fixes, parts and early plans from this inventory under the merge setting and retries pending cleanups.
 Removed parts free their files. `forge next` names each branch once. The owner decides when to delete it.
 Add missing After entries so the runner waits. `forge task withdraw <KEY>/<TASK>` saves work and frees files.
 If `forge next` names another coordinator, use one chat to coordinate the repo.
@@ -113,7 +114,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
-| "Connect on Slack" | [Slack setup, hosts, voice and anti-noise](run-reference.md#slack-coordinator-setup) (auto-discovers bot user ID via `auth.test` or optional `bot_user_id` in `slack.toml`) |
+| "Connect on Slack" | Run `forge-slack` (`setup`, `listen --background`, `status`, `stop`): [Slack setup, repo `[slack]`, hot-reload, item cards & anti-noise](run-reference.md#slack-coordinator-setup) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
@@ -673,15 +674,14 @@ this guide.
 After an upgrade, `forge handback` uses the release that opened the build round. Before a new
 round, `forge work` refreshes the work branch from the default branch, then selects the release
 and reads the shared review setting. New repos get the same behavior at setup or adoption.
+New and adopted repos get runner recovery from setup. Existing repos recover earlier work on the first eligible runner pass after upgrade reaches the default branch (excluding upgrade's fix).
 
 If upgrade refuses outside the default branch, move to the main checkout.
 Drop the current fix only if Forge started it and the owner agrees. Then switch to the default
 branch and run `forge upgrade <release>`. The refusal gives these steps in plain words.
 If the upgrade's fix name belongs to a dropped or restored fix with no other work, upgrade
-restores its folder or continues in it. If that fix has other work, the refusal names the
-command to restore or close it. For uncommitted work, it gives the stash command to save
-those edits before the upgrade. It preserves active fixes that were never dropped and names
-their work command. Keep that work and complete the named step first.
+reuses it; otherwise the refusal names the restore, close, stash or work command. Keep active
+or uncommitted work and finish the named step first.
 
 Before starting another upgrade, it removes an earlier upgrade's leftover worktree and local
 branch when its pull request has merged and the checkout has no unpushed or uncommitted work.
@@ -690,11 +690,10 @@ also stay in place; only recognized cache directories may be discarded.
 
 1. Ask which release to move to, recommending the newest.
 2. Follow the upgrade's `Next:` line for any steps required before installation.
-   Forge names active rounds and waits for them to finish. The background
-   runner holds ready rounds until installation finishes. Press Ctrl+C to cancel the wait
-   and let the runner resume. If the target release is already on PATH, upgrade skips the install.
-   Upgrade ends standalone close, merge or merge train commands that only wait for CI.
-   It prints the command to resume them. CI continues on GitHub.
+   Forge waits for active rounds and holds ready ones during install (Ctrl+C cancels the wait
+   so the runner resumes). If the release is already on PATH, upgrade skips install.
+   Upgrade ends standalone CI-waiting close, merge or merge-train commands and prints the resume
+   command while CI continues on GitHub.
 3. Run `forge upgrade <release>` in the main checkout, on the default branch. It installs the
    release, has that release refresh Forge's files in the fix, commits them and closes the fix.
    Its commit includes the upgrade's proof list; close reports tests and review results together.

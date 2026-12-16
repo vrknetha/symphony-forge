@@ -1,41 +1,197 @@
 """Receive Slack Socket Mode events on one connection per person."""
 from collections import OrderedDict
+from decimal import Decimal, InvalidOperation
+import json
 import logging
+import os
 from pathlib import Path
 import re
+import signal
+import stat
+import threading
 from threading import Event, Lock, Thread
+import time
 
 from slack_sdk import WebClient
 from slack_sdk.socket_mode import SocketModeClient
 from slack_sdk.socket_mode.response import SocketModeResponse
 
-from forge import slack_format, slack_inbox, slack_post
+from forge import slack, slack_format, slack_inbox, slack_post
 
 HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>\s]+)>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
+HUMAN_MENTION = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>")
 BOT_ADDRESS = re.compile(r"^(?:forge-all|<@([^>\s]+)>(?:[ \t]+([^\s:]+):)?)$")
 BOT_FROM = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)$")
+HISTORY_CATCHUP_LIMIT = 100
+CONFIG_POLL_INTERVAL = 0.25
+
+
+def _file_stamp(path: Path) -> tuple[int, int, int] | None:
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    return (info.st_ino, info.st_mtime_ns, info.st_size)
+
+
+def _watched_stamps(
+    directory: Path, project_paths: tuple[str, ...],
+) -> tuple[tuple[str, tuple[int, int, int] | None], ...]:
+    paths = [directory / "slack.toml", *(Path(p) / "forge.toml" for p in project_paths)]
+    return tuple((str(p), _file_stamp(p)) for p in paths)
+
+
+def _build_routing_state(cfg: dict, auto_bot_user: str | None) -> dict:
+    projects, channel_tokens, channel_main, session_checkouts = slack.channel_routing(cfg)
+    user_id = cfg["user_id"]
+    fallback_bots = dict(cfg["bots"])
+    fallback_people = dict(cfg.get("people") or {})
+    project_auth: dict[str, dict] = {}
+    channel_projects: dict[str, list[str]] = {}
+    for project_path, project in cfg["projects"].items():
+        ch = project["channel"]
+        channel_projects.setdefault(ch, []).append(project_path)
+        proj_bots = dict(project["bots"]) if isinstance(project.get("bots"), dict) else fallback_bots
+        proj_people = dict(project["people"]) if isinstance(project.get("people"), dict) else fallback_people
+        proj_people_uids = set(proj_people.values())
+        project_auth[project_path] = {
+            "owners": proj_bots,
+            "people_uids": proj_people_uids,
+            "humans": {user_id, *proj_bots.values(), *proj_people_uids},
+            "other_bot_owners": {owner for owner in proj_bots.values() if owner != user_id},
+        }
+    eff_bot_user = cfg.get("bot_user_id") or auto_bot_user
+    targets = {user_id, eff_bot_user} if eff_bot_user else {user_id}
+    return {
+        "projects": projects,
+        "channel_tokens": channel_tokens,
+        "channel_main": channel_main,
+        "session_checkouts": session_checkouts,
+        "project_auth": project_auth,
+        "channel_projects": channel_projects,
+        "targets": targets,
+        "project_paths": tuple(cfg["projects"].keys()),
+    }
+
+
+def _cursor_file(directory: Path, user: str) -> Path:
+    return slack_inbox.pid_file(directory, user).with_name(f"cursor-{user}.json")
+
+
+def _read_cursors(path: Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        slack_inbox.private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+        try:
+            raw = json.load(stream)
+        except ValueError:
+            return {}
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        ch: ts for ch, ts in raw.items()
+        if isinstance(ch, str) and ch and isinstance(ts, str) and ts
+    }
+
+
+def _write_cursors(path: Path, cursors: dict[str, str]) -> None:
+    slack_inbox.write_private_text(path, ".cursor", json.dumps(cursors, indent=2, sort_keys=True) + "\n")
+
+
+def _parse_ts(value: str) -> Decimal | None:
+    if not isinstance(value, str) or not value or not value[0].isdigit():
+        return None
+    try:
+        parsed = Decimal(value)
+    except InvalidOperation:
+        return None
+    return parsed if parsed.is_finite() and parsed >= 0 else None
+
+
+def _client_session_id(client) -> str | None:
+    getter = getattr(client, "session_id", None)
+    if callable(getter):
+        try:
+            sid = getter()
+            return sid if isinstance(sid, str) and sid else None
+        except Exception:
+            return None
+    return None
+
+
+def _socket_connected(client) -> bool:
+    check = getattr(client, "is_connected", None)
+    if callable(check):
+        try:
+            return bool(check())
+        except Exception:
+            return False
+    return True
 
 
 def listen(directory: Path, config: dict) -> None:
     user = config["user_id"]
-    projects = {project["channel"]: project["sessions"] for project in config["projects"].values()}
-    project_main = {
-        project["channel"]: bool(project.get("main", True))
-        for project in config["projects"].values()
-    }
-    owners = config["bots"]
-    humans = {user, *owners.values()}
+    init_projects, _, _, _ = slack.channel_routing(config)
     seen = OrderedDict()
+    seen_ts: OrderedDict[tuple[str, str], None] = OrderedDict()
     outcomes: OrderedDict[tuple[str, str], dict] = OrderedDict()
     lock = Lock()
+    reload_lock = Lock()
+    catchup_lock = Lock()
+    catchup_needed: set[str] = set(init_projects)
+    live_high_water: dict[str, tuple[int, str]] = {}
+    conn_gen = [0]
+    last_seen_session: list[str | None] = [None]
+    initial_catchup_started = [False]
+    connect_ts = [f"{time.time():.6f}"]
     logger = logging.getLogger("forge.slack")
+    cursor_path = _cursor_file(directory, user)
+    delivered_path = cursor_path.with_name(f"delivered-{user}.json")
+    try:
+        cursors = _read_cursors(cursor_path)
+    except (OSError, ValueError):
+        cursors = {}
+        logger.warning("Could not read Slack cursor file; starting with empty catch-up cursors.")
+    startup_cursors: dict[str, Decimal] = {
+        ch: parsed
+        for ch, ts in cursors.items()
+        if (parsed := _parse_ts(ts)) is not None
+    }
+    outstanding_seen: dict[str, dict[str, str]] = {}
+    if delivered_path.exists():
+        try:
+            fd = os.open(delivered_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as stream:
+                slack_inbox.private(delivered_path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+                raw_delivered = json.load(stream)
+        except (OSError, ValueError):
+            raw_delivered = {}
+            logger.warning("Could not read Slack delivered-wake file; starting with empty dedup cache.")
+        if isinstance(raw_delivered, dict):
+            for ch, entries in raw_delivered.items():
+                if ch not in init_projects or not isinstance(entries, dict):
+                    continue
+                floor = startup_cursors.get(ch)
+                kept: dict[str, str] = {}
+                for ts, ev_id in entries.items():
+                    parsed = _parse_ts(ts) if isinstance(ts, str) else None
+                    if parsed is None or (floor is not None and parsed <= floor):
+                        continue
+                    kept[ts] = ev_id if isinstance(ev_id, str) else ""
+                    seen_ts[(ch, ts)] = None
+                    if isinstance(ev_id, str) and ev_id:
+                        seen[ev_id] = None
+                if kept:
+                    outstanding_seen[ch] = kept
     sdk_log = logging.Logger("forge.slack.sdk")
     sdk_log.disabled = True
     stop = Event()
     web_client = WebClient(token=config["bot_token"], logger=sdk_log)
     react_client = slack_post.reaction_client(config["bot_token"])
-    bot_user = config.get("bot_user_id")
-    if not bot_user:
+    auto_bot_user: str | None = None
+    if not config.get("bot_user_id"):
         try:
             auth = web_client.auth_test()
             resolved = (
@@ -50,8 +206,41 @@ def listen(directory: Path, config: dict) -> None:
                 "set bot_user_id in slack.toml to accept bot mentions."
             )
         if isinstance(resolved, str) and resolved.startswith(("U", "W")):
-            bot_user = resolved
-    targets = {user, bot_user} if bot_user else {user}
+            auto_bot_user = resolved
+    routing = [_build_routing_state(config, auto_bot_user)]
+    last_stamps = [_watched_stamps(directory, routing[0]["project_paths"])]
+
+    def _maybe_reload_config() -> None:
+        with reload_lock:
+            stamps = _watched_stamps(directory, routing[0]["project_paths"])
+            if stamps == last_stamps[0]:
+                return
+            last_stamps[0] = stamps
+            try:
+                reloaded = slack.config(directory)
+            except (ValueError, OSError) as err:
+                detail = slack._sanitize_log_text(str(err), config)
+                logger.warning(
+                    "Ignoring invalid Slack config reload (%s); keeping previous active routing.",
+                    detail,
+                )
+                return
+            if reloaded["user_id"] != user or reloaded["team_id"] != config["team_id"]:
+                logger.warning(
+                    "Ignoring Slack config reload because user_id or team_id changed; "
+                    "restart forge-slack listen to apply.",
+                )
+                return
+            if reloaded["app_token"] != config["app_token"] or reloaded["bot_token"] != config["bot_token"]:
+                logger.warning(
+                    "Slack token changed on disk; restart forge-slack listen to reconnect with new tokens. "
+                    "Applying updated routing rules.",
+                )
+            new_rt = _build_routing_state(reloaded, auto_bot_user)
+            routing[0] = new_rt
+            last_stamps[0] = _watched_stamps(directory, new_rt["project_paths"])
+            local.update_routing(new_rt["projects"], new_rt["session_checkouts"])
+            logger.info("Reloaded Slack configuration.")
 
     def _resolve_delivery(channel: str, ts: str, *, delivered: bool) -> None:
         reaction = None
@@ -66,97 +255,374 @@ def listen(directory: Path, config: dict) -> None:
                 if not state["reacted"]:
                     state["reacted"] = True
                     reaction = "eyes"
-            elif state["remaining"] <= 0 and not state["delivered"] and not state["reacted"]:
-                state["reacted"] = True
+            elif (state["remaining"] <= 0 and not state["delivered"]
+                  and not state["reacted"] and not state["warned"]):
+                state["warned"] = True
                 reaction = "warning"
             if state["remaining"] <= 0:
                 outcomes.pop(key, None)
         if reaction is not None:
             slack_post.add_reaction(react_client, channel, ts, reaction, logger)
 
+    def _mark_unarmed_warning(channel: str, ts: str) -> None:
+        key = (channel, ts)
+        should_warn = False
+        with lock:
+            state = outcomes.get(key)
+            if state is None:
+                return
+            if not state["delivered"] and not state["warned"]:
+                state["warned"] = True
+                should_warn = True
+        if should_warn:
+            slack_post.add_reaction(react_client, channel, ts, "warning", logger)
+
+    def _newer_ts(first: str | None, second: str | None) -> str | None:
+        p1 = _parse_ts(first) if first is not None else None
+        p2 = _parse_ts(second) if second is not None else None
+        if p1 is None:
+            return second if p2 is not None else None
+        if p2 is None:
+            return first
+        return second if p2 > p1 else first
+
+    def _persist_cursors(snapshot: dict[str, str]) -> None:
+        try:
+            _write_cursors(cursor_path, snapshot)
+        except (OSError, ValueError):
+            logger.warning("Could not save Slack cursor file.")
+
+    def _persist_delivered(snapshot: dict[str, dict[str, str]]) -> None:
+        if not snapshot and not delivered_path.exists():
+            return
+        try:
+            slack_inbox.write_private_text(
+                delivered_path, ".delivered", json.dumps(snapshot, indent=2, sort_keys=True) + "\n",
+            )
+        except (OSError, ValueError):
+            logger.warning("Could not save Slack delivered-wake file.")
+
+    def _prune_outstanding_locked(channel: str, cutoff_ts: str | None) -> bool:
+        cutoff = _parse_ts(cutoff_ts) if cutoff_ts is not None else None
+        entries = outstanding_seen.get(channel)
+        if cutoff is None or not entries:
+            return False
+        remaining = {
+            ts: ev_id for ts, ev_id in entries.items()
+            if (p := _parse_ts(ts)) is not None and p > cutoff
+        }
+        if len(remaining) == len(entries):
+            return False
+        if remaining:
+            outstanding_seen[channel] = remaining
+        else:
+            outstanding_seen.pop(channel, None)
+        return True
+
+    def _record_live_ts(channel: str, ts: str, event_id: str) -> None:
+        parsed = _parse_ts(ts)
+        if parsed is None:
+            return
+        cursor_snapshot = None
+        delivered_snapshot = None
+        with lock:
+            cur_gen = conn_gen[0]
+            prev_hw = live_high_water.get(channel)
+            prev_ts = prev_hw[1] if prev_hw is not None and prev_hw[0] == cur_gen else None
+            live_high_water[channel] = (cur_gen, _newer_ts(prev_ts, ts) or ts)
+            if channel in catchup_needed:
+                if (channel, ts) in seen_ts:
+                    ch_seen = outstanding_seen.setdefault(channel, {})
+                    if ch_seen.get(ts) != event_id:
+                        ch_seen[ts] = event_id
+                        while len(ch_seen) > 4096:
+                            ch_seen.pop(next(iter(ch_seen)))
+                        delivered_snapshot = {c: dict(v) for c, v in outstanding_seen.items() if v}
+            else:
+                current = cursors.get(channel)
+                current_parsed = _parse_ts(current) if current is not None else None
+                if current_parsed is None or parsed > current_parsed:
+                    cursors[channel] = ts
+                    cursor_snapshot = dict(cursors)
+                    if _prune_outstanding_locked(channel, ts):
+                        delivered_snapshot = {c: dict(v) for c, v in outstanding_seen.items() if v}
+        if cursor_snapshot is not None:
+            _persist_cursors(cursor_snapshot)
+        if delivered_snapshot is not None:
+            _persist_delivered(delivered_snapshot)
+
     local = slack_inbox.LocalInbox(
         directory,
         user,
-        projects,
+        routing[0]["projects"],
+        session_checkouts=routing[0]["session_checkouts"],
         on_delivered=lambda ch, ts: _resolve_delivery(ch, ts, delivered=True),
         on_failed=lambda ch, ts: _resolve_delivery(ch, ts, delivered=False),
+        on_before_request=_maybe_reload_config,
     )
+    for pending in local.pending_receipts():
+        p_ch, p_ts, p_id = pending.get("channel"), pending.get("ts"), pending.get("event_id")
+        if isinstance(p_id, str) and p_id:
+            seen[p_id] = None
+        if isinstance(p_ch, str) and p_ch and isinstance(p_ts, str) and p_ts:
+            p_key = (p_ch, p_ts)
+            seen_ts[p_key] = None
+            state = outcomes.get(p_key)
+            if state is None:
+                outcomes[p_key] = {
+                    "remaining": 1,
+                    "delivered": False,
+                    "reacted": False,
+                    "warned": True,
+                }
+            else:
+                state["remaining"] += 1
 
-    def event(client, request):
-        if request.envelope_id:
-            client.send_socket_mode_response(SocketModeResponse(envelope_id=request.envelope_id))
-        if request.type != "events_api":
-            return
-        payload = request.payload
-        if payload.get("team_id") != config["team_id"]:
-            return
-        message = payload.get("event", {})
+    def _process_message(message: dict, event_id: str, *, from_history: bool = False) -> None:
+        rt = routing[0]
         channel = message.get("channel")
-        if (message.get("type") != "message" or channel not in projects
+        if (message.get("type") != "message" or channel not in rt["projects"]
                 or message.get("subtype") not in (None, "bot_message", "file_share", "thread_broadcast")):
             return
-        text, timestamp, event_id = message.get("text"), message.get("ts"), payload.get("event_id")
-        thread = message.get("thread_ts", timestamp)
+        text, timestamp = message.get("text"), message.get("ts")
+        parsed_ts = _parse_ts(timestamp) if isinstance(timestamp, str) and timestamp else None
+        startup_floor = startup_cursors.get(channel)
+        if parsed_ts is not None and startup_floor is not None and parsed_ts <= startup_floor:
+            return
+        try:
+            _route_message(message, channel, text, timestamp, event_id, rt)
+        finally:
+            if not from_history and isinstance(timestamp, str) and timestamp:
+                _record_live_ts(channel, timestamp, event_id)
+
+    def _route_message(
+        message: dict,
+        channel: str,
+        text: object,
+        timestamp: object,
+        event_id: str,
+        rt: dict,
+    ) -> None:
+        raw_thread = message.get("thread_ts")
+        if raw_thread is None:
+            thread = timestamp
+            is_thread_reply = False
+        else:
+            thread = raw_thread
+            is_thread_reply = isinstance(raw_thread, str) and bool(raw_thread) and raw_thread != timestamp
         if not all(isinstance(value, str) and value for value in (text, timestamp, event_id, thread)):
             return
         is_bot = bool(message.get("bot_id") or message.get("subtype") == "bot_message")
+        ts_key = (channel, timestamp)
+
+        def _record_event_once() -> bool:
+            with lock:
+                if event_id in seen or ts_key in seen_ts:
+                    return False
+                seen[event_id] = None
+                if len(seen) > 4096:
+                    seen.popitem(last=False)
+                seen_ts[ts_key] = None
+                if len(seen_ts) > 4096:
+                    seen_ts.popitem(last=False)
+            return True
+
+        def _clear_tracked_once(session_filter: str | None = None) -> None:
+            if _record_event_once():
+                local.untrack_thread(channel, thread, session=session_filter)
+
+        def _mark_ambiguous_once() -> None:
+            if _record_event_once():
+                local.mark_thread_ambiguous(channel, thread)
+
+        via: str | None = None
+        is_broadcast = False
+        track_explicit = False
+        configured = rt["projects"][channel]
+        session_checkouts = rt["session_checkouts"]
+        project_auth = rt["project_auth"]
+        ch_projects = rt["channel_projects"].get(channel, ())
+        targets = rt["targets"]
+        channel_main = rt["channel_main"]
+        channel_tokens = rt["channel_tokens"]
+
+        def _clear_tracked_if_authorized(authorized: set[str]) -> None:
+            tracked = local.tracked_thread_session(channel, thread)
+            if tracked is not None and session_checkouts.get((channel, tracked)) in authorized:
+                _clear_tracked_once()
+
         if is_bot:
-            owner = owners.get(message.get("bot_id"))
-            if not owner:
+            bot_id = message.get("bot_id")
+            bot_owners = {
+                p: o for p in ch_projects
+                if (o := project_auth[p]["owners"].get(bot_id))
+            }
+            if not bot_owners:
                 return
             lines = text.splitlines()
-            if len(lines) < 2:
+            if not lines:
                 return
             address = BOT_ADDRESS.match(lines[0].strip())
+            if not address:
+                unaddr_origin = BOT_FROM.match(lines[0].strip())
+                if unaddr_origin and is_thread_reply:
+                    tracked = local.tracked_thread_session(channel, thread)
+                    tracked_proj = session_checkouts.get((channel, tracked)) if tracked is not None else None
+                    tracked_owner = bot_owners.get(tracked_proj) if tracked_proj else None
+                    if (tracked is not None and tracked_owner
+                            and unaddr_origin.group(1) == tracked_owner
+                            and (tracked_owner != user or unaddr_origin.group(2) != tracked)):
+                        _mark_ambiguous_once()
+                return
+            if len(lines) < 2:
+                return
             origin = BOT_FROM.match(lines[1].strip())
-            if not address or not origin:
+            if not origin:
                 return
             from_user, sender_session = origin.groups()
-            if from_user != owner:
+            authorized_projects = {p for p, o in bot_owners.items() if o == from_user}
+            if not authorized_projects:
                 return
-            sender = owner
+            sender = from_user
             body = "\n".join(lines[2:])
+            target, session = address.groups()
+            if target is None:
+                is_broadcast = True
+                sessions = [
+                    name for name in configured
+                    if session_checkouts.get((channel, name)) in authorized_projects
+                ]
+            elif target not in targets:
+                sender_proj = session_checkouts.get((channel, sender_session))
+                reply_auth = (
+                    project_auth.get(sender_proj)
+                    if sender_proj in authorized_projects
+                    else None
+                )
+                is_human_reply = (
+                    sender == user
+                    and session is None
+                    and reply_auth is not None
+                    and target not in reply_auth["other_bot_owners"]
+                    and target in reply_auth["people_uids"]
+                    and slack_format.parse_kind(body, default="ask")[0] != "handoff"
+                )
+                if not is_human_reply:
+                    _clear_tracked_if_authorized(authorized_projects)
+                return
+            else:
+                if session is None:
+                    main_target = channel_main[channel]
+                    if main_target is None:
+                        if sender != user:
+                            _clear_tracked_if_authorized(authorized_projects)
+                        return
+                    candidate_sessions = [main_target]
+                else:
+                    resolved = channel_tokens[channel].get(session)
+                    if resolved is None:
+                        _clear_tracked_if_authorized(authorized_projects)
+                        return
+                    candidate_sessions = [resolved]
+                sessions = [
+                    name for name in candidate_sessions
+                    if session_checkouts.get((channel, name)) in authorized_projects
+                ]
+                if not sessions:
+                    return
+                track_explicit = True
+            sessions = [name for name in sessions if not (sender == user and name == sender_session)]
+            if not sessions:
+                if is_broadcast:
+                    _mark_ambiguous_once()
+                return
         else:
             sender = message.get("user")
             sender_session = None
-            if not sender or sender not in humans:
+            if not sender:
+                return
+            authorized_projects = {
+                p for p in ch_projects if sender in project_auth[p]["humans"]
+            }
+            if not authorized_projects:
                 return
             address = HUMAN_ADDRESS.match(text)
-            if not address:
-                return
-            body = text[address.end():]
-        target, session = address.groups()
-        configured = projects[channel]
-        if target is not None:
-            if target not in targets:
-                return
-            if session is None:
-                if not project_main[channel]:
+            if address:
+                body = text[address.end():]
+                target, session = address.groups()
+                if target is None:
+                    is_broadcast = True
+                    sessions = [
+                        name for name in configured
+                        if session_checkouts.get((channel, name)) in authorized_projects
+                    ]
+                elif target not in targets:
+                    _clear_tracked_if_authorized(authorized_projects)
                     return
-                sessions = [configured[0]]
+                else:
+                    if session is None:
+                        main_target = channel_main[channel]
+                        if main_target is None:
+                            _clear_tracked_if_authorized(authorized_projects)
+                            return
+                        candidate_sessions = [main_target]
+                    else:
+                        resolved = channel_tokens[channel].get(session)
+                        if resolved is None:
+                            _clear_tracked_if_authorized(authorized_projects)
+                            return
+                        candidate_sessions = [resolved]
+                    sessions = [
+                        name for name in candidate_sessions
+                        if session_checkouts.get((channel, name)) in authorized_projects
+                    ]
+                    if not sessions:
+                        return
+                    track_explicit = True
             else:
-                if session not in configured:
+                tracked = (
+                    local.tracked_thread_session(channel, thread)
+                    if is_thread_reply and not text.lstrip().startswith("<@")
+                    else None
+                )
+                if tracked is not None and session_checkouts.get((channel, tracked)) in authorized_projects:
+                    body = text
+                    sessions = [tracked]
+                    via = "thread_follow"
+                elif any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text)):
+                    main_target = channel_main[channel]
+                    if (main_target is None
+                            or session_checkouts.get((channel, main_target)) not in authorized_projects):
+                        return
+                    body = text
+                    sessions = [main_target]
+                    track_explicit = True
+                else:
                     return
-                sessions = [session]
-        else:
-            sessions = configured
-        sessions = [name for name in sessions if not (sender == user and name == sender_session)]
-        if not sessions:
-            return
         with lock:
-            if event_id in seen:
+            if event_id in seen or ts_key in seen_ts:
                 return
             seen[event_id] = None
             # shortcut: recent IDs only, expand if Slack retries outlive this window.
             if len(seen) > 4096:
                 seen.popitem(last=False)
-            outcomes[(channel, timestamp)] = {
+            seen_ts[ts_key] = None
+            if len(seen_ts) > 4096:
+                seen_ts.popitem(last=False)
+            outcomes[ts_key] = {
                 "remaining": len(sessions),
                 "delivered": False,
                 "reacted": False,
+                "warned": False,
             }
             if len(outcomes) > 4096:
                 outcomes.popitem(last=False)
+        if is_broadcast:
+            local.mark_thread_ambiguous(channel, thread)
+        elif track_explicit and len(sessions) == 1:
+            prev_session = local.tracked_thread_session(channel, thread)
+            if prev_session is not None and prev_session != sessions[0]:
+                local.untrack_thread(channel, thread, session=prev_session)
         kind, _ = slack_format.parse_kind(body, default="ask")
         receipt = {
             "text": text, "channel": channel, "event_id": event_id,
@@ -165,8 +631,17 @@ def listen(directory: Path, config: dict) -> None:
         }
         if sender_session is not None:
             receipt["sender_session"] = sender_session
+        if via is not None:
+            receipt["via"] = via
         for name in sessions:
-            status, codex_thread = local.deliver(channel, name, receipt)
+            status, codex_thread = local.deliver(
+                channel, name, receipt, buffer_unarmed=not is_broadcast,
+            )
+            if track_explicit and len(sessions) == 1 and status in (
+                "delivered", "buffered", "overflow",
+                "unregistered_buffered", "unregistered_overflow",
+            ):
+                local.track_thread(channel, thread, name, explicit=True)
             if status == "delivered":
                 _resolve_delivery(channel, timestamp, delivered=True)
             elif status == "overflow":
@@ -175,13 +650,22 @@ def listen(directory: Path, config: dict) -> None:
                     "was dropped. Check the Slack channel for missed messages.",
                     name,
                 )
-            elif status == "unregistered":
+            elif status in ("unregistered", "unregistered_buffered", "unregistered_overflow"):
                 logger.warning(
                     "Slack message for session %s was not delivered because no coordinator is "
                     "armed or bound; run forge-slack wait %s or forge-slack bind %s.",
                     name, name, name,
                 )
-                _resolve_delivery(channel, timestamp, delivered=False)
+                if status == "unregistered_overflow":
+                    logger.warning(
+                        "Slack re-arm queue overflowed for session %s; oldest undelivered message "
+                        "was dropped. Check the Slack channel for missed messages.",
+                        name,
+                    )
+                if status == "unregistered":
+                    _resolve_delivery(channel, timestamp, delivered=False)
+                else:
+                    _mark_unarmed_warning(channel, timestamp)
             elif status == "queued_unresumed":
                 logger.warning(
                     "Slack message was queued for Codex session %s (thread %s), but the thread "
@@ -198,8 +682,241 @@ def listen(directory: Path, config: dict) -> None:
                 )
                 _resolve_delivery(channel, timestamp, delivered=False)
 
+    def event(client, request):
+        if request.envelope_id:
+            client.send_socket_mode_response(SocketModeResponse(envelope_id=request.envelope_id))
+        if request.type != "events_api":
+            return
+        payload = request.payload
+        if payload.get("team_id") != config["team_id"]:
+            return
+        message = payload.get("event", {})
+        event_id = payload.get("event_id")
+        if not isinstance(message, dict) or not isinstance(event_id, str) or not event_id:
+            return
+        _maybe_reload_config()
+        _process_message(message, event_id, from_history=False)
+
+    def _catchup_channels(pass_gen: int) -> None:
+        history_fn = getattr(web_client, "conversations_history", None)
+        if not callable(history_fn):
+            with lock:
+                if conn_gen[0] == pass_gen:
+                    catchup_needed.clear()
+            return
+        updated = False
+        delivered_changed = False
+        for channel in list(routing[0]["projects"]):
+            if stop.is_set():
+                return
+            with lock:
+                cursor_ts = cursors.get(channel)
+            cursor_parsed = _parse_ts(cursor_ts) if cursor_ts is not None else None
+            if cursor_parsed is None:
+                try:
+                    response = history_fn(channel=channel, limit=1)
+                except Exception as err:
+                    code = slack_post._error_code(err)
+                    detail = f" ({code})" if code else f" ({type(err).__name__})"
+                    logger.warning(
+                        "Slack history catch-up failed for channel %s%s.", channel, detail,
+                    )
+                    with lock:
+                        if cursors.get(channel) is None:
+                            cursors[channel] = connect_ts[0]
+                            updated = True
+                    continue
+                if hasattr(response, "get") and not response.get("ok", True):
+                    code = response.get("error")
+                    detail = f" ({code})" if isinstance(code, str) and code else ""
+                    logger.warning(
+                        "Slack history catch-up failed for channel %s%s.", channel, detail,
+                    )
+                    with lock:
+                        if cursors.get(channel) is None:
+                            cursors[channel] = connect_ts[0]
+                            updated = True
+                    continue
+                raw_messages = response.get("messages") if hasattr(response, "get") else None
+                if not isinstance(raw_messages, list):
+                    with lock:
+                        if cursors.get(channel) is None:
+                            cursors[channel] = connect_ts[0]
+                            updated = True
+                    continue
+                baseline = "0"
+                for msg in raw_messages:
+                    if isinstance(msg, dict) and isinstance(msg.get("ts"), str):
+                        baseline = _newer_ts(baseline, msg["ts"]) or baseline
+                with lock:
+                    if conn_gen[0] == pass_gen:
+                        hw = live_high_water.get(channel)
+                        hw_ts = hw[1] if hw is not None and hw[0] == pass_gen else None
+                        target_ts = _newer_ts(baseline, hw_ts) or baseline
+                        cursors[channel] = target_ts
+                        catchup_needed.discard(channel)
+                        if _prune_outstanding_locked(channel, target_ts):
+                            delivered_changed = True
+                    else:
+                        cursors[channel] = baseline
+                updated = True
+                continue
+            by_ts: dict[str, tuple[Decimal, dict]] = {}
+            page_cursor: str | None = None
+            page_latest: str | None = None
+            seen_page_cursors: set[str] = set()
+            seen_latest: set[Decimal] = set()
+            failed = False
+            while True:
+                if stop.is_set():
+                    return
+                call_kwargs: dict[str, object] = {
+                    "channel": channel,
+                    "oldest": cursor_ts,
+                    "inclusive": False,
+                    "limit": HISTORY_CATCHUP_LIMIT,
+                }
+                if page_cursor is not None:
+                    call_kwargs["cursor"] = page_cursor
+                elif page_latest is not None:
+                    call_kwargs["latest"] = page_latest
+                try:
+                    response = history_fn(**call_kwargs)
+                except Exception as err:
+                    code = slack_post._error_code(err)
+                    detail = f" ({code})" if code else f" ({type(err).__name__})"
+                    logger.warning(
+                        "Slack history catch-up failed for channel %s%s.", channel, detail,
+                    )
+                    failed = True
+                    break
+                if hasattr(response, "get") and not response.get("ok", True):
+                    code = response.get("error")
+                    detail = f" ({code})" if isinstance(code, str) and code else ""
+                    logger.warning(
+                        "Slack history catch-up failed for channel %s%s.", channel, detail,
+                    )
+                    failed = True
+                    break
+                raw_messages = response.get("messages") if hasattr(response, "get") else None
+                if not isinstance(raw_messages, list):
+                    failed = True
+                    break
+                latest_bound = _parse_ts(page_latest) if page_latest is not None else None
+                page_min_parsed: Decimal | None = None
+                page_min_ts: str | None = None
+                for msg in raw_messages:
+                    if not isinstance(msg, dict):
+                        continue
+                    msg_ts = msg.get("ts")
+                    parsed = _parse_ts(msg_ts) if isinstance(msg_ts, str) else None
+                    if parsed is None or parsed <= cursor_parsed:
+                        continue
+                    if latest_bound is not None and parsed >= latest_bound:
+                        continue
+                    by_ts.setdefault(msg_ts, (parsed, msg))
+                    if page_min_parsed is None or parsed < page_min_parsed:
+                        page_min_parsed = parsed
+                        page_min_ts = msg_ts
+                has_more = bool(response.get("has_more")) if hasattr(response, "get") else False
+                if not has_more:
+                    break
+                meta = response.get("response_metadata") if hasattr(response, "get") else None
+                next_cursor = meta.get("next_cursor") if isinstance(meta, dict) else None
+                if isinstance(next_cursor, str) and next_cursor and next_cursor not in seen_page_cursors:
+                    seen_page_cursors.add(next_cursor)
+                    page_cursor = next_cursor
+                    page_latest = None
+                    continue
+                if (page_min_parsed is not None and page_min_ts is not None
+                        and page_min_parsed > cursor_parsed and page_min_parsed not in seen_latest):
+                    seen_latest.add(page_min_parsed)
+                    page_cursor = None
+                    page_latest = page_min_ts
+                    continue
+                logger.warning(
+                    "Slack history catch-up stopped early for channel %s (incomplete pagination).",
+                    channel,
+                )
+                failed = True
+                break
+            if failed:
+                continue
+            candidates = sorted(
+                ((parsed, msg_ts, msg) for msg_ts, (parsed, msg) in by_ts.items()),
+                key=lambda item: item[0],
+            )
+            max_history_ts = cursor_ts
+            for _parsed, msg_ts, msg in candidates:
+                if stop.is_set():
+                    return
+                enriched = {**msg, "channel": channel}
+                enriched.setdefault("type", "message")
+                _process_message(enriched, f"history:{channel}:{msg_ts}", from_history=True)
+                max_history_ts = _newer_ts(max_history_ts, msg_ts) or max_history_ts
+            with lock:
+                if conn_gen[0] == pass_gen:
+                    hw = live_high_water.get(channel)
+                    hw_ts = hw[1] if hw is not None and hw[0] == pass_gen else None
+                    target_ts = _newer_ts(max_history_ts, hw_ts) or max_history_ts
+                    catchup_needed.discard(channel)
+                else:
+                    target_ts = max_history_ts
+                if target_ts is not None and cursors.get(channel) != target_ts:
+                    cursors[channel] = target_ts
+                    updated = True
+                if _prune_outstanding_locked(channel, target_ts):
+                    delivered_changed = True
+        if updated:
+            with lock:
+                snapshot = dict(cursors)
+            _persist_cursors(snapshot)
+        if delivered_changed:
+            with lock:
+                deliv_snapshot = {c: dict(v) for c, v in outstanding_seen.items() if v}
+            _persist_delivered(deliv_snapshot)
+
+    def _run_catchup(*, session_id: str | None = None, from_hello: bool = False) -> None:
+        with lock:
+            if stop.is_set():
+                return
+            if from_hello:
+                if initial_catchup_started[0] and session_id is not None and session_id == last_seen_session[0]:
+                    return
+                initial_catchup_started[0] = True
+                last_seen_session[0] = session_id
+                conn_gen[0] += 1
+                catchup_needed.update(routing[0]["projects"])
+                live_high_water.clear()
+                pass_gen = conn_gen[0]
+            else:
+                if initial_catchup_started[0]:
+                    return
+                initial_catchup_started[0] = True
+                last_seen_session[0] = session_id
+                pass_gen = conn_gen[0]
+        with catchup_lock:
+            if stop.is_set():
+                return
+            with lock:
+                if conn_gen[0] != pass_gen:
+                    return
+            _catchup_channels(pass_gen)
+
+    def _on_socket_message(sock_client, message, _raw_message=None) -> None:
+        if isinstance(message, dict) and message.get("type") == "hello":
+            _run_catchup(session_id=_client_session_id(sock_client), from_hello=True)
+
+    def _on_socket_close(_code=None, _reason=None) -> None:
+        with lock:
+            conn_gen[0] += 1
+            catchup_needed.update(routing[0]["projects"])
+            live_high_water.clear()
+
     inbox_path = slack_inbox.inbox(directory, user)
+    pid_path = slack_inbox.pid_file(directory, user)
     with slack_inbox.open_inbox(inbox_path) as server:
+        slack_inbox.write_pid_file(pid_path, os.getpid())
         inbox_thread = Thread(target=local.serve, args=(server, stop), daemon=True)
         inbox_thread.start()
         client = SocketModeClient(
@@ -208,13 +925,47 @@ def listen(directory: Path, config: dict) -> None:
             logger=sdk_log,
             web_client=web_client,
         )
+        local.set_is_connected(lambda: _socket_connected(client))
+
+        def _handle_sigterm(_signum, _frame) -> None:
+            stop.set()
+
+        previous_sigterm = None
+        installed_sigterm = False
+        if threading.current_thread() is threading.main_thread():
+            previous_sigterm = signal.signal(signal.SIGTERM, _handle_sigterm)
+            installed_sigterm = True
+        close_error: Exception | None = None
         try:
             client.socket_mode_request_listeners.append(event)
+            msg_listeners = getattr(client, "message_listeners", None)
+            if isinstance(msg_listeners, list):
+                msg_listeners.append(_on_socket_message)
+            close_listeners = getattr(client, "on_close_listeners", None)
+            if isinstance(close_listeners, list):
+                close_listeners.append(_on_socket_close)
+            connect_ts[0] = f"{time.time():.6f}"
             client.connect()
-            stop.wait()
+            if not stop.is_set():
+                local.set_connected(True)
+                _run_catchup(session_id=_client_session_id(client), from_hello=False)
+                while not stop.wait(CONFIG_POLL_INTERVAL):
+                    _maybe_reload_config()
         except Exception:
             raise ValueError("Slack Socket Mode failed. Check the app token and the connection.") from None
         finally:
+            local.set_connected(False)
             stop.set()
-            client.close()
+            if installed_sigterm:
+                signal.signal(signal.SIGTERM, previous_sigterm)
+            try:
+                client.close()
+            except Exception as err:
+                close_error = err
+                logger.warning("Slack Socket Mode close failed (%s).", type(err).__name__)
             inbox_thread.join(timeout=2)
+            slack_inbox.remove_pid_file(pid_path, os.getpid())
+        if close_error is not None:
+            raise ValueError(
+                f"Slack Socket Mode did not close cleanly ({type(close_error).__name__})."
+            ) from None

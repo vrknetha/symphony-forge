@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tTest: Existing repositories receive the updates on upgrade while keeping existing configurations working unchanged\tFORGE-SLACK-UX-2/ITEM-CARDS",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 294,
+      "text": "Test: Existing repositories receive the updates on upgrade while keeping existing configurations working unchanged",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-2/ITEM-CARDS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_format.py\tFollow-up: Keep enriched cards within Slack's section text limit",
+      "kind": "edge",
+      "path": "src/forge/slack_format.py",
+      "line": 232,
+      "text": "Follow-up: Keep enriched cards within Slack's section text limit",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/ITEM-CARDS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_format.py\tNot done: Messages sent with an item key include its published pull request link from Forge's real local records when available",
+      "kind": "edge",
+      "path": "src/forge/slack_format.py",
+      "line": 200,
+      "text": "Not done: Messages sent with an item key include its published pull request link from Forge's real local records when available",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/ITEM-CARDS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_post.py\tNot done: list only verified newly unblocked story parts whose prerequisites (including the shipped item itself) are all merged",
+      "kind": "edge",
+      "path": "src/forge/slack_post.py",
+      "line": 552,
+      "text": "Not done: list only verified newly unblocked story parts whose prerequisites (including the shipped item itself) are all merged",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-2/ITEM-CARDS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

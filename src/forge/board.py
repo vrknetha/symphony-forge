@@ -997,16 +997,14 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
     state_files = {tree: {rel: blob for rel, blob in sorted(files.items()) if STATE.fullmatch(rel)}
                    for tree, files in snapshots.items()}
     # Bulk Git supplies clean state; changed and untracked state still needs fresh disk reads.
-    def changed_files(path: Path) -> set[str]:
-        return set(repo.git("diff", "HEAD", "--name-only", "--no-renames", "-z",
-                            "--", ".factory", cwd=path).split("\0"))
-
     work = [(branch, path) for branch, path in trees.items() if branch.startswith(PREFIXES)]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        changes = dict(zip((path for _, path in work), pool.map(changed_files, (path for _, path in work))))
+        changes = dict(zip((path for _, path in work), pool.map(board_facts.worktree_changed_files, (path for _, path in work))))
     for branch, path in work:
         saved = state_files.get(refs.get(f"refs/heads/{branch}"), {})
         changed = changes[path]
+        if changed is None:
+            continue
         paths = (f"{prefix}/{name}"
                  for kind in ("stories", "fixes")
                  for folder, _, names in os.walk(path / ".factory" / kind)
@@ -1017,7 +1015,8 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
                 if rel in saved and rel not in changed:
                     state = blobs[saved[rel]]
                 else:
-                    text = (path / rel).read_text(encoding="utf-8")
+                    try: text = (path / rel).read_text(encoding="utf-8")
+                    except FileNotFoundError: continue
                     if text not in parsed:
                         parsed[text] = repo.without_size_stop(story.json_of(text))
                     state = parsed[text]
@@ -1030,7 +1029,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
                     seen_states.add((rel, blob))
                     found.append((rel, blobs[blob], ref))
     if history is not None:
-        history["worktrees"] = trees
+        history["worktrees"] = {b: p for b, p in trees.items() if changes.get(p, set()) is not None}
         history["ref_states"] = {ref: {rel: blobs[blob] for rel, blob in state_files[tree].items()}
                                  for ref, tree in refs.items()}
         history["docs"] = {f"{alias}:{rel}": texts[blob] for ref, tree in refs.items()

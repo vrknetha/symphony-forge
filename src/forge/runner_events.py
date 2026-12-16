@@ -4,7 +4,9 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import os
+import select
 import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -12,30 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from watchdog.events import (
-    EventsLostEvent,
-    FileAttribEvent,
-    FileClosedEvent,
-    FileCreatedEvent,
-    FileDeletedEvent,
-    FileModifiedEvent,
-    FileMovedEvent,
-    FileSystemEvent,
-    FileSystemEventHandler,
-)
-from watchdog.observers import Observer
-from watchdog.observers.polling import PollingObserver
-
-_CHANGE_EVENTS: tuple[type[FileSystemEvent], ...] = (
-    FileCreatedEvent,
-    FileModifiedEvent,
-    FileDeletedEvent,
-    FileMovedEvent,
-    FileAttribEvent,
-    FileClosedEvent,
-    EventsLostEvent,
-)
 _WATCH_RETRY = 1.0
+_WATCHDOG_DISPATCH: tuple[type[Any], tuple[type[Any], ...]] | None = None
 
 if os.name == "nt":
     import msvcrt
@@ -51,6 +31,10 @@ if os.name == "nt":
         ]
 
     _LOCKFILE_EXCLUSIVE_LOCK = 0x00000002
+    _SYNCHRONIZE = 0x00100000
+    _INFINITE = 0xFFFFFFFF
+    _WAIT_OBJECT_0 = 0x00000000
+    _ERROR_INVALID_PARAMETER = 87
     _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     _kernel32.LockFileEx.argtypes = [
         wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD,
@@ -62,6 +46,18 @@ if os.name == "nt":
         wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(_Overlapped),
     ]
     _kernel32.UnlockFileEx.restype = wintypes.BOOL
+    _kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    _kernel32.OpenProcess.restype = wintypes.HANDLE
+    _kernel32.WaitForMultipleObjects.argtypes = [
+        wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE), wintypes.BOOL, wintypes.DWORD,
+    ]
+    _kernel32.WaitForMultipleObjects.restype = wintypes.DWORD
+    _kernel32.CreateEventW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR]
+    _kernel32.CreateEventW.restype = wintypes.HANDLE
+    _kernel32.SetEvent.argtypes = [wintypes.HANDLE]
+    _kernel32.SetEvent.restype = wintypes.BOOL
+    _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    _kernel32.CloseHandle.restype = wintypes.BOOL
 else:
     import fcntl
 
@@ -108,6 +104,8 @@ class _DirWatch:
     recursive: bool
     handle: Any = None
     files: dict[str, Any] = field(default_factory=dict)
+    file_paths: dict[str, Path] = field(default_factory=dict)
+    file_sigs: dict[str, tuple[int, int, int] | None] = field(default_factory=dict)
     predicates: dict[Any, Callable[[Path], bool] | None] = field(default_factory=dict)
 
 
@@ -121,35 +119,76 @@ class _MissingWatch:
     sig: tuple[int, int, int] | None = None
 
 
-class _DispatchHandler(FileSystemEventHandler):
-    def __init__(self, waiter: EventWaiter, dir_key: tuple[str, bool]) -> None:
-        super().__init__()
-        self._waiter = waiter
-        self._dir_key = dir_key
+def _watchdog_dispatch() -> tuple[type[Any], tuple[type[Any], ...]]:
+    global _WATCHDOG_DISPATCH
+    if _WATCHDOG_DISPATCH is not None:
+        return _WATCHDOG_DISPATCH
+    from watchdog.events import (
+        EventsLostEvent,
+        FileAttribEvent,
+        FileClosedEvent,
+        FileCreatedEvent,
+        FileDeletedEvent,
+        FileModifiedEvent,
+        FileMovedEvent,
+        FileSystemEvent,
+        FileSystemEventHandler,
+    )
 
-    def on_any_event(self, event: FileSystemEvent) -> None:
-        if isinstance(event, EventsLostEvent):
-            self._waiter._handle_events_lost(self._dir_key)
-            return
-        if event.is_directory or not isinstance(event, _CHANGE_EVENTS):
-            return
-        candidates = [event.src_path]
-        dest = getattr(event, "dest_path", "")
-        if dest:
-            candidates.append(dest)
-        self._waiter._handle_fs_event(self._dir_key, candidates)
+    change_events: tuple[type[FileSystemEvent], ...] = (
+        FileCreatedEvent,
+        FileModifiedEvent,
+        FileDeletedEvent,
+        FileMovedEvent,
+        FileAttribEvent,
+        FileClosedEvent,
+        EventsLostEvent,
+    )
+
+    class _DispatchHandler(FileSystemEventHandler):
+        def __init__(self, waiter: EventWaiter, dir_key: tuple[str, bool]) -> None:
+            super().__init__()
+            self._waiter = waiter
+            self._dir_key = dir_key
+
+        def on_any_event(self, event: FileSystemEvent) -> None:
+            if isinstance(event, EventsLostEvent):
+                self._waiter._handle_events_lost(self._dir_key)
+                return
+            if event.is_directory or not isinstance(event, change_events):
+                return
+            candidates = [event.src_path]
+            dest = getattr(event, "dest_path", "")
+            if dest:
+                candidates.append(dest)
+            self._waiter._handle_fs_event(self._dir_key, candidates)
+
+    _WATCHDOG_DISPATCH = (_DispatchHandler, change_events)
+    return _WATCHDOG_DISPATCH
 
 
 def _native_observer() -> Any:
+    from watchdog.observers import Observer
+    from watchdog.observers.polling import PollingObserver
+
     if issubclass(Observer, PollingObserver):
         raise RuntimeError("Native filesystem notifications are unavailable on this platform.")
     return Observer()
 
 
+_VNODE_FLAGS = (
+    getattr(select, "KQ_NOTE_WRITE", 0)
+    | getattr(select, "KQ_NOTE_EXTEND", 0)
+    | getattr(select, "KQ_NOTE_ATTRIB", 0)
+    | getattr(select, "KQ_NOTE_DELETE", 0)
+    | getattr(select, "KQ_NOTE_RENAME", 0)
+)
+
+
 class EventWaiter:
     """Combine native filesystem notifications, blocking child waits and held-lock waits."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, watch_files: bool = True, prefer_kqueue: bool = False) -> None:
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
         self._dirty = False
@@ -158,6 +197,11 @@ class EventWaiter:
         self._watches: dict[tuple[str, bool], _DirWatch] = {}
         self._self_writes: dict[str, tuple[int, int, int] | None] = {}
         self._child_waiters: set[int] = set()
+        self._process_waiters: set[tuple[int, str | None]] = set()
+        self._process_errors: set[tuple[int, str | None]] = set()
+        self._process_threads: list[threading.Thread] = []
+        self._stop_pipe: tuple[int, int] | None = None
+        self._stop_event: Any = None
         self._lock_waiters: set[str] = set()
         self._subscribed: set[tuple[str, Any]] = set()
         self._repo_stops: dict[Path, Path] = {}
@@ -165,14 +209,124 @@ class EventWaiter:
         self._deferred_dirs: dict[tuple[str, Any], _MissingWatch] = {}
         self._missing_paths: dict[str, tuple[str, Any]] = {}
         self._reported_errors: set[tuple[str, str]] = set()
-        self._observer = _native_observer()
-        self._observer.start()
+        self._direct_kqueue = (
+            watch_files
+            and prefer_kqueue
+            and sys.platform == "darwin"
+            and hasattr(select, "kqueue")
+            and hasattr(select, "KQ_FILTER_VNODE")
+            and hasattr(os, "O_EVTONLY")
+        )
+        self._watch_unavailable = False
+        self._observer = None
+        if watch_files and not self._direct_kqueue:
+            try:
+                self._observer = _native_observer()
+            except ModuleNotFoundError:
+                self._watch_unavailable = True
+            else:
+                self._observer.start()
 
     def __enter__(self) -> EventWaiter:
         return self
 
     def __exit__(self, *_: object) -> None:
         self.close()
+
+    def _start_kqueue_dir_watch(
+        self,
+        dir_key: tuple[str, bool],
+        directory: Path,
+        target: Path | None,
+    ) -> int:
+        """Watch a single macOS directory (and optional file) with blocking kqueue vnode events."""
+        stop_r = self._ensure_stop_signal()
+        unwatch_r, unwatch_w = os.pipe()
+        dir_fd = -1
+        file_fd: int | None = None
+        kq: Any = None
+        try:
+            dir_fd = os.open(directory, os.O_EVTONLY)
+            if target is not None:
+                with contextlib.suppress(OSError):
+                    file_fd = os.open(target, os.O_EVTONLY)
+            kq = select.kqueue()
+            events = [
+                select.kevent(
+                    dir_fd,
+                    filter=select.KQ_FILTER_VNODE,
+                    flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR,
+                    fflags=_VNODE_FLAGS,
+                ),
+                select.kevent(stop_r, filter=select.KQ_FILTER_READ, flags=select.KQ_EV_ADD),
+                select.kevent(unwatch_r, filter=select.KQ_FILTER_READ, flags=select.KQ_EV_ADD),
+            ]
+            if file_fd is not None:
+                events.append(select.kevent(
+                    file_fd,
+                    filter=select.KQ_FILTER_VNODE,
+                    flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR,
+                    fflags=_VNODE_FLAGS,
+                ))
+            kq.control(events, 0)
+        except BaseException:
+            if file_fd is not None:
+                with contextlib.suppress(OSError):
+                    os.close(file_fd)
+            if dir_fd >= 0:
+                with contextlib.suppress(OSError):
+                    os.close(dir_fd)
+            if kq is not None:
+                with contextlib.suppress(OSError):
+                    kq.close()
+            for fd in (unwatch_r, unwatch_w):
+                with contextlib.suppress(OSError):
+                    os.close(fd)
+            raise
+
+        def _watch() -> None:
+            nonlocal file_fd
+            try:
+                while True:
+                    ready = kq.control(None, 4)
+                    if any(ev.filter == select.KQ_FILTER_READ for ev in ready):
+                        return
+                    if file_fd is not None and any(
+                        ev.ident == file_fd and (ev.fflags & (select.KQ_NOTE_DELETE | select.KQ_NOTE_RENAME))
+                        for ev in ready
+                    ):
+                        with contextlib.suppress(OSError):
+                            os.close(file_fd)
+                        file_fd = None
+                    if file_fd is None and target is not None:
+                        with contextlib.suppress(OSError):
+                            file_fd = os.open(target, os.O_EVTONLY)
+                            kq.control([select.kevent(
+                                file_fd,
+                                filter=select.KQ_FILTER_VNODE,
+                                flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR,
+                                fflags=_VNODE_FLAGS,
+                            )], 0)
+                    self._handle_dir_modified(dir_key)
+            except OSError:
+                pass
+            finally:
+                if file_fd is not None:
+                    with contextlib.suppress(OSError):
+                        os.close(file_fd)
+                with contextlib.suppress(OSError):
+                    os.close(dir_fd)
+                with contextlib.suppress(OSError):
+                    kq.close()
+                for fd in (unwatch_r, unwatch_w):
+                    with contextlib.suppress(OSError):
+                        os.close(fd)
+
+        thread = threading.Thread(target=_watch, name=f"forge-vnode-{directory.name}", daemon=True)
+        self._process_threads = [t for t in self._process_threads if t.is_alive()]
+        self._process_threads.append(thread)
+        thread.start()
+        return unwatch_w
 
     def watch_path(
         self,
@@ -184,6 +338,10 @@ class EventWaiter:
         is_dir: bool = False,
     ) -> None:
         """Register a file (via its parent directory for atomic replacement) or a directory."""
+        if self._observer is None and not self._direct_kqueue:
+            if self._watch_unavailable:
+                raise OSError("watchdog is not installed")
+            raise RuntimeError("Filesystem watching is disabled on this EventWaiter.")
         resolved = _resolve(path)
         directory = resolved if is_dir else resolved.parent
         dir_key = (_path_key(directory), recursive)
@@ -195,15 +353,24 @@ class EventWaiter:
                 if not directory.is_dir():
                     raise FileNotFoundError(directory)
                 entry = _DirWatch(directory=directory, recursive=recursive)
-                handler = _DispatchHandler(self, dir_key)
-                entry.handle = self._observer.schedule(
-                    handler, str(directory), recursive=recursive, event_filter=list(_CHANGE_EVENTS),
-                )
+                if self._direct_kqueue:
+                    entry.handle = self._start_kqueue_dir_watch(
+                        dir_key, directory, None if is_dir else resolved,
+                    )
+                else:
+                    handler_cls, change_events = _watchdog_dispatch()
+                    handler = handler_cls(self, dir_key)
+                    entry.handle = self._observer.schedule(
+                        handler, str(directory), recursive=recursive, event_filter=list(change_events),
+                    )
                 self._watches[dir_key] = entry
             if is_dir:
                 entry.predicates[tag] = match
             else:
-                entry.files[_path_key(resolved)] = tag
+                file_key = _path_key(resolved)
+                entry.files[file_key] = tag
+                entry.file_paths[file_key] = resolved
+                entry.file_sigs[file_key] = _stat_sig(resolved)
 
     def unwatch_path(self, path: Path, *, recursive: bool = False, tag: Any = None, is_dir: bool = False) -> None:
         resolved = _resolve(path)
@@ -217,13 +384,20 @@ class EventWaiter:
             if is_dir:
                 entry.predicates.pop(tag, None)
             else:
-                entry.files.pop(_path_key(resolved), None)
+                file_key = _path_key(resolved)
+                entry.files.pop(file_key, None)
+                entry.file_paths.pop(file_key, None)
+                entry.file_sigs.pop(file_key, None)
             if not entry.files and not entry.predicates:
                 self._watches.pop(dir_key, None)
                 handle = entry.handle
         if handle is not None:
-            with contextlib.suppress(OSError, RuntimeError, KeyError):
-                self._observer.unschedule(handle)
+            if self._direct_kqueue:
+                with contextlib.suppress(OSError):
+                    os.write(handle, b"\x01")
+            elif self._observer is not None:
+                with contextlib.suppress(OSError, RuntimeError, KeyError):
+                    self._observer.unschedule(handle)
 
     def note_self_write(self, path: Path) -> None:
         """Record the runner's own write so delayed OS notifications for that stat are ignored."""
@@ -232,6 +406,9 @@ class EventWaiter:
         sig = _stat_sig(resolved)
         with self._lock:
             self._self_writes[key] = sig
+            for entry in self._watches.values():
+                if key in entry.file_sigs:
+                    entry.file_sigs[key] = sig
             if (miss_key := self._missing_paths.get(key)) is not None:
                 if (live := self._missing.get(miss_key)) is not None:
                     live.sig = sig
@@ -256,15 +433,153 @@ class EventWaiter:
 
         threading.Thread(target=_wait, name=f"forge-child-{proc.pid}", daemon=True).start()
 
+    def _ensure_stop_signal(self) -> Any:
+        """Create the shared wakeup handle/pipe used to unblock process-exit threads on close()."""
+        if os.name == "nt":
+            if self._stop_event is None:
+                event = _kernel32.CreateEventW(None, True, False, None)
+                if not event:
+                    raise OSError(ctypes.get_last_error(), "CreateEventW failed")
+                self._stop_event = event
+            return self._stop_event
+        if self._stop_pipe is None:
+            self._stop_pipe = os.pipe()
+        return self._stop_pipe[0]
+
     def watch_process(
         self,
         pid: int,
         *,
         identity: dict[str, Any] | None = None,
         tag: Any = None,
-    ) -> None:
-        """Pinned exit-watch interface for unrelated processes; SLOTS implements the watch."""
-        raise NotImplementedError("Unrelated process exit watches are implemented by SLOTS.")
+    ) -> bool:
+        """Subscribe to an unrelated process's exit via Linux pidfd, macOS kqueue or Windows handle.
+
+        Returns True when a new OS exit watch was registered (caller should recheck state under
+        lock to close any exit/reuse window), or False when already watched, already ended
+        (signaled immediately) or unwatchable.
+        """
+        if pid <= 0 or pid == os.getpid():
+            return False
+        started = str(identity["started"]) if identity and identity.get("started") else None
+        key = (pid, started)
+        with self._lock:
+            if self._closed or key in self._process_waiters:
+                return False
+            try:
+                stop_handle = self._ensure_stop_signal()
+            except OSError:
+                self._process_errors.add(key)
+                return False
+            self._process_waiters.add(key)
+            self._process_threads = [t for t in self._process_threads if t.is_alive()]
+
+        wait_fn: Callable[[], bool] | None = None
+        close_fn: Callable[[], None] | None = None
+        already_gone = False
+        try:
+            if os.name == "nt":
+                handle = _kernel32.OpenProcess(_SYNCHRONIZE, False, pid)
+                if not handle:
+                    err = ctypes.get_last_error()
+                    if err == _ERROR_INVALID_PARAMETER:
+                        already_gone = True
+                    else:
+                        raise OSError(err, "OpenProcess failed")
+                else:
+                    def _win_wait(h: Any = handle, ev: Any = stop_handle) -> bool:
+                        handles = (wintypes.HANDLE * 2)(h, ev)
+                        return _kernel32.WaitForMultipleObjects(2, handles, False, _INFINITE) == _WAIT_OBJECT_0
+
+                    def _win_close(h: Any = handle) -> None:
+                        _kernel32.CloseHandle(h)
+
+                    wait_fn, close_fn = _win_wait, _win_close
+            elif sys.platform == "linux" and hasattr(os, "pidfd_open"):
+                pidfd = os.pidfd_open(pid, 0)
+
+                def _linux_wait(fd: int = pidfd, stop_r: int = stop_handle) -> bool:
+                    poller = select.poll()
+                    poller.register(fd, select.POLLIN)
+                    poller.register(stop_r, select.POLLIN)
+                    events = poller.poll()
+                    return any(ready_fd == fd for ready_fd, _ in events)
+
+                def _linux_close(fd: int = pidfd) -> None:
+                    with contextlib.suppress(OSError):
+                        os.close(fd)
+
+                wait_fn, close_fn = _linux_wait, _linux_close
+            elif hasattr(select, "kqueue") and hasattr(select, "KQ_FILTER_PROC"):
+                kq = select.kqueue()
+                try:
+                    kq.control([
+                        select.kevent(
+                            pid,
+                            filter=select.KQ_FILTER_PROC,
+                            flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+                            fflags=select.KQ_NOTE_EXIT,
+                        ),
+                        select.kevent(
+                            stop_handle,
+                            filter=select.KQ_FILTER_READ,
+                            flags=select.KQ_EV_ADD,
+                        ),
+                    ], 0)
+                except BaseException:
+                    with contextlib.suppress(OSError):
+                        kq.close()
+                    raise
+
+                def _bsd_wait(queue: Any = kq) -> bool:
+                    events = queue.control(None, 2)
+                    return any(ev.filter == select.KQ_FILTER_PROC for ev in events)
+
+                def _bsd_close(queue: Any = kq) -> None:
+                    with contextlib.suppress(OSError):
+                        queue.close()
+
+                wait_fn, close_fn = _bsd_wait, _bsd_close
+            else:
+                raise OSError("Native process exit watch is unavailable on this platform.")
+        except ProcessLookupError:
+            already_gone = True
+        except OSError:
+            with self._lock:
+                self._process_waiters.discard(key)
+                self._process_errors.add(key)
+            return False
+
+        if already_gone or wait_fn is None or close_fn is None:
+            with self._lock:
+                self._process_waiters.discard(key)
+                self._process_errors.discard(key)
+            self.signal(tag)
+            return False
+
+        def _wait() -> None:
+            exited = False
+            try:
+                exited = wait_fn()
+            except OSError:
+                exited = True
+            finally:
+                close_fn()
+                with self._lock:
+                    self._process_waiters.discard(key)
+                if exited:
+                    self.signal(tag)
+
+        thread = threading.Thread(target=_wait, name=f"forge-proc-{pid}", daemon=True)
+        with self._lock:
+            if self._closed:
+                self._process_waiters.discard(key)
+                close_fn()
+                return False
+            self._process_errors.discard(key)
+            self._process_threads.append(thread)
+        thread.start()
+        return True
 
     def watch_lock(self, path: Path, *, tag: Any = None) -> None:
         """Wait off-thread for a held lock file to become free, release immediately and signal."""
@@ -341,13 +656,36 @@ class EventWaiter:
                 return
             self._closed = True
             self._watches.clear()
+            stop_pipe = self._stop_pipe
+            stop_event = self._stop_event
+            threads = list(self._process_threads)
+            self._process_threads.clear()
             self._cond.notify_all()
-        with contextlib.suppress(OSError, RuntimeError):
-            self._observer.unschedule_all()
-        with contextlib.suppress(OSError, RuntimeError):
-            self._observer.stop()
-        with contextlib.suppress(OSError, RuntimeError):
-            self._observer.join(timeout=5.0)
+        if os.name == "nt":
+            if stop_event is not None:
+                _kernel32.SetEvent(stop_event)
+        elif stop_pipe is not None:
+            with contextlib.suppress(OSError):
+                os.write(stop_pipe[1], b"\x01")
+        for thread in threads:
+            thread.join(timeout=2.0)
+        if not any(thread.is_alive() for thread in threads):
+            if os.name == "nt":
+                if stop_event is not None:
+                    _kernel32.CloseHandle(stop_event)
+                    self._stop_event = None
+            elif stop_pipe is not None:
+                for fd in stop_pipe:
+                    with contextlib.suppress(OSError):
+                        os.close(fd)
+                self._stop_pipe = None
+        if self._observer is not None:
+            with contextlib.suppress(OSError, RuntimeError):
+                self._observer.unschedule_all()
+            with contextlib.suppress(OSError, RuntimeError):
+                self._observer.stop()
+            with contextlib.suppress(OSError, RuntimeError):
+                self._observer.join(timeout=5.0)
 
     def _handle_fs_event(self, dir_key: tuple[str, bool], raw_paths: list[str]) -> None:
         matched_tags: list[Any] = []
@@ -365,8 +703,12 @@ class EventWaiter:
             path = _resolve(Path(raw))
             key = _path_key(path)
             if key in files:
+                current_sig = _stat_sig(path)
+                with self._lock:
+                    if (live := self._watches.get(dir_key)) is not None and key in live.file_sigs:
+                        live.file_sigs[key] = current_sig
                 if key in self_writes:
-                    if _stat_sig(path) == self_writes[key]:
+                    if current_sig == self_writes[key]:
                         continue
                     with self._lock:
                         self._self_writes.pop(key, None)
@@ -375,6 +717,37 @@ class EventWaiter:
                 if pred is None or pred(path):
                     matched_tags.append(tag)
 
+        for tag in matched_tags:
+            self.signal(tag)
+
+    def _handle_dir_modified(self, dir_key: tuple[str, bool]) -> None:
+        """On kqueue, atomic os.replace can emit DirModifiedEvent without a file-level event."""
+        with self._lock:
+            if self._closed:
+                return
+            entry = self._watches.get(dir_key)
+            if entry is None or not entry.files:
+                return
+            watched = [(key, entry.file_paths[key], entry.file_sigs.get(key), entry.files[key])
+                       for key in entry.files]
+            self_writes = dict(self._self_writes)
+        matched_tags: list[Any] = []
+        updated_sigs: dict[str, tuple[int, int, int] | None] = {}
+        for key, path, prev_sig, tag in watched:
+            current = _stat_sig(path)
+            if current == prev_sig:
+                continue
+            updated_sigs[key] = current
+            if key in self_writes:
+                if current == self_writes[key]:
+                    continue
+                with self._lock:
+                    self._self_writes.pop(key, None)
+            matched_tags.append(tag)
+        if updated_sigs:
+            with self._lock:
+                if (live := self._watches.get(dir_key)) is not None:
+                    live.file_sigs.update(updated_sigs)
         for tag in matched_tags:
             self.signal(tag)
 
@@ -392,7 +765,7 @@ class EventWaiter:
     @property
     def degraded(self) -> bool:
         with self._lock:
-            return bool(self._missing or self._deferred_dirs)
+            return bool(self._missing or self._deferred_dirs or self._process_errors)
 
     def _report_watch_error(
         self,
