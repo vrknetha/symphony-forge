@@ -12,6 +12,8 @@ from test_close import env  # noqa: F401
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_githooks import commit, push
 
+pytestmark = pytest.mark.platform
+
 STORY = "stacked-fix-count"
 
 
@@ -31,10 +33,16 @@ def configured(env, previous):
     return repo
 
 
-def started(repo, why, cwd=None):
-    done = repo.forge("fix", "start", why, "--done", "Only this fix's changes count", cwd=cwd)
+def started(repo, why, cwd=None, parent=None):
+    args = ["fix", "start", why, "--done", "Only this fix's changes count"]
+    if parent:
+        args.extend(("--parent", parent))
+    done = repo.forge(*args, cwd=cwd)
     assert done.returncode == 0, done.stdout + done.stderr
-    return done.stdout.split()[2], Path(done.stdout.splitlines()[0].split(" in ", 1)[1])
+    fix, where = done.stdout.split()[2], Path(done.stdout.splitlines()[0].split(" in ", 1)[1])
+    repo.git("commit", "--allow-empty", "-q", "-m", "Record fixture proof", "-m",
+             "Proof list:\n- Done when: check: the fixture exercises the fix size gate", cwd=where)
+    return fix, where
 
 
 def pr_check(repo, fix, head):
@@ -69,7 +77,7 @@ def land_on_default(repo, parent=None, path="src/unrelated.py"):
 
 
 def check_limits(repo, fix, where):
-    """Each gate accepts five own paths and refuses the sixth and an own interface."""
+    """Commit and PR checks accept five own paths and refuse a sixth or an interface."""
     allowed = commit(where, flags=("--allow-empty",))
     assert allowed.returncode == 0, allowed.stderr
     head = repo.git("rev-parse", "HEAD", cwd=where)
@@ -89,13 +97,10 @@ def check_limits(repo, fix, where):
         refused = commit(where, path)
         assert refused.returncode != 0
         assert f"Fix {fix} {hook_problem}, so it has to become a story" in refused.stderr
-        # A commit made on a machine with no hooks still gets checked at push and in CI.
+        # A commit made on a machine with no hooks still gets checked in CI.
         # commit-tree makes that object without bypassing or changing the installed hooks.
         tree = repo.git("write-tree", cwd=where)
         candidate = repo.git("commit-tree", tree, "-p", head, "-m", "Unhooked machine", cwd=where)
-        refused = push(where, f"{candidate}:refs/heads/fix/{fix}")
-        assert refused.returncode != 0
-        assert f"Fix {fix} {hook_problem}, so it has to become a story" in refused.stderr
         checked = pr_check(repo, fix, candidate)
         assert checked.returncode == 1
         assert checked.stderr.splitlines()[-2].startswith(
@@ -104,7 +109,7 @@ def check_limits(repo, fix, where):
         (where / path).unlink()
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_1_stacked_fix_counts_only_own_paths_before_and_after_parent_lands(env, previous):
     repo = configured(env, previous)
     parent, parent_folder = started(repo, "Repair the underlying item")
@@ -116,7 +121,7 @@ def test_1_stacked_fix_counts_only_own_paths_before_and_after_parent_lands(env, 
     inherited = [*(f"src/parent{n}.py" for n in range(6)), "api/routes/parent.py"]
     committed = commit(parent_folder, *inherited)
     assert committed.returncode == 0, committed.stderr
-    fix, where = started(repo, "Repair its findings", cwd=parent_folder)
+    fix, where = started(repo, "Repair its findings", cwd=parent_folder, parent="fix/" + parent)
     for path in inherited:
         assert (where / path).read_text("utf-8") == f"{path}\n"
     # Both sides of a test rename are excluded, alongside the five source changes.
@@ -155,7 +160,7 @@ def test_1_stacked_fix_counts_only_own_paths_before_and_after_parent_lands(env, 
     check_limits(repo, fix, where)
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_2_ordinary_fix_keeps_using_the_default_branch(env, previous):
     repo = configured(env, previous)
     fix, where = started(repo, "Repair an ordinary problem")

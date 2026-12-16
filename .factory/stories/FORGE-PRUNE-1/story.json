@@ -1,0 +1,46 @@
+{
+  "approval": {
+    "at": "2026-12-07T16:51:11.487274+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01D6TuVue7qepobNrBQEq9QX",
+    "hash": "372936d78240c8ee00438bed3efd15d7af5b9e9c8c88da1eb7b62ddc7608407c",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a250fd-605b-7333-b5d8-b6283f1ce5fc",
+    "head": null,
+    "start": "56f2c8997a89ca8ea2d260c001e1cf6af52b520f"
+  },
+  "doc": "plans/FORGE-PRUNE-1.md",
+  "human_touches": 2,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-07T01:06:45.684683+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T01:50:32.342062+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T15:21:13.446977+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T16:51:15.876887+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Keep Forge fast as finished work grows",
+  "touch_ids": [
+    "2a9ca23e35353c374b7da30e",
+    "68323d308c111c34664af6d8"
+  ],
+  "touch_tracking": true,
+  "touches": 2
+}

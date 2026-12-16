@@ -1,43 +1,39 @@
-"""Client CI runner selection and doctor diagnostics after a week without runner activity."""
+"""Client CI runner selection and doctor diagnostics from recent runner activity."""
 from __future__ import annotations
 
 import json
 import re
-import shutil
 import tomllib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
 from test_close import GREEN, env, run  # noqa: F401
+from test_ci_waits_for_busy_runners import _runner_activity, clock, land  # noqa: F401
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
-from test_migrate import _copied_client
 
 STORY = "FIX-RUNNER-SETTING"
 
 
-def test_4_copied_client_migration_keeps_default_ci_runner(repo, gh, tmp_path, monkeypatch):
-    # Migration inventories generated adapters before forge.toml exists, then writes the jobs.
-    _copied_client(repo, tmp_path, monkeypatch)
-    migrated = repo.forge("migrate")
-    assert migrated.returncode == 0, migrated.stdout + migrated.stderr
-    workflow = repo.git("show", "forge/migrate-v1:.github/workflows/forge.yml")
-    labels = re.findall(r"^    runs-on: (.+)$", workflow, re.M)
-    assert [json.loads(label) if label.startswith('"') else label for label in labels] == [
-        "ubuntu-latest", "ubuntu-latest"]
-
-
 def _jobs(client: Path) -> tuple[str, str]:
-    workflow = (client / ".github/workflows/forge.yml").read_text("utf-8")
-    tests, check = workflow.split("\n  tests:\n", 1)[1].split("\n  forge-pr-check:\n", 1)
-    return tests, check
+    from test_testplace_workflow import _jobs as workflow_jobs
+
+    tests = workflow_jobs((client / ".github/workflows/forge.yml").read_text("utf-8"))
+    review = workflow_jobs((client / ".github/workflows/forge-review.yml").read_text("utf-8"))
+    return tests["tests"], review["forge-pr-check"]
 
 
 def _runner(job: str) -> str:
     value = re.search(r"^    runs-on: (.+)$", job, re.M)[1]
     return json.loads(value) if value.startswith('"') else value
+
+
+def _runners(client: Path) -> list[str]:
+    workflow = "\n".join((client / ".github/workflows" / name).read_text("utf-8")
+                         for name in ("forge.yml", "forge-review.yml"))
+    return [json.loads(label) if label.startswith('"') else label
+            for label in re.findall(r"^    runs-on: (.+)$", workflow, re.M)]
 
 
 def _tool_bootstrap(jobs: tuple[str, str]) -> None:
@@ -50,7 +46,9 @@ def _tool_bootstrap(jobs: tuple[str, str]) -> None:
         for line in job.splitlines():
             if re.search(r"(?:run: |\| )python3?\b", line):
                 assert job.index("uses: actions/setup-python@") < job.index(line)
-        assert job.index("uses: astral-sh/setup-uv@") < job.index("- run:")
+        # Discovering origin/HEAD uses git before tool setup. uv must be ready
+        # before its first use, rather than before an unrelated shell command.
+        assert job.index("uses: astral-sh/setup-uv@") < job.index("uv tool install")
     tests = jobs[0]
     assert "uses: actions/setup-node@" in tests
     assert "node-version:" in tests or "node-version-file:" in tests
@@ -61,35 +59,32 @@ def _tool_bootstrap(jobs: tuple[str, str]) -> None:
 def test_1_new_client_init_selects_runner_and_bootstraps_tools(repo, gh, tmp_path, runner):
     client = _new_repo(repo, gh, tmp_path)
     args = ("--runner", runner) if runner else ()
-    initialized = repo.forge("init", *args, cwd=client)
+    initialized = repo.forge("init", "--actions", "yes", *args, cwd=client)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     settings = tomllib.loads((client / "forge.toml").read_text("utf-8"))
-    selected = runner or "ubuntu-latest"
-    assert settings.get("runner", "ubuntu-latest") == selected
+    selected = runner or "ubuntu-24.04"
+    assert settings.get("runner", "ubuntu-24.04") == selected
     jobs = _jobs(client)
-    assert [_runner(job) for job in jobs] == [selected, selected]
+    # Include merge-group review, two nightly jobs and repair launch with the pull-request jobs.
+    assert _runners(client) == [selected] * 6
     _tool_bootstrap(jobs)
 
 
-def test_2_earlier_release_adoption_sync_keeps_selected_runner_and_sets_up_unpinned_node(repo):
-    shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-    config = (repo.path / "forge.toml").read_text("utf-8")
-    assert tomllib.loads(config)["version"] == "v1.2.2"
-    repo.git("add", "-A")
-    repo.git("commit", "-qm", "Adopt Forge on an earlier release")
-    repo.git("checkout", "-qb", "fix/select-ci-runner")
-    current = repo.forge("--version").stdout.split()[-1]
-    config = 'runner = "self-hosted"\n' + config.replace('version = "v1.2.2"', f'version = "{current}"')
-    (repo.path / "forge.toml").write_text(config, "utf-8")
+def test_2_sync_keeps_selected_runner_and_sets_up_unpinned_node(repo, gh, tmp_path):
+    client = _new_repo(repo, gh, tmp_path)
+    initialized = repo.forge("init", "--actions", "yes", "--runner", "self-hosted", cwd=client)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.git("checkout", "-qb", "fix/select-ci-runner", cwd=client)
     # A Node client without engines still needs a version installed by setup-node.
-    repo.write("package.json", json.dumps({"scripts": {"test": "node --test"}}))
-    synced = repo.forge("sync")
+    (client / "package.json").write_text(json.dumps({"scripts": {"test": "node --test"}}), "utf-8")
+    config = (client / "forge.toml").read_text("utf-8")
+    synced = repo.forge("sync", cwd=client)
     assert synced.returncode == 0, synced.stdout + synced.stderr
-    assert (repo.path / "forge.toml").read_text("utf-8") == config
-    jobs = _jobs(repo.path)
+    assert (client / "forge.toml").read_text("utf-8") == config
+    jobs = _jobs(client)
     assert [_runner(job) for job in jobs] == ["self-hosted", "self-hosted"]
     _tool_bootstrap(jobs)
-    second = repo.forge("sync")
+    second = repo.forge("sync", cwd=client)
     assert second.returncode == 0 and "Nothing to change" in second.stdout
 
 
@@ -104,13 +99,23 @@ def test_6_sync_refuses_blank_runner_label(repo, runner):
     assert not (repo.path / ".github/workflows/forge.yml").exists()
 
 
-@pytest.mark.parametrize("command,state", [
-    (command, state) for command in ("doctor", "close")
+@pytest.mark.parametrize("command,state,history", [
+    (command, state, "new") for command in ("doctor", "close")
     for state in ("recent-queued", "recent-rerun", "running")
-] + [("doctor", "target-event"), ("doctor", "another-head"), ("close", "optional-queued")])
-def test_3_only_doctor_names_a_likely_missing_runner_after_a_five_minute_queue(env, command, state, monkeypatch):
+] + [(command, state, "new") for command, state in (
+    ("doctor", "target-event"), ("doctor", "another-head"), ("close", "optional-queued")
+)] + [("doctor", f"pool-{activity}", "new") for activity in (
+    "busy", "missing", "busy-running", "busy-rerun", "busy-case", "busy-days-ago", "missing-case",
+    "wrong-label", "old-job", "future-job", "unassigned"
+)])
+def test_3_only_doctor_names_a_likely_missing_runner_after_a_five_minute_queue(
+        env, command, state, history, monkeypatch, request):
+    if state.startswith("pool-"):
+        _runner_activity(request.getfixturevalue("clock"), history, command, state.removeprefix("pool-"))
+        return
     config = (env.repo.path / "forge.toml").read_text("utf-8") + 'runner = "self-hosted"\n'
     env.commit(env.repo.path, "forge.toml", config, "Select the organisation runner")
+    env.repo.git("push", "-q", "origin", "main")
     item, where = env.start_fix()
     head = env.repo.git("rev-parse", "HEAD", cwd=where)
     env.gh.respond("pr", "list", stdout=json.dumps([

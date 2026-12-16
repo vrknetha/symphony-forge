@@ -15,9 +15,9 @@ def _section(path: str, heading: str) -> str:
 
 
 def test_4_readme_and_guide_upgrade_with_the_one_command():
-    for path, heading in (("README.md", "### Upgrade a project"),
-                          ("docs/guide.md", "## Upgrading a repo")):
-        section = _section(path, heading)
-        assert "`forge upgrade <release>`" in section, path
-        assert 'forge fix start "Upgrade Forge' not in section, path
-        assert "forge sync" not in section, path
+    section = _section("docs/guide.md", "## Upgrading a repo")
+    assert "`forge upgrade <release>`" in section, "docs/guide.md"
+    assert 'forge fix start "Upgrade Forge' not in section, "docs/guide.md"
+    assert "forge sync" not in section, "docs/guide.md"
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "[Forge guide](docs/guide.md)" in readme

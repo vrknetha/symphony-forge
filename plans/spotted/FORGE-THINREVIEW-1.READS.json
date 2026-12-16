@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board.py\tForge next crashes if a listed work folder is missing.",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 988,
+      "text": "Forge next crashes if a listed work folder is missing.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/score.py\tDisputed keep 24: Blocking-prefixed Not fixed and Disputed keep notes do not hold in round two\tFORGE-THINREVIEW-1/READS",
+      "kind": "bug",
+      "path": "src/forge/score.py",
+      "line": 21,
+      "text": "Disputed keep 24: Blocking-prefixed Not fixed and Disputed keep notes do not hold in round two",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/score.py\tRARE_WORK misses documented Adds work lines with a description before F 1 x\tFORGE-THINREVIEW-1/READS",
+      "kind": "bug",
+      "path": "src/forge/score.py",
+      "line": 20,
+      "text": "RARE_WORK misses documented Adds work lines with a description before F 1 x",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_adoption_shared_input_checks.py\tThe new-client adoption test still expects the worker settings sentence that main replaced.",
+      "kind": "bug",
+      "path": "tests/test_adoption_shared_input_checks.py",
+      "line": 69,
+      "text": "The new-client adoption test still expects the worker settings sentence that main replaced.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_adoption_shared_input_checks.py\tThe test still expects the worker settings sentence that main replaced.",
+      "kind": "bug",
+      "path": "tests/test_adoption_shared_input_checks.py",
+      "line": 69,
+      "text": "The test still expects the worker settings sentence that main replaced.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_thinreview_reads.py\tTest: 4. ... at the read limit the open notes become must-prove checks for the builders and the plan goes to approval\tFORGE-THINREVIEW-1/READS",
+      "kind": "bug",
+      "path": "tests/test_thinreview_reads.py",
+      "line": 49,
+      "text": "Test: 4. ... at the read limit the open notes become must-prove checks for the builders and the plan goes to approval",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tTwo pane speed cases exceeded 300 ms on GitHub after a second measurement and both passed locally.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 95,
+      "text": "Two pane speed cases exceeded 300 ms on GitHub after a second measurement and both passed locally.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/READS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

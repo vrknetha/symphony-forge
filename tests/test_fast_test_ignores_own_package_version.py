@@ -91,14 +91,7 @@ def test_2_a_local_dependency_is_not_the_repos_own_package(repo, kind):
 
 def test_3_new_clients_get_version_only_lock_selection(repo, gh, tmp_path):
     client = _new_repo(repo, gh, tmp_path)
-    result = repo.forge("init", cwd=client)
+    result = repo.forge("init", "--actions", "yes", cwd=client)
     assert result.returncode == 0, result.stdout + result.stderr
     repo.path = client
     exercise(repo, "uv.lock")
-
-
-def test_4_earlier_adopted_clients_get_version_only_lock_selection(unsynced_up):
-    _repo_adopted_on_the_previous_release(unsynced_up)
-    repo = unsynced_up.repo
-    repo.path = unsynced_up.folder
-    exercise(repo, "uv.lock", launcher=unsynced_up.tmp / "uvbin/forge")

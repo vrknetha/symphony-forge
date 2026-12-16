@@ -27,7 +27,7 @@ def test_3_new_chats_get_short_names(repo, monkeypatch, sdk_data, claude_session
     why = "Fix the login page title when customers enter their email address on mobile devices"
     started = repo.forge("fix", "start", why, "--done", "The title is readable")
     assert started.returncode == 0, started.stderr
-    fix = started.stdout.rsplit("forge work ", 1)[-1].strip()
+    fix = started.stdout.rsplit("forge land ", 1)[-1].strip()
     assert repo.forge("work", fix).returncode == 0
     assert _sent(calls, "thread/name/set")[-1]["name"] == (
         "Fix · Fix the login page title when customers enter their…")

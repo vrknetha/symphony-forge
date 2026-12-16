@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/agychat.py\tGate: functional check\tFORGE-AGYCHAT-1/CHAT",
+      "kind": "bug",
+      "path": "src/forge/agychat.py",
+      "line": 9,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-AGYCHAT-1/CHAT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/agychat.py\tagychat.context ignores Claude/Codex markers, empty SessionEnd output, and stdin payloads\tFORGE-AGYCHAT-1/CHAT",
+      "kind": "bug",
+      "path": "src/forge/agychat.py",
+      "line": 20,
+      "text": "agychat.context ignores Claude/Codex markers, empty SessionEnd output, and stdin payloads",
+      "from": "blocking",
+      "item": "FORGE-AGYCHAT-1/CHAT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/merge.py\tforge merge enable lets Antigravity workers bypass the owner-only gate\tFORGE-AGYCHAT-1/CHAT",
+      "kind": "bug",
+      "path": "src/forge/merge.py",
+      "line": 368,
+      "text": "forge merge enable lets Antigravity workers bypass the owner-only gate",
+      "from": "blocking",
+      "item": "FORGE-AGYCHAT-1/CHAT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/agychat.py\tagychat.context ignores Claude/Codex markers, empty SessionEnd output, and stdin payloads",
+      "kind": "edge",
+      "path": "src/forge/agychat.py",
+      "line": 33,
+      "text": "agychat.context ignores Claude/Codex markers, empty SessionEnd output, and stdin payloads",
+      "from": "review",
+      "item": "FORGE-AGYCHAT-1/CHAT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

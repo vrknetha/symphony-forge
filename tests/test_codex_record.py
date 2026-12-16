@@ -21,6 +21,8 @@ import pytest
 from conftest import _install
 from test_codex_worker import PIN, _codex_repo, _running, _sent, _stub, sdk_data  # noqa: F401 (a fixture)
 
+pytestmark = pytest.mark.platform
+
 STORY = "FORGE-WARM-1"
 KILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # on Windows os.kill ends a process either way
 # That tool, a second slower: two calls that start together both read a stale lock before either
@@ -72,7 +74,7 @@ BARE_SERVER = """#!{python}
 import subprocess, sys
 done = subprocess.run([{ps!r}, *sys.argv[1:]], capture_output=True, text=True)
 if "app-server" in done.stdout:
-    done.stdout = " ".join(done.stdout.split()[:5]) + " python\\n"
+    done.stdout = " ".join(done.stdout.split()[:6]) + " python\\n"
 sys.stdout.write(done.stdout)
 sys.exit(done.returncode)
 """
@@ -297,6 +299,29 @@ def test_5_one_worker_per_item(repo, monkeypatch, sdk_data, claude_session):
                                 f"Next: delete {lock} once no forge work runs on BOARD/PAGE\n")
         (repo.bin / "ps").unlink()
 
+    if os.name != "nt":
+        # An exited owner still has a PID until its parent collects it. Use a real
+        # zombie, not a ps stand-in, and keep it unreaped throughout the retry.
+        owner = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"],
+                                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL)
+        try:
+            snapshot = subprocess.run(["ps", "-ww", "-o", "lstart=,command=", "-p", str(owner.pid)],
+                                      capture_output=True, text=True, check=True,
+                                      env={**os.environ, "TZ": "UTC", "LC_ALL": "C", "LANG": "C"})
+            *started, command = snapshot.stdout.split(None, 5)
+            ended = {"pid": owner.pid, "started": "UTC " + " ".join(started),
+                     "command": command.strip()}
+            saved = _saved(record)
+            record.write_text(json.dumps({**saved, "driver": ended}), encoding="utf-8")
+            owner.stdin.close()
+            assert _down(owner.pid)
+            recovered = repo.forge("work", "BOARD/PAGE")
+            assert recovered.returncode == 0, recovered.stdout + recovered.stderr
+        finally:
+            owner.stdin.close()
+            owner.wait(timeout=30)
+
     # A lock whose process id now belongs to another process is stale and cleared.
     lock.write_text(json.dumps({"pid": os.getpid(), "started": "long ago",
                                 "command": "forge work BOARD/PAGE"}), encoding="utf-8")
@@ -444,13 +469,14 @@ def test_6_nothing_left_running(repo, monkeypatch, sdk_data, tmp_path, claude_se
         # starts; here the SDK's Python is a script that does so a second on. Forge still knows
         # its driver by the command it runs under, and the next forge work after a crash stops it.
         real = sdk_data / "forge" / "codex-sdk" / f"openai-codex-{PIN}"
-        env = tmp_path / "data" / "forge" / "codex-sdk" / real.name
+        data = tmp_path / "restarting-sdk"
+        env = data / "forge" / "codex-sdk" / real.name
         (env / "bin").mkdir(parents=True)
         shutil.copy(real / "forge-sdk-ready", env)
         (env / "bin" / "python").write_text(f'#!/bin/sh\nsleep 1\nexec "{real}/bin/python" "$@"\n',
                                             encoding="utf-8")
         (env / "bin" / "python").chmod(0o755)
-        monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+        monkeypatch.setenv("XDG_DATA_HOME", str(data))
         work, saved, stub = _held(repo, calls, record, "stall")
         _crash(work, saved)
         assert repo.forge("work", "BOARD/PAGE").returncode == 0

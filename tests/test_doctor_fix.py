@@ -20,9 +20,11 @@ from test_codex_setup import PIN as SDK_PIN
 from test_codex_setup import UV_STUB as SDK_UV
 from test_setup import _version
 
+pytestmark = pytest.mark.platform
+
 STORY = "FORGE-DOCTORFIX-1"
 NEWER = "9.0.0"
-INSTALL = f"uv tool install git+https://github.com/knacklabs/symphony-forge@v{NEWER}"
+INSTALL = f"uv tool install symphony-forge=={NEWER}"
 HOOKS_FIXED = "- Fixed: installed the git hooks that check each commit and push."
 HOOKS_ROW = "The git hooks that check each commit and push aren't installed."
 
@@ -52,10 +54,12 @@ sys.exit(3)
 
 
 def _client(repo, version: str = "", workers: str = "claude") -> None:
+    repo.enable_claude_sdk()
     repo.write("forge.toml", f'version = "{version or _version(repo)}"\nworkers = "{workers}"\n'
+                             f'tools = "{"both" if workers == "split" else workers}"\n'
                              'test = "true"\nchecks = ["tests"]\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-q", "-m", "Set up client")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Set up client")
 
 
 def _fake_uv(repo, tmp_path, monkeypatch, fail: str = "") -> Path:
@@ -124,7 +128,7 @@ def _an_older_pin_or_a_dev_build_is_left_alone(repo, gh, tmp_path, monkeypatch, 
     for args in (("doctor",), ("doctor", "--fix")):
         done = repo.forge(*args)
         assert (f"is installed, but this repo pins v{version}.\n  Fix: uv tool install "
-                f"git+https://github.com/knacklabs/symphony-forge@v{version}\n") in done.stdout
+                f"symphony-forge=={version.removeprefix('v')}\n") in done.stdout
     assert _uv_calls(log) == []
     assert HOOKS_FIXED in done.stdout  # the other repairs still run
 
@@ -190,8 +194,10 @@ def _a_hook_with_its_pre_forge_copy_is_a_row_not_a_traceback(repo, gh, tmp_path,
 
 
 def _sdk(repo, tmp_path, monkeypatch, workers: str) -> Path:
+    repo.enable_codex_sdk()
     _client(repo, workers=workers)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))  # never the real SDK environment
+    (tmp_path / "data/forge/codex-sdk" / f"openai-codex-{SDK_PIN}" / "forge-sdk-ready").unlink()
     program = tmp_path / "bundled-codex"
     program.write_text(f"#!/bin/sh\necho codex-cli {SDK_PIN}\n", encoding="utf-8")
     program.chmod(0o755)
@@ -203,6 +209,9 @@ def _sdk(repo, tmp_path, monkeypatch, workers: str) -> Path:
 def _the_codex_sdk_is_installed_only_where_codex_is_used(repo, gh, tmp_path, monkeypatch, case):
     log = _sdk(repo, tmp_path, monkeypatch, case.split()[0])
     if case == "claude under Claude Code":
+        # This witness permits both tools, so the other kit still needs repair.
+        config = repo.path / "forge.toml"
+        config.write_text(config.read_text("utf-8").replace('tools = "claude"', 'tools = "both"'), "utf-8")
         monkeypatch.setenv("CLAUDECODE", "1")
         _install(repo.bin, "codex", "#!/bin/sh\nexit 0\n")
     done = repo.forge("doctor", "--fix")
@@ -215,8 +224,10 @@ def _the_codex_sdk_is_installed_only_where_codex_is_used(repo, gh, tmp_path, mon
 
 
 def _a_failing_sdk_install_is_a_row(repo, gh, tmp_path, monkeypatch, _):
+    repo.enable_codex_sdk()
     _client(repo, workers="codex")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    (tmp_path / "data/forge/codex-sdk" / f"openai-codex-{SDK_PIN}" / "forge-sdk-ready").unlink()
     _install(repo.bin, "uv", f"#!{sys.executable}\nimport sys\n"
                              "sys.stderr.write('uv: the network is down\\n')\nsys.exit(1)\n")
     done = repo.forge("doctor", "--fix")
@@ -236,13 +247,28 @@ def _work(repo, tmp_path, branch: str = "fix/done", commit: bool = True) -> tupl
     if commit:
         (folder / "change.txt").write_text("a change\n", encoding="utf-8")
         repo.git("add", "change.txt", cwd=folder)
-        repo.git("commit", "-q", "-m", "A change", cwd=folder)
+        repo.git("commit", "--allow-empty", "-q", "-m", "A change", cwd=folder)
     return folder, repo.git("rev-parse", "HEAD", cwd=folder)
 
 
-def _prs(gh, branch: str, *prs: tuple[str, str], stdout: str = "", exit: int = 0) -> None:
-    gh.respond("pr", "list", "--head", branch, exit=exit, stdout=stdout or json.dumps(
-        [{"headRefOid": head, "state": state, "a_new_field": 1} for head, state in prs]))
+FINISHED_PR_QUERY = ("api", "graphql", "-F", "query=@-")
+
+
+def _pr_page(*prs: tuple[str, str, str], more: str | None = None) -> str:
+    pages = {}
+    for branch, head, state in prs:
+        page = pages.setdefault("head_" + branch.encode().hex(), {"nodes": [], "pageInfo": {
+            "hasNextPage": more is not None, "endCursor": more}})
+        page["nodes"].append({
+            "headRefOid": head, "state": state, "number": 7, "body": "",
+            "mergedAt": "2026-10-04T09:00:30Z" if state == "MERGED" else None,
+            "a_new_field": 1,
+        })
+    return json.dumps({"data": {"repository": pages}})
+
+
+def _prs(gh, *prs: tuple[str, str, str], stdout: str = "", exit: int = 0) -> None:
+    gh.respond(*FINISHED_PR_QUERY, exit=exit, stdout=stdout or _pr_page(*prs))
 
 
 def _gone(repo, folder: Path, branch: str) -> bool:
@@ -257,21 +283,29 @@ def _a_finished_folder_with_a_lockfile_change_goes(repo, gh, tmp_path, monkeypat
     _client(repo)
     repo.write("uv.lock", "version = 1\n")
     repo.git("add", "uv.lock")
-    repo.git("commit", "-q", "-m", "Lock")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Lock")
     folder, head = _work(repo, tmp_path)
     (folder / "uv.lock").write_text("version = 2\n", encoding="utf-8")
-    _prs(gh, "fix/done", (head, state))
-    # Without --fix: only the row, and nothing removed.
+    if state == "CLOSED":
+        repo.git("push", "-q", "origin", "fix/done")
+    _prs(gh, ("fix/done", head, state))
+    # Without --fix: only the row, and nothing removed or saved.
     listed = repo.forge("doctor")
     assert (f"- 1 folders hold finished work: {folder}.\n  Fix: forge doctor --fix\n"
             in listed.stdout), listed.stdout
     assert _kept(repo, folder, "fix/done")
+    assert not (repo.path / ".git" / "forge" / "recovery" / "done").exists()
 
     done = repo.forge("doctor", "--fix")
     assert f"- Fixed: removed {folder}, whose pull request is {state.lower()}.\n" in done.stdout
     assert _gone(repo, folder, "fix/done")
-    assert ["pr", "list", "--head", "fix/done", "--state", "all", "--limit", "100", "--json",
-            "headRefOid,state"] in gh.calls()
+    copies = list((repo.path / ".git" / "forge" / "recovery" / "done").glob("saved-*"))
+    if state == "MERGED":
+        assert len(copies) == 1 and f"Saved local work to {copies[0]}." in done.stdout, done.stdout
+        repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+        assert repo.git("show", "FETCH_HEAD:uv.lock") == "version = 2"
+    else:
+        assert not copies, done.stdout
 
 
 def _clean_and_cache_only_folders_are_removed(repo, gh, tmp_path, monkeypatch, _):
@@ -281,14 +315,13 @@ def _clean_and_cache_only_folders_are_removed(repo, gh, tmp_path, monkeypatch, _
     repo.write("src/app.py", "")
     repo.write("web/package.json", "{}\n")
     repo.git("add", ".gitignore", "src", "web")
-    repo.git("commit", "-q", "-m", "Ignore caches")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Ignore caches")
     clean, clean_head = _work(repo, tmp_path, "task/CLEAN")
     cached, cached_head = _work(repo, tmp_path, "story/CACHED")
     for cache in (".venv/bin", "web/node_modules/x", "src/__pycache__"):
         (cached / cache).mkdir(parents=True)
         (cached / cache / "f").write_text("x\n", encoding="utf-8")
-    _prs(gh, "task/CLEAN", (clean_head, "MERGED"))
-    _prs(gh, "story/CACHED", (cached_head, "MERGED"))
+    _prs(gh, ("task/CLEAN", clean_head, "MERGED"), ("story/CACHED", cached_head, "MERGED"))
     done = repo.forge("doctor", "--fix")
     assert _gone(repo, clean, "task/CLEAN") and _gone(repo, cached, "story/CACHED"), done.stdout
 
@@ -302,7 +335,7 @@ def _a_folder_holding_anything_else_is_kept(repo, gh, tmp_path, monkeypatch, lef
     _client(repo)
     repo.write(".gitignore", ".env\ndata/\n")
     repo.git("add", ".gitignore")
-    repo.git("commit", "-q", "-m", "Ignore secrets")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Ignore secrets")
     folder, head = _work(repo, tmp_path)
     prs = [(head, "MERGED")]
     if leftover == "changed file":
@@ -320,26 +353,42 @@ def _a_folder_holding_anything_else_is_kept(repo, gh, tmp_path, monkeypatch, lef
     elif leftover == "submodules":
         (folder / ".gitmodules").write_text("", encoding="utf-8")
         repo.git("add", ".gitmodules", cwd=folder)
-        repo.git("commit", "-q", "-m", "Submodules", cwd=folder)
+        repo.git("commit", "--allow-empty", "-q", "-m", "Submodules", cwd=folder)
         prs = [(repo.git("rev-parse", "HEAD", cwd=folder), "MERGED")]
     elif leftover == "commit past the pull request":
         repo.git("commit", "-q", "--allow-empty", "-m", "Later", cwd=folder)
     else:
         prs.append(("0" * 40, "OPEN"))
-    _prs(gh, "fix/done", *prs)
+    _prs(gh, *(("fix/done", tip, state) for tip, state in prs))
+    if leftover in ("submodules", "open pull request"):
+        done = repo.forge("doctor", "--fix")
+        assert _kept(repo, folder, "fix/done") and "folders hold finished work" not in done.stdout
+        return
+    # Plain doctor reports dirty or locally advanced merged checkouts without saving, moving or removing them.
+    listed = repo.forge("doctor")
+    assert f"- 1 folders hold finished work: {folder}.\n  Fix: forge doctor --fix\n" in listed.stdout, listed.stdout
+    assert _kept(repo, folder, "fix/done")
+    assert not (repo.path / ".git" / "forge" / "recovery" / "done").exists()
+
     done = repo.forge("doctor", "--fix")
-    assert _kept(repo, folder, "fix/done") and "folders hold finished work" not in done.stdout
+    assert _gone(repo, folder, "fix/done"), done.stdout
+    copies = list((repo.path / ".git" / "forge" / "recovery" / "done").glob("saved-*"))
+    assert len(copies) == 1 and f"Saved local work to {copies[0]}." in done.stdout, done.stdout
 
 
 def _an_unusable_github_answer_removes_nothing(repo, gh, tmp_path, monkeypatch, answer):
     _client(repo)
     folder, head = _work(repo, tmp_path)
     if answer == "fails":
-        _prs(gh, "fix/done", (head, "MERGED"), exit=1)
+        _prs(gh, ("fix/done", head, "MERGED"), exit=1)
     elif answer == "not a list":
-        _prs(gh, "fix/done", stdout=json.dumps({"headRefOid": head, "state": "MERGED"}))
+        response = json.loads(_pr_page(("fix/done", head, "MERGED")))
+        next(iter(response["data"]["repository"].values()))["nodes"] = {}
+        _prs(gh, stdout=json.dumps(response))
+    elif answer == "bad row":
+        _prs(gh, ("fix/done", head, "MERGED"), ("fix/done", head, "UNKNOWN"))
     else:
-        _prs(gh, "fix/done", *[(head, "MERGED")] * 100)
+        _prs(gh, stdout=_pr_page(("fix/done", head, "MERGED"), more="repeated-cursor"))
     for args in (("doctor",), ("doctor", "--fix")):
         assert "folders hold finished work" not in repo.forge(*args).stdout
     assert _kept(repo, folder, "fix/done")
@@ -348,13 +397,13 @@ def _an_unusable_github_answer_removes_nothing(repo, gh, tmp_path, monkeypatch, 
 def _the_folder_doctor_runs_in_and_the_main_checkout_are_kept(repo, gh, tmp_path, monkeypatch, _):
     _client(repo)
     folder, head = _work(repo, tmp_path)
-    _prs(gh, "fix/done", (head, "MERGED"))
+    _prs(gh, ("fix/done", head, "MERGED"))
     repo.forge("doctor", "--fix", cwd=folder)
     assert _kept(repo, folder, "fix/done")
 
     # The main checkout on a finished branch, with doctor run from another folder.
     repo.git("checkout", "-q", "-b", "fix/main-here")
-    _prs(gh, "fix/main-here", (repo.git("rev-parse", "HEAD"), "MERGED"))
+    _prs(gh, ("fix/done", head, "MERGED"), ("fix/main-here", repo.git("rev-parse", "HEAD"), "MERGED"))
     done = repo.forge("doctor", "--fix", cwd=folder)
     assert repo.path.exists() and repo.git("branch", "--show-current") == "fix/main-here"
     assert "whose pull request is merged" not in done.stdout
@@ -368,9 +417,8 @@ def _failed_removals_are_rows_and_the_other_repairs_go_on(repo, gh, tmp_path, mo
     repo.git("worktree", "lock", str(locked))
     # A leftover ref lock makes git refuse to delete that branch.
     (repo.path / ".git" / "refs" / "heads" / "fix" / "b-stuck-branch.lock").write_text("")
-    for branch, head in (("fix/a-locked", locked_head), ("fix/b-stuck-branch", stuck_head),
-                         ("fix/c-free", free_head)):
-        _prs(gh, branch, (head, "MERGED"))
+    _prs(gh, ("fix/a-locked", locked_head, "MERGED"), ("fix/b-stuck-branch", stuck_head, "MERGED"),
+         ("fix/c-free", free_head, "MERGED"))
     done = repo.forge("doctor", "--fix")
     assert f"- Forge couldn't remove {locked}: " in done.stdout
     assert "  Fix: unlock it or close programs using it, then forge doctor --fix\n" in done.stdout
@@ -418,7 +466,7 @@ def test_2_doctor_puts_back_the_git_hooks_and_the_codex_sdk(repo, gh, tmp_path, 
     (_a_finished_folder_with_a_lockfile_change_goes, ["MERGED", "CLOSED"], ()),
     (_clean_and_cache_only_folders_are_removed, [None], ()),
     (_a_folder_holding_anything_else_is_kept, LEFTOVERS, ()),
-    (_an_unusable_github_answer_removes_nothing, ["fails", "not a list", "100 entries"], ()),
+    (_an_unusable_github_answer_removes_nothing, ["fails", "not a list", "bad row", "missing page"], ()),
     (_the_folder_doctor_runs_in_and_the_main_checkout_are_kept, [None], ()),
     (_failed_removals_are_rows_and_the_other_repairs_go_on, [None], ())))
 def test_3_doctor_removes_only_the_folders_of_finished_work(repo, gh, tmp_path, monkeypatch, case,

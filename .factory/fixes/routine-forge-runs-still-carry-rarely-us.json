@@ -1,0 +1,71 @@
+{
+  "base": "e61d00cf5870a41306eb801e2a42c747a1845ab9",
+  "branch": "fix/routine-forge-runs-still-carry-rarely-us",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24bfe-78fe-70d1-8447-4acf5943458a",
+    "head": null,
+    "start": "afaa89e0f466f6e159a0481b0007e69e8420df39"
+  },
+  "done_when": "CI rejects any of the three templates above its own byte limit, set below its current size, and new and upgraded clients can open the moved procedures from the shipped guide.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5eb1a5d8d8df8ccdeaa6220387285f88daf7919aa61628e67e90cb20c78912f9",
+    "changed": "d477e3bc6f02df61061484b95058a7c7ffeb0cd8476bbf9f71ebeeebf068a4c6",
+    "commit": "51ad257a5210761ba4c94c115a1865000d86f7b0",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "35928207-9c51-4cee-8f74-6d997799ff31",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "tests/test_deploy_setup_guide.py",
+    "tests/test_deployment_requires_an_explicit_request.py",
+    "tests/test_services_guide.py",
+    "tests/test_short_guide.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T15:30:51.687975+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T15:34:56.073425+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T15:45:26.694740+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T16:19:17.970572+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T16:24:46.717403+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "0abadbdb-cdcd-4c94-9f25-91ba40013cd5",
+    "head": "6cdfc2f8313ed5f9234117958b3cc968234a1df0",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Routine Forge runs still carry rarely used instructions, including deployment setup in a builder brief that already tells workers never to deploy. The existing size check covers only the coordinator guide and counts words.",
+  "worker": "codex"
+}

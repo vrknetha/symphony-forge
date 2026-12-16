@@ -1,0 +1,50 @@
+{
+  "branch": "task/FORGE-RELEASEBRANCH-1-TRACK",
+  "chat": {
+    "approval": "5b1b7051f0fdfe4320853bd598f6a645bf8cac7fd5302660b5f07227a46cb175",
+    "claude": null,
+    "conversation": "01a22e32-047a-7ce2-af2f-4f54a07e667a",
+    "head": null,
+    "start": "9591b69f084017b6dd3a0b431b20a1cc360fef06"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c5d9b7909db929e9f1c1b391c676c3b9045bd0055780089683ce09a744ff90c5",
+    "changed": "fdea3e5c4d9eaab8c51713bfba522b7e54ac669cfcf49f43d2b4dbc71fa212a9",
+    "commit": "979acb2854a4703ee0089d26fd307d81d903c96d",
+    "dismissals": [],
+    "findings": [],
+    "id": "a4e420bc-2260-4eef-b92f-3a15e485269b",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T20:42:21.263488+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T20:42:37.804769+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T21:48:05.172361+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T22:01:54.600261+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "a6d81705-e97c-43da-b850-29327dbced35",
+    "head": "e95e1b3a16eea0d6bfd11b599e850d2b5fabd398",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}

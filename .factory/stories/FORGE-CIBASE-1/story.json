@@ -1,0 +1,33 @@
+{
+  "approval": {
+    "at": "2026-11-29T10:15:10.775219+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01WFfVy1iL2pzwo2aBsuBu7Z",
+    "hash": "3506b61e7f8e1e0d812e3f20cbd9b7191bd7e7ffcef35853511313637bc23902",
+    "round": 2,
+    "runtime": "claude",
+    "session": "26518c53-7541-418c-a81e-9f4aa1925767"
+  },
+  "doc": "plans/FORGE-CIBASE-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-11-29T09:58:59.936231+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T10:10:07.453759+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-29T10:13:38.947062+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-11-29T10:15:10.775415+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Repair shared test failures once",
+  "touches": 1
+}

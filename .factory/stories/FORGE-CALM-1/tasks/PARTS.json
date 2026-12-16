@@ -1,0 +1,97 @@
+{
+  "branch": "task/FORGE-CALM-1-PARTS",
+  "chat": {
+    "approval": "dc95b3af559a06e7f2522c0c510627b3c15f9936f6cb44d00fb0b068435c9fa6",
+    "claude": null,
+    "conversation": "01a244e7-b880-7f80-adc9-4c3a174c7f21",
+    "head": null,
+    "start": "0a85f9c09ad591db9d72c5c477bff159bf1eaec1"
+  },
+  "known": [
+    {
+      "area": "src/forge/templates/starter/libs/shared/ui/src/components/form-section.tsx",
+      "file": "src/forge/templates/starter/libs/shared/ui/src/components/form-section.tsx",
+      "gain": 4,
+      "harm": 3,
+      "line": 51,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Starter typecheck fails: JSON.parse gets a value that may be undefined in likelyDefaults",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/starter/libs/shared/ui/src/components/form-section.tsx",
+      "file": "src/forge/templates/starter/libs/shared/ui/src/components/form-section.tsx",
+      "gain": 3,
+      "harm": 3,
+      "line": 16,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "MoreDetails closes while the person fixes an invalid optional field, hiding the input that has focus",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/starter/apps/web/src/calm-parts.test.tsx",
+      "file": "src/forge/templates/starter/apps/web/src/calm-parts.test.tsx",
+      "gain": 2,
+      "harm": 1,
+      "line": 22,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: right-aligned number columns are not checked by any test",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f7a10420a59875555bcfce2697faf1d8d7d91a38a6522ddbd2d851856d22fabc",
+    "changed": "7cbd0e6f6168fb5dae405f2eccf69798493ea161355436f4c0bad231f7963a71",
+    "commit": "2dd8df951303ffeaaa7877c8cc3e4f6b881e2f9d",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1dc8691d-6166-495d-8bd8-99e2ecd56224",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-05T06:31:01.322487+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T06:32:43.965394+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T06:50:44.261701+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-05T06:51:22.269137+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T06:56:20.314702+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "a10f4385-f636-43f7-852a-5cdd0968e063",
+    "head": "56a10b16af444433ca6cd71cbb1c059cda3e7381",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}

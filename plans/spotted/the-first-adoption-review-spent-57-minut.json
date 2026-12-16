@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe runner recovery test failed in CI and passed in the focused run.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 106,
+      "text": "The runner recovery test failed in CI and passed in the focused run.",
+      "from": "worker",
+      "item": "the-first-adoption-review-spent-57-minut",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/autoreview.py\tAdoption repair review omits a file reverted back to Forge output, hiding the fix for an open finding",
+      "kind": "edge",
+      "path": "src/forge/autoreview.py",
+      "line": 85,
+      "text": "Adoption repair review omits a file reverted back to Forge output, hiding the fix for an open finding",
+      "from": "review",
+      "item": "the-first-adoption-review-spent-57-minut",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/autoreview.py\tAdoption review deletes Forge-installed files from the review tree without telling the reviewer",
+      "kind": "edge",
+      "path": "src/forge/autoreview.py",
+      "line": 119,
+      "text": "Adoption review deletes Forge-installed files from the review tree without telling the reviewer",
+      "from": "review",
+      "item": "the-first-adoption-review-spent-57-minut",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tAdoption review filters against stale state[\"base\"] instead of the merged default-branch base",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 958,
+      "text": "Adoption review filters against stale state[\"base\"] instead of the merged default-branch base",
+      "from": "review",
+      "item": "the-first-adoption-review-spent-57-minut",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

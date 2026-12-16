@@ -1,0 +1,123 @@
+{
+  "base": "7471efdcf4942575b7c04ef4d3b85923ed1ae4af",
+  "branch": "fix/a-task-or-fix-with-no-code-on-its-branch",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23263-5b10-7bc2-b48d-82e8b25e86cf",
+    "head": null,
+    "start": "77f84dafd6df103b64889f3d31fba10969fc9a7d"
+  },
+  "done_when": "forge close refuses a task or fix whose branch changes only Forge's records (.factory, plans) when its Scope names code or test files, with one line that says the branch holds no work and a Next line to run forge work <item>; and when the worktree has uncommitted changes, the line says so; a command test proves both cases and that a docs-only or records-only fix whose Scope is only records still closes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 1,
+      "line": 1789,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: change does not state what new and existing client repos each get",
+      "work": 1
+    },
+    {
+      "area": "_prompt() in src/forge/intake.py",
+      "file": "src/forge/intake.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 97,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Fix intake prompt contradicts itself on listing test files",
+      "work": 1
+    },
+    {
+      "area": "_close() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 325,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Scoped no-work refusal shadows the superseded-fix refusal after merging main",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9be7ed208eebb2d086fc24d519eafdaccd792121025eb73bf73e4a50f1af995d",
+    "changed": "6f6829cdbb4df8c92ca7b44454f08fcddfe53ba0f90806c396bdd70fa2a76b08",
+    "commit": "e3be727d8836236e34c6a0e12505489b54c87bf6",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 1\nRaise: Gate\nCase: normal use - A developer or agent upgrading an existing client repo reads the guide and needs to know what new and upgraded repos each get from this close check.\nThis repo's review rules require every change to Forge to state what a new client repo (init or adoption of a live app) and an existing client repo (on upgrade to the new release) each get, and to report a missing statement as P1. The new Closing note in src/forge/templates/skill.md:1789-1790 (and its synced copies in .claude/skills/forge/SKILL.md:1789-1790 and .codex/skills/forge/SKILL.md:1789-1790) states only the refusal and next step, and nowhere else in the diff does the change say what new repos vs upgraded existing repos get (including that existing repos get the check on upgrade and the guide on forge sync, while fixes started before upgrade or without forge start have no recorded scope).",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 1,
+        "line": 1789,
+        "priority": "P1",
+        "title": "Gate: change does not state what new and existing client repos each get",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Functional\nCase: normal use - forge start runs its explorer on a test-only or code-and-test fix idea and receives conflicting instructions on whether to include test files in File: lines.\nIn src/forge/intake.py:96-101, line 97 still tells the explorer \"Exclude tests, Markdown, generated files (including lockfiles), and files that forge sync writes.\" while line 100 immediately adds \"Also list scoped test files as File: lines so close can check for their work.\" An explorer obeying line 97 omits test files; for a test-only fix that leaves files empty so src/forge/owner_choices.py:62-64 records no state[\"scope\"] and close's new scope check is bypassed. Update line 97 to stop telling the explorer to exclude tests (and update the literal prompt assertion at tests/test_owner_choices_before_work.py:30).",
+        "file": "src/forge/intake.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 97,
+        "priority": "P1",
+        "title": "Fix intake prompt contradicts itself on listing test files",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Functional\nCase: normal use - A fix started via forge start commits its code change, the same change lands on the default branch, and forge close merges the default branch leaving only .factory records in the net diff.\nIn src/forge/close.py:325-331, the new scope guard runs before task.require_fix_changes at src/forge/close.py:333. Previously, when a fix had committed product changes that the default branch later absorbed or replaced, src/forge/task.py:924-931 inspected origin/<default>..HEAD and refused with \"After merging the default branch, this fix has no change left...\" and \"Next: forge fix drop <item> --because \\\"<why>\\\"\". Because fixes from forge start now record state[\"scope\"] (src/forge/owner_choices.py:64), close.py:325-331 intercepts them first and reports \"The branch holds no work.\" with \"Next: forge work <item>\" instead of guiding the coordinator to drop the superseded fix.",
+        "file": "src/forge/close.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 325,
+        "priority": "P1",
+        "title": "Scoped no-work refusal shadows the superseded-fix refusal after merging main",
+        "work": 1
+      }
+    ],
+    "id": "9a5b2115-1265-48d7-a49f-acebbba13c3e",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T16:12:47.987601+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T16:14:55.366828+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T16:31:52.285642+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "89b512ec8c2c3c1321981d6ebb38ca2093874017",
+    "keys": {},
+    "round": null
+  },
+  "why": "A task or fix with no code on its branch can be marked built, reviewed as clean ('nothing to review: only Forge's records changed') and reach Ready to merge: on 1 Dec 2026 FORGE-RUNNERS-1/SWITCH (PR 159) and FORGE-FUNCSEL-1/RECORD (PR 168) did this after a stopped round; the builder's work was left uncommitted in the worktree; only an unrelated full-run hold stopped an empty merge",
+  "worker": "codex"
+}

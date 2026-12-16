@@ -1,0 +1,45 @@
+{
+  "branch": "task/FORGE-MERGEQ-1-SKIP",
+  "chat": {
+    "approval": "3f9cdacabf3cd0f35a0a7d50586d8b986f81a9fe88127b5a00eb2e017e7dfb8b",
+    "claude": null,
+    "conversation": "01a22e35-46a0-75d1-ba59-a6d4217d6a25",
+    "head": null,
+    "start": "1e69be833370235901f918137636f70789080b24"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c135e41091f5d7e2543aa06e94644f10e8d2a0739c2048e20038980f5aeca269",
+    "changed": "338a19a15dc2eca34766993c2161e4c51d9a6f091eabc984d76cf5d7816fc710",
+    "commit": "5a2bc7a140b9dd249e26bd279b832d11347563f8",
+    "dismissals": [],
+    "findings": [],
+    "id": "ae024b95-587c-4579-a73e-e1418817093c",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T20:44:47.382578+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T20:46:11.296911+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T21:27:36.006829+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "148d1a91cda73af8439b22dc4bc7571366a76769",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

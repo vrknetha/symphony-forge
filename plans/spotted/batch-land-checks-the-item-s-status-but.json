@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/land.py\tBackground runner still steals handed-back items from batch land",
+      "kind": "edge",
+      "path": "src/forge/land.py",
+      "line": 696,
+      "text": "Background runner still steals handed-back items from batch land",
+      "from": "review",
+      "item": "batch-land-checks-the-item-s-status-but",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

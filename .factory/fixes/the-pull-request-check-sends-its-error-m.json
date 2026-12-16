@@ -1,0 +1,83 @@
+{
+  "base": "1ec0602cf3c7505caf65fd603082fae7f8f7339a",
+  "branch": "fix/the-pull-request-check-sends-its-error-m",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25ff6-0a7c-7582-8ad5-9d5bba91c6a1",
+    "head": null,
+    "start": "f301c9d6ba7af8365e8168cdd9a349ba29046b39"
+  },
+  "done_when": "A failed pull request check shows the reason in its own CI step and still publishes the required failure status.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_failed_pull_request_check_shows_reason_and_posts_failure() in tests/test_pull_request_check_failure_log.py",
+      "file": "tests/test_pull_request_check_failure_log.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 16,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: new test_pull_request_check_failure_log.py \u2192 assert review step output in test_pull_request_review_pending.py",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9367e395903813974e3be3bcb56696e25e86da0da2b9f0e1d63b3cade6dd899d",
+    "changed": "308a6e14f508170836e73061ff3604597b82d4d8bc4b6575b1e19417b923d2a1",
+    "commit": "5e4ac043f6d253f72a46af4fa78a8b1782ff19a5",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b413d4ec-d4f6-4988-b47a-3d6cf0f05029",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/prcheck.py",
+    "tests/test_pull_request_review_pending.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T12:37:12.834150+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T12:38:06.288329+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T12:47:24.941571+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T13:28:56.900018+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T13:32:23.578972+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "9e3ce51e-4010-420d-8b7e-589716fbafe2",
+    "head": "2f97723dd54d146896a3762832577e007054c792",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "The pull request check sends its error message to a file, so its own CI step shows only the exit code and coordinators may rerun the check locally to find the reason.",
+  "worker": "codex"
+}

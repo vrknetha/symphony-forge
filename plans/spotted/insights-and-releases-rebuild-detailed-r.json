@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_board_summary_speed.py\tFollow-up: finished stories and their parts are not in the speed and count proof",
+      "kind": "edge",
+      "path": "tests/test_board_summary_speed.py",
+      "line": 15,
+      "text": "Follow-up: finished stories and their parts are not in the speed and count proof",
+      "from": "review",
+      "item": "insights-and-releases-rebuild-detailed-r",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_board_summary_speed.py\tFollow-up: the speed proof times the endpoint alone, not the page's cold path that first waits for the Now board",
+      "kind": "edge",
+      "path": "tests/test_board_summary_speed.py",
+      "line": 39,
+      "text": "Follow-up: the speed proof times the endpoint alone, not the page's cold path that first waits for the Now board",
+      "from": "review",
+      "item": "insights-and-releases-rebuild-detailed-r",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

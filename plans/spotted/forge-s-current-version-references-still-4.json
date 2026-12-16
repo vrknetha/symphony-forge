@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/__init__.py\tNot done: All current release references, including the forge.toml pin and uv.lock, point to v1.2.58 (4 test files still use v1.2.57)\tforge-s-current-version-references-still-4",
+      "kind": "bug",
+      "path": "src/forge/__init__.py",
+      "line": 6,
+      "text": "Not done: All current release references, including the forge.toml pin and uv.lock, point to v1.2.58 (4 test files still use v1.2.57)",
+      "from": "blocking",
+      "item": "forge-s-current-version-references-still-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/release-notes/v1.2.58.md\tNot done: src/forge/release-notes/v1.2.58.md omits the merged AGENTS.md client rewrite (2bdf46b8d)\tforge-s-current-version-references-still-4",
+      "kind": "bug",
+      "path": "src/forge/release-notes/v1.2.58.md",
+      "line": 18,
+      "text": "Not done: src/forge/release-notes/v1.2.58.md omits the merged AGENTS.md client rewrite (2bdf46b8d)",
+      "from": "blocking",
+      "item": "forge-s-current-version-references-still-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_release_version.py\tTest: Done when uses check: instead of naming tests/test_release_version.py and tests/test_release_notes.py as pytest proof",
+      "kind": "edge",
+      "path": "tests/test_release_version.py",
+      "line": 1,
+      "text": "Test: Done when uses check: instead of naming tests/test_release_version.py and tests/test_release_notes.py as pytest proof",
+      "from": "review",
+      "item": "forge-s-current-version-references-still-4",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

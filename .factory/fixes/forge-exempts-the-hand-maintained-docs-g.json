@@ -1,0 +1,96 @@
+{
+  "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
+  "branch": "fix/forge-exempts-the-hand-maintained-docs-g",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2259d-dc22-73d3-8569-281f1f92ca8d",
+    "head": null,
+    "start": "88075ed3a67136eaac565cf1e16453f4345fd303"
+  },
+  "done_when": "The existing guide-overlap test shows that parts sharing docs/commands.md can start together without a Shared file warning and that explicit dependencies still make parts wait.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_parts_can_share_coordinator_guides() in tests/test_coordinator_guides_allow_parallel_parts.py",
+      "file": "tests/test_coordinator_guides_allow_parallel_parts.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 18,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: weakened guide-overlap test drops the three coordinator guide paths",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 1,
+      "line": 1919,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: change does not say what new and existing client repos each get",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b35ec2dd583a7e4d3a04716876d2f4a117c5e2e3346b904c226deaa7a53417a3",
+    "changed": "a274ed381e9f2e93adc2fa07f82a62a7e2790bdea739fb12573650417f599f05",
+    "commit": "35caef259ac79f5540f117af1532b9d866a6addf",
+    "dismissals": [],
+    "findings": [],
+    "id": "c35bab4f-ed00-4549-8017-67bfd9beb2cc",
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T04:43:32.521100+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T04:43:50.385565+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T04:51:04.335668+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T04:51:24.949142+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T04:53:56.681813+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T05:55:00.555687+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T05:57:11.738493+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "5408abde-9c78-4183-a2e7-6eefc44398b5",
+    "head": "c10cc10807ef65712f05d40d5d062b0887abd7bc",
+    "keys": {},
+    "round": 2
+  },
+  "why": "Forge exempts the hand-maintained docs/guide.md in place of the generated docs/commands.md, so otherwise independent parts wait when their only shared file is the command reference.",
+  "worker": "codex"
+}

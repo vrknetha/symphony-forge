@@ -1,0 +1,81 @@
+{
+  "branch": "task/FORGE-THINREVIEW-1-DISMISS",
+  "chat": {
+    "approval": "50e6dd5da628271a1853f087653db841371ff6722d8f8f66123099b49dcb2c88",
+    "claude": null,
+    "conversation": "01a2239a-914b-7141-a700-5bd69f0fd328",
+    "head": null,
+    "start": "9189eff7795ff4e6cf94068f65c2bfa697d7c8c2"
+  },
+  "known": [
+    {
+      "area": "run() in src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 955,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Reworded dismissals carried in a repair review are marked as repair follow-ups and fail to reopen after edits",
+      "work": 1
+    },
+    {
+      "area": "_reworded_dismissal() in src/forge/review_history.py",
+      "file": "src/forge/review_history.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 165,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Reworded dismissal matching fails whenever --because cites a different line or file than the finding",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "20c4c66d2591e5cd0c5b54c7461cef5e8485cbc92b8f06332fa884df06f810d2",
+    "changed": "2800848c57b229454adab764ed427dd2d92a33356a179304b967d26170fbebf0",
+    "commit": "0f1776723ba98873f7adaa41c4f3a1c403ab08e4",
+    "dismissals": [],
+    "findings": [],
+    "id": "6e09802b-96d1-44c2-93b4-770b2ac913bc",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-28T19:20:40.987984+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-28T19:20:59.876597+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T19:35:08.400989+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T19:35:31.156733+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T19:49:20.864054+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "bf38bc23-4cb0-4949-941e-315e81d438d7",
+    "head": "a7c1c5bf5ae07ee23aaaaac7ff17e4bdc2b2b38d",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}

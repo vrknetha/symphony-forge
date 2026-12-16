@@ -1,0 +1,128 @@
+{
+  "branch": "task/FORGE-COMPANIONS-1-DELIVERY",
+  "chat": {
+    "approval": "bddb45e25f35feaed367e334699b75b018f1ff5b0e821dfe35bb3f5fc1916d3d",
+    "claude": null,
+    "conversation": "01a26656-23cf-76e1-877f-1cad31842d3e",
+    "head": null,
+    "start": "b82acc22ce959a5e62eeaa6a1226aa166fb5c3e1"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor() in tests/test_design_skills.py",
+      "file": "tests/test_design_skills.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 174,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: tests/test_design_skills.py::test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor runs sync without SDK stubs",
+      "work": 1
+    },
+    {
+      "area": "test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor() in tests/test_design_skills.py",
+      "file": "tests/test_design_skills.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 138,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "UV_NO_INDEX is ignored by uv, so installed-wheel tests still query PyPI",
+      "work": 1
+    }
+  ],
+  "land": {
+    "conflict": "282632d31cc5d35e14ab5f749d0ce5e57be0da92",
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "45fc4c797ae73bd3654f5132dd47fbe588bffb5fdd21debfef7691d262edff29",
+    "changed": "d84a4d5db9e467ceee52a936ed35be050a8a5d86f835e3048b5af14b22bf0efe",
+    "commit": "c497e0f959d1639fb9fc6a1fb09d01144c55ebd2",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - running test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor offline (for example with FORGE_TEST_TOOLS_DIR setting UV_OFFLINE=1) fails during forge sync, and running online downloads the real Codex and Claude SDKs from PyPI with UV_NO_CACHE=1 on every run.\n\nIn tests/test_design_skills.py:136-140,161,174, test_9 isolates XDG_DATA_HOME to tmp_path / \"data\" and invokes the installed forge binary directly via run(\"sync\", cwd=client) without calling repo.enable_sdks() (unlike tests/test_fix_app_baseline.py:21, tests/test_trim_skills.py:83 and tests/test_upgrade_to_installed_release.py:132). Because Repo.forge() is bypassed (tests/conftest.py:464-469), no stub SDKs exist in tmp_path / \"data\". During line 161, init writes forge.toml without a tools override (the conftest claude stub prints nothing on auth status, so src/forge/init.py:162-199 keeps default tools = \"both\" from src/forge/state/settings.py:72). When line 174 runs forge sync, src/forge/sync.py:1035-1042 sees codex.sdk_problem() and claude_sdk.sdk_problem() are truthy and invokes uv pip install for openai-codex==0.177.1 and claude-agent-sdk==0.2.187. Online, this only passed because UV_NO_INDEX=1 is ignored by uv, causing a ~300 MB PyPI download per run; offline under scripts/prepare_test_tools.py:109 (UV_OFFLINE=1) with UV_NO_CACHE=1, sync fails before the test can exercise cached UI sync or doctor. Call repo.enable_sdks() before running sync (keeping XDG_DATA_HOME at repo.bin.parent / \"data\").",
+        "file": "tests/test_design_skills.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 174,
+        "priority": "P1",
+        "title": "Gate: tests/test_design_skills.py::test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor runs sync without SDK stubs",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - running the installed-wheel tests on a version whose core or companion wheels are published on PyPI allows uv to fetch packages from PyPI instead of refusing missing companions or installing only from the local wheel feed.\n\nThe installed-wheel tests set UV_NO_INDEX=\"1\" to disable PyPI lookups: tests/test_design_skills.py:138, tests/test_aws_setup.py:572, tests/test_upgrade_to_installed_release.py:67,128, tests/test_fix_app_baseline.py:34, and tests/test_trim_skills.py:74 (with unchanged sibling occurrences in tests/test_companion_starters.py:55 and tests/test_python_starter.py:278). However, uv defines no UV_NO_INDEX environment variable (uv pip install --help lists [env: UV_FIND_LINKS=] and [env: UV_NO_CACHE=], while --no-index has no environment variable; network isolation is controlled by UV_OFFLINE=1 or a uv.toml via UV_CONFIG_FILE with no-index = true). Consequently:\n1. Missing-companion refusal checks (tests/test_design_skills.py:155,190 and tests/test_aws_setup.py:594) and offline warm-cache checks (tests/test_design_skills.py:169-175 and tests/test_aws_setup.py:614-627) currently pass only because companion wheels for 1.2.61 are not yet on PyPI; once published, uv will silently download them from PyPI.\n2. In tests/test_upgrade_to_installed_release.py:67-73, installed_target_release installs f\"symphony-forge=={version}\" without --no-index or UV_OFFLINE=1/UV_NO_CACHE=1; because src/forge/__init__.py:6 is already on tagged release 1.2.61, uv can resolve the previously published PyPI/cached wheel instead of the freshly built core_wheel in feed.\n\nReplace UV_NO_INDEX=1 with UV_OFFLINE=1 (plus UV_NO_CACHE=1 where cache isolation is required) or UV_CONFIG_FILE pointing to a uv.toml with no-index = true, and install str(core_wheel) with --no-index in tests/test_upgrade_to_installed_release.py:69-72.",
+        "file": "tests/test_design_skills.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 138,
+        "priority": "P1",
+        "title": "UV_NO_INDEX is ignored by uv, so installed-wheel tests still query PyPI",
+        "work": 1
+      }
+    ],
+    "id": "f4e5b410-6606-427f-b38c-dbe71e1db945",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T13:39:33.562863+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T18:20:48.557586+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T08:47:29.395431+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T08:57:09.399237+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T09:14:05.540970+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T09:47:16.418303+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T10:07:22.241297+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "fce9b4d0-c844-4690-9601-bb0336f61e6a",
+    "head": "3ea3595277df1c6add4d212ce8284bc97158a9e5",
+    "keys": {},
+    "round": 3
+  },
+  "tool": "claude",
+  "touch_tracking": true,
+  "worker": "claude"
+}

@@ -1,0 +1,100 @@
+{
+  "base": "7e046aa79fa4ff3bbfc961b8af08ea288374a565",
+  "branch": "fix/when-antigravity-needs-to-read-repositor",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22f81-79b0-79b3-8f5f-5b9b1059be9b",
+    "head": null,
+    "start": "0a8e34d92e8181c30f103c4f146a35bddbec0f2d"
+  },
+  "done_when": "The reported command prints the expected file-based answer, and one command-level test reproduces the empty answer before the fix and passes after it.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "turn.call() in src/forge/antigravity.py",
+      "file": "src/forge/antigravity.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 408,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Read-only refusal recovery still misses non-execute permission denials and non-shell tool_call_update denials",
+      "work": 1
+    },
+    {
+      "area": "turn() in src/forge/antigravity.py",
+      "file": "src/forge/antigravity.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 570,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "forge ask still exits 0 without printing an answer when the continuation turn ends empty",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "bb2789b1768319492a8a375b2b23a3d93ab172193eaea17a6d41476722e96707",
+    "changed": "b72d0b94c77c99429dee3b764b5b60e26b427630bf2173f2e6e227cce62c8d6f",
+    "commit": "3d4e31f45df5a663c3dbcdb867626d302a4538e8",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Functional\nCase: normal use - Antigravity tries a read/search call rejected by `_permission()` or a tool denied by `settings.json` during `forge ask` or `forge read`, stops without text, and exits 0 with an empty answer.\nAdding `id_only` at `src/forge/antigravity.py:408-411` only catches `session/request_permission` rejections that omit `kind` (and include `toolCallId`) on non-review read-only turns (`kind == \"explore\"` for `forge ask` and `kind == \"grill\"` for `forge read`). Two sibling refusal paths in the same `turn()` function still leave `refused_tool` empty and skip the continuation at line 565:\n1. `src/forge/antigravity.py:408-415`: any rejected `session/request_permission` that includes a non-`execute` `kind` (for example `read` or `search` with empty `locations` or a path outside the temporary checkout copy `cwd`, or `fetch`/`edit`/`other`) or omits `toolCallId` fails the `id_only` check.\n2. `src/forge/antigravity.py:440-445`: `profile()` (`src/forge/antigravity.py:93`) denies `write_file(*)`, `command(*)`, `execute_url(*)`, `read_url(*)`, and `mcp(*)`, which arrive as `tool_call_update` with `status == \"failed\"` and `\"permission check failed\"`. Because line 440 still gates on `kind == \"review\" or tool_id in shell_calls`, any denied non-shell tool or any shell denial without a prior `tool_call` update misses recovery.\nReviews (`kind == \"review\"`, always `mode == \"read\"`) already record every refused permission request and permission-failed update. Replacing the four-way check at lines 408-411 with `mode == \"read\" and not (tool_id or \"\").startswith(\"interaction_\")` and dropping the `kind == \"review\" or tool_id in shell_calls` filter inside `if mode == \"read\"` at line 440 fixes both sibling paths while removing `id_only` and `shell_calls` (and keeps turns that still emit an answer after a refusal from retrying, since line 563 checks for empty post-refusal text).",
+        "file": "src/forge/antigravity.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 408,
+        "priority": "P1",
+        "title": "Read-only refusal recovery still misses non-execute permission denials and non-shell tool_call_update denials",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - Antigravity ends the single continuation turn on `forge ask` with `stopReason == \"end_turn\"` and no text (for example after a second refused tool call), and `forge ask` prints a blank line and exits 0.\nAdds work: refuse an empty read-only Antigravity answer in `turn()`/`read()` or `ask.py` instead of exiting 0; F 2 x H 2 = 4; 2 x C = 2.\nAt `src/forge/antigravity.py:570-579`, `turn()` retries at most once after a refused tool and only refuses at line 575 when `stop != \"end_turn\"`. If the continuation turn also ends with `stopReason == \"end_turn\"` and empty `chunks`, `turn()` returns `{\"text\": \"\", \"stop\": \"end_turn\", \"refused_tool\": ...}`. Unlike `review_engine()` (`src/forge/antigravity.py:247-251`, which fails with `SystemExit` when `refused_tool` produced no report) and `forge read` (`src/forge/story.py:409-410`, which refuses empty `said`), `antigravity.read()` (`src/forge/antigravity.py:309-310`) ignores `refused_tool` and returns exit code 0 with empty stdout, and `src/forge/ask.py:31-33,80-82` prints an empty line and exits 0.",
+        "file": "src/forge/antigravity.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 570,
+        "priority": "P1",
+        "title": "forge ask still exits 0 without printing an answer when the continuation turn ends empty",
+        "work": 1
+      }
+    ],
+    "id": "32a54a20-c8ee-44e6-84bb-f3e09e63dea7",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T02:42:06.584109+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T02:48:57.403613+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T03:02:56.285200+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "023b94d7b29da59674675ec2d4a065f1486210de",
+    "keys": {},
+    "round": null
+  },
+  "why": "When Antigravity needs to read repository files to answer, forge ask can exit successfully without printing an answer.",
+  "worker": "codex"
+}

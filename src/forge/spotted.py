@@ -1,8 +1,8 @@
 """The spotted list: problems workers and reviews noticed outside the change in hand.
 
-One tracked file, plans/spotted.json, written only in close's review commits and merged by git
-with the roadmap's rule. Workers report with `Spotted:` lines in their commit messages; reviews
-report through their advice and blocking findings.
+One file per change, written only in close's review commits. The old list stays readable.
+Workers report with `Spotted:` lines in their commit messages; reviews report through their
+advice and blocking findings.
 """
 from __future__ import annotations
 
@@ -12,9 +12,10 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import repo, score
 
 PATH = "plans/spotted.json"
+DIRECTORY = "plans/spotted"
 KINDS = ("bug", "simplify", "edge", "improve")
 SOURCES = ("worker", "review", "blocking")
 STATUSES = ("open", "done")
@@ -23,15 +24,20 @@ LINE = re.compile(r"Spotted: (bug|simplify|edge|improve) (\S+):([0-9]+) (\S.*)")
 FIX = re.compile(r"[a-z0-9][a-z0-9-]*")  # a fix name, "dismissed" included
 SAFE = re.compile(r"[A-Za-z0-9._/-]+")  # a recorded path never needs quoting
 REFUSALS = {
-    "bad": ("plans/spotted.json isn't a list Forge can read: {problem}.",
+    "bad": ("{path} isn't a list Forge can read: {problem}.",
             "{repair}, commit it, then forge close {item}"),
-    "link": ("plans/spotted.json or plans/ is a link, so Forge won't write the list through it.",
+    "link": ("{path} or plans/ is a link, so Forge won't write the list through it.",
              "replace the link with a real file or folder, commit it, then forge close {item}"),
 }
 
 
 class Unreadable(Exception):
     """The list isn't one Forge wrote; its message says why."""
+    path = PATH
+
+
+def own_path(item: str) -> str:
+    return f"{DIRECTORY}/{item.replace('/', '.')}.json"
 
 
 def key(kind: str, path: str, text: str, source: str, item: str) -> str:
@@ -77,22 +83,66 @@ def _parse(raw: bytes) -> list[dict[str, Any]]:
 
 
 def read(top: Path, ref: str | None = None) -> list[dict[str, Any]]:
-    """The checkout's or a commit's list; no file is empty. Anything else is Unreadable."""
+    """Join the old list and flat per-change records; a done copy wins, then its file path."""
     if ref is not None:
-        shown = subprocess.run(["git", "show", f"{ref}:{PATH}"], cwd=top, capture_output=True)
-        return _parse(shown.stdout) if shown.returncode == 0 else []
-    path = top / PATH
-    return _parse(path.read_bytes()) if path.is_file() else []
+        paths = repo.git("ls-tree", "-r", "--name-only", "-z", ref, "--", DIRECTORY + "/",
+                         cwd=top).split("\0")
+        paths = [path for path in paths if Path(path).parent.as_posix() == DIRECTORY
+                 and path.endswith(".json")]
+        texts = repo.blob_bytes(top, [f"{ref}:{path}" for path in [*paths, PATH]])
+        if f"{ref}:{PATH}" in texts:
+            paths.append(PATH)
+    else:
+        paths = [path.relative_to(top).as_posix() for path in (top / DIRECTORY).glob("*.json")]
+        if (top / PATH).exists():
+            paths.append(PATH)
+    entries: dict[str, dict[str, Any]] = {}
+    for path in sorted(paths):
+        try:
+            if ref is None:
+                raw = (top / path).read_bytes()
+            else:
+                text = texts.get(f"{ref}:{path}")
+                if text is None:
+                    raise Unreadable("it cannot be read")
+                raw = text
+            items = _parse(raw)
+        except (Unreadable, OSError) as error:
+            problem = error if isinstance(error, Unreadable) else Unreadable("it cannot be read")
+            problem.path = path
+            raise problem from None
+        for entry in items:
+            previous = entries.get(entry["key"])
+            if previous is None or previous["status"] != "done" and entry["status"] == "done":
+                entries[entry["key"]] = entry
+    return sorted(entries.values(), key=lambda entry: entry["key"])
 
 
-def hotspots(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _source_path(path: str, files: set[str]) -> str:
+    host, _, rest = path.partition("/skills/")
+    if host not in (".claude", ".codex"):
+        return path
+    if rest == "forge/standards.md":
+        source = "src/forge/standards.md"
+    elif rest.startswith("forge/"):
+        guide = rest.removeprefix("forge/")
+        source = "src/forge/templates/" + ("skill.md" if guide == "SKILL.md" else guide)
+    else:
+        source = f"src/forge/templates/skills/{rest}"
+    return source if source in files else path
+
+
+def hotspots(items: list[dict[str, Any]], files: set[str]) -> list[dict[str, Any]]:
     """Files with repeated open advice or the same serious finding across changes."""
-    paths: dict[str, list[dict[str, Any]]] = {}
+    paths: dict[str, dict[str, dict[str, Any]]] = {}
     for entry in sorted(items, key=lambda entry: entry["key"]):
-        if entry["status"] == "open":
-            paths.setdefault(entry["path"], []).append(entry)
+        path = _source_path(entry["path"], files)
+        if entry["status"] == "open" and path in files:
+            identity = key(entry["kind"], path, entry["text"], entry["from"], entry["item"])
+            paths.setdefault(path, {}).setdefault(identity, entry)
     found = []
-    for path, entries in sorted(paths.items()):
+    for path, notes in sorted(paths.items()):
+        entries = notes.values()
         count = sum(entry["from"] in ("worker", "review") for entry in entries)
         blocking = max((len({entry["item"] for entry in entries
                              if entry["from"] == "blocking" and entry["kind"] == kind})
@@ -102,6 +152,30 @@ def hotspots(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
                           "count": count if count >= 3 else blocking,
                           "texts": [entry["text"] for entry in entries]})
     return found
+
+
+def before_signoff(top: Path, ref: str, offline: bool = False) -> set[str]:
+    """Keys already noted when the default branch first accepted its sign-off."""
+    from forge import story
+
+    cfg = repo.default_config(top, ref if offline else None)
+    if cfg["repo"] != "client":
+        return set()
+    names = repo.git("ls-tree", "-r", "--name-only", ref, "--", "docs/decisions", cwd=top)
+    for name in sorted(names.splitlines(), reverse=True):
+        if (name != cfg["signoff"] if cfg["signoff"] else not repo.SIGNOFF.fullmatch(name)):
+            continue
+        def accepted(commit: str) -> bool:
+            front = story.FRONTMATTER.match(story.show(top, commit, name) or "")
+            return bool(front and re.search(r"^status:\s*[\"']?accepted[\"']?\s*$", front[1], re.M))
+
+        if not accepted(ref):
+            continue
+        commits = repo.git("log", "--first-parent", "--format=%H", ref, "--", name, cwd=top)
+        for commit in reversed(commits.splitlines()):
+            if accepted(commit):
+                return {entry["key"] for entry in read(top, commit)}
+    return set()
 
 
 def fix_text(path: str, texts: list[str]) -> tuple[str, str]:
@@ -114,15 +188,53 @@ def fix_text(path: str, texts: list[str]) -> tuple[str, str]:
     return f"Simplify {path}: problems keep turning up there", done
 
 
+def hotspot_lines(top: Path, ref: str, trees: dict[str, Path], cap: int | None = None) -> list[str]:
+    """Hotspots on the default branch, unless their fix already has a worktree. With a cap, the
+    session context names that many and points to forge next for the rest."""
+    try:
+        items = read(top, ref)
+        old = before_signoff(top, ref, offline=cap is not None) if items else set()
+        items = [entry for entry in items if entry["key"] not in old]
+    except Unreadable as problem:
+        return [f"{PATH} on the default branch can't be read, so no hotspots are "
+                f"listed: {problem}."]
+    if not items:
+        return []
+    files = set(repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top).split("\0"))
+    whys = {(repo.read_state(branch.partition("/")[2], path) or {}).get("why")
+            for branch, path in trees.items()
+            if re.fullmatch(r"(?:fix|forge)/[a-z0-9][a-z0-9-]*", branch)}
+    lines: list[list[str]] = []
+    for hotspot in hotspots(items, files):
+        path, count = hotspot["path"], hotspot["count"]
+        why, done = fix_text(path, hotspot["texts"])
+        if path not in files or why in whys:
+            continue
+        reason = (f"{count} noted problems are open there." if hotspot["reason"] == "open"
+                  else f"{count} changes had the same kind of serious review finding there.")
+        suffix = Path(path).suffix.lower()
+        kind = ("ui" if suffix in {".html", ".css", ".scss", ".jsx", ".tsx", ".vue", ".svelte"}
+                or suffix in {".ts", ".js"} and set(Path(path).parts) & {
+                    "web", "frontend", "components", "screens", "pages"}
+                else "backend" if suffix in {".py", ".ts", ".js", ".go", ".rs", ".java", ".rb",
+                                             ".sql", ".prisma"} else "mechanical")
+        lines.append([f"{path} keeps breaking: {reason}",
+                      f'Next: forge fix start "{why}" --done "{done}" --kind {kind}'])
+    if cap is None:
+        return [line for block in lines for line in block]
+    more = f"{len(lines) - cap} more files keep breaking. Run forge next for the list."
+    return [block[0] for block in lines[:cap]] + ([more] if len(lines) > cap else [])
+
+
 def names(done_when: str, path: str) -> bool:
     """A named file, without matching part of a longer path."""
     return re.search(r"(?<![A-Za-z0-9_./-])" + re.escape(path) + r"(?![A-Za-z0-9_./-])",
                      done_when) is not None
 
 
-def write(top: Path, items: list[dict[str, Any]]) -> None:
+def write(top: Path, item: str, items: list[dict[str, Any]]) -> None:
     data = {"items": sorted(items, key=lambda entry: entry["key"])}
-    path = top / PATH
+    path = top / own_path(item)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes((json.dumps(data, indent=2) + "\n").encode("utf-8"))
 
@@ -130,23 +242,29 @@ def write(top: Path, items: list[dict[str, Any]]) -> None:
 def check(top: Path, item: str) -> None:
     """Refuse a linked list, which a write would follow out of the checkout, and an unreadable
     one, naming the newest readable copy in the branch's history."""
-    if (top / "plans").is_symlink() or (top / PATH).is_symlink():
-        repo.refuse(REFUSALS["link"], item=item)
+    for path in (PATH, DIRECTORY, own_path(item)):
+        if (top / "plans").is_symlink() or (top / path).is_symlink():
+            repo.refuse(REFUSALS["link"], path=path, item=item)
     try:
         read(top)
     except Unreadable as problem:
-        repair = f"git -C {top} rm -q {PATH}"
-        for commit in repo.git("log", "--format=%H", "HEAD", "--", PATH, cwd=top).split():
+        path = problem.path
+        if not _path(path):
+            # A contributor's filename must not become shell code or another output line.
+            repo.refuse(REFUSALS["bad"], path=json.dumps(path), problem=problem,
+                        repair="remove or restore this file with your file manager", item=item)
+        repair = f"git -C {top} rm -q {path}"
+        for commit in repo.git("log", "--format=%H", "HEAD", "--", path, cwd=top).split():
             # Bytes, so a copy that isn't UTF-8 stays unreadable.
-            shown = subprocess.run(["git", "show", f"{commit}:{PATH}"], cwd=top, capture_output=True)
+            shown = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=top, capture_output=True)
             try:
                 if shown.returncode == 0:
                     _parse(shown.stdout)
-                    repair = f"git -C {top} checkout {commit} -- {PATH}"
+                    repair = f"git -C {top} checkout {commit} -- {path}"
                     break
             except Unreadable:
                 continue
-        repo.refuse(REFUSALS["bad"], problem=problem, repair=repair, item=item)
+        repo.refuse(REFUSALS["bad"], path=path, problem=problem, repair=repair, item=item)
 
 
 def record(top: Path, item: str, state: dict[str, Any], base: str,
@@ -156,14 +274,17 @@ def record(top: Path, item: str, state: dict[str, Any], base: str,
 
     items = read(top)
     known = {entry["key"]: entry for entry in items}
+    path = top / own_path(item)
+    own = {entry["key"]: entry for entry in _parse(path.read_bytes())} if path.is_file() else {}
     tree = set(repo.git("ls-tree", "-r", "-z", "--name-only", "--full-tree", "HEAD",
                         cwd=top).split("\0"))
     changed = False
     if "/" not in item:
         for entry in items:
             if (entry["status"] == "open" and entry["item"] != item
-                    and names(state.get("done_when", ""), entry["path"])):
-                entry.update(status="done", closed_by=item)
+                    and (names(state.get("done_when", ""), entry["path"])
+                         or names(state.get("done_when", ""), _source_path(entry["path"], tree)))):
+                own[entry["key"]] = {**entry, "status": "done", "closed_by": item}
                 changed = True
 
     def add(kind: str, path: str, line: Any, text: str, source: str) -> None:
@@ -176,7 +297,7 @@ def record(top: Path, item: str, state: dict[str, Any], base: str,
         known[entry_key] = {"key": entry_key, "kind": kind, "path": path, "line": line,
                             "text": text, "from": source, "item": item, "status": "open",
                             "closed_by": None}
-        items.append(known[entry_key])
+        own[entry_key] = known[entry_key]
         changed = True
 
     for _, message, _ in reversed(repo.commit_log(top, base)):
@@ -185,10 +306,12 @@ def record(top: Path, item: str, state: dict[str, Any], base: str,
                 path = found[2].replace("\\", "/").removeprefix("./")
                 add(found[1], path, int(found[3]), found[4], "worker")
     for finding in result.get("findings", []):
+        if score.pending(finding):
+            continue
         title = finding["title"]
-        if finding["priority"] in ("P2", "P3") and not title.startswith("Later:"):
+        if (finding.get("follow_up") or finding["priority"] in ("P2", "P3")) and not title.startswith("Later:"):
             kind = ("simplify" if title.startswith("Simpler")
-                    else "edge" if finding["priority"] == "P2" else "improve")
+                    else "edge" if finding.get("follow_up") or finding["priority"] == "P2" else "improve")
             add(kind, finding["file"], finding["line"], title, "review")
     for _, finding in review.blocking(result):
         add("simplify" if finding["title"].startswith("Simpler") else "bug", finding["file"],
@@ -199,8 +322,8 @@ def record(top: Path, item: str, state: dict[str, Any], base: str,
         kind = "simplify" if title.startswith("Simpler") else "bug"
         entry = known.get(key(kind, finding["file"], title, "blocking", item))
         if entry and entry["status"] == "open":
-            entry.update(status="done", closed_by="dismissed")
+            own[entry["key"]] = {**entry, "status": "done", "closed_by": "dismissed"}
             changed = True
     if changed:
-        write(top, items)
+        write(top, item, list(own.values()))
     return changed

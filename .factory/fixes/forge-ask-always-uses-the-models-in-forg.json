@@ -1,0 +1,146 @@
+{
+  "base": "c38a337dfa804a9485afbda8fa31dc8dd6e882be",
+  "branch": "fix/forge-ask-always-uses-the-models-in-forg",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25bb1-b9db-7df1-a5c7-d1146af613dc",
+    "head": null,
+    "start": "a5dea80e01ea2958b6990caf3d8f6c379d106b0e"
+  },
+  "done_when": "forge ask accepts --model and --effort, falls back to [models.lite] without them, stays read-only, and runs as an ephemeral Codex conversation that is never saved to the Codex chat list; an end-to-end test through forge ask with a throwaway Codex home proves each",
+  "kind": "fix",
+  "known": [
+    {
+      "area": "pinned_codex_binary() in tests/test_ask_lite_defaults_and_ephemeral_chat.py",
+      "file": "tests/test_ask_lite_defaults_and_ephemeral_chat.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 71,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Real Codex ask test fails in the documented offline test suite because prepare_test_tools.py excludes openai-codex-cli-bin",
+      "work": 1
+    },
+    {
+      "area": "test_1_ask_runs_one_read_only_codex_turn() in tests/test_ask_command.py",
+      "file": "tests/test_ask_command.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 105,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Resumed Codex ask test asserts model_reasoning_effort on thread/resume, which codex_turn.py strips",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 4,
+      "line": 112,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "skill.md still restricts forge ask resume to Claude and Gemini, breaking test_2_a_new_repos_guide_shows_ask",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0a931283e2e7351f7fadf59067f45544bb39167b9d7647e2b4cd4c143a7a7543",
+    "changed": "37dd20015e990d9ba49ad44c064251a202a056e441fe1950266e8f7ed6a87140",
+    "commit": "d9a13fee0ef8e7b7a05e24274fe7ae22b5e20a3c",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "a2c66437-7193-4118-9321-17759e4f63bf",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 8,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-09-27T16:12:40+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T16:44:56.477216+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:59:57.209611+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T17:43:47.974475+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T18:44:35.427627+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T19:16:37.604400+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T19:19:57.331655+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T19:23:12.548859+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T21:31:32.509129+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T21:35:06.639295+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T05:08:31.413260+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T05:13:46.085157+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T06:01:30.737573+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T06:04:33.815623+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "d13d88c3-418e-4eaa-aec3-cdc6d1c5d3a4",
+    "head": "7029af9d205718895c38c287b0dd726ef8603811",
+    "keys": {},
+    "round": 7
+  },
+  "touch_ids": [
+    "42d145899a63e8e709c4e748"
+  ],
+  "touches": 1,
+  "why": "forge ask always uses the models in forge.toml's [models.lite], so the coordinator can't run a read-only audit on a stronger model or effort, and each ask leaves a chat in the owner's Codex list",
+  "worker": "codex"
+}

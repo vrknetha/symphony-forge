@@ -19,18 +19,19 @@ from test_worker_and_reader_chats_survive_rounds import (
 STORY = "reuse-worker-chats"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "earlier-adoption"])
-@pytest.mark.parametrize("family,amended,failed,log_only,prior_read,missing_origin", [
-    (family, amended, False, False, False, False)
+@pytest.mark.parametrize("adopted,family,amended,failed,log_only,prior_read,missing_origin", [
+    (False, family, amended, False, False, False, False)
     for family in ("codex", "claude") for amended in (True, False)
-] + [("codex", False, True, log_only, True, False) for log_only in (False, True)]
-  + [("codex", False, True, True, False, missing_origin)
-     for missing_origin in (False, True)], ids=[
+] + [(False, "codex", False, True, log_only, True, False) for log_only in (False, True)]
+  + [(False, "codex", False, True, True, False, missing_origin)
+     for missing_origin in (False, True)]
+  + [(True, "claude", True, False, False, False, False)], ids=[
     "codex-changed-spec", "codex-unchanged-spec", "claude-changed-spec",
     "claude-unchanged-spec", "codex-failed-unchanged-spec",
     "codex-failed-unchanged-spec-log-only",
     "codex-failed-first-unchanged-spec-log-only",
     "codex-failed-first-unchanged-spec-log-only-no-origin",
+    "earlier-adoption-claude-changed-spec",
 ])
 def test_22_upgrade_keeps_removed_spec_amendment_reader_on_its_branch(
         repo, monkeypatch, tmp_path, sdk_data, adopted, family, amended, failed, log_only,
@@ -93,19 +94,17 @@ def test_22_upgrade_keeps_removed_spec_amendment_reader_on_its_branch(
         threads[first].pop("gitInfo")
         store.write_text(json.dumps(threads), encoding="utf-8")
 
-    upgrade, synced = _sync_elsewhere(repo, tmp_path, expect_success=not missing_origin)
+    upgrade, synced = _sync_elsewhere(repo, tmp_path)
     if missing_origin:
-        assert synced.returncode == 1, synced.stdout + synced.stderr
-        assert synced.stderr.endswith(
-            "Codex has no starting commit for the earlier reader chat of docs/specs/invoices.md, "
-            "so sync cannot locate its owner.\n"
-            "Next: run forge read invoices in its owning checkout, then forge sync\n")
+        assert ("Warning: Codex has no starting commit for the earlier reader chat of "
+                "docs/specs/invoices.md, so sync can't tell which branch owns it.\n"
+                "The earlier reader conversation for invoices stays on this machine only") in synced.stdout
         for ref in (branch, "fix/chat-upgrade"):
             assert repo.git("ls-tree", "--name-only", ref, "--", "docs/specs/invoices.read.md") == ""
-        return
     assert "Invoices also show their payment date." not in (
         upgrade / "docs/specs/invoices.md").read_text("utf-8")
-    shutil.rmtree(repo.path / ".git/forge")
+    if not missing_origin:  # otherwise the chat stays on this machine only, as the warning says
+        shutil.rmtree(repo.path / ".git/forge")
     recreated = tmp_path / "recreated amendment with spaces"
     repo.git("worktree", "add", "-q", str(recreated), branch)
     read = repo.forge("read", "invoices", cwd=recreated)

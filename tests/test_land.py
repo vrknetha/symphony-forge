@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from conftest import GH_STUB, _install
-from test_close import CLEAN, GREEN, blocked, env, finding, run  # noqa: F401
+from test_close import CLEAN, GREEN, STORY_DOC, blocked, env, finding, run  # noqa: F401
 from test_codex_worker import _codex_repo, _sent, sdk_data  # noqa: F401
 from test_worker import calls
 
@@ -26,6 +26,8 @@ STEPS = re.compile(r"(Building(?! \S+ with )|Closing|Fix round|Re-running"
 # in the bare remote as GitHub would, and queued answers (the last repeats) for calls that change.
 GH = '''#!{python}
 import json, pathlib, subprocess, sys
+from json_log import write_snapshot
+
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
 remote = {remote!r}
@@ -40,7 +42,7 @@ def answer(out, code=0):
 
 def heads():
     listed = subprocess.run(["git", "ls-remote", "--heads", remote], capture_output=True,
-                            text=True).stdout.split()
+                            text=True, stdin=subprocess.DEVNULL, timeout=60).stdout.split()
     return dict(zip(listed[1::2], listed[0::2]))
 
 
@@ -61,37 +63,47 @@ if args[:2] == ["pr", "merge"]:
     if branch is None:
         answer("", 1)
     checkout = here / "github-merge"
-    subprocess.run(["git", "clone", "-q", remote, str(checkout)], check=True)
+    subprocess.run(["git", "clone", "-q", remote, str(checkout)], check=True,
+                   stdin=subprocess.DEVNULL, timeout=60)
     for step in (["fetch", "-q", "origin", branch], ["merge", "-q", "--squash", "FETCH_HEAD"],
                  ["commit", "-q", "-m", args[args.index("--subject") + 1]],
                  ["push", "-q", "origin", "main"]):
-        subprocess.run(["git", *step], cwd=checkout, check=True, capture_output=True)
+        subprocess.run(["git", *step], cwd=checkout, check=True, capture_output=True,
+                       stdin=subprocess.DEVNULL, timeout=60)
     merged.write_text(head)
     answer("")
 queues = here / "gh-queues.json"
 rules = json.loads(queues.read_text("utf-8")) if queues.exists() else []
 for rule in rules:
     if args[:len(rule["args"])] == rule["args"]:
-        out = rule["outs"].pop(0) if len(rule["outs"]) > 1 else rule["outs"][0]
-        queues.write_text(json.dumps(rules), "utf-8")
+        if len(rule["outs"]) > 1:
+            out = rule["outs"].pop(0)
+            write_snapshot(queues, json.dumps(rules))
+        else:
+            out = rule["outs"][0]
         answer(out)
 '''
 
-# The stub claude, committing a file as a worker does when its round succeeds.
-COMMITS = '''if not int(os.environ.get("STUB_CLAUDE_EXIT", "0")):
+# The SDK stub commits a file as a worker does when its round succeeds.
+COMMITS = '''if options.permission_mode != "plan" and not int(os.environ.get("STUB_CLAUDE_EXIT", "0")):
     import subprocess
-    done = len(list(pathlib.Path.cwd().glob("work-*.txt")))
-    pathlib.Path(f"work-{done + 1}.txt").write_text("worked\\n", encoding="utf-8")
-    subprocess.run(["git", "add", "-A"], check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "Worker round"], check=True)
-print("stub claude: built it")'''
+    done = len(list(Path.cwd().glob("work-*.txt")))
+    Path(f"work-{done + 1}.txt").write_text("worked\\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], check=True, stdin=subprocess.DEVNULL, timeout=60)
+    subprocess.run(["git", "commit", "-q", "-m", "Worker round"], check=True,
+                   stdin=subprocess.DEVNULL, timeout=60)
+'''
 
 
 @pytest.fixture
 def land(env, tmp_path):
+    env.repo.enable_claude_sdk()
     root = Path(__file__).resolve().parent
-    stub = (root / "stubs" / "claude").read_text("utf-8")
-    _install(env.repo.bin, "claude", stub.replace('print("stub claude: built it")', COMMITS))
+    stub = (root / "stubs" / "claude_agent_sdk.py").read_text("utf-8")
+    module = env.repo.bin / "claude_agent_sdk" / "__init__.py"
+    commits = "".join("    " + line + "\n" for line in COMMITS.splitlines())
+    module.write_text(stub.replace('    yield ResultMessage(session_id=session',
+                                  commits + '    yield ResultMessage(session_id=session'), "utf-8")
     _install(env.repo.bin, "gh", GH.format(python=sys.executable, remote=str(tmp_path / "remote.git"),
                                            url=URL) + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
     toml = env.repo.path / "forge.toml"
@@ -109,6 +121,7 @@ def _agent(env, extra: str = 'merge = "agent"\n') -> None:
 def _fix(env, status: str = "started", worked: bool = False, changes: dict | None = None,
          **state: str) -> Path:
     """A fix as forge fix start leaves it; worked: as a finished forge work leaves it."""
+    env.approve_working_build()
     where = env.tmp / "repo-fix-tidy-readme"
     env.repo.git("worktree", "add", "-q", "-b", BRANCH, str(where))
     lines = {"branch": BRANCH, "status": status, "kind": "fix", "why": "Readme greets new readers",
@@ -116,7 +129,8 @@ def _fix(env, status: str = "started", worked: bool = False, changes: dict | Non
     env.commit(where, f".factory/fixes/{ITEM}.json", json.dumps(lines),
                f"{ITEM} is working" if worked else f"Start the fix: {lines['why']}")
     for path, text in (changes or ({"app.py": "print('hello')\n"} if worked else {})).items():
-        env.commit(where, path, text, "Worker round")
+        env.commit(where, path, text, "Worker round\n\nProof list:\n"
+                   f"- Done when: check: {lines['done_when']}")
     return where
 
 
@@ -139,7 +153,7 @@ def _steps(done) -> list[str]:
 
 
 def _workers(env) -> list[dict]:
-    return calls(env.repo.bin / "claude-calls.jsonl")
+    return calls(env.repo.bin / "claude-sdk-calls.jsonl")
 
 
 def _refusal(done) -> list[str]:
@@ -218,11 +232,12 @@ def _merged_after_close_returned(env):
 def _no_checks_named(env):
     where = _fix(env, "working", worked=True)
     env.commit(where, "forge.toml", (where / "forge.toml").read_text("utf-8").replace(
-        'checks = ["tests", "forge-pr-check"]', "checks = []"))
+        'checks = ["tests", "forge-pr-check"]', 'test_place = "ci"\nchecks = []'))
     done = _land(env)
     assert done.returncode == 1
     assert _steps(done) == [f"Closing {ITEM}.", f"Stopped: {ITEM} needs you."]
-    assert _refusal(done) == ["forge.toml names no checks for close to wait for.", "Next: forge doctor"]
+    assert _refusal(done) == ["forge.toml runs change tests in CI but names no checks.",
+                              'Next: name the checks in forge.toml or set test_place = "local"']
 
 
 def _unsynced_upgrade(env):
@@ -234,7 +249,7 @@ def _unsynced_upgrade(env):
     assert _steps(done) == [f"Closing {ITEM}.", f"Stopped: {ITEM} needs you."]
     problem, next_step = _refusal(done)
     assert problem.startswith("This fix pins Forge v9.9.9, but Forge v")
-    assert next_step.endswith(f"@v9.9.9, then forge close {ITEM}")
+    assert next_step == f"Next: uv tool install symphony-forge==9.9.9, then forge close {ITEM}"
 
 
 def _already_merged(env):
@@ -268,22 +283,11 @@ def _merge_switch_refused(env):
     assert not env.gh.calls()
 
 
-def _merge_conflict(env):
-    _fix(env, "working", worked=True, changes={"README.md": "# Hello, shoppers\n"})
-    env.commit(env.repo.path, "README.md", "# Welcome\n")
-    env.repo.git("push", "-q", "origin", "main")
-    done = _land(env)
-    assert done.returncode == 1
-    assert _steps(done) == [f"Closing {ITEM}.", f"Stopped: {ITEM} needs you."]
-    assert _refusal(done)[0] == "Merging main into fix/tidy-readme conflicts in README.md."
-    assert not _workers(env)
-
-
 ONE = [_unbuilt_fix_built_once_then_merged, _working_fix_closes_without_a_worker,
        _failed_worker_stops_then_builds_again, _merged_while_close_looks,
        _merged_after_close_returned, _no_checks_named,
        _unsynced_upgrade, _already_merged, _story_key_and_malformed_item_refused,
-       _merge_switch_refused, _merge_conflict, "story-done", "migrate"]
+       _merge_switch_refused, "story-done", "adopt"]
 
 
 @pytest.mark.parametrize("case", ONE, ids=lambda case: case if isinstance(case, str) else case.__name__.strip("_"))
@@ -298,7 +302,8 @@ def test_1_one_command_builds_closes_and_waits(land, monkeypatch, case):
 
 # --- 2: fix rounds ------------------------------------------------------------------------
 
-BLOCKER = finding("P1", "Saving drops the greeting")
+# Retained stop and repair-budget cases need P0s; P1s become round-two follow-ups.
+BLOCKER = finding("P0", "Saving drops the greeting")
 FINDINGS_ROUND = "the review's serious findings"
 FAILING = [{"name": "tests", "bucket": "fail",
             "link": "https://github.com/acme/shop/actions/runs/5/job/9"}]
@@ -311,36 +316,14 @@ def _red_checks(env, bucket: str = "fail") -> None:
 
 def _blocked_once_then_clean(env):
     _agent(env)
-    _fix(env, "working", worked=True)
+    ITEM, _ = env.start_approved_task(STORY_DOC)
     env.reviews(blocked(BLOCKER), CLEAN)
-    done = _land(env)
+    done = _land(env, ITEM)
     assert done.returncode == 0, done.stderr
-    assert _steps(done) == [f"Closing {ITEM}.", f"Fix round 1 of 3: the worker fixes {FINDINGS_ROUND}.",
+    assert _steps(done) == [f"Closing {ITEM}.", f"Fix round 1 of 1: the worker fixes {FINDINGS_ROUND}.",
                             f"Closing {ITEM}.", f"Merging {ITEM}."]
     [worker] = _workers(env)
     assert "Saving drops the greeting" in worker["brief"]
-
-
-def _three_blocked_reviews_hold_the_fourth(env):
-    # Previously land exhausted its fix budget after a fourth blocked review;
-    # now close's any-file hold stops that review before Autoreview runs.
-    where = _fix(env, "working", worked=True)
-    env.reviews(blocked(BLOCKER))
-    done = _land(env)
-    assert done.returncode == 1
-    rounds = [f"Fix round {n} of 3: the worker fixes {FINDINGS_ROUND}." for n in (1, 2, 3)]
-    assert _steps(done) == [step for n in rounds for step in (f"Closing {ITEM}.", n)] + [
-        f"Closing {ITEM}.", f"Stopped: {ITEM} needs you."]
-    assert _refusal(done) == [
-        f"Review round 4 of {ITEM} still finds serious problems in app.py, which an earlier "
-        "round flagged too, so Forge stops sending the worker back. Ask the human "
-        "to narrow the part, split it, or accept the remaining findings.",
-        f'Next: forge close {ITEM} --resolve <narrow|split|accept> --reason "<human\'s choice>"']
-    assert len(_workers(env)) == 3
-    assert len(env.review_calls()) == 3
-    assert not env.gh_calls("pr", "merge")
-    record = json.loads((where / f".factory/fixes/{ITEM}.json").read_text("utf-8"))
-    assert record["review"]["dismissals"] == []
 
 
 def _red_check_gives_a_fix_round(env):
@@ -350,7 +333,7 @@ def _red_check_gives_a_fix_round(env):
     _red_checks(env)
     done = _land(env)
     assert done.returncode == 0, done.stderr
-    assert _steps(done) == [f"Closing {ITEM}.", "Fix round 1 of 3: the worker fixes the failing checks.",
+    assert _steps(done) == [f"Closing {ITEM}.", "Fix round 1 of 1: the worker fixes the failing checks.",
                             f"Closing {ITEM}.", f"Merging {ITEM}."]
     [worker] = _workers(env)
     assert "### tests" in worker["brief"] and "no greeting in README" in worker["brief"]
@@ -368,34 +351,35 @@ def _red_without_a_failing_check_stops(env, conclusion, bucket):
 
 
 def _blocked_red_blocked_red(env):
-    _fix(env, "working", worked=True)
-    # The clean second review settles the greeting defect; round three finds a new one.
-    env.reviews(blocked(BLOCKER), CLEAN,
-                blocked(finding("P1", "Saving loses the reader name")), CLEAN)
+    ITEM, _ = env.start_approved_task(STORY_DOC)
+    # A clean second review leaves checks red; land spends no second fix round.
+    env.reviews(blocked(BLOCKER), CLEAN)
     env.checks([run("tests", "failure"), run("forge-pr-check")])
     _red_checks(env)
-    done = _land(env)
+    done = _land(env, ITEM)
     assert done.returncode == 1
-    whats = [FINDINGS_ROUND, "the failing checks", FINDINGS_ROUND]
-    assert _steps(done) == [step for n, what in enumerate(whats, 1) for step in (
-        f"Closing {ITEM}.", f"Fix round {n} of 3: the worker fixes {what}.")] + [
-        f"Closing {ITEM}.", f"Stopped after 3 fix rounds: {ITEM} still has the failing checks."]
+    assert _steps(done) == [f"Closing {ITEM}.",
+                            f"Fix round 1 of 1: the worker fixes {FINDINGS_ROUND}.",
+                            f"Closing {ITEM}.",
+                            f"Stopped after one fix round: {ITEM} still has the failing checks."]
     assert _refusal(done) == ["Checks failed on the pull request: tests.", f"Next: forge work {ITEM}"]
+    assert len(_workers(env)) == 1
 
 
 def _dismissed_before_land(env):
     _agent(env)
-    where = _fix(env, "working", worked=True)
-    env.reviews(blocked(BLOCKER))
+    ITEM, where = env.start_approved_task(STORY_DOC)
+    dismissible = finding("P1", "Saving drops the greeting")
+    env.reviews(blocked(dismissible))
     assert env.close(ITEM).returncode == 1
     dismissed = env.close(ITEM, "--dismiss", "1", "--because", "app.py:1 it greets here")
     assert dismissed.returncode == 0, dismissed.stderr
     env.commit(where, "notes.md", "More\n", "Worker round")
-    done = _land(env)
+    done = _land(env, ITEM)
     assert done.returncode == 0, done.stderr
     assert _steps(done) == [f"Closing {ITEM}.", f"Merging {ITEM}."]
     assert not _workers(env)
-    record = json.loads(env.repo.git("show", f"origin/main:.factory/fixes/{ITEM}.json"))
+    record = json.loads(env.repo.git("show", "origin/main:.factory/stories/SHOP/tasks/T1.json"))
     assert [d["because"] for d in record["review"]["dismissals"]] == ["app.py:1 it greets here"]
 
 
@@ -413,14 +397,14 @@ def _codex_question_stops(repo, monkeypatch, sdk_data, gh):
     assert len(_sent(log, "turn/start")) == 1
 
 
-TWO = [_blocked_once_then_clean, _three_blocked_reviews_hold_the_fourth, _red_check_gives_a_fix_round,
+TWO = [_blocked_once_then_clean, _red_check_gives_a_fix_round,
        ("cancelled", "cancel"), ("skipped", "skipping"), _blocked_red_blocked_red,
        _dismissed_before_land, _codex_question_stops]
 
 
 @pytest.mark.parametrize("case", TWO, ids=lambda case: "-".join(case) if isinstance(case, tuple)
                          else case.__name__.strip("_"))
-def test_2_fix_rounds_stop_after_three(request, monkeypatch, case):
+def test_2_fix_rounds_stop_after_one(request, monkeypatch, case):
     if case is _codex_question_stops:
         request.getfixturevalue("claude_session")
         case(request.getfixturevalue("repo"), monkeypatch, request.getfixturevalue("sdk_data"),
@@ -462,9 +446,9 @@ def _prototype_before_signoff_merges(env):
     assert len(env.gh_calls("pr", "merge")) == 1
 
 
-def _migrate_and_adopt_hand_off(env, kind):
+def _adoption_hands_off(env):
     _agent(env)
-    _fix(env, "working", worked=True, kind=kind)
+    _fix(env, "working", worked=True, kind="adopt")
     done = _land(env)
     assert done.returncode == 0, done.stderr
     assert _steps(done)[-1] == f"{ITEM} is ready; a human merges its pull request: {URL}"
@@ -502,13 +486,22 @@ def _remote_branch_kept_then_tidied(env):
     assert not where.exists()
 
 
-THREE = [_agent_merges_once, _human_merges, _prototype_before_signoff_merges, "migrate", "adopt",
-         _head_moved_after_ready, _remote_branch_kept_then_tidied]
+def _worktree_not_removed_still_finishes(env):
+    _agent(env)
+    where = _fix(env, "working", worked=True)
+    # A lock makes git worktree remove fail, as a program holding the folder open does on Windows.
+    env.repo.git("worktree", "lock", str(where))
+    done = _land(env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert f"Merged {ITEM}. Forge couldn't remove " in done.stdout
+    assert "Next: unlock it or close programs using it, then forge doctor --fix" in done.stdout
+    assert env.repo.git("rev-parse", "--verify", BRANCH)
 
 
-@pytest.mark.parametrize("case", THREE, ids=lambda case: case if isinstance(case, str) else case.__name__.strip("_"))
+THREE = [_agent_merges_once, _human_merges, _prototype_before_signoff_merges, _adoption_hands_off,
+         _head_moved_after_ready, _remote_branch_kept_then_tidied, _worktree_not_removed_still_finishes]
+
+
+@pytest.mark.parametrize("case", THREE, ids=lambda case: case.__name__.strip("_"))
 def test_3_merges_only_where_the_agent_may(land, case):
-    if isinstance(case, str):
-        _migrate_and_adopt_hand_off(land, case)
-    else:
-        case(land)
+    case(land)

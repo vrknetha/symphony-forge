@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from test_close import blocked, env, finding  # noqa: F401  (env is a fixture)
 
+import pytest
+
 STORY = "most-extra-review-rounds-come-from-findi"
 
 
@@ -12,7 +14,7 @@ def test_1_review_blocks_only_on_real_gaps_and_wishlists_are_p2(env):
     prompt = " ".join(env.prompt().split())
     for blocker in ("Functional: a defect on a path people or agents normally hit",
                     "Security: a security gap", "Data loss: data lost, corrupted or exposed",
-                    "Not done: an unmet Done-when item",
+                    "Not done: an unmet owner-approved Done-when item",
                     "Test: a missing or hollow test for a Done-when item's own behaviour"):
         assert blocker in prompt
     assert "- hardening beyond what the item promises;" in prompt
@@ -22,20 +24,22 @@ def test_1_review_blocks_only_on_real_gaps_and_wishlists_are_p2(env):
             "are never \"simpler\": a missing one is its own P1 finding") in prompt
 
 
+@pytest.mark.platform
 def test_2_close_lists_non_blocking_findings_under_their_own_heading(env):
-    item, _ = env.start_fix()
-    env.reviews(blocked(finding("P1", "Not done: The readme opens with a greeting"),
+    item, _ = env.start_task()
+    env.reviews(blocked(finding("P1", "Saving a basket loses the items."),
                         finding("P2", "Add a test for an empty readme")))
     first = env.close(item)
     assert first.returncode == 1
     blocking, advice = first.stdout.split("Advice that does not block the merge:\n", 1)
-    assert "P1 Not done: The readme opens with a greeting" in blocking
+    assert "P1, blocks the merge. Saving a basket loses the items." in blocking
     assert "P1" not in advice
     assert "2. P2 Add a test for an empty readme (app.py:1)" in advice
 
-    # Advice alone never blocks: once the P1 is dismissed, close goes on and still lists it.
+    # A clean review labels its remaining advice as follow-ups and omits priority labels.
     second = env.close(item, "--dismiss", "1", "--because", "app.py:1 the greeting is here")
     assert second.returncode == 0, second.stderr
-    advice = second.stdout.split("Advice that does not block the merge:\n", 1)[1]
-    assert "2. P2 Add a test for an empty readme (app.py:1)" in advice
-    assert "Not done" not in advice
+    advice = second.stdout.split(
+        "Follow-ups that do not block the merge (recorded in the pull request):\n", 1)[1]
+    assert "2. Add a test for an empty readme (app.py:1)" in advice
+    assert "Saving a basket loses the items." not in advice

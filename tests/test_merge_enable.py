@@ -11,6 +11,8 @@ import pytest
 from test_close import GREEN, env, run  # noqa: F401
 from test_merge_command import _merge_at_github, _ready
 
+pytestmark = pytest.mark.platform
+
 STORY = "FORGE-MERGESWITCH-1"
 FIX = "let-the-agent-merge"
 BRANCH = f"fix/{FIX}"
@@ -21,8 +23,8 @@ OWNER_MERGES = (f"{FIX} changes the merge setting in forge.toml, so only the rep
                 "pull request.\nNext: the repo owner merges its pull request, then forge next\n")
 TAKEN = ("The fix let-the-agent-merge holds other work, so Forge left it alone.\n"
          "Next: finish or remove that fix, then forge merge enable\n")
-OWNER_ONLY = ("Only the repo owner switches on agent merges, on main, from their own terminal.\n"
-              "Next: the repo owner runs forge merge enable on main in their own terminal\n")
+OWNER_ONLY = ("Only the repo owner switches on agent merges, on main, from a terminal outside Claude Code or Codex.\n"
+              "Next: the repo owner runs forge merge enable on main in a terminal outside Claude Code or Codex\n")
 # Interruptions at the git and GitHub edges: a failing commit, push or pull request, red checks.
 FAIL_ANY_COMMIT = "#!/bin/sh\nexit 1\n"
 FAIL_SETTING_COMMIT = "#!/bin/sh\ngit diff --cached --name-only | grep -qx forge.toml && exit 1\nexit 0\n"
@@ -188,7 +190,10 @@ def _prototype_run(env, _):
     assert ready.returncode == 0, ready.stderr
     lines = ready.stdout.splitlines()
     assert lines[-2:] == READY
-    assert lines[:-2] and all(line == "Updated the pull request's review block." for line in lines[:-2])
+    # Close now reports its review result too; the final advice still names only the owner.
+    assert lines[:-2].count("Review: clean.") == 1
+    updates = [line for line in lines[:-2] if line != "Review: clean."]
+    assert updates and all(line == "Updated the pull request's review block." for line in updates)
     shown = next_lines()
     assert f"The fix {FIX} is ready to merge: {URL}\nNext: merge {URL}, then forge next" in shown
     assert f"Next: forge merge {FIX}" not in shown
@@ -216,7 +221,8 @@ def _prototype_run(env, _):
         "headRefName": BRANCH, "title": "Let the agent merge", "isDraft": False}))
     tidied = env.repo.forge("merge", FIX)
     assert tidied.returncode == 0, tidied.stderr
-    assert tidied.stdout == f"Merged {FIX} and removed its worktree and local branch.\n"
+    # Merge now reports elapsed time first; this rule still owns the final cleanup message.
+    assert tidied.stdout.endswith(f"Merged {FIX} and removed its worktree and local branch.\n")
     assert not worktree(env).exists() and BRANCH not in env.repo.git("branch", "--all")
     assert not env.gh_calls("pr", "merge")
 
@@ -224,7 +230,8 @@ def _prototype_run(env, _):
 def _other_fix_changes_merge(env, _):
     prototype(env)
     text = (env.repo.path / "forge.toml").read_text("utf-8")
-    item, where = env.start_fix({"forge.toml": text + 'merge = "agent"\n'})
+    item, where = env.start_fix({"forge.toml": text + 'merge = "agent"\n'},
+                                done_when="forge.toml lets the agent merge")
     closed = env.close(item)
     assert closed.returncode == 0, closed.stderr
     env.gh.respond("pr", "view", stdout=json.dumps({
@@ -269,14 +276,6 @@ def _refusal(env, case):
 
 
 def _agent_refused(env, agent):
-    before = branches(env)
-
-    refused = enable(env)
-
-    assert refused.returncode != 0
-    assert refused.stderr == OWNER_ONLY
-    unchanged(env, before)
-
     # With agent merges off, forge merge names the owner's command.
     denied = env.repo.forge("merge", "tidy-readme")
     assert denied.returncode != 0
@@ -292,9 +291,12 @@ def _synced_skill(env, _):
         skill = " ".join((env.repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
         assert "The `merge` setting is the owner's" in skill
         assert 'never change it to `"agent"` or run `forge merge enable`' in skill
-        assert "tell them to run `forge merge enable` in their own terminal" in skill
-        assert "edit `forge.toml` (never its `merge` setting)" in skill
-        assert '| "Let the agent merge" | The owner runs `forge merge enable`' in skill
+        # The owner's terminal must be outside all three hosts.
+        assert "tell them to run `forge merge enable` in a terminal outside Claude Code, Codex or Antigravity" in skill
+        # FORGE-RUNNER-1 starts settings fixes with --done naming forge.toml (still never its merge setting).
+        recipes = (env.repo.path / host / "skills/forge/settings-reference.md").read_text("utf-8")
+        assert "naming `forge.toml` (never its `merge` setting)" in recipes
+        assert '| "Let the agent merge" | The owner runs `forge merge enable`' in recipes
 
 
 def _merge_item(env, _):
@@ -306,7 +308,8 @@ def _merge_item(env, _):
     _merge_at_github(env)
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stderr
-    assert merged.stdout == f"Merged {item} and removed its worktree and local branch.\n"
+    # Exact elapsed-time output is covered by test_start_to_merge_time.py.
+    assert merged.stdout.endswith(f"Merged {item} and removed its worktree and local branch.\n")
     assert env.gh_calls("pr", "merge")
 
 

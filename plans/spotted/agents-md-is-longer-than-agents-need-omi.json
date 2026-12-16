@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/adapters/AGENTS.md\tNot done: New client repos get the roughly 420-word block at init ... keeps all required client rules ... each rule keeps a reason\tagents-md-is-longer-than-agents-need-omi",
+      "kind": "bug",
+      "path": "src/forge/templates/adapters/AGENTS.md",
+      "line": 30,
+      "text": "Not done: New client repos get the roughly 420-word block at init ... keeps all required client rules ... each rule keeps a reason",
+      "from": "blocking",
+      "item": "agents-md-is-longer-than-agents-need-omi",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/adapters/AGENTS.md\tSix existing tests still expect the removed AGENTS.md wording and will fail on this pull request",
+      "kind": "edge",
+      "path": "src/forge/templates/adapters/AGENTS.md",
+      "line": 30,
+      "text": "Six existing tests still expect the removed AGENTS.md wording and will fail on this pull request",
+      "from": "review",
+      "item": "agents-md-is-longer-than-agents-need-omi",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

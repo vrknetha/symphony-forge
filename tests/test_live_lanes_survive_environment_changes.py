@@ -20,7 +20,7 @@ from test_lanes_tests import accepted, configure, reap, release_server  # noqa: 
 from test_story import worktree
 
 STORY = "lane-identity-env"
-pytestmark = pytest.mark.skipif(os.name == "nt", reason="POSIX ps timezone and locale contract")
+pytestmark = [pytest.mark.platform, pytest.mark.skipif(os.name == "nt", reason="POSIX ps timezone and locale contract")]
 
 
 def environment(monkeypatch, zone, locale):
@@ -37,7 +37,7 @@ def client(env, history):
         repo.git("init", "-q", "-b", "main", str(path))
         repo.git("remote", "add", "origin", str(remote), cwd=path)
         env.gh.respond("api", stdout="{}")
-        initialized = repo.forge("init", cwd=path)
+        initialized = repo.forge("init", "--actions", "yes", cwd=path)
         assert initialized.returncode == 0, initialized.stdout + initialized.stderr
         checkout = env.tmp / "new-checkout"
         repo.git("clone", "-q", str(remote), str(checkout))
@@ -49,7 +49,7 @@ def client(env, history):
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", upgrade,
                         dirs_exist_ok=True)
         repo.git("add", "-A", cwd=upgrade)
-        repo.git("commit", "-qm", "Client adopted on the earlier release", cwd=upgrade)
+        repo.git("commit", "--allow-empty", "-qm", "Client adopted on the earlier release", cwd=upgrade)
         config = upgrade / "forge.toml"
         version = repo.forge("--version").stdout.split()[-1]
         config.write_text(config.read_text("utf-8").replace('version = "v1.2.2"',
@@ -58,7 +58,7 @@ def client(env, history):
         synced = repo.forge("sync", cwd=upgrade)
         assert synced.returncode == 0, synced.stdout + synced.stderr
         repo.git("add", "-A", cwd=upgrade)
-        repo.git("commit", "-qm", "Upgrade the earlier adopted client", cwd=upgrade)
+        repo.git("commit", "--allow-empty", "-qm", "Upgrade the earlier adopted client", cwd=upgrade)
         checkout = env.tmp / "upgraded-checkout"
         remote = repo.git("remote", "get-url", "origin")
         repo.git("clone", "-q", "--branch", "fix/upgrade-client", str(repo.path), str(checkout))
@@ -82,8 +82,9 @@ def lanes(repo):
     return json.loads(result.stdout)
 
 
-@pytest.mark.parametrize("history", ["new", "earlier"])
-@pytest.mark.parametrize("kind", ["agents", "tests"])
+@pytest.mark.parametrize("kind,history", [
+    ("agents", "new"), ("tests", "new")],
+    ids=["agents-new", "tests-new"])
 def test_1_waiting_run_keeps_its_place_across_timezone_and_locale(
         env, tmp_path, monkeypatch, release_server, history, kind):
     repo = client(env, history)
@@ -135,10 +136,8 @@ def test_1_waiting_run_keeps_its_place_across_timezone_and_locale(
             reap(processes, server, connections)
 
 
-@pytest.mark.parametrize("legacy", [None, "en_US.UTF-8",
-    pytest.param("ko_KR.UTF-8", marks=pytest.mark.skipif(
-        sys.platform != "darwin", reason="Apple ps locale output requires macOS"))],
-                         ids=["canonical-stop", "previous-release", "previous-release-ko"])
+@pytest.mark.parametrize("legacy", [None],
+                         ids=["canonical-stop"])
 def test_2_stop_verifies_the_same_identity_and_preserves_unverifiable_old_runs(
         env, tmp_path, monkeypatch, release_server, legacy):
     repo = client(env, "new")

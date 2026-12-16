@@ -1,0 +1,70 @@
+{
+  "branch": "task/FORGE-CITIME-1-STARTER",
+  "chat": {
+    "approval": "1280d44b1a637b802f4fe8e3abbad6a3bcd0cc63776d2c73dab88bc44c52e21d",
+    "claude": null,
+    "conversation": "01a22d44-6dbb-72a2-a6c1-e13b5e25bf90",
+    "head": null,
+    "start": "f736ef054ebdb151b53f5e086d1b3533850d18ae"
+  },
+  "known": [
+    {
+      "area": "test_5_typescript_starter_selects_its_affected_parts() in tests/test_affected_ts_starter.py",
+      "file": "tests/test_affected_ts_starter.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 321,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "test_5 fails when FORGE_STARTER_LIVE=1 is set in the environment",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2a561a954cb44fde2be2f6412f8cc3c556bcf9c3a7a5c73d4d18bd25d0a83366",
+    "changed": "2d818155c91f824f704e44bd60f514b88e204bf3ae297ae9b16309233fc4e966",
+    "commit": "a5f75d581a6facc73b0a7a274b37bf5e25d342d9",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional \u2014 `test_5_typescript_starter_selects_its_affected_parts` passes `os.environ` unchanged into `_starter_change_gate`, so running it with `FORGE_STARTER_LIVE=1` launches the full `scripts/test.mjs` run against the stubbed `corepack` and fails immediately.\n\nCase: normal use - A developer or CI run executes `FORGE_STARTER_LIVE=1 pytest` across the suite or across the changed starter test files (`tests/test_affected_ts_starter.py` and `tests/test_starter_tree.py`).\n\nEvidence: `tests/test_affected_ts_starter.py:321-332` builds `gate_env = os.environ | {\"PATH\": str(tools) + os.pathsep + os.environ[\"PATH\"], \"FORGE_NX_PROJECTS\": '[\"web\"]'}` without clearing `FORGE_STARTER_LIVE` (or disabling live mode), and passes it to `_starter_change_gate`. Inside `_starter_change_gate` (`tests/test_affected_ts_starter.py:166-169`), `environment.get(\"FORGE_STARTER_LIVE\") == \"1\"` triggers `node scripts/test.mjs <base>`, whose first step (`src/forge/templates/starter/scripts/test.mjs:46`) runs `corepack pnpm install --frozen-lockfile`. The stub installed in `tools` (`tests/test_affected_ts_starter.py:26-34`) rejects every command except `pnpm exec nx show projects` and exits with `unexpected Corepack command: pnpm install --frozen-lockfile`. Clear `FORGE_STARTER_LIVE` in `gate_env` or pass an explicit `live=False` flag to `_starter_change_gate` from `test_5`.",
+        "file": "tests/test_affected_ts_starter.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 321,
+        "priority": "P1",
+        "title": "test_5 fails when FORGE_STARTER_LIVE=1 is set in the environment",
+        "work": 1
+      }
+    ],
+    "id": "c96a92b2-d117-4c5c-a9f1-eab2bb96f044",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T16:22:47.107610+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T16:23:06.388804+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T17:53:50.712030+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "54ab8ec5ddd5886d7d5d6755aad844c8f208bd3d",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

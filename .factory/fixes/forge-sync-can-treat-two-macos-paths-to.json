@@ -1,0 +1,83 @@
+{
+  "base": "d618ea2f1171dea69cf06e1cbf568fc1fff5d77b",
+  "branch": "fix/forge-sync-can-treat-two-macos-paths-to",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22dc6-040b-74f1-ab04-1cf0d3feff17",
+    "head": null,
+    "start": "6ac97e36b75a36a9713935d82e93e3539a5754de"
+  },
+  "done_when": "Forge sync completes with a symlinked temporary folder, recovers reader chats inside the worktree, and skips each out-of-worktree chat file with one warning.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "preserve_chats.keep() in src/forge/codex.py",
+      "file": "src/forge/codex.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 351,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Worker chat recovery follows symlinks outside the worktree",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "124f1f533b17b695795456bc62e3515e51c2738b695a3e864ae88af2febb4cbb",
+    "changed": "cd9037b489e6f9440d8095844c90b1a54c3a98500f0400bda4c5cb0545543e6d",
+    "commit": "53efe7f30c61698dd17cf52ee02a98053e0ee02e",
+    "dismissals": [],
+    "findings": [],
+    "id": "0da691ec-f90d-423c-bd1b-bdb93d9de882",
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T18:44:20.106208+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T18:44:38.894804+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T18:55:59.481321+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T18:56:22.987780+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T19:00:46.149155+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T19:07:24.398392+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T19:12:20.439084+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7a4c29cc-b15e-4312-8ae0-9ee641436c5b",
+    "head": "055216cb045ff66d437ee12dbd67b842fc471cd2",
+    "keys": {},
+    "round": 2
+  },
+  "why": "Forge sync can treat two macOS paths to the same temporary worktree as different and stop after writing the guides.",
+  "worker": "codex"
+}

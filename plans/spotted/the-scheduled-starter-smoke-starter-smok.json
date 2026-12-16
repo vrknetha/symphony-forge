@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\t.github/workflows/starter-smoke.yml\tPython feature permissions smoke still pulls Dockerfile base images from Docker Hub",
+      "kind": "edge",
+      "path": ".github/workflows/starter-smoke.yml",
+      "line": 180,
+      "text": "Python feature permissions smoke still pulls Dockerfile base images from Docker Hub",
+      "from": "review",
+      "item": "the-scheduled-starter-smoke-starter-smok",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\t.github/workflows/starter-smoke.yml\tSeven sibling smoke jobs in starter-smoke.yml still pull Docker Hub images unauthenticated",
+      "kind": "edge",
+      "path": ".github/workflows/starter-smoke.yml",
+      "line": 178,
+      "text": "Seven sibling smoke jobs in starter-smoke.yml still pull Docker Hub images unauthenticated",
+      "from": "review",
+      "item": "the-scheduled-starter-smoke-starter-smok",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

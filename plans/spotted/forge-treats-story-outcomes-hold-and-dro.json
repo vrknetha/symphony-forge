@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/review.py\tFunctional: owner_decisions rejects past-tense and plural Done-when words",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 136,
+      "text": "Functional: owner_decisions rejects past-tense and plural Done-when words",
+      "from": "review",
+      "item": "forge-treats-story-outcomes-hold-and-dro",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/brief.md\tGate: missing coordinator guide update in src/forge/templates/skill.md",
+      "kind": "edge",
+      "path": "src/forge/templates/brief.md",
+      "line": 188,
+      "text": "Gate: missing coordinator guide update in src/forge/templates/skill.md",
+      "from": "review",
+      "item": "forge-treats-story-outcomes-hold-and-dro",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_owner_decision_fixes.py\tTest: Forge still refuses every other records-only fix",
+      "kind": "edge",
+      "path": "tests/test_owner_decision_fixes.py",
+      "line": 27,
+      "text": "Test: Forge still refuses every other records-only fix",
+      "from": "review",
+      "item": "forge-treats-story-outcomes-hold-and-dro",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

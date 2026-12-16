@@ -1,19 +1,20 @@
 """Temporary Git repositories must never rewrite a hook's real repository.
 
-Audit: real pytest and migrate commands run with a disposable sentinel's Git
-environment. Before the fix, bare init changes the sentinel's core.bare.
-Existing migration tests do not inherit a hook environment; no Git call is faked.
+Audit: real pytest and the pinned-release hook check run with an inherited Git
+environment. Before the fix, temporary Git commands modify the caller's repo.
+No Git call is faked.
 """
-import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
-from test_migrate import _copied_client, _land
+from conftest import ROOT, _install
+from test_close import env  # noqa: F401
 
 STORY = "no-bare-flip"
 
@@ -29,11 +30,18 @@ def test_1_every_test_clears_inherited_git_environment_before_bare_remote_setup(
         "def test_bare_remote_without_repo_fixture(tmp_path):\n"
         "    subprocess.run(['git', 'init', '-q', '--bare', str(tmp_path / 'remote.git')], "
         "check=True)\n"
-        "    assert not any(name.startswith('GIT_') for name in os.environ)\n",
+        "    assert not any(name.startswith('GIT_') for name in os.environ)\n"
+        "    # A Forge run, a helper path and a Claude Code session around the suite leak nothing.\n"
+        "    for name in ('FORGE_LAND_ROUNDS', 'FORGE_WORKER', 'AUTOREVIEW', 'CLAUDECODE'):\n"
+        "        assert name not in os.environ, name\n"
+        "    assert os.environ['CODEX_THREAD_ID'] == 'thr-test-coordinator'\n"
+        "    assert os.environ['FORGE_LIVE_CODEX'] == '0'  # the real-Codex opt-in passes through\n",
         encoding="utf-8")
     environment = {**os.environ, "GIT_DIR": str(sentinel / ".git"),
                    "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "test.inherited",
-                   "GIT_CONFIG_VALUE_0": "yes", "PYTEST_ADDOPTS": ""}
+                   "GIT_CONFIG_VALUE_0": "yes", "PYTEST_ADDOPTS": "",
+                   "FORGE_LAND_ROUNDS": "1", "FORGE_WORKER": "1", "AUTOREVIEW": "/elsewhere",
+                   "CLAUDECODE": "1", "CODEX_THREAD_ID": "outer-session", "FORGE_LIVE_CODEX": "0"}
     done = subprocess.run([sys.executable, "-m", "pytest", "-q", str(suite)],
                           cwd=tmp_path, env=environment, capture_output=True, text=True,
                           encoding="utf-8", timeout=120)
@@ -43,38 +51,27 @@ def test_1_every_test_clears_inherited_git_environment_before_bare_remote_setup(
     assert done.returncode == 0, done.stdout + done.stderr
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
-@pytest.mark.parametrize("with_work_tree_and_index", [False, True])
-def test_2_migrate_source_fetch_preserves_sentinel_repository_settings(
-        repo, tmp_path, monkeypatch, history, with_work_tree_and_index):
-    _copied_client(repo, tmp_path, monkeypatch)
-    if history == "upgraded":
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        _land(repo, "Adopt the earlier release")
-        repo.git("switch", "-qc", "fix/upgrade-client")
-        version = repo.forge("--version").stdout.split()[-1]
-        config = repo.path / "forge.toml"
-        config.write_text(config.read_text().replace('"v1.2.2"', json.dumps(version)),
-                          encoding="utf-8")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Upgrade Forge")
-        repo.git("switch", "main")
-        repo.git("merge", "--ff-only", "fix/upgrade-client")
-        repo.git("push", "-q", "origin", "main")
-
-    # The copied-in client is the sentinel, separate from Forge's real checkout.
-    before = (repo.git("config", "--local", "--list"), repo.git("rev-parse", "HEAD"),
-              (repo.path / ".git/index").read_bytes())
-    with monkeypatch.context() as inherited:
-        inherited.setenv("GIT_DIR", str(repo.path / ".git"))
-        if with_work_tree_and_index:
-            inherited.setenv("GIT_WORK_TREE", str(repo.path))
-            inherited.setenv("GIT_INDEX_FILE", str(repo.path / ".git/index"))
-        done = repo.forge("migrate", "--dry-run")
-    assert repo.git("config", "--local", "core.bare") == "false", done.stdout + done.stderr
-    assert done.returncode == 0, done.stdout + done.stderr
-    assert "Nothing was changed. forge migrate would do this" in done.stdout
-    assert "factory/" in done.stdout
-    assert (repo.git("config", "--local", "--list"), repo.git("rev-parse", "HEAD"),
-            (repo.path / ".git/index").read_bytes()) == before
+@pytest.mark.platform
+def test_3_a_merge_commit_handed_to_the_pinned_release_keeps_the_repository(env):
+    repo = env.repo
+    # uv fetches a git+ source with its own plain `git init` and `git reset --hard`, run with
+    # the environment it was given; this stub does the same in a temporary folder.
+    _install(repo.bin, "uv", f"""#!{sys.executable}
+import subprocess, tempfile
+cache = tempfile.mkdtemp()
+subprocess.run(["git", "init", "-q"], cwd=cache, check=True)
+subprocess.run(["git", "read-tree", "--empty"], cwd=cache, check=True)
+""")
+    _, where = env.start_fix()
+    pinned = re.sub(r'version = "[^"]+"', 'version = "v1.2.2"',
+                    (repo.path / "forge.toml").read_text(encoding="utf-8"))
+    env.commit(repo.path, "forge.toml", pinned, "Pin an earlier release")
+    hook = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "hooks/pre-commit"
+    hook.write_text('#!/bin/sh\nexec forge hook pre-commit "$@"\n', encoding="utf-8")
+    hook.chmod(0o755)
+    repo.git("merge", "-q", "--no-ff", "--no-commit", "main", cwd=where)
+    # Git runs the hook with GIT_DIR and GIT_INDEX_FILE naming this linked worktree.
+    repo.git("commit", "-q", "--no-edit", cwd=where)
+    assert repo.git("config", "core.bare") == "false"
+    assert repo.git("status", "--porcelain", cwd=where) == ""
+    assert len(repo.git("rev-list", "--parents", "-1", "HEAD", cwd=where).split()) == 3

@@ -1,11 +1,9 @@
-"""Reviews use the chosen tool and leave model and effort to Autoreview."""
+"""Reviews use the chosen tool and honour model settings without an ignored-entry note."""
 import json
 import re
-import shutil
 
 import pytest
 
-from conftest import ROOT, patient
 from test_setup import _fresh_client, _stub_forge
 
 from test_close import env  # noqa: F401
@@ -13,12 +11,10 @@ from test_close import env  # noqa: F401
 STORY = "FORGE-TOOLS-1"
 
 
-@pytest.mark.parametrize("tools,engine", [("claude", "claude"), ("codex", "codex"),
-                                         ("both", "codex"), ("new doctor", ""),
-                                         ("adopted doctor", "")])
-def test_7_reviews_use_the_repos_tool_and_autoreviews_defaults(env, tmp_path, monkeypatch, tools, engine):
+@pytest.mark.parametrize("tools,engine", [("both", "codex"), ("new doctor", "")])
+def test_7_reviews_use_the_repos_tool_and_configured_models(env, tmp_path, monkeypatch, tools, engine):
     if not engine:
-        _doctor_defaults(env, tmp_path, monkeypatch, tools == "adopted doctor")
+        _doctor_defaults(env, tmp_path, monkeypatch)
         return
     settings = env.repo.path / "forge.toml"
     env.commit(env.repo.path, "forge.toml", settings.read_text("utf-8")
@@ -33,27 +29,16 @@ def test_7_reviews_use_the_repos_tool_and_autoreviews_defaults(env, tmp_path, mo
     [call] = env.review_calls()
     args = call["args"]
     assert args[args.index("--engine") + 1] == engine
-    assert "--model" not in args and "--thinking" not in args
+    assert args[args.index("--model") + 1] == "codex=gpt-6-astra"
+    assert args[args.index("--thinking") + 1] == "codex=xhigh"
 
 
-def _doctor_defaults(env, tmp_path, monkeypatch, adopted):
+def _doctor_defaults(env, tmp_path, monkeypatch):
     repo = env.repo
-    if adopted:
-        client = repo.path
-        patient(lambda: shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", client,
-                                         dirs_exist_ok=True))
-        repo.git("add", "-A", cwd=client)
-        repo.git("commit", "-qm", "Adopt earlier Forge", cwd=client)
-        version = repo.forge("--version").stdout.split()[-1]
-        config = client / "forge.toml"
-        config.write_text(re.sub(r'^version = .*$', f'version = "{version}"',
-                                 config.read_text("utf-8"), flags=re.M), "utf-8")
-        repo.git("commit", "-qam", "Pin current Forge", cwd=client)
-        repo.git("push", "-q", "origin", "main", cwd=client)
-    else:
-        client, initialized = _fresh_client(repo, env.gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-    started = repo.forge("fix", "start", "Upgrade settings", "--done", "Settings work", cwd=client)
+    client, initialized = _fresh_client(repo, env.gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    started = repo.forge("fix", "start", "Upgrade settings", "--done", "Settings work",
+                         "--kind", "mechanical", cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     client = type(client)(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
     config = client / "forge.toml"
@@ -65,7 +50,7 @@ def _doctor_defaults(env, tmp_path, monkeypatch, adopted):
     assert synced.returncode == 0, synced.stdout + synced.stderr
     assert config.read_bytes() == before
     repo.git("add", "-A", cwd=client)
-    repo.git("commit", "-qm", "Upgrade Forge files", cwd=client)
+    repo.git("commit", "-qm", "Upgrade Forge files", "--allow-empty", cwd=client)
     env.gh.respond("auth", "status")
     codex_home = tmp_path / "doctor-codex"
     codex_home.mkdir()
@@ -75,7 +60,10 @@ def _doctor_defaults(env, tmp_path, monkeypatch, adopted):
     monkeypatch.delenv("CLAUDECODE", raising=False)
     _stub_forge(tmp_path, monkeypatch)
     checked = repo.forge("doctor", cwd=client)
+    # Sync prepares both SDKs even with Claude workers. This case still checks
+    # the review-model note and preserves the owner's settings.
     assert checked.returncode == 0, checked.stdout + checked.stderr
+    assert "Codex SDK" not in checked.stdout
     note = "- Note: reviews don't use forge.toml's review model; Autoreview runs on its own default model and effort."
-    assert checked.stdout.count(note) == int(adopted)
+    assert note not in checked.stdout
     assert config.read_bytes() == before

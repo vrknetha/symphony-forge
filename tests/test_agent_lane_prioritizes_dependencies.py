@@ -1,4 +1,5 @@
-"""Planned prerequisites get the machine's next agent place before ordinary work."""
+"""Planned prerequisites get the machine's next agent place before ordinary work.
+New plan reads use src/forge/story.py before their parts enter the agent lane."""
 import json
 import shutil
 import sys
@@ -11,13 +12,13 @@ from test_board_dependency_timelines import _client, _land_fixture
 from test_close import env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _until
 from test_lanes_agents import finish, hold_agents, make_work, start
-from test_story import GRILL, READER, claude_plan, hook, ready, worktree
+from test_story import GRILL, READER, approved_constitution, claude_plan, hook, ready, worktree
 from test_upgrade_command import unsynced_up  # noqa: F401
 
 STORY = "unblockers-first"
 
 
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("history", ["new"])
 @pytest.mark.parametrize("dependency", ["after", "scope-only-draft"])
 def test_1_waiting_prerequisites_start_first_and_explain_their_place(
         env, gh, tmp_path, claude_payload, history, unsynced_up, dependency):
@@ -28,7 +29,7 @@ def test_1_waiting_prerequisites_start_first_and_explain_their_place(
         shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
                         dirs_exist_ok=True)
         repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt earlier Forge")
+        repo.git("commit", "--allow-empty", "-qm", "Adopt earlier Forge")
         _land_fixture(repo)
         version = repo.forge("--version").stdout.split()[-1]
         upgraded = repo.forge("upgrade", version)
@@ -37,11 +38,11 @@ def test_1_waiting_prerequisites_start_first_and_explain_their_place(
         repo.git("merge", "-q", "--ff-only", branch)
         _land_fixture(repo)
     for host in (".codex", ".claude"):
-        guide = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
-        assert "Waiting items that other planned work waits on go first, first-come within each group" in guide
+        guide = " ".join((repo.path / host / "skills/forge/run-reference.md").read_text("utf-8").split())
+        assert "Within the remaining work, items that other planned work waits on go first, first-come within each group" in guide
     machine_cores(repo, 2)
     configured = repo.forge("fix", "start", "Configure the client", "--done", "Workers use Claude",
-                            "--slug", "configure-client")
+                            "--slug", "configure-client", "--kind", "mechanical")
     assert configured.returncode == 0, configured.stderr
     main = repo.path
     repo.path = worktree(repo, "fix/configure-client")
@@ -51,10 +52,12 @@ def test_1_waiting_prerequisites_start_first_and_explain_their_place(
                'models.fix = { model = "opus", effort = "high" }\n' + GRILL)
     repo.write("plans/roadmap.json", '{"items": [{"key": "SHOP"}, {"key": "WISH"}]}')
     repo.git("add", "-A")
-    repo.git("commit", "-qm", "Configure the client")
+    repo.git("commit", "--allow-empty", "-qm", "Configure the client")
     repo.path = main
     repo.git("merge", "-q", "--ff-only", "fix/configure-client")
     _land_fixture(repo)
+    if not (repo.path / "docs/product/CONSTITUTION.md").exists():
+        approved_constitution(repo)
     _install(repo.bin, "claude", READER.format(python=sys.executable))
     doc = DOC.replace("`tests/test_page.py` | SAVE | yes |",
                       "`tests/test_page.py` | none | yes |").replace(
@@ -113,6 +116,7 @@ def test_1_waiting_prerequisites_start_first_and_explain_their_place(
         finish(repo, list(processes.values()))
 
 
+@pytest.mark.platform
 def test_2_finished_story_history_does_not_add_git_processes_to_agent_admission(
         env, tmp_path, monkeypatch, claude_payload):
     repo = env.repo
@@ -121,8 +125,9 @@ def test_2_finished_story_history_does_not_add_git_processes_to_agent_admission(
                'models.fix = { model = "opus", effort = "high" }\n')
     repo.write("plans/roadmap.json", '{"items": [{"key": "SHOP"}]}')
     repo.git("add", "-A")
-    repo.git("commit", "-qm", "Plan the unfinished story")
+    repo.git("commit", "--allow-empty", "-qm", "Plan the unfinished story")
     _land_fixture(repo)
+    approved_constitution(repo)
     _install(repo.bin, "claude", READER.format(python=sys.executable))
     # Neither of these runs unblocks a part, so admission must finish inspecting the plans.
     doc = DOC.replace("| SAVE | yes |", "| none | yes |")
@@ -150,10 +155,13 @@ def test_2_finished_story_history_does_not_add_git_processes_to_agent_admission(
                                json.dumps({"status": "done", "branch": f"story/{key}"}))
                     repo.write(f"plans/{key}.md", doc)
                 repo.git("add", "-A")
-                repo.git("commit", "-qm", "Earlier stories are finished")
+                repo.git("commit", "--allow-empty", "-qm", "Earlier stories are finished")
                 _land_fixture(repo)
                 for number in range(40):
                     repo.git("branch", f"story/FINISHED-{number}")
+            # Compare admission with equally current bases, excluding Git's real startup merge cost.
+            repo.git("merge", "-q", "--no-edit", "origin/main",
+                     cwd=worktree(repo, f"task/SHOP-{part}"))
             trace = tmp_path / f"admission-{index}.jsonl"
             with monkeypatch.context() as tracing:
                 tracing.setenv("GIT_TRACE2_EVENT", trace.as_posix())

@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/antigravity.py\tNot done: Every model run ends with reported counts and each unreported count marked unknown\tmissing-counts-hide-model-costs-and-zero",
+      "kind": "bug",
+      "path": "src/forge/antigravity.py",
+      "line": 574,
+      "text": "Not done: Every model run ends with reported counts and each unreported count marked unknown",
+      "from": "blocking",
+      "item": "missing-counts-hide-model-costs-and-zero",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/codex_turn.py\tCodex disconnect emits fake failed status and bypasses crash recovery\tmissing-counts-hide-model-costs-and-zero",
+      "kind": "bug",
+      "path": "src/forge/codex_turn.py",
+      "line": 338,
+      "text": "Codex disconnect emits fake failed status and bypasses crash recovery",
+      "from": "blocking",
+      "item": "missing-counts-hide-model-costs-and-zero",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/autoreview.py\tTest: Claude review partial counts, native build unknown counts, and Antigravity key presence",
+      "kind": "edge",
+      "path": "src/forge/autoreview.py",
+      "line": 151,
+      "text": "Test: Claude review partial counts, native build unknown counts, and Antigravity key presence",
+      "from": "review",
+      "item": "missing-counts-hide-model-costs-and-zero",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/time_records.py\tUpdated PR token lines break board Heaviest merges parsing when cached input is unknown",
+      "kind": "edge",
+      "path": "src/forge/time_records.py",
+      "line": 614,
+      "text": "Updated PR token lines break board Heaviest merges parsing when cached input is unknown",
+      "from": "review",
+      "item": "missing-counts-hide-model-costs-and-zero",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/claude_sdk.py\tSimpler: claude_sdk.tokens/output wrappers \u2192 fix repo.claude_tokens directly",
+      "kind": "simplify",
+      "path": "src/forge/claude_sdk.py",
+      "line": 35,
+      "text": "Simpler: claude_sdk.tokens/output wrappers \u2192 fix repo.claude_tokens directly",
+      "from": "review",
+      "item": "missing-counts-hide-model-costs-and-zero",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

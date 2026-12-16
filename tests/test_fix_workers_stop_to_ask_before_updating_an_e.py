@@ -15,7 +15,7 @@ def test_1_worker_brief_allows_existing_broken_tests_and_requires_handoff(repo):
                              'models.build = { model = "sonnet", effort = "medium" }\n'
                              'models.lite = { model = "sonnet", effort = "medium" }\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-q", "-m", "Pin Forge")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Pin Forge")
     repo.git("push", "-q", "origin", "main")
 
     started = repo.forge("fix", "start", "Allow broken existing tests", "--done",
@@ -24,7 +24,7 @@ def test_1_worker_brief_allows_existing_broken_tests_and_requires_handoff(repo):
     built = repo.forge("work", "allow-broken-existing-tests")
     assert built.returncode == 0, built.stderr
     brief = calls(log)[-1]["brief"]
-    fix = " ".join(brief.split("## The fix", 1)[1].split("## Tests first", 1)[0].split())
+    fix = " ".join(brief.split("## The fix", 1)[1].split("## Test instructions", 1)[0].split())
     assert ("You may also update an existing test your intended change breaks, even outside "
             "Scope; name each such test and why it changed in your handoff, and never weaken a "
             "test to hide a defect.") in fix
@@ -55,7 +55,7 @@ def test_2_close_excludes_existing_tests_and_flags_weakened_tests(env):
     env.repo.write("tests/test_api.sh", "true\n")
     env.repo.write("tests/fixtures/data.txt", "original\n")
     env.repo.git("add", "tests", "web", "src")
-    env.repo.git("commit", "-q", "-m", "Add existing tests")
+    env.repo.git("commit", "--allow-empty", "-q", "-m", "Add existing tests")
     env.repo.git("push", "-q", "origin", "main")
     item, _ = env.start_task(changes={
         "app.py": "print('saved')\n",

@@ -1,0 +1,61 @@
+{
+  "base": "e0748619eb784194cbe6e2c77f783f86f5cef117",
+  "branch": "fix/forge-still-installs-pytest-rerunfailure",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c33-6d34-7a53-93a2-c6055f885b50",
+    "head": null,
+    "start": "7b3744fddd0b239b88b6b24ccba4c4df48036210"
+  },
+  "done_when": "A clean install from the updated lockfile omits pytest-rerunfailures, and the worker rerun and screenshot review tests pass.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c11d1c3f9df4f001fbfdc2a07b828a6e2ac4e6ea345c74e37dd6bf4eca3bd775",
+    "changed": "021210a0a16ef44cf0e7799170a56c6d123fc1567b317438109ee327e2f9caaa",
+    "commit": "560751161a04cbe6c16a5bf40ce494fc969d3647",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "cab98ee3-e36c-4622-9394-f9fc73ebd916",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "pyproject.toml",
+    "tests/test_close_reviews_screenshots.py",
+    "tests/test_parallel_worker_crash_keeps_failed_names.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T16:27:19.466469+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T16:32:47.084903+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T16:41:05.035419+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "aa19a0150f275efe1b8aa5f0e52645d4f8f3fc50",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Forge still installs pytest-rerunfailures by default after the Windows test suite was retired, even though the only test that uses it installs its own copy. Keep Pillow because Autoreview uses it to read screenshots.",
+  "worker": "codex"
+}

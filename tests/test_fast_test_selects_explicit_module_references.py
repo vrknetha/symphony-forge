@@ -9,6 +9,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
+pytestmark = pytest.mark.platform
+
 STORY = "FIX-FORGE-S-FAST-TEST-COMMAND-SELECTS-ANY-TE"
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,7 +35,9 @@ def run_fast_test(repo, *, collect_only=False):
     repo.git("add", "-A")
     repo.git("commit", "-q", "-m", "Change review module")
     return subprocess.run([sys.executable, str(repo.bin / "forge"), "test", "--pytest", base], cwd=repo.path,
-                          env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+                          # Close's own results hook must not reach this repo's pytest, whose path it replaces.
+                          env={**{k: v for k, v in os.environ.items() if k != "PYTEST_PLUGINS"},
+                               "PYTHONPATH": str(ROOT / "src")},
                           capture_output=True, text=True, timeout=120)
 
 
@@ -51,6 +57,14 @@ def test_1_review_change_runs_only_changed_tests_and_explicit_references(repo):
         selected = name in {"path_reference", "dotted_reference", "changed"}
         repo.write(f"tests/test_{name}.py",
                    f"# {mention}\ndef test_{name}():\n    assert {selected!r}\n")
+
+    # An empty untracked-file list must not select an unchanged file-relative input.
+    # The empty string below is a content assertion, not a reference to a changed path.
+    # This negative control extends the command boundary without a production seam.
+    repo.write("tests/other.md", "Unchanged document\n")
+    repo.write("tests/test_file_relative.py", "from pathlib import Path\n"
+               "INPUT = Path(__file__).with_name('other.md')\n"
+               "def test_file_relative():\n    assert INPUT.read_text() == ''\n")
 
     result = run_fast_test(repo)
 

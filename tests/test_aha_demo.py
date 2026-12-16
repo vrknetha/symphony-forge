@@ -9,13 +9,13 @@ import subprocess
 
 import pytest
 from test_aha_prepare import HOSTS, _synced
-from test_proto_signoff import SOL_HIGH, _client, _decision
+from test_proto_signoff import SOL_HIGH, _client, _decision, _green_full_run
 
 STORY = "FORGE-AHA-1"
 
 
 def _initialized(repo, gh, tmp_path) -> str:
-    """The skill `forge init` gives a new client repo, identical for both hosts."""
+    """The guide and prototype instructions `forge init` gives both hosts."""
     client, remote = tmp_path / "client", tmp_path / "client.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(remote)], check=True)
     subprocess.run(["git", "init", "-q", "-b", "main", str(client)], check=True)
@@ -23,9 +23,10 @@ def _initialized(repo, gh, tmp_path) -> str:
     gh.respond("api", stdout="{}")
     gh.respond("api", "repos/{owner}/{repo}/branches/main/protection", exit=1,
                stdout='{"message":"Branch not protected","status":"404"}')
-    made = repo.forge("init", cwd=client)
+    made = repo.forge("init", "--actions", "yes", cwd=client)
     assert made.returncode == 0, made.stderr
-    copies = {(client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+    copies = {"\n".join((client / host / "skills/forge" / name).read_text("utf-8")
+                        for name in ("SKILL.md", "prototype-reference.md", "fde.md"))
               for host in HOSTS}
     assert len(copies) == 1
     return " ".join(copies.pop().split())
@@ -40,12 +41,13 @@ def signoff(repo, tmp_path, monkeypatch):
 @pytest.fixture(params=["sync", "init"])
 def skill(request, repo, tmp_path):
     if request.param == "sync":
-        return _synced(repo)["SKILL.md"]
+        pages = _synced(repo)
+        return " ".join(pages[name] for name in ("SKILL.md", "prototype-reference.md", "fde.md"))
     return _initialized(repo, request.getfixturevalue("gh"), tmp_path)
 
 
 def _prototype(skill: str) -> str:
-    return skill.split(" ## Prototype ")[1].split(" ## Adopt a live app ")[0]
+    return skill.rsplit(" ## Prototype ", 1)[1]
 
 
 def _assert_in_order(section: str, steps: tuple[str, ...]) -> None:
@@ -85,42 +87,50 @@ def test_5_reactions_are_kept_after_each_demo(skill):
 
 
 def test_6_signoff_is_read_back_and_reviewed_first(repo, signoff, skill):
-    # Old contract: the agent drafted a sign-off email and the review ran only at accept, after
-    # the reply. New contract (owner, 2026-09-29): read-back call, then accept before any reply
-    # (the strict review alone), then the salesperson asks in their own way, then record and accept.
-    section = _prototype(skill)
+    # The product review for a working build still precedes the customer's reply.
+    # Test audit: protect the shipped pre-reply sequence, which could otherwise ask for approval
+    # too soon. Existing runtime sign-off tests do not check the guide delivered by init/sync.
+    # Keep this owner-boundary guide check and real accept command; add no seam or duplicate test.
+    # Open answers must remain readable before the reply without becoming approval gates.
+    section = " ".join(_prototype(skill).split())
     steps = (
-        "Before anyone asks for sign-off, hold one read-back call",
-        "goes through every answer on the answers page: our defaults, the agent's guesses and "
-        "the topics marked later",
-        "Settle every open must-answer topic in that call",
-        "Then run the strict sign-off review before anyone asks for sign-off:",
+        "Before the demo, read back the brief and open items with the customer.",
+        "No missing answer, open client question, or answer marked `later` or `not known yet` "
+        "blocks planning, review, close, merge or sign-off",
         "`forge decision new client-signoff`",
-        'run `forge decision accept client-signoff --by "<name>"` before any reply is recorded',
-        "it runs the strict review alone and stops",
-        "Once it passes, tell the salesperson to ask the customer's named person for sign-off "
-        "their own way.",
-        "When they bring the reply back, record it in `approved_via` and `approved_on`",
-        'run `forge decision accept client-signoff --by "<name>"` again to accept.',
+        "Leave `approved_via` and `approved_on` empty.",
+        "Forge writes the current `## Answers` section into the sign-off record. Do not copy it by hand.",
+        'Run `forge decision accept client-signoff --by "<name>"` before asking the customer to sign off.',
+        "After the check passes and the customer replies, set `approved_via` to the reply and, "
+        "if known, `approved_on` to its date.",
+        'Run `forge decision accept client-signoff --by "<name>"` to record the signer\'s name.',
+        "gets one gap check before the demo, with no full test run or whole-source review.",
+        "A canvas-only sign-off needs no working build.",
+        "An unmarked working prototype gets a full first product review.",
+        "Forge reuses passed results while what they checked stays unchanged.",
+        "Once any required check passes, ask the customer's named person for sign-off their own way.",
+        "When the customer replies, record the reply in the sign-off record",
     )
     _assert_in_order(section, steps)
-    assert "Draft no sign-off email; Forge sends nothing." in section
-    assert "The customer's reply is the approval evidence the sign-off decision records." in section
+    assert "Forge sends nothing." in section
     assert "sign-off email for" not in section and "Before the sign-off email" not in section
 
     # The skill once recorded the recap reply's answers as `client recap reply`, a source
     # `forge decision accept` refuses, so a client following it never reached the review.
-    examples = dict(re.findall(r"`- (Sign-off person|Demo workflow): <[^>]+> \(([^,()]+), "
-                               r"<YYYY-MM-DD>\)`", skill))
-    assert set(examples) == {"Sign-off person", "Demo workflow"}, examples
+    source = re.search(
+        r"record the Demo workflow and Sign-off person answers from it with `([^`]+)` as the source",
+        skill)
+    assert source, "The FDE recap must name its answer source"
     fix, answers, queue = signoff
-    for topic, source in examples.items():
-        answers = re.sub(rf"(- {topic}: .+) \([^,()]+, ", rf"\1 ({source}, ", answers)
-    (fix / "docs/product/BRIEF.md").write_text("# Brief\n\n" + answers)
+    answers = re.sub(r"(- (?:Sign-off person|Demo workflow): .+) \([^,()]+, ",
+                     lambda match: f"{match[1]} ({source[1]}, ", answers)
+    brief = fix / "docs/product/BRIEF.md"
+    brief.write_text(brief.read_text("utf-8").split("## Answers", 1)[0] + answers, encoding="utf-8")
     repo.git("commit", "-qam", "Record the recap reply", cwd=fix)
     _decision(fix, answers, via="", on="")
     queue.write_text(json.dumps(
         [{"say": SOL_HIGH, "report": {"review_status": "scoped-clean", "findings": []}}]))
+    _green_full_run(repo)
     reviewed = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
     assert reviewed.returncode == 0, reviewed.stderr
     assert "The sign-off review passed" in reviewed.stdout

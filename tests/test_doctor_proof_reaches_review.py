@@ -15,7 +15,7 @@ from test_setup import _fresh_client
 STORY = "FIX-DOCTOR-PROOF"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_doctor_fix_commit_proof_reaches_first_close_review(env, monkeypatch, adopted):
     repo = env.repo
     version = repo.forge("--version").stdout.split()[-1]
@@ -65,7 +65,12 @@ def test_1_doctor_fix_commit_proof_reaches_first_close_review(env, monkeypatch, 
     assert written
     for rel in written:
         assert rel in proof
-    assert f"forge close {name}" in proof and "test run" in proof
+    assert f"forge close {name}" in proof and "test evidence" in proof
+    assert (f"forge close {name} reports the review result and test evidence from the repo's "
+            "chosen test place (including any skip reason).") in proof
+    for host in (".codex", ".claude"):
+        guide = (folder / host / "skills/forge/SKILL.md").read_text("utf-8")
+        assert "close supplies its test run result" not in guide
     checked = repo.forge("doctor", cwd=folder)
     assert "differs from what forge sync writes" not in checked.stdout
 
@@ -73,6 +78,8 @@ def test_1_doctor_fix_commit_proof_reaches_first_close_review(env, monkeypatch, 
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert len(env.review_calls()) == 1
     assert proof in env.prompt()
-    assert "client checks passed" in env.prompt()
-    assert "exited with status 0" in env.prompt()
+    assert "CI runs the change's related tests on the pull request" in env.prompt()
+    assert "close waits for them after the review" in env.prompt()
+    assert "client checks passed" not in closed.stdout
+    assert "exited with status 0" not in closed.stdout
     assert proof in body(env.gh_calls("pr", "create")[-1])

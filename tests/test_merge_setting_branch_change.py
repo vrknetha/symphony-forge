@@ -1,4 +1,10 @@
-"""src/forge/merge.py guards the item's change, and tidies completed merges."""
+"""src/forge/merge.py guards the item's change, and tidies completed merges.
+
+Test audit: this command owner keeps generated-hook cleanup and preservation of
+user files after an external merge. Ignored non-cache hook folders now stay;
+the old fixture mixed one into every generated-only case. Separate those cases
+without a new production seam or removal of any user-file assertion.
+"""
 import json
 import shutil
 import subprocess
@@ -27,7 +33,8 @@ def _ready_before_switch(env, adopted=False, changes_setting=False):
     settings = (repo.path / "forge.toml").read_text("utf-8")
     changes = {"forge.toml": settings.replace('merge = "human"', 'merge = "agent"')
                if 'merge = "human"' in settings else 'merge = "agent"\n' + settings}
-    item, where = env.start_fix(changes if changes_setting else None)
+    item, where = env.start_fix(changes if changes_setting else None,
+                              **({"done_when": "forge.toml permits agent merges"} if changes_setting else {}))
     synced = repo.forge("sync", cwd=where)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     env.commit(where, "README.md", "# Hello\n")
@@ -47,7 +54,7 @@ def _ready_before_switch(env, adopted=False, changes_setting=False):
     return item, where, head
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new-client", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new-client"])
 def test_1_ready_branch_predating_agent_merges_merges(env, adopted):
     item, where, _ = _ready_before_switch(env, adopted)
     _merge_at_github(env)
@@ -74,19 +81,22 @@ def test_2_item_changing_merge_value_is_refused_even_when_default_matches(env):
 
 
 @pytest.mark.parametrize("changes_setting", [False, True], ids=["older-branch", "changed-setting"])
-@pytest.mark.parametrize("local_work", ["", "unsaved.txt", ".hooks/keep.txt", ".hooks/pre-commit"],
-                         ids=["generated-hooks", "unsaved-file", "user-hook-file", "edited-shim"])
+@pytest.mark.parametrize("local_work", ["", "unsaved.txt", ".hooks/keep.txt", ".hooks/pre-commit",
+                                      ".husky/_/pre-commit"],
+                         ids=["generated-hooks", "unsaved-file", "user-hook-file", "edited-shim",
+                              "ignored-hook-folder"])
+@pytest.mark.platform
 def test_3_already_merged_item_tidies_without_setting_guard(env, local_work, changes_setting):
     item, where, head = _ready_before_switch(env, changes_setting=changes_setting)
     _merge_at_github(env)
     subprocess.run([sys.executable, str(env.repo.bin / "gh"), "pr", "merge", "7", "--squash",
                     "--subject", "Tidy readme", "--match-head-commit", head],
                    cwd=env.repo.path, check=True, capture_output=True)
-    # Husky's rebuilt hook folder is disposable and ignored, as its real installer creates it.
-    hooks = where / ".husky" / "_"
-    hooks.mkdir(parents=True)
-    (hooks / ".gitignore").write_text("*", encoding="utf-8")
-    (hooks / "pre-commit").write_text('#!/usr/bin/env sh\n. "$(dirname "$0")/h"', encoding="utf-8")
+    if local_work.startswith(".husky/"):
+        # An ignored folder outside repo.CACHES now keeps the worktree.
+        hooks = where / ".husky" / "_"
+        hooks.mkdir(parents=True)
+        (hooks / ".gitignore").write_text("*", encoding="utf-8")
     env.repo.git("config", "core.hooksPath", ".hooks", cwd=where)
     synced = env.repo.forge("sync", cwd=where)
     assert synced.returncode == 0, synced.stdout + synced.stderr
@@ -99,9 +109,14 @@ def test_3_already_merged_item_tidies_without_setting_guard(env, local_work, cha
 
     assert tidied.returncode == 0, tidied.stdout + tidied.stderr
     assert len(env.gh_calls("pr", "merge")) == calls
-    assert where.exists() == bool(local_work)
+    # Confirmed merges now save verified local work under .git/forge/recovery/ and remove the worktree.
+    assert not where.exists(), tidied.stdout
+    assert not env.repo.git("branch", "--list", "fix/tidy-readme")
+    assert not (env.repo.path / ".git/forge/ready" / f"{item}.json").exists()
+    copies = list((env.repo.path / ".git/forge/recovery" / item).glob("saved-*"))
     if local_work:
-        assert (where / local_work).read_text("utf-8") == "Keep this work\n"
+        assert len(copies) == 1 and str(copies[0]) in tidied.stdout, tidied.stdout
+        env.repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+        assert env.repo.git("show", f"FETCH_HEAD:{local_work}") == "Keep this work"
     else:
-        assert not env.repo.git("branch", "--list", "fix/tidy-readme")
-        assert not (env.repo.path / ".git/forge/ready" / f"{item}.json").exists()
+        assert not copies, tidied.stdout

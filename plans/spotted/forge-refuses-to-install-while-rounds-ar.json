@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner.py\tPaused runner stays alive inside the replaced Forge tool environment\tforge-refuses-to-install-while-rounds-ar",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 456,
+      "text": "Paused runner stays alive inside the replaced Forge tool environment",
+      "from": "blocking",
+      "item": "forge-refuses-to-install-while-rounds-ar",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/upgrade.py\tResumed runner hijacks the in-progress upgrade fix worktree\tforge-refuses-to-install-while-rounds-ar",
+      "kind": "bug",
+      "path": "src/forge/upgrade.py",
+      "line": 283,
+      "text": "Resumed runner hijacks the in-progress upgrade fix worktree",
+      "from": "blocking",
+      "item": "forge-refuses-to-install-while-rounds-ar",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

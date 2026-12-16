@@ -18,7 +18,7 @@ def test_1_fix_start_takes_a_slug_to_name_the_fix(env):
     result, where = _start(env, "--slug", "greet-readers")
 
     assert result.stdout.splitlines()[0].startswith("Started fix greet-readers on fix/greet-readers")
-    assert "Next: forge work greet-readers" in result.stdout
+    assert "Next: forge land greet-readers" in result.stdout
     assert env.repo.git("branch", "--show-current", cwd=where) == "fix/greet-readers"
     assert (where / ".factory/fixes/greet-readers.json").is_file()
 
@@ -33,11 +33,14 @@ def test_2_fix_amend_replaces_done_when_and_the_next_review_judges_it(env):
     old, new = "The readme opens with a greeting", "The readme opens with the install steps"
     because = "the greeting moved to the docs fix"
     _, where = _start(env, "--slug", "greet-readers")
-    env.commit(where, "README.md", "Install with uv.\n")
-    env.reviews(blocked(finding("P1", f"Not done: {old}", "README.md")), CLEAN)
+    env.commit(where, "README.md", "Install with uv.\n",
+               "Document installation\n\nProof list:\n- Done when: check: I found the instruction to install with uv.")
+    # Docs-only reviews now treat P1 as advisory; P0 still blocks until the contract changes.
+    env.reviews(blocked(finding("P0", f"Not done: {old}", "README.md")), CLEAN)
     assert env.close("greet-readers").returncode == 1
     assert f"Done when: {old}" in env.prompt()
 
+    # An open P0 goes straight back to repair; no owner review-stop choice is needed.
     amended = env.repo.forge("fix", "amend", "greet-readers", "--done", new, "--because", because)
 
     assert amended.returncode == 0, amended.stderr

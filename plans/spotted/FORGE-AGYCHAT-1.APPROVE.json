@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/nextstep.py\tFollow-up: Antigravity approval fallback prints \"Wait time is not recorded.\" in forge next",
+      "kind": "edge",
+      "path": "src/forge/nextstep.py",
+      "line": 807,
+      "text": "Follow-up: Antigravity approval fallback prints \"Wait time is not recorded.\" in forge next",
+      "from": "review",
+      "item": "FORGE-AGYCHAT-1/APPROVE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

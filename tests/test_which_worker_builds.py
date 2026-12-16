@@ -8,7 +8,7 @@ import signal
 
 import pytest
 
-from test_codex_worker import QUIET, _codex_repo, _sent, _toml, sdk_data  # noqa: F401
+from test_codex_worker import BUILDER_CONFIG, _codex_repo, _sent, _toml, sdk_data  # noqa: F401
 from test_task import DOC, story
 from test_worker import calls, install_claude
 
@@ -45,10 +45,10 @@ def test_1_workers_codex_builds_user_facing_and_plain_tasks_on_codex(repo, monke
     assert calls(claude_log) == []
     # User-facing work on Codex uses the design model's codex entry (its default here).
     assert _sent(codex_log, "thread/start")[-1]["config"] == {
-        **QUIET, "features.multi_agent": True, "model": "gpt-6.1-sol", "model_reasoning_effort": "high",
+        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.3-astra", "model_reasoning_effort": "medium",
         "agents.default_subagent_model": "gpt-6-luna",
         "agents.default_subagent_reasoning_effort": "max"}
-    assert ("Building BOARD/PAGE with Codex (gpt-6.1-sol, high) because workers = codex, "
+    assert ("Building BOARD/PAGE with Codex (gpt-6.3-astra, medium) because workers = codex, "
             "with the design model as it is user-facing") in page.stdout
 
     _help(repo, "codex")
@@ -70,9 +70,9 @@ def test_2_workers_split_builds_user_facing_on_claude_and_the_rest_on_codex(repo
     page = repo.forge("work", "BOARD/PAGE")
     assert page.returncode == 0, page.stdout + page.stderr
     [call] = calls(claude_log)
-    assert call["args"][:5] == ["-p", "--model", "claude-sonnet-5-5", "--effort", "xhigh"]
+    assert (call["options"]["model"], call["options"]["effort"]) == ("claude-sonnet-5-5", "high")
     assert _sent(codex_log, "turn/start") == []
-    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, xhigh) because it is user-facing "
+    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, high) because it is user-facing "
             "(workers = split)") in page.stdout
 
     _help(repo, "split")
@@ -92,16 +92,14 @@ def test_3_workers_claude_builds_user_facing_and_plain_tasks_on_claude(repo, mon
     _workers(repo, folder, "claude", CLAUDE_BUILD)
     page = repo.forge("work", "BOARD/PAGE")
     assert page.returncode == 0, page.stdout + page.stderr
-    assert calls(claude_log)[-1]["args"][:5] == ["-p", "--model", "claude-sonnet-5-5",
-                                                 "--effort", "xhigh"]
-    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, xhigh) because workers = claude, "
+    assert (calls(claude_log)[-1]["options"]["model"], calls(claude_log)[-1]["options"]["effort"]) == ("claude-sonnet-5-5", "high")
+    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, high) because workers = claude, "
             "with the design model as it is user-facing") in page.stdout
 
     _help(repo, "claude", CLAUDE_BUILD)
     plain = repo.forge("work", "BOARD/HELP")
     assert plain.returncode == 0, plain.stdout + plain.stderr
-    assert calls(claude_log)[-1]["args"][:5] == ["-p", "--model", "claude-sonnet-5",
-                                                 "--effort", "medium"]
+    assert (calls(claude_log)[-1]["options"]["model"], calls(claude_log)[-1]["options"]["effort"]) == ("claude-sonnet-5", "medium")
     assert ("Building BOARD/HELP with Claude (claude-sonnet-5, medium) because workers = claude"
             in plain.stdout)
     assert _sent(codex_log, "turn/start") == []
@@ -158,7 +156,7 @@ def test_5_a_family_switch_between_rounds_starts_fresh_with_the_brief_and_findin
     # Claude to Codex: a new Codex conversation with the whole brief and the finding.
     (folder / "forge.toml").write_text((folder / "forge.toml").read_text("utf-8").replace(
         'workers = "split"', 'workers = "codex"'), encoding="utf-8")
-    repo.git("commit", "-qam", "Switch workers", cwd=folder)
+    repo.git("commit", "--allow-empty", "-qam", "Switch workers", cwd=folder)
     monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.delenv("CODEX_THREAD_ID")
     to_codex = repo.forge("work", "BOARD/PAGE")
@@ -168,12 +166,12 @@ def test_5_a_family_switch_between_rounds_starts_fresh_with_the_brief_and_findin
     assert _sent(codex_log, "thread/resume") == []
     [turn] = _sent(codex_log, "turn/start")
     sent = turn["input"][0]["text"]
-    assert "## Tests first" in sent and "Board misses a story" in sent
+    assert "## Test instructions" in sent and "Board misses a story" in sent
 
     # Codex back to Claude: Claude's earlier session is not resumed; a new one gets it all.
     (folder / "forge.toml").write_text((folder / "forge.toml").read_text("utf-8").replace(
         'workers = "codex"', 'workers = "split"'), encoding="utf-8")
-    repo.git("commit", "-qam", "Switch workers", cwd=folder)
+    repo.git("commit", "--allow-empty", "-qam", "Switch workers", cwd=folder)
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
     monkeypatch.delenv("CLAUDECODE")
     to_claude = repo.forge("work", "BOARD/PAGE")
@@ -181,8 +179,8 @@ def test_5_a_family_switch_between_rounds_starts_fresh_with_the_brief_and_findin
     assert ("Starting a new Claude session with the whole brief, because its last round ran on "
             "Codex") in to_claude.stdout
     last = calls(claude_log)[-1]
-    assert "--resume" not in last["args"] and "--session-id" in last["args"]
-    assert "## Tests first" in last["brief"] and "Board misses a story" in last["brief"]
+    assert not last["options"].get("resume") and bool(last["options"].get("session_id"))
+    assert "## Test instructions" in last["brief"] and "Board misses a story" in last["brief"]
 
 
 def test_6_workers_claude_never_falls_back_to_codex(repo, monkeypatch, sdk_data):
@@ -200,7 +198,7 @@ def test_6_workers_claude_never_falls_back_to_codex(repo, monkeypatch, sdk_data)
 
 def test_7_the_launch_line_names_the_default_models_a_worker_runs_with(repo, monkeypatch,
                                                                      sdk_data, claude_session):
-    # Earlier settings name only gpt models: omitted Claude entries now use Sonnet at xhigh.
+    # Earlier settings name only gpt models: omitted Claude entries now use Sonnet at low.
     folder, codex_log = _codex_repo(repo, monkeypatch, sdk_data, client=True)
     claude_log = install_claude(repo)
     _help(repo, "claude")
@@ -208,9 +206,8 @@ def test_7_the_launch_line_names_the_default_models_a_worker_runs_with(repo, mon
     monkeypatch.delenv("CLAUDECODE")
     plain = repo.forge("work", "BOARD/HELP")
     assert plain.returncode == 0, plain.stdout + plain.stderr
-    assert calls(claude_log)[-1]["args"][:5] == ["-p", "--model", "claude-sonnet-5-5",
-                                                 "--effort", "xhigh"]
-    assert ("Building BOARD/HELP with Claude (claude-sonnet-5-5, xhigh) because workers = claude"
+    assert (calls(claude_log)[-1]["options"]["model"], calls(claude_log)[-1]["options"]["effort"]) == ("claude-sonnet-5-5", "low")
+    assert ("Building BOARD/HELP with Claude (claude-sonnet-5-5, low) because workers = claude"
             in plain.stdout)
 
     # Codex with no models at all runs, and names, Forge's Codex default.
@@ -221,8 +218,8 @@ def test_7_the_launch_line_names_the_default_models_a_worker_runs_with(repo, mon
     again = repo.forge("work", "BOARD/HELP")
     assert again.returncode == 0, again.stdout + again.stderr
     assert _sent(codex_log, "thread/start")[-1]["config"] == {
-        **QUIET, "features.multi_agent": True, "model": "gpt-6.1-sol", "model_reasoning_effort": "medium"}
-    assert ("Building BOARD/HELP with Codex (gpt-6.1-sol, medium) because workers = codex"
+        **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.3-astra", "model_reasoning_effort": "medium"}
+    assert ("Building BOARD/HELP with Codex (gpt-6.3-astra, medium) because workers = codex"
             in again.stdout)
 
 
@@ -245,7 +242,7 @@ def test_8_a_fallback_after_a_claude_round_starts_codex_fresh_with_the_brief_and
         {"priority": "P1", "title": "Board misses a story", "body": "List every story.",
          "file": "web/board.py", "line": 1}]}
     state_file.write_text(json.dumps(state), encoding="utf-8")
-    repo.git("commit", "-qam", "Review findings", cwd=folder)
+    repo.git("commit", "--allow-empty", "-qam", "Review findings", cwd=folder)
 
     # Claude fails cleanly, so split falls back to Codex: a new conversation, not the first one.
     # With both tools and no coordinating session, both rounds use their kits.
@@ -259,9 +256,10 @@ def test_8_a_fallback_after_a_claude_round_starts_codex_fresh_with_the_brief_and
     assert _sent(codex_log, "thread/resume") == []
     assert len(_sent(codex_log, "thread/start")) == 2
     sent = _sent(codex_log, "turn/start")[-1]["input"][0]["text"]
-    assert "## Tests first" in sent and "Board misses a story" in sent
+    assert "## Test instructions" in sent and "Board misses a story" in sent
 
 
+@pytest.mark.platform
 @pytest.mark.skipif(os.name == "nt", reason="no Ctrl-C to send a process there")
 def test_10_a_codex_start_cut_short_after_a_claude_round_leaves_the_retry_fresh(
         repo, monkeypatch, sdk_data, claude_session):
@@ -281,7 +279,7 @@ def test_10_a_codex_start_cut_short_after_a_claude_round_leaves_the_retry_fresh(
     # conversation exists, as a start that times out is.
     (folder / "forge.toml").write_text((folder / "forge.toml").read_text("utf-8").replace(
         'workers = "split"', 'workers = "codex"'), encoding="utf-8")
-    repo.git("commit", "-qam", "Back to Codex", cwd=folder)
+    repo.git("commit", "--allow-empty", "-qam", "Back to Codex", cwd=folder)
     record = repo.path / ".git" / "forge" / "threads" / "task" / "BOARD" / "PAGE.json"
     monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.delenv("CODEX_THREAD_ID")
@@ -294,7 +292,7 @@ def test_10_a_codex_start_cut_short_after_a_claude_round_leaves_the_retry_fresh(
     assert retry.returncode == 0, retry.stdout + retry.stderr
     assert _sent(codex_log, "thread/resume") == []
     assert len(_sent(codex_log, "thread/start")) == 2
-    assert "## Tests first" in _sent(codex_log, "turn/start")[-1]["input"][0]["text"]
+    assert "## Test instructions" in _sent(codex_log, "turn/start")[-1]["input"][0]["text"]
 
 
 def test_9_forge_next_names_the_default_branch_s_worker_for_a_task_after_another_story(
@@ -307,13 +305,13 @@ def test_9_forge_next_names_the_default_branch_s_worker_for_a_task_after_another
     shop = worktree(repo, "story/SHOP")
     config = shop / "forge.toml"
     config.write_text(config.read_text("utf-8") + 'workers = "claude"\n', encoding="utf-8")
-    repo.git("commit", "-qam", "Claude workers for SHOP", cwd=shop)
+    repo.git("commit", "--allow-empty", "-qam", "Claude workers for SHOP", cwd=shop)
     assert repo.forge("task", "start", "TURN-1/T4").returncode == 0
     turn = worktree(repo, "task/TURN-1-T4")
     (turn / "src").mkdir()
     (turn / "src" / "turn.py").write_text("TURNS = 1\n", encoding="utf-8")
     repo.git("add", "-A", cwd=turn)
-    repo.git("commit", "-q", "-m", "Save turns", cwd=turn)
+    repo.git("commit", "--allow-empty", "-q", "-m", "Save turns", cwd=turn)
     repo.git("merge", "-q", "--no-ff", "-m", "Save turns (#1)", "task/TURN-1-T4")
     repo.git("push", "-q", "origin", "main")
 

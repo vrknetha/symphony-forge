@@ -1,0 +1,40 @@
+{
+  "approval": {
+    "at": "2026-12-04T06:19:04.945226+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01TvBiSxkw6GpQ6bK8f68Q6o",
+    "hash": "e94be2c7d070c67a3fb5d1198a382288b0f7fcdddf3610cfc230298757143dc0",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23f83-fc2b-7b71-b1ee-34f1ae711662",
+    "head": null,
+    "start": "2944953351475ec8dafaef92f1fcc5c2c5b00b3d"
+  },
+  "doc": "plans/FORGE-MERGEBASE-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-04T04:44:27.665128+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T05:16:16.682978+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-04T05:43:17.565666+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-04T06:19:04.945461+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Test pull requests together before they merge",
+  "touches": 1
+}

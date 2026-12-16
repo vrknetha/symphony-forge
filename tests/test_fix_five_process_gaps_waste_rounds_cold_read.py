@@ -1,4 +1,6 @@
 """Command-level regressions for the five process gaps fix."""
+from guide_text import guide_with_references
+
 import hashlib
 import json
 
@@ -6,6 +8,10 @@ from test_close import CLEAN, GREEN, env as close_env
 from test_setup import _fresh_client
 from test_story import DOC, setup, worktree
 from test_worker import calls, install_claude
+
+import pytest
+
+pytestmark = pytest.mark.platform
 
 STORY = "FIX-FIVE-PROCESS-GAPS-WASTE-ROUNDS-COLD-READ"
 
@@ -23,7 +29,7 @@ def test_1_read_shows_confirmed_spec_on_promoted_task_branch(repo):
     path.parent.mkdir(parents=True)
     path.write_text(spec, encoding="utf-8")
     repo.git("add", "-A", cwd=fix)
-    repo.git("commit", "-q", "-m", "Confirm the basket spec", cwd=fix)
+    repo.git("commit", "--allow-empty", "-q", "-m", "Confirm the basket spec", cwd=fix)
     made = repo.forge("story", "new", "BASKET", "Recover baskets", "--from-fix", "recover-the-saved-basket")
     assert made.returncode == 0, made.stderr
     story = worktree(repo, "story/BASKET")
@@ -66,9 +72,10 @@ def test_3_fix_work_brief_states_limit_interfaces_and_allowance(repo):
                'interfaces = ["**/routes/**", "**/*.schema.*"]\n'
                'models.lite = { model = "sonnet", effort = "medium" }\n')
     repo.git("add", "forge.toml")
-    repo.git("commit", "-q", "-m", "Configure Forge")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Configure Forge")
     repo.git("push", "-q", "origin", "main")
-    assert repo.forge("fix", "start", "Clarify the fix boundary", "--done", "Workers see the boundary").returncode == 0
+    assert repo.forge("fix", "start", "Clarify the fix boundary", "--done", "Workers see the boundary",
+                      "--kind", "mechanical").returncode == 0
     fix = worktree(repo, "fix/clarify-the-fix-boundary")
     assert repo.forge("work", "clarify-the-fix-boundary").returncode == 0
     brief = calls(log)[-1]["brief"]
@@ -83,8 +90,10 @@ def test_3_fix_work_brief_states_limit_interfaces_and_allowance(repo):
 def test_5_init_skill_names_input_exclusions_and_amendment(repo, gh, tmp_path):
     client, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stderr
-    skill = (client / ".codex/skills/forge/SKILL.md").read_text("utf-8")
+    folder = client / ".codex/skills/forge"
+    skill = guide_with_references(folder / "SKILL.md")
     assert "Done-when or Notes names supported inputs and exclusions" in skill
     assert "A dismissal that narrows those" in skill
     assert "inputs needs an amendment to the story doc" in skill
-    assert "Before building a fix, check its brief for the five-code-file limit" in skill
+    close = (folder / "close-reference.md").read_text("utf-8")
+    assert "Before building a fix, check its brief for the five-code-file limit" in close

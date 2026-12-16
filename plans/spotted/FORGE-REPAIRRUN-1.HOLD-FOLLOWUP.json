@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/cli.py\tQueued forge land --all leaves parked parts parked on a full-run hold\tFORGE-REPAIRRUN-1/HOLD-FOLLOWUP",
+      "kind": "bug",
+      "path": "src/forge/cli.py",
+      "line": 189,
+      "text": "Queued forge land --all leaves parked parts parked on a full-run hold",
+      "from": "blocking",
+      "item": "FORGE-REPAIRRUN-1/HOLD-FOLLOWUP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/cli.py\tSimpler: missing Approach before code commit \u2192 record the three-line approach before code",
+      "kind": "simplify",
+      "path": "src/forge/cli.py",
+      "line": 189,
+      "text": "Simpler: missing Approach before code commit \u2192 record the three-line approach before code",
+      "from": "review",
+      "item": "FORGE-REPAIRRUN-1/HOLD-FOLLOWUP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

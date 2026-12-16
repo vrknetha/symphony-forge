@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/land.py\tA close can stop if a parallel merge removes a checkout before another close reads its merge settings.",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 595,
+      "text": "A close can stop if a parallel merge removes a checkout before another close reads its merge settings.",
+      "from": "worker",
+      "item": "FORGE-NEWESTONLY-1/TESTS-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_database_review.py\tGate: proof list - test_1_recorded_timings_name_existing_tests fails because .test_durations keeps the removed ids\tFORGE-NEWESTONLY-1/TESTS-2",
+      "kind": "bug",
+      "path": "tests/test_database_review.py",
+      "line": 28,
+      "text": "Gate: proof list - test_1_recorded_timings_name_existing_tests fails because .test_durations keeps the removed ids",
+      "from": "blocking",
+      "item": "FORGE-NEWESTONLY-1/TESTS-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_default_ci_runner.py\tNot done: 2. No test case remains that checks an ordinary rule a second time on a repo adopted on an earlier release",
+      "kind": "edge",
+      "path": "tests/test_default_ci_runner.py",
+      "line": 12,
+      "text": "Not done: 2. No test case remains that checks an ordinary rule a second time on a repo adopted on an earlier release",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_effort_defaults.py\tStandard: Remove what your own change left unused",
+      "kind": "edge",
+      "path": "tests/test_effort_defaults.py",
+      "line": 79,
+      "text": "Standard: Remove what your own change left unused",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\ttests/test_effort_defaults.py\tSimpler: dead earlier-adopted branches, helpers and imports \u2192 delete the code only the removed cases reached",
+      "kind": "simplify",
+      "path": "tests/test_effort_defaults.py",
+      "line": 79,
+      "text": "Simpler: dead earlier-adopted branches, helpers and imports \u2192 delete the code only the removed cases reached",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-2",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

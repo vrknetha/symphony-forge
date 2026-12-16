@@ -1,0 +1,132 @@
+{
+  "allow_large": "Owner 12 Dec 2026: yes, allow it (release version bump touches installers, plugin and CI)",
+  "amendments": [
+    {
+      "at": "2026-12-12T02:20:48.777275+00:00",
+      "because": "The owner approved updating all release pins together.",
+      "done_when": "Forge reports v1.2.61 with matching install and upgrade references, and .github/release-notes-check.py passes on the cut commit with notes that cover all client-visible changes since v1.2.60, explain what to do, give known issues a symptom and Workaround line, and repeat resolved titles verbatim under Fixed known issues."
+    }
+  ],
+  "base": "875186ff24ccb2fd9a4ec14f464aaae1b8bccfd7",
+  "branch": "fix/forge-still-reports-v1-2-60-and-the-draf",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26806-68fb-71d3-8f9f-c759d49e1b6c",
+    "head": null,
+    "start": "24471efb92917f150c72199b94ebc7c9fdd775e9"
+  },
+  "done_when": "Forge reports v1.2.61 with matching install and upgrade references, and .github/release-notes-check.py passes on the cut commit with notes that cover all client-visible changes since v1.2.60, explain what to do, give known issues a symptom and Workaround line, and repeat resolved titles verbatim under Fixed known issues. The forge.toml version pin and the installer, plugin, and CI release pins match v1.2.61.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.61.md",
+      "file": "src/forge/release-notes/v1.2.61.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 32,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: repeat resolved titles verbatim under Fixed known issues",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.61.md",
+      "file": "src/forge/release-notes/v1.2.61.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 30,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "v1.2.61 lists an already-fixed v1.2.60 Windows worktree bug as a new known issue",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.61.md",
+      "file": "src/forge/release-notes/v1.2.61.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 13,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: v1.2.61 notes misstate overdue nightly trigger and suppression category",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8f56bec504f55a94751b7780673ced6d7fbb982a592a96121f484ce822ad66d7",
+    "changed": "9f84fbde6306957629b1834763dd453ed0335cefa002c50c27a4308a7ef3649a",
+    "commit": "698e96e957c68c201c831a9a24e7dcd49f4c0e44",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "48cf8953-8c71-4e00-bef4-d8bf8ed00d6b",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 4,
+  "scope": [
+    "src/forge/__init__.py",
+    "tests/test_release_version.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T02:11:43.806380+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T02:12:57.978722+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T02:19:53.941166+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T02:55:42.742218+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T03:02:22.068688+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T03:03:01.667594+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T03:07:15.211392+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "90358e77-6405-4506-a475-140a5474210f",
+    "head": "216124753178cae6e056be2690c086e3f114bd94",
+    "keys": {},
+    "round": 3
+  },
+  "touch_ids": [
+    "47755c55de84be95f4c4dfa7",
+    "c1f0f63a5ce73db6658736cf"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Forge still reports v1.2.60, and the draft v1.2.61 notes lack upgrade guidance for several client-visible changes already merged.",
+  "worker": "codex"
+}
