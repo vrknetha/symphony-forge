@@ -674,7 +674,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 clear_item_retry(key)
                 if stops.recovery(top, item).get("kind") == "routine":
                     stops.lift(top, item, keep_stop=True)
-                update_poll(key, {"branch": branch, "number": github_watch.pr_number(outcome.detail),
+                queued_url = next((line.removeprefix(f"{item} is queued on GitHub: ") for line in reversed(lines)
+                                   if line.startswith(f"{item} is queued on GitHub: ")), "")
+                update_poll(key, {"branch": branch, "number": github_watch.pr_number(outcome.detail or queued_url),
                                   "next": now + poll_initial, "deadline": float("inf")})
                 if reason == "human" and (claimed is None or runner_claim.is_recipient(
                         top, claimed[0], originating=claimed[1])):

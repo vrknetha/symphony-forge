@@ -45,12 +45,20 @@ def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_
     if source == "shared watcher":
         # Test-audit: with no local runner running, passive `forge next --wait` reads GitHub through
         # the shared watcher (ETag/304, no local fetch, no repeated worktree scans, no runner wake),
-        # delivers a published PR stop to an already-blocked wait, and wakes a second already-blocked
-        # wait to report "No work is left." when the final remote PR merges while an unrelated PR stays open.
+        # tracks PR identity across a new teammate commit pushed while waiting, retries a failed
+        # merge confirmation even across 304 responses, and wakes an already-blocked wait to report
+        # "No work is left." once the newer merged head is confirmed while an unrelated PR stays open.
         version = repo.forge("--version").stdout.split()[-1]
         repo.write("forge.toml", f'version = "{version}"\n')
         head = peer.git("rev-parse", "HEAD")
-        stop = {"head": head, "kind": "owner", "reason": reason,
+        # Teammate later pushes a second commit without any local git fetch in the owner's checkout.
+        peer.write("extra.txt", "second commit\n")
+        peer.git("add", "extra.txt")
+        peer.git("commit", "-m", "Push a follow-up commit")
+        peer.git("push", "origin", branch)
+        newer_head = peer.git("rev-parse", "HEAD")
+        assert newer_head != head
+        stop = {"head": newer_head, "kind": "owner", "reason": reason,
                 "next_step": f"forge work {item}", "recipient_login": None}
         stop_body = f"<!-- forge:runner-stop {json.dumps(stop)} -->\n"
         unrelated_pr = {
@@ -67,6 +75,8 @@ def test_1_wait_reports_a_teammates_stop_without_a_local_checkout(repo, gh, tmp_
         }
         publish_marker = repo.bin / "publish-stop"
         finish_marker = repo.bin / "finish-remote"
+        allow_confirm = repo.bin / "allow-confirm"
+        confirm_failed = repo.bin / "confirm-failed"
         saw_304 = repo.bin / "saw-304"
         _install(repo.bin, "gh", f'''#!{sys.executable}
 import json, pathlib, sys
@@ -80,6 +90,11 @@ if args[:1] == ["api"] and "repos/{{owner}}/{{repo}}/pulls" in args[-1]:
     unrelated = {unrelated_pr!r}
     base = {base_pr!r}
     if (here / "finish-remote").exists():
+        if inm == '"pulls-v3"':
+            with open(here / "saw-304", "a", encoding="utf-8") as seen:
+                seen.write("v3\\n")
+            sys.stdout.write('HTTP/2 304\\nETag: "pulls-v3"\\n\\n')
+            sys.exit(0)
         sys.stdout.write('HTTP/2 200\\nETag: "pulls-v3"\\n\\n' + json.dumps(unrelated) + "\\n")
         sys.exit(0)
     if (here / "publish-stop").exists():
@@ -88,7 +103,7 @@ if args[:1] == ["api"] and "repos/{{owner}}/{{repo}}/pulls" in args[-1]:
                 seen.write("v2\\n")
             sys.stdout.write('HTTP/2 304\\nETag: "pulls-v2"\\n\\n')
             sys.exit(0)
-        stopped = {{**base, "body": {stop_body!r}}}
+        stopped = {{**base, "head": {{**base["head"], "sha": {newer_head!r}}}, "body": {stop_body!r}}}
         sys.stdout.write('HTTP/2 200\\nETag: "pulls-v2"\\n\\n' + json.dumps(stopped) + "\\n" + json.dumps(unrelated) + "\\n")
         sys.exit(0)
     if inm == '"pulls-v1"':
@@ -99,9 +114,14 @@ if args[:1] == ["api"] and "repos/{{owner}}/{{repo}}/pulls" in args[-1]:
     sys.stdout.write('HTTP/2 200\\nETag: "pulls-v1"\\n\\n' + json.dumps(base) + "\\n" + json.dumps(unrelated) + "\\n")
     sys.exit(0)
 if args[:3] == ["pr", "view", "11"]:
+    if (here / "finish-remote").exists() and not (here / "allow-confirm").exists():
+        with open(here / "confirm-failed", "a", encoding="utf-8") as failed:
+            failed.write("502\\n")
+        sys.stderr.write("HTTP 502: Bad Gateway\\n")
+        sys.exit(1)
     state = "MERGED" if (here / "finish-remote").exists() else "OPEN"
     sys.stdout.write(json.dumps({{
-        "number": 11, "headRefName": {branch!r}, "headRefOid": {head!r},
+        "number": 11, "headRefName": {branch!r}, "headRefOid": {newer_head!r},
         "baseRefName": "main", "state": state, "mergeable": "UNKNOWN",
         "mergeCommit": {{"oid": "9" * 40}} if state == "MERGED" else None,
     }}) + "\\n")
@@ -115,6 +135,7 @@ sys.exit(1)
         def debug_info():
             gh_log = repo.bin / "gh-calls.jsonl"
             return (f"saw_304={saw_304.read_text('utf-8') if saw_304.exists() else ''!r}\n"
+                    f"confirm_failed={confirm_failed.read_text('utf-8') if confirm_failed.exists() else ''!r}\n"
                     f"gh-calls:\n{gh_log.read_text('utf-8') if gh_log.exists() else '<missing>'}")
 
         def start_wait(name: str):
@@ -130,7 +151,7 @@ sys.exit(1)
             )
             return proc, stream, output, trace
 
-        # Wait 1: idle local runner; watch ETag/304 backoff without repeated local scans, then deliver stop.
+        # Wait 1: idle local runner; ETag/304 backoff without repeated local scans, then stop on newer head.
         wait1, stream1, output1, trace1 = start_wait("wait1")
         try:
             _wait_for(lambda: saw_304.exists() and saw_304.read_text("utf-8").count("v1") >= 2,
@@ -150,7 +171,8 @@ sys.exit(1)
         assert "git fetch" not in trace1.read_text(encoding="utf-8")
         assert not registry.exists() and not runner_lock.exists() and not runner_info.exists()
 
-        # Wait 2: already blocked with idle runner; finish remote PR on GitHub with no git fetch -> "No work is left."
+        # Wait 2: already blocked with idle runner; PR merges at newer_head, first confirmation fails,
+        # subsequent open_pulls returns 304, retry confirms merge without git fetch -> "No work is left."
         wait2, stream2, output2, trace2 = start_wait("wait2")
         try:
             _wait_for(lambda: saw_304.exists() and saw_304.read_text("utf-8").count("v2") >= 1,
@@ -160,6 +182,13 @@ sys.exit(1)
             wt2 = [line for line in trace2.read_text("utf-8").splitlines() if "git worktree list" in line]
             assert len(wt2) == 1, f"wt2={wt2}\n{debug_info()}"
             finish_marker.touch()
+            # First confirmation fails with 502; wait must stay blocked even across a 304 on open_pulls.
+            _wait_for(lambda: confirm_failed.exists() and saw_304.read_text("utf-8").count("v3") >= 1,
+                      timeout=20, detail=debug_info)
+            assert wait2.poll() is None, output2.read_text(encoding="utf-8")
+            assert output2.read_text(encoding="utf-8") == ""
+            # Now allow the confirmation retry to succeed with MERGED at newer_head (!= local origin tip).
+            allow_confirm.touch()
             assert wait2.wait(timeout=30) == 0, output2.read_text(encoding="utf-8")
         finally:
             if wait2.poll() is None:

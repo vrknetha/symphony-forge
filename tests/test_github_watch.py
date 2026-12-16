@@ -156,8 +156,9 @@ if args[0] == "api" and "/check-runs?" in args[-1]:
             # At 190, GitHub returns 429 with Retry-After: 45 (rate-limited until 235).
             advance(190)
             until(lambda: ((env.repo.bin / "throttled").exists()
-                           and all("GitHub rate limit reached." in p.read_text(encoding="utf-8")
-                                   for p in errors)))
+                           and any("GitHub rate limit reached." in p.read_text(encoding="utf-8")
+                                   for p in errors)
+                           and all(seen(proc.pid) >= 190 for proc in processes)))
             reads_when_throttled = len(env.gh_calls("api", path="/check-runs?"))
             advance(215)
             until(lambda: all(seen(proc.pid) >= 215 for proc in processes))

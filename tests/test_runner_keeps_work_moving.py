@@ -233,27 +233,29 @@ def _repo_retry_failure_is_reported_once(land, tmp_path, monkeypatch, claude_pay
 
 
 def _pr_identity_ignores_older_and_production_merges(land, tmp_path, monkeypatch):
-    # Test-audit: resuming a parked human merge wait with a stateless cached check entry for an
-    # earlier merged PR (lacking state and baseRefName) or a production-base PR must resolve the
-    # branch authoritatively and not mark the current open PR merged.
+    # Test-audit: resuming multiple parked human merge waits with a stale OPEN pull:state entry
+    # or stateless check entry for an earlier merged PR #5 (or production PR #6) must resolve
+    # unpinned branches authoritatively instead of batching #5 and marking the open PR merged.
     monkeypatch.setenv("FORGE_RUNNER_TICK", "3600")
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.2")
     _install_multi_gh(land, tmp_path)
     _agent(land, 'merge = "human"\nrelease_branch = "production"\n')
-    assert land.repo.forge("fix", "start", "Open fix", "--done", "Ship open fix", "--slug", "open-fix").returncode == 0
-    tree = tmp_path / "repo-fix-open-fix"
-    land.commit(tree, "open.txt", "open\n", "Add open.txt\n\nProof list:\n- Done when: check: read open.txt")
-    closed = land.close("open-fix")
-    assert closed.returncode == 0, closed.stdout + closed.stderr
-    branch = "fix/open-fix"
+    for slug, file_name in (("open-fix", "open.txt"), ("sibling-fix", "sibling.txt")):
+        assert land.repo.forge("fix", "start", f"Ship {slug}", "--done", f"Ship {slug}", "--slug", slug).returncode == 0
+        tree = tmp_path / f"repo-fix-{slug}"
+        land.commit(tree, file_name, f"{slug}\n", f"Add {file_name}\n\nProof list:\n- Done when: check: read {file_name}")
+        closed = land.close(slug)
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+    branch, sibling = "fix/open-fix", "fix/sibling-fix"
 
     def log():
         return _runner_log(land)
 
-    # First runner parks open-fix as ready for human merge; then stop it to test resuming the parked wait.
+    # First runner parks both fixes as ready for human merge; then stop it to test resuming both waits.
     monkeypatch.delenv("FORGE_NO_RUNNER")
     assert land.repo.forge("lanes").returncode == 0
-    _wait_for(lambda: "open-fix is ready; a human merges" in log(), timeout=60, detail=log)
+    _wait_for(lambda: "open-fix is ready; a human merges" in log()
+              and "sibling-fix is ready; a human merges" in log(), timeout=60, detail=log)
     info = tmp_path / "config" / "forge" / "runner.json"
     _wait_for(lambda: info.exists(), timeout=15, detail=log)
     pid = json.loads(info.read_text("utf-8"))["pid"]
@@ -261,8 +263,8 @@ def _pr_identity_ignores_older_and_production_merges(land, tmp_path, monkeypatch
     _wait_for(lambda: _lock_is_free(_runner_lock(tmp_path)), timeout=30, detail=log)
     info.unlink(missing_ok=True)
 
-    # Seed an earlier merged PR #5 on main and a merged PR #6 on production in gh, plus a stateless
-    # checks.py "pull" entry (no state, no baseRefName) for #5 in github-watch.json.
+    # Seed an earlier merged PR #5 on main and a merged PR #6 on production in gh, plus BOTH a
+    # stale OPEN pull:state entry for #5 and a stateless check entry for #5 alongside sibling #8.
     earlier = {"number": 5, "state": "MERGED", "headRefName": branch, "baseRefName": "main",
                "headRefOid": "1" * 40, "mergeable": "MERGEABLE"}
     prod = {"number": 6, "state": "MERGED", "headRefName": branch, "baseRefName": "production",
@@ -276,21 +278,38 @@ def _pr_identity_ignores_older_and_production_merges(land, tmp_path, monkeypatch
             "body": {"number": 5, "headRefName": branch, "headRefOid": "1" * 40, "mergeable": "MERGEABLE"},
             "etag": None, "error": "", "connection": False,
         }},
+        json.dumps([branch, ""]): {"pull:state": {
+            "at": 1.0, "due": 0.0, "delay": 60.0,
+            "body": {**earlier, "state": "OPEN"},
+            "etag": None, "error": "", "connection": False,
+        }},
+        json.dumps([sibling, ""]): {"pull:state": {
+            "at": 1.0, "due": 0.0, "delay": 60.0,
+            "body": {"number": 8, "state": "OPEN", "headRefName": sibling, "baseRefName": "main",
+                     "headRefOid": "3" * 40, "mergeable": "MERGEABLE"},
+            "etag": None, "error": "", "connection": False,
+        }},
     }}), encoding="utf-8")
     (land.repo.bin / "gh-calls.jsonl").unlink(missing_ok=True)
 
-    # Second runner resumes parked open-fix via check_once(top, branch) with no current land outcome.
+    # Second runner resumes both parked waits unpinned; it must never batch or view #5/#6.
     assert land.repo.forge("lanes").returncode == 0
     _wait_for(lambda: sum(1 for c in land.gh_calls()
                           if c[:2] == ["pr", "list"] and "--head" in c and branch in c
-                          and "--state" in c) >= 2,
+                          and "--state" in c) >= 3,
               timeout=30, detail=log)
-    assert not any(c[:3] in (["pr", "view", "5"], ["pr", "view", "6"]) for c in land.gh_calls()), land.gh_calls()
+    calls = land.gh_calls()
+    assert not any(c[:3] in (["pr", "view", "5"], ["pr", "view", "6"]) for c in calls), calls
+    assert not any("pullRequest(number:5)" in " ".join(c) or "pullRequest(number:6)" in " ".join(c)
+                   for c in calls), calls
     assert not _runner_exited(tmp_path), log()
     assert (tmp_path / "repo-fix-open-fix").exists()
-    # Now merge the actual open PR; the runner records the merge, tidies the worktree, and exits.
+    # Now merge both actual open PRs; the runner records both merges, tidies worktrees, and exits.
     _human_merge(land, tmp_path, branch)
-    _wait_for(lambda: not (tmp_path / "repo-fix-open-fix").exists() and _runner_exited(tmp_path),
+    _human_merge(land, tmp_path, sibling)
+    _wait_for(lambda: not (tmp_path / "repo-fix-open-fix").exists()
+              and not (tmp_path / "repo-fix-sibling-fix").exists()
+              and _runner_exited(tmp_path),
               timeout=60, detail=log)
 
 

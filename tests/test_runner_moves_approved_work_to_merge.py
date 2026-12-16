@@ -133,8 +133,10 @@ if args[:2] == ["api", "graphql"] and any(
     repo_heads = heads()
     found = {{}}
     for number in re.findall(r"pullRequest\\(number:(\\d+)\\)", query):
-        data = next((json.loads(path.read_text("utf-8")) for path in here.glob("pr-*.json")
-                     if json.loads(path.read_text("utf-8")).get("number") == int(number)), None)
+        data = next((row for path in (*here.glob("pr-*.json"), *here.glob("extra-prs-*.json"))
+                     for row in (json.loads(path.read_text("utf-8")) if path.name.startswith("extra-")
+                                 else [json.loads(path.read_text("utf-8"))])
+                     if row.get("number") == int(number)), None)
         if data:
             branch = data["headRefName"]
             mf = merged_file(branch)
