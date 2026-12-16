@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner.py\tGate: functional check\tFORGE-ORPHAN-1/RESUME",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 825,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_recovery.py\tHonor published owner stops when a recovered item already has a checkout\tFORGE-ORPHAN-1/RESUME",
+      "kind": "bug",
+      "path": "src/forge/runner_recovery.py",
+      "line": 176,
+      "text": "Honor published owner stops when a recovered item already has a checkout",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_orphan_runner.py\tStandard: Fake only third-party services at their edge\tFORGE-ORPHAN-1/RESUME",
+      "kind": "bug",
+      "path": "tests/test_orphan_runner.py",
+      "line": 269,
+      "text": "Standard: Fake only third-party services at their edge",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_orphan_runner.py\tTest: The runner resumes or finishes each recovered item through the normal checks and follows the repo\u2019s merge setting.\tFORGE-ORPHAN-1/RESUME",
+      "kind": "bug",
+      "path": "tests/test_orphan_runner.py",
+      "line": 170,
+      "text": "Test: The runner resumes or finishes each recovered item through the normal checks and follows the repo\u2019s merge setting.",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tTest: Existing repos recover earlier work on the first eligible runner pass after the local default branch has the upgrade\tFORGE-ORPHAN-1/RESUME",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 688,
+      "text": "Test: Existing repos recover earlier work on the first eligible runner pass after the local default branch has the upgrade",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_recovery.py\tFollow-up: Preserve the cleanup retry limit across runner rescans",
+      "kind": "edge",
+      "path": "src/forge/runner_recovery.py",
+      "line": 206,
+      "text": "Follow-up: Preserve the cleanup retry limit across runner rescans",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

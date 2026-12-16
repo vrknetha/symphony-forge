@@ -2,8 +2,169 @@
   "accounting_since": "2026-12-16T02:11:04.432133+00:00",
   "branch": "task/FORGE-ORPHAN-1-RESUME",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "partition() in src/forge/runner_recovery.py",
+      "file": "src/forge/runner_recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 176,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Honor published owner stops when a recovered item already has a checkout",
+      "work": 2
+    },
+    {
+      "area": "tests/test_orphan_runner.py",
+      "file": "tests/test_orphan_runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 170,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The runner resumes or finishes each recovered item through the normal checks and follows the repo\u2019s merge setting.",
+      "work": 2
+    },
+    {
+      "area": "test_1_upgrade_to_installed_release_continues_during_runs() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 688,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Existing repos recover earlier work on the first eligible runner pass after the local default branch has the upgrade",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 825,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    },
+    {
+      "area": "test_2_runner_resumes_recovered_work() in tests/test_orphan_runner.py",
+      "file": "tests/test_orphan_runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 269,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Fake only third-party services at their edge",
+      "work": 2
+    },
+    {
+      "area": "_schedule_pending_retry() in src/forge/runner_recovery.py",
+      "file": "src/forge/runner_recovery.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 206,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Preserve the cleanup retry limit across runner rescans",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1979958299d4720afb5e769709d602d7d78af7608abe9a6275c47b688441d9e0",
+    "changed": "efccf3e8b0597a1337be0d471ce9d1a0051e6636c4ede86ce34c905312291051",
+    "commit": "5f1922735ed64d01f7d331d0a38e1663309a1590",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A teammate publishes an owner stop while another developer still has the branch checked out.\nAt runner_recovery.py:176-182, the published-stop check runs only when entry.path is None. A local checkout without a corresponding local stop therefore enters the ordinary work list despite the published owner decision. Apply the published owner-stop exclusion to both local and worktree-less recovery. The modified teammate fixture covers only remote-only branches.",
+        "file": "src/forge/runner_recovery.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 176,
+        "priority": "P1",
+        "title": "Honor published owner stops when a recovered item already has a checkout",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - An approved story has an unfinished part whose checkout is missing.\nThe four cases at test_orphan_runner.py:170-175 exercise fixes, cleanup and a planning branch, but none resumes a recovered task. The entire recovered-story approval and task-selection path could fail while every assertion passes. Exercise an eligible recovered part through the normal runner and verify that it reaches the expected merge boundary.",
+        "file": "tests/test_orphan_runner.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 170,
+        "priority": "P1",
+        "title": "Test: The runner resumes or finishes each recovered item through the normal checks and follows the repo\u2019s merge setting.",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - An installed-release upgrade leaves an existing parked fix and an orphan awaiting pickup.\nThe wait at test_upgrade_to_installed_release.py:685-692 establishes eventual readiness within 90 seconds. The parked fix supplies independent runner activity, so skipping recovery on the first eligible pass and discovering the orphan on a subsequent rescan would still pass. Establish pickup during the first eligible pass at the command boundary, independently of later rescans.",
+        "file": "tests/test_upgrade_to_installed_release.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 688,
+        "priority": "P1",
+        "title": "Test: Existing repos recover earlier work on the first eligible runner pass after the local default branch has the upgrade",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A newly configured or upgraded repository wakes its background runner.\nThe recorded walk calls inventory, partition and retry_pending_cleanups directly. It never exercises the runner integration at runner.py:825, observes recovered work passing checks under either merge setting, or performs setup or the upgrade transition. A repository already pinned to the release cannot demonstrate the first eligible post-upgrade pass. Record a real command-level walk covering both assigned items and the observed outcomes.",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 825,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Git refuses removal of a registered merged checkout and the runner must retry safely.\nThe standard says \u201cFake only third-party services at their edge.\u201d The cleanup test replaces Forge's own worktree_recovery.finish_pending through sitecustomize.py and fabricates the pending record. Its simulated failure returns before the real cleanup implementation encounters a removal failure. Exercise the refusal at the Git boundary and verify retry through the resulting checkout and queue state, retaining the unregistered-leftover assertion.",
+        "file": "tests/test_orphan_runner.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 269,
+        "priority": "P1",
+        "title": "Standard: Fake only third-party services at their edge",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nAfter two scheduled retries, runner_recovery.py:206-207 deletes both the attempt count and deadline. A still-registered checkout that remains busy is attempted again on the next ordinary scan, starting another retry cycle while other work keeps the runner active. Preserve exhaustion for the current runner session so a persistent removal failure does not repeatedly restart the retry schedule.\nAdds work: retain exhausted cleanup attempts across rescans; F 2 x H 2 = 4; 2 x C = 2",
+        "file": "src/forge/runner_recovery.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 206,
+        "priority": "P2",
+        "title": "Follow-up: Preserve the cleanup retry limit across runner rescans",
+        "work": 2
+      }
+    ],
+    "id": "817b00f9-28e8-49a0-9d77-f69207577989",
+    "last_finding_number": 6,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-10T10:34:41.484952+00:00",
@@ -61,6 +222,10 @@
       "at": "2026-12-16T02:21:54.641816+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T03:18:09.425459+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
