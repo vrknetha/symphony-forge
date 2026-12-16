@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _install, machine_runners
+from conftest import ROOT, _install, machine_runners
 from test_close import GREEN, env, run  # noqa: F401 -- pytest fixture import
 from test_merge_refreshes_behind_base import _client, _github_moves_default
 from test_setup import _fresh_client
@@ -51,6 +51,13 @@ def test_1_forge_guide_templates_select_guide_tests_without_forcing_shared_input
 
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    assert (client / ".forge/review-tests.py").read_text(encoding="utf-8") == (
+        ROOT / ".forge/review-tests.py"
+    ).read_text(encoding="utf-8")
+    jobs = _jobs((client / ".github/workflows/forge.yml").read_text(encoding="utf-8"))
+    selector = jobs.get("docs-check", jobs["tests"])
+    excludes = re.search(r"^          DOCS_ONLY_EXCLUDES: '(.*)'$", selector, re.M)[1]
+
     repo.git("checkout", "-b", "fix/guide-selection", cwd=client)
     no_hooks = tmp_path / "no-hooks"
 
@@ -66,18 +73,15 @@ def test_1_forge_guide_templates_select_guide_tests_without_forcing_shared_input
         'test_select = "small"\n' + settings,
         encoding="utf-8",
     )
-    synced = repo.forge("sync", cwd=client)
-    assert synced.returncode == 0, synced.stdout + synced.stderr
-
-    jobs = _jobs((client / ".github/workflows/forge.yml").read_text(encoding="utf-8"))
-    selector = jobs.get("docs-check", jobs["tests"])
-    excludes = re.search(r"^          DOCS_ONLY_EXCLUDES: '(.*)'$", selector, re.M)[1]
 
     (client / "tests").mkdir(exist_ok=True)
     (client / "tests/conftest.py").write_text(
-        "from pathlib import Path\nimport pytest\n\n"
+        "from pathlib import Path\nimport sys\nimport pytest\n\n"
+        "sys.path.insert(0, str(Path(__file__).parent))\n"
+        "from test_skill_host import unrelated_util\n\n"
         "@pytest.fixture(autouse=True)\n"
         "def record_test(request):\n"
+        "    assert unrelated_util()\n"
         f"    with Path({json.dumps(receipt.as_posix())}).open('a', encoding='utf-8') as log:\n"
         "        log.write(request.node.nodeid + '\\n')\n",
         encoding="utf-8",
@@ -93,8 +97,25 @@ def test_1_forge_guide_templates_select_guide_tests_without_forcing_shared_input
             'GUIDES = ("src/forge/templates/skill.md", "src/forge/templates/run-reference.md", '
             '"src/forge/templates/brief.md")\n'
         ),
+        "tests/skill_helper.py": (
+            'def read_installed_skill():\n    return ".claude/skills/forge/SKILL.md"\n'
+        ),
+        "tests/test_uses_skill_helper.py": (
+            "from skill_helper import read_installed_skill\n\n"
+            "def test_uses_skill_helper():\n    assert read_installed_skill()\n"
+        ),
         "tests/test_skill_host.py": (
-            'def test_skill_host():\n    path = ".claude/skills/forge/SKILL.md"\n    assert path\n'
+            'def read_host_skill():\n    return ".claude/skills/forge/SKILL.md"\n\n'
+            'def unrelated_util():\n    return "ok"\n\n'
+            "def test_skill_host():\n    assert read_host_skill()\n"
+        ),
+        "tests/test_imports_skill_from_test.py": (
+            "from test_skill_host import read_host_skill\n\n"
+            "def test_imports_skill_from_test():\n    assert read_host_skill()\n"
+        ),
+        "tests/test_imports_unrelated_from_skill_test.py": (
+            "from test_skill_host import unrelated_util\n\n"
+            "def test_imports_unrelated_from_skill_test():\n    assert unrelated_util()\n"
         ),
         "tests/test_skill_template.py": (
             'def test_skill_template():\n    path = "src/forge/templates/skill.md"\n    assert path\n'
@@ -129,8 +150,10 @@ def test_1_forge_guide_templates_select_guide_tests_without_forcing_shared_input
     expected_selected = {
         "src/forge/templates/skill.md": [
             "tests/test_guide_helper.py::test_guide_helper",
+            "tests/test_imports_skill_from_test.py::test_imports_skill_from_test",
             "tests/test_skill_host.py::test_skill_host",
             "tests/test_skill_template.py::test_skill_template",
+            "tests/test_uses_skill_helper.py::test_uses_skill_helper",
         ],
         "src/forge/templates/run-reference.md": [
             "tests/test_guide_helper.py::test_guide_helper",

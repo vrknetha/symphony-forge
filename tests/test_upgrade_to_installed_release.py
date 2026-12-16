@@ -504,7 +504,42 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             ROOT / "src/forge/pr_database.py").read_text(encoding="utf-8").rstrip("\n")
         upgraded_selector = upgrade.show(".forge/review-tests.py", f"fix/{name}")
         assert upgraded_selector == (ROOT / ".forge/review-tests.py").read_text(encoding="utf-8").rstrip("\n")
-        assert "def is_forge_guide_template(" in upgraded_selector
+        selector_probe = tmp_path / "upgraded-selector-probe"
+        selector_probe.mkdir()
+        (selector_probe / ".forge").mkdir()
+        (selector_probe / ".forge/review-tests.py").write_text(upgraded_selector + "\n", encoding="utf-8")
+        for rel in ("src/forge/templates/skill.md", "site/templates/help.md"):
+            target = selector_probe / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("# before\n", encoding="utf-8")
+        upgrade.repo.git("init", "-q", cwd=selector_probe)
+        upgrade.repo.git("config", "user.email", "t@e.com", cwd=selector_probe)
+        upgrade.repo.git("config", "user.name", "T", cwd=selector_probe)
+        upgrade.repo.git("add", "-A", cwd=selector_probe)
+        upgrade.repo.git("commit", "-qm", "base", cwd=selector_probe)
+        probe_base = upgrade.repo.git("rev-parse", "HEAD", cwd=selector_probe)
+        for rel, expected_shared in (("src/forge/templates/skill.md", "false"),
+                                     ("site/templates/help.md", "true")):
+            upgrade.repo.git("checkout", "--detach", probe_base, cwd=selector_probe)
+            (selector_probe / rel).write_text("# after\n", encoding="utf-8")
+            upgrade.repo.git("add", rel, cwd=selector_probe)
+            upgrade.repo.git("commit", "-qm", f"edit {rel}", cwd=selector_probe)
+            probe_head = upgrade.repo.git("rev-parse", "HEAD", cwd=selector_probe)
+            probe_out = tmp_path / "upgraded-selector-output"
+            probe_out.unlink(missing_ok=True)
+            checked = subprocess.run(
+                [sys.executable, ".forge/review-tests.py"],
+                cwd=selector_probe,
+                env=os.environ | {
+                    "BASE_SHA": probe_base, "HEAD_SHA": probe_head,
+                    "GITHUB_EVENT_NAME": "pull_request", "GITHUB_RUN_ATTEMPT": "2",
+                    "GITHUB_OUTPUT": str(probe_out),
+                },
+                capture_output=True, text=True, timeout=30,
+            )
+            assert checked.returncode == 0, checked.stdout + checked.stderr
+            probe_values = dict(line.split("=", 1) for line in probe_out.read_text(encoding="utf-8").splitlines())
+            assert probe_values.get("shared-inputs") == expected_shared, rel
         assert "  workflow_run:" in review_workflow
         assert "  review-merge-group:" in review_workflow
         # The release fixture appends its marker to the source template. Both hosts

@@ -497,7 +497,7 @@ def related(base: str, *, small: bool = False, round_files: list[str] | None = N
                     or re.search(r'''\b(?:Path|open)\(\s*f?["']\.github/workflows(?=[/"'])''', source)
                     or re.search(r'''["']\.github["']\s*\)?\s*/\s*["']workflows["']''', source)):
                 workflow_readers.add(path)
-    guide_readers = docskip.guide_readers(tests, changed)
+    guide_readers = quicktest.guide_readers(files, tests, changed, source_root)
     everything = [path.as_posix() for path in tests]
     if small:
         workflow_readers = docskip.test_readers(readers, workflow_readers, source_root) if workflow_readers else set()
