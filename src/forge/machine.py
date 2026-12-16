@@ -850,7 +850,6 @@ def _linux_memory() -> tuple[int, int]:
         # Cached includes shared memory, which cannot simply be discarded.
         cache = max(0, values.get("Cached:", 0) - values.get("Shmem:", 0))
         available = values["MemFree:"] + cache + values.get("Buffers:", 0) + values.get("SReclaimable:", 0)
-
     for cap, remaining in _cgroup_budgets():
         total = min(total, cap)
         available = min(available, remaining)
@@ -864,14 +863,17 @@ def memory() -> dict[str, int | None]:
         if sys.platform == "linux":
             memory["total_bytes"], memory["available_bytes"] = _linux_memory()
         elif sys.platform == "darwin":
-            memory["total_bytes"] = int(repo.run("sysctl", "-n", "hw.memsize").stdout)
+            lines = repo.run("sysctl", "-i", "-n", "hw.memsize", "kern.memorystatus_level").stdout.split()
+            total = int(lines[0])
             stats = repo.run("vm_stat").stdout.splitlines()
             page_size = int(stats[0].split("of ")[1].split()[0])
             pages = {key: int(value.strip().rstrip(".")) for line in stats[1:]
                      if ":" in line for key, value in [line.split(":", 1)]}
-            memory["available_bytes"] = page_size * (
-                pages["Pages free"] + pages["Pages inactive"]
-                + pages.get("Pages speculative", 0) + pages.get("Pages purgeable", 0))
+            available = page_size * (pages["Pages free"] + pages["Pages inactive"]
+                                     + pages.get("Pages speculative", 0) + pages.get("Pages purgeable", 0))
+            if len(lines) > 1 and lines[1].isdigit() and 0 <= (level := int(lines[1])) <= 100:
+                available = max(available, total * level // 100)
+            memory.update(total_bytes=total, available_bytes=available)
         elif os.name == "nt":
             import ctypes
             class Memory(ctypes.Structure):
@@ -879,8 +881,7 @@ def memory() -> dict[str, int | None]:
                             *[(name, ctypes.c_ulonglong) for name in
                               ("total", "available", "page_total", "page_available", "virtual_total",
                                "virtual_available", "extended")]]
-            status = Memory()
-            status.length = ctypes.sizeof(status)
+            status = Memory(length=ctypes.sizeof(Memory))
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
                 memory.update(total_bytes=status.total, available_bytes=status.available)
     return memory
