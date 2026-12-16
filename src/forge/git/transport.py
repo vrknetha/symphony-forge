@@ -28,6 +28,15 @@ WORK_BRANCH_REFS = ("refs/heads/task/", "refs/heads/fix/", "refs/heads/story/", 
 _command_cache: dict[tuple, Any] | None = None
 _blob_lock = RLock()
 _land_command: ContextVar[str] = ContextVar("land_command", default="")
+_SNAPSHOT_PREFIXES = (
+    "story/", "origin/story/", "task/", "origin/task/",
+    "fix/", "origin/fix/", "forge/", "origin/forge/",
+)
+_SNAPSHOT_STATE = re.compile(
+    r"\.factory/(?:stories/[A-Z][A-Z0-9-]*/(?:story|tasks/[A-Z0-9][A-Z0-9-]*)|fixes/[a-z0-9][a-z0-9-]*)\.json"
+)
+_SNAPSHOT_DOC = re.compile(r"forge\.toml|plans/[A-Z0-9][A-Z0-9-]*(?:\.read)?\.md")
+_SNAPSHOT_MISS = object()
 
 
 @contextmanager
@@ -108,21 +117,37 @@ def history_snapshot(top: Path) -> dict[str, Any] | None:
     return _command_cache.get(("history snapshot", _common_path(top)))
 
 
+def snapshot_blob(top: Path, spec: str) -> Any:
+    """Resolve `ref_or_oid:rel` from the active bulk history snapshot, or _SNAPSHOT_MISS if outside it."""
+    if ":" not in spec or (snapshot := history_snapshot(top)) is None:
+        return _SNAPSHOT_MISS
+    docs = snapshot.get("docs")
+    if docs is not None and spec in docs:
+        return docs[spec]
+    ref, _, rel = spec.partition(":")
+    doc_refs = snapshot.get("doc_refs", ())
+    if ref.startswith(_SNAPSHOT_PREFIXES) and ref not in doc_refs:
+        return None
+    tree_oid = snapshot.get("ref_trees", {}).get(ref) or snapshot.get("tip_trees", {}).get(ref)
+    if tree_oid is None:
+        return _SNAPSHOT_MISS
+    if _SNAPSHOT_DOC.fullmatch(rel):
+        return None
+    if _SNAPSHOT_STATE.fullmatch(rel):
+        if rel in snapshot.get("omitted_fixes", ()):
+            return _SNAPSHOT_MISS
+        blob = snapshot.get("state_files", {}).get(tree_oid, {}).get(rel)
+        if blob is None:
+            return None
+        return snapshot.get("texts", {}).get(blob, _SNAPSHOT_MISS)
+    return _SNAPSHOT_MISS
+
+
 def read_blob(top: Path, name: str) -> str | None:
     """A blob's text or None; only object IDs can reuse text after a ref moves."""
-    if ":" in name and (snapshot := history_snapshot(top)) is not None:
-        docs = snapshot.get("docs")
-        if docs is not None:
-            if name in docs:
-                return docs[name]
-            ref, _, rel = name.partition(":")
-            doc_refs = snapshot.get("doc_refs", ())
-            if ref.startswith(("story/", "origin/story/", "task/", "origin/task/",
-                               "fix/", "origin/fix/", "forge/", "origin/forge/")) and ref not in doc_refs:
-                return None
-            if (ref in doc_refs
-                    and (rel == "forge.toml" or re.fullmatch(r"plans/[A-Z0-9][A-Z0-9-]*(\.read)?\.md", rel))):
-                return None
+    found = snapshot_blob(top, name)
+    if found is not _SNAPSHOT_MISS:
+        return found
     def read() -> str | None:
         if ":" in name and not re.fullmatch(r"[\w./-]+(?:[~^]\d*)*", name.partition(":")[0]):
             done = run("git", "show", name, cwd=top)
@@ -135,8 +160,18 @@ def read_blob(top: Path, name: str) -> str | None:
 
 
 def blob_texts(top: Path, specs: list[str]) -> dict[str, str]:
-    return {spec: data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
-            for spec, data in blob_bytes(top, specs).items()}
+    found: dict[str, str] = {}
+    remaining: list[str] = []
+    for spec in specs:
+        cached = snapshot_blob(top, spec)
+        if cached is _SNAPSHOT_MISS:
+            remaining.append(spec)
+        elif isinstance(cached, str):
+            found[spec] = cached
+    if remaining:
+        found.update({spec: data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+                      for spec, data in blob_bytes(top, remaining).items()})
+    return found
 
 
 def blob_bytes(top: Path, specs: list[str]) -> dict[str, bytes]:

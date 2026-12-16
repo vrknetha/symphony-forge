@@ -95,6 +95,10 @@ def read_ref_snapshot(top: Path, landed: str, refs: dict[str, str], tips: dict[s
                   for ref, tree_oid in refs.items()}
     doc_refs = {alias for ref in refs
                 for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))}
+    ref_trees = {alias: tree_oid for ref, tree_oid in refs.items()
+                 for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))}
+    tip_trees = {oid: refs[landed] if ref == landed_ref else refs[ref]
+                 for ref, oid in tips.items() if ref == landed_ref or ref in refs}
     docs = {f"{alias}:{rel}": texts[blob] for ref, tree_oid in refs.items()
             for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))
             for rel, blob in snapshots[tree_oid].items() if rel not in state_files[tree_oid]}
@@ -104,7 +108,10 @@ def read_ref_snapshot(top: Path, landed: str, refs: dict[str, str], tips: dict[s
     past_notes = board._blob_texts(top, seen, follow_notes=True)
     ref_data: Item = {
         "blobs": blobs,
+        "texts": texts,
         "state_files": state_files,
+        "ref_trees": ref_trees,
+        "tip_trees": tip_trees,
         "ref_copies": ref_copies,
         "ref_states": ref_states,
         "docs": docs,

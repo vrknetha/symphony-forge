@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import Any
 
 from forge.git.transport import (
-    _common_path, current_branch, default_branch, forge_dir, git, history_snapshot, read_blob, root, run,
+    _SNAPSHOT_MISS, _common_path, current_branch, default_branch, forge_dir, git, history_snapshot,
+    read_blob, root, run, snapshot_blob,
 )
 from forge.state import item_records
 from forge.state.item_records import ITEM, rows, sections
@@ -41,20 +42,10 @@ def merged(main: str, item: str, top: Path | None = None) -> bool:
     return read_blob(here, f"{main}:{item_records.state_path(item)}") is not None
 
 
-_SNAPSHOT_PREFIXES = (
-    "story/", "origin/story/", "task/", "origin/task/",
-    "fix/", "origin/fix/", "forge/", "origin/forge/",
-)
-
-
 def show(ref: str, rel: str, top: Path | None = None) -> str | None:
     """A file's text at a commit, or None when it isn't there."""
-    if top is not None and (snapshot := history_snapshot(top)) is not None:
-        docs = snapshot.get("docs")
-        if docs is not None and (key := f"{ref}:{rel}") in docs:
-            return docs[key]
-        if ref.startswith(_SNAPSHOT_PREFIXES) and ref not in snapshot.get("doc_refs", ()):
-            return None
+    if top is not None and (found := snapshot_blob(top, f"{ref}:{rel}")) is not _SNAPSHOT_MISS:
+        return found
     done = run("git", "show", f"{ref}:{rel}", cwd=top)
     return done.stdout if done.returncode == 0 else None
 

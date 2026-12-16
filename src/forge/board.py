@@ -1003,6 +1003,10 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
         history["ref_states"] = snap["ref_states"]
         history["docs"] = snap["docs"]
         history["doc_refs"] = snap["doc_refs"]
+        history["texts"] = snap["texts"]
+        history["state_files"] = snap["state_files"]
+        history["ref_trees"] = snap["ref_trees"]
+        history["tip_trees"] = snap["tip_trees"]
         history["past notes"] = snap["past_notes"]
         repo.transport.seed_history(top, history)
     return found
