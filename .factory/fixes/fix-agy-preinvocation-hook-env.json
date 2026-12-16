@@ -73,7 +73,7 @@
     "last_finding_number": 2,
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -88,13 +88,20 @@
     {
       "at": "2026-12-16T14:21:33.367761+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-16T14:21:37.278174+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "84b56a9e74df63491e20a00fcc409554a2df100c",
-    "keys": {},
-    "round": null
+    "close": "6c435d87-3a88-4d3c-aa70-6d51a4f6fae8",
+    "head": "60e799209f91f94361da8356b71eeccb584a2655",
+    "keys": {
+      "the open P0 not done: reject claudecode and codex_thread_id when present but empty in src/forge/agy_approval.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Antigravity PreInvocation hook subprocesses in T3 Code do not inherit ANTIGRAVITY_CONVERSATION_ID (or ANTIGRAVITY_APP_DATA_DIR), so agy_approval.inspect rejects every hook call with 'not in an owner Antigravity chat session'.",
