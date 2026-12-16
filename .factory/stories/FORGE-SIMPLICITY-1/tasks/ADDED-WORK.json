@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 176,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,61 +22,63 @@
       "gain": 4,
       "harm": 3,
       "line": 301,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
       "title": "Refresh Known issues when a previously rare finding becomes blocking",
       "work": 2
+    },
+    {
+      "area": "clear_dismissal() in src/forge/state/score.py",
+      "file": "src/forge/state/score.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 176,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Recheck carried owner splits when a finding escalates to P0",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "719596f1aa5c2f3b4df23265d0d0a9f85e2c4e3e32762838f3c572d64ea05056",
-    "changed": "5c58cc2b2fd6290d5a66a9b8a459e57ec5e282d4e14c8c200f82fcbefc321809",
-    "commit": "18dbc777f482532e5c32bc36cdb7e2af6e9f3089",
+    "branch_diff": "03e16f88d642da7fbf5eb8af5e387b9d08c6fa71164e10c2908390e8ddf642eb",
+    "changed": "48a156f3c8c33c7c10d0eb168f2857795f28fd026582d7a02ee1dd2b647b1476",
+    "commit": "c3176bfc59de4b01f4028ef4ead3517e13496884",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 3
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A repeated rare Data-loss finding carries an owner acceptance or a `known: Split into` dismissal. Now that `holds(finding, \"P0\")` recognizes the floor, the first branch of `clear_dismissal` removes that dismissal before checking the owner-decision exemptions. This can reopen work the owner already resolved. Preserve explicit owner decisions when clearing automatic rare-case dismissals. The reuse test covers a direct acceptance and split, but neither is carried.",
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Functional\nCase: normal use - A finding split into a follow-up in an earlier review returns as P0 after new evidence establishes greater harm. The new unconditional exemption for `known: Split into` preserves its carried dismissal before the P0 check can clear it. The added test explicitly requires carried owner acceptances to be cleared for literal P0 findings, but omits the equivalent split case. Apply the same P0 exception to carried splits while preserving the intended P1 exemptions.",
         "file": "src/forge/state/score.py",
         "gain": 4,
-        "harm": 3,
+        "harm": 4,
         "line": 176,
         "priority": "P1",
-        "title": "Preserve carried owner decisions when rare findings regain their floor",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - An upgraded repository already has a Known issues entry with reason `Rare case outside normal use`. Although `bound_review` now removes the automatic follow-up from a protected finding, `remember` only updates an existing entry when it was open, had an added-work reason, or was accepted. The old rare entry therefore retains its non-blocking disposition even when close blocks on it. Allow an automatic rare entry to be refreshed when its floor applies. The reuse test starts with a newly blocked finding and changes only the saved review, leaving this legacy Known issues state untested.",
-        "file": "src/forge/state/score.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 301,
-        "priority": "P1",
-        "title": "Refresh Known issues when a previously rare finding becomes blocking",
+        "title": "Recheck carried owner splits when a finding escalates to P0",
         "work": 2
       }
     ],
-    "id": "437a06a5-7009-4565-8a11-ec018c84c107",
-    "last_finding_number": 2,
+    "id": "c9f4b27a-adb6-4b20-95a8-1e372a64d8f4",
+    "last_finding_number": 3,
     "review_inputs": {
-      "cited": "ecdf9ed0bcc0912cd340e98b134756ebd94c392a7210b92d58fee2cd57ae280d",
-      "product": "f8a30763c6465d8b430eb92c9893397b4905757bb90633633922f43a6f8b3ed0",
-      "proof": "629a7d06a4617a3472ca123cffacc5ff2b677be7fd4dc337adfbc9bfae3f4d25",
+      "cited": "33102cca5a20383714cfe135db87a7f9ba331c172dc68cd03556c6d951e9706d",
+      "product": "8239538128ac3a34c86dd08c9ad8d35a71492c930e7c87218e36b74c463d6513",
+      "proof": "62f3daf56894b46eab5e9e56c895cd2a4dd99be249f34369507a6b06aaec5cec",
       "requirements": "e7df41bcfad71680927d27c2dae37c04883b45a8b680bd92c67c179ddb60d201",
       "review_level": "P1",
-      "tests_workflows": "0f99bee2bb620c3bd87b4a29622d4bbc3c7198a11a5bd4619e397105da94ddd2"
+      "tests_workflows": "6b4f4b58d59ad1d0783afb3ba9d190e9ae30d3f64dabd5424b2fc7a1f7b48f38"
     },
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-16T17:58:08.750853+00:00",
@@ -103,8 +105,22 @@
       "at": "2026-12-16T19:10:13.941087+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T19:20:39.518510+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T19:20:39.519753+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-16T19:20:39.519753+00:00",
+    "file": "src/forge/state/score.py",
+    "wait_id": "42edbce6-31ea-451a-986c-e3b76c64caae"
+  },
   "stuck": {
     "close": "66c4e8fc-e3cc-4c0f-9f77-85559e09285b",
     "head": "134f8883b8764c26849e7fc5aa7223f514eb1476",
