@@ -21,7 +21,8 @@
     "last_finding_number": 0,
     "status": "clean"
   },
-  "status": "waiting for checks",
+  "round": 1,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T04:20:12.928023+00:00",
@@ -30,8 +31,20 @@
     {
       "at": "2026-12-16T04:26:05.007023+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-16T04:32:17.736389+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": "84cc0af1-d2ee-427c-93db-3fc6307a74be",
+    "head": "4dd3ca003dcb3b5b66dc9e6f0fdf25118a7dbbe0",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Use macOS kernel memorystatus_level alongside vm_stat when measuring available memory so Forge does not falsely stall healthy Macs below the 10% floor"
+  "why": "Use macOS kernel memorystatus_level alongside vm_stat when measuring available memory so Forge does not falsely stall healthy Macs below the 10% floor",
+  "worker": "antigravity"
 }
