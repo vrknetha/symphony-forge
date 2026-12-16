@@ -2,8 +2,217 @@
   "accounting_since": "2026-12-16T08:10:11.883053+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-MERGES",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "Subscription.open_pulls() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 364,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: 2. One wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens",
+      "work": 3
+    },
+    {
+      "area": "RunnerWatch.sync() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 556,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Runner can record a merge for the wrong pull request",
+      "work": 2
+    },
+    {
+      "area": "RunnerWatch.poll() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 581,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Closed dependency PRs permanently stop receiving updates",
+      "work": 2
+    },
+    {
+      "area": "_watched_remote_stops() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 672,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Unrelated open pull requests prevent the no-work return",
+      "work": 2
+    },
+    {
+      "area": "wait_for_stop() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 697,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Unchanged GitHub reads wake the wait command for repeated local scans",
+      "work": 3
+    },
+    {
+      "area": "test_1_wait_reports_a_teammates_stop_without_a_local_checkout() in tests/test_wait_for_teammate_stop.py",
+      "file": "tests/test_wait_for_teammate_stop.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 57,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2. One wait returns when a new stop arrives or no work remains, without timer polling",
+      "work": 3
+    },
+    {
+      "area": "test_9_trace_two_ready_pull_requests_through_the_runner() in tests/test_runner_moves_approved_work_to_merge.py",
+      "file": "tests/test_runner_moves_approved_work_to_merge.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 788,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 5. One watcher groups GitHub build and merge checks",
+      "work": 3
+    },
+    {
+      "area": "test_5_concurrent_waiters_share_updates() in tests/test_github_watch.py",
+      "file": "tests/test_github_watch.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 135,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests build their own data, don't depend on order, and never sleep",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e463b934f1e7a4bb47d68067fce0be4293688ad2fe0bf6478353a9f407c2dddc",
+    "changed": "e5d8610dc52fbcf78b4a8eb22050180b790171cf99c5601d8a451fa9a22b3b06",
+    "commit": "8c97af53bd765f0827dbb526e761e52b2a4bf6af",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7,
+      "8": 8
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a teammate publishes a blocking question on an open pull request while the owner is waiting.\nThe new `open_pulls()` reader has no production caller in the change. The runner subscribes to individual PRs using fields that omit the PR body, and `wait_for_stop` only reads the local cache. Consequently, nothing in the new path fetches the published stop into that cache. Connect the open-PR reader to the shared watcher's active subscriptions so a remote change can actually reach the waiting command.",
+        "file": "src/forge/github_watch.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 364,
+        "priority": "P1",
+        "title": "Not done: 2. One wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a branch has an earlier merged PR and a new open PR, or has a separate PR targeting production.\n`sync()` prefers `known_number()` over the PR number supplied by the current land outcome. The lookup accepts MERGED records at lines 490\u2013493, and `poll()` immediately accepts their cached terminal state. The replacement also drops `_safe_pr_state`'s production-base exclusion and preference for an open PR. This can mark active work merged and release dependents prematurely. Prefer the current outcome's PR identity and preserve the previous branch-selection rules when resolving an unknown number.",
+        "file": "src/forge/github_watch.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 556,
+        "priority": "P1",
+        "title": "Runner can record a merge for the wrong pull request",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a dependency or repair PR is closed and subsequently reopened or replaced.\n`RunnerWatch.poll()` returns cached CLOSED indefinitely, even after its next read is due. In runner.py:746\u2013749 only direct merge waits handle CLOSED. Dependency and repair waits retain the subscription and reuse the same due time. They cannot observe the reopened or replacement PR through this watcher, and the retained deadline eventually lies in the past. Retire or re-resolve closed dependency subscriptions and schedule a genuine subsequent read.",
+        "file": "src/forge/github_watch.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 581,
+        "priority": "P1",
+        "title": "Closed dependency PRs permanently stop receiving updates",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - the last Forge item finishes while an unrelated pull request remains open in the repository.\n`_watched_remote_stops()` returns True whenever the cache contains any open PR, including when every branch was skipped because it could not be associated with a Forge item. Line 706 then overrides the work queue's empty result. `forge next --wait` can consequently remain blocked instead of reporting `No work is left.` Only count relevant outstanding work when combining the two results.",
+        "file": "src/forge/stops.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 672,
+        "priority": "P1",
+        "title": "Unrelated open pull requests prevent the no-work return",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Functional\nCase: normal use - a long-running build remains unchanged while the owner waits for a new stop.\nThe command watches the entire `github-watch.json` file. `_record()` in github_watch.py:144\u2013150 updates timestamps, deadlines and delays even for unchanged results. Each such cache update wakes the command and runs `work_queue.wait_state()` again, along with `work_queue.unfinished()` when open PRs are cached. This turns the GitHub request schedule into repeated local inventory passes. Deliver meaningful stop or work-state changes separately from cache bookkeeping so unchanged requests leave the command blocked.",
+        "file": "src/forge/stops.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 697,
+        "priority": "P1",
+        "title": "Unchanged GitHub reads wake the wait command for repeated local scans",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Test\nCase: normal use - a published PR stop must travel from GitHub through the watcher to an already waiting command.\nThe new shared-watcher case manufactures the complete internal `github-watch.json` record and replaces the file itself. This bypasses registration, the GitHub request, and change publication, so it passes with the current uncalled `open_pulls()` implementation. Exercise a real watcher consumer against the fake GitHub service, publish the stop there, and verify delivery without a local fetch or repeated inventory. Also verify that finishing the last relevant remote item permits the no-work return.",
+        "file": "tests/test_wait_for_teammate_stop.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 57,
+        "priority": "P1",
+        "title": "Test: 2. One wait returns when a new stop arrives or no work remains, without timer polling",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - build and merge waiters are active together in one repository.\nThe runner test accepts any GraphQL request containing both PR numbers, then completes both merges together. The concurrent-waiter test separately exercises build waiters. These assertions would still pass with independent readers for build and merge waits, duplicate requests between them, or incorrect routing of a single merge. Exercise overlapping consumers, count their shared requests, and change one PR while verifying that the other waiter remains blocked.",
+        "file": "tests/test_runner_moves_approved_work_to_merge.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 788,
+        "priority": "P1",
+        "title": "Test: 5. One watcher groups GitHub build and merge checks",
+        "work": 3
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a busy CI worker schedules the watcher subprocess after the negative assertion has already run.\nThe rule says tests \u201cnever sleep.\u201d The new fixed sleeps at lines 135, 143 and 181 make absence-of-request assertions depend on subprocess scheduling. The throttle check also samples only build-0 even though either build can receive the 429. Synchronize with completion of the relevant fake-clock pass and check requests across the affected subscribers so the test detects premature reads reliably.",
+        "file": "tests/test_github_watch.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 135,
+        "priority": "P1",
+        "title": "Standard: Tests build their own data, don't depend on order, and never sleep",
+        "work": 2
+      }
+    ],
+    "id": "84696626-c75a-4f7e-9344-3078314079ed",
+    "last_finding_number": 8,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -101,6 +310,10 @@
       "at": "2026-12-16T08:10:39.088834+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T08:47:46.880055+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
