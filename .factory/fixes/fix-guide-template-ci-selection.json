@@ -99,37 +99,75 @@
       "security": false,
       "title": "Disputed keep Follow guide references through imported test helpers: fixture decorators are skipped",
       "work": 2
+    },
+    {
+      "area": "guide_readers() in src/forge/quicktest.py",
+      "file": "src/forge/quicktest.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 486,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 6,
+      "security": false,
+      "title": "Disputed keep Resolve guide helpers imported through their Python package: package exports are missed",
+      "work": 2
+    },
+    {
+      "area": "guide_readers() in src/forge/quicktest.py",
+      "file": "src/forge/quicktest.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 487,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 6,
+      "security": false,
+      "title": "Disputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: local utilities do too",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6d3b9e6be01f599b980d4c254082d1ec926ca7c0f414ffd53feaf97fe8c734fe",
+    "branch_diff": "30c0cb84d37cef6f77d9aa07e7fbe179b014e6ab2462979ea6d4ac503abefd74",
     "changed": "e9b2889b2e81592e15194cc89a503d2d35bba326a63c53a20038cb9cf92745a7",
-    "commit": "234d8b1dc35bf08a6b792a9961d6f82385027e79",
+    "commit": "399145b9fd6a0e60485f69caa0faedc56e386e19",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 7
+      "1": 8,
+      "2": 9
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a test imports a parametrized pytest fixture whose parameters include SKILL.md.\nThe source slice starts at the function definition, excluding its decorators. For a helper declared with `@pytest.fixture(params=[\"SKILL.md\"])`, the module matches the guide token but the fixture is absent from its matching symbols. A test using `from skill_helper import guide_path` is consequently omitted in small mode. This is distinct from the earlier package and directory discovery findings because ordinary named imports from a sibling helper also fail. Include decorator lines when extracting each definition and cover this case in the selector regression test.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - tests use `import helpers` and call `helpers.read_installed_skill()`, with the reader defined or re-exported in `tests/helpers/__init__.py`.\nThe dependency index stores the package under `__init__`, while the import records `helpers`. The importing test is consequently omitted in small mode even when the package contains the only SKILL.md reference. This differs from the settled submodule-import case because a plain `import helpers` also fails. Index package initializers under their package name and exercise that public import in the selector test.",
         "file": "src/forge/quicktest.py",
         "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 393,
+        "line": 486,
         "priority": "P1",
-        "title": "Disputed keep Follow guide references through imported test helpers: fixture decorators are skipped",
+        "title": "Disputed keep Resolve guide helpers imported through their Python package: package exports are missed",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a shared tests/conftest.py defines an ordinary helper that reads SKILL.md, and only guide tests import that helper.\nEvery matching conftest.py becomes a directory-wide dependency, even when the scanner has isolated the reference to an ordinary function. Lines 490\u2013494 then select every descendant test. This requires no imports inside conftest.py, so correcting the previously identified import handling would leave it broken. The new test itself imports ordinary utilities from conftest.py at tests/test_guide_template_ci_selection.py:25. Preserve symbol-level selection for ordinary helpers and reserve directory-wide propagation for shared pytest behavior.",
+        "file": "src/forge/quicktest.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 487,
+        "priority": "P1",
+        "title": "Disputed keep Follow-up: Module imports in conftest.py can restore full-suite selection: local utilities do too",
         "work": 2
       }
     ],
-    "id": "336c0276-df83-47d9-8a86-2e846f38c402",
-    "last_finding_number": 7,
+    "id": "8023acec-e11f-4702-ac32-12f63a9e1d72",
+    "last_finding_number": 9,
     "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T05:32:07.763142+00:00",
@@ -201,6 +239,10 @@
       "at": "2026-12-16T13:13:53.062534+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T13:19:49.306521+00:00",
+      "step": "review"
     }
   ],
   "stop": {
