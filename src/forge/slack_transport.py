@@ -1,8 +1,11 @@
 """Receive Slack Socket Mode events on one connection per person."""
 from collections import OrderedDict
 import logging
+import os
 from pathlib import Path
 import re
+import signal
+import threading
 from threading import Event, Lock, Thread
 
 from slack_sdk import WebClient
@@ -14,6 +17,16 @@ from forge import slack_format, slack_inbox, slack_post
 HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>\s]+)>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
 BOT_ADDRESS = re.compile(r"^(?:forge-all|<@([^>\s]+)>(?:[ \t]+([^\s:]+):)?)$")
 BOT_FROM = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)$")
+
+
+def _socket_connected(client) -> bool:
+    check = getattr(client, "is_connected", None)
+    if callable(check):
+        try:
+            return bool(check())
+        except Exception:
+            return False
+    return True
 
 
 def listen(directory: Path, config: dict) -> None:
@@ -199,7 +212,9 @@ def listen(directory: Path, config: dict) -> None:
                 _resolve_delivery(channel, timestamp, delivered=False)
 
     inbox_path = slack_inbox.inbox(directory, user)
+    pid_path = slack_inbox.pid_file(directory, user)
     with slack_inbox.open_inbox(inbox_path) as server:
+        slack_inbox.write_pid_file(pid_path, os.getpid())
         inbox_thread = Thread(target=local.serve, args=(server, stop), daemon=True)
         inbox_thread.start()
         client = SocketModeClient(
@@ -208,13 +223,38 @@ def listen(directory: Path, config: dict) -> None:
             logger=sdk_log,
             web_client=web_client,
         )
+        local.set_is_connected(lambda: _socket_connected(client))
+
+        def _handle_sigterm(_signum, _frame) -> None:
+            stop.set()
+
+        previous_sigterm = None
+        installed_sigterm = False
+        if threading.current_thread() is threading.main_thread():
+            previous_sigterm = signal.signal(signal.SIGTERM, _handle_sigterm)
+            installed_sigterm = True
+        close_error: Exception | None = None
         try:
             client.socket_mode_request_listeners.append(event)
             client.connect()
-            stop.wait()
+            if not stop.is_set():
+                local.set_connected(True)
+                stop.wait()
         except Exception:
             raise ValueError("Slack Socket Mode failed. Check the app token and the connection.") from None
         finally:
+            local.set_connected(False)
             stop.set()
-            client.close()
+            if installed_sigterm:
+                signal.signal(signal.SIGTERM, previous_sigterm)
+            try:
+                client.close()
+            except Exception as err:
+                close_error = err
+                logger.warning("Slack Socket Mode close failed (%s).", type(err).__name__)
             inbox_thread.join(timeout=2)
+            slack_inbox.remove_pid_file(pid_path, os.getpid())
+        if close_error is not None:
+            raise ValueError(
+                f"Slack Socket Mode did not close cleanly ({type(close_error).__name__})."
+            ) from None
