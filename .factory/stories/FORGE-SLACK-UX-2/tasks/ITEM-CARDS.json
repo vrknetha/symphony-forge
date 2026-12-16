@@ -1,0 +1,45 @@
+{
+  "accounting_since": "2026-12-16T06:22:26.003230+00:00",
+  "branch": "task/FORGE-SLACK-UX-2-ITEM-CARDS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-15T14:04:17.777431+00:00",
+      "dependency": "FORGE-SLACK-UX-2/THREAD-FOLLOW",
+      "ended_at": "2026-12-16T04:41:43.636800+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "774e6353-9abe-497c-8615-590777b7de3a"
+    },
+    {
+      "at": "2026-12-15T14:18:04.213865+00:00",
+      "dependency": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "ended_at": "2026-12-15T22:52:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "dad846dd-9fe4-4c2c-8e03-5ee74a1eeb56"
+    },
+    {
+      "at": "2026-12-15T22:54:37.639570+00:00",
+      "dependency": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "ended_at": "2026-12-16T00:49:42Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "93303e77-c6ee-49bc-b900-dc29aa3033bd"
+    },
+    {
+      "at": "2026-12-16T00:51:15.648882+00:00",
+      "dependency": "FORGE-SLACK-UX-2/SHARED-CHANNEL",
+      "ended_at": "2026-12-16T03:17:07Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1962b25f-219e-4779-94a7-9b1852103da0"
+    },
+    {
+      "at": "2026-12-16T06:22:25.989654+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
