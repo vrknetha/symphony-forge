@@ -78,6 +78,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/close.py\tFollow-up: Preserve the failed answer-clearance operation on retry",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 220,
+      "text": "Follow-up: Preserve the failed answer-clearance operation on retry",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/close.py\tNot done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
       "kind": "edge",
       "path": "src/forge/close.py",
