@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-16T17:59:47.772098+00:00",
   "branch": "task/FORGE-SIMPLICITY-1-SIMPLER",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T17:59:47.757020+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T18:00:18.352300+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "7079f7662ae92d7cd41fa9f7dc16e1b0879cfecb",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
