@@ -1178,6 +1178,11 @@
       "key": "FORGE-RUNNER-EVENTS-1",
       "title": "Keep Forge work moving without polling",
       "order": 143
+    },
+    {
+      "key": "FORGE-SIMPLICITY-1",
+      "title": "Enforce simplicity in code reviews and repair rounds",
+      "order": 146
     }
   ],
   "epics": [

@@ -1,0 +1,15 @@
+{
+  "accounting_since": "2026-12-16T17:23:12.153448+00:00",
+  "doc": "plans/FORGE-SIMPLICITY-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-16T17:23:12.139823+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Enforce simplicity in code reviews and repair rounds",
+  "touch_tracking": true,
+  "touches": 0
+}
