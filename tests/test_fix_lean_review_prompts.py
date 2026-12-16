@@ -63,9 +63,17 @@ def test_1_review_and_cold_read_weigh_likelihood(env, adopted):
                  "contradicts itself or a recorded decision.")
     review_done = ("- Not done: an unmet owner-approved Done-when item, quoted as written "
                    "in the finding's title.")
+    review_simplicity = ("- Simplicity: demonstrable, substantial over-engineering in the diff "
+                         "(such as duplicating an existing helper, adding a custom parser/cache/state "
+                         "machine where an existing path works, dead wrappers/abstraction layers, or "
+                         "speculative persistence/recovery not required by Done-when) backed by "
+                         "concrete evidence naming the exact removable code, the simpler replacement "
+                         "or existing helper, the behavior preserved, and the meaningful cost avoided.")
     assert cold_done in boundary[0]
     assert review_done in boundary[1]
-    assert boundary[0].replace(cold_done, "") == boundary[1].replace(review_done, "")
+    assert review_simplicity in boundary[1]
+    assert " ".join(boundary[0].replace(cold_done, "").split()) == " ".join(
+        boundary[1].replace(review_done, "").replace(review_simplicity, "").split())
     for rule in ("Report exactly what falls inside this boundary: nothing outside it, and nothing "
                  "inside it left out.",
                  "- Functional: a defect on a path people or agents normally hit",

@@ -35,7 +35,9 @@ def repair_findings(findings: list[dict[str, Any]], previous: dict[str, Any],
             continue
         if not score.holds(finding, "P0") and (key in followups or (repair and key not in earlier
                 and not score.MUST.match(title)
-                and not re.match(r"Gate\s*:", title, re.I))):
+                and not re.match(r"Gate\s*:", title, re.I)
+                and not (re.match(r"Simpler\s*:", title, re.I)
+                         and score.severity(finding) == "P1" and score.holds(finding)))):
             finding["follow_up"] = REPAIR_FOLLOWUP
 
 

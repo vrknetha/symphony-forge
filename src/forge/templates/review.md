@@ -170,6 +170,11 @@ Raise, under one of these lines:
 - Test: a missing or hollow test for a Done-when item's own behaviour.
 - Moving part: a new dependency, service, datastore, queue, background job or abstraction layer
   that the plan's `New moving parts` line doesn't name or, in a plan, that no Done-when item needs.
+- Simplicity: demonstrable, substantial over-engineering in the diff (such as duplicating an
+  existing helper, adding a custom parser/cache/state machine where an existing path works, dead
+  wrappers/abstraction layers, or speculative persistence/recovery not required by Done-when)
+  backed by concrete evidence naming the exact removable code, the simpler replacement or existing
+  helper, the behavior preserved, and the meaningful cost avoided.
 - Not needed: a large addition that no source asks for and that no sourced item needs: a new
   table, background job, workflow or settings flag, or about 150 lines or more. A source is a
   client note in
@@ -253,9 +258,11 @@ Gain 4, or Gain 3 with Harm 3, blocks the merge only with Work 1 or 2. Every oth
 finding is a follow-up fix, even a Gain 3 finding with Harm 1 or 2 and Work 1 or 2.
 Gain 1 or 2 is lived with. Findings below the bar let the merge go on.
 Every finding under a Raise line is P0 or P1. P2 and P3 are only the advice
-forms this page names (`Simpler:`, `Later:`, `Follow-up:`,
+forms this page names (advisory `Simpler:`, `Later:`, `Follow-up:`,
 `Simpler (existing):`, a small `Not needed:`), which need no Raise line
-and, scored Gain 1 or 2, never block the merge or start another round. Report nothing else.
+and, scored Gain 1 or 2, never block the merge or start another round; a P1
+`Simpler:` finding under `Raise: Simplicity` follows the normal Gain/Work/Harm
+bar above. Report nothing else.
 
 A `Not done` finding is P1 only when this branch can meet it. Two cases are P2 advice instead:
 - work that needs another task's code not yet on the default branch is a P2 `Later:` finding
@@ -335,10 +342,17 @@ An added abstraction layer belongs only at the edge to an outside service. Keep 
 in domain services and pure computation in helpers. Required module boundaries, controllers
 and data access keep their roles, without extra wrappers.
 
+Check the diff's largest addition against deletion or existing repo code; report a finding only
+when concrete evidence exists (never require a simplicity finding when none exists).
 Complexity the diff adds that no Done-when item needs is a defect, not a style preference:
-- report it as a P2 finding titled `Simpler: <what to cut> → <what replaces it>`;
+- report demonstrable, substantial over-engineering meeting the concrete-evidence bar as a P1
+  finding titled `Simpler: <what to cut> → <what replaces it>` with `Raise: Simplicity`, scored
+  on the normal Gain/Work/Harm bar (blocking when it meets the bar, even when the overall feature
+  is sourced);
 - make it P1 when the diff adds a new dependency, service, datastore, queue, background job or
   abstraction layer that the New moving parts line above doesn't name;
+- keep minor wrappers, naming preferences and equally valid designs advisory as P2
+  `Simpler: <what to cut> → <what replaces it>` scored Gain 1 or 2;
 - structure the standards page requires for a concern the diff really has (a provider for an
   external service, typed request and response types for an endpoint) is not a finding;
 - validation, authorization, secrets handling, data-loss protection and accessibility are never
@@ -556,8 +570,10 @@ of the whole branch or proof list.
 If an earlier finding has a migration floor and this change adds or edits no migration,
 score Harm from the evidence in that finding.
 
-Raise new findings for P0 regressions or P0 problems that happen in normal use, and for unmet
-mandatory checks (`Not done:`, `Must:`, `Gate:`, `Constitution:`) or unmet listed plan checks.
+Raise new findings for P0 regressions or P0 problems that happen in normal use, for unmet
+mandatory checks (`Not done:`, `Must:`, `Gate:`, `Constitution:`) or unmet listed plan checks,
+and for demonstrable, substantial over-engineering introduced by the repair as P1 `Simpler:`
+under `Raise: Simplicity`.
 A round-one fix that breaks the main path counts as a P0; score it Harm 4 or more.
 Ordinary findings still open at the round limit become named follow-ups. After two reviews, an open P0 or unmet required finding needs the owner's choice unless a standing policy covers the lower required finding.
 

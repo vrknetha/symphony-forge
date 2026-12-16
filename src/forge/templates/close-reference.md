@@ -27,17 +27,18 @@ A fix gets one full code review and a story part gets up to two.
 Ordinary open findings become named follow-ups at the round limit. After two reviews (two blocked
 reviews for a fix), an open P0 or unmet approved requirement needs the owner's choice unless close
 applies the policy above. Forge asks the owner to choose one more round, split or accept.
-An open P1 finding with a title that starts with `Test:` waits for the same choice at the
+An open P1 finding with a title that starts with `Test:` or `Simpler:` waits for the same choice at the
 review limit. This is one full review for a fix and the configured limit for a story part.
 Accept makes the open findings follow-ups in Known issues with the owner's reason.
 
 From the second review round, close checks the previous round's findings and new P0s that
 happen in normal use. The reviewer rechecks only open blocking findings from the previous round,
-not already-fixed or settled findings, plus P0 regressions and unmet mandatory or plan checks.
+not already-fixed or settled findings, plus P0 regressions, unmet mandatory or plan checks, and new
+blocking P1 `Simpler:` findings.
 Forge records each new finding below P0 as a follow-up in the item's advice.
 This rule applies only after a real blocked model review, never after a skipped review.
 Fixes and story parts keep these follow-ups as advice in every later round.
-It matches earlier findings by title and file. Must and Gate findings keep their usual rules.
+It matches earlier findings by title and file. Must, Gate and blocking P1 `Simpler:` findings keep their usual rules.
 A round-one fix that breaks the main path counts as a P0 (Harm 4 or more).
 A `Case: rare` finding blocks only if the reviewer rates it P0 or it breaks a required rule.
 A security hole or data loss that any user can reach is normal use. Reviewers and readers do not
