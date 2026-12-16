@@ -1,0 +1,61 @@
+{
+  "accounting_since": "2026-12-16T02:11:04.432133+00:00",
+  "branch": "task/FORGE-ORPHAN-1-RESUME",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-10T10:34:41.484952+00:00",
+      "dependency": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "ended_at": "2026-12-15T09:40:40Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "22ed6f12-a824-4d15-8350-86f4dc567850"
+    },
+    {
+      "at": "2026-12-10T10:34:41.484952+00:00",
+      "dependency": "FORGE-ORPHAN-1/CLEAN",
+      "ended_at": "2026-12-15T13:21:17Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2d0deae8-a3d7-4b7c-b00a-80f37701ea2b"
+    },
+    {
+      "at": "2026-12-14T02:52:54.161483+00:00",
+      "dependency": "FORGE-RUNAGE-1/PICKUP",
+      "ended_at": "2026-12-14T11:03:58Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d436cd96-2fc1-409e-be42-8bd564a924b5"
+    },
+    {
+      "at": "2026-12-14T11:05:13.975884+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3da5e096-87e2-4caf-b870-76a9b2a5aeb8"
+    },
+    {
+      "at": "2026-12-14T16:50:22.177936+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3a6a4e38-846a-464c-9dc5-caebe1585e73"
+    },
+    {
+      "at": "2026-12-15T01:13:04.207813+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T16:12:07Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "afe6a4b3-30e9-4ffd-a045-f7600d3040aa"
+    },
+    {
+      "at": "2026-12-16T02:11:04.416208+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
