@@ -15,7 +15,7 @@
       "gain": 5,
       "harm": 4,
       "line": 173,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -28,7 +28,7 @@
       "gain": 5,
       "harm": 4,
       "line": 311,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -41,7 +41,7 @@
       "gain": 5,
       "harm": 4,
       "line": 73,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -119,7 +119,7 @@
       "gain": 3,
       "harm": 3,
       "line": 481,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -132,7 +132,7 @@
       "gain": 3,
       "harm": 3,
       "line": 600,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -147,135 +147,19 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "90ebba65d014d93bba46007b80e0b28c0269147c7941f6b29e1bab9010a84e5f",
-    "changed": "d9c615c89ead0e5ed79147120ef01ce8adad8eb796a13fecce103c5256990399",
-    "commit": "60b85913206f71d5c4099e08b44e5dde9a5d2382",
+    "branch_diff": "7f0f0c479c0ffcade4273d218234c4586ef634f9264e27a60082a0f8c8b03585",
+    "changed": "a81915ae067172327233727927c344b475f0a0aa058403e7f5f35858f7b37e40",
+    "commit": "88272a872ce4881ca174f44c2569fe7352f66e1a",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "10": 10,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7,
-      "8": 8,
-      "9": 9
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - A developer listens to two repositories with different teammate rosters.\nThe merge at slack.py:171-189 combines every repository's bots and people into one global map. slack_transport.py then uses that map to authorize senders on every configured channel. Adding a person or bot in one repository therefore grants it routing access on unrelated project channels where it can post. Duplicate names also silently resolve to whichever repository appears last, potentially addressing the wrong teammate. Scope repository-derived identities to the appropriate project or channel and retain the intended private overrides.",
-        "file": "src/forge/slack.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 173,
-        "priority": "P1",
-        "title": "Keep repository Slack rosters scoped to their projects",
-        "work": 3
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - A shared channel's session is reassigned to another checkout while a listener has an armed subscription.\nupdate_routing replaces the allowed sessions and checkout map but leaves previously registered inbox state intact. The checkout validation at slack_inbox.py:800-807 applies when a new request arrives. An existing subscription for the same channel and session has already passed validation against the old checkout. Reconcile or invalidate subscriptions and bindings whose checkout ownership changes so the previous checkout cannot receive the new project's messages.",
-        "file": "src/forge/slack_inbox.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 311,
-        "priority": "P1",
-        "title": "Invalidate existing inbox subscriptions when their checkout assignment changes",
-        "work": 3
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - A developer pastes Slack credentials below an existing TOML table header.\nrepo_slack_config checks only top-level secret keys and the recognized Slack tables. For example, an app_token inside [models] is invisible to this check, and forge-slack can proceed successfully with that file. The equivalent check in settings.py:373 also examines only top-level keys. Check the entire decoded TOML structure for forbidden keys before consuming settings, including nested tables and arrays, and add a command-level refusal case outside [slack].",
-        "file": "src/forge/slack.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 73,
-        "priority": "P1",
-        "title": "Not done: refuses any app_token or bot_token keys in forge.toml loudly",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A developer reruns setup to refresh credentials for a project that privately overrides the shared channel.\nWhen --channel is omitted, non-interactive setup selects repo_channel without consulting existing_project. It can therefore replace an existing private channel with the repository default. Interactive setup already prefers the saved channel, and non-interactive alias handling preserves the existing alias. Apply the same precedence to the channel so an unrelated setup rerun cannot redirect project traffic.",
-        "file": "src/forge/slack_setup.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 419,
-        "priority": "P1",
-        "title": "Preserve private channel overrides when rerunning non-interactive setup",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - A teammate runs guided setup with the repository defaults and the team later changes its shared channel or alias.\nSetup resolves omitted arguments to the repository values and saves them as private settings, as explicitly asserted in test_slack_repo_roster.py. The merge at slack.py:144-147 subsequently treats those saved values as overrides forever. Consequently, the documented setup path prevents later repository channel and alias changes from taking effect even when listen reloads successfully. Preserve inheritance for omitted defaults and persist explicit overrides separately from the effective values used for setup validation.",
-        "file": "src/forge/slack_setup.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 419,
-        "priority": "P1",
-        "title": "Keep inherited channel and alias defaults live after guided setup",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Someone edits slack.toml and enters a channel name such as #team instead of its Slack channel ID.\nThe merged channel validation accepts any nonempty string, although the new repository validator requires a C or G channel ID. Private bot owners likewise need only be strings. The reload path accepts these malformed values and replaces working routing without a warning, so valid incoming messages stop matching. Validate the effective private routing values before publishing the new configuration and retain the previous routing on failure.",
-        "file": "src/forge/slack.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 150,
-        "priority": "P1",
-        "title": "Reject malformed private routing edits before replacing the active configuration",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - An editor replaces slack.toml with a file that has broader permissions, and the developer restores mode 0600 after the warning.\nThe listener records the failed reload's stamp before validating the file. The stamp contains only inode, modification time and size. chmod changes none of these, so fixing the permissions never triggers another load. The listener keeps obsolete routing until another content edit or restart. Include permission changes in the watched signature, for example through st_mode or st_ctime_ns.",
-        "file": "src/forge/slack_transport.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 34,
-        "priority": "P1",
-        "title": "Retry rejected configuration after file permissions are repaired",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Pytest collects the suite on Windows.\nThe new test module imports pty unconditionally. Python's pty module depends on Unix terminal facilities that are unavailable on Windows, so collection fails before the three skipif decorators can take effect. Move the import into the POSIX-only interactive setup test or guard it at module scope.",
-        "file": "tests/test_slack_repo_roster.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 7,
-        "priority": "P1",
-        "title": "Guard the POSIX-only pty import before pytest collects the new tests",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A developer changes only their private roster or sessions while the listener is running.\nThe final reload scenario rewrites forge.toml immediately before slack.toml. A listener that watches only forge.toml can pass by rereading both files on the repository edit. The first test also supplies conflicting B_SHARED owners but never exercises that bot, so reversed bot precedence would pass. Make a private-only edit after the repository configuration is stable and verify delivery with conflicting bot ownership through the running listener.",
-        "file": "tests/test_slack_repo_roster.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 481,
-        "priority": "P1",
-        "title": "Test: prove private Slack edits independently trigger live reload and override repository bots",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A team upgrades an existing Forge checkout and adopts the shared Slack settings.\nThe upgrade test adds only documentation substring assertions. It would still pass if the upgraded checkout could not accept or retain the new [slack] section. Exercise the upgraded repository's configuration through the installed command and verify that its shared settings remain usable after upgrade or sync. The separate new-repository tests do not exercise that upgrade boundary.",
-        "file": "tests/test_upgrade_to_installed_release.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 600,
-        "priority": "P1",
-        "title": "Test: prove upgraded repositories can use the new Slack configuration",
-        "work": 2
-      }
-    ],
-    "id": "08d7bf30-4ea8-448b-b54a-95edc00e7cad",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b299bc83-416e-4fe8-b4e8-384f170e1393",
     "last_finding_number": 10,
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T07:21:04.264170+00:00",
@@ -311,6 +195,10 @@
       "at": "2026-12-16T07:43:18.441842+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T08:02:33.094612+00:00",
+      "step": "review"
     }
   ],
   "stop": {
