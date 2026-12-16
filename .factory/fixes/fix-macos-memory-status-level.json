@@ -7,22 +7,74 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "known": [],
+  "known": [
+    {
+      "area": "test_2_macos_memory_uses_kernel_memorystatus_level() in tests/test_reclaimable_memory.py",
+      "file": "tests/test_reclaimable_memory.py",
+      "gain": 4,
+      "harm": 1,
+      "line": 97,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    },
+    {
+      "area": "test_2_macos_memory_uses_kernel_memorystatus_level() in tests/test_reclaimable_memory.py",
+      "file": "tests/test_reclaimable_memory.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 144,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Follow-up: avoid requiring an exact sysctl argument order",
+      "work": 1
+    }
+  ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b07bc3538b420c7112074fd051dcbc41c2979d49baa707e069a0a29fcfabad77",
-    "changed": "9047af8c97731e2c78a6cd98713d281469903e21faecebced1344df3cdad6909",
-    "commit": "c6510741f49eb2937698706dee0a9d386e1704fd",
+    "branch_diff": "076b0c289d4e83bbe1a3750839d4c74c4e56e16edd5f7554f0087f24e2595c99",
+    "changed": "50540673a5e4abe959b55bf490be35ffb74adacee51041c0edb34c4539c36944",
+    "commit": "29116a2c0defaf036d3d7402e8bc560bef668b16",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "4b44bfbb-d3bf-44a1-acc3-150c34dedf9c",
-    "last_finding_number": 0,
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 1\nRaise: Gate\nCase: normal use - reviewing the new macOS regression test.\nThe proof list names the new test at line 97 but omits the required closest existing test or `closest none` and the outcome existing coverage does not prove. Record that comparison and identify the new kernel-level admission and single-line fallback coverage.",
+        "file": "tests/test_reclaimable_memory.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 1,
+        "line": 97,
+        "priority": "P1",
+        "title": "Gate: proof list",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe assertion at line 144 rejects equivalent invocations such as `sysctl -n -i hw.memsize kern.memorystatus_level`. The [macOS sysctl manual](https://manp.gs/mac/8/sysctl) defines both flags independently. Check that the required options and keys are requested while allowing equivalent flag ordering, so a behavior-preserving refactor does not break the regression test.",
+        "file": "tests/test_reclaimable_memory.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 144,
+        "priority": "P2",
+        "title": "Follow-up: avoid requiring an exact sysctl argument order",
+        "work": 1
+      }
+    ],
+    "id": "2881bd69-9f4b-495c-bd62-3d4d829b9621",
+    "last_finding_number": 2,
     "status": "clean"
   },
   "round": 1,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T04:20:12.928023+00:00",
@@ -36,6 +88,10 @@
       "at": "2026-12-16T04:32:17.736389+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-16T04:34:15.486677+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
