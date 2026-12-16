@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-16T08:10:11.883053+00:00",
   "branch": "task/FORGE-RUNNER-EVENTS-1-MERGES",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "Subscription.open_pulls() in src/forge/github_watch.py",
@@ -181,7 +181,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T01:30:30.321871+00:00",
@@ -297,12 +297,23 @@
       "at": "2026-12-16T09:26:19.631174+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-16T09:27:06.569748+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T09:26:19.631174+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/github_watch.py",
-    "wait_id": "0d4d5e2d-f063-4a6c-a00f-83c08e985484"
+    "reason": "Owner chose one more round to fix remote-stop polling when local runner is idle, authoritative open-PR resolution on replaced branch PRs, and live blocked-waiter completion test",
+    "wait_id": "0d4d5e2d-f063-4a6c-a00f-83c08e985484",
+    "worker_round": 2
   },
   "stuck": {
     "close": "4b9c2829-0324-4220-90f1-d54efe91c101",
@@ -314,6 +325,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "052159b714d6671b4479cc70"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
