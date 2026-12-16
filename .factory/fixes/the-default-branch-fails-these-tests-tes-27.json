@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T08:00:44.337983+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-16T08:01:18.151308+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "79ccd1459bd93a4dadb3948245fdf9363ec5db41",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_wait_reports_current_host_pressure.py::test_1_waiters_report_memory_and_load_then_start_in_order[new]"
+  "why": "The default branch fails these tests: tests/test_wait_reports_current_host_pressure.py::test_1_waiters_report_memory_and_load_then_start_in_order[new]",
+  "worker": "antigravity"
 }
