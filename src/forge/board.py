@@ -255,7 +255,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         actors = time_records.view_body(pr.get("body") or "")
         for field in ("started_by", "approved_by"):
             board_facts.person(actors, field=field, names=names)
-    for pr in (github or {}).get("open", []):
+    for pr in github.get("open", []) if github is not None else board_facts.cached_open_prs(top):
         if isinstance(pr.get("headRefName"), str):
             by_branch[pr["headRefName"]] = {**by_branch.get(pr["headRefName"], {}), **pr}
     finished_prs = board_facts.merged_prs(github)
@@ -346,12 +346,14 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     starters = {} if cache is None else _starters(top)
 
     def row(item: str, kind: str, title: str, state: Item, where: Path | str) -> Item:
-        if cache is None:
-            return derive(item, kind, title, state, where)
-        # ponytail: a row's inputs are the facts that name its story or fix, a substring match that can
-        # over-include (SHOP-1 in SHOP-10) and only rebuilds more; a fact naming neither is not an input.
         own = item.split("/")[0]
+        observed = readiness.get(own, {}).get("dependency_events", {}).get(item)
+        if cache is None:
+            return derive(item, kind, title, state, where, observed)
+        # ponytail: substring matches can rebuild extra rows (SHOP-1 in SHOP-10).
+        # Include readiness observations because a different story can release this part.
         inputs = json.dumps([
+            observed,
             # A story's next step reads the default branch, so a story row also rebuilds when it moves.
             item, kind, title, state, str(where), tips.get(str(where)) if where != landed else None,
             tips.get(landed) if kind == "story" else None, [entry for entry in local if own in entry[0] + entry[1]],
@@ -377,7 +379,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 made["idle_seconds"] = max(0, (now - _when(made["idle_since"])).total_seconds())
                 made["stalled"] = made["idle_seconds"] > 86400
         else:
-            made = derive(item, kind, title, state, where)
+            made = derive(item, kind, title, state, where, observed)
             ready, waits = readiness.get(item), person_waits.get(item)
             cache["rebuilt"].append(item)
             running = made["worker"] or made["tests"] or made["activity"]["status"] == "running"
@@ -389,7 +391,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             person_waits[item] = waits
         return made
 
-    def derive(item: str, kind: str, title: str, state: Item, where: Path | str) -> Item:
+    def derive(item: str, kind: str, title: str, state: Item, where: Path | str, observed: list[Item] | None) -> Item:
         if kind == "story" and item in completed:
             state = {**state, **completed[item], "status": "done"}
         elif kind == "task" and item.split("/")[0] in completed:
@@ -445,7 +447,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         findings = [{"title": f.get("title") or "Untitled finding", "priority": f.get("priority")} for n, f in
                     enumerate(review.get("findings", []), 1)
                     if isinstance(f, dict) and n not in dismissed]
-        worker, activity = None, by_item.get(item, [])
+        worker, activity = None, observed if observed is not None else by_item.get(item, [])
         if (not finished and not (kind == "story" and any(e.get("kind") == "read" for e in activity))
                 and native.lock_alive(codex._item_file(
                     top, item, ".lock", "Grill" if kind == "story" else "Build")) is not False):
@@ -712,7 +714,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         if item["kind"] != "story" or item["stage"] == "done":
             continue
         for tid, spec in task.rows(task.sections(story._plan(top, key, history=history))).items():
-            if ((task.developer(spec) or owners.get(key)) and repo.state_path(f"{key}/{tid}") not in history["expired"]
+            timed = f"{key}/{tid}" in readiness.get(key, {}).get("dependency_events", {})
+            if ((task.developer(spec) or owners.get(key) or timed) and repo.state_path(f"{key}/{tid}") not in history["expired"]
                     and not any(child["id"] == f"{key}/{tid}" for child in item["children"])):
                 child = row(f"{key}/{tid}", "task", spec.get("Name") or tid, {}, landed)
                 child.update(stage="unstarted", next=board_facts.machine_next(["Next: forge next"]))
@@ -994,16 +997,14 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
     state_files = {tree: {rel: blob for rel, blob in sorted(files.items()) if STATE.fullmatch(rel)}
                    for tree, files in snapshots.items()}
     # Bulk Git supplies clean state; changed and untracked state still needs fresh disk reads.
-    def changed_files(path: Path) -> set[str]:
-        return set(repo.git("diff", "HEAD", "--name-only", "--no-renames", "-z",
-                            "--", ".factory", cwd=path).split("\0"))
-
     work = [(branch, path) for branch, path in trees.items() if branch.startswith(PREFIXES)]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        changes = dict(zip((path for _, path in work), pool.map(changed_files, (path for _, path in work))))
+        changes = dict(zip((path for _, path in work), pool.map(board_facts.worktree_changed_files, (path for _, path in work))))
     for branch, path in work:
         saved = state_files.get(refs.get(f"refs/heads/{branch}"), {})
         changed = changes[path]
+        if changed is None:
+            continue
         paths = (f"{prefix}/{name}"
                  for kind in ("stories", "fixes")
                  for folder, _, names in os.walk(path / ".factory" / kind)
@@ -1014,7 +1015,8 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
                 if rel in saved and rel not in changed:
                     state = blobs[saved[rel]]
                 else:
-                    text = (path / rel).read_text(encoding="utf-8")
+                    try: text = (path / rel).read_text(encoding="utf-8")
+                    except FileNotFoundError: continue
                     if text not in parsed:
                         parsed[text] = repo.without_size_stop(story.json_of(text))
                     state = parsed[text]
@@ -1027,7 +1029,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
                     seen_states.add((rel, blob))
                     found.append((rel, blobs[blob], ref))
     if history is not None:
-        history["worktrees"] = trees
+        history["worktrees"] = {b: p for b, p in trees.items() if changes.get(p, set()) is not None}
         history["ref_states"] = {ref: {rel: blobs[blob] for rel, blob in state_files[tree].items()}
                                  for ref, tree in refs.items()}
         history["docs"] = {f"{alias}:{rel}": texts[blob] for ref, tree in refs.items()

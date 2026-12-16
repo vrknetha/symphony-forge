@@ -74,14 +74,17 @@ def test_2_runner_builds_a_started_fix(case, land, tmp_path, monkeypatch, reques
                        for event in record["events"])
         assert _without_how_it_went(after) == _without_how_it_went(before)
 
-        # Dirty human-merged fix: folder with local changes is left in place by doctor.tidy_finished.
+        # Dirty human-merged fix: doctor.tidy_finished saves local changes to recovery and removes the folder.
         started_dirty = land.repo.forge("fix", "start", "Dirty fix", "--done", "Dirty fix merged", "--slug", "dirty-fix")
         assert started_dirty.returncode == 0, started_dirty.stderr
         _wait_for(lambda: "dirty-fix is ready; a human merges" in _runner_log(land), timeout=45.0)
         (tmp_path / "repo-fix-dirty-fix" / "local-notes.txt").write_text("keep me\n", encoding="utf-8")
         _human_merge(land, tmp_path, "fix/dirty-fix")
-        _wait_for(lambda: _runner_exited(tmp_path), timeout=45.0)
-        assert (tmp_path / "repo-fix-dirty-fix" / "local-notes.txt").exists()
+        _wait_for(lambda: not (tmp_path / "repo-fix-dirty-fix").exists() and _runner_exited(tmp_path), timeout=45.0)
+        copies = list((land.repo.path / ".git" / "forge" / "recovery" / "dirty-fix").glob("saved-*"))
+        assert len(copies) == 1
+        land.repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+        assert land.repo.git("show", "FETCH_HEAD:local-notes.txt") == "keep me"
         dirty_path = _pr_path(land, "fix/dirty-fix")
         dirty = json.loads(dirty_path.read_text("utf-8"))["body"]
         assert "Human touches: 1\n" in dirty

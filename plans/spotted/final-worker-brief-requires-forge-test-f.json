@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/fullrun.py\tNot done: Worker briefs no longer ask builders to run forge test --full on a branch where the command refuses it\tfinal-worker-brief-requires-forge-test-f",
+      "kind": "bug",
+      "path": "src/forge/fullrun.py",
+      "line": 167,
+      "text": "Not done: Worker briefs no longer ask builders to run forge test --full on a branch where the command refuses it",
+      "from": "blocking",
+      "item": "final-worker-brief-requires-forge-test-f",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tNot done: Final worker briefs still contain the refused branch command as an explicit requirement\tfinal-worker-brief-requires-forge-test-f",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 429,
+      "text": "Not done: Final worker briefs still contain the refused branch command as an explicit requirement",
+      "from": "blocking",
+      "item": "final-worker-brief-requires-forge-test-f",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/fullrun.py\tAfter-merge-only checks now trigger an unnecessary full suite on worker branches",
+      "kind": "edge",
+      "path": "src/forge/fullrun.py",
+      "line": 162,
+      "text": "After-merge-only checks now trigger an unnecessary full suite on worker branches",
+      "from": "review",
+      "item": "final-worker-brief-requires-forge-test-f",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/fullrun.py\tPreserve references to the command when rewriting branch test instructions",
+      "kind": "edge",
+      "path": "src/forge/fullrun.py",
+      "line": 178,
+      "text": "Preserve references to the command when rewriting branch test instructions",
+      "from": "review",
+      "item": "final-worker-brief-requires-forge-test-f",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

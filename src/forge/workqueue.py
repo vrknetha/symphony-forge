@@ -8,11 +8,14 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from forge import board, board_facts, codex, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task
+from forge import approval, board, board_facts, codex, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task
 
 Item = dict[str, Any]
 CHECK_WAIT = "Wait for the checks to finish."
-WINDOW_WAIT = "This work is outside the runner’s seven-day window."
+APPROVER_WAIT = (
+    "Automatic start cannot verify the approver. "
+    "Assign it to yourself with forge assign, or start it manually with forge task start."
+)
 TRAIN = re.compile(r"Forge merge train: (.+) \(do not merge\)")
 NEXT_ITEM = re.compile(r"Next: forge (task start|work|close|merge|land) (\S+)")
 PART_KEY = re.compile(r"(?<![\w/-])[A-Z][A-Z0-9-]*/[A-Z0-9][A-Z0-9-]*(?![\w/-])")
@@ -62,9 +65,8 @@ def move(top: Path, queue: list[Item], item: str, target: str, after: bool) -> i
 
 def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full_run_failed: bool,
          entries: Item | None = None) -> list[Item]:
-    from forge import recovery, runner
+    from forge import recovery
 
-    cutoff = runner.cutoff_time()
     trees = history["worktrees"]
     pr_checks = {pr["headRefName"]: pr for pr in checks if pr.get("headRefName")}
     opened = {pr["headRefName"]: pr for pr in (github or {}).get("open", []) if pr.get("headRefName")}
@@ -149,12 +151,15 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
     for key, (path, record, plan, parts) in planned.items():
         approved = (record.get("approval") or {}).get("hash")
         current_approval = not approved or approved == story.approval_hash(plan)
-        recent = runner.current_story(cutoff, record, (history["best"].get(repo.state_path(f"{key}/{part}"), {})
-                                                       for part in parts))
+        story_owner = task.owner(plan)
 
         @cache
         def plan_wait() -> tuple[str, str] | None:
             return _plan_wait(top, key, record, plan, path, history)
+
+        @cache
+        def approver_ok() -> bool:
+            return approval.runner_is_approver(top, key, record.get("approval") or {})
 
         for part, spec in parts.items():
             item, branch = f"{key}/{part}", f"task/{key}-{part}"
@@ -175,11 +180,12 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             elif pr:
                 status, action = "Waiting", CHECK_WAIT
             elif current_approval:
-                status, action = owner_stops.get(item) or plan_wait() or _unstarted(top, item, spec, parts, history, busy(), title)
+                status, action = (owner_stops.get(item) or plan_wait()
+                                  or _unstarted(top, item, spec, parts, history, busy(), title,
+                                                assigned=bool(task.developer(spec) or story_owner),
+                                                approver_ok=approver_ok))
             else:
                 continue
-            if approved and not recent and status == "Can start now" and stops.recovery(top, item).get("kind") != "routine":
-                status, action = "Waiting", WINDOW_WAIT
             add(item, "Story part", title(item), status, action)
 
     promoted = {state["from_fix"] for _, state, _ in history["copies"] if state.get("from_fix")}
@@ -209,9 +215,6 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             continue
         fixes.add(item)
         status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
-        if (status == "Can start now" and not runner._current(cutoff, state)
-                and stops.recovery(top, item).get("kind") != "routine"):
-            status, action = "Waiting", WINDOW_WAIT
         add(item, "Fix", state.get("title") or state.get("why") or title(item), status, action)
 
     _mark_groups(result, pr_checks, prs)
@@ -244,7 +247,8 @@ def _plan_wait(top: Path, key: str, record: Item, plan: str, path: Path | None, 
 
 
 def _unstarted(top: Path, item: str, spec: Item, parts: Item, history: Item, busy: dict[str, list[str]],
-               title: Callable[[str], str]) -> tuple[str, str]:
+               title: Callable[[str], str], *, assigned: bool = False,
+               approver_ok: Callable[[], bool] | None = None) -> tuple[str, str]:
     main = history["landed"]
     after = plan_scope.after_parts(top, item.split("/", 1)[0], spec, parts, history)
     scope = task.cell_list(spec.get("Scope", ""))
@@ -257,6 +261,8 @@ def _unstarted(top: Path, item: str, spec: Item, parts: Item, history: Item, bus
         blockers = ", ".join(f'“{title(dep)}”' for dep in pending)
         detail = f" before changing {files}" if files else ""
         return "Waiting", f"Wait for {blockers} to merge{detail}." if blockers else "Wait for earlier work to merge."
+    if not assigned and approver_ok is not None and not approver_ok():
+        return "Waiting", APPROVER_WAIT
     return "Can start now", "Start building."
 
 

@@ -545,20 +545,23 @@ $findings
 
 <!-- repair-review -->
 ## Repair review
-The previous review checked commit $reviewed. From this second or later round, check each
-previous finding, fixed or not fixed. Return each not fixed finding with its previous title and
-file. The supplied base shows the diff since that commit; after a merge of the default branch,
-it shows this change's full diff against its new merge base, excluding the default branch's work.
-Read unchanged code as context. Review the listed plan checks and the proof for those checks.
-Do not start a fresh review of the whole branch or proof list.
+The previous review checked commit $reviewed. From this second or later round, recheck only the
+open blocking findings from the previous round listed below. Return each finding that is still
+open with its previous title and file. Do not re-evaluate already-fixed, dismissed, accepted,
+below-bar, or otherwise settled findings; they remain in the settled context above. The supplied
+base shows the diff since that commit; after a merge of the default branch, it shows this change's
+full diff against its new merge base, excluding the default branch's work. Read unchanged code as
+context. Review the listed plan checks and the proof for those checks. Do not start a fresh review
+of the whole branch or proof list.
 If an earlier finding has a migration floor and this change adds or edits no migration,
 score Harm from the evidence in that finding.
 
-Raise new findings for unmet listed plan checks or for P0 problems that happen in normal use.
+Raise new findings for P0 regressions or P0 problems that happen in normal use, and for unmet
+mandatory checks (`Not done:`, `Must:`, `Gate:`, `Constitution:`) or unmet listed plan checks.
 A round-one fix that breaks the main path counts as a P0; score it Harm 4 or more.
 Ordinary findings still open at the round limit become named follow-ups. After two reviews, an open P0 or unmet required finding needs the owner's choice unless a standing policy covers the lower required finding.
 
-Previous round's findings and answers:
+Open blocking findings from the previous round to recheck:
 $findings
 <!-- review-rules -->
 ## This repository's review rules

@@ -7,6 +7,7 @@ import sys
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 
 from forge.git import transport
 from forge.state import locks
@@ -153,8 +154,7 @@ def run(args, execute, cwd):
     while True:
         done = execute()
         said = done.stderr + done.stdout
-        if not done.returncode or not re.search(
-                r"\brate limit\b.*\bexceeded\b|\bexceeded\b.*\brate limit\b|\bHTTP\s+429\b", said, re.I | re.S):
+        if not done.returncode or not RATE_LIMITED.search(said):
             return done
         failed_at, failed_time = time.monotonic(), time.time()
         due, primary, shown = None, False, False  # `due`: wall-clock time the wait ends
@@ -189,6 +189,72 @@ def run(args, execute, cwd):
 DIAL_FAILURE = re.compile(
     r'\b(?:Get|Post|Patch|Put|Delete) "[^"\r\n]+": (?:proxyconnect tcp: )?dial tcp[46]?:')
 
+RATE_LIMITED = re.compile(
+    r"\brate limit\b.*\bexceeded\b|\bexceeded\b.*\brate limit\b|\bHTTP\s+429\b", re.I | re.S)
+_HTTP = re.compile(r"^HTTP/\S+ (\d{3})[^\n]*\n", re.M)
+
+
+def response_parts(text):
+    """Separate headers from gh's JSON output. A paginated read can have several header blocks."""
+    text = text.replace("\r\n", "\n")
+    pages = []
+    matches = list(_HTTP.finditer(text))
+    for index, page in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        # Keep the status line's newline to also handle a response with no headers.
+        lines, _, body = text[page.end() - 1:end].partition("\n\n")
+        headers = {name.lower(): value.strip() for line in lines.splitlines()
+                   for name, sep, value in [line.partition(":")] if sep}
+        pages.append((int(page[1]), headers, body))
+    return pages or [(None, {}, text)]
+
+
+def watched_request(cwd, *args):
+    """Leave rate scheduling to the shared reader, which sees the response headers."""
+    command = ("gh", *args)
+    done = request(command, lambda: transport.run(*command, cwd=cwd, timeout=60))
+    pages = response_parts(done.stdout)
+    status, headers, _ = pages[-1]
+    body = "\n".join(page for _, _, page in pages)
+    more = 'rel="next"' in pages[0][1].get("link", "")
+    etag = headers.get("etag") if len(pages) == 1 and not more else None
+    limited = (status == 429 or status == 403 and (
+        "retry-after" in headers or headers.get("x-ratelimit-remaining") == "0")
+        or done.returncode and RATE_LIMITED.search(done.stderr + body))
+    retry = None
+    if limited:
+        retry = 0
+        after = headers.get("retry-after")
+        if after:
+            try:
+                retry = float(after) if after.isdecimal() else parsedate_to_datetime(after).timestamp() - time.time()
+            except (ValueError, TypeError, OverflowError):
+                pass
+        if headers.get("x-ratelimit-remaining") == "0":
+            try:
+                retry = max(retry, int(headers["x-ratelimit-reset"]) - time.time() + 3)
+            except (KeyError, ValueError):
+                pass
+        if status is None and not retry:
+            # gh pr view cannot print headers. Reuse GitHub's quota lookup for those reads.
+            pool = "graphql" if args[:2] == ("api", "graphql") or args[0] == "pr" else "core"
+            quota = _quota(cwd, fresh=True).get(pool, {})
+            try:
+                if int(quota["remaining"]) == 0:
+                    retry = max(0, int(quota["reset"]) - time.time() + 3)
+            except (KeyError, TypeError, ValueError):
+                pass
+    return done, status, body, etag, retry, more
+
+
+def pull_batch(cwd, numbers):
+    fields = "number headRefName headRefOid baseRefName mergeable state mergeCommit { oid }"
+    pulls = " ".join(f"p{number}: pullRequest(number:{number}) {{ {fields} }}" for number in numbers)
+    query = ("query($owner:String!, $name:String!) { repository(owner:$owner, name:$name) { "
+             + pulls + " } }")
+    return watched_request(cwd, "api", "graphql", "-F", "owner={owner}", "-F", "name={repo}",
+                           "-f", "query=" + query, "--include")
+
 
 def request(args: tuple[str, ...], execute) -> subprocess.CompletedProcess[str]:
     """Retry reads, and writes only when the connection could not be opened."""
@@ -221,11 +287,14 @@ def request(args: tuple[str, ...], execute) -> subprocess.CompletedProcess[str]:
             time.sleep(pause)
             continue
         said = done.stderr + done.stdout
-        if done.returncode and re.search(r"\bHTTP\s+(?:401|403|404)\b", said, re.I):
+        pages = response_parts(done.stdout) if "--include" in args else []
+        status = pages[-1][0] if pages else None
+        if status in (304, 401, 403, 404, 429) or (done.returncode and re.search(
+                r"\bHTTP\s+(?:401|403|404|429)\b", said, re.I)):
             return done
         unreadable = False
         if structured and done.returncode == 0:
-            text = done.stdout.strip()
+            text = ("\n".join(body for _, _, body in pages) if pages else done.stdout).strip()
             try:
                 if ((jq is None and api and "--paginate" in args and "--slurp" not in args)
                         or (jq is not None and jq.endswith("[]"))):

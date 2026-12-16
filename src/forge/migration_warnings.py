@@ -40,9 +40,9 @@ def warnings(top: Path) -> list[str]:
                     "Check the remote and run this command again."]
         fetched["all"] = True
 
-    def added(ref: str) -> dict[int, str]:
+    def added(ref: str, base: str | None = None) -> dict[int, str]:
         result = repo.run("git", "diff", "--name-only", "-z", "--no-renames",
-                          "--diff-filter=A", f"{default}...{ref}", "--",
+                          "--diff-filter=A", f"{base or default}...{ref}", "--",
                           ":(glob)**/migrations/**", cwd=top)
         numbers = {}
         if result.returncode == 0:
@@ -74,7 +74,7 @@ def warnings(top: Path) -> list[str]:
                               f"{default}:{repo.state_path(item)}")
               for branch, ref in branches.items() for item in _items(branch)}
     texts = board._blob_texts(top, [spec for pair in states.values() for spec in pair])
-    changes, names = {}, {}
+    active = {}
     for branch, ref in sorted(branches.items()):
         for item in _items(branch):
             peer_spec, landed_spec = states[branch, item]
@@ -86,12 +86,33 @@ def warnings(top: Path) -> list[str]:
             if (state.get("status") not in ("dropped", "merged", "done")
                     and (landed_spec not in texts or branch.startswith("story/")
                          and story.completed(top, item, default).get("status") != "done")):
-                changes[branch] = own if own is not None and branch == current else added(ref)
-                names[branch] = item
+                active[branch] = (ref, item, state)
             break
+
+    def base_of(branch: str, state: dict) -> str:
+        parent = state.get("stacked_on") if branch.startswith("task/") else None
+        if isinstance(parent, str) and "/" in parent:
+            parent_branch = f"task/{parent.replace('/', '-')}"
+            if parent_branch in active:
+                return active[parent_branch][0]
+        return default
+
     if own is not None:
-        if current not in changes:
+        if current not in active:
             return []
+        ref, _, state = active[current]
+        base = base_of(current, state)
+        if base != default:
+            own = added(ref, base)
+            if not own:
+                return []
+
+    changes, names = {}, {}
+    for branch, (ref, item, state) in active.items():
+        changes[branch] = (own if own is not None and branch == current
+                           else added(ref, base_of(branch, state)))
+        names[branch] = item
+    if own is not None:
         changes = {current: changes.pop(current), **changes}
 
     found = []

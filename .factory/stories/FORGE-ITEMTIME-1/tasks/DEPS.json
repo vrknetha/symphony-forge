@@ -1,0 +1,99 @@
+{
+  "branch": "task/FORGE-ITEMTIME-1-DEPS",
+  "chat": {
+    "approval": "477e6878e9d502e29e34609c848c4a1aadda3808ce4540e9f2d5aa565f24d27d",
+    "claude": null,
+    "conversation": "01a27114-97f2-7f03-adda-1ba55b62a257",
+    "head": null,
+    "start": "60f01e3b3bca7471e7dc7a02c57ad46b7adcdcb1"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "before_start() in src/forge/dependency_time.py",
+      "file": "src/forge/dependency_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 92,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Pre-start wait is dropped when stacking becomes eligible via the runner or another clone",
+      "work": 2
+    },
+    {
+      "area": "before_start() in src/forge/dependency_time.py",
+      "file": "src/forge/dependency_time.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 85,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Cross-story or non-stacking pre-start wait skips approval time when prerequisite already passed review",
+      "work": 1
+    },
+    {
+      "area": "machine_board.derive() in src/forge/board.py",
+      "file": "src/forge/board.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 450,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Live board row cache omits cross-story readiness dependency events",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "74f49ada97a94046a6baccab4a397a0f94b4d96f9a92b6d50b30d82c5acb6d61",
+    "changed": "fd1460215a860cd4ce02fc6284732e21c23744367bb8600dbc3ea90782625c49",
+    "commit": "024e1d20b71161b27f2d722838b178d55c12fb14",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "148acceb-8273-4f55-9246-84c70926a1aa",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T18:27:58.253763+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T20:25:02.817485+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T21:01:15.058533+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T21:01:20.984056+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T21:22:37.977252+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "accab389-9634-4ca4-96c5-3cd80f634e3c",
+    "head": "91a44dd9fd1a8891376ae48a2ff133ebacf2644e",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

@@ -220,7 +220,7 @@ def _task_plan_proof(env, monkeypatch, reports_path: Path) -> None:
     output = result.stdout + result.stderr
     assert result.returncode == 1, output
     report = _case_report(output)
-    assert report["complete"] is True and report["unsharded"] is True, report
+    assert report["complete"] is True and report["unsharded"] is False, report
     assert any(case[0] == "playwright" and "browserless saved item assertion" in case[3]
                for case in report["failed"]), report
     assert "Done-when proof:" not in output, output
@@ -264,7 +264,7 @@ def test_2_client_failures_hold_only_when_main_matches_every_case(land, case, mo
 
     if case == "matches":
         # The plan run proves a passing named Vitest case and reports an unrelated Playwright
-        # failure in the same unsharded runner invocation.
+        # failure in the same runner invocation.
         land.commit(repo.path, "state.json", proof_state, "Make the plan test pass")
         repo.git("push", "-q", "origin", "main")
         _task_plan_proof(land, monkeypatch, receipts_path)

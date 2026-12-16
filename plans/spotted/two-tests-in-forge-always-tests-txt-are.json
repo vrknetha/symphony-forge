@@ -1,0 +1,169 @@
+{
+  "items": [
+    {
+      "key": "bug\t.forge/always-tests.txt\tFunctional: The required-test list makes Forge full runs fail\trestore-full-run-paragraph",
+      "kind": "bug",
+      "path": ".forge/always-tests.txt",
+      "line": 7,
+      "text": "Functional: The required-test list makes Forge full runs fail",
+      "from": "blocking",
+      "item": "restore-full-run-paragraph",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\t.forge/always-tests.txt\tGate: proof list\ta-change-to-review-code-can-pass-its-own",
+      "kind": "bug",
+      "path": ".forge/always-tests.txt",
+      "line": 5,
+      "text": "Gate: proof list",
+      "from": "blocking",
+      "item": "a-change-to-review-code-can-pass-its-own",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\t.forge/always-tests.txt\tGate: related-test selection of the split and review-noise tests\ta-change-to-review-code-can-pass-its-own",
+      "kind": "bug",
+      "path": ".forge/always-tests.txt",
+      "line": 5,
+      "text": "Gate: related-test selection of the split and review-noise tests",
+      "from": "blocking",
+      "item": "a-change-to-review-code-can-pass-its-own",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\t.forge/always-tests.txt\tKeep the required-tests fixture in sync with the new entries\ta-change-to-review-code-can-pass-its-own",
+      "kind": "bug",
+      "path": ".forge/always-tests.txt",
+      "line": 5,
+      "text": "Keep the required-tests fixture in sync with the new entries",
+      "from": "blocking",
+      "item": "a-change-to-review-code-can-pass-its-own",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\t.forge/always-tests.txt\tNot done: A split's decisions survive a later review\ta-change-to-review-code-can-pass-its-own",
+      "kind": "bug",
+      "path": ".forge/always-tests.txt",
+      "line": 5,
+      "text": "Not done: A split's decisions survive a later review",
+      "from": "blocking",
+      "item": "a-change-to-review-code-can-pass-its-own",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\t.forge/always-tests.txt\tTwo required tests (tests/test_prompt_template_byte_limits.py and tests/test_since_7_nov_review_noise.py) are missing from .test_durations, so short_pytest_selection always returns False and forces 6 CI groups.",
+      "kind": "bug",
+      "path": ".forge/always-tests.txt",
+      "line": 5,
+      "text": "Two required tests (tests/test_prompt_template_byte_limits.py and tests/test_since_7_nov_review_noise.py) are missing from .test_durations, so short_pytest_selection always returns False and forces 6 CI groups.",
+      "from": "worker",
+      "item": "FORGE-CI-BUILD-1/CI",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\t.test_durations\tNine test names from the previous review-limit behavior no longer match collected tests.",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 1,
+      "text": "Nine test names from the previous review-limit behavior no longer match collected tests.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\t.test_durations\tNine timing entries still name review cases this change renamed or removed, so the timing inventory check fails.",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 2301,
+      "text": "Nine timing entries still name review cases this change renamed or removed, so the timing inventory check fails.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\t.test_durations\tNot done: Full test suite (1)-(6); full-suite-result of the forge (forge.yml) workflow pass again on the next run on main\tthe-forge-forge-yml-full-test-run-fails",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 4,
+      "text": "Not done: Full test suite (1)-(6); full-suite-result of the forge (forge.yml) workflow pass again on the next run on main",
+      "from": "blocking",
+      "item": "the-forge-forge-yml-full-test-run-fails",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\t.test_durations\tThe recorded test times have no entry for the always-run file tests/test_since_7_nov_review_noise.py, so Forge's small-selection time estimate always fails and every Forge pull request keeps all test groups.",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 1,
+      "text": "The recorded test times have no entry for the always-run file tests/test_since_7_nov_review_noise.py, so Forge's small-selection time estimate always fails and every Forge pull request keeps all test groups.",
+      "from": "worker",
+      "item": "FORGE-FUNCSEL-1/SELECT",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\ttests/test_always_tests_durations.py\tTest: short_pytest_selection returns True for small pull requests\ttwo-tests-in-forge-always-tests-txt-are",
+      "kind": "bug",
+      "path": "tests/test_always_tests_durations.py",
+      "line": 44,
+      "text": "Test: short_pytest_selection returns True for small pull requests",
+      "from": "blocking",
+      "item": "two-tests-in-forge-always-tests-txt-are",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_since_7_nov_review_noise.py\tGate: tests/test_since_7_nov_review_noise.py::test_1_builder_detail_not_done_and_duplicates_are_dropped\tsince-7-nov-2026-first-code-reviews-writ",
+      "kind": "bug",
+      "path": "tests/test_since_7_nov_review_noise.py",
+      "line": 19,
+      "text": "Gate: tests/test_since_7_nov_review_noise.py::test_1_builder_detail_not_done_and_duplicates_are_dropped",
+      "from": "blocking",
+      "item": "since-7-nov-2026-first-code-reviews-writ",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    },
+    {
+      "key": "bug\ttests/test_slack_wake.py\ttest_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume reads stderr_text() synchronously after barrier-3 without waiting for the stderr reader thread, causing flaky AssertionError on busy CI.",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 584,
+      "text": "test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume reads stderr_text() synchronously after barrier-3 without waiting for the stderr reader thread, causing flaky AssertionError on busy CI.",
+      "from": "worker",
+      "item": "two-tests-in-forge-always-tests-txt-are",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pytest_picker_replays_release_changes.py\tThe release v1.2.6 picker replay already selects 70 files on main, leaving zero headroom below its 71-file ceiling for future tests that read a release file.",
+      "kind": "edge",
+      "path": "tests/test_pytest_picker_replays_release_changes.py",
+      "line": 45,
+      "text": "The release v1.2.6 picker replay already selects 70 files on main, leaving zero headroom below its 71-file ceiling for future tests that read a release file.",
+      "from": "worker",
+      "item": "two-tests-in-forge-always-tests-txt-are",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\t.forge/always-tests.txt\tSimpler: infer the approach from the patch \u2192 record the choices",
+      "kind": "simplify",
+      "path": ".forge/always-tests.txt",
+      "line": 5,
+      "text": "Simpler: infer the approach from the patch \u2192 record the choices",
+      "from": "review",
+      "item": "a-change-to-review-code-can-pass-its-own",
+      "status": "done",
+      "closed_by": "two-tests-in-forge-always-tests-txt-are"
+    }
+  ]
+}

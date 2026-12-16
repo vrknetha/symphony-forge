@@ -21,6 +21,8 @@ REFUSALS = {
     "added_work_min_gain": ("forge.toml is not usable: added_work_min_gain must be 3, 4 or 5.", "forge doctor"),
     "models": ("forge.toml's [models] table is not usable: {problem}.",
                "ask your agent to fix forge.toml's [models] table"),
+    "slack": ("forge.toml's [slack] table is not usable: {problem}.",
+              "ask your agent to fix forge.toml's [slack] table"),
     "bad_local": ("forge.local.toml is not usable: {problem}.", "ask your agent to fix forge.local.toml"),
     "local_key": ("forge.local.toml can't set {key}: it holds only tools, workers, reviews and [models] tables, "
                   "so settings the team shares stay in forge.toml.",
@@ -67,12 +69,12 @@ KEYS = {"version": str, "repo": str, "stage": str, "workers": str, "reviews": st
         "review_backup": str, "signoff": str, "sample_data": bool, "runner": str, "test_runner": str, "codex_fast": str, "stop_default": str,
         "merge": str, "stack": str, "auto_more_round": bool, "test_place": str, "checks": list, "interfaces": list,
         "always_test": list, "groups": int, "models": dict, "full_suite_workflow": str, "test_select": str, "release_branch": str,
-        "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str, "runners": str, "aws_account": str, "aws_spend_stop": int}
+        "added_work_min_gain": int, "always_block": list, "cold_read_rounds": int, "task_review_rounds": int, "boxes": str, "runners": str, "aws_account": str, "aws_spend_stop": int, "slack": dict}
 # A client repo without a stage counts as live: prototype rules never reach an app by default.
 DEFAULTS = {"repo": "client", "stage": "live", "workers": "codex", "tools": "both", "test": "", "fast_test": "",
             "signoff": "", "runner": "ubuntu-24.04", "test_runner": "", "codex_fast": "off",
             "stop_default": "narrow", "merge": "human", "stack": "on", "checks": [], "interfaces": [], "always_test": [],
-            "models": {}, "cold_read_rounds": 2, "task_review_rounds": 2, "auto_more_round": False, "boxes": "off", "runners": "off", "aws_account": ""}
+            "models": {}, "slack": {}, "cold_read_rounds": 2, "task_review_rounds": 2, "auto_more_round": False, "boxes": "off", "runners": "off", "aws_account": ""}
 # ponytail: retain stop_default's old values so existing forge.toml files still load.
 FAMILIES = ("codex", "claude", "antigravity")
 CHOICES = {"repo": ("client", "forge-source"), "stage": ("live", "prototype"),
@@ -163,6 +165,10 @@ def _config_text(text: str) -> dict[str, Any]:
     problem = _models_problem(data.get("models", {}))
     if problem:
         refuse(REFUSALS["models"], problem=problem)
+    if "slack" in data:
+        problem = _slack_problem(data["slack"])
+        if problem:
+            refuse(REFUSALS["slack"], problem=problem)
     config = {**DEFAULTS, **data}
     config["test_place"] = test_place(config)
     # Native Codex loads the reader role from shared settings. Give sync the same default as forge read.
@@ -307,7 +313,75 @@ def _models_problem(table: Any) -> str:
     return ""
 
 
+_SLACK_FORBIDDEN = frozenset({"app_token", "bot_token"})
+_SLACK_KEYS = frozenset({"channel", "alias", "bots", "people"})
+_SLACK_USER_ID = re.compile(r"^[UW][A-Za-z0-9]+$")
+_SLACK_CHANNEL_ID = re.compile(r"^[CG][A-Za-z0-9]+$")
+
+
+def _find_slack_secret_key(obj: Any, prefix: str = "") -> str | None:
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            path = f"{prefix}.{key}" if prefix else str(key)
+            if key in _SLACK_FORBIDDEN:
+                return path
+            found = _find_slack_secret_key(value, path)
+            if found is not None:
+                return found
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            found = _find_slack_secret_key(item, f"{prefix}[{idx}]")
+            if found is not None:
+                return found
+    return None
+
+
+def _slack_problem(table: Any) -> str:
+    if not isinstance(table, dict):
+        return "slack must be a table"
+    if secret_path := _find_slack_secret_key(table, "slack"):
+        return (f"{secret_path} is a Slack secret and must not be placed in forge.toml; "
+                "keep Slack tokens in private 0600 ~/.config/forge/slack.toml")
+    for key in table:
+        if key not in _SLACK_KEYS:
+            return f"slack can't set {key}; allowed keys are channel, alias, bots and people"
+    if "channel" in table:
+        channel = table["channel"]
+        if not isinstance(channel, str) or not _SLACK_CHANNEL_ID.fullmatch(channel):
+            return "slack.channel must be a Slack channel ID (C... or G...)"
+    if "alias" in table:
+        alias = table["alias"]
+        if not isinstance(alias, str) or not alias or alias.split() != [alias] or ":" in alias:
+            return "slack.alias must be a single word without ':'"
+    if "bots" in table:
+        bots = table["bots"]
+        if not isinstance(bots, dict):
+            return "slack.bots must be a table mapping bot IDs to Slack user IDs"
+        for bot_id, owner in bots.items():
+            if (not isinstance(bot_id, str) or not bot_id
+                    or not isinstance(owner, str) or not _SLACK_USER_ID.fullmatch(owner)):
+                return "slack.bots must map bot IDs to Slack user IDs (U... or W...)"
+    if "people" in table:
+        people = table["people"]
+        if not isinstance(people, dict):
+            return "slack.people must be a table mapping names to Slack user IDs"
+        seen_people: set[str] = set()
+        for person_name, uid in people.items():
+            if (not isinstance(person_name, str) or not person_name
+                    or person_name.split() != [person_name] or ":" in person_name
+                    or person_name.startswith("@") or person_name.lower() == "forge-all"
+                    or person_name.lower() in seen_people
+                    or not isinstance(uid, str) or not _SLACK_USER_ID.fullmatch(uid)):
+                return ("slack.people must map unique single-word names (without ':' or whitespace) "
+                        "to Slack user IDs (U... or W...)")
+            seen_people.add(person_name.lower())
+    return ""
+
+
 def _config_problem(data: dict[str, Any]) -> str:
+    if secret_path := _find_slack_secret_key(data):
+        return (f"{secret_path} is a Slack secret and must not be placed in forge.toml; "
+                "keep Slack tokens in private 0600 ~/.config/forge/slack.toml")
     if "version" not in data:
         return "it has no version"
     for key, value in data.items():

@@ -208,9 +208,14 @@ def test_9_published_reassignment_reaches_teammate_commands_without_losing_local
     assert next(row for row in dependency_map["parts"] if row["id"] == "SHOP/SHOW")[
         "title"] == "Show when the basket was saved"
     gh.respond("api", "user", "--jq", ".login", stdout="another-dev\n")
+    refused = teammate.forge("task", "start", "SHOP/SAVE")
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert "SHOP/SAVE is assigned to replacement-dev, not another-dev." in refused.stderr
+    assert teammate.git("branch", "--list", "task/SHOP-SAVE") == ""
+    assert teammate.git("ls-remote", "origin", "refs/heads/task/SHOP-SAVE") == ""
+    gh.respond("api", "user", "--jq", ".login", stdout="replacement-dev\n")
     started = teammate.forge("task", "start", "SHOP/SAVE")
     assert started.returncode == 0, started.stdout + started.stderr
-    assert "This part was assigned to replacement-dev; starting it anyway." in started.stderr
     assert teammate.git("ls-remote", "origin", "refs/heads/task/SHOP-SAVE")
     listing = teammate.forge("board", "--json")
     assert listing.returncode == 0, listing.stdout + listing.stderr
