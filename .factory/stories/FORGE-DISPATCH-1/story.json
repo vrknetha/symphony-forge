@@ -1,4 +1,16 @@
 {
+  "approval": {
+    "at": "2026-12-16T14:59:42.251586+00:00",
+    "by": "human-via-Antigravity",
+    "event": "5681",
+    "hash": "66212e98f9485f341938385defddfa49ff335c7778fa59a23a0f5914e8e26c7a",
+    "login": "vrknetha",
+    "plan_hash": "b860ed9fc7f35d9262c9f936367a4b16934e467e",
+    "read_at": "2026-12-14T03:17:45.336371+00:00",
+    "round": 2,
+    "runtime": "antigravity",
+    "session": "101fa4cc-3c05-40e4-9b3a-5c2ea19cf071"
+  },
   "chat": {
     "approval": null,
     "claude": null,
@@ -7,8 +19,8 @@
     "start": "c009154bcb5da8a7c195e831a8e2e21f0456457c"
   },
   "doc": "plans/FORGE-DISPATCH-1.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-13T17:24:24.020632+00:00",
@@ -21,9 +33,16 @@
     {
       "at": "2026-12-14T03:17:45.360627+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-16T14:59:43.331792+00:00",
+      "step": "approved"
     }
   ],
   "title": "Keep ready work moving when one machine is full",
+  "touch_ids": [
+    "b115474dc994c58aa26dbbbd"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
