@@ -1555,11 +1555,90 @@ def test_3_shared_channel_multi_project_routing():
         ))
         assert run_slack("status", "--json").returncode == 0
 
-        # Single-project channel without alias keeps working unchanged.
+        # Single-project channel without alias keeps working unchanged, AND an existing
+        # single-project channel whose alias matches a non-first session still validates.
         write_cfg(base_toml(proj_block(repo_ukti, sessions=["main", "ui"])))
         assert run_slack("status", "--json").returncode == 0
+        write_cfg(base_toml(proj_block(repo_ukti, sessions=["main", "ui"], alias="ui")))
+        assert run_slack("status", "--json").returncode == 0
 
-        # 2. Second-repo `forge-slack setup` merge on existing channel C1:
+        # 2. Interactive setup moving an existing primary repo (repo_ml on C2) onto repo_ukti's
+        #    channel C1 must advertise [Y/n] and honor Enter as main = false (plus non-colliding defaults).
+        import pty
+        import select as _select
+        import socket as _socket
+        import time as _time
+
+        write_cfg(base_toml(
+            proj_block(repo_ukti, channel="C1", sessions=["main"], alias="ukti", main=True)
+            + proj_block(repo_ml, channel="C2", sessions=["main"], main=True),
+        ))
+        master_fd, slave_fd = pty.openpty()
+        pty_output = bytearray()
+        interactive_proc = subprocess.Popen(
+            [sys.executable, "-P", "-m", "forge.slack", "setup"],
+            cwd=repo_ml, env=env,
+            stdin=slave_fd, stdout=slave_fd, stderr=slave_fd,
+            start_new_session=True,
+        )
+        os.close(slave_fd)
+        try:
+            def _wait_prompt(needle: bytes, timeout: float = 10.0) -> None:
+                deadline = _time.monotonic() + timeout
+                while needle not in pty_output:
+                    remaining = deadline - _time.monotonic()
+                    assert remaining > 0, (
+                        f"Timed out waiting for prompt {needle!r}; saw: "
+                        f"{pty_output.decode('utf-8', errors='replace')!r}"
+                    )
+                    ready, _, _ = _select.select([master_fd], [], [], min(0.1, remaining))
+                    if ready:
+                        try:
+                            chunk = os.read(master_fd, 4096)
+                        except OSError:
+                            break
+                        if not chunk:
+                            break
+                        pty_output.extend(chunk)
+
+            for expected_prompt, reply in (
+                (b"Slack app-level token", f"{app_secret}\n".encode()),
+                (b"Slack bot OAuth token", f"{bot_secret}\n".encode()),
+                (b"Your Slack user ID", b"\n"),
+                (b"Slack channel ID", b"C1\n"),
+                (b"Session names", b"\n"),
+                (b"Your friendly name", b"\n"),
+                (b"Project alias", b"\n"),
+                (b"Machine label", b"\n"),
+                (b"Secondary machine/project (main = false)? [Y/n]: ", b"\n"),
+            ):
+                _wait_prompt(expected_prompt)
+                os.write(master_fd, reply)
+            interactive_proc.wait(timeout=15)
+            while True:
+                ready, _, _ = _select.select([master_fd], [], [], 0.1)
+                if not ready:
+                    break
+                try:
+                    chunk = os.read(master_fd, 4096)
+                except OSError:
+                    break
+                if not chunk:
+                    break
+                pty_output.extend(chunk)
+        finally:
+            os.close(master_fd)
+            if interactive_proc.poll() is None:
+                interactive_proc.kill()
+                interactive_proc.wait(timeout=5)
+        pty_text = pty_output.decode("utf-8", errors="replace")
+        assert interactive_proc.returncode == 0, pty_text
+        moved_cfg = tomllib.loads((xdg / "forge" / "slack.toml").read_text(encoding="utf-8"))
+        assert moved_cfg["projects"][str(repo_ml)] == {
+            "channel": "C1", "sessions": ["mainline-main"], "alias": "mainline", "main": False,
+        }
+
+        # 2b. Second-repo `forge-slack setup` merge on existing channel C1:
         #    refusals leave existing slack.toml untouched; valid merge writes both repos.
         cfg_path = xdg / "forge" / "slack.toml"
         cfg_path.unlink()
@@ -1781,6 +1860,27 @@ def test_3_shared_channel_multi_project_routing():
             )
             assert chan_q.empty()
 
+            # (b2) Repeated pre-upgrade missing-checkout channel retries are all refused AND
+            #      duplicate listener warnings are suppressed to a single log entry.
+            inbox_sock = next(p for p in (xdg / "forge" / "slack").iterdir() if p.suffix == ".sock")
+            for _ in range(5):
+                with _socket.socket(_socket.AF_UNIX) as sock:
+                    sock.settimeout(3.0)
+                    sock.connect(str(inbox_sock))
+                    sock.sendall(
+                        json.dumps({
+                            "action": "channel", "channel": "C1", "session": "ukti-ui", "replace": False,
+                        }).encode() + b"\n"
+                    )
+                    with sock.makefile("rb") as sock_stream:
+                        raw_reply = sock_stream.readline()
+                reply = json.loads(raw_reply)
+                assert reply["ok"] is False
+                assert reply["code"] == "checkout_mismatch"
+                assert "omitted its checkout path" in reply["error"]
+            log_after_retries = (xdg / "forge" / "slack" / "listener.log").read_text(encoding="utf-8")
+            assert log_after_retries.count("without a checkout path") == 1
+
             # (c) With both projects main = false, bare <@U1> wakes nobody, while <@U1> mainline: wakes ml-main.
             w_ukti_2 = start_wait(repo_ukti, "ukti-main")
             w_ml_2 = start_wait(repo_ml, "ml-main")
@@ -1800,6 +1900,22 @@ def test_3_shared_channel_multi_project_routing():
             chan_proc.stdin.close()
             chan_proc.wait(timeout=5)
             assert run_slack("stop").returncode == 0
+
+            # 4b. Single-project channel with alias matching a secondary session (`alias = "ui"`,
+            #     `sessions = ["main", "ui"]`) must start cleanly and still route `<@U1> ui:` to `ui`.
+            write_cfg(base_toml(proj_block(repo_ukti, sessions=["main", "ui"], alias="ui")))
+            single_start = run_slack("listen", "--background")
+            assert single_start.returncode == 0, single_start.stderr
+            w_single_main = start_wait(repo_ukti, "main")
+            w_single_ui = start_wait(repo_ukti, "ui")
+            push_event(make_human_msg("ev-single-ui", "1700000210.000100", "<@U1> ui: reach ui"), "env-10")
+            out_single_ui, err_single_ui = w_single_ui.communicate(timeout=5)
+            assert w_single_ui.returncode == 0, err_single_ui
+            assert json.loads(out_single_ui)["event_id"] == "ev-single-ui"
+            assert w_single_main.poll() is None
+            w_single_main.terminate()
+            w_single_main.wait(timeout=5)
+            assert run_slack("stop").returncode == 0
         finally:
             for proc in child_procs:
                 if proc.poll() is None:
@@ -1816,6 +1932,7 @@ def test_3_shared_channel_multi_project_routing():
         assert len((repo_root / "src/forge/templates/skill.md").read_bytes()) < 61_500
         ref_text = (repo_root / "src/forge/templates/run-reference.md").read_text(encoding="utf-8")
         assert "Shared-channel multi-project routing" in ref_text
+        assert "restart any pre-upgrade `forge-slack channel` session" in ref_text
         for synced in (
             repo_root / ".claude/skills/forge/run-reference.md",
             repo_root / ".codex/skills/forge/run-reference.md",

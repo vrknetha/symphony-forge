@@ -464,15 +464,20 @@ def run_setup(
             if existing_project and isinstance(existing_project.get("alias"), str)
             else None
         )
-        default_alias = existing_alias
+        default_alias = (
+            existing_alias
+            if existing_alias and not (shared_peers and existing_alias in peer_tokens)
+            else None
+        )
         if not default_alias and shared_peers:
             candidate_alias = checkout.name
-            if candidate_alias and candidate_alias.split() == [candidate_alias] and ":" not in candidate_alias:
+            if (candidate_alias and candidate_alias.split() == [candidate_alias]
+                    and ":" not in candidate_alias and candidate_alias not in peer_tokens):
                 default_alias = candidate_alias
         if sessions is not None:
             resolved_sessions = [item.strip() for item in sessions]
         else:
-            if existing_sessions:
+            if existing_sessions and not (shared_peers and any(s in peer_tokens for s in existing_sessions)):
                 default_sessions = ", ".join(existing_sessions)
             elif shared_peers and "main" in peer_tokens:
                 default_sessions = f"{default_alias}-main" if default_alias else "project-main"
@@ -516,7 +521,7 @@ def run_setup(
             )
             raw_sec = input(prompt).strip().lower()
             if not raw_sec:
-                resolved_secondary = True if (peer_has_main and existing_project is None) else None
+                resolved_secondary = True if default_secondary else None
             elif raw_sec in ("y", "yes"):
                 resolved_secondary = True
             else:

@@ -1,5 +1,5 @@
 """The owner-only local inbox shared by all of a person's Slack sessions."""
-from collections import deque
+from collections import OrderedDict, deque
 from contextlib import contextmanager
 import hashlib
 import json
@@ -245,6 +245,7 @@ class LocalInbox:
         self._queues: dict[tuple[str, str], deque] = {}
         self._dropped: dict[tuple[str, str], int] = {}
         self._codex: dict[tuple[str, str], tuple[str, str]] = {}
+        self._warned_mismatches: OrderedDict[tuple[str, str, str, str | None, str | None], None] = OrderedDict()
         self._stop = Event()
         self._load_bindings(allowed_sessions)
 
@@ -593,22 +594,53 @@ class LocalInbox:
             if self._session_checkouts:
                 expected_checkout = self._session_checkouts.get(key)
                 req_checkout = request.get("checkout")
-                if (expected_checkout is None
-                        or not isinstance(req_checkout, str) or not req_checkout
-                        or req_checkout != expected_checkout):
-                    self._logger.warning(
-                        "Rejected Slack %s registration for session %s on channel %s: "
-                        "checkout %r does not match configured project %r.",
-                        action, session, channel, req_checkout, expected_checkout,
+                has_checkout = isinstance(req_checkout, str) and bool(req_checkout)
+                if expected_checkout is None or not has_checkout or req_checkout != expected_checkout:
+                    mismatch_key = (
+                        action,
+                        channel,
+                        session,
+                        req_checkout if has_checkout else None,
+                        expected_checkout,
+                    )
+                    should_warn = False
+                    with self._lock:
+                        if mismatch_key not in self._warned_mismatches:
+                            self._warned_mismatches[mismatch_key] = None
+                            if len(self._warned_mismatches) > 256:
+                                self._warned_mismatches.popitem(last=False)
+                            should_warn = True
+                    if should_warn:
+                        if not has_checkout:
+                            self._logger.warning(
+                                "Rejected Slack %s registration for session %s on channel %s "
+                                "without a checkout path (likely a pre-upgrade client; further "
+                                "identical rejections will be suppressed). Restart forge-slack %s "
+                                "%s from %s.",
+                                action, session, channel, action, session,
+                                expected_checkout or "its configured project checkout",
+                            )
+                        else:
+                            self._logger.warning(
+                                "Rejected Slack %s registration for session %s on channel %s: "
+                                "checkout %r does not match configured project %r "
+                                "(further identical rejections will be suppressed).",
+                                action, session, channel, req_checkout, expected_checkout,
+                            )
+                    error_msg = (
+                        f"Slack {action} registration for session {session} on channel {channel} "
+                        "omitted its checkout path. Restart this session from the configured "
+                        "project checkout."
+                        if not has_checkout
+                        else (
+                            f"Checkout {req_checkout} no longer owns Slack session {session} on "
+                            f"channel {channel}. Re-run from the configured project checkout."
+                        )
                     )
                     _send_bounded(connection, {
                         "ok": False,
                         "code": "checkout_mismatch",
-                        "error": (
-                            f"Checkout {req_checkout or '(unspecified)'} no longer owns Slack "
-                            f"session {session} on channel {channel}. Re-run from the configured "
-                            "project checkout."
-                        ),
+                        "error": error_msg,
                     })
                     return
             if action == "bind":

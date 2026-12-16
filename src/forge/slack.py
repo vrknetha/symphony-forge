@@ -129,7 +129,8 @@ def config(directory: Path) -> dict:
             raise ValueError("Set main to true or false in [projects] in slack.toml.")
         by_channel.setdefault(channel, []).append((project_path, project))
     for channel, entries in by_channel.items():
-        shared = len(entries) > 1
+        if len(entries) <= 1:
+            continue
         seen_aliases: set[str] = set()
         seen_sessions: set[str] = set()
         token_targets: dict[str, tuple[str, str]] = {}
@@ -137,18 +138,17 @@ def config(directory: Path) -> dict:
         for project_path, project in entries:
             alias = project.get("alias")
             sessions = project["sessions"]
-            if shared:
-                if not alias:
-                    raise ValueError(
-                        f"Projects sharing Slack channel {channel} must each set a distinct alias "
-                        "in slack.toml (pass --alias in forge-slack setup)."
-                    )
-                if alias in seen_aliases:
-                    raise ValueError(
-                        f"Duplicate alias '{alias}' on shared Slack channel {channel}; "
-                        "give each project on that channel a distinct alias in slack.toml."
-                    )
-                seen_aliases.add(alias)
+            if not alias:
+                raise ValueError(
+                    f"Projects sharing Slack channel {channel} must each set a distinct alias "
+                    "in slack.toml (pass --alias in forge-slack setup)."
+                )
+            if alias in seen_aliases:
+                raise ValueError(
+                    f"Duplicate alias '{alias}' on shared Slack channel {channel}; "
+                    "give each project on that channel a distinct alias in slack.toml."
+                )
+            seen_aliases.add(alias)
             if project.get("main", True):
                 main_count += 1
             for sess_name in sessions:
@@ -167,17 +167,16 @@ def config(directory: Path) -> dict:
                         "aliases and session names in slack.toml."
                     )
                 token_targets[sess_name] = target
-            if alias is not None:
-                alias_target = (project_path, sessions[0])
-                existing_target = token_targets.get(alias)
-                if existing_target is not None and existing_target != alias_target:
-                    raise ValueError(
-                        f"Routing token '{alias}' collides across aliases and sessions on "
-                        f"Slack channel {channel}; give every project on that channel distinct "
-                        "aliases and session names in slack.toml."
-                    )
-                token_targets[alias] = alias_target
-        if shared and main_count > 1:
+            alias_target = (project_path, sessions[0])
+            existing_target = token_targets.get(alias)
+            if existing_target is not None and existing_target != alias_target:
+                raise ValueError(
+                    f"Routing token '{alias}' collides across aliases and sessions on "
+                    f"Slack channel {channel}; give every project on that channel distinct "
+                    "aliases and session names in slack.toml."
+                )
+            token_targets[alias] = alias_target
+        if main_count > 1:
             raise ValueError(
                 f"Multiple projects on shared Slack channel {channel} have main = true; "
                 "set main = false (or pass --secondary) on secondary projects in slack.toml."
@@ -206,7 +205,7 @@ def channel_routing(data: dict) -> tuple[
             session_checkouts[(channel, sess_name)] = project_path
         alias = project.get("alias")
         if isinstance(alias, str) and alias:
-            tokens[alias] = sessions[0]
+            tokens.setdefault(alias, sessions[0])
         if project.get("main", True):
             main_session[channel] = sessions[0]
         else:
