@@ -26,6 +26,16 @@ Unfinished-work recovery audit:
 3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
    upgrade journey while fresh-repo tests own setup and adoption.
 4. No production seam is needed; use the real installed binary and Git/GitHub test edge.
+
+Orphan runner recovery audit:
+1. Protect automatic runner pickup of worktree-less pre-upgrade work on the first eligible runner
+   pass after the merged upgrade reaches the local default branch, without `forge next` or a new
+   start, while excluding the upgrade's own fix and shipping the setup/upgrade guide text.
+2. A release could omit the upgrade pin boundary, skip shared inventory pickup on the first pass
+   after upgrade, or pick up the upgrade's own fix.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
+   upgrade journey while `tests/test_orphan_runner.py` owns fresh-repo setup.
+4. No production seam is needed; use the real installed runner and Git/GitHub test edge.
 """
 
 import hashlib
@@ -524,6 +534,32 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         f'[stop {parked_item} {parked_sig}] "This fix pins Forge v1.0.0, but the default branch pins Forge {release}."\n',
         encoding="utf-8",
     )
+    # Seed a worktree-less pre-upgrade fix pushed only to origin so the installed runner must
+    # discover and finish it on its first eligible pass after the upgrade lands on local main.
+    orphan_item = "orphan-before-upgrade"
+    orphan_branch = f"fix/{orphan_item}"
+    orphan_tree = tmp_path / f"repo-fix-{orphan_item}"
+    upgrade.repo.git("worktree", "add", "-q", "-b", orphan_branch, str(orphan_tree), "main")
+    orphan_state = json.dumps({
+        "branch": orphan_branch,
+        "status": "started",
+        "why": "Recover a worktree-less fix present before upgrade",
+        "done_when": "The pre-upgrade orphan fix is picked up after upgrade",
+        "kind": "mechanical",
+        "steps": [{"step": "start", "at": "2026-11-10T00:00:00+00:00"}],
+    })
+    upgrade.env.commit(orphan_tree, f".factory/fixes/{orphan_item}.json", orphan_state)
+    upgrade.env.commit(
+        orphan_tree,
+        "orphan-before-upgrade.txt",
+        "Pre-upgrade orphan work\n",
+        "Pre-upgrade orphan work\n\nProof list:\n- Done when: check: The pre-upgrade orphan fix is picked up after upgrade",
+    )
+    upgrade.repo.git("push", "-q", "-u", "origin", orphan_branch, cwd=orphan_tree)
+    upgrade.repo.git("worktree", "remove", "--force", str(orphan_tree))
+    upgrade.repo.git("branch", "-D", orphan_branch)
+    upgrade.repo.git("update-ref", "-d", f"refs/remotes/origin/{orphan_branch}")
+    assert not orphan_tree.exists()
     other = _other_repo(tmp_path, upgrade.repo.bin)
     hold_agents(upgrade.env)
     # Hold only the other repo's reader, not this upgrade's review service.
@@ -637,6 +673,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "item cards & anti-noise" in guide
             assert "forge migrate" not in guide
             assert "migrate-skill.md" not in guide
+            assert "New and adopted repos get runner recovery from setup." in guide
+            assert "(excluding upgrade's fix)." in guide
             assert_unfinished_work_guide(guide)
             settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
             assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref
@@ -723,13 +761,29 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     assert "Human touches: 0\n" in body(upgrade.env.gh_calls("pr", "edit")[-1])
 
     # After upgrade, pause the unrelated after-upgrade fix through the CLI without recreating the
-    # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old.
+    # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old
+    # as well as pick up orphan-before-upgrade on its FIRST eligible pass without `forge next`
+    # or a new start (independently of parked-old, after-upgrade, or timer rescans).
+    assert not orphan_tree.exists()
     stopped_after = installed_repo.forge("stop", item)
     assert stopped_after.returncode == 0, stopped_after.stdout + stopped_after.stderr
     upgrade.env.open_pr("")
     upgrade.env.gh.respond("pr", "view", stdout=json.dumps({"url": "https://github.com/acme/shop/pull/7"}))
-    upgrade.env.reviews(CLEAN, CLEAN)
+    upgrade.env.reviews(CLEAN, CLEAN, CLEAN, CLEAN)
     state_file = tmp_path / "config" / "forge" / "runner.json"
+    release_others = tmp_path / "release-other-items"
+    gh_path = upgrade.repo.bin / "gh"
+    gh_original = gh_path.read_text(encoding="utf-8")
+    hold_hook = (
+        "import os as _hold_os, pathlib as _hold_p, time as _hold_t\n"
+        f"_hold_cwd = _hold_os.getcwd()\n"
+        f"if ({parked_item!r} in _hold_cwd or {item!r} in _hold_cwd) and not _hold_p.Path({release_others.as_posix()!r}).exists():\n"
+        "    _hold_end = _hold_t.monotonic() + 60\n"
+        f"    while not _hold_p.Path({release_others.as_posix()!r}).exists() and _hold_t.monotonic() < _hold_end:\n"
+        "        _hold_t.sleep(0.05)\n"
+    )
+    first_nl = gh_original.index("\n") + 1
+    gh_path.write_text(gh_original[:first_nl] + hold_hook + gh_original[first_nl:], encoding="utf-8")
 
     def _upgrade_runner_detail() -> str:
         log = (runner_dir / "runner.log").read_text("utf-8") if (runner_dir / "runner.log").exists() else ""
@@ -757,23 +811,46 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             run_installed.setenv("PYTHONPATH", os.pathsep.join(
                 filter(None, (str(idle_site), os.environ.get("PYTHONPATH")))))
             run_installed.setenv("FORGE_RUNNER_TICK", "0.05")
-            run_installed.setenv("FORGE_RUNNER_PASS", "0.2")
+            # Disable periodic timer rescans so orphan pickup must happen on the first eligible pass.
+            run_installed.setenv("FORGE_RUNNER_PASS", "3600")
             run_installed.setenv("FORGE_NETWORK_RETRY_WAIT", "0.05")
             started_runner = installed_repo.forge("lanes")
             assert started_runner.returncode == 0, started_runner.stdout + started_runner.stderr
+        # While parked-old and after-upgrade are still held in their first GitHub call (neither has
+        # exited to trigger another pass) and timer rescans are disabled, orphan-before-upgrade must
+        # already be picked up on the runner's first eligible pass and reach Ready.
         _wait_for(
-            lambda: (runner_dir / "runner.log").exists()
-            and f"Ready: {parked_item} has a clean review and green checks." in (runner_dir / "runner.log").read_text("utf-8")
-            and f"{parked_item} is ready; a human merges its pull request" in installed_repo.forge("next", "--offline").stdout,
+            lambda: orphan_tree.is_dir()
+            and (runner_dir / "runner.log").exists()
+            and f"Ready: {orphan_item} has a clean review and green checks." in (runner_dir / "runner.log").read_text("utf-8"),
             timeout=60,
             detail=_upgrade_runner_detail,
         )
+        log_during_first_pass = (runner_dir / "runner.log").read_text("utf-8")
+        assert f"Ready: {parked_item}" not in log_during_first_pass, log_during_first_pass
+        assert f"Ready: {item}" not in log_during_first_pass, log_during_first_pass
+        # Now release parked-old and after-upgrade and confirm parked-old also completes recovery.
+        release_others.touch()
+        _wait_for(
+            lambda: (runner_dir / "runner.log").exists()
+            and f"Ready: {parked_item} has a clean review and green checks." in (runner_dir / "runner.log").read_text("utf-8")
+            and f"{parked_item} is ready; a human merges its pull request" in installed_repo.forge("next", "--offline").stdout
+            and f"{orphan_item} is ready; a human merges its pull request" in installed_repo.forge("next", "--offline").stdout,
+            timeout=90,
+            detail=_upgrade_runner_detail,
+        )
         assert f'version = "{release}"' in (parked_tree / "forge.toml").read_text(encoding="utf-8")
+        assert orphan_tree.is_dir()
+        assert f'version = "{release}"' in (orphan_tree / "forge.toml").read_text(encoding="utf-8")
+        assert f"[{name}]" not in (runner_dir / "runner.log").read_text("utf-8")
         offline_after = installed_repo.forge("next", "--offline")
         assert offline_after.returncode == 0, offline_after.stderr
         assert f"{parked_item} is ready; a human merges its pull request" in offline_after.stdout, offline_after.stdout
+        assert f"{orphan_item} is ready; a human merges its pull request" in offline_after.stdout, offline_after.stdout
         assert "This fix pins Forge v1.0.0" not in offline_after.stdout, offline_after.stdout
     finally:
+        release_others.touch()
+        gh_path.write_text(gh_original, encoding="utf-8")
         if state_file.is_file():
             pid = json.loads(state_file.read_text(encoding="utf-8")).get("pid")
             if isinstance(pid, int):
