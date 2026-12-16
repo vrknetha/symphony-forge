@@ -146,26 +146,41 @@ def _stop_runner(config_dir: Path) -> None:
         pid = int(json.loads(info.read_text(encoding="utf-8")).get("pid", 0))
     except (OSError, ValueError):
         return
-    if pid <= 0:
+    if pid <= 0 or pid == os.getpid():
         return
     if os.name == "nt":
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, timeout=10)
-    else:
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except OSError:
-            return
-        deadline = time.monotonic() + 2.5
+        deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline and not _lock_is_free(lock):
             time.sleep(0.05)
-        if not _lock_is_free(lock):
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except OSError:
-                return
-    deadline = time.monotonic() + 5.0
-    while time.monotonic() < deadline and not _lock_is_free(lock):
-        time.sleep(0.05)
+        return
+    try:
+        pgid = os.getpgid(pid)
+        use_group = pgid == pid and pgid != os.getpgid(0)
+    except OSError:
+        use_group = False
+
+    def signal_runner(sig: int) -> bool:
+        try:
+            if use_group:
+                os.killpg(pid, sig)
+            else:
+                os.kill(pid, sig)
+            return True
+        except OSError:
+            return False
+
+    def gone() -> bool:
+        return _lock_is_free(lock) and not signal_runner(0)
+
+    if signal_runner(signal.SIGTERM):
+        deadline = time.monotonic() + 2.5
+        while time.monotonic() < deadline and not gone():
+            time.sleep(0.05)
+    if not gone() and signal_runner(signal.SIGKILL):
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline and not gone():
+            time.sleep(0.05)
 
 
 @pytest.mark.platform
@@ -211,10 +226,10 @@ def test_4_vm_publishes_and_resumes(land, tmp_path, monkeypatch, claude_payload)
         "FORGE_RUNNER_TICK": "0.05", "FORGE_RUNNER_PASS": "0.2",
     })
 
-    def run_vm(*cmd: str) -> subprocess.CompletedProcess[str]:
+    def run_vm(*cmd: str, env_override: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, str(owner.bin / "forge"), *cmd],
-            cwd=vm_dir, env=vm_env, capture_output=True, text=True,
+            cwd=vm_dir, env=env_override or vm_env, capture_output=True, text=True,
             stdin=subprocess.DEVNULL, timeout=120,
         )
 
@@ -335,14 +350,17 @@ def test_4_vm_publishes_and_resumes(land, tmp_path, monkeypatch, claude_payload)
         assert "SHOP-1/TWO" not in fresh_text, fresh_text
 
         # Under merge = "agent", agent merge still requires Ready: unready SHOP-1/TWO is refused,
-        # while Ready SHOP-1/ONE merges cleanly.
+        # while Ready SHOP-1/ONE merges cleanly. Stop the VM runner first so its background
+        # forge.toml-triggered fetch/merge does not race these direct merge commands.
+        _stop_runner(vm_config)
         _agent(land)
         vm.git("fetch", "-q", "origin")
         vm.git("pull", "-q", "--ff-only", "origin", "main")
-        unready_merge = run_vm("merge", "SHOP-1/TWO")
+        no_runner = {**vm_env, "FORGE_NO_RUNNER": "1"}
+        unready_merge = run_vm("merge", "SHOP-1/TWO", env_override=no_runner)
         assert unready_merge.returncode != 0
         assert "head changed" in unready_merge.stderr or "ready record" in unready_merge.stderr, unready_merge.stderr
-        ready_merge = run_vm("merge", "SHOP-1/ONE")
+        ready_merge = run_vm("merge", "SHOP-1/ONE", env_override=no_runner)
         assert ready_merge.returncode == 0, ready_merge.stdout + ready_merge.stderr
         assert (owner.bin / "merged-task-SHOP-1-ONE").exists()
     finally:
