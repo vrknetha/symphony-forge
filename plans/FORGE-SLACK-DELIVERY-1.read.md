@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-17T11:37:10.625404+00:00
-seconds: 201.903
-read_hash: 1696b71ca8523c3ae836104009352c503a903280
-round: 1
-passed: no
-doc_seen: 1696b71ca8523c3ae836104009352c503a903280
+read_at: 2026-12-17T11:49:42.929449+00:00
+seconds: 55.758
+read_hash: d556bccf1b9580ffb1d903d50afebc10d21955cd
+round: 2
+passed: yes
+doc_seen: d556bccf1b9580ffb1d903d50afebc10d21955cd
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: e9c22f5cc2a7ec6aab8fcbc191394dbe5550906b
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a283c7-aa16-7271-8b22-f8b46f545705
 session:
 loop_choice:
 loop_reason:
 read_bar: narrow
-run_started_at: 2026-12-17T11:33:48.578978+00:00
-run_ended_at: 2026-12-17T11:37:10.471448+00:00
+run_started_at: 2026-12-17T11:48:47.067891+00:00
+run_ended_at: 2026-12-17T11:49:42.815819+00:00
 ---
 # Cold read notes
 
@@ -87,3 +87,13 @@ Only a genuine trade-off goes to the human, as a question with options.
 10. Advisory: Split: DELIVER-ALL-AND-STATUS → ordinary delivery and rejected-mention reporting.
    Raise: Plan gap. `plans/FORGE-SLACK-DELIVERY-1.md:75` combines live delivery configuration with independent warning and status reporting. Configuration starts at `src/forge/slack.py:150–188`, while reporting uses `src/forge/slack_inbox.py:451–478` and `src/forge/slack.py:344–398`. Split the outcomes, keep their respective guide updates with them, and run the combined upgrade proof last.
    Gain 2, Work 2, Harm 2
+
+## Round 2
+
+11. Advisory: The delivery-setting task lacks its required coordinator guide update.
+   Raise: Gate. `plans/FORGE-SLACK-DELIVERY-1.md:83–84` introduces `deliver` in `DELIVER-ALL` but assigns the `skill.md` update exclusively to the following task. `AGENTS.md:52` requires a matching coordinator or builder template update when a setting changes. Include the delivery-setting update to `src/forge/templates/skill.md:118` and its synced copies in `DELIVER-ALL` so that part can pass review independently.
+   Gain 4, Work 1, Harm 2
+
+12. Advisory: The first task using `eligible_projects` lacks its definition.
+   Raise: Plan gap. `plans/FORGE-SLACK-DELIVERY-1.md:47` requires `BOT-THREAD-FOLLOW` to use `eligible_projects`, but line 57 defines it only in the later `DELIVER-ALL` task. `src/forge/worker.py:827–834` supplies builders with detailed instructions only for their covered items. Define the bot eligibility rule in item 2 and reuse it in item 3 so both tasks apply the same project-specific owner checks.
+   Gain 3, Work 1, Harm 2
