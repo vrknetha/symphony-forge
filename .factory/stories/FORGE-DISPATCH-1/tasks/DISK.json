@@ -195,7 +195,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -242,13 +242,21 @@
     {
       "at": "2026-12-17T02:47:19.788308+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-17T02:47:25.701527+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "5c06a0f650182ef3191c9850cee5e6151fdaa228",
-    "keys": {},
-    "round": null
+    "close": "d5dd9a77-add0-4438-a255-aa119197b954",
+    "head": "31380808d33dc6e12524e8cae0a0a212478349e4",
+    "keys": {
+      "the open P0 a commit subject alone lets recovery adopt an already-used task branch in src/forge/workqueue.py": 1,
+      "the open P0 recovery can discard local edits to the roadmap and carried plan files in src/forge/workqueue.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
