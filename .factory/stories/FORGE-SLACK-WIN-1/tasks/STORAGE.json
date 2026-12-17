@@ -192,7 +192,7 @@
     },
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "status": "fixing",
   "steps": [
     {
@@ -258,6 +258,11 @@
       "choice": "more",
       "round": 4,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-17T16:17:54.052827+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -270,10 +275,13 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "361a1646-f3a4-4262-ae35-945f0865e9bd",
-    "head": "2e9eda7f6268c97d3c22bdfc27d1e7069a04377a",
-    "keys": {},
-    "round": 3
+    "close": "1b5b19f3-7ab0-47d3-830d-640cdacaec1c",
+    "head": "7b945ed2c2369fa4863d1c800bad440c2dcff324",
+    "keys": {
+      "the open P0 windows checkout matching can overwrite a distinct project's slack configuration in src/forge/slack_platform.py": 1,
+      "the open P0 windows setup follows symlinks before rejecting them in src/forge/slack_setup.py": 1
+    },
+    "round": 4
   },
   "touch_ids": [
     "43d60792efad8c8f5e2d8e79",
