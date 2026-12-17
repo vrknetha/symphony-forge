@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T16:10:04.529250+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T16:11:12.428448+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "67780cac4993c5bacef80b963d463dc3d6518a0c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The scheduled forge-next (forge-next.yml) run fails on main"
+  "why": "The scheduled forge-next (forge-next.yml) run fails on main",
+  "worker": "antigravity"
 }
