@@ -29,5 +29,10 @@
   },
   "touch_tracking": true,
   "why": "Cut Forge v1.2.66 with release notes covering all client-visible changes since v1.2.65",
-  "worker": "antigravity"
+  "worker": "antigravity",
+  "worker_question": {
+    "at": "2026-12-17T18:32:22.711927+00:00",
+    "question": "Question:\nCan you run `forge fix amend` to add `forge.toml` to Done-when so I can commit the `v1.2.66` pin and finish the tests?",
+    "wait_id": "8c415b6f-6b92-47e1-861b-2098d1aafefe"
+  }
 }
