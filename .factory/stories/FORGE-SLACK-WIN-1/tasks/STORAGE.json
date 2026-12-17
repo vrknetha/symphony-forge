@@ -126,7 +126,7 @@
       "gain": 5,
       "harm": 4,
       "line": 100,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 4,
       "security": true,
@@ -139,61 +139,64 @@
       "gain": 4,
       "harm": 4,
       "line": 87,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 4,
       "security": false,
       "title": "Windows checkout matching can overwrite a distinct project's Slack configuration",
       "work": 2
+    },
+    {
+      "area": "test_3_windows_acl_and_reparse_refusal() in tests/test_slack_windows.py",
+      "file": "tests/test_slack_windows.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 513,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Gate: case-sensitive Windows checkout preservation test",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "165243ab197360f1cdbe0723df071a6e21e42a187a1c03246d9e10a26bdab47b",
-    "changed": "d99556d0fe48c49e4907953d25f34522cb27f1d9238a3d86ddbad235224a1ab5",
-    "commit": "7e7bcc82974ace41fa98c8dfe0a42972393c1b23",
+    "branch_diff": "f9aca386537281e2cfc914992e29d076b85c33a5105ddc48fc52f1cd43015ed8",
+    "changed": "4d540e2b135bbdf435dac20136129c74cd08af8ec3fd26fdbc418726107c6d6f",
+    "commit": "94402b94c3761ec1ad6b55ba0c5d9fd67ef76411",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 10,
-      "2": 11
+      "1": 12
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - running setup after repairing a previously writable configuration directory containing a malicious symlink.\n`_load_existing` calls `exists()` on both the directory and configuration file before checking for reparse points. [Python's documentation](https://docs.python.org/3.11/library/pathlib.html#pathlib.Path.exists) confirms this follows the symlink. A link targeting a remote SMB share can therefore initiate [outbound authentication](https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-ntlm-blocking) before setup refuses it. The same ordering occurs in `_write_validated`, `ensure_private_dir`, `exclusive_lock` and `is_lock_held`. Use a non-following `lstat` check first, treating only a missing path as absent.",
-        "file": "src/forge/slack_setup.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 100,
-        "priority": "P1",
-        "title": "Windows setup follows symlinks before rejecting them",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - configuring two repositories whose names differ only by case in a case-sensitive Windows directory.\n`normalize_checkout` unconditionally lowercases resolved paths. Windows supports [per-directory case sensitivity](https://learn.microsoft.com/en-us/windows/wsl/case-sensitivity), so `C:\\work\\API` and `C:\\work\\api` can be different repositories. `find_project` treats them as identical, and `slack_setup.py:558,651` consequently replaces the first project's channel and sessions when configuring the second. Use filesystem identity for existing paths, with normalized spelling as a fallback when identity is unavailable. Apply the same comparison to project lookup and peer exclusion.",
-        "file": "src/forge/slack_platform.py",
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - running the Windows regression suite without permission to enable directory case sensitivity.\nThe conditional at line 513 silently bypasses both setup runs and all assertions that distinct repositories retain separate configurations when fsutil fails. [Microsoft documents](https://learn.microsoft.com/en-us/windows/wsl/case-sensitivity) that enabling case sensitivity requires elevated permissions. The test can therefore report success without exercising the repaired data-loss scenario. The simulated identity checks in test_1 call a private helper and cannot catch incorrect project selection or overwriting during setup. Require successful case-sensitivity provisioning in the Windows proof or provide an equivalent command-level regression that always runs.",
+        "file": "tests/test_slack_windows.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 4,
-        "harm": 4,
-        "line": 87,
+        "harm": 3,
+        "line": 513,
         "priority": "P1",
-        "title": "Windows checkout matching can overwrite a distinct project's Slack configuration",
-        "work": 2
+        "title": "Gate: case-sensitive Windows checkout preservation test",
+        "work": 1
       }
     ],
-    "id": "95ba9ab6-fd45-4bee-90b5-8c9e341cb97f",
-    "last_finding_number": 11,
+    "id": "4b9fca3c-9953-463d-a78c-030d949372d7",
+    "last_finding_number": 12,
     "review_inputs": {
-      "cited": "b6343f0a847981ed25b4e05570319e1369fa2a9531229321947c211cd49d05fd",
-      "product": "af79c979c6012ed8e08fcf426be7b7dfe22da5a3ed301cf59cb430b34a6a6b5b",
-      "proof": "e6bc7a97a293b26d58454567bcfb4f4baac07e053c25e4700b76e1e753a13b84",
+      "cited": "ef6fa7f6230ddffb138c32c3e32cbfe54880a80c4ecbfb98b6f3d02956bc1ce7",
+      "product": "a66d1c5551840c5e79bedb2be25b076cec0e3a7c0822bb5f604a7d75495ffe36",
+      "proof": "552a472af0e75c71dc00db9b81c63a3aa6144c8066505bb6fb1ece832a7d259a",
       "requirements": "fae6ce5d3dda2a464c103f2a014a27c2858e13d72d522c3a0ed383340e2b2620",
       "review_level": "P1",
-      "tests_workflows": "3e41cb0bf3cc1d0bcb07931b292d40922a53c28b53e221f24944b283ce170d7e"
+      "tests_workflows": "29c5d0ca2811ceb61eb4180111c401844f5b25364d957afcb34a97bc60c272e8"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T09:47:47.576944+00:00",
@@ -263,6 +266,10 @@
       "at": "2026-12-17T16:17:54.052827+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T16:25:03.406808+00:00",
+      "step": "review"
     }
   ],
   "stop": {

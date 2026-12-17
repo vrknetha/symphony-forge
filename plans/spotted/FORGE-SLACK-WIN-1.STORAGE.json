@@ -131,6 +131,17 @@
       "item": "FORGE-SLACK-WIN-1/STORAGE",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_windows.py\tGate: case-sensitive Windows checkout preservation test",
+      "kind": "edge",
+      "path": "tests/test_slack_windows.py",
+      "line": 513,
+      "text": "Gate: case-sensitive Windows checkout preservation test",
+      "from": "review",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
