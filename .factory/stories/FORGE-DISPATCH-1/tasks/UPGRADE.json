@@ -9,8 +9,73 @@
     "start": "4d188dee9b2aa89cb21b1bcc161f6bd73729cb10"
   },
   "human_touches": 0,
+  "known": [
+    {
+      "area": "test_4_setup_ships_the_work_queue.exercise() in tests/test_work_queue.py",
+      "file": "tests/test_work_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 257,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: New and existing repos get the same behavior through the normal install and upgrade paths.",
+      "work": 2
+    },
+    {
+      "area": "test_4_setup_ships_the_work_queue.exercise() in tests/test_work_queue.py",
+      "file": "tests/test_work_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 249,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_4_setup_ships_the_work_queue disables installed Git hooks during dispatch",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4da34024f8e7c790fb03f9b7aed230c87f6420ac783f4990c879555beb25dab6",
+    "changed": "4d63185e25ce436ee8660dc9970e4b85da044d44c93fba3f6196779a8a344d66",
+    "commit": "0907914e16703e1109d669f947b5f2a497cfcc18",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - Fresh and adopted repositories dispatch work after the owner changes queue priority and holds a part.\nThe setup test moves queued fixes, then approves a separate story and waits only for SHOP/T1 to start. A runner that ignores saved priority and holds and simply starts the first plan row would pass both setup cases. Only the upgrade journey observes non-default dispatch order and a skipped held part. Exercise the same observable dispatch behavior through fresh init and adoption so the test establishes parity across all three paths.",
+        "file": "tests/test_work_queue.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 257,
+        "priority": "P1",
+        "title": "Test: New and existing repos get the same behavior through the normal install and upgrade paths.",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - The installed runner creates a task checkout in a freshly initialized or adopted repository.\nThe test redirects core.hooksPath to an empty directory to seed the approved story, but leaves that override active when it launches the runner. Both setup cases therefore bypass the installed Git hooks during dispatch. A hook that prevents normal task checkout or startup would escape this test. Restore the original hooks configuration immediately after seeding and before invoking lanes.",
+        "file": "tests/test_work_queue.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 249,
+        "priority": "P1",
+        "title": "Gate: test_4_setup_ships_the_work_queue disables installed Git hooks during dispatch",
+        "work": 2
+      }
+    ],
+    "id": "a8362ce7-69d5-4b20-adda-83db34e918cb",
+    "last_finding_number": 2,
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -28,6 +93,10 @@
       "at": "2026-12-17T06:06:51.580662+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T06:32:17.130198+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
