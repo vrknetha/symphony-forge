@@ -145,8 +145,21 @@ def format_target(address: str | None) -> str | None:
     return f"<@{user_id}>"
 
 
+DEFAULT_APP_NAME = "Symphony Forge"
+
+
+def resolve_app_name(project: Mapping[str, Any] | None = None) -> str:
+    if isinstance(project, Mapping):
+        for key in ("name", "alias"):
+            value = project.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return DEFAULT_APP_NAME
+
+
 def format_signature(
     *,
+    app_name: str | None = DEFAULT_APP_NAME,
     person: str | None = None,
     session: str | None = None,
     coordinator_name: str | None = None,
@@ -154,6 +167,11 @@ def format_signature(
     machine: str | None = None,
     item: str | None = None,
 ) -> str:
+    app_label = (
+        app_name.strip()
+        if isinstance(app_name, str) and app_name.strip()
+        else DEFAULT_APP_NAME
+    )
     person_label = person.strip() if isinstance(person, str) else ""
     sess = session.strip() if isinstance(session, str) else ""
     coord = coordinator_name.strip() if isinstance(coordinator_name, str) else ""
@@ -165,7 +183,7 @@ def format_signature(
     else:
         identity = person_label or sess
     segments = [
-        "⚒️ Symphony Forge",
+        f"⚒️ {app_label}",
         identity,
         host.strip() if isinstance(host, str) else "",
         machine.strip() if isinstance(machine, str) else "",

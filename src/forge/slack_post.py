@@ -853,6 +853,7 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
     )
     resolved_person = _resolve_person(data, project=effective_project, cwd=cwd, person=person)
     signature = slack_format.format_signature(
+        app_name=slack_format.resolve_app_name(project),
         person=resolved_person,
         session=chosen_session,
         coordinator_name=resolved_name,
