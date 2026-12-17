@@ -1200,6 +1200,11 @@
       "order": 145
     },
     {
+      "key": "FORGE-SLACK-WIN-1",
+      "title": "Support forge-slack natively on Windows",
+      "order": 147
+    },
+    {
       "key": "FORGE-SLACK-DELIVERY-1",
       "title": "Deliver Slack broadcasts and tracked replies",
       "order": 147
