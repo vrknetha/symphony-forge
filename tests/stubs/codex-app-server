@@ -118,10 +118,10 @@ def finish_turn(config, status, overloaded=False, cwd=".", test=None, ran=1):
     notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=3, item=patch)
     emit_helpers(ran, before_vanish=False)
     if not os.environ.get("STUB_CODEX_NO_USAGE"):
-        custom = json.loads(os.environ.get("STUB_CODEX_USAGE_BY_TURN", "{}")).get(str(ran), {})
-        last = custom.get("total") or {"inputTokens": 1200, "cachedInputTokens": 1000,
-                                       "outputTokens": 300, "reasoningOutputTokens": 0,
-                                       "totalTokens": 1500}
+        last = {"inputTokens": 1200, "cachedInputTokens": 1000, "outputTokens": 300,
+                "reasoningOutputTokens": 0, "totalTokens": 1500}
+        if custom := json.loads(os.environ.get("STUB_CODEX_USAGE_BY_TURN", "{}")).get(str(ran), {}):
+            last = custom.get("total") or last
         notify("thread/tokenUsage/updated", threadId=THREAD, turnId=TURN,
                tokenUsage={"last": last, "total": last})
     turn = {"id": TURN, "items": [], "status": status, "startedAt": 1, "completedAt": 4}
@@ -245,8 +245,9 @@ def main():
             continue
         method, params = message["method"], message.get("params") or {}
         log(method=method, params=params)
-        resumed_call = method == "thread/resume"
-        if resumed_call:
+        resumed_call = False
+        if method == "thread/resume":
+            resumed_call = True
             if usage_by_turn := os.environ.get("STUB_CODEX_USAGE_BY_TURN"):
                 so_far = sum("turn_started" in entry for entry in LOG.read_text(encoding="utf-8").splitlines()) if LOG.exists() else 0
                 replay = json.loads(usage_by_turn).get(str(so_far + 1), {}).get("replay")
