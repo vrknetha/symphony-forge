@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-17T03:16:07.917373+00:00",
   "branch": "task/FORGE-DISPATCH-1-CI",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "RunnerCI.gate() in src/forge/git/github.py",
@@ -269,7 +269,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -329,12 +329,23 @@
       "at": "2026-12-17T04:21:30.973142+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-17T05:29:37.681311+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-17T04:21:30.973142+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/land.py",
-    "wait_id": "0a22ac5a-2c13-4d11-a847-9e7c6c32ebe6"
+    "reason": "Owner chose one more round to refresh item pools during land, preserve stacked dependencies during merge-priority yield, and tighten dependency-order and CLI-boundary tests",
+    "wait_id": "0a22ac5a-2c13-4d11-a847-9e7c6c32ebe6",
+    "worker_round": 2
   },
   "stuck": {
     "close": "17c68e6e-9f6e-4c1f-9120-4286a5c38c2b",
@@ -345,6 +356,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "f79972d415e1eaa1ec07e185"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
