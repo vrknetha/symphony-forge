@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-17T00:06:50.151592+00:00",
   "branch": "task/FORGE-SIMPLICITY-1-EVENTS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T17:58:08.750853+00:00",
@@ -15,7 +16,19 @@
     {
       "at": "2026-12-17T00:06:50.137480+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T00:07:13.254317+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "d751a7f50548270b6fd1832d5a1e314cd5c2f073",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
