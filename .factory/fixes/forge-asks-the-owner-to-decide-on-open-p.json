@@ -13,7 +13,7 @@
   "done_when": "A standalone fix gets one repair round for open P1 Test or Simpler findings before Forge stops on the second blocked review, and a fix created by splitting review or sign-off findings offers only more or accept at that stop and refuses another split, with matching guides in new and upgraded repos.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "known": [
     {
@@ -106,7 +106,7 @@
     "tests/test_worker_brief_answers_common_questions.py",
     "tests/test_workers_fix_findings_until_close_holds.py"
   ],
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T10:38:47.468181+00:00",
@@ -125,12 +125,23 @@
       "at": "2026-12-17T11:02:41.168258+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-17T11:05:33.244685+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-17T11:02:41.168258+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_fix_review_repair_and_split_cap.py",
-    "wait_id": "458ef2ae-178e-4813-a9f1-f65694a0eba4"
+    "reason": "Owner chose one more round to add the sign-off split test and fix the stop-check order.",
+    "wait_id": "458ef2ae-178e-4813-a9f1-f65694a0eba4",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -139,10 +150,11 @@
     "round": null
   },
   "touch_ids": [
-    "13a59e0f0561113635cd2e28"
+    "13a59e0f0561113635cd2e28",
+    "696205a4a05337019b3c9d38"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Forge asks the owner to decide on open P1 Test or Simpler findings before a worker gets a repair round, and splitting a follow-up fix can repeat the same cycle.",
   "worker": "codex"
 }
