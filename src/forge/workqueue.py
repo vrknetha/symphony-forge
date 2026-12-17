@@ -1,6 +1,7 @@
 """The work both `forge next` and Now can see, in one order."""
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -19,6 +20,7 @@ from forge.git import transport
 
 Item = dict[str, Any]
 CHECK_WAIT = "Wait for the checks to finish."
+LOCAL_DISK_REASON = "local disk is full"
 APPROVER_WAIT = (
     "Automatic start cannot verify the approver. "
     "Assign it to yourself with forge assign, or start it manually with forge task start."
@@ -327,10 +329,14 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
 
     owner_stops = {item: owner_stop(item, reason, step) for item, reason, step in stops.open_list(top)}
     root = main_checkout.as_posix()
+    repo_disk_wait, item_disk_waits = _disk_waits(root)
     slot_waits = {
-        run["item"]: (run.get("wait_destination") or "this laptop", run.get("wait_reason") or "")
-        for run in machine.entries()
-        if run.get("repo_root") == root and run.get("item") and not machine._admitted(run)
+        **item_disk_waits,
+        **{
+            run["item"]: (run.get("wait_destination") or "this laptop", run.get("wait_reason") or "")
+            for run in machine.entries()
+            if run.get("repo_root") == root and run.get("item") and not machine._admitted(run)
+        },
     }
     result = []
 
@@ -358,6 +364,8 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
                              or branch in merged):
                 continue
             state = nextstep._task(top, key, part, trees, merged, history, prs)
+            if state and incomplete_task_checkout(top, item, branch, tree, history):
+                state = {}
             pr = prs.get(branch)
             if state:
                 state = nextstep.at_ref(top, item, {**state, "branch": state.get("branch") or branch}, pr)
@@ -377,12 +385,16 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             if state:
                 status, action = _started(top, item, state, trees.get(f"task/{key}-{part}"), pr,
                                           full_run_failed, owner_stops, slot_waits, title, landed)
-                if status == "Waiting" and (slot := slot_waits.get(item)) and action == format_wait(*slot):
+                if status == "Can start now" and repo_disk_wait is not None:
+                    status, action, wait = "Waiting", format_wait(*repo_disk_wait), repo_disk_wait
+                elif status == "Waiting" and (slot := slot_waits.get(item)) and action == format_wait(*slot):
                     wait = slot
             elif pr:
                 status, action = "Waiting", CHECK_WAIT
             elif part in eligibility:
                 status, action = _unstarted_row(eligibility[part], title)
+                if status == "Can start now" and (disk := item_disk_waits.get(item) or repo_disk_wait):
+                    status, action, wait = "Waiting", format_wait(*disk), disk
             else:
                 continue
             add(item, "Story part", title(item), status, action, wait)
@@ -414,7 +426,11 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             continue
         fixes.add(item)
         status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
-        wait = slot if status == "Waiting" and (slot := slot_waits.get(item)) and action == format_wait(*slot) else None
+        wait = None
+        if status == "Can start now" and repo_disk_wait is not None:
+            status, action, wait = "Waiting", format_wait(*repo_disk_wait), repo_disk_wait
+        elif status == "Waiting" and (slot := slot_waits.get(item)) and action == format_wait(*slot):
+            wait = slot
         add(item, "Fix", state.get("title") or state.get("why") or title(item), status, action, wait)
 
     _mark_groups(result, pr_checks, prs)
@@ -679,7 +695,8 @@ def _start_eligibility(
             if allowed is not None and item not in allowed:
                 continue
             if (item in busy or item in local_set or item in exclude_set
-                    or branch in trees or branch in merged_set or branch in prs_map):
+                    or (branch in trees and not incomplete_task_checkout(top, item, branch, trees[branch], history))
+                    or branch in merged_set or branch in prs_map):
                 continue
             if repo.state_path(item) in history["states"] if history is not None else task._merged(main, item, top):
                 continue
@@ -740,6 +757,287 @@ def format_wait(destination: str | None, reason: str | None) -> str:
     if destination:
         return f"Wait for {destination}."
     return "Wait for a free place."
+
+
+class DiskWaits:
+    """Isolated per-repo and runner-wide disk-full timers and runner.json sync."""
+
+    def __init__(self, marker: str, retry_delay: float, max_age: float,
+                 tidy: Callable[[Path], Any], notify: Callable[[str, str], Any],
+                 ended: Callable[..., Any]) -> None:
+        self.marker, self.retry_delay, self.max_age = marker, retry_delay, max_age
+        self._tidy, self._notify, self._ended = tidy, notify, ended
+        self.runner_since: float | None = None
+        self.repo_waits: dict[Path, float] = {}
+        self.notified: set[Path] = set()
+        self.published_waits: list[list[str]] = []
+
+    def _suppress_enospc(self, call: Callable[[], Any]) -> bool:
+        try:
+            call()
+            return True
+        except OSError as exc:
+            if exc.errno != errno.ENOSPC:
+                raise
+            return False
+
+    def sync(self, runner_info: Item, info_path: Path, resource_waits: dict[tuple[Path, str], tuple[str, float, float]],
+             write_json: Callable[[Path, Item], None]) -> None:
+        active_repos = set(self.repo_waits) | {top for (top, _), (r, _, _) in resource_waits.items() if r == self.marker}
+        if self.runner_since is None:
+            self.notified.intersection_update(active_repos)
+        waits = [[top.as_posix(), "", LOCAL_DISK_REASON] for top in sorted(self.repo_waits)]
+        waits.extend([top.as_posix(), item, LOCAL_DISK_REASON]
+                     for (top, item), (reason, _, _) in sorted(resource_waits.items()) if reason == self.marker)
+        if waits == self.published_waits and runner_info.get("disk_waits", []) == waits:
+            return
+        if waits:
+            runner_info["disk_waits"] = waits
+        else:
+            runner_info.pop("disk_waits", None)
+        if self._suppress_enospc(lambda: write_json(info_path, runner_info)):
+            self.published_waits = waits
+
+    def note(self, top: Path) -> None:
+        if top in self.notified:
+            return
+        self.notified.add(top)
+        self._suppress_enospc(lambda: self._tidy(top))
+        self._notify("Forge", "The disk is full; Forge waits")
+
+    def stop(self, key: tuple[Path, str] | None, code: int, lines: list[str]) -> None:
+        if key is not None and self._suppress_enospc(lambda: self._ended(*key, code, lines)):
+            return
+        self._notify("Forge", "The disk is still full after 24 hours. Make space and run forge next.")
+
+    def schedule_repo(self, top: Path, now: float, repo_retries: dict[Path, float]) -> None:
+        started = self.repo_waits.get(top)
+        if started is None:
+            started = self.repo_waits[top] = now
+            self.note(top)
+        deadline = started + self.max_age
+        if now >= deadline:
+            self.stop(None, 1, [self.marker])
+            self.repo_waits.pop(top, None)
+            repo_retries.pop(top, None)
+        else:
+            repo_retries[top] = min(now + self.retry_delay, deadline)
+
+    def prune(self, remembered: set[Path]) -> bool:
+        before = len(self.repo_waits)
+        self.repo_waits = {top: since for top, since in self.repo_waits.items() if top in remembered}
+        return len(self.repo_waits) != before
+
+    def runner_wait(self, top: Path, now: float) -> float | None:
+        if self.runner_since is None:
+            self.runner_since = now
+            self.note(top)
+        deadline = self.runner_since + self.max_age
+        return None if now >= deadline else now + min(self.retry_delay, deadline - now)
+
+    def schedule_item(
+        self, key: tuple[Path, str], lines: list[str], now: float,
+        resource_waits: dict[tuple[Path, str], tuple[str, float, float]],
+        retries: dict[tuple[Path, str], float],
+        *, pin_pattern: re.Pattern[str], poll_initial: float, poll_cap: float,
+    ) -> str:
+        """Schedule a per-item disk or unpublished-pin retry; return '', 'retry', 'disk_expired', or 'pin_expired'."""
+        top, item = key
+        output = "\n".join(lines)
+        pin = pin_pattern.search(output)
+        if self.marker in output:
+            reason = self.marker
+            previous_reason, started, _ = resource_waits.get(key, ("", now, self.retry_delay))
+            if previous_reason != reason:
+                started = now
+                self.note(top)
+            delay = self.retry_delay
+        elif pin:
+            reason = pin[1]
+            previous_reason, started, delay = resource_waits.get(key, ("", now, 0))
+            if previous_reason != reason:
+                started, delay = now, poll_initial
+                self._notify("Forge", f"{item} waits for Forge {reason} to be published")
+            else:
+                delay = min(delay * 2, poll_cap)
+        else:
+            return ""
+        deadline = started + self.max_age
+        if now >= deadline:
+            return "disk_expired" if reason == self.marker else "pin_expired"
+        resource_waits[key] = (reason, started, delay)
+        retries[key] = min(now + delay, deadline)
+        return "disk_retry" if reason == self.marker else "retry"
+
+
+def _disk_waits(root: str) -> tuple[tuple[str, str] | None, dict[str, tuple[str, str]]]:
+    """Active local disk waits recorded by the live runner for this repo."""
+    from forge import runner
+
+    repo_wait: tuple[str, str] | None = None
+    item_waits: dict[str, tuple[str, str]] = {}
+    for entry in runner.active().get("disk_waits", []):
+        if isinstance(entry, list) and len(entry) >= 2 and entry[0] == root:
+            reason = entry[2] if len(entry) > 2 and isinstance(entry[2], str) and entry[2] else LOCAL_DISK_REASON
+            if entry[1]:
+                item_waits[str(entry[1])] = ("this laptop", reason)
+            else:
+                repo_wait = ("this laptop", reason)
+    return repo_wait, item_waits
+
+
+def incomplete_task_checkout(top: Path, item: str, branch: str, tree: Path | None, history: Item | None = None) -> bool:
+    """Whether a local task checkout has no committed task state on its local or remote branch."""
+    if tree is None or not branch.startswith("task/"):
+        return False
+    rel = repo.state_path(item)
+    if history is not None and "ref_states" in history:
+        refs = history["ref_states"]
+        return f"refs/heads/{branch}" in refs and rel not in refs.get(f"refs/heads/{branch}", {}) and rel not in refs.get(f"refs/remotes/origin/{branch}", {})
+    return (task.show(branch, rel, top) is None and task.show(f"origin/{branch}", rel, top) is None
+            and repo.run("git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}", cwd=top).returncode == 0)
+
+
+def split_incomplete_starts(
+    top: Path, local_items: list[tuple[str, str, Path | None, Item]],
+) -> tuple[list[tuple[str, str, Path | None, Item]], list[str]]:
+    """Separate partly created task checkouts with uncommitted state from started local items."""
+    incomplete = [item for item, branch, tree, _ in local_items if incomplete_task_checkout(top, item, branch, tree)]
+    return [entry for entry in local_items if entry[0] not in set(incomplete)], incomplete
+
+
+def _blob_bytes(top: Path, spec: str) -> bytes | None:
+    done = subprocess.run([shutil.which("git") or "git", "cat-file", "blob", spec], cwd=top, capture_output=True)
+    return done.stdout if done.returncode == 0 else None
+
+
+def _expected_roadmap(top: Path, ref: str, carry_ref: str, key: str) -> bytes | None:
+    entries = story.json_of(task.show(carry_ref, "plans/roadmap.json", top)).get("items", [])
+    entry = next((row for row in entries if isinstance(row, dict) and row.get("key") == key), None)
+    data = story.json_of(task.show(ref, "plans/roadmap.json", top))
+    items = data.get("items") if isinstance(data.get("items"), list) else []
+    if not entry or key in {row.get("key") for row in items if isinstance(row, dict)}:
+        return None
+    last = max((row["order"] for row in items if isinstance(row, dict) and isinstance(row.get("order"), int)), default=0)
+    data["items"] = items + [{**{k: v for k, v in entry.items() if k != "status"}, "order": last + 1}]
+    return (json.dumps(data, indent=2) + "\n").encode("utf-8")
+
+
+def _is_expected_carry_commit(top: Path, commit: str, item: str, carry: tuple[str, list[str]]) -> bool:
+    if repo.git("show", "-s", "--format=%s", commit, cwd=top) != f"Bring in the approved plan from {carry[0]}":
+        return False
+    parents = repo.git("rev-list", "--parents", "-n", "1", commit, cwd=top).split()[1:]
+    if len(parents) != 1:
+        return False
+    changed = [p for p in repo.git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z",
+                                   "--no-renames", commit, cwd=top).split("\0") if p]
+    expected_files = [p for p in repo.git("ls-tree", "-r", "--name-only", "-z",
+                                          carry[0], "--", *carry[1], cwd=top).split("\0") if p]
+    roadmap = _expected_roadmap(top, parents[0], carry[0], item.split("/", 1)[0])
+    if not changed or not set(changed) <= (set(expected_files) | ({"plans/roadmap.json"} if roadmap is not None else set())):
+        return False
+    return (all(_blob_bytes(top, f"{commit}:{p}") == _blob_bytes(top, f"{carry[0]}:{p}") for p in expected_files)
+            and (roadmap is None or _blob_bytes(top, f"{commit}:plans/roadmap.json") == roadmap))
+
+
+def _is_start_state(data: bytes | None, branch: str) -> bool:
+    parsed = story.json_of(data.decode("utf-8", errors="replace")) if data is not None else {}
+    return parsed.get("status") == "started" and parsed.get("branch") == branch
+
+
+def _valid_start_dirty(top: Path, path: Path, item: str, branch: str, rel: str,
+                       carry: tuple[str, list[str]] | None, carry_done: bool, entry: str) -> bool:
+    xy, file_rel = entry[:2], entry[3:]
+    full = path / file_rel
+    if full.is_symlink() or not full.is_file():
+        return False
+    raw = full.read_bytes()
+    staged = _blob_bytes(path, f":{file_rel}") if xy[0] not in (" ", "?") else None
+    if file_rel == rel:
+        return _is_start_state(raw, branch) and (xy[0] in (" ", "?") or _is_start_state(staged, branch))
+    if file_rel == Path(rel).with_suffix(".tmp").as_posix():
+        return xy == "??" and (not raw or raw.lstrip().startswith(b"{"))
+    if not carry or carry_done:
+        return False
+    if file_rel == "plans/roadmap.json":
+        expected = _expected_roadmap(top, branch, carry[0], item.split("/", 1)[0])
+    elif any(file_rel == p.rstrip("/") or file_rel.startswith(p.rstrip("/") + "/") for p in carry[1]):
+        expected = _blob_bytes(top, f"{carry[0]}:{file_rel}")
+    else:
+        return False
+    return expected is not None and raw == expected and (xy[0] in (" ", "?") or staged == expected)
+
+
+def _conflicting_target(top: Path, path: Path, item: str, branch: str, rel: str,
+                        carry: tuple[str, list[str]] | None, carry_done: bool) -> str:
+    """Detect conflicting files at start/carry destinations even when excluded by Git ignore rules."""
+    for target, valid in (
+        (rel, lambda raw: _is_start_state(raw, branch)),
+        (Path(rel).with_suffix(".tmp").as_posix(), lambda raw: not raw or raw.lstrip().startswith(b"{")),
+    ):
+        full = path / target
+        if full.is_symlink() or full.is_dir() or (full.is_file() and not valid(full.read_bytes())):
+            return target
+    if not carry or carry_done:
+        return ""
+    targets = [
+        (p, (_blob_bytes(top, f"{branch}:{p}"), _blob_bytes(top, f"{carry[0]}:{p}")))
+        for p in repo.git("ls-tree", "-r", "--name-only", "-z", carry[0], "--", *carry[1], cwd=top).split("\0") if p
+    ]
+    if (roadmap := _expected_roadmap(top, branch, carry[0], item.split("/", 1)[0])) is not None:
+        targets.append(("plans/roadmap.json", (_blob_bytes(top, f"{branch}:plans/roadmap.json"), roadmap)))
+    for dest_rel, allowed in targets:
+        full = path / dest_rel
+        if full.is_symlink() or full.is_dir() or (full.is_file() and full.read_bytes() not in allowed):
+            return dest_rel
+    return ""
+
+
+def prepare_checkout(
+    item: str, branch: str, path: Path, base: str, carry: tuple[str, list[str]] | None = None,
+) -> tuple[bool, bool]:
+    """Create a fresh worktree, or safely resume a partly created task checkout with no user work."""
+    top = repo.root()
+    has_branch = repo.run("git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}", cwd=top).returncode == 0
+    if not branch.startswith("task/") or (not has_branch and not path.exists()):
+        repo.git("worktree", "add", "-q", "--no-track", "-b", branch, str(path), base, cwd=top)
+        return False, False
+    if not has_branch:
+        raise repo.Refused(f"Folder {path} already exists. Move or remove it before starting {item}.", "git worktree list")
+    rel = repo.state_path(item)
+    if (repo.run("git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{branch}", cwd=top).returncode == 0
+            or task.show(branch, rel, top) is not None):
+        raise repo.Refused(f"Branch {branch} already has committed work. Inspect it before starting {item}.",
+                           f"git log -n 5 --oneline {branch}")
+    commits = repo.git("rev-list", f"{base}..{branch}", cwd=top).splitlines()
+    carry_done = bool(carry) and len(commits) == 1 and _is_expected_carry_commit(top, commits[0], item, carry)
+    if commits and not carry_done:
+        raise repo.Refused(f"Branch {branch} already has commits beyond its base. Save or remove them before starting {item}.",
+                           f"git log --oneline {base}..{branch}")
+    existing = story.worktrees(top).get(branch)
+    if existing is not None:
+        if existing.resolve() != path.resolve():
+            raise repo.Refused(f"Branch {branch} is already checked out at {existing}. Move or remove it before starting {item}.",
+                               f"git -C {repo.quote(str(existing))} status")
+        status = repo.run("git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", cwd=path)
+        status.check_returncode()
+        dirty = [entry for entry in status.stdout.split("\0") if entry]
+        bad = next((entry[3:] for entry in dirty if not _valid_start_dirty(top, path, item, branch, rel, carry, carry_done, entry)), "")
+        bad = bad or _conflicting_target(top, path, item, branch, rel, carry, carry_done)
+        if bad:
+            raise repo.Refused(f"Checkout {path} already has local changes ({bad}). Save or remove them before starting {item}.",
+                               f"git -C {repo.quote(str(path))} status")
+        repo.git("reset", "-q", cwd=path)
+        (path / rel).with_suffix(".tmp").unlink(missing_ok=True)
+        if carry and not carry_done and any(
+            entry[3:] == "plans/roadmap.json" and entry[0] != "A" and entry[:2] != "??" for entry in dirty
+        ):
+            repo.run("git", "checkout", "--", "plans/roadmap.json", cwd=path)
+    else:
+        if path.exists():
+            raise repo.Refused(f"Folder {path} already exists. Move or remove it before starting {item}.", "git worktree list")
+        repo.git("worktree", "add", "-q", str(path), branch, cwd=top)
+    return True, carry_done
 
 
 def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | None, full_run_failed: bool,
@@ -868,11 +1166,24 @@ def lines(queue: list[Item], *, preview: bool = False) -> list[str]:
     return result
 
 
-def runner_advice(report: list[str], queue: list[Item] | None) -> list[str]:
-    from forge import runner
+def _next_action(lines: list[str]) -> list[str]:
+    for line in lines:
+        for prefix, action in (("task start", "start"), ("work", "build"), ("close", "check"),
+                               ("merge", "merge"), ("land", "check and merge")):
+            command = f"Next: forge {prefix} "
+            if line.startswith(command):
+                items = line.removeprefix(command).split("  #", 1)[0].split()
+                if items and all(repo.ITEM.fullmatch(item) for item in items):
+                    # Next only groups items into a land command when they are ready to merge.
+                    if prefix == "land" and len(items) == 1:
+                        action = "build"
+                    return [f"Runner's next action: {action} {', '.join(items)}."]
+    return []
 
+
+def runner_advice(report: list[str], queue: list[Item] | None) -> list[str]:
     if not queue:
-        return runner.next_action(report)
+        return _next_action(report)
     places = {row["key"]: row["place"] for row in queue if row["state"] == "Can start now"}
     merges = {row["key"]: row["place"] for row in queue
               if row["action"] in ("Merge the changes.", "Merge the pull request.")}
@@ -886,4 +1197,4 @@ def runner_advice(report: list[str], queue: list[Item] | None) -> list[str]:
                     candidates.append((min(merges[key] for key in (item, *rest)), line))
             elif item in places:
                 candidates.append((places[item], line))
-    return runner.next_action([line for _, line in sorted(candidates)])
+    return _next_action([line for _, line in sorted(candidates)])
