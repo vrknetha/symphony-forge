@@ -37,5 +37,10 @@
   ],
   "touch_tracking": true,
   "touches": 1,
-  "worker": "codex"
+  "worker": "codex",
+  "worker_question": {
+    "at": "2026-12-17T13:12:22.205785+00:00",
+    "question": "Question:\nCan you provide an isolated benchmark host with the scratch checkouts trusted in Codex and Antigravity open so I can finish the comparison?",
+    "wait_id": "3cb5421f-a051-4dc5-a1a0-c804441ebdec"
+  }
 }
