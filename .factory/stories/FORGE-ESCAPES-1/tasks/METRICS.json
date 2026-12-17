@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-17T01:51:21.455241+00:00",
   "branch": "task/FORGE-ESCAPES-1-METRICS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T14:49:38.160198+00:00",
@@ -47,7 +48,19 @@
     {
       "at": "2026-12-17T01:51:21.440439+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T01:51:46.430559+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "296b8f117bec71fec46a9f1fbb2bd9753ac686f5",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
