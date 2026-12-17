@@ -574,24 +574,18 @@ def listen(directory: Path, config: dict) -> None:
                 return
             is_builtin, broadcast_body = slack_format.match_builtin_broadcast(text)
             address = HUMAN_ADDRESS.match(text)
-            if address:
+            if (address and address.group(1) is None) or is_builtin:
+                is_broadcast = True
+                body = text[address.end():] if (address and address.group(1) is None) else broadcast_body
+                sessions = [
+                    name for name in configured
+                    if session_checkouts.get((channel, name)) in authorized_projects
+                ]
+            elif address:
                 body = text[address.end():]
                 target, session = address.groups()
-                if target is None:
-                    is_broadcast = True
-                    sessions = [
-                        name for name in configured
-                        if session_checkouts.get((channel, name)) in authorized_projects
-                    ]
-                elif target not in targets:
-                    if is_builtin:
-                        is_broadcast = True
-                        body = text
-                        sessions = [
-                            name for name in configured
-                            if session_checkouts.get((channel, name)) in authorized_projects
-                        ]
-                    elif any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text)):
+                if target not in targets:
+                    if any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text)):
                         main_target = channel_main[channel]
                         if (main_target is None
                                 or session_checkouts.get((channel, main_target)) not in authorized_projects):
@@ -623,13 +617,6 @@ def listen(directory: Path, config: dict) -> None:
                     if not sessions:
                         return
                     track_explicit = True
-            elif is_builtin:
-                is_broadcast = True
-                body = broadcast_body
-                sessions = [
-                    name for name in configured
-                    if session_checkouts.get((channel, name)) in authorized_projects
-                ]
             else:
                 tracked = (
                     local.tracked_thread_session(channel, thread)

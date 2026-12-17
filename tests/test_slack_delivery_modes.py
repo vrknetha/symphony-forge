@@ -253,18 +253,25 @@ def test_1_builtin_broadcasts_reach_all_configured_sessions():
                 assert "via" not in rec
             assert w_bm.poll() is None
 
-            # 3. Mid-message <!everyone> starting with another user's <@U999> from U1 reaches all 3 sessions.
-            w_am = harness.start_wait("alpha-main", cwd=repo_a)
-            w_au = harness.start_wait("alpha-ui", cwd=repo_a)
-            harness.push_event(
-                "ev-bc-3",
-                _human_payload("ev-bc-3", "U1", "<@U999> heads up <!everyone> freeze merges", "1700001003.000100"),
-            )
-            for proc in (w_am, w_au, w_bm):
-                rec = harness.finish_wait(proc)
-                assert rec["event_id"] == "ev-bc-3"
-                assert rec["kind"] == "ask"
-                assert "via" not in rec
+            # 3. Mid-message broadcasts starting with another user's <@U999>, the local owner's
+            #    <@U1>, or the local bot's <@UBOT1> (bare or with session) reach all 3 sessions.
+            for idx, text in enumerate([
+                "<@U999> heads up <!everyone> freeze merges",
+                "<@U1> heads up <!everyone> freeze merges",
+                "<@UBOT1> heads up <!channel> freeze merges",
+                "<@UBOT1> alpha-ui: heads up <!here> freeze merges",
+            ], start=1):
+                w_am = harness.start_wait("alpha-main", cwd=repo_a)
+                w_au = harness.start_wait("alpha-ui", cwd=repo_a)
+                if idx > 1:
+                    w_bm = harness.start_wait("beta-main", cwd=repo_b)
+                ev_id = f"ev-bc-3-{idx}"
+                harness.push_event(ev_id, _human_payload(ev_id, "U1", text, f"1700001003.000{idx:03d}"))
+                for proc in (w_am, w_au, w_bm):
+                    rec = harness.finish_wait(proc)
+                    assert rec["event_id"] == ev_id
+                    assert rec["kind"] == "ask"
+                    assert "via" not in rec
 
             # 4. Unrelated special mentions (<!subteam^...>, <!date^...>) from trusted human and
             #    built-in broadcasts from unlisted human wake nobody.
