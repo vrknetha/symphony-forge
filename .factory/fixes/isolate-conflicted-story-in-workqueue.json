@@ -14,7 +14,7 @@
       "gain": 3,
       "harm": 3,
       "line": 39,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 3,
       "harm": 3,
       "line": 665,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -40,7 +40,7 @@
       "gain": 3,
       "harm": 3,
       "line": 132,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -50,64 +50,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5baa182b285931052a9da4f0619b4ea96b59f1bfcfba5cd5820962990b42484b",
-    "changed": "87c3956b114f2316391ac5a5b5d574ddb80b0f9f3938be1d923dd1b5dfa05ea0",
-    "commit": "9f7789d35c4014e7f5a00f08d255bbeb97b43444",
+    "branch_diff": "18b40d2da4adea7106416ca83d3d90cc19672401e7da09e0fe55b4440def917c",
+    "changed": "3af5f49178ef629b1b964eee950829e9caf5a54d47f9508a8d13c408a956302a",
+    "commit": "fb38d612260516bb1c757705a2236af78c3dc9ae",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A story worktree's plans directory is inaccessible to the runner account.\nThe `path.is_file()` check runs outside the exception handler. [Python 3.11 documents](https://docs.python.org/3.11/library/pathlib.html#pathlib.Path.is_file) that this check propagates permission errors. Consequently, `nextstep._stories` at line 595 can still abort story collection before either eligibility or queue rendering reaches the per-story handler. Move the file check inside the existing try block. The invalid UTF-8 fixture only exercises errors after this check succeeds.",
-        "file": "src/forge/work_queue.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 39,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: An inaccessible story plan can still abort workqueue.start_eligibility",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A story awaiting approval has an unreadable plan alongside an approved story ready to build.\nThe approval filter at lines 663\u2013664 skips the story before its plan error can become a blocker. The same ordering occurs in `rows` at lines 293\u2013296. Meanwhile, `nextstep._stories` at lines 595 and 610 discards the read failure and supplies an empty document. The unrelated work can proceed, but the affected story gets no eligibility blocker identifying its unreadable plan. Preserve the failure during collection and handle it before filtering healthy plans by approval.",
-        "file": "src/forge/workqueue.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 665,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Unreadable stories awaiting approval lose their individual blocker",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A conflicted approved story is silently omitted from start eligibility while other work starts.\nThe queue assertions are satisfied by the independent `plan_errors` rendering in `workqueue.py` lines 400\u2013401. Removing the `by_item[key]` assignment at line 668 while retaining the `continue` would still leave the broken stories unstarted and the healthy story running. Both parameterized cases would therefore accept the missing eligibility blocker. Exercise a command that exposes that eligibility decision, or derive the displayed blocker from eligibility so these assertions prove the promised behavior.",
-        "file": "tests/test_conflicted_plan_isolation.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 132,
-        "priority": "P1",
-        "title": "Test: The command proof does not establish that start_eligibility returns the story blocker",
-        "work": 2
-      }
-    ],
-    "id": "bfd1f25a-7b50-48ec-a996-b8228e29af18",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d8740cd1-3687-4a88-aa12-1e8eac3dcb81",
     "last_finding_number": 3,
     "review_inputs": {
-      "cited": "a9ead8a4ab27b8a1d83687bf6ee9df2c6168e845ff0dd0659ed29ba21070c19d",
-      "product": "829cd971edeb80fc44e7a7762e596a5c38a6aa2a8b3e5075c3740912d698ce5b",
-      "proof": "b8f848c6a460122852837328af82ed0ecdf2ff1f35011ee690445ade4db28074",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "717678b0f0c90ddc8ca98db219ee507a1f6079eaad2c392811200d8ff104912a",
+      "proof": "2f3931c045e51dc567a7bd084a9523c9582b4d99f45ea170f544c9a4875e94c4",
       "requirements": "b51df27ee267f12249bbe7f14e89b0492552e8d2fb04e7f06dd89c15f0be830b",
       "review_level": "P1",
-      "tests_workflows": "714a97aa2910b72871596818e92e97a74ef6c8d6459b7a35edd898d5751d597e"
+      "tests_workflows": "87fa172f3dbd73791c2225ac06dd2ef9f7cf7e83330941c7be2def6f6ba18591"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T07:49:55.033737+00:00",
@@ -138,6 +101,10 @@
       "at": "2026-12-17T08:10:22.125224+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T08:21:26.408287+00:00",
+      "step": "review"
     }
   ],
   "stop": {
