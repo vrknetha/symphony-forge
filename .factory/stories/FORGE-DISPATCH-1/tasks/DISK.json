@@ -2,8 +2,201 @@
   "accounting_since": "2026-12-17T02:22:07.433385+00:00",
   "branch": "task/FORGE-DISPATCH-1-DISK",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "prepare_checkout() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 985,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Recovery can discard local edits to the roadmap and carried plan files",
+      "work": 2
+    },
+    {
+      "area": "prepare_checkout() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 958,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A commit subject alone lets recovery adopt an already-used task branch",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 541,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A disk error collecting child output loses the completed child's result",
+      "work": 2
+    },
+    {
+      "area": "DiskWaits.sync() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 795,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Failed runner-state writes can hide a continuing disk wait from the queue",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1010,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A refused start after disk recovery leaves a stale disk blocker",
+      "work": 2
+    },
+    {
+      "area": "test_17_full_disk_pauses_only_affected_work_and_resumes_partial_checkout() in tests/test_runner_recovers_by_itself.py",
+      "file": "tests/test_runner_recovers_by_itself.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 407,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Item 3 automatic SSH dispatch at laptop capacity and local dispatch at SSH capacity",
+      "work": 2
+    },
+    {
+      "area": "test_17_full_disk_pauses_only_affected_work_and_resumes_partial_checkout() in tests/test_runner_recovers_by_itself.py",
+      "file": "tests/test_runner_recovers_by_itself.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 405,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e3417297115c506928811e05a1a31b8e718b573a8d27539650d8b363071eed88",
+    "changed": "aa6ed8ebb2a854d32a6197bf167c55914f721638db2207e2c970f3696146bd8b",
+    "commit": "79a6255f4e62a8fc1add48c7f0bdf0988f6b97bf",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - Someone edits the roadmap or a carried plan file in the checkout while disk recovery is pending.\nThe dirty-file guard accepts every path under the carried directories and the roadmap without checking its contents. Recovery then resets the index, restores the roadmap at line 995 and checks out the carried files in task.py. These operations can overwrite the person's edits. Only accept changes demonstrably produced by the interrupted start, and refuse other changes before resetting or restoring anything. Test 18 currently protects only an unrelated notes file.\nAdds work: verify recoverable file contents before overwriting them; F 2 x H 3 = 6; 2 x C 2 = 4",
+        "file": "src/forge/workqueue.py",
+        "gain": 5,
+        "harm": 5,
+        "line": 985,
+        "priority": "P1",
+        "title": "Recovery can discard local edits to the roadmap and carried plan files",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Functional\nCase: normal use - A developer amends the initial plan commit with existing work while the first task-state commit is blocked.\nThe carry_done check accepts any single commit whose subject starts with the expected words. An amendment preserving that subject passes even when it contains unrelated user changes. task.py then skips copying the approved plan and starts the task on that commit. Verify that the commit actually represents the intended carried plan and contains no other work before allowing automatic recovery.\nAdds work: validate the carried commit against its expected plan and changes; F 1 x H 3 = 3; 2 x C 1 = 2",
+        "file": "src/forge/workqueue.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 958,
+        "priority": "P1",
+        "title": "A commit subject alone lets recovery adopt an already-used task branch",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A child finishes while the disk is full and collecting its output raises ENOSPC.\nThe new exception handler removes the process, recovery claim context and answering context before scheduling an ordinary item retry. The runner consequently loses the completed child's exit status and output processing path. Once space returns it can dispatch the item again instead of finishing collection of the existing result. Retain the completed child and its context until collection succeeds, respecting the item's retry deadline. Test 17's child case exits before doing any work and does not exercise this failure.\nAdds work: retry collection of completed child results; F 2 x H 2 = 4; 2 x C 2 = 4",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 541,
+        "priority": "P1",
+        "title": "A disk error collecting child output loses the completed child's result",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - The disk is too full to write runner.json when the first disk wait begins.\nDiskWaits.sync updates runner_info before attempting the write and suppresses ENOSPC. The next retry compares the desired waits with that already-updated dictionary and returns without retrying the failed write. Even after enough space becomes available for runner.json, the queue can continue showing eligible work without its disk blocker. Track the last successfully written waits or retain a pending-write flag until publication succeeds.\nAdds work: retry failed disk-wait publication; F 2 x H 2 = 4; 2 x C 1 = 2",
+        "file": "src/forge/workqueue.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 795,
+        "priority": "P1",
+        "title": "Failed runner-state writes can hide a continuing disk wait from the queue",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A user saves a local file in the partial checkout before the automatic retry.\nOnce space returns, prepare_checkout correctly refuses the dirty checkout. The runner's non-transient failure path can then put the item in quiet without clearing its previous disk wait. The queue continues to report a full disk while the actual blocker requires the user to inspect their files. Clear the obsolete resource wait when the failure changes and surface the refusal. The same stale publication occurs when schedule_item replaces a disk wait with an unpublished-pin wait, because only disk_retry triggers synchronization.\nAdds work: clear obsolete disk waits when the retry reason changes; F 2 x H 2 = 4; 2 x C 1 = 2",
+        "file": "src/forge/runner.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 1010,
+        "priority": "P1",
+        "title": "A refused start after disk recovery leaves a stale disk blocker",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - Either the laptop or the SSH VM has exhausted its available capacity.\nThe proof list maps item 3 to disk recovery tests. Test 17 injects local disk failures and observes unrelated fixes merging, and test 18 checks checkout refusals. Both pass if SSH dispatch is disabled or a busy SSH host prevents local work from starting. Neither exercises either direction of the covered acceptance criterion. Include the HOSTS dispatch test identified in the plan as proof of both directions and verify its assertions through the runner.",
+        "file": "tests/test_runner_recovers_by_itself.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 407,
+        "priority": "P1",
+        "title": "Test: Item 3 automatic SSH dispatch at laptop capacity and local dispatch at SSH capacity",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Eligible work must automatically start on the destination that still has capacity.\nThe recorded functional check exercises disk errors, unrelated merges and checkout refusals. It skips both directions of covered item 3. Record an actual run with laptop capacity exhausted that starts an SSH round and another with SSH capacity exhausted that starts local work, including the observed destinations and automatic starts.",
+        "file": "tests/test_runner_recovers_by_itself.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 405,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 2
+      }
+    ],
+    "id": "1add96f5-b08d-4a82-8c00-7e9e1bef657e",
+    "last_finding_number": 7,
+    "review_inputs": {
+      "cited": "79f6ecf065cd2094fdbc0508cfcb9791a33361f8d4194727b0475d5f9b43c122",
+      "product": "c7881a8f4fb5cdada6db6d9576f89d9d0122098798d01108de7052580c59a17d",
+      "proof": "cfe8404e1a5484bed4eff0364e49f88e92925dd669271072a7c026c0a3214733",
+      "requirements": "5128bb9e73dec75956b54aa324f946c234f74695436d988c3f47878fe2603e38",
+      "review_level": "P1",
+      "tests_workflows": "0d850c56de62c6d70f16619dc3634d58ec366c554300fce3926c45f4fca0eb88"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -45,6 +238,10 @@
       "at": "2026-12-17T02:22:29.967057+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T02:47:19.788308+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
