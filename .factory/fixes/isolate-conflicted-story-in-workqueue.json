@@ -7,8 +7,107 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "read_doc() in src/forge/work_queue.py",
+      "file": "src/forge/work_queue.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 39,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: An inaccessible story plan can still abort workqueue.start_eligibility",
+      "work": 2
+    },
+    {
+      "area": "_start_eligibility() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 665,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Unreadable stories awaiting approval lose their individual blocker",
+      "work": 2
+    },
+    {
+      "area": "test_1_conflicted_or_unreadable_story_plan_is_isolated_from_unrelated_approved_stories() in tests/test_conflicted_plan_isolation.py",
+      "file": "tests/test_conflicted_plan_isolation.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 132,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The command proof does not establish that start_eligibility returns the story blocker",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5baa182b285931052a9da4f0619b4ea96b59f1bfcfba5cd5820962990b42484b",
+    "changed": "87c3956b114f2316391ac5a5b5d574ddb80b0f9f3938be1d923dd1b5dfa05ea0",
+    "commit": "9f7789d35c4014e7f5a00f08d255bbeb97b43444",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A story worktree's plans directory is inaccessible to the runner account.\nThe `path.is_file()` check runs outside the exception handler. [Python 3.11 documents](https://docs.python.org/3.11/library/pathlib.html#pathlib.Path.is_file) that this check propagates permission errors. Consequently, `nextstep._stories` at line 595 can still abort story collection before either eligibility or queue rendering reaches the per-story handler. Move the file check inside the existing try block. The invalid UTF-8 fixture only exercises errors after this check succeeds.",
+        "file": "src/forge/work_queue.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 39,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: An inaccessible story plan can still abort workqueue.start_eligibility",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A story awaiting approval has an unreadable plan alongside an approved story ready to build.\nThe approval filter at lines 663\u2013664 skips the story before its plan error can become a blocker. The same ordering occurs in `rows` at lines 293\u2013296. Meanwhile, `nextstep._stories` at lines 595 and 610 discards the read failure and supplies an empty document. The unrelated work can proceed, but the affected story gets no eligibility blocker identifying its unreadable plan. Preserve the failure during collection and handle it before filtering healthy plans by approval.",
+        "file": "src/forge/workqueue.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 665,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Unreadable stories awaiting approval lose their individual blocker",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A conflicted approved story is silently omitted from start eligibility while other work starts.\nThe queue assertions are satisfied by the independent `plan_errors` rendering in `workqueue.py` lines 400\u2013401. Removing the `by_item[key]` assignment at line 668 while retaining the `continue` would still leave the broken stories unstarted and the healthy story running. Both parameterized cases would therefore accept the missing eligibility blocker. Exercise a command that exposes that eligibility decision, or derive the displayed blocker from eligibility so these assertions prove the promised behavior.",
+        "file": "tests/test_conflicted_plan_isolation.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 132,
+        "priority": "P1",
+        "title": "Test: The command proof does not establish that start_eligibility returns the story blocker",
+        "work": 2
+      }
+    ],
+    "id": "bfd1f25a-7b50-48ec-a996-b8228e29af18",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "a9ead8a4ab27b8a1d83687bf6ee9df2c6168e845ff0dd0659ed29ba21070c19d",
+      "product": "829cd971edeb80fc44e7a7762e596a5c38a6aa2a8b3e5075c3740912d698ce5b",
+      "proof": "b8f848c6a460122852837328af82ed0ecdf2ff1f35011ee690445ade4db28074",
+      "requirements": "b51df27ee267f12249bbe7f14e89b0492552e8d2fb04e7f06dd89c15f0be830b",
+      "review_level": "P1",
+      "tests_workflows": "714a97aa2910b72871596818e92e97a74ef6c8d6459b7a35edd898d5751d597e"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T07:49:55.033737+00:00",
@@ -18,8 +117,22 @@
       "at": "2026-12-17T07:50:15.024982+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T08:04:06.661918+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T08:04:06.675702+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-17T08:04:06.675702+00:00",
+    "file": "src/forge/work_queue.py",
+    "wait_id": "9fe71f75-798b-44d3-9e42-a5662661f36f"
+  },
   "stuck": {
     "close": null,
     "head": "25f29d509446a9948214bbf9ec04de82c3acafbd",
