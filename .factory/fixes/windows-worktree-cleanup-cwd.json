@@ -7,8 +7,81 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_2_cleanup_merged_worktree_leaves_cwd_when_own_merge() in tests/test_merge_leaves_worktree_cwd.py",
+      "file": "tests/test_merge_leaves_worktree_cwd.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 154,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Exercise owned cleanup when the active checkout is the merged worktree",
+      "work": 2
+    },
+    {
+      "area": "test_1_merge_leaves_worktree_cwd_before_move() in tests/test_merge_leaves_worktree_cwd.py",
+      "file": "tests/test_merge_leaves_worktree_cwd.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 95,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Exercise a real worktree directory move in the symlink case",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ea0e2aea1b6fede0e7a0a99a5fa8ff17b5cc53bfd128cfc7899c9d1e811b4c08",
+    "changed": "4e27b390fa19f1312c70175974fa5c710e1a2ced57f1d3c006400513b5d7aa47",
+    "commit": "16e1f4e027c8ec7e99a754413be58c7e4590fec5",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - runner land starts inside the checkout it owns.\nThe positive cleanup test passes `main` as `top`, while only the negative case passes `worktree` as `top`. Restoring the old unconditional protection of `top.resolve()` at worktree_recovery.py:950 would still pass both cases, yet owned cleanup would refuse to remove its active checkout. Exercise the positive case with `top=worktree` and verify that cleanup leaves the directory and removes it. The named proof also bypasses the runner land entry point, so it cannot catch a caller supplying the wrong ownership flag.",
+        "file": "tests/test_merge_leaves_worktree_cwd.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 154,
+        "priority": "P1",
+        "title": "Test: Exercise owned cleanup when the active checkout is the merged worktree",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - the merge regression test runs on a host with symlink support.\nThe fixture replaces Git's registered worktree path with a symlink to the checkout itself. [Git reads that absolute path unchanged](https://github.com/git/git/blob/v2.53.0/worktree.c#L122-L136) and [renames the registered path](https://github.com/git/git/blob/v2.53.0/builtin/worktree.c#L1204-L1207), so the move renames the symlink while the checkout directory stays in place. This changes the operation whose Windows directory lock the test is meant to reproduce. Use a symlink to the parent directory and register `link / where.name` so the alias differs while Git still moves the actual checkout.",
+        "file": "tests/test_merge_leaves_worktree_cwd.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 95,
+        "priority": "P1",
+        "title": "Test: Exercise a real worktree directory move in the symlink case",
+        "work": 2
+      }
+    ],
+    "id": "5dde0c21-10b5-4d0d-9ae6-1e4052a6a48a",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "97148df5dfaab6427e08bd69f44471703a1dde41f71d2ba085a1636ceb7fd0b5",
+      "product": "41d43bbaa11c78f7b16a14eb467b47c67aabde2f7e2b27b64304990ed6fe56ed",
+      "proof": "097378eb4085170d1f04b1ff7fffbd961ea1f694bd9502feda41435f329b17f1",
+      "requirements": "d4fe37b7a8b0086e49b1d193c4901857d90bff1c5f7b8dd21460776a1e8b78d0",
+      "review_level": "P1",
+      "tests_workflows": "94fd6f65ccf89822b2ffc67128a2988148870adea5717e30f475c4240a22c6a4"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T07:49:55.034223+00:00",
@@ -18,8 +91,22 @@
       "at": "2026-12-17T07:50:14.815293+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T08:04:07.122457+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T08:04:07.135450+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-17T08:04:07.135450+00:00",
+    "file": "tests/test_merge_leaves_worktree_cwd.py",
+    "wait_id": "6081bf50-077b-4b53-89cb-b8f1a5a62c1f"
+  },
   "stuck": {
     "close": null,
     "head": "68e0e85acc3e648c8cdf0e1fcad7ae69e32af16a",
