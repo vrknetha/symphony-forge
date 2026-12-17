@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-17T09:47:47.591070+00:00",
   "branch": "task/FORGE-SLACK-WIN-1-STORAGE",
-  "human_touches": 1,
+  "human_touches": 2,
   "known": [
     {
       "area": "restrict_private_path() in src/forge/slack_platform.py",
@@ -193,7 +193,7 @@
     "status": "blocked"
   },
   "round": 4,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T09:47:47.576944+00:00",
@@ -251,12 +251,23 @@
       "at": "2026-12-17T10:28:32.401470+00:00",
       "round": 4,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-17T16:15:29.337446+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-17T10:28:32.401470+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/slack_setup.py",
-    "wait_id": "08dbeeb2-b091-48cf-9f8c-9fe99632f3e6"
+    "reason": "Owner chose one more round to fix both Windows symlink and case-sensitivity findings.",
+    "wait_id": "08dbeeb2-b091-48cf-9f8c-9fe99632f3e6",
+    "worker_round": 4
   },
   "stuck": {
     "close": "361a1646-f3a4-4262-ae35-945f0865e9bd",
@@ -265,9 +276,10 @@
     "round": 3
   },
   "touch_ids": [
-    "43d60792efad8c8f5e2d8e79"
+    "43d60792efad8c8f5e2d8e79",
+    "9206bff5af93ac03c95c0f6d"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "worker": "antigravity"
 }
