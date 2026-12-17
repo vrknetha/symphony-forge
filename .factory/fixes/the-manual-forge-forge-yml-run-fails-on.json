@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T13:03:04.584560+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T15:55:26.524881+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "dceba9f2a778ba1768abc06f17611f574fe96521",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The manual forge (forge.yml) run fails on main"
+  "why": "The manual forge (forge.yml) run fails on main",
+  "worker": "antigravity"
 }
