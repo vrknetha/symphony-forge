@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-17T17:47:47.025576+00:00",
+  "branch": "task/FORGE-SLACK-WIN-1-INBOX",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T09:46:44.475453+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/STORAGE",
+      "ended_at": "2026-12-17T10:20:04.106748+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "eaf45c05-c008-4456-a34e-ec727aa105e6"
+    },
+    {
+      "at": "2026-12-17T17:47:47.009467+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
