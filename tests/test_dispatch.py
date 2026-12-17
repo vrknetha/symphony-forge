@@ -319,9 +319,10 @@ else:
 def test_5_runner_dispatches_and_retries_when_capacity_returns(repo, gh, monkeypatch, sdk_data, full):
     """Prove the runner starts both rounds even if one destination is full, then retries on
     release. The manual cases above miss a runner that stops dispatching before work admission.
+    Check the fix at each destination so two active lanes cannot hide a duplicate dispatch.
     Use the existing process and SDK boundaries without a production seam.
     """
-    _codex_repo(repo, monkeypatch, sdk_data, client=True, start_task=False)
+    _, local_log = _codex_repo(repo, monkeypatch, sdk_data, client=True, start_task=False)
     settings = repo.path / "forge.toml"
     settings.write_text(settings.read_text("utf-8").replace(
         '\n[models.', '\nboxes = "ssh"\ntools = "codex"\ncodex_fast = "off"\n\n[models.', 1),
@@ -369,6 +370,10 @@ def test_5_runner_dispatches_and_retries_when_capacity_returns(repo, gh, monkeyp
     def remote_starts():
         return [p.name.removeprefix("remote-").rsplit("-", 1)[0] for p in repo.bin.glob("remote-*-*")]
 
+    def local_starts():
+        return [repo.git("branch", "--show-current", cwd=Path(row["cwd"]))
+                for row in _stub(local_log) if "turn_started" in row]
+
     runner_log = state / "runner.log"
 
     def detail():
@@ -394,13 +399,14 @@ def test_5_runner_dispatches_and_retries_when_capacity_returns(repo, gh, monkeyp
             second = next(item for item in queued if item != first)
             assert entries[first].get("host") == first_host and entries[second]["waiting"], entries
             assert (remote_starts(), local.exists()) == (([first], False) if first_host else ([], True))
+            assert local_starts() == ([] if first_host else [f"fix/{first}"])
 
             pressure.unlink()
             _wait_until(lambda: local.exists() and bool(remote_starts()), timeout=45, message=detail)
             entries = lanes()
             assert all(item in entries and not entries[item]["waiting"] for item in queued), entries
             assert remote_starts() == [first if first_host else second]
-            assert sum("turn_started" in row for row in _stub(repo.bin / "codex-app-server.jsonl")) == 1
+            assert local_starts() == [f"fix/{second if first_host else first}"]
         finally:
             pressure.unlink(missing_ok=True)
             finish.touch()
