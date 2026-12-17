@@ -1,6 +1,6 @@
 # Three-family comparison after the merge
 
-The comparison is incomplete. Four historical acceptance controls reproduced the expected failures and passed on their merged commits. The model runs have no accepted results, so the exit criteria have not been met. Keep the current model and effort defaults until the comparison is complete.
+The comparison is incomplete. Four historical acceptance controls reproduced the expected failures and passed on their merged commits. One exploratory model read finished. The paired results needed for the exit criteria are still missing. Keep the current model and effort defaults until the comparison is complete.
 
 ## Method
 
@@ -23,12 +23,14 @@ The six known gaps for the cold read were missing Python web lint and type check
 
 ## Model results
 
-For every case in both arms, acceptance, elapsed model minutes and input tokens are unavailable. Defect recall and safeguard compliance are also unavailable. The historical controls above establish that the acceptance checks can detect the original defects.
+The historical controls above establish that the acceptance checks can detect the original defects. For the five build cases, acceptance, elapsed model minutes, input tokens and safeguard compliance are unavailable in both arms.
+
+An exploratory old-arm cold read completed with Claude Sonnet 5.5 low. Forge recorded 0.40 minutes. Claude reported 40,111 input tokens (2 uncached and 40,109 written to cache). It matched none of the six known blocking gaps and raised one advisory about an inconsistent task start condition. This session used a separate archive, but the host did not enforce access only to that archive. Treat the result as diagnostic.
 
 | Model configuration | Run status |
 | --- | --- |
 | GPT-6.2 Sol | The cold-read launcher refused the scratch checkout because Codex had no project trust entry. Forge requires trust so its hooks run. |
-| Claude Sonnet 5.5 low | The cold-read launcher initially refused both arms because the pinned Claude Agent SDK was missing. |
+| Claude Sonnet 5.5 low | The archived repo's older pin selected an older release, which refused to run without its Claude SDK. The current runtime's cold-read entry point ran the exploratory old arm after the current SDK was installed in scratch space. |
 | Claude Sonnet 5.5 high | The cold-read launcher initially refused both arms because the pinned Claude Agent SDK was missing. |
 | Gemini 4 Neon high | The host blocked an agent from starting Antigravity because it can submit approvals. The host directed the owner to open it. |
 
