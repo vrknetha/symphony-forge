@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import pytest
+
 from test_slack_ux2 import FAKE_SETUP_WEB_CLIENT, _init_git_repo
 from test_slack_wake import SOURCE
 
@@ -63,6 +65,7 @@ def _footer_text(post: dict) -> str:
     return post["blocks"][1]["elements"][0]["text"]
 
 
+@pytest.mark.platform
 def test_1_slack_card_footer_app_name_and_validation(repo, tmp_path):
     """[slack] name validates loudly, private slack.toml overrides it, and footers fall back name -> alias -> Symphony Forge."""
     version = repo.forge("--version").stdout.split()[-1]
