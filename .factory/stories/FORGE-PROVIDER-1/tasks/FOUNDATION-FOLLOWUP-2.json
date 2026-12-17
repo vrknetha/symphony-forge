@@ -21,6 +21,14 @@
     "findings": [],
     "id": "a5d1f666-c2a5-49e4-a862-506eec3f5dd2",
     "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "c23d030f9a2994595c2c4373cff0f53e5058278a0eccdf5f38fe1627d2c6915a",
+      "proof": "b6b22d5da1ae7f4d98dc65dc103199c001bf611bc5973e4978dce7b7e44def22",
+      "requirements": "e1102c1a99ab46c8d09f02a45b8885eaefb38059914654220b0e85274328b958",
+      "review_level": "P1",
+      "tests_workflows": "ced49e1f9e85fb168addb8fcf4aa5b1933ba6d501bc158789fb7142d95bc63eb"
+    },
     "status": "clean"
   },
   "round": 1,
