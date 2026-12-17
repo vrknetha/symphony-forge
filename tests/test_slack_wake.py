@@ -751,9 +751,13 @@ def test_3_project_addressing_bot_identity_and_from_line_routing():
             _send_event(listener, "unknown-session", text="<@U1> nope: unknown session")
             _send_event(listener, "unconfigured-bot", bot="B_ROGUE", text="<@U1>\nFrom U2 ops\nbad bot")
             _send_event(listener, "mismatched-from", bot="B2", text="<@U1>\nFrom U1 ui\nspoofed")
-            _send_event(listener, "missing-from", bot="B2", text="<@U1> missing from line")
+            _send_event(listener, "self-missing-from", bot="B1", text="<@U1> self inline without from")
 
             # Accepted cases:
+            # Old contract: authorized bot posts mentioning <@U1> without a From envelope were dropped.
+            # New contract: authorized [bots] posts mentioning <@U1> inline without --to wake main
+            # (while self-posts without addressing another local session remain ignored).
+            _send_event(listener, "missing-from", bot="B2", text="<@U1> missing from line")
             _send_event(listener, "bare-tag", text="<@U1> check main")
             _send_event(listener, "bare-tag", text="<@U1> repeated event")
             _send_event(listener, "bare-multiline", text="<@U1>\nNote: check multiline")
@@ -766,13 +770,16 @@ def test_3_project_addressing_bot_identity_and_from_line_routing():
             def take(name: str, count: int) -> list[dict]:
                 return [queues[name].get(timeout=5)["params"] for _ in range(count)]
 
-            main_msgs = take("main", 5)
+            main_msgs = take("main", 6)
             ui_msgs = take("ui", 4)
             api_msgs = take("api", 3)
 
             assert [m["meta"]["event_id"] for m in main_msgs] == [
-                "bare-tag", "bare-multiline", "all-human", "all-own-bot", "all-other-bot",
+                "missing-from", "bare-tag", "bare-multiline", "all-human", "all-own-bot", "all-other-bot",
             ]
+            assert main_msgs[0]["meta"]["sender"] == "U2"
+            assert "sender_session" not in main_msgs[0]["meta"]
+            assert main_msgs[0]["content"] == "<@U1> missing from line"
             assert [m["meta"]["event_id"] for m in ui_msgs] == [
                 "named-ui", "bot-to-ui", "all-human", "all-other-bot",
             ]
