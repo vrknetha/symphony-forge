@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 4,
       "line": 367,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": true,
@@ -123,52 +123,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "68f0fea286f42fbe35053391b563245774a6297937928cc9206eef094d2f1a44",
-    "changed": "8a9d49232aac5b82785a53cf766902f8a7f7d315488fee601e2c622777c79fb3",
-    "commit": "65080f01ccc0512e154ac27cbdcd4baf043379ff",
+    "branch_diff": "0b9e60be4a740d51153e1f14681a4d456ff38fa95f8a44b71d1ed11b855c3f0b",
+    "changed": "d99556d0fe48c49e4907953d25f34522cb27f1d9238a3d86ddbad235224a1ab5",
+    "commit": "f042ca7b9fb4507dc573ee7358256fbe5399d255",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 7
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - following setup's printed permission repair from a newly cloned repository in Command Prompt.\nAutomatic permission tightening now uses the trusted system executable, but every repair command generated at lines 284\u2013300 still invokes bare `icacls`. [Command Prompt searches the current directory first](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/path), so following that guidance can execute a checkout-provided program with the developer's privileges. The regression test removes its decoys before running the repairs and changes to a different directory. Use the trusted executable path in the printed commands too, and exercise the repair with the decoy present in the checkout.\nAdds work: use the trusted executable in remediation commands; F 1 x H 3 = 3; 2 x C 1 = 2",
-        "file": "src/forge/slack_platform.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 300,
-        "priority": "P1",
-        "title": "Windows setup can execute a checkout-provided icacls command",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a Windows developer completing guided Slack setup and correcting unsafe permissions.\nThe revised walkthrough demonstrates successful guided setup on macOS and checks a generated Windows repair string. It explicitly leaves native Windows execution to CI. Consequently it still does not demonstrate guided setup under `%APPDATA%`, actual NTFS permission enforcement, or successful recovery from a Windows refusal. Record the results of that Windows journey, including applying the suggested repair and completing setup.",
-        "file": "src/forge/slack.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 113,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 2
-      }
-    ],
-    "id": "9c8c82da-dcce-4eb4-90a7-beee4a5896ad",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f63f4dcb-0852-476c-af33-3bf12a42c5c5",
     "last_finding_number": 9,
     "review_inputs": {
-      "cited": "ce6c422cf9c0ab3934c2542fb94b7ff36a2da9915a8f85fbc4650bd7650edb57",
-      "product": "c9c037b28e41d1171be93fe4a5cd590a739b9ed70d0386513ac743666978577a",
-      "proof": "dc498e5171df0dd5c7bdfe6b2464093a0db9cf42c49e947933cffcc7279624a7",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "af79c979c6012ed8e08fcf426be7b7dfe22da5a3ed301cf59cb430b34a6a6b5b",
+      "proof": "66a8ffc0040e12f6cb6c62a4a580b6f2bdc11ea13779f5425ee2d07ce046ca81",
       "requirements": "fae6ce5d3dda2a464c103f2a014a27c2858e13d72d522c3a0ed383340e2b2620",
       "review_level": "P1",
-      "tests_workflows": "762be0f80ba7d27b2259b2bd761af44c98765e1d45c77f279e4434b4aa9fbd3a"
+      "tests_workflows": "3e41cb0bf3cc1d0bcb07931b292d40922a53c28b53e221f24944b283ce170d7e"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T09:47:47.576944+00:00",
@@ -208,6 +183,10 @@
       "at": "2026-12-17T10:16:12.909224+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T10:20:00.280008+00:00",
+      "step": "review"
     }
   ],
   "stop": {
