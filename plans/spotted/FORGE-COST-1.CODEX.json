@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/adapters/codex_turn.py\tCount helper work only when a helper actually runs\tFORGE-COST-1/CODEX",
+      "kind": "bug",
+      "path": "src/forge/adapters/codex_turn.py",
+      "line": 400,
+      "text": "Count helper work only when a helper actually runs",
+      "from": "blocking",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/adapters/codex_turn.py\tNot done: Retries, commit nudges and helper threads each count once.\tFORGE-COST-1/CODEX",
+      "kind": "bug",
+      "path": "src/forge/adapters/codex_turn.py",
+      "line": 437,
+      "text": "Not done: Retries, commit nudges and helper threads each count once.",
+      "from": "blocking",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/adapters/codex_turn.py\tPreserve started helpers when the parent turn is interrupted\tFORGE-COST-1/CODEX",
+      "kind": "bug",
+      "path": "src/forge/adapters/codex_turn.py",
+      "line": 435,
+      "text": "Preserve started helpers when the parent turn is interrupted",
+      "from": "blocking",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_round_usage_totals.py\tTest: Retries, commit nudges and helper threads each count once.\tFORGE-COST-1/CODEX",
+      "kind": "bug",
+      "path": "tests/test_round_usage_totals.py",
+      "line": 235,
+      "text": "Test: Retries, commit nudges and helper threads each count once.",
+      "from": "blocking",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/adapters/codex_turn.py\tFollow-up: derive helper timing and outcome from the helper lifecycle",
+      "kind": "edge",
+      "path": "src/forge/adapters/codex_turn.py",
+      "line": 413,
+      "text": "Follow-up: derive helper timing and outcome from the helper lifecycle",
+      "from": "review",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

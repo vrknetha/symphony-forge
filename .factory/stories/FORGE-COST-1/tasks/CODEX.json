@@ -2,8 +2,153 @@
   "accounting_since": "2026-12-17T16:06:30.811587+00:00",
   "branch": "task/FORGE-COST-1-CODEX",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "main() in src/forge/adapters/codex_turn.py",
+      "file": "src/forge/adapters/codex_turn.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 437,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Retries, commit nudges and helper threads each count once.",
+      "work": 3
+    },
+    {
+      "area": "main() in src/forge/adapters/codex_turn.py",
+      "file": "src/forge/adapters/codex_turn.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 400,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Count helper work only when a helper actually runs",
+      "work": 2
+    },
+    {
+      "area": "main() in src/forge/adapters/codex_turn.py",
+      "file": "src/forge/adapters/codex_turn.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 435,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve started helpers when the parent turn is interrupted",
+      "work": 3
+    },
+    {
+      "area": "test_2_codex_receipts_cover_nudges_helpers_interrupted_billing_and_exclude_planrun() in tests/test_round_usage_totals.py",
+      "file": "tests/test_round_usage_totals.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 235,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Retries, commit nudges and helper threads each count once.",
+      "work": 2
+    },
+    {
+      "area": "main() in src/forge/adapters/codex_turn.py",
+      "file": "src/forge/adapters/codex_turn.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 413,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: derive helper timing and outcome from the helper lifecycle",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b93bec1fe2ef450fec4859678d8c03fc115cf7a20d50c17b8ddfb17e88d865fa",
+    "changed": "c1db40d728acb1b88c7d9a8bde5ca7a45e3a2547aec506ab3beb8f5d1f63248a",
+    "commit": "152c7916716c8c3313156c75a4d6c34daa5457c5",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a resumed build or commit nudge reuses a helper thread.\nThe helper baseline defaults to an empty dictionary whenever the current driver has no previous snapshot for that thread. Each driver starts with an empty usage map, so a helper reporting 450 cumulative tokens after previously using 400 contributes 450 again instead of 50. The parent has a baseline verification check, but helpers bypass it. Require a verified baseline for reused helpers and retain unknown counts when the delta cannot be established.",
+        "file": "src/forge/adapters/codex_turn.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 437,
+        "priority": "P1",
+        "title": "Not done: Retries, commit nudges and helper threads each count once.",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a follow-up turn waits for or closes a helper created during the previous turn.\nEvery receiver and every entry in agentsStates creates a helper receipt, regardless of which collaboration operation produced it. The [Codex collaboration contract](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/typescript/v2/CollabAgentTool.ts) includes wait, closeAgent and listAgents. Observing an existing agent through those operations creates another attempt even when it performed no new work. Distinguish actual helper execution from status observations and associate subsequent notifications with the existing attempt.",
+        "file": "src/forge/adapters/codex_turn.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 400,
+        "priority": "P1",
+        "title": "Count helper work only when a helper actually runs",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 4\nRaise: Functional\nCase: normal use - the user interrupts a build after Codex has spawned helpers, or the app server disconnects during their work.\nHelper identities remain in the driver's local dictionary until the parent stream finishes normally. If the stream raises or the driver is terminated, the helper emission loop never runs. The transport's interrupt cleanup closes only the primary attempt, so even helpers whose starts and usage were already observed disappear. Record helper starts as they are observed and finalize the same attempt IDs when usage or termination arrives.",
+        "file": "src/forge/adapters/codex_turn.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 435,
+        "priority": "P1",
+        "title": "Preserve started helpers when the parent turn is interrupted",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a nudge observes the same helper threads as the initial build.\nThe stub repeats the same two helper IDs and identical cumulative counts on both turns. The test explicitly expects four helper receipts, checks the first measured helper only, and never verifies the nudge's individual token counts or the exact combined token total. Replaying the first helper's entire usage therefore passes the proof. Exercise a reused helper with an increased cumulative snapshot, a passive observation and a distinct new helper. Assert the individual deltas, parent associations and exact total through the command receipts.",
+        "file": "tests/test_round_usage_totals.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 235,
+        "priority": "P1",
+        "title": "Test: Retries, commit nudges and helper threads each count once.",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nThe driver reads startedAtMs and completedAtMs from item_obj, while Codex places these fields on the [started notification](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/typescript/v2/ItemStartedNotification.ts) and [completed notification](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/typescript/v2/ItemCompletedNotification.ts). The stub puts timestamps inside the item, concealing the mismatch. The driver also treats successful completion of a collaboration tool call as successful completion of its agent, even though [agent status](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/typescript/v2/CollabAgentStatus.ts) is reported separately. Use actual helper lifecycle observations where available and leave unavailable duration unknown.",
+        "file": "src/forge/adapters/codex_turn.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 413,
+        "priority": "P2",
+        "title": "Follow-up: derive helper timing and outcome from the helper lifecycle",
+        "work": 2
+      }
+    ],
+    "id": "a4fe87f3-3d1c-4986-873f-d671f586ef90",
+    "last_finding_number": 5,
+    "review_inputs": {
+      "cited": "8f4d0497046683d3975f4d470a52784ac81d27b29c13a6fdc42b4e8204708aed",
+      "product": "390f93955626ee4f28f1ec9d6e2f8e223ce4f336c9a572a8c6e0c9259c8b73a9",
+      "proof": "22aa701e1d89013384b56479be10d8f4c589bf261d9dcf226f0782d79ce719b0",
+      "requirements": "692c9cde8ec8d3dfce3b005da25fd2c317f5b013473cd9aabafd9f888b2e2b31",
+      "review_level": "P1",
+      "tests_workflows": "d0a8c853bbd9292ec61bea3f8768ceff132bedd522cdc2ea8d9cf52d714a89cf"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T16:06:30.794077+00:00",
@@ -13,6 +158,10 @@
       "at": "2026-12-17T16:06:57.245464+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T16:27:56.263248+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
