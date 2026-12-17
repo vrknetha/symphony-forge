@@ -5,7 +5,7 @@
   "done_when": "merge.py and worktree_recovery.cleanup_merged_worktree (when own_merge=True) move the current process out of the merged worktree whenever resolved cwd is equal to or inside resolved worktree (handling Windows drive-letter casing, symlinks, subdirectories, and 8.3 short paths) before running git worktree move, with tests proving cleanup succeeds when cwd is inside the worktree and new/upgraded repos get the fix",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -81,7 +81,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T07:49:55.034223+00:00",
@@ -100,12 +100,23 @@
       "at": "2026-12-17T08:04:07.135450+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-17T08:10:03.924580+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-17T08:04:07.135450+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_merge_leaves_worktree_cwd.py",
-    "wait_id": "6081bf50-077b-4b53-89cb-b8f1a5a62c1f"
+    "reason": "Owner chose one more round to pass top=worktree in the positive owned-cleanup test and symlink the parent directory so Git moves the real checkout",
+    "wait_id": "6081bf50-077b-4b53-89cb-b8f1a5a62c1f",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -113,7 +124,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "1525cba405c25446a0a755f7"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "On Windows, forge merge and runner land leave the process cwd inside the merged worktree when top != worktree due to path normalization or subdirectory cwd, causing git worktree move to fail with Permission denied",
   "worker": "antigravity"
 }
