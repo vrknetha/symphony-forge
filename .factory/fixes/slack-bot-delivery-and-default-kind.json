@@ -7,8 +7,82 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "main() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 846,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Update the coordinator or builder template for the new --kind default",
+      "work": 1
+    },
+    {
+      "area": "test_2_human_messages_leading_with_another_mention_wake_later_our_mention() in tests/test_slack_flattened_envelopes_and_default_fyi.py",
+      "file": "tests/test_slack_flattened_envelopes_and_default_fyi.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 264,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Exercise the secondary listener's main=false routing guard",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f99700c2f03d2d3c008dd059fce501378d5f1e86cde2fd238708ccd6e6378f24",
+    "changed": "566498e343780afbb7699a889a48bc3f4a53b200671c24fbfb8ed079b0ceed8a",
+    "commit": "89698e956b7979626f74abee8fdef94875724073",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - A coordinator sends an addressed question without specifying its intent.\nThe command now defaults to `fyi`, but the branch updates only the run-reference guides. The repository explicitly requires a matching update in `src/forge/templates/skill.md` or `src/forge/templates/brief.md` when a coordinator or builder option changes. This matters because the guidance checked in `tests/test_slack_ux.py:967` tells agents never to reply to `fyi` receipts. Update the applicable template to tell agents to use `--kind ask` or `[ask]` when they expect an answer.",
+        "file": "src/forge/slack.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 846,
+        "priority": "P1",
+        "title": "Gate: Update the coordinator or builder template for the new --kind default",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nThe secondary listener is configured with `U1` and `UBOT2` at lines 224\u2013225, but the event sent to both listeners mentions only `U2` and `UBOT1`. The secondary therefore never reaches the new main-session eligibility check. Its barrier would still pass if a matching later mention incorrectly woke a `main=false` project. Send the secondary a leading-other message containing its own user or bot ID before the barrier.",
+        "file": "tests/test_slack_flattened_envelopes_and_default_fyi.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 264,
+        "priority": "P2",
+        "title": "Follow-up: Exercise the secondary listener's main=false routing guard",
+        "work": 1
+      }
+    ],
+    "id": "b49a7931-dd2a-4c28-90fd-e9a52576d30b",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "6b0aea995c7ef259927ae3894ad24ae4f25f303edf132b569436d2d955ebbc0f",
+      "product": "a783dfa333bfe3e947f50352f9d39eb5ab3f0e19abb34b4584fd1a672df2e497",
+      "proof": "32148db22ca398f1be9924f71d19b17c7bbe2a8bae187b8523bf2e618c53a586",
+      "requirements": "fd81dd8f2c7cf79f4be604b93a5a34b0ad97fae31af46654b6f8917d6dfb760d",
+      "review_level": "P1",
+      "tests_workflows": "0955719d781397ab88d09a96b68ff10dbb4b6074381f0bea577d1cb9d2736f70"
+    },
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T08:52:25.645862+00:00",
@@ -18,6 +92,10 @@
       "at": "2026-12-17T08:52:43.060177+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T09:07:57.463962+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
