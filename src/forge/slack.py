@@ -13,7 +13,7 @@ from threading import Event, Lock, Thread
 import time
 import tomllib
 
-from forge import machine, repo, slack_inbox
+from forge import machine, repo, slack_inbox, slack_platform
 from forge.state import settings as forge_settings
 
 MANIFEST = Path(__file__).with_name("templates") / "slack-app-manifest.json"
@@ -100,11 +100,19 @@ def _merge_people(
     return merged
 
 
+def config_dir() -> Path:
+    return slack_platform.config_dir()
+
+
+def find_project(projects: dict, checkout: Path | str) -> tuple[str, dict] | None:
+    return slack_platform.find_project(projects, checkout)
+
+
 def config(directory: Path) -> dict:
+    if os.name == "nt":
+        slack_platform.reject_reparse_point(directory)
     path = directory / "slack.toml"
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
-        slack_inbox.private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+    with slack_platform.open_private_read(path, binary=True) as stream:
         try:
             data = tomllib.load(stream)
         except (tomllib.TOMLDecodeError, UnicodeError):
@@ -860,10 +868,10 @@ def main(argv=None) -> int:
     if args.command == "manifest":
         print(MANIFEST.read_text(encoding="utf-8"), end="")
         return 0
-    if os.name != "posix":
+    if args.command != "setup" and os.name != "posix":
         print("forge-slack requires a Unix system.", file=sys.stderr)
         return 1
-    directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "forge"
+    directory = config_dir()
     try:
         if args.command == "setup":
             from forge import slack_setup
@@ -904,7 +912,8 @@ def main(argv=None) -> int:
                 checkout = machine.main_checkout(Path.cwd())
             except subprocess.CalledProcessError:
                 raise ValueError(f"Run forge-slack {args.command} from a project checkout.") from None
-            project = data["projects"].get(str(checkout))
+            matched = find_project(data["projects"], checkout)
+            project = matched[1] if matched is not None else None
             if project is None:
                 raise ValueError("Add this main checkout to [projects] in slack.toml.")
             if args.command == "send":

@@ -18,7 +18,7 @@ import tomllib
 from typing import Any
 import warnings
 
-from forge import slack, slack_inbox, slack_post
+from forge import slack, slack_platform, slack_post
 
 _CHANNEL_ID = re.compile(r"^[CG][A-Za-z0-9]+$")
 _TOKEN_SAFE = re.compile(r"^[\x21-\x7e]+$")
@@ -97,11 +97,11 @@ def _prompt_optional(label: str, default: str | None = None) -> str | None:
 
 
 def _load_existing(path: Path) -> dict[str, Any] | None:
-    if not path.exists():
+    if os.name == "nt":
+        slack_platform.reject_reparse_point(path.parent)
+    if not path.exists() and not slack_platform.is_reparse_point(path):
         return None
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
-        slack_inbox.private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+    with slack_platform.open_private_read(path, binary=True) as stream:
         try:
             data = tomllib.load(stream)
         except (tomllib.TOMLDecodeError, UnicodeError):
@@ -319,39 +319,31 @@ def _render_toml(data: dict[str, Any]) -> str:
 
 @contextmanager
 def _setup_lock(directory: Path):
-    import fcntl
-
-    existed = directory.exists()
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not existed:
-        directory.chmod(0o700)
+    slack_platform.ensure_private_dir(directory, require_existing_private=False)
     lock_path = directory / "slack.toml.lock"
-    fd = os.open(lock_path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "wb") as handle:
-        slack_inbox.private(lock_path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+    with slack_platform.exclusive_lock(lock_path, blocking=True):
+        yield
 
 
 def _write_validated(directory: Path, candidate: dict[str, Any]) -> Path:
     rendered = _render_toml(candidate)
-    existed = directory.exists()
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not existed:
-        directory.chmod(0o700)
+    slack_platform.ensure_private_dir(directory, require_existing_private=False)
     target = directory / "slack.toml"
+    if os.name == "nt" and (target.exists() or slack_platform.is_reparse_point(target)):
+        slack_platform.reject_reparse_point(target)
     with tempfile.TemporaryDirectory(dir=directory, prefix=".slack-setup-") as tmp_dir:
         tmp_root = Path(tmp_dir)
-        tmp_root.chmod(0o700)
+        slack_platform.restrict_private_path(tmp_root, is_dir=True)
         candidate_path = tmp_root / "slack.toml"
-        fd = os.open(candidate_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(candidate_path, flags, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            if os.name == "nt":
+                slack_platform.restrict_private_path(candidate_path, is_dir=False)
+            slack_platform.private(candidate_path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
             handle.write(rendered)
         slack.config(tmp_root)
-        os.replace(candidate_path, target)
+        slack_platform.replace_file(candidate_path, target)
     return target
 
 
@@ -400,11 +392,12 @@ def run_setup(
 
     checkout_key = str(checkout)
     existing_projects = existing.get("projects") if isinstance(existing, dict) else None
-    existing_project = (
-        existing_projects.get(checkout_key)
-        if isinstance(existing_projects, dict) and isinstance(existing_projects.get(checkout_key), dict)
+    matched_existing = (
+        slack_platform.find_project(existing_projects, checkout)
+        if isinstance(existing_projects, dict)
         else None
     )
+    existing_project = matched_existing[1] if matched_existing is not None else None
     existing_sessions = (
         [item for item in existing_project["sessions"] if isinstance(item, str) and item]
         if existing_project and isinstance(existing_project.get("sessions"), list) and existing_project.get("sessions")
@@ -456,7 +449,7 @@ def run_setup(
         )
         shared_peers = []
         for path_str, proj in (existing_projects or {}).items():
-            if path_str == checkout_key or not isinstance(proj, dict):
+            if slack_platform.same_checkout(path_str, checkout_key) or not isinstance(proj, dict):
                 continue
             peer_repo = slack.repo_slack_config(Path(path_str))
             peer_channel = proj.get("channel") or peer_repo.get("channel")
@@ -557,15 +550,17 @@ def run_setup(
     with _setup_lock(directory):
         latest = _load_existing(existing_path)
         latest_projects = latest.get("projects") if isinstance(latest, dict) else None
-        latest_project = (
-            latest_projects.get(checkout_key)
-            if isinstance(latest_projects, dict) and isinstance(latest_projects.get(checkout_key), dict)
+        matched_latest = (
+            slack_platform.find_project(latest_projects, checkout)
+            if isinstance(latest_projects, dict)
             else None
         )
+        target_project_key = matched_latest[0] if matched_latest is not None else checkout_key
+        latest_project = matched_latest[1] if matched_latest is not None else None
         _check_workspace(latest, team_id)
         if latest is not None and latest.get("bot_token") != bot_token and isinstance(latest_projects, dict):
             for proj_path, proj in latest_projects.items():
-                if proj_path == checkout_key or not isinstance(proj, dict):
+                if slack_platform.same_checkout(proj_path, checkout_key) or not isinstance(proj, dict):
                     continue
                 retained_channel = proj.get("channel")
                 if not (isinstance(retained_channel, str) and retained_channel):
@@ -653,7 +648,7 @@ def run_setup(
             project_entry["main"] = True
         if resolved_alias and not inherit_alias:
             project_entry["alias"] = resolved_alias
-        projects[checkout_key] = project_entry
+        projects[target_project_key] = project_entry
         candidate["projects"] = projects
 
         try:
@@ -664,10 +659,11 @@ def run_setup(
             raise
 
     bot_user_note = f", bot_user_id {bot_user_id}" if bot_user_id else ""
+    perm_note = "owner-only Windows permissions" if os.name == "nt" else "mode 0600"
     output = [
-        f"Saved private Slack configuration to {saved} (mode 0600).",
+        f"Saved private Slack configuration to {saved} ({perm_note}).",
         f"Verified workspace {team_id}, bot {bot_id}{bot_user_note}, and channel {resolved_channel}.",
-        f"Registered project {checkout_key} with sessions {', '.join(resolved_sessions)}.",
+        f"Registered project {target_project_key} with sessions {', '.join(resolved_sessions)}.",
         "",
         "Share with teammates (add these lines to their slack.toml):",
         "  Under [bots]:",

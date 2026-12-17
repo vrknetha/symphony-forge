@@ -1,0 +1,529 @@
+"""Cross-platform private storage, file locking, and checkout identity for forge-slack."""
+from __future__ import annotations
+
+from contextlib import contextmanager
+import ctypes
+import os
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+import time
+from typing import Any, Iterator
+import uuid
+
+if os.name == "nt":
+    import ctypes.wintypes
+    import msvcrt
+else:
+    import fcntl
+
+_FILE_ATTRIBUTE_REPARSE_POINT = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x0400)
+_SE_FILE_OBJECT = 1
+_OWNER_SECURITY_INFORMATION = 0x00000001
+_DACL_SECURITY_INFORMATION = 0x00000004
+_SDDL_REVISION_1 = 1
+_TOKEN_QUERY = 0x0008
+_TOKEN_USER = 1
+_REPLACE_RETRIES = 10
+_REPLACE_BASE_DELAY = 0.01
+
+_CACHED_WINDOWS_USER_SID: str | None = None
+_CACHED_WINDOWS_IS_ADMIN: bool | None = None
+
+
+def config_dir() -> Path:
+    """Return the user's Forge config folder (%APPDATA%\\forge on Windows, XDG on POSIX)."""
+    if os.name == "nt":
+        base = os.environ.get("APPDATA")
+        return Path(base or Path.home() / "AppData/Roaming") / "forge"
+    base = os.environ.get("XDG_CONFIG_HOME")
+    return Path(base or Path.home() / ".config") / "forge"
+
+
+def _strip_windows_extended_prefix(raw: str) -> str:
+    if raw.startswith("\\\\?\\UNC\\"):
+        return "\\\\" + raw[8:]
+    if raw.startswith("\\\\?\\"):
+        return raw[4:]
+    return raw
+
+
+def normalize_checkout(path: str | Path) -> str:
+    """Normalize a checkout path for identity matching (case/slash/8.3 on Windows, exact on POSIX)."""
+    raw = str(path)
+    if os.name != "nt":
+        return raw
+    try:
+        resolved = str(Path(raw).resolve())
+    except OSError:
+        resolved = raw
+    cleaned = _strip_windows_extended_prefix(resolved)
+    return os.path.normcase(os.path.normpath(cleaned))
+
+
+def same_checkout(a: str | Path, b: str | Path) -> bool:
+    """Return True when two checkout paths refer to the same checkout on this OS."""
+    return normalize_checkout(a) == normalize_checkout(b)
+
+
+def find_project(projects: dict[str, Any], checkout: Path | str) -> tuple[str, dict[str, Any]] | None:
+    """Find a project entry matching checkout, returning (stored_key, project_dict) or None."""
+    if not isinstance(projects, dict):
+        return None
+    direct_key = str(checkout)
+    direct = projects.get(direct_key)
+    if isinstance(direct, dict):
+        return direct_key, direct
+    if os.name != "nt":
+        return None
+    target = normalize_checkout(checkout)
+    for key, value in projects.items():
+        if isinstance(key, str) and isinstance(value, dict) and normalize_checkout(key) == target:
+            return key, value
+    return None
+
+
+def is_reparse_point(path: Path) -> bool:
+    """Return True for a symlink, Windows junction, or any NTFS reparse point (Python 3.11-safe)."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if stat.S_ISLNK(st.st_mode):
+        return True
+    if os.name != "nt":
+        return False
+    return bool(getattr(st, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def reject_reparse_point(path: Path) -> None:
+    if is_reparse_point(path):
+        raise ValueError(f"{path} must not be a symlink, junction, or reparse point.")
+
+
+def _parse_sddl_sections(sddl: str) -> dict[str, str] | None:
+    sections: dict[str, str] = {}
+    markers: list[tuple[int, str]] = []
+    depth = 0
+    for idx, ch in enumerate(sddl):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth < 0:
+                return None
+        elif ch == ":" and depth == 0:
+            if idx == 0 or sddl[idx - 1] not in ("O", "G", "D", "S"):
+                return None
+            markers.append((idx - 1, sddl[idx - 1]))
+    if depth != 0 or not markers:
+        return None
+    for pos, (start, tag) in enumerate(markers):
+        end = markers[pos + 1][0] if pos + 1 < len(markers) else len(sddl)
+        sections[tag] = sddl[start + 2:end]
+    return sections
+
+
+def _extract_aces(dacl: str) -> list[str] | None:
+    first_paren = dacl.find("(")
+    if first_paren == -1:
+        return []
+    flags = dacl[:first_paren]
+    if flags and not flags.isalpha():
+        return None
+    aces: list[str] = []
+    idx = first_paren
+    while idx < len(dacl):
+        if dacl[idx] != "(":
+            return None
+        depth = 0
+        start = idx
+        while idx < len(dacl):
+            if dacl[idx] == "(":
+                depth += 1
+            elif dacl[idx] == ")":
+                depth -= 1
+                if depth == 0:
+                    aces.append(dacl[start + 1:idx])
+                    idx += 1
+                    break
+            idx += 1
+        else:
+            return None
+    return aces
+
+
+def check_windows_sddl(sddl: str, user_sid: str, is_admin: bool) -> str | None:
+    """Validate a Windows SDDL string for owner-only private storage.
+
+    Returns None when safe, or a plain-English reason string when unsafe.
+    """
+    if not sddl or not user_sid:
+        return "missing security descriptor"
+    sections = _parse_sddl_sections(sddl)
+    if sections is None:
+        return "malformed security descriptor"
+
+    owner = sections.get("O", "")
+    user_upper = user_sid.upper()
+    allowed_owners = {user_upper, "BA", "S-1-5-32-544"} if is_admin else {user_upper}
+    if not owner or owner.upper() not in allowed_owners:
+        return f"owned by {owner or 'unknown'}, expected {user_sid}"
+
+    if "D" not in sections:
+        return "missing DACL"
+    dacl = sections["D"]
+    if not dacl or dacl.upper() == "NO_ACCESS_CONTROL":
+        return "empty DACL"
+
+    aces = _extract_aces(dacl)
+    if aces is None:
+        return "malformed DACL"
+    if not aces:
+        return "empty DACL"
+
+    allowed_trustees = {user_upper, "SY", "S-1-5-18", "BA", "S-1-5-32-544"}
+    allow_count = 0
+    for ace in aces:
+        parts = ace.split(";")
+        if len(parts) < 6:
+            return "malformed ACE in DACL"
+        ace_type = parts[0].upper()
+        trustee = parts[5]
+        if ace_type in ("D", "OD", "XD"):
+            continue
+        if ace_type in ("A", "OA", "XA"):
+            allow_count += 1
+            if not trustee or trustee.upper() not in allowed_trustees:
+                return f"grants access to {trustee or 'unknown'}"
+            continue
+        return f"unsupported ACE type {parts[0]}"
+
+    if allow_count == 0:
+        return "empty DACL"
+    return None
+
+
+def _windows_current_user_sid() -> str:
+    global _CACHED_WINDOWS_USER_SID
+    if _CACHED_WINDOWS_USER_SID is not None:
+        return _CACHED_WINDOWS_USER_SID
+
+    class _SID_AND_ATTRIBUTES(ctypes.Structure):
+        _fields_ = [("Sid", ctypes.c_void_p), ("Attributes", ctypes.wintypes.DWORD)]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+
+    kernel32.GetCurrentProcess.argtypes = []
+    kernel32.GetCurrentProcess.restype = ctypes.wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [ctypes.wintypes.HANDLE]
+    kernel32.CloseHandle.restype = ctypes.wintypes.BOOL
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+
+    advapi32.OpenProcessToken.argtypes = [
+        ctypes.wintypes.HANDLE,
+        ctypes.wintypes.DWORD,
+        ctypes.POINTER(ctypes.wintypes.HANDLE),
+    ]
+    advapi32.OpenProcessToken.restype = ctypes.wintypes.BOOL
+    advapi32.GetTokenInformation.argtypes = [
+        ctypes.wintypes.HANDLE,
+        ctypes.wintypes.DWORD,
+        ctypes.c_void_p,
+        ctypes.wintypes.DWORD,
+        ctypes.POINTER(ctypes.wintypes.DWORD),
+    ]
+    advapi32.GetTokenInformation.restype = ctypes.wintypes.BOOL
+    advapi32.ConvertSidToStringSidW.argtypes = [
+        ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    advapi32.ConvertSidToStringSidW.restype = ctypes.wintypes.BOOL
+
+    token = ctypes.wintypes.HANDLE()
+    if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), _TOKEN_QUERY, ctypes.byref(token)):
+        raise OSError(f"OpenProcessToken failed with error {ctypes.get_last_error()}")
+    try:
+        needed = ctypes.wintypes.DWORD(0)
+        advapi32.GetTokenInformation(token, _TOKEN_USER, None, 0, ctypes.byref(needed))
+        if needed.value == 0:
+            raise OSError(f"GetTokenInformation size query failed with error {ctypes.get_last_error()}")
+        buf = ctypes.create_string_buffer(needed.value)
+        if not advapi32.GetTokenInformation(token, _TOKEN_USER, buf, needed.value, ctypes.byref(needed)):
+            raise OSError(f"GetTokenInformation failed with error {ctypes.get_last_error()}")
+        user = _SID_AND_ATTRIBUTES.from_buffer_copy(buf.raw[:ctypes.sizeof(_SID_AND_ATTRIBUTES)])
+        str_ptr = ctypes.c_void_p()
+        if not advapi32.ConvertSidToStringSidW(user.Sid, ctypes.byref(str_ptr)):
+            raise OSError(f"ConvertSidToStringSidW failed with error {ctypes.get_last_error()}")
+        try:
+            sid = ctypes.wstring_at(str_ptr.value)
+        finally:
+            kernel32.LocalFree(str_ptr)
+    finally:
+        kernel32.CloseHandle(token)
+
+    _CACHED_WINDOWS_USER_SID = sid
+    return sid
+
+
+def _windows_is_admin() -> bool:
+    global _CACHED_WINDOWS_IS_ADMIN
+    if _CACHED_WINDOWS_IS_ADMIN is not None:
+        return _CACHED_WINDOWS_IS_ADMIN
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    shell32.IsUserAnAdmin.argtypes = []
+    shell32.IsUserAnAdmin.restype = ctypes.wintypes.BOOL
+    _CACHED_WINDOWS_IS_ADMIN = bool(shell32.IsUserAnAdmin())
+    return _CACHED_WINDOWS_IS_ADMIN
+
+
+def _windows_path_sddl(path: Path) -> str:
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+
+    advapi32.GetNamedSecurityInfoW.argtypes = [
+        ctypes.wintypes.LPCWSTR,
+        ctypes.wintypes.DWORD,
+        ctypes.wintypes.DWORD,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    advapi32.GetNamedSecurityInfoW.restype = ctypes.wintypes.DWORD
+    advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [
+        ctypes.c_void_p,
+        ctypes.wintypes.DWORD,
+        ctypes.wintypes.DWORD,
+        ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.wintypes.ULONG),
+    ]
+    advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW.restype = ctypes.wintypes.BOOL
+
+    sec_info = _OWNER_SECURITY_INFORMATION | _DACL_SECURITY_INFORMATION
+    sd_ptr = ctypes.c_void_p()
+    err = advapi32.GetNamedSecurityInfoW(
+        str(path), _SE_FILE_OBJECT, sec_info, None, None, None, None, ctypes.byref(sd_ptr),
+    )
+    if err != 0:
+        raise OSError(f"GetNamedSecurityInfoW failed for {path} with error {err}")
+    try:
+        sddl_ptr = ctypes.c_void_p()
+        ok = advapi32.ConvertSecurityDescriptorToStringSecurityDescriptorW(
+            sd_ptr, _SDDL_REVISION_1, sec_info, ctypes.byref(sddl_ptr), None,
+        )
+        if not ok:
+            raise OSError(
+                f"ConvertSecurityDescriptorToStringSecurityDescriptorW failed for {path} "
+                f"with error {ctypes.get_last_error()}"
+            )
+        try:
+            return ctypes.wstring_at(sddl_ptr.value)
+        finally:
+            kernel32.LocalFree(sddl_ptr)
+    finally:
+        kernel32.LocalFree(sd_ptr)
+
+
+def private(path: Path, info: os.stat_result, kind: int, mode: int) -> None:
+    """Verify that path is a private owner-only file or directory on POSIX or Windows."""
+    if os.name != "nt":
+        if (info.st_uid != os.getuid() or stat.S_IFMT(info.st_mode) != kind
+                or stat.S_IMODE(info.st_mode) != mode):
+            raise ValueError(f"{path} must belong to the current user and have mode {mode:04o}.")
+        return
+
+    reject_reparse_point(path)
+    if stat.S_IFMT(info.st_mode) != kind:
+        expected = "directory" if kind == stat.S_IFDIR else "regular file"
+        raise ValueError(f"{path} must be a private {expected}.")
+    user_sid = _windows_current_user_sid()
+    sddl = _windows_path_sddl(path)
+    problem = check_windows_sddl(sddl, user_sid, _windows_is_admin())
+    if problem is not None:
+        is_dir = kind == stat.S_IFDIR
+        grant = f"*{user_sid}:(OI)(CI)F" if is_dir else f"*{user_sid}:F"
+        raise ValueError(
+            f"{path} has unsafe Windows permissions ({problem}). "
+            f'Fix with: icacls "{path}" /inheritance:r /grant:r "{grant}"'
+        )
+
+
+def restrict_private_path(path: Path, *, is_dir: bool) -> None:
+    """Apply owner-only permissions to path (0700/0600 on POSIX, icacls on Windows)."""
+    if os.name != "nt":
+        os.chmod(path, 0o700 if is_dir else 0o600)
+        return
+    reject_reparse_point(path)
+    user_sid = _windows_current_user_sid()
+    grant = f"*{user_sid}:(OI)(CI)F" if is_dir else f"*{user_sid}:F"
+    icacls = shutil.which("icacls") or "icacls"
+    result = subprocess.run(
+        [icacls, str(path), "/inheritance:r", "/grant:r", grant],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()
+        raise ValueError(f"Could not restrict Windows permissions on {path}: {detail}")
+
+
+def ensure_private_dir(path: Path, *, require_existing_private: bool = True) -> Path:
+    """Ensure path exists as a private directory, rejecting symlinks and junctions."""
+    existed = path.exists() or is_reparse_point(path)
+    if existed:
+        reject_reparse_point(path)
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not existed:
+        restrict_private_path(path, is_dir=True)
+    if require_existing_private or not existed:
+        private(path, path.lstat(), stat.S_IFDIR, 0o700)
+    return path
+
+
+def replace_file(src: Path, dst: Path) -> None:
+    """Replace dst with src, retrying transient Windows sharing violations."""
+    if os.name != "nt":
+        os.replace(src, dst)
+        return
+    last_error: PermissionError | None = None
+    for attempt in range(_REPLACE_RETRIES):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError as error:
+            last_error = error
+            if attempt + 1 < _REPLACE_RETRIES:
+                time.sleep(_REPLACE_BASE_DELAY * (attempt + 1))
+    assert last_error is not None
+    raise last_error
+
+
+@contextmanager
+def open_private_read(path: Path, *, binary: bool = True) -> Iterator[Any]:
+    """Open path read-only without following symlinks/junctions and verify private permissions."""
+    if os.name == "nt":
+        reject_reparse_point(path)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    if binary:
+        flags |= getattr(os, "O_BINARY", 0)
+    fd = os.open(path, flags)
+    mode = "rb" if binary else "r"
+    kwargs: dict[str, Any] = {} if binary else {"encoding": "utf-8"}
+    with os.fdopen(fd, mode, **kwargs) as stream:
+        private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+        yield stream
+
+
+def write_private_text(path: Path, prefix: str, content: str) -> None:
+    """Atomically write UTF-8 text to a private owner-only file."""
+    temp_path = path.parent / f"{prefix}-{uuid.uuid4().hex}.tmp"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(temp_path, flags, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            if os.name == "nt":
+                restrict_private_path(temp_path, is_dir=False)
+            private(temp_path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
+            handle.write(content)
+        replace_file(temp_path, path)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+
+@contextmanager
+def exclusive_lock(
+    path: Path,
+    *,
+    blocking: bool = False,
+    busy_message: str = "That Slack listener is already running.",
+) -> Iterator[None]:
+    """Acquire an exclusive cross-process lock on a private lock file."""
+    if os.name == "nt" and (path.exists() or is_reparse_point(path)):
+        reject_reparse_point(path)
+    created = False
+    base_flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, base_flags | os.O_CREAT | os.O_EXCL, 0o600)
+        created = True
+    except FileExistsError:
+        if os.name == "nt":
+            reject_reparse_point(path)
+        fd = os.open(path, base_flags, 0o600)
+    with os.fdopen(fd, "r+b") as handle:
+        if created and os.name == "nt":
+            restrict_private_path(path, is_dir=False)
+        private(path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
+        if os.name != "nt":
+            lock_flags = fcntl.LOCK_EX if blocking else (fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                fcntl.flock(handle, lock_flags)
+            except BlockingIOError:
+                raise ValueError(busy_message) from None
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+            return
+
+        handle.seek(0)
+        if blocking:
+            while True:  # LK_LOCK times out after 10 seconds
+                try:
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+                    break
+                except (BlockingIOError, PermissionError, OSError):
+                    pass
+        else:
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            except (BlockingIOError, PermissionError, OSError):
+                raise ValueError(busy_message) from None
+        try:
+            yield
+        finally:
+            handle.seek(0)
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
+
+
+def is_lock_held(lock_path: Path) -> bool:
+    """Return True if another process holds the exclusive lock on lock_path."""
+    if not lock_path.exists() and not is_reparse_point(lock_path):
+        return False
+    if os.name == "nt":
+        reject_reparse_point(lock_path)
+    try:
+        fd = os.open(lock_path, os.O_RDWR | getattr(os, "O_NOFOLLOW", 0))
+    except FileNotFoundError:
+        return False
+    with os.fdopen(fd, "r+b") as handle:
+        private(lock_path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
+        if os.name != "nt":
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+            fcntl.flock(handle, fcntl.LOCK_UN)
+            return False
+
+        handle.seek(0)
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        except (BlockingIOError, PermissionError, OSError):
+            return True
+        handle.seek(0)
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        return False
