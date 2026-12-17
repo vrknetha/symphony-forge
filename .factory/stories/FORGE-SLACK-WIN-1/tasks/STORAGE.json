@@ -22,7 +22,7 @@
       "gain": 5,
       "harm": 4,
       "line": 322,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 355,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 381,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 5,
       "harm": 4,
       "line": 325,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 4,
       "harm": 3,
       "line": 264,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -87,8 +87,8 @@
       "gain": 4,
       "harm": 3,
       "line": 871,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "Gate: functional check",
@@ -100,7 +100,7 @@
       "gain": 4,
       "harm": 3,
       "line": 37,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -113,7 +113,7 @@
       "gain": 4,
       "harm": 3,
       "line": 442,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -123,128 +123,52 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "251ca26cfc4ab7c9c32deeed17903313af8ec7bde3ce01fecb858bba14ea6214",
-    "changed": "ccd0789c3ae7ae3d63b29e4c73884140d18820038bdbe87814828402225e9df8",
-    "commit": "d8f9338b2430635b1bf7e59797cd996a804685d5",
+    "branch_diff": "68f0fea286f42fbe35053391b563245774a6297937928cc9206eef094d2f1a44",
+    "changed": "8a9d49232aac5b82785a53cf766902f8a7f7d315488fee601e2c622777c79fb3",
+    "commit": "65080f01ccc0512e154ac27cbdcd4baf043379ff",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7,
-      "8": 8,
-      "9": 9
+      "2": 7
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - running setup from a newly cloned repository.\n`shutil.which(\"icacls\")` searches the current directory first on [Python 3.11 for Windows](https://docs.python.org/3.11/library/shutil.html#shutil.which). A repository-provided executable can therefore run with the developer's privileges during permission tightening, inherit Slack token environment variables and access existing private configuration. Resolve the trusted Windows system executable by absolute path and test with a competing checkout-local command.\nAdds work: resolve the trusted system executable; F 1 x H 3 = 3; 2 x C 1 = 2",
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - following setup's printed permission repair from a newly cloned repository in Command Prompt.\nAutomatic permission tightening now uses the trusted system executable, but every repair command generated at lines 284\u2013300 still invokes bare `icacls`. [Command Prompt searches the current directory first](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/path), so following that guidance can execute a checkout-provided program with the developer's privileges. The regression test removes its decoys before running the repairs and changes to a different directory. Use the trusted executable path in the printed commands too, and exercise the repair with the decoy present in the checkout.\nAdds work: use the trusted executable in remediation commands; F 1 x H 3 = 3; 2 x C 1 = 2",
         "file": "src/forge/slack_platform.py",
         "gain": 5,
         "harm": 4,
-        "line": 367,
+        "line": 300,
         "priority": "P1",
         "title": "Windows setup can execute a checkout-provided icacls command",
         "work": 2
       },
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Not done\nCase: normal use - setting up Slack in an existing Windows Forge configuration folder.\nBoth `_setup_lock` and `_write_validated` pass `require_existing_private=False` at slack_setup.py:322 and 330. Consequently slack_platform.py:385 skips owner and DACL verification for an existing directory. `_load_existing` and `slack.config` also check only the directory's reparse status. Setup can succeed inside a directory granting other users control over its contents, even when the resulting files have private ACLs. Windows [directory permissions](https://learn.microsoft.com/en-us/windows/win32/fileio/file-access-rights-constants) can allow deletion of those files. Verify the existing Windows directory before reading, locking or writing, and exercise refusal through setup.\nRaise: Security",
-        "file": "src/forge/slack_setup.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 322,
-        "priority": "P1",
-        "title": "Not done: Windows users can run guided Slack setup while refusing overly broad permissions",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - following the printed repair instructions after setup refuses an Everyone grant.\nThe suggested command removes inherited permissions and replaces the current user's grant. It leaves explicit grants to other trustees intact and does not repair an incorrect owner. The explicit Everyone grant created by test_slack_windows.py:283 therefore survives the advertised fix and setup refuses again. Provide remediation appropriate to the detected problem and verify that following it restores access. [Microsoft's icacls reference](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/icacls) documents the separate grant, removal and ownership operations.",
-        "file": "src/forge/slack_platform.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 355,
-        "priority": "P1",
-        "title": "The suggested Windows ACL repair leaves explicit unsafe grants in place",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - rerunning setup on macOS or Linux with a Forge configuration directory managed through a dotfiles symlink.\nThe previous setup code accepted an existing directory symlink while retaining `O_NOFOLLOW` on the configuration and lock files. `ensure_private_dir` now calls `reject_reparse_point` for every existing directory on every platform. This breaks previously working POSIX configurations despite the compatibility requirement. Preserve the prior POSIX directory behavior while enforcing the Windows directory checks.",
-        "file": "src/forge/slack_platform.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 381,
-        "priority": "P1",
-        "title": "Setup now rejects existing symlinked configuration directories on POSIX",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Test\nCase: normal use - validating the Windows storage refusal paths.\nThe symlink points to the file already granted Everyone access. If symlink protection is removed, the ACL check can still fail and the error contains `symlink_slack.toml`, satisfying the assertion at line 325. The junction assertion at line 310 likewise matches the path `junction_forge`. Symlink creation errors also silently bypass the entire case. Use otherwise-private targets with neutral names, assert the actual refusal reason, and exercise the setup entry point with unsafe files and directories. The current helper-only checks also miss setup's existing-directory ACL bypass.",
-        "file": "tests/test_slack_windows.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 325,
-        "priority": "P1",
-        "title": "Test: Windows setup refuses symlinks, junctions and overly broad permissions",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - checking the required Windows permission and reparse-point proof before merge.\nThe supplied proof list names tests 1, 2, 4 and 5. It omits `test_3_windows_acl_and_reparse_refusal`, the only test creating real Windows ACL grants, junctions and symlinks. The listed SDDL examples cannot establish that Windows filesystem enforcement works. Include the Windows refusal test and its result in the proof for item 1.",
-        "file": "tests/test_slack_windows.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 264,
-        "priority": "P1",
-        "title": "Gate: proof list",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a Windows developer completing guided Slack setup.\nThe recorded functional check exercised missing tokens and a POSIX 0644 file through non-interactive setup. Neither run completed setup or exercised the newly enabled Windows entry path, private Windows storage or Windows refusal behavior. Record a walkthrough of the covered Windows journey, including successful guided setup and a Windows permission or junction refusal with its remediation.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a Windows developer completing guided Slack setup and correcting unsafe permissions.\nThe revised walkthrough demonstrates successful guided setup on macOS and checks a generated Windows repair string. It explicitly leaves native Windows execution to CI. Consequently it still does not demonstrate guided setup under `%APPDATA%`, actual NTFS permission enforcement, or successful recovery from a Windows refusal. Record the results of that Windows journey, including applying the suggested repair and completing setup.",
         "file": "src/forge/slack.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 871,
+        "line": 113,
         "priority": "P1",
         "title": "Gate: functional check",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - a Windows developer has a separate XDG configuration location.\nThe shared fixture assigns the same directory to `APPDATA` and `XDG_CONFIG_HOME`. The config-directory assertion and every setup journey would still pass if Windows continued using the old XDG location. Give the variables distinct temporary directories and verify that setup saves configuration and locks only under the expected platform root.",
-        "file": "tests/test_slack_windows.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 37,
-        "priority": "P1",
-        "title": "Test: Windows configuration uses APPDATA independently of XDG_CONFIG_HOME",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - rerunning guided setup to replace Slack credentials.\nThe guided test checks prompt labels and the first command's output, then verifies only project count and sessions in the saved files. It never verifies either saved token pair or checks the second command's output for the replacement tokens. A rerun that retains the old credentials or prints the new ones can pass. Assert the saved credentials after both runs and check both output streams on the rerun.",
-        "file": "tests/test_slack_windows.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 442,
-        "priority": "P1",
-        "title": "Test: guided setup saves the supplied tokens and keeps replacements hidden",
-        "work": 1
       }
     ],
-    "id": "d17faf19-0648-471e-b05a-c26ee12d3456",
+    "id": "9c8c82da-dcce-4eb4-90a7-beee4a5896ad",
     "last_finding_number": 9,
     "review_inputs": {
-      "cited": "472b77c5b69a746d2998edd4e9e0a757afd178952b7feb490bb9dfea79ff44fc",
-      "product": "3566b2b9f1e23cdec54530bb1b57af7d1a317984a5764493f6c15b3293d0ea4b",
-      "proof": "dc4a561bbafcdd84838f5baf71f5be45ce768a6f9fb89220bfa8c561b105aea9",
+      "cited": "ce6c422cf9c0ab3934c2542fb94b7ff36a2da9915a8f85fbc4650bd7650edb57",
+      "product": "c9c037b28e41d1171be93fe4a5cd590a739b9ed70d0386513ac743666978577a",
+      "proof": "dc498e5171df0dd5c7bdfe6b2464093a0db9cf42c49e947933cffcc7279624a7",
       "requirements": "fae6ce5d3dda2a464c103f2a014a27c2858e13d72d522c3a0ed383340e2b2620",
       "review_level": "P1",
-      "tests_workflows": "6aadceb16e089e8291710635ea4e45a047cfaf99b5ed0235e24d236f029397f3"
+      "tests_workflows": "762be0f80ba7d27b2259b2bd761af44c98765e1d45c77f279e4434b4aa9fbd3a"
     },
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T09:47:47.576944+00:00",
@@ -263,8 +187,22 @@
       "at": "2026-12-17T10:01:19.456135+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T10:11:42.223332+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T10:11:42.224927+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-17T10:11:42.224927+00:00",
+    "file": "src/forge/slack_platform.py",
+    "wait_id": "340aba67-75be-4309-9a9f-8ee6692cc863"
+  },
   "stuck": {
     "close": "f6adeb03-18ab-4a96-9bee-355233b73d7b",
     "head": "f859d10485659837e3bd056b9ad515972d6fce91",
