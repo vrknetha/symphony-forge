@@ -138,6 +138,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                     review_cause.refresh_review(result, "HEAD", item, top, state, base)
             if choice == "switch":  # the next forge work runs this item on the other tool
                 state["tool"] = getattr(args, "tool", None) or SWITCH_WORKER.get(state["stop"]["tool"], "claude")
+            resolved = None
             if choice == "split" and (findings := score.open_findings(state.get("review") or {})):
                 split_findings = [finding for finding in findings
                                   if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
@@ -156,14 +157,11 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                     for finding in split_findings:
                         finding.pop("required_done_when", None)
                         finding["follow_up"] = f"Split into follow-up fix {follow_up}"
-                state["review"]["status"] = "clean"
-                score.remember(_known(top, item, state, f"origin/{repo.default_branch(top)}", state["review"]),
-                               state["review"], sum(step["step"] == "review" for step in state.get("steps", [])), {})
+                resolved = state["review"]
             if choice == "accept":
-                result = state["review"]
-                base = f"origin/{repo.default_branch(top)}"
+                resolved = result = state["review"]
                 # Accept the current branch and plan. Changes after this choice need review.
-                review_cause.refresh_review(result, "HEAD", item, top, state, base)
+                review_cause.refresh_review(result, "HEAD", item, top, state, f"origin/{repo.default_branch(top)}")
                 dismissed = {d["finding"] for d in result["dismissals"]}
                 result["dismissals"].extend(
                     {"finding": number, "because": f"Human accepted the remaining finding: {reason}",
@@ -171,9 +169,11 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                     for number, finding in enumerate(result["findings"], 1)
                     if number not in dismissed and not score.pending(finding)
                     and finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP)
-                result["status"] = "clean"
-                score.remember(_known(top, item, state, base, result),
-                               result, sum(step["step"] == "review" for step in state.get("steps", [])), {})
+            if resolved is not None:
+                resolved["status"] = "clean"
+                score.remember(_known(top, item, state, f"origin/{repo.default_branch(top)}", resolved),
+                               resolved, sum(step["step"] == "review" for step in state.get("steps", [])), {})
+                review.record_event(top, item, resolved, review.blocking(resolved))
             defaulted = state["stop"].get("by") == "default"
             # the next worker round hears the owner's choice, including one reversing the default
             state["stop"].update(by="owner", worker_round=state.get("round"))
@@ -405,8 +405,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                 done_when_proof.for_close(top, item, review_ref, local_tests=local_tests))
     repo.record_event(top, item, "close result")  # a stuck worker counts failures once per close
     lead = pr_block.opening(top, item, base, head, _title(top, item, state)[2], branch_diff)
-    failed = 0
-    screen_run = None
+    failed, screen_run, deferred = 0, None, None
     if not fresh:
         if pending := time_records.pending_merge_wait(top, item, (pr or {}).get("body") or ""):
             repo.record_event(top, item, "owner wait end", wait_id=pending["id"])
@@ -439,13 +438,14 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             screen_run = (pr["number"], head, run)
         print(review_cause.announcement(item, cause, mechanical=mechanical, after_clean=after_clean), flush=True)
         start, clock = repo.now(), time.monotonic()
-        outcome = "failed"
+        outcome, recorded_failure = "failed", False
         selected: dict[str, str] = {}
         test_note = ("Tests are running alongside this review; close waits for "
                      f"both results before continuing. Command: `{command}`." if local_tests else
                      "The required pull request tests passed for this commit." if screen_run else
                      "CI runs the change's related tests on the pull request; "
                      "close waits for them after the review.")
+        event_round = None if mechanical else review.round_number(top, item, state)
         # shortcut: an interrupted review waits for tests; add cancellation if immediate interruption is needed.
         with ThreadPoolExecutor(max_workers=1) as pool:
             testing = (pool.submit(review.test_run, top, command, review_ref, always=switch)
@@ -461,10 +461,12 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                                         light=light, tested=test_note, screen_run=screen_run, cause=cause, after_clean=after_clean)
                     result["review_inputs"] = review_cause.review_inputs(
                         result["commit"], item, top, state, base, result.get("blocking_level"), result.get("findings"))
+                    recorded_failure = result.pop("event_recorded", False)
+                    deferred = None if recorded_failure else (event_round, cause_fields)
                 areas = _areas(top, result)
-                outcome = "blocked" if review.blocking(result) else "clean"
+                outcome = "failed" if recorded_failure else "blocked" if review.blocking(result) else "clean"
             finally:
-                if outcome == "failed":
+                if outcome == "failed" and not recorded_failure:
                     repo.record_event(top, item, "review result", outcome=outcome, findings=None,
                                       review_round=review.round_number(top, item, state), **cause_fields)
                 repo.record_timing(top, item, "review", start, clock, outcome, selected, **cause_fields)
@@ -497,6 +499,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     round_number = sum(step["step"] == "review" for step in state.get("steps", []))
     serious, stopped, limited = owner_choices.review_limit(top, item, state, result, cfg, review_ref, round_number, fresh=fresh)
     refreshed = refreshed or limited
+    if deferred is not None or (fresh and (dismissals or refreshed)):
+        review.record_event(top, item, result, serious, deferred=deferred)
     if not fresh or dismissals or refreshed:
         score.remember(_known(top, item, state, review_ref, previous), result, round_number,
                        {} if fresh else areas,

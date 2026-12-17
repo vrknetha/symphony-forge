@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from collections import defaultdict, deque
 from fnmatch import fnmatch
 from pathlib import Path
@@ -1084,13 +1085,13 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                         finding.pop("follow_up")
                 bound_review(top, item, state, result)
         serious = blocking(result)
-        identity = repo.record_event(top, item, "review result", commit=head,
-            review_round=round_number(top, item, state),
-            outcome="failed" if reason else "blocked" if serious else "clean",
-            findings=None if reason else [{"title": finding["title"],
-                                          "priority": finding["priority"],
-                                          "file": finding["file"]} for finding in findings],
-            **({"signoff": True} if signoff_prompt else {"cause": cause, "after_clean": after_clean, "mechanical": False}))
+        if signoff_prompt or reason:
+            identity = repo.record_event(top, item, "review result", commit=head, review_round=round_number(top, item, state),
+                outcome="failed" if reason else "blocked" if serious else "clean",
+                findings=None if reason else score.event_findings(result, {n for n, _ in serious}),
+                **({"signoff": True} if signoff_prompt else {"cause": cause, "after_clean": after_clean, "mechanical": False}))
+        else:
+            identity = str(uuid.uuid4())
         if signoff_prompt:
             if reason:
                 problem, action = "The sign-off review did not finish: " + reason + ".", "check Autoreview"
@@ -1105,9 +1106,16 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 return {"commit": head, **result}
             repo.refuse((problem, f'{action}, then forge decision accept client-signoff --by "<name>"'))
     base = repo.resolve_commit(top, base)
-    return {"id": identity, "commit": head, "family": engine, **result,
+    return {"id": identity, "commit": head, "family": engine, **result, **({"event_recorded": True} if reason else {}),
             **{key: fingerprint(head, item, top, state, base, "P0" if light else "P1", findings,
                                 branch_diff=key == "branch_diff") for key in ("changed", "branch_diff")}}
+
+
+def record_event(top: Path, item: str, result: dict[str, Any], serious: list[tuple[int, dict[str, Any]]],
+                 *, deferred: tuple[int | None, dict[str, Any]] | None = None) -> None:
+    """Record a finalized review result or a disposition update on a reused review."""
+    kind, fields = score.review_event(result, {n for n, _ in serious}, deferred=deferred)
+    repo.record_event(top, item, kind, **fields)
 
 
 def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, Any],
@@ -1129,6 +1137,9 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             if finding.pop("required_done_when", False):
                 changed = True
             continue
+        if finding.get("follow_up") == score.RARE_REASON and score.floored(finding):
+            finding.pop("follow_up")
+            changed = True
         if score.holds(finding, "P0"):
             if finding.pop("follow_up", None):
                 changed = True
@@ -1157,26 +1168,15 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             changed = True
         if finding.get("follow_up") == autoreview.REPAIR_FOLLOWUP:
             continue
-        reason = ""
-        if score.RARE.search(finding["body"]):
-            reason = "Rare case outside normal use"
-        elif missed and not approved_missed:
-            reason = "Not done names no owner-approved Done-when item; builder details are guidance."
-        elif score.below_added_work_minimum(finding, minimum):
-            reason = f"{score.ADDED_WORK_REASON}{minimum}."
-        if not reason and finding.get("follow_up", "").startswith(score.ADDED_WORK_REASON):
+        reason = score.follow_up_reason(finding, missed=bool(missed), approved_missed=bool(approved_missed),
+                                        minimum=minimum)
+        if not reason and finding.get("follow_up", "").startswith(score.ADDED_WORK_REASONS):
             finding.pop("follow_up")
             changed = True
         if reason and finding.get("follow_up") != reason:
             finding["follow_up"] = reason
             changed = True
-    kept = [d for d in result.get("dismissals", []) if not (
-        d.get("carried") and score.holds(findings[d["finding"] - 1], "P0")
-        and d["because"].startswith(("known:", "fixed:", "accepted by the owner:")) or
-        not d.get("accepted") and d["because"].startswith("known:") and not d["because"].startswith("known: Split into")
-        and (findings[d["finding"] - 1].get("required_done_when")
-             or (d["because"].startswith("known: " + score.ADDED_WORK_REASON)
-                 and not findings[d["finding"] - 1].get("follow_up"))))]
+    kept = [d for d in result.get("dismissals", []) if not score.clear_dismissal(d, findings[d["finding"] - 1])]
     if kept != result.get("dismissals", []):
         result["dismissals"] = kept
         changed = True
