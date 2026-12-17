@@ -1,8 +1,11 @@
 """Shared unfinished-work list across the runner, next-step report, wait mode and board."""
 from __future__ import annotations
 
+import errno
 import json
 import re
+import subprocess
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -30,6 +33,96 @@ class WorkItem:
     unstarted_row: dict[str, str] | None = None
     stop: Item | None = None
     next_step: str = ""
+
+
+def read_doc(path: Path, history: Item | None = None, key: str = "") -> str:
+    """Read a local plan file without failing the whole repo on unreadable bytes or I/O errors."""
+    try:
+        if not path.is_file():
+            return ""
+        return path.read_text(encoding="utf-8")
+    except OSError as exc:
+        if exc.errno == errno.ENOSPC:
+            raise
+        if history is not None and key:
+            history.setdefault("plan_errors", {})[key] = exc
+        return ""
+    except UnicodeDecodeError as exc:
+        if history is not None and key:
+            history.setdefault("plan_errors", {})[key] = exc
+        return ""
+
+
+def read_plan(top: Path, key: str, history: Item | None = None) -> tuple[str, Exception | None]:
+    """Read or merge one story plan, isolating per-story conflicts and unreadable files."""
+    if history is not None and key in history.get("plan_errors", {}):
+        return "", history["plan_errors"][key]
+    try:
+        return story._plan(top, key, history=history), None
+    except OSError as exc:
+        if exc.errno == errno.ENOSPC:
+            raise
+        if history is not None:
+            history.setdefault("plan_errors", {})[key] = exc
+        return "", exc
+    except (repo.Refused, UnicodeDecodeError, subprocess.CalledProcessError) as exc:
+        if history is not None:
+            history.setdefault("plan_errors", {})[key] = exc
+        return "", exc
+
+
+def plan_blocker(exc: Exception) -> tuple[str, str]:
+    """Plain-English queue state and action for an isolated story plan read/merge failure."""
+    if isinstance(exc, repo.Refused) and "conflict" in str(exc).lower():
+        return "Needs you", "Resolve the conflicting edits to the story plan."
+    return "Needs you", "Fix the unreadable story plan."
+
+
+def blocked_story(key: str, exc: Exception) -> Any:
+    """Structured eligibility blocker for one story whose plan cannot be read or merged."""
+    from forge import workqueue
+
+    return workqueue.PartEligibility(
+        item=key,
+        story=key,
+        part="",
+        blockers=(),
+        assignee=None,
+        who="approver",
+        can_start_manually=False,
+        can_start_automatically=False,
+        manual_error=exc if isinstance(exc, repo.Refused) else None,
+        plan_wait=plan_blocker(exc),
+    )
+
+
+def story_blockers(
+    top: Path, history: Item, keys: Iterable[str], prs: dict[str, Item], merged: set[str],
+) -> dict[str, Any]:
+    """Story-level plan blockers derived from workqueue.start_eligibility."""
+    from forge import workqueue
+
+    return {
+        entry.story: entry
+        for entry in workqueue.start_eligibility(
+            top, history=history, candidates=keys, prs=prs, merged_prs=merged,
+        ).parts
+        if not entry.part and entry.plan_wait
+    }
+
+
+def story_plans(top: Path, history: Item | None) -> dict[str, tuple[Path | None, Item, str]]:
+    """Collect active story plans including local story branches without worktrees."""
+    from forge import nextstep
+
+    plans = nextstep._stories(top, history)
+    story_refs = history["ref_states"] if history is not None else nextstep.branch_tips(top)
+    for ref in story_refs:
+        if ref.startswith("refs/heads/story/") and (key := ref.removeprefix("refs/heads/story/")) not in plans:
+            state = story.state_of(top, key, story.plan_ref(top, key, history), history)
+            if state.get("status") != "dropped":
+                plans[key] = None, state, ""
+    return plans
 
 
 def _branch_items(branch: str) -> list[str]:
@@ -245,7 +338,7 @@ def unfinished(top: Path, *, prs: list[Item] | None = None,
         approval = record.get("approval") or {}
         is_approved = bool(approval.get("hash") or record.get("status") == "approved")
         if is_approved:
-            doc = story._plan(top, key, history=history)
+            doc, _ = read_plan(top, key, history)
             if doc:
                 approved_stories.add(key)
                 for tid, row in task.rows(task.sections(doc)).items():
