@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-17T18:34:56.643153+00:00",
+  "base": "5de6dbcbd0cf93f81e2ec1597dd497e43efb8a6c",
+  "branch": "fix/cannot-resume-a-manually-stopped-story-p",
+  "done_when": "Running forge land <STORY> for a manually stopped story clears its manual stop (stops.lift), wakes the background runner so planning/cold-read resumes, refuses unknown or dropped story keys loudly, keeps src/forge/land.py within 1,200 lines, and is proved by a subprocess test covering forge stop <STORY> -> forge next -> forge land <STORY> on new and upgraded repos",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T18:34:56.627105+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Cannot resume a manually stopped story plan: forge land rejects story keys (issue #661)"
+}
