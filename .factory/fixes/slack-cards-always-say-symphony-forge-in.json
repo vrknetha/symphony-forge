@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T18:17:13.221962+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T18:23:20.755196+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "d80cc30233fcce7d7a101e64b3c4f9a9c6f37058",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Slack cards always say Symphony Forge instead of the repo's app name from forge.toml"
+  "why": "Slack cards always say Symphony Forge instead of the repo's app name from forge.toml",
+  "worker": "antigravity"
 }
