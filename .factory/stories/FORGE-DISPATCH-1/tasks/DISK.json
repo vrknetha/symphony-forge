@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 5,
       "line": 985,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -100,7 +100,7 @@
       "gain": 4,
       "harm": 3,
       "line": 978,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 2,
       "security": false,
@@ -110,52 +110,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "df5fa7681946aa7178aab6d09b2523f0fb2f52a428969bc60194cc2b3155be0c",
-    "changed": "c38b346845354bf7b6c6fbb0501c58cba6c37d02272acf51f76d987176589366",
-    "commit": "e2282de65222612b66255e267231bac6be928f11",
+    "branch_diff": "0492c5dcf946ce0fd7a7a2a4ce6bda779c6bf5c68b5b8ff7a900aea2a1995810",
+    "changed": "c61e8707f61953c4af25ab23ffc576f9c7cb6217d13e8ecd57ec704e035b0bbf",
+    "commit": "ac2898c2c10bfb2668276ca7b6ca79367d680352",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 8
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A developer saves a local copy of a carried plan in a checkout where that path is excluded by a Git ignore rule.\nThe recovery guard checks only paths reported by `git status`. Even with `--untracked-files=all`, Git omits ignored untracked files. A plan absent from the base but present in the carry source can therefore bypass `_valid_start_dirty` entirely. The subsequent `git checkout` in task.py overwrites that local copy. Check the actual carry destinations for existing files before resetting or copying, including ignored files. Test 18 exercises only visible changes.\nAdds work: verify ignored files at carry destinations before overwriting them; F 1 x H 3 = 3; 2 x C 1 = 2",
-        "file": "src/forge/workqueue.py",
-        "gain": 5,
-        "harm": 5,
-        "line": 1017,
-        "priority": "P1",
-        "title": "Recovery can discard local edits to the roadmap and carried plan files",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - An interrupted initial record write leaves an untracked temporary file on Windows.\nGit's porcelain output uses forward slashes, while `str(Path(rel).with_suffix(\".tmp\"))` produces backslashes on Windows. The temporary file therefore misses the recovery check and is refused as a local change, preventing automatic completion after space returns. Compare using `as_posix()`. Test 17 raises before `write_state` creates any file, so it misses this failure. Exercise an interrupted write that leaves the temporary file behind.",
-        "file": "src/forge/workqueue.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 978,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Plan check 4: A full disk leaves a partly created task checkout",
-        "work": 2
-      }
-    ],
-    "id": "5d815ec4-361d-4742-b146-7b44957bcbf8",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "cdbdc86c-33ae-477f-9e52-33bf3ffb61ac",
     "last_finding_number": 8,
     "review_inputs": {
-      "cited": "66d22eade961c4d1fede6afb59285720e9a62fd726c3a2d296ce8de2f5721744",
-      "product": "5f1d15888676ace928f6888d895c2f81699e20f36a4bcc48c973d62d61401eb5",
-      "proof": "d10a3e5b4b2048cc7f8e6851d19905e6cba3e07bf04b1bcfa8e176b1ee3c6fff",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "6cf8d9c3a06f174dbec316d0af1e040351b3cf067c9d92ed26ba8304f4d9714b",
+      "proof": "5a4b76685d372da85cd1c7cf92612cf7031415d536477bdf1849f4898f98bb60",
       "requirements": "5128bb9e73dec75956b54aa324f946c234f74695436d988c3f47878fe2603e38",
       "review_level": "P1",
-      "tests_workflows": "8b08dccf0ab586e3c2b198029a2cca49202d239e81cbd856dc2a122f5e1f8c8a"
+      "tests_workflows": "e09a508fb171df9f79039d574e7983d5f09be5ab260c84ff6948ad8f316d2d44"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -227,6 +202,10 @@
       "at": "2026-12-17T03:04:09.059833+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T03:11:35.317382+00:00",
+      "step": "review"
     }
   ],
   "stop": {
