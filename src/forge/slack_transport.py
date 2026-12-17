@@ -26,7 +26,6 @@ BOT_FLAT_ENVELOPE = re.compile(
     r"^(?:forge-all|<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):)?)"
     r"[ \t]+From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+(.*))?$",
 )
-BOT_FROM_PREFIX = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+.*)?$")
 HISTORY_CATCHUP_LIMIT = 100
 CONFIG_POLL_INTERVAL = 0.25
 
@@ -497,71 +496,80 @@ def listen(directory: Path, config: dict) -> None:
                 return
             envelope = _parse_bot_envelope(text)
             if envelope is None:
-                unaddr_origin = BOT_FROM_PREFIX.match(lines[0].strip())
-                if unaddr_origin and is_thread_reply:
-                    tracked = local.tracked_thread_session(channel, thread)
-                    tracked_proj = session_checkouts.get((channel, tracked)) if tracked is not None else None
-                    tracked_owner = bot_owners.get(tracked_proj) if tracked_proj else None
-                    if (tracked is not None and tracked_owner
-                            and unaddr_origin.group(1) == tracked_owner
-                            and (tracked_owner != user or unaddr_origin.group(2) != tracked)):
-                        _mark_ambiguous_once()
-                return
-            target, session, from_user, sender_session, body = envelope
-            authorized_projects = {p for p, o in bot_owners.items() if o == from_user}
-            if not authorized_projects:
-                return
-            sender = from_user
-            if target is None:
-                is_broadcast = True
-                sessions = [
-                    name for name in configured
-                    if session_checkouts.get((channel, name)) in authorized_projects
-                ]
-            elif target not in targets:
-                sender_proj = session_checkouts.get((channel, sender_session))
-                reply_auth = (
-                    project_auth.get(sender_proj)
-                    if sender_proj in authorized_projects
-                    else None
-                )
-                is_human_reply = (
-                    sender == user
-                    and session is None
-                    and reply_auth is not None
-                    and target not in reply_auth["other_bot_owners"]
-                    and target in reply_auth["people_uids"]
-                    and slack_format.parse_kind(body, default="ask")[0] != "handoff"
-                )
-                if not is_human_reply:
-                    _clear_tracked_if_authorized(authorized_projects)
-                return
-            else:
-                if session is None:
-                    main_target = channel_main[channel]
-                    if main_target is None:
-                        if sender != user:
-                            _clear_tracked_if_authorized(authorized_projects)
-                        return
-                    candidate_sessions = [main_target]
-                else:
-                    resolved = channel_tokens[channel].get(session)
-                    if resolved is None:
-                        _clear_tracked_if_authorized(authorized_projects)
-                        return
-                    candidate_sessions = [resolved]
-                sessions = [
-                    name for name in candidate_sessions
-                    if session_checkouts.get((channel, name)) in authorized_projects
-                ]
-                if not sessions:
+                if not is_thread_reply or slack_format.starts_with_address(text):
                     return
-                track_explicit = True
-            sessions = [name for name in sessions if not (sender == user and name == sender_session)]
-            if not sessions:
-                if is_broadcast and _can_mark_ambiguous(authorized_projects):
-                    _mark_ambiguous_once()
-                return
+                parsed_origin = slack_format.extract_unaddressed_bot_origin(text, message.get("blocks"))
+                if parsed_origin is None:
+                    return
+                origin_user, sender_session, body = parsed_origin
+                tracked = local.tracked_thread_session(channel, thread)
+                tracked_proj = session_checkouts.get((channel, tracked)) if tracked is not None else None
+                owner = bot_owners.get(tracked_proj) if tracked_proj else None
+                if tracked is None or owner is None:
+                    return
+                if origin_user is not None and origin_user != owner:
+                    return
+                if owner == user and (sender_session is None or tracked == sender_session):
+                    return
+                sender = owner
+                sessions = [tracked]
+                via = "thread_follow"
+            else:
+                target, session, from_user, sender_session, body = envelope
+                authorized_projects = {p for p, o in bot_owners.items() if o == from_user}
+                if not authorized_projects:
+                    return
+                sender = from_user
+                if target is None:
+                    is_broadcast = True
+                    sessions = [
+                        name for name in configured
+                        if session_checkouts.get((channel, name)) in authorized_projects
+                    ]
+                elif target not in targets:
+                    sender_proj = session_checkouts.get((channel, sender_session))
+                    reply_auth = (
+                        project_auth.get(sender_proj)
+                        if sender_proj in authorized_projects
+                        else None
+                    )
+                    is_human_reply = (
+                        sender == user
+                        and session is None
+                        and reply_auth is not None
+                        and target not in reply_auth["other_bot_owners"]
+                        and target in reply_auth["people_uids"]
+                        and slack_format.parse_kind(body, default="ask")[0] != "handoff"
+                    )
+                    if not is_human_reply:
+                        _clear_tracked_if_authorized(authorized_projects)
+                    return
+                else:
+                    if session is None:
+                        main_target = channel_main[channel]
+                        if main_target is None:
+                            if sender != user:
+                                _clear_tracked_if_authorized(authorized_projects)
+                            return
+                        candidate_sessions = [main_target]
+                    else:
+                        resolved = channel_tokens[channel].get(session)
+                        if resolved is None:
+                            _clear_tracked_if_authorized(authorized_projects)
+                            return
+                        candidate_sessions = [resolved]
+                    sessions = [
+                        name for name in candidate_sessions
+                        if session_checkouts.get((channel, name)) in authorized_projects
+                    ]
+                    if not sessions:
+                        return
+                    track_explicit = True
+                sessions = [name for name in sessions if not (sender == user and name == sender_session)]
+                if not sessions:
+                    if is_broadcast and _can_mark_ambiguous(authorized_projects):
+                        _mark_ambiguous_once()
+                    return
         else:
             sender = message.get("user")
             sender_session = None

@@ -22,6 +22,9 @@ _KIND_PREFIX = re.compile(r"^\s*\[([A-Za-z]+)\](?:[ \t]+|(?=\r?\n|$))")
 _USER_TARGET = re.compile(r"^<@([UW][A-Za-z0-9]+)>(?:[ \t]+([^\s:]+):)?$")
 _BUILTIN_BROADCAST = re.compile(r"<!(?:channel|here|everyone)(?:\|[^>\s]*)?>")
 _LEADING_BUILTIN_BROADCAST = re.compile(r"^\s*<!(?:channel|here|everyone)(?:\|[^>\s]*)?>")
+_ADDRESSED_PREFIX = re.compile(r"^\s*(?:<@|forge-all\b)")
+_BOT_FROM_PREFIX = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+(.*))?$")
+_FORGE_BLOCK_ID = re.compile(r"^forge:([UW][A-Za-z0-9]+):([^\s:]+)$")
 
 
 def match_builtin_broadcast(text: str) -> tuple[bool, str]:
@@ -31,6 +34,47 @@ def match_builtin_broadcast(text: str) -> tuple[bool, str]:
     if _BUILTIN_BROADCAST.search(text):
         return True, text
     return False, text
+
+
+def starts_with_address(text: str) -> bool:
+    return bool(_ADDRESSED_PREFIX.match(text))
+
+
+def extract_unaddressed_bot_origin(
+    text: str,
+    blocks: object = None,
+) -> tuple[str | None, str | None, str] | None:
+    lines = text.splitlines()
+    from_origin: tuple[str, str] | None = None
+    body = text
+    if lines:
+        match = _BOT_FROM_PREFIX.match(lines[0].strip())
+        if match:
+            from_user, from_session, first_body = match.groups()
+            from_origin = (from_user, from_session)
+            tail = "\n".join(lines[1:])
+            body = f"{first_body}\n{tail}" if first_body and tail else (first_body or tail)
+    block_origin: tuple[str, str] | None = None
+    if isinstance(blocks, Sequence) and not isinstance(blocks, (str, bytes)):
+        for block in blocks:
+            if not isinstance(block, Mapping) or block.get("type") != "context":
+                continue
+            block_id = block.get("block_id")
+            if not isinstance(block_id, str) or not block_id.startswith("forge:"):
+                continue
+            match = _FORGE_BLOCK_ID.fullmatch(block_id)
+            if not match:
+                return None
+            candidate = (match.group(1), match.group(2))
+            if block_origin is not None and block_origin != candidate:
+                return None
+            block_origin = candidate
+    if from_origin is not None and block_origin is not None and from_origin != block_origin:
+        return None
+    origin = from_origin or block_origin
+    if origin is None:
+        return None, None, body
+    return origin[0], origin[1], body
 
 
 def normalize_kind(kind: str | None, *, addressed: bool = False) -> str:
@@ -236,14 +280,27 @@ def format_blocks(
     address: str | None = None,
     signature: str,
     meta: str | None = None,
+    sender_user: str | None = None,
+    sender_session: str | None = None,
 ) -> list[dict[str, Any]]:
     label = INTENT_LABELS[kind]
     target = format_target(address)
     lead = f"{target} · *{label}*" if target else f"*{label}*"
     section = f"{lead}\n{body}\n{meta}" if isinstance(meta, str) and meta.strip() else f"{lead}\n{body}"
+    context_block: dict[str, Any] = {
+        "type": "context",
+        "elements": [{"type": "plain_text", "text": signature, "emoji": True}],
+    }
+    if (
+        isinstance(sender_user, str)
+        and sender_user
+        and isinstance(sender_session, str)
+        and sender_session
+    ):
+        context_block["block_id"] = f"forge:{sender_user}:{sender_session}"
     return [
         {"type": "section", "text": {"type": "mrkdwn", "text": section}},
-        {"type": "context", "elements": [{"type": "plain_text", "text": signature, "emoji": True}]},
+        context_block,
     ]
 
 
