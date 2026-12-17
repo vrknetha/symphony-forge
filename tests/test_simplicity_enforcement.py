@@ -341,26 +341,51 @@ def test_6_review_events_record_scores_and_final_dispositions_and_read_legacy(en
     assert accepted_by_title[simpler_p1["title"]]["disposition"] == "accepted"
     assert accepted_by_title[round_limit_p1["title"]]["disposition"] == "follow_up"
 
-    # 2. Reused-review --dismiss emits "review disposition" with "dismissed" and keeps 1 review result.
+    # 2. Reused-review --dismiss and worker decline (refreshed-only, no --dismiss) each emit
+    # "review disposition" with scores, original review ID, and unchanged review-result count.
     dismissable = {
         **finding("P1", "Missing fallback header"),
         "body": "Gain 4, Work 2, Harm 2\nCase: normal use - Header omitted.",
     }
-    task_item, _ = env.start_task()
-    env.reviews(blocked(dismissable))
+    declinable = {
+        **finding("P1", "Avoid duplicate format pass"),
+        "body": "Gain 4, Work 2, Harm 2\nCase: normal use - Formatting runs twice.",
+    }
+    task_item, task_where = env.start_task()
+    env.reviews(blocked(dismissable, declinable))
     blocked_task = env.close(task_item)
     assert blocked_task.returncode == 1, blocked_task.stdout + blocked_task.stderr
     [task_review] = _events(env, task_item, "review result")
+    calls_before = len(env.review_calls())
     dismissed = env.close(task_item, "--dismiss", "1", "--because", "app.py:1 Covered by existing guard")
-    assert dismissed.returncode == 0, dismissed.stdout + dismissed.stderr
+    assert dismissed.returncode == 1, dismissed.stdout + dismissed.stderr
+    assert len(env.review_calls()) == calls_before
     assert len(_events(env, task_item, "review result")) == 1
     [dismiss_event] = _events(env, task_item, "review disposition")
     assert dismiss_event["review_id"] == task_review["id"]
-    assert dismiss_event["outcome"] == "clean"
-    assert dismiss_event["findings"] == [{
-        "title": dismissable["title"], "priority": "P1", "file": "app.py",
-        "gain": 4, "work": 2, "harm": 2, "disposition": "dismissed",
-    }]
+    assert dismiss_event["outcome"] == "blocked"
+    assert dismiss_event["findings"] == [
+        {"title": dismissable["title"], "priority": "P1", "file": "app.py",
+         "gain": 4, "work": 2, "harm": 2, "disposition": "dismissed"},
+        {"title": declinable["title"], "priority": "P1", "file": "app.py",
+         "gain": 4, "work": 2, "harm": 2, "disposition": "blocked"},
+    ]
+    decline_line = f"Declined: {declinable['title']} (app.py): not worth the code - The repair costs more than this case."
+    env.repo.git("commit", "--allow-empty", "-q", "-m", "Keep current formatting", "-m", decline_line, cwd=task_where)
+    declined_close = env.close(task_item)
+    assert declined_close.returncode == 0, declined_close.stdout + declined_close.stderr
+    assert len(env.review_calls()) == calls_before
+    assert len(_events(env, task_item, "review result")) == 1
+    [_, decline_event] = _events(env, task_item, "review disposition")
+    assert decline_event["review_id"] == task_review["id"]
+    assert decline_event["outcome"] == "clean"
+    assert decline_event["findings"] == [
+        {"title": dismissable["title"], "priority": "P1", "file": "app.py",
+         "gain": 4, "work": 2, "harm": 2, "disposition": "dismissed"},
+        {"title": declinable["title"], "priority": "P1", "file": "app.py",
+         "gain": 4, "work": 2, "harm": 2, "disposition": "follow_up",
+         "follow_up_reason": "Declined as not worth the code: The repair costs more than this case."},
+    ]
 
     # 3. Owner --resolve split emits "review disposition" with "split" and follow_up_reason.
     split_fix, _ = env.start(

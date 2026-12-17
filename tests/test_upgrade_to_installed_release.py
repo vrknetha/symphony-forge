@@ -78,6 +78,7 @@ from test_first_start_survives_history_changes import (
 )
 from test_lanes_agents import finish, hold_agents, start
 from test_recorded_wait_and_resume_times import start_tracked_fix
+from test_worker import calls, install_claude
 from test_runner_moves_approved_work_to_merge import (  # noqa: F401 -- pytest fixture import
     _lock_is_free,
     _runner_lock,
@@ -893,6 +894,25 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     }
     mixed_board = installed_repo.forge("board", "--json")
     assert mixed_board.returncode == 0, mixed_board.stdout + mixed_board.stderr
+    # Post-upgrade close and work deliver updated reviewer (review.md) and builder (REVIEW_LOOP) instructions.
+    upgrade_review_prompt = " ".join(upgrade.env.prompt().split())
+    assert "Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>" in upgrade_review_prompt
+    assert "Extra defensive edge cases not promised by the Done-when line are added work" in upgrade_review_prompt
+    assert "P1 `Simpler:` under `Raise: Simplicity`" in upgrade_review_prompt
+    more_round = installed_repo.forge("close", item, "--resolve", "more", "--reason", "Check upgraded builder brief")
+    assert more_round.returncode == 0, more_round.stdout + more_round.stderr
+    builder_log = install_claude(upgrade.repo)
+    upgraded_work = installed_repo.forge("work", item)
+    assert upgraded_work.returncode == 0, upgraded_work.stdout + upgraded_work.stderr
+    upgraded_brief = calls(builder_log)[-1]["brief"]
+    assert (
+        "When repairing a finding, choose the smallest sufficient fix and reuse any existing "
+        "helper named in the finding"
+    ) in upgraded_brief
+    assert (
+        "From round two, new blocking P1 `Simpler:` findings also stay open and wait for the "
+        "owner's choice at the review limit."
+    ) in upgraded_brief
 
     # After upgrade, pause the unrelated after-upgrade fix through the CLI without recreating the
     # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old

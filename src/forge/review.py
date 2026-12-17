@@ -1085,12 +1085,14 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                         finding.pop("follow_up")
                 bound_review(top, item, state, result)
         serious = blocking(result)
-        if signoff_prompt:
-            repo.record_event(top, item, "review result", commit=head,
-                review_round=round_number(top, item, state),
+        if signoff_prompt or reason:
+            identity = repo.record_event(top, item, "review result", commit=head, review_round=round_number(top, item, state),
                 outcome="failed" if reason else "blocked" if serious else "clean",
                 findings=None if reason else score.event_findings(result, {n for n, _ in serious}),
-                signoff=True)
+                **({"signoff": True} if signoff_prompt else {"cause": cause, "after_clean": after_clean, "mechanical": False}))
+        else:
+            identity = str(uuid.uuid4())
+        if signoff_prompt:
             if reason:
                 problem, action = "The sign-off review did not finish: " + reason + ".", "check Autoreview"
             elif serious and item != "client-signoff":
@@ -1103,9 +1105,8 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
             else:
                 return {"commit": head, **result}
             repo.refuse((problem, f'{action}, then forge decision accept client-signoff --by "<name>"'))
-        identity = str(uuid.uuid4())
     base = repo.resolve_commit(top, base)
-    return {"id": identity, "commit": head, "family": engine, **result,
+    return {"id": identity, "commit": head, "family": engine, **result, **({"event_recorded": True} if reason else {}),
             **{key: fingerprint(head, item, top, state, base, "P0" if light else "P1", findings,
                                 branch_diff=key == "branch_diff") for key in ("changed", "branch_diff")}}
 

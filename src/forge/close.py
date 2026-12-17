@@ -438,7 +438,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             screen_run = (pr["number"], head, run)
         print(review_cause.announcement(item, cause, mechanical=mechanical, after_clean=after_clean), flush=True)
         start, clock = repo.now(), time.monotonic()
-        outcome = "failed"
+        outcome, recorded_failure = "failed", False
         selected: dict[str, str] = {}
         test_note = ("Tests are running alongside this review; close waits for "
                      f"both results before continuing. Command: `{command}`." if local_tests else
@@ -461,11 +461,12 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                                         light=light, tested=test_note, screen_run=screen_run, cause=cause, after_clean=after_clean)
                     result["review_inputs"] = review_cause.review_inputs(
                         result["commit"], item, top, state, base, result.get("blocking_level"), result.get("findings"))
-                    deferred = (event_round, cause_fields)
+                    recorded_failure = result.pop("event_recorded", False)
+                    deferred = None if recorded_failure else (event_round, cause_fields)
                 areas = _areas(top, result)
-                outcome = "blocked" if review.blocking(result) else "clean"
+                outcome = "failed" if recorded_failure else "blocked" if review.blocking(result) else "clean"
             finally:
-                if outcome == "failed":
+                if outcome == "failed" and not recorded_failure:
                     repo.record_event(top, item, "review result", outcome=outcome, findings=None,
                                       review_round=review.round_number(top, item, state), **cause_fields)
                 repo.record_timing(top, item, "review", start, clock, outcome, selected, **cause_fields)
