@@ -1,4 +1,4 @@
-"""forge merge and cleanup_merged_worktree move cwd out of the merged worktree before moving it."""
+"""forge merge, forge land and cleanup_merged_worktree move cwd out of the merged worktree before moving it."""
 from __future__ import annotations
 
 import json
@@ -52,6 +52,17 @@ def _swap_drive_case(path: Path) -> Path:
     return path
 
 
+def _parent_alias(tmp_path_factory, where: Path) -> tuple[Path, Path | None]:
+    """Alias where's parent directory via symlink (or Windows short/case path) so Git moves the real directory."""
+    alias_dir = tmp_path_factory.mktemp("wt-parent-alias")
+    link = alias_dir / "parent"
+    try:
+        link.symlink_to(where.parent, target_is_directory=True)
+        return link / where.name, link
+    except OSError:
+        return (_short_path(where) or _swap_drive_case(where)), None
+
+
 def _ready_with_subdir(env):
     env.commit(env.repo.path, "forge.toml", (env.repo.path / "forge.toml").read_text("utf-8") + 'merge = "agent"\n')
     env.repo.git("push", "-q", "origin", "main")
@@ -68,7 +79,8 @@ def _ready_with_subdir(env):
     return item, where, nested
 
 
-def test_1_merge_leaves_worktree_cwd_before_move(env):
+@pytest.mark.parametrize("command", ["merge", "land"])
+def test_1_merge_leaves_worktree_cwd_before_move(env, tmp_path_factory, command):
     item, where, nested = _ready_with_subdir(env)
     head = env.repo.git("rev-parse", "HEAD", cwd=where)
     env.gh.respond("pr", "view", stdout=json.dumps({
@@ -83,25 +95,21 @@ def test_1_merge_leaves_worktree_cwd_before_move(env):
         encoding="utf-8",
     )
 
-    invoke_cwd = nested
-    link = env.tmp / "wt-link"
-    alt_worktree = None
-    try:
-        link.symlink_to(where, target_is_directory=True)
-        alt_worktree = link
-    except OSError:
-        alt_worktree = _short_path(where) or _swap_drive_case(where)
+    alt_worktree, parent_link = _parent_alias(tmp_path_factory, where)
     gitdir_file = env.repo.path / ".git" / "worktrees" / where.name / "gitdir"
     gitdir_file.write_text((alt_worktree / ".git").as_posix() + "\n", encoding="utf-8")
 
-    merged = env.repo.forge("merge", item, cwd=invoke_cwd)
+    merged = env.repo.forge(command, item, cwd=nested)
 
     assert merged.returncode == 0, merged.stdout + merged.stderr
     assert f"Merged {item} and removed its worktree and local branch." in merged.stdout, merged.stdout
     assert not where.exists()
+    assert not alt_worktree.exists()
+    if parent_link is not None:
+        assert parent_link.is_symlink()
 
 
-def test_2_cleanup_merged_worktree_leaves_cwd_when_own_merge(env):
+def test_2_cleanup_merged_worktree_leaves_cwd_when_own_merge(env, tmp_path_factory):
     item, where, nested = _ready_with_subdir(env)
     branch = f"fix/{item}"
     head = env.repo.git("rev-parse", "HEAD", cwd=where)
@@ -131,15 +139,10 @@ print(json.dumps({{"removed": res.removed, "cwd": os.path.realpath(os.getcwd())}
     assert Path(kept_data["cwd"]) == nested.resolve()
     assert where.exists()
 
-    # 2. With own_merge=True from a subdirectory (via symlink or Windows short/case path),
+    # 2. With own_merge=True and top=worktree from a subdirectory (via parent symlink or Windows short/case path),
     # cleanup_merged_worktree moves cwd out of the worktree before git worktree move and removes it.
-    start_dir = nested
-    link = env.tmp / "cleanup-link"
-    try:
-        link.symlink_to(where, target_is_directory=True)
-        start_dir = link / "nested" / "sub"
-    except OSError:
-        start_dir = _short_path(nested) or _swap_drive_case(nested)
+    alt_worktree, parent_link = _parent_alias(tmp_path_factory, where)
+    start_dir = alt_worktree / "nested" / "sub"
 
     clean_code = f"""\
 import json, os, sys
@@ -147,11 +150,10 @@ from pathlib import Path
 sys.path.insert(0, {str(ROOT / 'src')!r})
 {_GUARD_MOVE}
 from forge import worktree_recovery
-main = Path({str(env.repo.path)!r})
 worktree = Path({str(where)!r})
 os.chdir(Path({str(start_dir)!r}))
 res = worktree_recovery.cleanup_merged_worktree(
-    main, {item!r}, {branch!r}, worktree, merged_head={head!r}, own_merge=True,
+    worktree, {item!r}, {branch!r}, worktree, merged_head={head!r}, own_merge=True,
 )
 print(json.dumps({{"removed": res.removed, "message": res.message, "cwd": os.path.realpath(os.getcwd())}}))
 """
@@ -160,3 +162,6 @@ print(json.dumps({{"removed": res.removed, "message": res.message, "cwd": os.pat
     assert cleaned_data["removed"] is True, cleaned_data
     assert Path(cleaned_data["cwd"]) == env.repo.path.resolve()
     assert not where.exists()
+    assert not alt_worktree.exists()
+    if parent_link is not None:
+        assert parent_link.is_symlink()
