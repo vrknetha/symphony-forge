@@ -8,6 +8,7 @@
   "fix_kind_explicit": true,
   "human_touches": 1,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/close.py",
     "src/forge/escapes.py",
@@ -25,17 +26,29 @@
     "tests/test_worker_brief_answers_common_questions.py",
     "tests/test_workers_fix_findings_until_close_holds.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T10:38:47.468181+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T10:50:18.392954+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "e2296ed8853c3d96692aefaf844ef705ff724320",
+    "keys": {},
+    "round": null
+  },
   "touch_ids": [
     "13a59e0f0561113635cd2e28"
   ],
   "touch_tracking": true,
   "touches": 1,
-  "why": "Forge asks the owner to decide on open P1 Test or Simpler findings before a worker gets a repair round, and splitting a follow-up fix can repeat the same cycle."
+  "why": "Forge asks the owner to decide on open P1 Test or Simpler findings before a worker gets a repair round, and splitting a follow-up fix can repeat the same cycle.",
+  "worker": "codex"
 }
