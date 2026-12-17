@@ -81,6 +81,7 @@ from guide_text import release_appendix
 from installed_release import installed_target_release, uv_no_index_config  # noqa: F401 -- pytest discovers the imported fixture here
 from test_close import CLEAN, GREEN, blocked, body, env, finding  # noqa: F401 -- pytest discovers the imported env fixture here
 from test_database_boundary_delivery import assert_boundary_guides
+from test_escapes import assert_regression_brief, assert_regression_guides
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_board_after_upgrade import NOW, History
 from test_first_start_survives_history_changes import (
@@ -765,7 +766,6 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "New and adopted repos get runner recovery from setup." in guide
             assert "(excluding upgrade's fix)." in guide
             assert "demonstrable substantial over-engineering" in " ".join(guide.split())
-            assert "--regression-of" in guide
             close_ref = " ".join(upgrade.repo.git("show", f"{folder}/close-reference.md").split())
             assert "starts with `Test:` or `Simpler:` waits for the same choice at the review limit" in close_ref
             assert "or with `F x H < 2 x C`, becomes a follow-up in Known issues" in close_ref
@@ -778,7 +778,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "Deploy dev, and wait until dev reports healthy" in deployment
             run_ref = upgrade.repo.git("show", f"{folder}/run-reference.md")
             assert "## Slack coordinator setup\n" in run_ref
-            assert "## Confirmed regressions\n" in run_ref
+            assert_regression_guides(guide, run_ref)
             slow_ci_ref = upgrade.repo.git("show", f"{folder}/slow-ci-reference.md")
             assert "### Related database tests on pull requests\n" in slow_ci_ref
             for token in (
@@ -878,7 +878,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     assert initial_escapes["merged_changes"] > 0
     assert initial_escapes["counts"]["total_confirmed"] == 0
     assert initial_escapes["entries"] == []
-    # A post-upgrade linked regression fix landed on main appears in `forge board --json` `escapes`.
+    # A post-upgrade linked regression fix exercises --regression-of and --escape-kind and appears on the board.
     reg_slug = "post-upgrade-reg"
     reg_started = installed_repo.forge(
         "fix", "start", "Fix regression after upgrade", "--slug", reg_slug,
@@ -886,20 +886,30 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     )
     assert reg_started.returncode == 0, reg_started.stdout + reg_started.stderr
     reg_tree = upgrade.repo.path.with_name(f"{upgrade.repo.path.name}-fix-{reg_slug}")
+    reg_added_commit = upgrade.repo.git("rev-parse", f"fix/{reg_slug}").strip()
+    reg_amended = installed_repo.forge(
+        "fix", "amend", reg_slug, "--escape-kind", "release-failure",
+        "--because", "Release promotion failed after upgrade",
+        cwd=reg_tree,
+    )
+    assert reg_amended.returncode == 0, reg_amended.stdout + reg_amended.stderr
     reg_commit = upgrade.repo.git("rev-parse", f"fix/{reg_slug}").strip()
+    upgrade.repo.git("push", "-q", "origin", f"fix/{reg_slug}", cwd=reg_tree)
     upgrade.repo.git("--git-dir", str(tmp_path / "remote.git"), "update-ref", "refs/heads/main", reg_commit)
+    upgrade.repo.git("--git-dir", str(tmp_path / "remote.git"), "update-ref", "-d", f"refs/heads/fix/{reg_slug}")
     upgrade.repo.git("pull", "-q", "--ff-only", "origin", "main")
     upgrade.repo.git("worktree", "remove", "--force", str(reg_tree))
     upgrade.repo.git("branch", "-D", f"fix/{reg_slug}")
+    upgrade.repo.git("update-ref", "-d", f"refs/remotes/origin/fix/{reg_slug}")
     reg_board = installed_repo.forge("board", "--json")
     assert reg_board.returncode == 0, reg_board.stdout + reg_board.stderr
     reg_escapes = json.loads(reg_board.stdout)["escapes"]
-    assert reg_escapes["counts"]["fix_forwards"] == 1
+    assert reg_escapes["counts"]["release_failures"] == 1
     assert reg_escapes["counts"]["total_confirmed"] == 1
-    assert reg_escapes["entries"][0]["kind"] == "fix-forward"
+    assert reg_escapes["entries"][0]["kind"] == "release-failure"
     assert reg_escapes["entries"][0]["origin_commit"] == landed
     assert reg_escapes["entries"][0]["fix_item"] == reg_slug
-    assert reg_escapes["entries"][0]["fix_commit"] == reg_commit
+    assert reg_escapes["entries"][0]["fix_commit"] == reg_added_commit
     # Post-upgrade close enforces Simpler: and Adds work: F x H >= 2 x C and records final scores/dispositions.
     simpler_note = {
         **finding("P1", "Simpler: delete custom CSV parser → use csv.DictReader", query),
@@ -952,6 +962,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         "From round two, new blocking P1 `Simpler:` findings also stay open and wait for the "
         "owner's choice at the review limit."
     ) in upgraded_brief
+    assert_regression_brief(upgraded_brief)
 
     # After upgrade, pause the unrelated after-upgrade fix through the CLI without recreating the
     # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old

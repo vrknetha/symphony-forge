@@ -7,9 +7,36 @@ import subprocess
 from pathlib import Path
 
 from test_setup import _fresh_client
-from test_worker import install_claude
+from test_worker import calls, install_claude
 
 STORY = "FORGE-ESCAPES-1"
+
+
+def assert_regression_guides(skill_md: str, run_ref: str) -> None:
+    assert "--regression-of <origin>" in skill_md
+    assert "--escape-kind" in skill_md
+    assert "run-reference.md#confirmed-regressions" in skill_md
+    assert "## Confirmed regressions\n" in run_ref
+    section = run_ref.split("## Confirmed regressions\n", 1)[1].split("\n## ", 1)[0]
+    for token in (
+        "--regression-of <origin>",
+        "forge fix start",
+        "forge fix amend",
+        "--escape-kind",
+        "fix-forward",
+        "revert",
+        "release-failure",
+        "defaults to `fix-forward`",
+    ):
+        assert token in section, f"missing {token!r} in Confirmed regressions section"
+
+
+def assert_regression_brief(brief: str) -> None:
+    normalized = " ".join(brief.split())
+    assert (
+        "For a confirmed regression, the coordinator links it with "
+        "`--regression-of <origin>` and `--escape-kind` on `forge fix start` or `fix amend`."
+    ) in normalized
 
 
 def _init_repo(repo, branch: str = "main") -> None:
@@ -418,6 +445,20 @@ def test_2_board_reports_escaped_regressions(repo, gh, tmp_path, monkeypatch):
     c_merge = repo.git("rev-parse", "HEAD").strip()
     repo.git("branch", "-D", "feat/cart")
 
+    # Create a merged side-branch commit (non-first-parent) so reverting it exercises batched PR subject lookup.
+    repo.git("checkout", "-q", "-b", "feat/tax")
+    repo.write("tax.py", "rate = 0.1\n")
+    repo.git("add", "tax.py")
+    _dated_git(repo, "commit", "-q", "-m", "Add cart tax helper (#16)", date="2026-11-05T11:00:00+00:00")
+    c_side_tax = repo.git("rev-parse", "HEAD").strip()
+    repo.git("checkout", "-q", "main")
+    _dated_git(
+        repo, "merge", "-q", "--no-ff", "feat/tax", "-m", "Merge pull request #17 from org/tax",
+        date="2026-11-05T12:00:00+00:00",
+    )
+    repo.git("push", "-q", "origin", "main")
+    repo.git("branch", "-D", "feat/tax")
+
     c_ship = _commit_on_default(
         repo, "main", {"shipping.py": "rate = 5\n"}, "Ship shipping change (#14)",
         date="2026-11-06T10:00:00+00:00",
@@ -459,6 +500,11 @@ def test_2_board_reports_escaped_regressions(repo, gh, tmp_path, monkeypatch):
     _dated_git(repo, "revert", "-m", "1", "--no-edit", c_merge, date="2026-12-03T10:00:00+00:00")
     repo.git("push", "-q", "origin", "main")
     c_merge_revert = repo.git("rev-parse", "HEAD").strip()
+
+    # 4b. Plain Git revert of a non-first-parent merged commit (exercises batched origin PR subject lookup).
+    _dated_git(repo, "revert", "--no-edit", c_side_tax, date="2026-12-03T11:00:00+00:00")
+    repo.git("push", "-q", "origin", "main")
+    c_side_revert = repo.git("rev-parse", "HEAD").strip()
 
     # 5. Linked fix that is subsequently reverted (both confirmed events must remain visible).
     res = repo.forge("fix", "start", "Fix checkout edge", "--slug", "fix-later-reverted",
@@ -522,19 +568,19 @@ def test_2_board_reports_escaped_regressions(repo, gh, tmp_path, monkeypatch):
     )
 
     expected_escapes = {
-        "merged_changes": 18,
+        "merged_changes": 20,
         "counts": {
-            "reverts": 5,
+            "reverts": 6,
             "fix_forwards": 2,
             "release_failures": 1,
-            "total_confirmed": 8,
+            "total_confirmed": 9,
             "unattributed": 2,
         },
         "per_1000": {
-            "reverts": 277.78,
-            "fix_forwards": 111.11,
-            "release_failures": 55.56,
-            "total_confirmed": 444.44,
+            "reverts": 300.0,
+            "fix_forwards": 100.0,
+            "release_failures": 50.0,
+            "total_confirmed": 450.0,
         },
         "entries": [
             {"kind": "revert", "origin_commit": c_ship, "origin_item": None, "origin_pr": 14,
@@ -549,6 +595,9 @@ def test_2_board_reports_escaped_regressions(repo, gh, tmp_path, monkeypatch):
             {"kind": "fix-forward", "origin_commit": c_checkout, "origin_item": None, "origin_pr": 15,
              "fix_item": "fix-later-reverted", "fix_commit": c_later_rev_fix, "fix_pr": 22,
              "at": "2026-12-04T10:00:00+00:00"},
+            {"kind": "revert", "origin_commit": c_side_tax, "origin_item": None, "origin_pr": 16,
+             "fix_item": None, "fix_commit": c_side_revert, "fix_pr": None,
+             "at": "2026-12-03T11:00:00+00:00"},
             {"kind": "revert", "origin_commit": c_merge, "origin_item": None, "origin_pr": 13,
              "fix_item": None, "fix_commit": c_merge_revert, "fix_pr": None,
              "at": "2026-12-03T10:00:00+00:00"},
@@ -622,12 +671,14 @@ def test_3_master_default_branch_and_new_repo_setup(repo, gh, tmp_path):
         "item": None, "pr": 77,
     }
 
-    # New repo created via `forge init` gets the updated guides, command options, and `escapes` board view.
+    # New repo created via `forge init` gets the updated coordinator/builder guides, command options, and `escapes` board view.
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     for host in (".claude", ".codex"):
-        assert "--regression-of" in (client / host / "skills/forge/SKILL.md").read_text("utf-8")
-        assert "## Confirmed regressions" in (client / host / "skills/forge/run-reference.md").read_text("utf-8")
+        assert_regression_guides(
+            (client / host / "skills/forge/SKILL.md").read_text("utf-8"),
+            (client / host / "skills/forge/run-reference.md").read_text("utf-8"),
+        )
     init_board = repo.forge("board", "--json", cwd=client)
     assert init_board.returncode == 0, init_board.stdout + init_board.stderr
     init_escapes = json.loads(init_board.stdout)["escapes"]
@@ -636,3 +687,46 @@ def test_3_master_default_branch_and_new_repo_setup(repo, gh, tmp_path):
         "total_confirmed": 0, "unattributed": 0,
     }
     assert init_escapes["entries"] == []
+
+    # Exercise both --regression-of and --escape-kind in the initialized client and verify its builder brief + board.
+    builder_log = install_claude(repo)
+    client_origin = repo.git("rev-parse", "origin/main", cwd=client).strip()
+    started_client_reg = repo.forge(
+        "fix", "start", "Repair client setup regression", "--slug", "client-reg",
+        "--done", "Client regression is fixed", "--kind", "mechanical",
+        "--regression-of", client_origin, "--escape-kind", "fix-forward", "--tool", "claude",
+        cwd=client,
+    )
+    assert started_client_reg.returncode == 0, started_client_reg.stdout + started_client_reg.stderr
+    client_tree = client.with_name(f"{client.name}-fix-client-reg")
+    client_added_commit = repo.git("rev-parse", "HEAD", cwd=client_tree).strip()
+    client_state_file = client_tree / ".factory/fixes/client-reg.json"
+    assert json.loads(client_state_file.read_text("utf-8"))["regression"] == {
+        "origin": client_origin, "kind": "fix-forward", "commit": client_origin,
+        "item": None, "pr": None,
+    }
+    amended_client_reg = repo.forge(
+        "fix", "amend", "client-reg", "--escape-kind", "release-failure",
+        "--because", "Release promotion failed on initial setup",
+        cwd=client_tree,
+    )
+    assert amended_client_reg.returncode == 0, amended_client_reg.stdout + amended_client_reg.stderr
+    assert json.loads(client_state_file.read_text("utf-8"))["regression"]["kind"] == "release-failure"
+
+    client_worked = repo.forge("work", "client-reg", "--tool", "claude", cwd=client_tree)
+    assert client_worked.returncode == 0, client_worked.stdout + client_worked.stderr
+    assert_regression_brief(calls(builder_log)[-1]["brief"])
+
+    client_fix_commit = repo.git("rev-parse", "HEAD", cwd=client_tree).strip()
+    repo.git("push", "-q", "origin", "fix/client-reg", cwd=client_tree)
+    repo.git("--git-dir", str(tmp_path / "client.git"), "update-ref", "refs/heads/main", client_fix_commit)
+    repo.git("pull", "-q", "--ff-only", "origin", "main", cwd=client)
+    after_client_board = repo.forge("board", "--json", cwd=client)
+    assert after_client_board.returncode == 0, after_client_board.stdout + after_client_board.stderr
+    after_escapes = json.loads(after_client_board.stdout)["escapes"]
+    assert after_escapes["counts"]["release_failures"] == 1
+    assert after_escapes["counts"]["total_confirmed"] == 1
+    assert after_escapes["entries"][0]["kind"] == "release-failure"
+    assert after_escapes["entries"][0]["origin_commit"] == client_origin
+    assert after_escapes["entries"][0]["fix_item"] == "client-reg"
+    assert after_escapes["entries"][0]["fix_commit"] == client_added_commit

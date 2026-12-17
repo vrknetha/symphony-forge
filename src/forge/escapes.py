@@ -1,13 +1,18 @@
 """Confirmed regression attribution on fixes and escape-rate collection."""
 from __future__ import annotations
 
+import copy
 import json
 import re
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from forge import repo
+
+_ESCAPES_CACHE_LOCK = threading.Lock()
+_ESCAPES_CACHE: dict[Path, tuple[str, dict[str, Any]]] = {}
 
 KINDS = ("fix-forward", "revert", "release-failure")
 DEFAULT_KIND = "fix-forward"
@@ -225,11 +230,59 @@ def _rate(count: int, merged_changes: int) -> float | None:
     return round(count * 1000.0 / merged_changes, 2) if merged_changes > 0 else None
 
 
+def _batch_subjects(top: Path, shas: list[str]) -> dict[str, str]:
+    found: dict[str, str] = {}
+    unique = list(dict.fromkeys(shas))
+    for offset in range(0, len(unique), 500):
+        chunk = unique[offset:offset + 500]
+        done = repo.run("git", "log", "--no-walk", "--format=%H%x00%s", *chunk, cwd=top)
+        if done.returncode == 0 and done.stdout:
+            for line in done.stdout.splitlines():
+                sha, sep, subject = line.partition("\x00")
+                if sep and sha:
+                    found[sha.lower()] = subject
+    return found
+
+
+def _landed_oid(top: Path, landed: str, history: dict[str, Any] | None) -> str:
+    if isinstance(history, dict) and isinstance(tips := history.get("tips"), dict):
+        landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
+        if isinstance(oid := tips.get(landed_ref), str) and oid:
+            return oid.lower()
+    done = repo.run("git", "rev-parse", "-q", "--verify", f"{landed}^{{commit}}", cwd=top)
+    return done.stdout.strip().lower() if done.returncode == 0 else ""
+
+
 def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
     """Collect confirmed escape metrics across the default branch's full first-parent history."""
     landed = (history.get("landed") if isinstance(history, dict) else None) or repo.landed_ref(top)
-    fp_done = repo.run("git", "rev-list", "--first-parent", landed, cwd=top)
-    first_parents = fp_done.stdout.splitlines() if fp_done.returncode == 0 else []
+    landed_oid = _landed_oid(top, landed, history)
+    if not landed_oid:
+        return {
+            "merged_changes": 0,
+            "counts": {"reverts": 0, "fix_forwards": 0, "release_failures": 0,
+                       "total_confirmed": 0, "unattributed": 0},
+            "per_1000": {"reverts": None, "fix_forwards": None,
+                         "release_failures": None, "total_confirmed": None},
+            "entries": [],
+        }
+
+    common = repo._common_path(top)
+    with _ESCAPES_CACHE_LOCK:
+        cached = _ESCAPES_CACHE.get(common)
+        if cached is not None and cached[0] == landed_oid:
+            return copy.deepcopy(cached[1])
+
+    fp_done = repo.run("git", "log", "--first-parent", "--format=%H%x00%s", landed_oid, cwd=top)
+    first_parents: list[str] = []
+    subjects: dict[str, str] = {}
+    if fp_done.returncode == 0 and fp_done.stdout:
+        for line in fp_done.stdout.splitlines():
+            sha, sep, subject = line.partition("\x00")
+            if sep and sha:
+                key = sha.lower()
+                first_parents.append(key)
+                subjects[key] = subject
     merged_changes = max(0, len(first_parents) - 1)
     if not first_parents:
         return {
@@ -243,7 +296,6 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
 
     fp_rank = {sha: idx for idx, sha in enumerate(first_parents)}
     verified_cache: dict[str, str | None] = {}
-    pr_cache: dict[str, int | None] = {}
 
     def verify_ancestor(raw_sha: Any) -> str | None:
         if not isinstance(raw_sha, str):
@@ -260,19 +312,14 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
             verified_cache[key] = None
             return None
         full = resolved.stdout.strip().lower()
-        ok = full in fp_rank or _is_ancestor(top, full, landed)
+        ok = full in fp_rank or _is_ancestor(top, full, landed_oid)
         verified_cache[key] = full if ok else None
         return verified_cache[key]
-
-    def commit_pr(sha: str, text: str | None = None) -> int | None:
-        if sha not in pr_cache:
-            pr_cache[sha] = _pr_from_text(text) if text is not None else _pr_from_message(top, sha)
-        return pr_cache[sha]
 
     # Source 1: all landed .factory/fixes/*.json records across full default-branch history.
     log_done = repo.run(
         "git", "log", "--first-parent", "-m", "--diff-filter=A", "--no-renames",
-        "--format=%x00%H %cI%x00", "--name-only", landed, "--", ".factory/fixes",
+        "--format=%x00%H %cI%x00", "--name-only", landed_oid, "--", ".factory/fixes",
         cwd=top,
     )
     additions: list[tuple[str, str, str, str]] = []
@@ -284,7 +331,7 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
             tokens = header.split()
             if len(tokens) < 2:
                 continue
-            commit, date = tokens[0], tokens[1]
+            commit, date = tokens[0].lower(), tokens[1]
             for rel in paths.splitlines():
                 if (commit, rel) not in seen_additions and (match := _FIX_REL.fullmatch(rel)):
                     seen_additions.add((commit, rel))
@@ -303,6 +350,7 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
     attributed_pairs: set[tuple[str, str]] = set()
     fixes_by_commit: dict[str, list[str]] = {}
     unlinked_fixes: list[tuple[str, dict[str, Any]]] = []
+    missing_origin_prs: list[dict[str, Any]] = []
 
     for commit, date, rel, slug in additions:
         if rel in landed_states and newest_for_rel.get(rel) == commit:
@@ -321,6 +369,9 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
                 and (origin_commit := verify_ancestor(reg.get("commit")))):
             if (commit, origin_commit) not in attributed_pairs:
                 dt, at = _iso_utc(date)
+                fix_pr = _pr_from_state(state)
+                if fix_pr is None and commit in subjects:
+                    fix_pr = _pr_from_text(subjects[commit])
                 entries.append((dt, -fp_rank.get(commit, len(first_parents)), {
                     "kind": reg["kind"],
                     "origin_commit": origin_commit,
@@ -328,7 +379,7 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
                     "origin_pr": reg.get("pr") if type(reg.get("pr")) is int else None,
                     "fix_item": slug,
                     "fix_commit": commit,
-                    "fix_pr": _pr_from_state(state) or commit_pr(commit),
+                    "fix_pr": fix_pr,
                     "at": at,
                 }))
                 attributed_commits.add(commit)
@@ -339,7 +390,7 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
     # Source 2: landed first-parent Git revert commits (subject starts with `Revert "`).
     rev_done = repo.run(
         "git", "log", "--first-parent", "--fixed-strings", '--grep=Revert "',
-        "--format=%x1e%H%x00%cI%x00%s%x00%b", landed, cwd=top,
+        "--format=%x1e%H%x00%cI%x00%s%x00%b", landed_oid, cwd=top,
     )
     unverified_reverts: set[str] = set()
     if rev_done.returncode == 0 and rev_done.stdout:
@@ -349,7 +400,7 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
             fields = chunk.split("\x00", 3)
             if len(fields) < 4:
                 continue
-            commit, date, subject, body = fields[0].lstrip("\n"), fields[1], fields[2], fields[3]
+            commit, date, subject, body = fields[0].lstrip("\n").lower(), fields[1], fields[2], fields[3]
             if not subject.startswith('Revert "'):
                 continue
             verified_origins = list(dict.fromkeys(
@@ -364,23 +415,34 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
             dt, at = _iso_utc(date)
             fix_slugs = fixes_by_commit.get(commit, [])
             fix_item = fix_slugs[0] if len(fix_slugs) == 1 else None
-            fix_pr = commit_pr(commit, f"{subject}\n{body}")
+            fix_pr = _pr_from_text(subject)
             for origin_commit in verified_origins:
                 if (commit, origin_commit) in attributed_pairs:
                     continue
                 origin_slugs = fixes_by_commit.get(origin_commit, [])
-                entries.append((dt, -fp_rank.get(commit, len(first_parents)), {
+                origin_pr = _pr_from_text(subjects[origin_commit]) if origin_commit in subjects else None
+                entry = {
                     "kind": "revert",
                     "origin_commit": origin_commit,
                     "origin_item": origin_slugs[0] if len(origin_slugs) == 1 else None,
-                    "origin_pr": commit_pr(origin_commit),
+                    "origin_pr": origin_pr,
                     "fix_item": fix_item,
                     "fix_commit": commit,
                     "fix_pr": fix_pr,
                     "at": at,
-                }))
+                }
+                if origin_commit not in subjects:
+                    missing_origin_prs.append(entry)
+                entries.append((dt, -fp_rank.get(commit, len(first_parents)), entry))
                 attributed_commits.add(commit)
                 attributed_pairs.add((commit, origin_commit))
+
+    # Batch-resolve subjects for any non-first-parent revert origins in a single Git call.
+    if missing_origin_prs:
+        extra_subjects = _batch_subjects(top, [e["origin_commit"] for e in missing_origin_prs])
+        for entry in missing_origin_prs:
+            if (subj := extra_subjects.get(entry["origin_commit"])) is not None:
+                entry["origin_pr"] = _pr_from_text(subj)
 
     # Unattributed failures: strictly separate, verified attribution takes strict precedence,
     # deduplicated by distinct landing commit.
@@ -399,7 +461,7 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
     fix_forwards = sum(1 for e in ordered if e["kind"] == "fix-forward")
     release_failures = sum(1 for e in ordered if e["kind"] == "release-failure")
     total_confirmed = reverts + fix_forwards + release_failures
-    return {
+    result = {
         "merged_changes": merged_changes,
         "counts": {
             "reverts": reverts,
@@ -416,3 +478,6 @@ def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
         },
         "entries": ordered,
     }
+    with _ESCAPES_CACHE_LOCK:
+        _ESCAPES_CACHE[common] = (landed_oid, result)
+    return copy.deepcopy(result)
