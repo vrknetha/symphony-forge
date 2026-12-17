@@ -18,7 +18,7 @@ def test_1_review_blocks_only_on_real_gaps_and_wishlists_are_p2(env):
                     "Test: a missing or hollow test for a Done-when item's own behaviour"):
         assert blocker in prompt
     assert "- hardening beyond what the item promises;" in prompt
-    assert "never block the merge or start another round" in prompt
+    assert "and, scored Gain 1 or 2, never block;" in prompt
     # The rules against dropping validation, security, data-loss protection and accessibility stay.
     assert ("validation, authorization, secrets handling, data-loss protection and accessibility "
             "are never \"simpler\": a missing one is its own P1 finding") in prompt
