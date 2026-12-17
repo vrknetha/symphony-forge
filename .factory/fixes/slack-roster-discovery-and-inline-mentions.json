@@ -5,7 +5,7 @@
   "done_when": "1) forge-slack manifest adds channels:read and users:read (and documents groups:read alongside groups:history for private channels); 2) forge-slack setup and runtime send/listen auto-discover channel human members ([people] name->U...) via conversations.members and users.info merged under explicit overrides (degrading cleanly on missing_scope for older apps with a one-line scope tip) and setup prints discovered channel bot B0... IDs for explicit [bots]/[slack.bots] approval; 3) slack_transport wakes our primary session when an authorized [bots] app mentions our user or bot ID inline even without --to or when another recipient is listed first (ignoring self-posts unless addressed to another local session) and tests assert full delivered body text; 4) forge-slack send supports multiple --to recipients (repeated --to or comma-separated) resolving names to <@USER_ID> tags; 5) synced coordinator guides (run-reference.md, skill.md) instruct coordinators to always tag people or bots with <@USER_ID> or --to <name> instead of plain names when expecting a reply, verified for new and upgraded repos",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -179,7 +179,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T09:36:34.194116+00:00",
@@ -198,12 +198,23 @@
       "at": "2026-12-17T09:58:08.967658+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-17T09:58:50.941768+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-17T09:58:08.967658+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_slack_discovery_multito_and_bot_mentions.py",
-    "wait_id": "6993537f-53d0-471b-8325-8b5d00b92630"
+    "reason": "Owner chose one more round to add both test cases (unaddressed From-envelope inline mention and listener explicit-override merge)",
+    "wait_id": "6993537f-53d0-471b-8325-8b5d00b92630",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -211,7 +222,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "44a0afaf9012032de15f6f05"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Coordinators have to hunt manually for channel U... people IDs and B0... bot IDs, authorized bot messages tagging multiple people inline without --to are dropped, --to only accepts one recipient, and guides do not warn against plain names",
   "worker": "antigravity"
 }
