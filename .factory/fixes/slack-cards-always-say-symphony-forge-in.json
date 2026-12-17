@@ -29,8 +29,8 @@
     },
     "status": "clean"
   },
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T18:17:13.221962+00:00",
@@ -44,13 +44,18 @@
     {
       "at": "2026-12-17T18:34:20.207917+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-17T18:47:43.837565+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "d80cc30233fcce7d7a101e64b3c4f9a9c6f37058",
+    "close": "ccfb2862-34c6-4e34-a5ba-d05c4d69c5de",
+    "head": "37e3c4a96a8211551f3936144350167032b6ce1b",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Slack cards always say Symphony Forge instead of the repo's app name from forge.toml",
