@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack_transport.py\tNot done: By default, `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans reach all configured sessions in the project channel.\tFORGE-SLACK-DELIVERY-1/BUILTIN-BROADCASTS",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 587,
+      "text": "Not done: By default, `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans reach all configured sessions in the project channel.",
+      "from": "blocking",
+      "item": "FORGE-SLACK-DELIVERY-1/BUILTIN-BROADCASTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_delivery_modes.py\tTest: By default, `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans reach all configured sessions in the project channel.\tFORGE-SLACK-DELIVERY-1/BUILTIN-BROADCASTS",
+      "kind": "bug",
+      "path": "tests/test_slack_delivery_modes.py",
+      "line": 261,
+      "text": "Test: By default, `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans reach all configured sessions in the project channel.",
+      "from": "blocking",
+      "item": "FORGE-SLACK-DELIVERY-1/BUILTIN-BROADCASTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

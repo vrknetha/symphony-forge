@@ -480,6 +480,10 @@ def listen(directory: Path, config: dict) -> None:
             if tracked is not None and session_checkouts.get((channel, tracked)) in authorized:
                 _clear_tracked_once()
 
+        def _can_mark_ambiguous(authorized: set[str]) -> bool:
+            tracked = local.tracked_thread_session(channel, thread)
+            return tracked is None or session_checkouts.get((channel, tracked)) in authorized
+
         if is_bot:
             bot_id = message.get("bot_id")
             bot_owners = {
@@ -555,7 +559,7 @@ def listen(directory: Path, config: dict) -> None:
                 track_explicit = True
             sessions = [name for name in sessions if not (sender == user and name == sender_session)]
             if not sessions:
-                if is_broadcast:
+                if is_broadcast and _can_mark_ambiguous(authorized_projects):
                     _mark_ambiguous_once()
                 return
         else:
@@ -568,17 +572,19 @@ def listen(directory: Path, config: dict) -> None:
             }
             if not authorized_projects:
                 return
+            is_builtin, broadcast_body = slack_format.match_builtin_broadcast(text)
             address = HUMAN_ADDRESS.match(text)
-            if address:
+            if (address and address.group(1) is None) or is_builtin:
+                is_broadcast = True
+                body = text[address.end():] if (address and address.group(1) is None) else broadcast_body
+                sessions = [
+                    name for name in configured
+                    if session_checkouts.get((channel, name)) in authorized_projects
+                ]
+            elif address:
                 body = text[address.end():]
                 target, session = address.groups()
-                if target is None:
-                    is_broadcast = True
-                    sessions = [
-                        name for name in configured
-                        if session_checkouts.get((channel, name)) in authorized_projects
-                    ]
-                elif target not in targets:
+                if target not in targets:
                     if any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text)):
                         main_target = channel_main[channel]
                         if (main_target is None
@@ -650,7 +656,8 @@ def listen(directory: Path, config: dict) -> None:
             if len(outcomes) > 4096:
                 outcomes.popitem(last=False)
         if is_broadcast:
-            local.mark_thread_ambiguous(channel, thread)
+            if _can_mark_ambiguous(authorized_projects):
+                local.mark_thread_ambiguous(channel, thread)
         elif track_explicit and len(sessions) == 1:
             prev_session = local.tracked_thread_session(channel, thread)
             if prev_session is not None and prev_session != sessions[0]:

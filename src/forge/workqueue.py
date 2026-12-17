@@ -215,7 +215,8 @@ class EligibilityPlan:
 
 
 def _saved(top: Path) -> dict[str, bool]:
-    value = repo.git("config", "--local", "--default", "", "--get", "forge.queueOrder", cwd=top)
+    value = repo.command_fact("queue order", top, lambda: repo.git(
+        "config", "--local", "--default", "", "--get", "forge.queueOrder", cwd=top))
     return {token.removeprefix("*"): token.startswith("*") for token in value.split()}
 
 
@@ -242,6 +243,8 @@ def move(top: Path, queue: list[Item], item: str, target: str, after: bool) -> i
     saved[item] = True
     value = " ".join(("*" if saved.get(key) else "") + key for key in order)
     repo.git("config", "--local", "forge.queueOrder", value, cwd=top)
+    if transport._command_cache is not None:
+        transport._command_cache.pop(("queue order", repo._common_path(top)), None)
     keys = [key for key in order if key in visible]
     row = visible[item]
     print(f'Moved "{row["title"]}" from {row["place"]} to {keys.index(item) + 1}.')
