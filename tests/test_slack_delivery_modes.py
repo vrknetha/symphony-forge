@@ -462,7 +462,8 @@ def test_2_listed_bot_unaddressed_thread_replies_follow_without_self_echo():
             assert len(context_blocks) == 1
             assert context_blocks[0]["block_id"] == "forge:U1:alpha-ui"
             assert context_blocks[0]["elements"][0]["type"] == "plain_text"
-            assert "Symphony Forge" in context_blocks[0]["elements"][0]["text"]
+            # Card footer uses project name, else project alias ("alpha"), else Symphony Forge.
+            assert "⚒️ alpha" in context_blocks[0]["elements"][0]["text"]
 
             harness.push_event(
                 "ev-sib-send",
