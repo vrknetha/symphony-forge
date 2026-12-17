@@ -3,6 +3,13 @@
   "allow_large": "Owner approved fixing both the round-1 stop for Test/Simpler findings and the recursive split-fix cap together in one fix (#650).",
   "base": "3f8bcea0755f1e84db83c9a5511372848cc2faf8",
   "branch": "fix/forge-asks-the-owner-to-decide-on-open-p",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2839f-d915-7482-95bb-e32f2c8fa768",
+    "head": null,
+    "start": "0f925b6cfb5363c186eeca4584b43c2e512587ee"
+  },
   "done_when": "A standalone fix gets one repair round for open P1 Test or Simpler findings before Forge stops on the second blocked review, and a fix created by splitting review or sign-off findings offers only more or accept at that stop and refuses another split, with matching guides in new and upgraded repos.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
