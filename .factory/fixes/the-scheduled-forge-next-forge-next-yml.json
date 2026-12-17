@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-17T16:10:04.547310+00:00",
+  "base": "ef740d0d62c0ddcadf2b427407fe915071de92b6",
+  "branch": "fix/the-scheduled-forge-next-forge-next-yml",
+  "done_when": "installed-forge (windows-latest) of the scheduled forge-next (forge-next.yml) workflow pass again on the next scheduled run on main",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T16:10:04.529250+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The scheduled forge-next (forge-next.yml) run fails on main"
+}
