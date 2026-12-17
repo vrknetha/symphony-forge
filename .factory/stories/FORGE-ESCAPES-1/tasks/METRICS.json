@@ -1,0 +1,53 @@
+{
+  "accounting_since": "2026-12-17T01:51:21.455241+00:00",
+  "branch": "task/FORGE-ESCAPES-1-METRICS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T14:49:38.160198+00:00",
+      "dependency": "FORGE-ESCAPES-1/LINK",
+      "ended_at": "2026-12-16T15:14:21.516507+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8ce53ab0-878a-4427-9076-24a7d416e99a"
+    },
+    {
+      "at": "2026-12-16T17:34:25.798819+00:00",
+      "dependency": "FORGE-ESCAPES-1/LINK",
+      "ended_at": "2026-12-16T17:59:54Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3f87bc72-13f4-4fdb-b97d-9c39051fec81"
+    },
+    {
+      "at": "2026-12-16T17:34:25.798881+00:00",
+      "dependency": "FORGE-REVIEWCAUSE-1/SUMMARY",
+      "ended_at": "2026-12-16T17:59:54Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "977ff851-8a7f-41e2-9fd1-3b3de9ed5b04"
+    },
+    {
+      "at": "2026-12-16T18:02:31.135848+00:00",
+      "dependency": "FORGE-ESCAPES-1/LINK",
+      "ended_at": "2026-12-16T18:26:52Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "ddc00352-8d9e-42ff-bdb6-c79572b18862"
+    },
+    {
+      "at": "2026-12-16T18:02:31.135931+00:00",
+      "dependency": "FORGE-DISPATCH-1/READS",
+      "ended_at": "2026-12-17T01:50:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "271dc516-3485-47d9-9283-9a501185ea27"
+    },
+    {
+      "at": "2026-12-17T01:51:21.440439+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
