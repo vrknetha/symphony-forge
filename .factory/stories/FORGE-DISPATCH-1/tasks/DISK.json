@@ -1,0 +1,45 @@
+{
+  "accounting_since": "2026-12-17T02:22:07.433385+00:00",
+  "branch": "task/FORGE-DISPATCH-1-DISK",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T14:59:42.251586+00:00",
+      "dependency": "FORGE-DISPATCH-1/HOSTS",
+      "ended_at": "2026-12-17T02:17:45.744828+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "28835a93-a9b0-4aef-8768-01a355b9ff46"
+    },
+    {
+      "at": "2026-12-16T16:13:57.297829+00:00",
+      "dependency": "FORGE-ESCAPES-1/LINK",
+      "ended_at": "2026-12-16T18:26:52Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d8c19049-6ffa-4f6c-9454-ef8bc229087e"
+    },
+    {
+      "at": "2026-12-16T16:19:58.301454+00:00",
+      "dependency": "FORGE-DISPATCH-1/QUEUE",
+      "ended_at": "2026-12-16T17:45:30Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "dfba31eb-07c9-4a63-8e0d-1974c1fcf667"
+    },
+    {
+      "at": "2026-12-16T18:02:27.368334+00:00",
+      "dependency": "FORGE-DISPATCH-1/READS",
+      "ended_at": "2026-12-17T01:50:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "85228163-21a2-4166-afc0-9d399e5416d3"
+    },
+    {
+      "at": "2026-12-17T02:22:07.414188+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
