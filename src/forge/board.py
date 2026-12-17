@@ -203,7 +203,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
-    from forge import backfill, intake, known_issues, nextstep, releases, time_records, workqueue
+    from forge import backfill, escapes, intake, known_issues, nextstep, releases, time_records, workqueue
     snapshot = _when(repo.now())
     lanes = item_time.live_lanes(top)
     repo.forge_dir(top)
@@ -843,6 +843,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                                     any(entry["reason"] == "failed run" for entry in team["needs_you"])),
             "dependency_maps": maps, "team": team, "events": recent,
             "review_repeats": review_cause.summary(recorded, timings),
+            "escapes": escapes.collect(top, history),
             "lanes": machine.view(read_only=True), "machine": machine.load()}
 
 

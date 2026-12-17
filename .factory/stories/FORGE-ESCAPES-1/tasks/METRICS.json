@@ -1,0 +1,180 @@
+{
+  "accounting_since": "2026-12-17T01:51:21.455241+00:00",
+  "branch": "task/FORGE-ESCAPES-1-METRICS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "collect() in src/forge/escapes.py",
+      "file": "src/forge/escapes.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 233,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: The board's machine view reports all-history confirmed reverts, fix-forwards, and failed release promotions separately",
+      "work": 2
+    },
+    {
+      "area": "collect.commit_pr() in src/forge/escapes.py",
+      "file": "src/forge/escapes.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 269,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Batch historical PR lookups to avoid hundreds of Git processes per board refresh",
+      "work": 2
+    },
+    {
+      "area": "test_3_master_default_branch_and_new_repo_setup() in tests/test_escapes.py",
+      "file": "tests/test_escapes.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 630,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: New repositories receive the command options, guide updates, and board summary at setup",
+      "work": 2
+    },
+    {
+      "area": "src/forge/escapes.py",
+      "file": "src/forge/escapes.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 19,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Restrict unattributed wording to the specified whole words",
+      "work": 1
+    },
+    {
+      "area": "test_3_master_default_branch_and_new_repo_setup() in tests/test_escapes.py",
+      "file": "tests/test_escapes.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 704,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Gate: test_3_master_default_branch_and_new_repo_setup checks the internal fix record",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3b90eae39dd4ad3daeff9c5153cd91334298df7a52e00ea46e04715d69faaf74",
+    "changed": "d85c6c8527e090977f3236b1151c4ba5a69387e4fce0bb66797c1a709542b115",
+    "commit": "afbc38a5e781dc73585f77ae160086b15c9040f3",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Gate\nCase: normal use - the setup test runs after a compatible change to fix attribution storage.\nLines 704\u2013707 require an exact internal `regression` dictionary, and line 714 reads the record again. Adding optional metadata would fail this test even if every command and board export remained correct. This violates the test-audit rule that tests check behaviour at the user boundary and never internal record formats. Remove these storage assertions and verify the effective attribution through the CLI and the existing board export assertions.",
+        "file": "tests/test_escapes.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 704,
+        "priority": "P1",
+        "title": "Gate: test_3_master_default_branch_and_new_repo_setup checks the internal fix record",
+        "work": 2
+      }
+    ],
+    "id": "80703058-1674-419a-bfba-68d62e8d6b3d",
+    "last_finding_number": 5,
+    "review_inputs": {
+      "cited": "0a327b03a40b0875f21531bc47322b4b6fb428ec0ab037ed670e7542a6ab9eed",
+      "product": "0765b86a911cfc760c97db97b7922d34117c5e1e2b64bb940d1cdd4a9827aeca",
+      "proof": "a544fee99a6ae40b34625200acfb24a39e8a3000ca6e8197f706c6ac02787e81",
+      "requirements": "9b856eb7f9a66e7ac6d41f7e9d763a17d1f6040862d20ada5e270874644266df",
+      "review_level": "P1",
+      "tests_workflows": "f85b4fcb6ca11b6dfdac3aa93eedd66fa45e8ed022034df0ce48a5bf51d1e921"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T14:49:38.160198+00:00",
+      "dependency": "FORGE-ESCAPES-1/LINK",
+      "ended_at": "2026-12-16T15:14:21.516507+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8ce53ab0-878a-4427-9076-24a7d416e99a"
+    },
+    {
+      "at": "2026-12-16T17:34:25.798819+00:00",
+      "dependency": "FORGE-ESCAPES-1/LINK",
+      "ended_at": "2026-12-16T17:59:54Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3f87bc72-13f4-4fdb-b97d-9c39051fec81"
+    },
+    {
+      "at": "2026-12-16T17:34:25.798881+00:00",
+      "dependency": "FORGE-REVIEWCAUSE-1/SUMMARY",
+      "ended_at": "2026-12-16T17:59:54Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "977ff851-8a7f-41e2-9fd1-3b3de9ed5b04"
+    },
+    {
+      "at": "2026-12-16T18:02:31.135848+00:00",
+      "dependency": "FORGE-ESCAPES-1/LINK",
+      "ended_at": "2026-12-16T18:26:52Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "ddc00352-8d9e-42ff-bdb6-c79572b18862"
+    },
+    {
+      "at": "2026-12-16T18:02:31.135931+00:00",
+      "dependency": "FORGE-DISPATCH-1/READS",
+      "ended_at": "2026-12-17T01:50:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "271dc516-3485-47d9-9283-9a501185ea27"
+    },
+    {
+      "at": "2026-12-17T01:51:21.440439+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T01:51:46.430559+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T02:07:55.823256+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T02:08:01.952512+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T02:18:50.148639+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "242dd419-2d31-492d-9ae1-3f1c0609187a",
+    "head": "4fbd8ac9b8d3ea1054c7cf795b440a6ca35a5cb2",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}
