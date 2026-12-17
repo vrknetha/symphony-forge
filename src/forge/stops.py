@@ -657,7 +657,7 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
 def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
                       remote_checkout: bool = False) -> tuple[str, str, str] | None:
     """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
-    from forge import close, nextstep, review
+    from forge import close, nextstep, owner_choices, review
 
     branch = state.get("branch") or (pr or {}).get("headRefName") or ""
     readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
@@ -670,7 +670,8 @@ def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str,
         reason = wait["detail"]
         if wait["reason"] == "review loop":
             reason = reason or review.stop_question(top, item, readiness_state)
-            step = on_owner(close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(item=item))
+            step = on_owner(close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(
+                item=item, choices=owner_choices.review_choices(readiness_state, stuck=bool(wait["detail"]))))
         elif wait["reason"] == "worker question":
             step = on_owner(close.REFUSALS["question"][1].format(item=item))
         elif wait["reason"] == "merge":

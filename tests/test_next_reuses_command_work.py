@@ -189,7 +189,12 @@ def _push_remote_commit(repo_path: Path, tmp_path: Path, files: dict[str, str | 
 
 
 def _install_git_trace(bin_dir: Path, log: Path, *, fail_after_fetch: Path | None = None,
-                       fail_active: Path | None = None) -> None:
+                       fail_active: Path | None = None, monkeypatch=None) -> None:
+    if fail_after_fetch is None and fail_active is None and monkeypatch is not None:
+        # Native trace2 avoids spawning Python on every git call across multi-step runner tests.
+        monkeypatch.setenv("GIT_TRACE2_EVENT", log.as_posix())
+        monkeypatch.delenv("GIT_TRACE2_PARENT_SID", raising=False)
+        return
     real_git = shutil.which("git")
     fail_after_expr = f"pathlib.Path({json.dumps(fail_after_fetch.as_posix())})" if fail_after_fetch else "None"
     fail_now_expr = f"pathlib.Path({json.dumps(fail_active.as_posix())})" if fail_active else "None"
@@ -211,7 +216,21 @@ sys.exit(done.returncode)
 
 
 def _read_trace(log: Path) -> list[list[str]]:
-    return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines() if line.strip()] if log.exists() else []
+    if not log.exists():
+        return []
+    calls: list[list[str]] = []
+    for line in log.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(entry, list):
+            calls.append(entry)
+        elif isinstance(entry, dict) and entry.get("event") == "start" and "/" not in entry.get("sid", ""):
+            calls.append(entry["argv"][1:])
+    return calls
 
 
 def _pass_done(calls: list[list[str]]) -> bool:
@@ -274,12 +293,12 @@ def _assert_not_started(land, tmp_path: Path, log: Path, item: str) -> None:
     assert not land.repo.git("ls-remote", "origin", f"refs/tags/forge-start/task/{slug}"), runner_log
 
 
-def _stop_runner(tmp_path: Path) -> None:
+def _stop_runner(tmp_path: Path, detail=None) -> None:
     repos_file = tmp_path / "config" / "forge" / "repos"
     if repos_file.exists():
         repos_file.write_text("", encoding="utf-8")
     _wake_runner(tmp_path)
-    _wait_for(lambda: _runner_exited(tmp_path), timeout=30)
+    _wait_for(lambda: _runner_exited(tmp_path), timeout=30, detail=detail)
 
 
 def _setup_runner(land, tmp_path: Path, monkeypatch, *, with_agent: bool = False) -> Path:
@@ -296,7 +315,7 @@ def _setup_runner(land, tmp_path: Path, monkeypatch, *, with_agent: bool = False
 @pytest.mark.platform
 def test_2_runner_batches_and_reuses_unchanged_queue_records(land, tmp_path, monkeypatch):
     log = _setup_runner(land, tmp_path, monkeypatch)
-    _install_git_trace(land.repo.bin, log)
+    _install_git_trace(land.repo.bin, log, monkeypatch=monkeypatch)
 
     _seed_queue_repo(land, tmp_path, count=1)
     log.unlink(missing_ok=True)
@@ -348,7 +367,7 @@ def test_3_runner_refreshes_on_ref_worktree_and_hold_changes(land, tmp_path, mon
     runner_state.parent.mkdir(parents=True, exist_ok=True)
     runner_state.write_text(json.dumps({"stopped": ["INV-1/TWO"], "told": {}}), encoding="utf-8")
 
-    _install_git_trace(land.repo.bin, log)
+    _install_git_trace(land.repo.bin, log, monkeypatch=monkeypatch)
     monkeypatch.delenv("FORGE_NO_RUNNER")
     assert land.repo.forge("lanes").returncode == 0
     _wait_pass(log, 0, lambda: _runner_log(land))
@@ -385,7 +404,8 @@ def test_3_runner_refreshes_on_ref_worktree_and_hold_changes(land, tmp_path, mon
     runner_state.write_text(json.dumps(saved), encoding="utf-8")
     _wake_runner(tmp_path)
     _wait_for(lambda: (land.repo.bin / "merged-task-INV-1-TWO").exists(), timeout=60, detail=lambda: _runner_log(land))
-    _stop_runner(tmp_path)
+    _wait_for(lambda: not (tmp_path / "repo-task-INV-1-TWO").exists(), timeout=30, detail=lambda: _runner_log(land))
+    _stop_runner(tmp_path, detail=lambda: _runner_log(land))
 
 
 @pytest.mark.platform
