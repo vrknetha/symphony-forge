@@ -22,7 +22,7 @@
       "gain": 4,
       "harm": 3,
       "line": 269,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 3,
       "harm": 3,
       "line": 630,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -54,78 +54,57 @@
       "security": false,
       "title": "Follow-up: Restrict unattributed wording to the specified whole words",
       "work": 1
+    },
+    {
+      "area": "test_3_master_default_branch_and_new_repo_setup() in tests/test_escapes.py",
+      "file": "tests/test_escapes.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 704,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Gate: test_3_master_default_branch_and_new_repo_setup checks the internal fix record",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "4a09e4c4b16fd59faa165d3ef9ce73bb0fc354f6e6085db1ec8bbc7d474cabe6",
-    "changed": "1e8d81ec8cefac74be1d399affc877368c00664f6df11586ebc163024b47debe",
-    "commit": "317425ff54d26148fd1e03e49bd77ce9245d69c5",
+    "branch_diff": "3b90eae39dd4ad3daeff9c5153cd91334298df7a52e00ea46e04715d69faaf74",
+    "changed": "d85c6c8527e090977f3236b1151c4ba5a69387e4fce0bb66797c1a709542b115",
+    "commit": "afbc38a5e781dc73585f77ae160086b15c9040f3",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
+      "1": 5
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a machine exports the board from a shallow checkout.\nThe collector treats every successful first-parent walk as complete. In a depth-one checkout, `rev-list` returns just the tip, so a repository with years of merged changes reports zero merged changes. Git treats the [shallow boundary as a root](https://git-scm.com/docs/shallow), which also makes the fix-addition scan unreliable. Failed history reads at lines 232, 281 and 345 likewise silently produce empty or partial metrics. Detect incomplete history and report that the all-history summary is unavailable instead of publishing misleading counts and rates.",
-        "file": "src/forge/escapes.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 233,
-        "priority": "P1",
-        "title": "Not done: The board's machine view reports all-history confirmed reverts, fix-forwards, and failed release promotions separately",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Scale\nCase: normal use - a repository with 10,000 merged changes and 100 distinct reverted changes refreshes the live board.\nEach distinct revert origin at line 376 triggers `_pr_from_message`, which launches `git log -1`. Linked fixes without a recorded PR at line 331 incur the same cost. The cache lasts only for one collection, and `machine_board` calls the collector even when its live-page cache is supplied. This example adds at least 100 Git subprocesses per refresh for origin subjects alone. Read subjects alongside the first-parent history or batch the outstanding lookups.\nAdds work: batch commit subject lookups; F 3 x H 2 = 6; 2 x C 2 = 4",
-        "file": "src/forge/escapes.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 269,
-        "priority": "P1",
-        "title": "Batch historical PR lookups to avoid hundreds of Git processes per board refresh",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a newly initialized or upgraded repository receives incomplete regression instructions.\nThe setup proof checks one flag in SKILL.md and a heading in run-reference.md before exercising the board. The upgrade proof at tests/test_upgrade_to_installed_release.py:768 and :781 repeats those guide checks. Both would pass if the regression section were empty, `--escape-kind` instructions were missing, or the builder guide received no update. The fresh-client portion also never exercises either new option. Extend these existing journeys to verify the delivered coordinator and builder instructions and the options available in the initialized client.",
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Gate\nCase: normal use - the setup test runs after a compatible change to fix attribution storage.\nLines 704\u2013707 require an exact internal `regression` dictionary, and line 714 reads the record again. Adding optional metadata would fail this test even if every command and board export remained correct. This violates the test-audit rule that tests check behaviour at the user boundary and never internal record formats. Remove these storage assertions and verify the effective attribution through the CLI and the existing board export assertions.",
         "file": "tests/test_escapes.py",
         "gain": 3,
-        "harm": 3,
-        "line": 630,
-        "priority": "P1",
-        "title": "Test: New repositories receive the command options, guide updates, and board summary at setup",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe expression also accepts `reverts`, `reverted`, `reverting` and `regressions`. An ordinary unlinked fix whose reason says \u201cThe settings form reverts to defaults on save\u201d therefore increases the unattributed escape count, despite containing neither specified whole-word signal. Use the requested `revert` or `regression` word-boundary match and include a negative example in the board fixture.",
-        "file": "src/forge/escapes.py",
-        "gain": 2,
         "harm": 2,
-        "line": 19,
-        "priority": "P2",
-        "title": "Follow-up: Restrict unattributed wording to the specified whole words",
-        "work": 1
+        "line": 704,
+        "priority": "P1",
+        "title": "Gate: test_3_master_default_branch_and_new_repo_setup checks the internal fix record",
+        "work": 2
       }
     ],
-    "id": "d700f2b8-1fba-4b71-a18d-f24041b55c67",
-    "last_finding_number": 4,
+    "id": "80703058-1674-419a-bfba-68d62e8d6b3d",
+    "last_finding_number": 5,
     "review_inputs": {
-      "cited": "604d154aca67e57802b9fb05cd59e1eeadfed3c38820d6b59a9872dd0580244f",
-      "product": "b87a6187e647a03e56fe5b7ec4f176ac2917e234bf70bf5767f1437d8405425f",
-      "proof": "35469351b6c71abde28ce3ee6328038ddd7a9f0a0babdadf732febf55d68b28a",
+      "cited": "0a327b03a40b0875f21531bc47322b4b6fb428ec0ab037ed670e7542a6ab9eed",
+      "product": "0765b86a911cfc760c97db97b7922d34117c5e1e2b64bb940d1cdd4a9827aeca",
+      "proof": "a544fee99a6ae40b34625200acfb24a39e8a3000ca6e8197f706c6ac02787e81",
       "requirements": "9b856eb7f9a66e7ac6d41f7e9d763a17d1f6040862d20ada5e270874644266df",
       "review_level": "P1",
-      "tests_workflows": "c8347e319f61ddd5045292c1d7559d8c7ae41f92250fcc742b1cef42ec1a786f"
+      "tests_workflows": "f85b4fcb6ca11b6dfdac3aa93eedd66fa45e8ed022034df0ce48a5bf51d1e921"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T14:49:38.160198+00:00",
@@ -184,6 +163,10 @@
       "at": "2026-12-17T02:08:01.952512+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T02:18:50.148639+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
