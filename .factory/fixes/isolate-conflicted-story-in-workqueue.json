@@ -5,7 +5,7 @@
   "done_when": "A single story whose plan cannot be read or merged (such as local vs published plan conflict raising Refused) is isolated as its own blocker in workqueue.start_eligibility so unrelated approved stories still auto-start in the runner and appear in forge next --queue, with command-level tests covering both new and upgraded repos",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -107,7 +107,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T07:49:55.033737+00:00",
@@ -126,12 +126,23 @@
       "at": "2026-12-17T08:04:06.675702+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-17T08:10:01.660060+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-17T08:04:06.675702+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/work_queue.py",
-    "wait_id": "9fe71f75-798b-44d3-9e42-a5662661f36f"
+    "reason": "Owner chose one more round to guard path.is_file permission errors, emit unreadable-story blockers before approval filtering, and prove start_eligibility blocker through CLI",
+    "wait_id": "9fe71f75-798b-44d3-9e42-a5662661f36f",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -139,7 +150,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "b6cef824aaab3563372affaf"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "One conflicted or unreadable story plan raises Refused inside workqueue and stops the background runner from auto-starting every other approved story in the repo",
   "worker": "antigravity"
 }
