@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-17T16:07:52.630458+00:00",
   "branch": "task/FORGE-SLACK-DELIVERY-1-BUILTIN-BROADCASTS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T16:07:52.614103+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T16:08:23.380577+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "c420a75cfde4f7690b5c04eb4197d2eb9b84c5af",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
