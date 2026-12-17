@@ -1,6 +1,7 @@
 name: forge-next
 
-# Pull requests run related Linux tests in forge.yml; plugin changes also run here. Nightly, release tag and manual runs also check installed-forge.
+# Pull requests run related Linux tests in forge.yml. This workflow also checks the plugin and
+# dispatch. Nightly, release tag and manual runs also check installed Forge.
 
 on:
   pull_request:
@@ -8,6 +9,7 @@ on:
       - 'src/forge/mod/**'
       - '.claude-plugin/marketplace.json'
       - '.github/workflows/forge-next.yml'
+      - 'tests/test_dispatch.py'
   push:
     tags: ['v*']
   schedule:
@@ -99,3 +101,26 @@ jobs:
           }
       - name: Open /forge with only system folders on PATH
         run: uv run --frozen --python 3.11 pytest -q tests/test_desktop_pane_finds_installed_forge.py
+
+  dispatch:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v6
+      - name: Check automatic dispatch and retry in both capacity cases
+        run: >-
+          uv run --frozen --python 3.11 pytest -v
+          -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+          --junitxml=dispatch-results.xml
+          tests/test_dispatch.py::test_5_runner_dispatches_and_retries_when_capacity_returns
+      - name: Require two passing cases
+        run: >-
+          uv run --frozen --python 3.11 python -c
+          "from xml.etree import ElementTree as ET;
+          cases = ET.parse('dispatch-results.xml').findall('.//testcase');
+          assert len(cases) == 2 and all(len(case) == 0 for case in cases), 'Both dispatch cases must pass'"
