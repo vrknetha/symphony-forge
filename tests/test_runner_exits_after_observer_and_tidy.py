@@ -29,6 +29,7 @@ from test_runner_moves_approved_work_to_merge import (  # noqa: F401 -- pytest f
 STORY = "FIX-THE-SCHEDULED-FORGE-NEXT-FORGE-NEXT-YML"
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("case", ["blocked_observer_close", "tidy_clears_pending_retry"])
 def test_1_runner_exits_after_observer_close_and_tidy_cleanup(case, land, tmp_path, monkeypatch):
     _install_multi_gh(land, tmp_path)
