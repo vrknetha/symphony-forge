@@ -53,7 +53,7 @@
       "gain": 3,
       "harm": 3,
       "line": 484,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -66,7 +66,7 @@
       "gain": 3,
       "harm": 3,
       "line": 470,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -89,97 +89,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2692987a60389ad5a05803a8e17717be9821e05fb90bc7e5c119cbbe54115f33",
-    "changed": "7987a2f68b695088a1b95f822afe09e0cdd75a6dedc2aa9837866acedd2f76d5",
-    "commit": "bd85786b0d31aa344b3381801e66ffcc742aa2e2",
+    "branch_diff": "2d97bb1a39458646947683aad2486362af8fad9d52888f3b1231df3023cf34e1",
+    "changed": "627a0a477b63108067459ee5957344d3f52f6aaf1a11166ab4471874f07321a8",
+    "commit": "aba7996726e6ffb7a0c6c911e5124a0ef5d54017",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Functional\nCase: normal use - a coordinator sets up two repositories whose Slack channels have different people named Alex.\nSetup writes discovered members into the global private `[people]` table. On the second setup, the first channel's Alex is treated as an explicit override, so the second Alex is skipped. Runtime discovery also preserves the stale mapping, and `--to alex` tags the wrong account. This can even override an explicit `[slack.people]` entry in the second repository because private settings take precedence. Keep discovered mappings separate from global explicit overrides and verify addressing across two channels.",
-        "file": "src/forge/slack_setup.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 640,
-        "priority": "P1",
-        "title": "Keep discovered people scoped to their project channel",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Slack preserves the recipient line but flattens the sender and body onto the next line.\nFor an authorized bot owned by U2, `<@U1>\\nFrom U3 ops [ask] review this` fails envelope parsing. The malformed-envelope guard also misses it because BOT_FROM requires the entire second line to end after the session. The inline fallback then accepts the mention and attributes it to U2 despite the conflicting From header. The updated routing guide explicitly promises that mismatched From lines wake nobody. Check recognizable sender prefixes before falling back to raw inline mentions.\nAdds work: reject conflicting sender prefixes in partially flattened envelopes; F 2 x H 2 = 4; 2 x C 1 = 2",
-        "file": "src/forge/slack_transport.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 538,
-        "priority": "P1",
-        "title": "Reject mismatched From headers before accepting inline bot mentions",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Scale\nCase: normal use - coordinators exchange several updates in a 50-member project channel.\nEvery send runs conversations.members followed by one synchronous users.info request per member before posting, even for broadcasts, raw IDs and already configured names. Three sends in that channel generate 150 profile lookups. [Slack's users.info documentation](https://docs.slack.dev/reference/methods/users.info/) lists a Tier 4 allowance of 100+ requests per minute. This adds substantial latency and exposes ordinary sends to throttling, after which the discovery loop silently skips profiles and can reject valid names. Resolve known destinations locally and limit discovery to information the send still needs.\nAdds work: skip unnecessary roster scans for resolved sends; F 3 x H 2 = 6; 2 x C 2 = 4",
-        "file": "src/forge/slack_post.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 837,
-        "priority": "P1",
-        "title": "Avoid a full sequential Slack roster lookup on every send",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a coordinator sends an inline mention with forge-slack send and omits --to.\nBoth no-address examples start directly with `[ask]` or `[fyi]`. Neither exercises the `From <USER_ID> <session>` prefix handled separately at slack_transport.py:544\u2013548. Dropping every inline message with a recognized unaddressed sender prefix would leave these assertions green. Capture an unaddressed send through the CLI and feed its text to the listener, asserting the delivered text, sender session and kind. This also checks that the sender header does not interfere with kind parsing.",
-        "file": "tests/test_slack_discovery_multito_and_bot_mentions.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 484,
-        "priority": "P1",
-        "title": "Test: authorized inline bot mentions without --to using the Forge sender envelope",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - an explicit teammate mapping conflicts with a discovered display name.\nThe listener test uses no explicit people when discovery succeeds, then tests an explicit person only when discovery fails. An implementation that discards every explicit mapping whenever discovery returns any people would pass both cases. Exercise a successful discovery alongside a conflicting explicit mapping and verify the intended human can wake the session while the displaced identity cannot. The send assertions cover name resolution but do not establish the listener's authorization behavior.",
-        "file": "tests/test_slack_discovery_multito_and_bot_mentions.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 470,
-        "priority": "P1",
-        "title": "Test: listener merges discovered channel members under explicit overrides",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\nThe collision check applies only to each person's first candidate. For example, two members display as Chris, one has first name Christopher, and a third member displays as Christopher. If the first Chris appears first in the roster, the fallback takes Christopher before the third member is processed. `--to Christopher` then tags the wrong person. Reserve unique primary names before allocating fallback names and avoid assigning ambiguous fallbacks by roster order.\nAdds work: reserve unique primary names during fallback selection; F 1 x H 2 = 2; 2 x C 1 = 2",
-        "file": "src/forge/slack_post.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 296,
-        "priority": "P2",
-        "title": "Follow-up: avoid assigning another member's unique display name as a fallback",
-        "work": 2
-      }
-    ],
-    "id": "01ed9978-1620-42d2-b530-5d211bd22dca",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "fa31ff00-4f8a-45df-b566-bff7d4871591",
     "last_finding_number": 6,
     "review_inputs": {
-      "cited": "5453429a49af8655aefed748ebab9603161ceb0f693f6c37315dcb06c3174738",
-      "product": "6fcb1ba7230c451345f87be80e18225e55ab9e1024db276f91ca18be7377a2aa",
-      "proof": "c7785dd3185d9880bb38ea31b81a04ccf23d93bf4c61f68019dcbe9cea57a632",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "55d835b9d71dcdf95f41c488173dbe6600b75f26de7d4742b3ea154be5d97000",
+      "proof": "9d2490bc1eb6285ffb6cdd57b37687b4778df79ec51662428a6ea605c849799d",
       "requirements": "2ae3d57f637f7382f4290fa1a6f7f537c84b576c0f5c919e118de2f704f03be2",
       "review_level": "P1",
-      "tests_workflows": "7193565e5f0aa13714a51d9976e40b275645552d6af38e340c7d82fa75eb2939"
+      "tests_workflows": "473bfaab63bc805910d0fa3095df1963b4c7769c8e1540e155ee6b64c258dc66"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T09:36:34.194116+00:00",
@@ -210,6 +140,10 @@
       "at": "2026-12-17T09:59:11.913011+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T10:03:32.045338+00:00",
+      "step": "review"
     }
   ],
   "stop": {
