@@ -64,7 +64,7 @@
     },
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/close.py",
     "src/forge/escapes.py",
@@ -82,7 +82,7 @@
     "tests/test_worker_brief_answers_common_questions.py",
     "tests/test_workers_fix_findings_until_close_holds.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T10:38:47.468181+00:00",
@@ -117,6 +117,11 @@
     {
       "at": "2026-12-17T11:12:16.848000+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-17T11:30:30.324404+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -129,10 +134,10 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": "f85f94c1-e4bc-4f80-8a7e-837ef6fb9a7a",
-    "head": "ba7d7443218d764afb743d9e4fce0644609ccf44",
+    "close": "4369bc8d-098d-40c3-b20c-ad3839e24202",
+    "head": "83948e2acd6f32c23821ddcec52102c03cc8937b",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_ids": [
     "13a59e0f0561113635cd2e28",
