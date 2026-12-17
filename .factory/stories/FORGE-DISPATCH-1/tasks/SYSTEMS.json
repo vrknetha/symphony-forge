@@ -1,0 +1,108 @@
+{
+  "accounting_since": "2026-12-17T05:50:21.170604+00:00",
+  "branch": "task/FORGE-DISPATCH-1-SYSTEMS",
+  "chat": {
+    "approval": "66212e98f9485f341938385defddfa49ff335c7778fa59a23a0f5914e8e26c7a",
+    "claude": null,
+    "conversation": "01a28299-538c-7a12-b3a5-93ae23396532",
+    "head": null,
+    "start": "4d3cc4786407098f6c42eaec6e016cf3c4275582"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_5_runner_dispatches_and_retries_when_capacity_returns() in tests/test_dispatch.py",
+      "file": "tests/test_dispatch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 403,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify both laptop and SSH capacity cases from macOS, Linux, and Windows, including automatic retry when capacity returns.",
+      "work": 2
+    },
+    {
+      "area": "test_5_runner_dispatches_and_retries_when_capacity_returns() in tests/test_dispatch.py",
+      "file": "tests/test_dispatch.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 340,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Serialize paths written into test files with json.dumps or as_posix",
+      "work": 1
+    },
+    {
+      "area": "tests/test_dispatch.py",
+      "file": "tests/test_dispatch.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 287,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: SSH stand-in depends on private shell script spelling",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "fea928400ab273dabf7f6754b8315d92b716cb713edfa3d3d9a0730e233e9264",
+    "changed": "85e6e1d6e66c25da7442fc3adf1e38e94d00ad19ac79ef8989b26ddbc4029229",
+    "commit": "3dea233706d245169de534dff3a53a33de13ad11",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "a626bba5-2519-42e3-bce3-e9855ce62c21",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T14:59:42.251586+00:00",
+      "dependency": "FORGE-DISPATCH-1/CI",
+      "ended_at": "2026-12-17T05:45:54.244411+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "78880b4d-fe70-4a28-beed-2cd46e2d79be"
+    },
+    {
+      "at": "2026-12-17T05:50:21.153370+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T06:03:31.988805+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T06:13:25.159031+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T06:13:32.848453+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T06:35:51.970510+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "0bd4181c-0e1c-48f5-9bad-57a5b835a436",
+    "head": "f99be675d178202e32d15f7a5976877fb59720ce",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}
