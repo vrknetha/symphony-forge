@@ -1,0 +1,51 @@
+{
+  "accounting_since": "2026-12-17T10:38:47.478374+00:00",
+  "base": "3f8bcea0755f1e84db83c9a5511372848cc2faf8",
+  "branch": "fix/forge-asks-the-owner-to-decide-on-open-p",
+  "done_when": "A standalone fix gets one repair round for open P1 Test or Simpler findings before Forge stops on the second blocked review, and a fix created by splitting review or sign-off findings offers only more or accept at that stop and refuses another split, with matching guides in new and upgraded repos.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/escapes.py",
+    "src/forge/nextstep.py",
+    "src/forge/owner_choices.py",
+    "src/forge/review.py",
+    "src/forge/stops.py",
+    "src/forge/task.py",
+    "src/forge/worker.py",
+    "tests/test_prototype_signoff_bar.py",
+    "tests/test_review_limit_and_test_skips.py",
+    "tests/test_simplicity_enforcement.py",
+    "tests/test_split_keeps_review_findings.py",
+    "tests/test_upgrade_to_installed_release.py",
+    "tests/test_worker_brief_answers_common_questions.py",
+    "tests/test_workers_fix_findings_until_close_holds.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T10:38:47.468181+00:00",
+      "step": "start"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-17T10:38:46.880430+00:00",
+    "predicted_files": [
+      "src/forge/close.py",
+      "src/forge/escapes.py",
+      "src/forge/nextstep.py",
+      "src/forge/owner_choices.py",
+      "src/forge/review.py",
+      "src/forge/stops.py",
+      "src/forge/task.py",
+      "src/forge/worker.py"
+    ],
+    "question": "Allow this fix to change 8 code files: src/forge/close.py, src/forge/escapes.py, src/forge/nextstep.py, src/forge/owner_choices.py, src/forge/review.py, src/forge/stops.py, src/forge/task.py, src/forge/worker.py?",
+    "wait_id": "881a1f52-b61b-4d30-a7b7-af789acaff42"
+  },
+  "touch_tracking": true,
+  "why": "Forge asks the owner to decide on open P1 Test or Simpler findings before a worker gets a repair round, and splitting a follow-up fix can repeat the same cycle."
+}
