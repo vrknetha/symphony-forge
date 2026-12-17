@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_mixed_review_attempt_history.py\tThe test expects a finding without the scores and disposition that the board JSON includes.",
+      "kind": "bug",
+      "path": "tests/test_mixed_review_attempt_history.py",
+      "line": 52,
+      "text": "The test expects a finding without the scores and disposition that the board JSON includes.",
+      "from": "worker",
+      "item": "forge-asks-the-owner-to-decide-on-open-p",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/nextstep.py\tFollow-up: Give a valid next step when a split fix has no unanswered stop",
       "kind": "edge",
       "path": "src/forge/nextstep.py",

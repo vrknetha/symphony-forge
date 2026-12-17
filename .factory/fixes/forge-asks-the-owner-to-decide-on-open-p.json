@@ -45,19 +45,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "11b7c2af155035f72c64abacceb20ba8e77e1a4a006d51ed405ebab9dd9aae7a",
-    "changed": "f8459b47046cbcb317ea8c5115d95f2284b25ca09d526d5dcb293c1be11d6a17",
-    "commit": "c9b831f37b496709d320ee7b1cf4dbd6fd63fdc4",
+    "branch_diff": "342993664eede882f3fc902807fdbfc0cfffd000dbb91a2be5402c5b96d9cb60",
+    "changed": "f556e3ea079f0075c9025b9ce5a3d74050ddca8c1e3cff8461f020120a18459a",
+    "commit": "f03d449e02cb241cbb4e069efb7286a2d9bb9381",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {},
     "findings": [],
-    "id": "919ba438-f4fd-4150-8191-f3ece732602a",
+    "id": "92152b84-22c8-46ef-a591-c408a372393a",
     "last_finding_number": 2,
     "review_inputs": {
       "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "618cfd563ca6cab4d4c0d25bafc0c70acffa010a357a4bf3721661ddbd0b79d0",
-      "proof": "acaa50e1c5840d7d5637ac603edb4a32b8f3719186609d5f1893b7e38b645715",
+      "product": "0f2e4b210a44b26e038490dca2c8484782a4bae330615c0957ef5e94a9fbcd73",
+      "proof": "016780b60b4d9b5cf098d5dc5d32fc5b41fa31e85539644f2ef36a6ccb67c6d5",
       "requirements": "e9b1e5395e8105fa8df11466570692d3958abadbdb5ca2bb70c12da6c50eb923",
       "review_level": "P1",
       "tests_workflows": "b1dcd618adf83d4f75bc91ec2f42ab3d8db85a9af3ad7f90f775875ec467b821"
@@ -82,7 +82,7 @@
     "tests/test_worker_brief_answers_common_questions.py",
     "tests/test_workers_fix_findings_until_close_holds.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T10:38:47.468181+00:00",
@@ -122,6 +122,10 @@
       "at": "2026-12-17T11:30:30.324404+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T11:35:14.176618+00:00",
+      "step": "review"
     }
   ],
   "stop": {
