@@ -149,13 +149,13 @@ with EventWaiter(prefer_kqueue=True) as waiter:
             size = agents['size']
             snapshot = (size, occupied, waiting, active, entries)
             slots_blocked = waiting or occupied >= size
+        reason = ('memory is low' if low_mem else
+                  'machine load is high' if high_load else
+                  'all worker places are in use' if slots_blocked else '')
         available = 0 if (slots_blocked or low_mem or high_load) else max(0, size - occupied)
-        state = (available, tuple(active))
-        if available > 0 and state != last_sent:
-            print(json.dumps({'available': available, 'active': active}), flush=True)
-            last_sent = state
-        elif available == 0 and last_sent and last_sent[0] > 0:
-            print(json.dumps({'available': 0, 'active': active}), flush=True)
+        state = (available, tuple(active), reason)
+        if state != last_sent and (available > 0 or reason or (last_sent and last_sent[0] > 0)):
+            print(json.dumps({'available': available, 'active': active, 'reason': reason}), flush=True)
             last_sent = state
         watched = [
             proc for run in entries
@@ -169,8 +169,8 @@ with EventWaiter(prefer_kqueue=True) as waiter:
         if registered:
             snapshot = None
             continue
-        pressure_only = (not slots_blocked and (low_mem or high_load)) or waiter.degraded
-        deadline = (time.monotonic() + 1.0) if pressure_only else None
+        pressure_watch = low_mem or high_load or waiter.degraded
+        deadline = (time.monotonic() + 1.0) if pressure_watch else None
         if not waiter.wait(deadline=deadline) and waiter.degraded:
             snapshot = None
 """
@@ -321,9 +321,10 @@ except (repo.Refused, OSError) as error:
 def capacity_watcher(saved: dict[str, Any]) -> box_ssh.CapacityWatch:
     script = f'{PYTHON}\nexec "$python" -I -c {shlex.quote(CAPACITY)}'
     admission = {key: saved[key] for key in ("provider", "host", "round_id")}
-    watcher = box_ssh.CapacityWatch(saved["host"], script, admission)
-    watcher.wait_reason = saved.get("wait_reason") or "all worker places are in use"  # type: ignore[attr-defined] -- exposes remote busy reason while waiting
-    return watcher
+    return box_ssh.CapacityWatch(
+        saved["host"], script, admission,
+        wait_reason=saved.get("wait_reason") or "all worker places are in use",
+    )
 
 
 def prepare_review(tree: Path, saved: dict[str, Any], start: str) -> tuple[str, str]:

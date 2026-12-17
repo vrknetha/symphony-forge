@@ -226,30 +226,40 @@ def test_4_box_clones_apply_per_host_capacity_limits(repo, gh, monkeypatch, sdk_
 
     try:
         gate_a1 = host_a.home / "gate-a1"
+        if mode == "shared_host":
+            # Hold first build during remote prepare so devbox's own lane still appears empty.
+            host_a.hold("input.bundle", True)
         proc_a1 = run.work("BOARD/PAGE", gate_a1, tmp_path / "a1.log")
-        run.started(proc_a1, tmp_path / "a1.log")
-        log_a2 = tmp_path / "a2.log"
-        proc_a2 = run.work("repo-a-second", host_a.home / "gate-a2", log_a2)
-        _wait_until(lambda: any(e["item"] == "repo-a-second" and e["waiting"]
-                                and e.get("wait_destination") == "this laptop and devbox" for e in run.entries()),
-                    message=lambda: log_a2.read_text("utf-8"))
-
-        log_b1 = tmp_path / "b1.log"
-        proc_b1 = run.work("clone-b-first", target_host.home / "gate-b1", log_b1, cwd=clone_b)
-        if mode == "distinct_hosts":
+        if mode == "shared_host":
+            _wait_until(lambda: any(e["item"] == "BOARD/PAGE" and e.get("host") == "devbox" and not e["waiting"]
+                                    for e in run.entries()), message=lambda: (tmp_path / "a1.log").read_text("utf-8"))
+            assert json.loads(host_a.run("forge lanes --json").stdout)["agents"]["entries"] == []
+            log_b1 = tmp_path / "b1.log"
+            proc_b1 = run.work("clone-b-first", target_host.home / "gate-b1", log_b1, cwd=clone_b)
+            _wait_until(lambda: any(e["item"] == "clone-b-first" and e["waiting"]
+                                    and e.get("wait_destination") == "this laptop and devbox" for e in run.entries()),
+                        message=lambda: log_b1.read_text("utf-8"))
+            host_a.hold("input.bundle", False)
+            run.started(proc_a1, tmp_path / "a1.log")
+            assert any(e["item"] == "clone-b-first" and e["waiting"] for e in run.entries())
+            gate_a1.touch()
+            proc_a1.wait(timeout=30)
+            run.started(proc_b1, log_b1)
+            assert any(e["item"] == "clone-b-first" and e.get("host") == "devbox" and not e["waiting"]
+                       for e in run.entries())
+        else:
+            run.started(proc_a1, tmp_path / "a1.log")
+            log_a2 = tmp_path / "a2.log"
+            proc_a2 = run.work("repo-a-second", host_a.home / "gate-a2", log_a2)
+            _wait_until(lambda: any(e["item"] == "repo-a-second" and e["waiting"]
+                                    and e.get("wait_destination") == "this laptop and devbox" for e in run.entries()),
+                        message=lambda: log_a2.read_text("utf-8"))
+            log_b1 = tmp_path / "b1.log"
+            proc_b1 = run.work("clone-b-first", target_host.home / "gate-b1", log_b1, cwd=clone_b)
             run.started(proc_b1, log_b1)
             cur = run.entries()
             assert any(e["item"] == "clone-b-first" and e.get("host") == "cloudbox" and not e["waiting"] for e in cur)
             assert any(e["item"] == "repo-a-second" and e["waiting"] for e in cur)
-        else:
-            _wait_until(lambda: any(e["item"] == "clone-b-first" and e["waiting"]
-                                    and e.get("wait_destination") == "this laptop and devbox" for e in run.entries()),
-                        message=lambda: log_b1.read_text("utf-8"))
-            gate_a1.touch()
-            proc_a1.wait(timeout=30)
-            run.started(proc_a2, log_a2)
-            cur = run.entries()
-            assert any(e["item"] == "repo-a-second" and e.get("host") == "devbox" and not e["waiting"] for e in cur)
-            assert any(e["item"] == "clone-b-first" and e["waiting"] for e in cur)
     finally:
+        host_a.hold("input.bundle", False)
         run.close()

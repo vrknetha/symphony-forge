@@ -59,7 +59,7 @@ def test_4_remote_run_names_the_host_keeps_a_laptop_slot_free_and_stops(
         row, = [entry for entry in before["entries"] if entry["item"] == item]
         assert before["size"] == 1 and row["host"] == "devbox" and row["free"] and not row["waiting"]
 
-        host.forge(load=100.0)
+        host.forge(load=100.0, cores=2)
         laptop_log = repo.path.parent / "laptop.log"
         laptop = work(local, gates[1], laptop_log)
         until(laptop, laptop_log)
@@ -87,6 +87,20 @@ def test_4_remote_run_names_the_host_keeps_a_laptop_slot_free_and_stops(
         assert q_row["state"] == "Waiting"
         assert q_row["wait_destination"] == "this laptop and devbox"
         assert q_row["wait_reason"] == "this laptop: all worker places are in use; devbox: machine load is high"
+        # When devbox load recovers while BOARD/PAGE still holds its worker place, the queue reason refreshes.
+        host.forge(load=0.0, cores=2)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            cur = json.loads(repo.forge("lanes", "--json").stdout)["agents"]["entries"]
+            if any(entry["item"] == queued and entry["waiting"]
+                   and entry.get("wait_reason") == "all worker places are in use" for entry in cur):
+                break
+            time.sleep(0.05)
+        gh.respond("pr", "list", stdout="[]")
+        gh.respond("pr", "list", stdout="[]")
+        refreshed_q = repo.forge("next", "--queue")
+        assert refreshed_q.returncode == 0, refreshed_q.stderr
+        assert "Wait for this laptop and devbox (all worker places are in use)." in refreshed_q.stdout, refreshed_q.stdout
         assert repo.forge("stop", queued).returncode == 0
         queued_proc.wait(timeout=20)
 
