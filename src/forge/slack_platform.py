@@ -278,10 +278,12 @@ def windows_acl_remediation(
     if problem is None:
         return None, None
 
+    icacls = _windows_icacls_exe() if os.name == "nt" else r"C:\Windows\System32\icacls.exe"
+    icacls_cmd = f'"{icacls}"' if any(ch.isspace() for ch in icacls) else icacls
     grant = f"*{user_sid}:(OI)(CI)F" if is_dir else f"*{user_sid}:F"
     cmds: list[str] = []
     if bad_owner:
-        cmds.append(f'icacls "{path}" /setowner "*{user_sid}"')
+        cmds.append(f'{icacls_cmd} "{path}" /setowner "*{user_sid}"')
     if dacl_problem:
         mapped_sids: list[str] = []
         for trustee in bad_trustees:
@@ -293,11 +295,11 @@ def windows_acl_remediation(
             else:
                 needs_reset = True
         if needs_reset:
-            cmds.append(f'icacls "{path}" /reset')
-            cmds.append(f'icacls "{path}" /inheritance:r /grant:r "{grant}"')
+            cmds.append(f'{icacls_cmd} "{path}" /reset')
+            cmds.append(f'{icacls_cmd} "{path}" /inheritance:r /grant:r "{grant}"')
         else:
             removals = "".join(f' /remove "*{sid}"' for sid in mapped_sids)
-            cmds.append(f'icacls "{path}" /inheritance:r /grant:r "{grant}"{removals}')
+            cmds.append(f'{icacls_cmd} "{path}" /inheritance:r /grant:r "{grant}"{removals}')
     return problem, " && ".join(cmds)
 
 

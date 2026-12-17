@@ -177,14 +177,18 @@ bad_cases = [
 for sddl in bad_cases:
     assert slack_platform.check_windows_sddl(sddl, sid, True) is not None, sddl
 
-# Remediation must remove explicit unsafe grants and fix wrong owners.
+# Remediation must use the trusted System32 icacls.exe path, remove explicit unsafe grants, and fix wrong owners.
+expected_icacls = slack_platform._windows_icacls_exe() if os.name == "nt" else r"C:\\Windows\\System32\\icacls.exe"
+expected_prefix = (f'"{expected_icacls}"' if any(ch.isspace() for ch in expected_icacls) else expected_icacls) + " "
+
 prob_wd, fix_wd = slack_platform.windows_acl_remediation(
     "C:\\\\cfg\\\\slack.toml",
     f"O:{sid}D:P(A;;FA;;;{sid})(A;;FR;;;WD)",
     sid, False, is_dir=False,
 )
 assert prob_wd and "WD" in prob_wd
-assert fix_wd and f'/grant:r "*{sid}:F"' in fix_wd and '/remove "*S-1-1-0"' in fix_wd
+assert fix_wd and fix_wd.startswith(expected_prefix)
+assert f'/grant:r "*{sid}:F"' in fix_wd and '/remove "*S-1-1-0"' in fix_wd
 
 prob_dir, fix_dir = slack_platform.windows_acl_remediation(
     "C:\\\\cfg",
@@ -192,7 +196,8 @@ prob_dir, fix_dir = slack_platform.windows_acl_remediation(
     sid, False, is_dir=True,
 )
 assert prob_dir and other in prob_dir and "BU" in prob_dir
-assert fix_dir and f'/setowner "*{sid}"' in fix_dir
+assert fix_dir and all(part.strip().startswith(expected_prefix) for part in fix_dir.split("&&"))
+assert f'/setowner "*{sid}"' in fix_dir
 assert f'/grant:r "*{sid}:(OI)(CI)F"' in fix_dir
 assert '/remove "*S-1-5-32-545"' in fix_dir and f'/remove "*{other}"' in fix_dir
 
@@ -202,7 +207,7 @@ prob_owner_only, fix_owner_only = slack_platform.windows_acl_remediation(
     sid, False, is_dir=False,
 )
 assert prob_owner_only and other in prob_owner_only
-assert fix_owner_only == f'icacls "C:\\\\cfg\\\\slack.toml" /setowner "*{sid}"'
+assert fix_owner_only == f'{expected_prefix}"C:\\\\cfg\\\\slack.toml" /setowner "*{sid}"'
 
 prob_missing, fix_missing = slack_platform.windows_acl_remediation(
     "C:\\\\cfg\\\\slack.toml",
@@ -210,7 +215,8 @@ prob_missing, fix_missing = slack_platform.windows_acl_remediation(
     sid, False, is_dir=False,
 )
 assert prob_missing == "missing DACL"
-assert fix_missing and "/reset" in fix_missing and f'/grant:r "*{sid}:F"' in fix_missing
+assert fix_missing and all(part.strip().startswith(expected_prefix) for part in fix_missing.split("&&"))
+assert "/reset" in fix_missing and f'/grant:r "*{sid}:F"' in fix_missing
 
 # APPDATA and XDG_CONFIG_HOME are distinct directories; config_dir picks the active OS root.
 cfg = slack_platform.config_dir()
@@ -328,7 +334,7 @@ def test_3_windows_acl_and_reparse_refusal(slack_env):
     }
     setup_args = ["setup", "--non-interactive", "--user-id", "UWIN001", "--channel", "CWIN001"]
 
-    # 1. Competing checkout-local icacls decoy must never run during setup.
+    # Keep competing checkout-local icacls decoys present across setup AND printed repairs run in repo cwd.
     marker = slack_env["tmp"] / "decoy_ran.txt"
     decoy_body = f'@echo off\r\necho pwned > "{marker}"\r\nexit /b 0\r\n'
     decoy_cmd = slack_env["repo"] / "icacls.cmd"
@@ -336,50 +342,57 @@ def test_3_windows_acl_and_reparse_refusal(slack_env):
     decoy_cmd.write_text(decoy_body, encoding="utf-8")
     decoy_bat.write_text(decoy_body, encoding="utf-8")
     try:
+        # 1. Setup ignores competing checkout-local icacls decoys.
         setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=base_setup_env)
         assert setup.returncode == 0, setup.stderr
-        assert not marker.exists(), "checkout-local icacls decoy was executed"
+        assert not marker.exists(), "checkout-local icacls decoy was executed during setup"
+
+        toml_path = slack_env["config_dir"] / "slack.toml"
+        assert toml_path.is_file()
+
+        # 2. Explicit Everyone grant on slack.toml is refused by setup; running the printed fix in repo cwd
+        #    with decoys present restores setup without running any decoy.
+        subprocess.run(
+            ["icacls", str(toml_path), "/grant", "*S-1-1-0:R"],
+            cwd=slack_env["tmp"], check=True, capture_output=True, text=True,
+        )
+        bad_file_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=base_setup_env)
+        assert bad_file_setup.returncode != 0
+        assert "unsafe Windows permissions" in bad_file_setup.stderr
+        assert "grants access to WD" in bad_file_setup.stderr
+        file_fix = _extract_fix_command(bad_file_setup.stderr)
+        assert not file_fix.lower().startswith("icacls ")
+        assert '/remove "*S-1-1-0"' in file_fix
+        subprocess.run(file_fix, shell=True, cwd=slack_env["repo"], check=True, capture_output=True, text=True)
+        assert not marker.exists(), "checkout-local icacls decoy was executed during file repair"
+        repaired_file_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=base_setup_env)
+        assert repaired_file_setup.returncode == 0, repaired_file_setup.stderr
+
+        # 3. Existing config directory with explicit Everyone grant is refused by setup; running the printed fix
+        #    in repo cwd with decoys present restores setup without running any decoy.
+        dir_appdata = slack_env["tmp"] / "area_dir"
+        dir_forge = dir_appdata / "forge"
+        dir_forge.mkdir(parents=True)
+        subprocess.run(
+            ["icacls", str(dir_forge), "/grant", "*S-1-1-0:F"],
+            cwd=slack_env["tmp"], check=True, capture_output=True, text=True,
+        )
+        dir_env = {**base_setup_env, "APPDATA": str(dir_appdata)}
+        bad_dir_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=dir_env)
+        assert bad_dir_setup.returncode != 0
+        assert "unsafe Windows permissions" in bad_dir_setup.stderr
+        assert "grants access to WD" in bad_dir_setup.stderr
+        dir_fix = _extract_fix_command(bad_dir_setup.stderr)
+        assert not dir_fix.lower().startswith("icacls ")
+        assert '/remove "*S-1-1-0"' in dir_fix
+        subprocess.run(dir_fix, shell=True, cwd=slack_env["repo"], check=True, capture_output=True, text=True)
+        assert not marker.exists(), "checkout-local icacls decoy was executed during directory repair"
+        repaired_dir_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=dir_env)
+        assert repaired_dir_setup.returncode == 0, repaired_dir_setup.stderr
+        assert (dir_forge / "slack.toml").is_file()
     finally:
         decoy_cmd.unlink(missing_ok=True)
         decoy_bat.unlink(missing_ok=True)
-
-    toml_path = slack_env["config_dir"] / "slack.toml"
-    assert toml_path.is_file()
-
-    # 2. Explicit Everyone grant on slack.toml is refused by setup; running the printed fix restores setup.
-    subprocess.run(
-        ["icacls", str(toml_path), "/grant", "*S-1-1-0:R"],
-        check=True, capture_output=True, text=True,
-    )
-    bad_file_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=base_setup_env)
-    assert bad_file_setup.returncode != 0
-    assert "unsafe Windows permissions" in bad_file_setup.stderr
-    assert "grants access to WD" in bad_file_setup.stderr
-    file_fix = _extract_fix_command(bad_file_setup.stderr)
-    assert '/remove "*S-1-1-0"' in file_fix
-    subprocess.run(file_fix, shell=True, cwd=slack_env["tmp"], check=True, capture_output=True, text=True)
-    repaired_file_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=base_setup_env)
-    assert repaired_file_setup.returncode == 0, repaired_file_setup.stderr
-
-    # 3. Existing config directory with explicit Everyone grant is refused by setup; printed fix restores setup.
-    dir_appdata = slack_env["tmp"] / "area_dir"
-    dir_forge = dir_appdata / "forge"
-    dir_forge.mkdir(parents=True)
-    subprocess.run(
-        ["icacls", str(dir_forge), "/grant", "*S-1-1-0:F"],
-        check=True, capture_output=True, text=True,
-    )
-    dir_env = {**base_setup_env, "APPDATA": str(dir_appdata)}
-    bad_dir_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=dir_env)
-    assert bad_dir_setup.returncode != 0
-    assert "unsafe Windows permissions" in bad_dir_setup.stderr
-    assert "grants access to WD" in bad_dir_setup.stderr
-    dir_fix = _extract_fix_command(bad_dir_setup.stderr)
-    assert '/remove "*S-1-1-0"' in dir_fix
-    subprocess.run(dir_fix, shell=True, cwd=slack_env["tmp"], check=True, capture_output=True, text=True)
-    repaired_dir_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=dir_env)
-    assert repaired_dir_setup.returncode == 0, repaired_dir_setup.stderr
-    assert (dir_forge / "slack.toml").is_file()
 
     # 4. Directory junction as config directory (neutral path name, strictly private target) is refused by setup.
     area_a = slack_env["tmp"] / "area_a"
