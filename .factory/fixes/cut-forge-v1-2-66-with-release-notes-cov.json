@@ -8,13 +8,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T18:14:45.702061+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T18:23:52.145554+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "4bf40613b479c06d4d6c66f6b71137d71be8e0c0",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Cut Forge v1.2.66 with release notes covering all client-visible changes since v1.2.65"
+  "why": "Cut Forge v1.2.66 with release notes covering all client-visible changes since v1.2.65",
+  "worker": "antigravity"
 }
