@@ -133,6 +133,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/land.py\tNot done: Each configured cloud box and remote CI destination applies its own capacity limits",
+      "kind": "edge",
+      "path": "src/forge/land.py",
+      "line": 1104,
+      "text": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
+      "from": "review",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_land_releases_check_wait_slots.py\tGate: CI pool proofs depend on the private ci-pools.json record format",
       "kind": "edge",
       "path": "tests/test_land_releases_check_wait_slots.py",

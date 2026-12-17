@@ -152,8 +152,8 @@
       "gain": 5,
       "harm": 3,
       "line": 972,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
       "round": 2,
       "security": false,
       "title": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
@@ -165,7 +165,7 @@
       "gain": 4,
       "harm": 3,
       "line": 684,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 2,
       "security": false,
@@ -188,88 +188,53 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "413a82e71aa6fd8424252945680c7417a9e6470c97505bd5cb479a17cc65e624",
-    "changed": "2048883c76e7b22635e3cfae63a52795251e87f7ddf7ef2b912d12c8f2519dd7",
-    "commit": "0713c1488ca333e4cc2f65d4a51713490d438dcd",
+    "branch_diff": "817a3c13ef7664ab5d6b641faf521a6326f40fe54ec293abcf3f89652813bd08",
+    "changed": "089ca3b264a7067df9d47aa3616134668652c799ef9d8f7647acc59a60e57eb2",
+    "commit": "a6b0d2e0cb788a7302a7a8417ba05ae157b2e940",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 12,
-      "2": 13,
-      "3": 7,
-      "4": 14,
-      "5": 11
+      "2": 7
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - Two green pull requests share the current default branch while another change has queued GPU checks.\nItem 4 requires that \u201cEach configured cloud box and remote CI destination applies its own capacity limits, so a full destination delays only work that needs it.\u201d The land queue computes item_pools once before scheduling. Both green pull requests initially receive empty sets. After the first merges, the second needs a refresh against the advanced default branch, but its cached empty set still bypasses the busy-pool gate. Re-evaluate the exemption when the default branch advances before admitting another ready change.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A teammate merges a change while a ready pull request waits for a land place and GPU checks are queued.\nThe repair refreshes pool exemptions only after this queue confirms one of its own merges. If the default branch advances elsewhere, releasing a land place for a remote check wait does not refresh the cached empty pool set. The ready pull request can therefore pass land_pool_blocked even though it now needs a GPU refresh. Revalidate the exemption against the current default branch before admitting an exempt pull request to a busy pool.",
         "file": "src/forge/land.py",
-        "gain": 5,
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
         "harm": 3,
-        "line": 972,
+        "line": 1104,
         "priority": "P1",
         "title": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
         "work": 2
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A waiting task blocks a disjoint dependent task that itself has a stacked child.\nThe revised runner conflict check excludes stacked_on from the unmerged-dependency check. If BASE is waiting, DEP depends on BASE, and CHILD is stacked on DEP, only BASE appears in waiting_trees. DEP is withheld, but CHILD passes the dependency checks because DEP is its stacked parent and is absent from waiting_trees. With disjoint files and available CI capacity, the runner can start CHILD before its parent lands. Preserve the previous unmerged-parent protection during check waits.",
-        "file": "src/forge/git/github.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 684,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Plan check 1: Preserve stacked dependencies while merge priority is yielded",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - The runner starts reviewing an unstacked dependent task before its prerequisite merges.\nThe new DEP fixture establishes a disjoint After dependency, but the runner proof checks only that DEP has not merged at two intermediate points. Its review-start assertions cover child and shared, and its final assertion requires all merge markers without checking their order. The test can pass if DEP starts early and finishes after BASE. Verify that DEP's first observable start follows BASE's merge, as the land proof already does.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - DEP waits on remote checks after BASE merges, and its stacked child starts before DEP lands.\nThe repair proves that DEP starts after BASE merges. For dep-child, however, the first-start assertion compares against BASE, its grandparent, and the assertion against DEP compares only merge times. The log assertions repeat that distinction. A child that starts during DEP's check wait and finishes after DEP still satisfies every ordering assertion. Exercise that wait and compare DEP's merge with dep-child's first observable start to establish the strict stacked dependency order claimed in the proof list.",
         "file": "tests/test_ci_waits_for_busy_runners.py",
-        "gain": 4,
+        "gain": 3,
         "harm": 3,
-        "line": 280,
+        "line": 319,
         "priority": "P1",
         "required_done_when": true,
         "title": "Not done: Plan check 1: Prove dependency protection while merge priority is yielded",
         "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - GitHub stops returning job labels and Forge must continue admitting work on the free pool.\nThe land proof reads the first entry in .git/forge/ci-pools.json and asserts its private fields at lines 558\u2013559 and 576\u2013578. The handoff proof does the same at tests/test_check_wait_slot_handoffs.py:166\u2013167. This violates the test rule requiring checks at the user boundary. Both land phases expect identical records, and all free-pool work has already merged before fallback begins. A fallback that incorrectly withholds all new admissions can therefore pass. Exercise a visible change in pool attribution and verify queue output and actual admissions through the CLI.",
-        "file": "tests/test_land_releases_check_wait_slots.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 577,
-        "priority": "P1",
-        "title": "Gate: CI pool proofs depend on the private ci-pools.json record format",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Independent work should start while GPU checks are queued and withheld work should resume automatically.\nThe revised functional check records two forge next --queue reads around clearing the pool state and an invalid forge land invocation. It establishes the displayed eligibility changes, but no valid scheduling command starts independent work or automatically resumes the withheld change. Exercise the scheduling path with a running land queue or runner and record the observed starts before and after capacity returns.",
-        "file": "src/forge/land.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 1045,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 2
       }
     ],
-    "id": "28343017-3fb8-4e47-9d62-2773082d2f38",
+    "id": "bbdfe1b2-5e68-44b1-8fee-5a87113293bb",
     "last_finding_number": 14,
     "review_inputs": {
-      "cited": "cb27e82a86b4344d2e241725c98982902ecfd3ef2731925fb3f41d921f225190",
-      "product": "e0f8d4100784ed08fb9574868117bec396394590aa959b5a542666129be1197f",
-      "proof": "101d92713876d97cd59a25cc45236114eaa86b4ba88928e2c3f5d95d8cfa46e6",
+      "cited": "5057813f1d61f7748c579303665f62007ac39342ec20e016fb02104b875ed1ec",
+      "product": "9fc96fb35ff45a80475f8ac3b81c73d807322358b09fdc593bac129583aa5e42",
+      "proof": "cb49954c3141fe4410a71c6f8244fb46a074830ed3d94c17735821720f6aebb0",
       "requirements": "6ecd8e6af20290333e789640cf2fb230f254556615d9588b5b35d44cedb36abf",
       "review_level": "P1",
-      "tests_workflows": "c0167105488435a921fe3605dbe2c899eeb978479eefa1b8d5057e7ba20de4e4"
+      "tests_workflows": "59e29d563970e8c230a6ba66f32dd1e36f0dd5f68b8360e0afb5a50687a234f2"
     },
     "status": "blocked"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -341,16 +306,21 @@
       "at": "2026-12-17T05:30:00.601845+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T05:43:57.789500+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T05:43:57.790456+00:00",
+      "round": 3,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-17T04:21:30.973142+00:00",
-    "by": "owner",
-    "choice": "more",
-    "file": "src/forge/land.py",
-    "reason": "Owner chose one more round to refresh item pools during land, preserve stacked dependencies during merge-priority yield, and tighten dependency-order and CLI-boundary tests",
-    "wait_id": "0a22ac5a-2c13-4d11-a847-9e7c6c32ebe6",
-    "worker_round": 2
+    "at": "2026-12-17T05:43:57.790456+00:00",
+    "file": "tests/test_ci_waits_for_busy_runners.py",
+    "wait_id": "301007e7-a458-4c75-abcb-982fb9bcd3b2"
   },
   "stuck": {
     "close": "e0a0b7de-498f-4ac5-93d6-915a35c767ce",
