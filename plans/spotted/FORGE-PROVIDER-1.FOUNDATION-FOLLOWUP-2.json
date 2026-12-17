@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_approval.py\tThe Codex contract case cannot find the approval question in Forge's output on both the default branch and this branch.",
+      "kind": "bug",
+      "path": "tests/test_approval.py",
+      "line": 13,
+      "text": "The Codex contract case cannot find the approval question in Forge's output on both the default branch and this branch.",
+      "from": "worker",
+      "item": "FORGE-PROVIDER-1/FOUNDATION-FOLLOWUP-2",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
