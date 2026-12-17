@@ -967,13 +967,14 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                 if hold and is_ready and close.merger(tree, state) == "agent":
                     ready_to_merge.add(item)
                 changes.append((age, item, files, is_ready))
-                stacked[item] = state.get("stacked_on")
+                stacked[item] = checks.github.item_dependencies(top, item, state)
                 branches[item] = branch
-                item_pools[item] = checks.github.target_pools(top, tree, base=f"origin/{default}")
+                item_pools[item] = checks.github.land_item_pools(
+                    top, item, tree, state, base=f"origin/{default}", is_ready=is_ready, pr=active_pr, merged=merged)
     changes.sort()
     queued = {item: age for age, item, *_ in changes}
     dependencies = TopologicalSorter({
-        item: [stacked[item]] if stacked[item] in queued else []
+        item: [dep for dep in stacked[item] if dep in queued]
         for _, item, *_ in changes})
     dependencies.prepare()
     available = list(dependencies.get_ready())
@@ -1010,22 +1011,26 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
             for index, (age, item, files, ready) in enumerate(changes):
                 if item in running or item in finished:
                     continue
-                parent = stacked[item]
-                if parent and parent not in queued and not task._merged(f"origin/{default}", parent, top):
-                    needs[item] = (age, *needs[parent][1:]) if parent in needs else (
-                        age, f"its base {parent} is not merged.", f"forge land {parent}")
+                deps = stacked[item]
+                missing = next((dep for dep in deps if dep not in queued
+                                and not task._merged(f"origin/{default}", dep, top)), None)
+                if missing:
+                    needs[item] = (age, *needs[missing][1:]) if missing in needs else (
+                        age, f"its base {missing} is not merged.", f"forge land {missing}")
                     finished.add(item)
                     continue
-                if hold and parent in queued:
-                    if parent not in finished:
+                if hold and any(dep in queued for dep in deps):
+                    if any(dep in queued and dep not in finished for dep in deps):
                         continue
-                    if main_waits.get(parent) == "the shared check":
-                        main_waits[item] = main_waits[parent]
+                    shared_wait = next((dep for dep in deps if main_waits.get(dep) == "the shared check"), None)
+                    if shared_wait:
+                        main_waits[item] = main_waits[shared_wait]
                         finished.add(item)
                         continue
-                    if parent in needs or parent in pending_evidence:
-                        results = needs if parent in needs else pending_evidence
-                        results[item] = (age, *results[parent][1:])
+                    failed_dep = next((dep for dep in deps if dep in needs or dep in pending_evidence), None)
+                    if failed_dep:
+                        results = needs if failed_dep in needs else pending_evidence
+                        results[item] = (age, *results[failed_dep][1:])
                         finished.add(item)
                         continue
                 # The hold first, so a held change says whom it waits for whatever the places are doing.
@@ -1037,7 +1042,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                         waiting.add(item)
                     continue
                 if not ready and any(
-                        (not stacked[other] or task._merged(f"origin/{default}", stacked[other], top))
+                        all(task._merged(f"origin/{default}", dep, top) for dep in stacked[other])
                         and slots.get(other) != SLOT_WAIT and not (item_pools[other] & busy_pools)
                         for other in ready_to_merge - finished):
                     continue

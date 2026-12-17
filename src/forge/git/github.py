@@ -519,17 +519,70 @@ def busy_ci_pools(top: Path, state: dict[str, Any] | None = None) -> set[str]:
     return {label for label in (runner, test_runner) if label} | set(state["queued_pools"])
 
 
-def all_ci_pools_blocked(top: Path, queued_pools: set[str], unknown_queued: bool) -> bool:
-    """Whether every configured CI pool in this repo is currently blocked."""
-    if unknown_queued:
-        return True
-    if not queued_pools:
-        return False
-    from forge import repo
+def item_dependencies(top: Path, item: str, state: dict[str, Any]) -> list[str]:
+    """Return stacked_on and story After dependencies for an item."""
+    from forge import plan_scope, story, task
 
-    runner, test_runner, _ = configured_ci_pools(repo.config(top))
-    configured = {label for label in (runner, test_runner) if label}
-    return bool(configured) and configured <= queued_pools
+    deps: list[str] = []
+    if stacked := state.get("stacked_on"):
+        deps.append(stacked)
+    if "/" in item:
+        key, part = item.split("/", 1)
+        try:
+            plan = story._plan(top, key)
+            parts = task.rows(task.sections(plan))
+        except Exception:
+            parts = {}
+        if part in parts:
+            for dep in plan_scope.after_parts(top, key, parts[part], parts):
+                if dep not in deps:
+                    deps.append(dep)
+    return deps
+
+
+def needs_ci_submission(top: Path, item: str, tree: Path | None, state: dict[str, Any], *,
+                        base: str, is_ready: bool, pr: dict[str, Any] | None = None,
+                        merged: bool = False) -> bool:
+    """Whether landing/merging this item will submit new CI work instead of using existing green checks."""
+    from forge import board, repo
+
+    if merged:
+        return False
+    if not is_ready or tree is None:
+        return True
+    branch = state.get("branch") or ""
+    default = repo.default_branch(top)
+    if pr is not None:
+        if pr.get("baseRefName") and pr.get("baseRefName") != default:
+            return True
+        if pr.get("mergeStateStatus") == "BEHIND":
+            return True
+        if board._checks(pr, repo.config(tree)["checks"])[0] != "pass":
+            return True
+    elif state.get("stacked_on"):
+        return True
+    head = repo.run("git", "rev-parse", "HEAD", cwd=tree).stdout.strip()
+    if not head:
+        return True
+    if pr is not None and pr.get("headRefOid") and pr.get("headRefOid") != head:
+        return True
+    if branch:
+        remote = repo.run("git", "rev-parse", f"origin/{branch}", cwd=tree)
+        if remote.returncode != 0 or remote.stdout.strip() != head:
+            return True
+    default_tip = repo.run("git", "rev-parse", base, cwd=top).stdout.strip()
+    if not default_tip:
+        return True
+    return repo.run("git", "merge-base", "--is-ancestor", default_tip, head, cwd=tree).returncode != 0
+
+
+def land_item_pools(top: Path, item: str, tree: Path | None, state: dict[str, Any], *,
+                    base: str, is_ready: bool, pr: dict[str, Any] | None = None,
+                    merged: bool = False) -> set[str]:
+    """Return CI pools needed for a land-queue item, or empty when existing green checks suffice."""
+    if not needs_ci_submission(top, item, tree, state, base=base, is_ready=is_ready, pr=pr, merged=merged):
+        return set()
+    return target_pools(top, tree, base=base)
 
 
 def ci_wait_detail(pools: list[str] | set[str], *, unknown: bool = False) -> tuple[str, str]:
@@ -540,7 +593,9 @@ def ci_wait_detail(pools: list[str] | set[str], *, unknown: bool = False) -> tup
 
 
 def ci_queue_wait(top: Path, item: str, status: str, action: str, tree: Path | None, base: str,
-                  ci_state: dict[str, Any], busy_pools: set[str] | None = None) -> tuple[str, str, tuple[str, str] | None]:
+                  ci_state: dict[str, Any], busy_pools: set[str] | None = None, *,
+                  state: dict[str, Any] | None = None, pr: dict[str, Any] | None = None
+                  ) -> tuple[str, str, tuple[str, str] | None]:
     """Apply active per-pool CI wait destination and reason to a work queue item."""
     busy = busy_ci_pools(top, ci_state) if busy_pools is None else busy_pools
     if status == "Waiting" and action == "Wait for the checks to finish.":
@@ -553,6 +608,9 @@ def ci_queue_wait(top: Path, item: str, status: str, action: str, tree: Path | N
     if (status in ("Can start now", "In review") and item not in ci_state["waiting_items"]
             and action in ("Check the changes.", "Merge the changes.", "Check the story outcome.",
                            "Act on the review when it finishes.") and busy):
+        if action == "Merge the changes." and not needs_ci_submission(
+                top, item, tree, state or {}, base=base, is_ready=True, pr=pr):
+            return status, action, None
         needed = target_pools(top, tree, base=base)
         if blocked := needed & busy:
             unknown = ci_state["unknown_queued"] and not (needed & ci_state["queued_pools"])
@@ -563,13 +621,14 @@ def ci_queue_wait(top: Path, item: str, status: str, action: str, tree: Path | N
 
 def apply_queue_waits(top: Path, item: str, status: str, action: str, tree: Path | None, base: str,
                       repo_disk_wait: tuple[str, str] | None, slot_waits: dict[str, tuple[str, str]],
-                      ci_state: dict[str, Any], format_wait) -> tuple[str, str, tuple[str, str] | None]:
+                      ci_state: dict[str, Any], format_wait, *, state: dict[str, Any] | None = None,
+                      pr: dict[str, Any] | None = None) -> tuple[str, str, tuple[str, str] | None]:
     """Apply repo disk, local/SSH slot, or CI pool waits to a work queue row."""
     if status == "Can start now" and repo_disk_wait is not None:
         return "Waiting", format_wait(*repo_disk_wait), repo_disk_wait
     if status == "Waiting" and (slot := slot_waits.get(item)) and action == format_wait(*slot):
         return status, action, slot
-    return ci_queue_wait(top, item, status, action, tree, base, ci_state)
+    return ci_queue_wait(top, item, status, action, tree, base, ci_state, state=state, pr=pr)
 
 
 class RunnerCI:
@@ -586,6 +645,8 @@ class RunnerCI:
         merge_ready.difference_update(ci_waiting)
         if self.busy_pools:
             blocked = {item for item in merge_ready if (top, item) not in running
+                       and needs_ci_submission(top, item, local[item][1], local[item][2],
+                                               base=f"origin/{default}", is_ready=True)
                        and bool(target_pools(top, local[item][1], base=f"origin/{default}") & self.busy_pools)}
             merge_ready.difference_update(blocked)
         self.waiting_trees = {name: local[name][1] for name in ci_waiting
@@ -598,10 +659,14 @@ class RunnerCI:
         if in_local and runner_conflicts_with_waiting(
                 self.top, self.default, item, tree, state, self.waiting_trees, self.files_cache):
             return True, False
+        base = f"origin/{self.default}"
         pool_busy = (not was_merged and bool(self.busy_pools)
-                     and bool(target_pools(self.top, tree, base=f"origin/{self.default}") & self.busy_pools))
+                     and needs_ci_submission(self.top, item, tree, state, base=base, is_ready=item in merge_ready)
+                     and bool(target_pools(self.top, tree, base=base) & self.busy_pools))
         build_only = (bool(merge_ready) and item not in merge_ready) or pool_busy
-        if build_only and (was_merged or tree is None or not needs_build(tree, item, state)):
+        needs_local_build = (needs_build(tree, item, state) if tree is not None
+                             else state.get("status") not in ("reviewing", "fixing", "waiting for checks", "ready"))
+        if build_only and (was_merged or not needs_local_build):
             return True, True
         return False, build_only
 
@@ -609,15 +674,17 @@ class RunnerCI:
 def runner_conflicts_with_waiting(top: Path, default: str, item: str, tree: Path | None,
                                   state: dict[str, Any], waiting_trees: dict[str, Path],
                                   files_cache: dict[str, set[str]]) -> bool:
-    """Keep stacking and overlapping-file conflicts blocked while a ready PR yields merge priority."""
+    """Keep dependency, stacking and overlapping-file conflicts blocked while a ready PR yields merge priority."""
     from forge import repo, spotted, task
 
-    if not waiting_trees:
-        return False
+    deps = item_dependencies(top, item, state)
     stacked = state.get("stacked_on")
-    if stacked and (stacked in waiting_trees or not task._merged(f"origin/{default}", stacked, top)):
-        return True
-    if tree is None:
+    for dep in deps:
+        if dep in waiting_trees:
+            return True
+        if dep != stacked and not task._merged(f"origin/{default}", dep, top):
+            return True
+    if not waiting_trees or tree is None:
         return False
 
     def changed_files(name: str, where: Path) -> set[str]:
@@ -637,8 +704,8 @@ def runner_conflicts_with_waiting(top: Path, default: str, item: str, tree: Path
 
 
 def pool_states(top: Path, runs: list[dict[str, Any]], statuses: list[dict[str, Any]],
-                fetch, *, review_state: str | None = None, workflows: list[dict[str, Any]] = (),
-                ignore_names: frozenset[str] = frozenset()) -> tuple[set[str], set[str], bool]:
+                fetch, *, review_state: str | None = None,
+                workflows: list[dict[str, Any]] = ()) -> tuple[set[str], set[str], bool]:
     """Track queued and running CI state per configured pool, failing closed on unattributed queued work."""
     from forge import repo
 
@@ -682,14 +749,12 @@ def pool_states(top: Path, runs: list[dict[str, Any]], statuses: list[dict[str, 
 
     for entry in runs:
         name = str(entry.get("name") or "")
-        if entry.get("status") == "completed" or name in ignore_names:
+        if entry.get("status") == "completed":
             continue
         record(name, entry.get("status") == "queued", job_labels(entry))
     for status in statuses:
         if status.get("state") == "pending":
-            name = str(status.get("context") or "")
-            if name not in ignore_names:
-                record(name, False, None)
+            record(str(status.get("context") or ""), False, None)
     if review_state == "queued":
         queued_pools.add(runner)
     elif review_state == "pending":
@@ -699,8 +764,7 @@ def pool_states(top: Path, runs: list[dict[str, Any]], statuses: list[dict[str, 
             continue
         is_queued = workflow.get("status") == "queued"
         listed = jobs_for_run(str(workflow["id"])) if isinstance(workflow.get("id"), int) else None
-        active = [job for job in (listed or [])
-                  if job.get("status") != "completed" and str(job.get("name") or "") not in ignore_names]
+        active = [job for job in (listed or []) if job.get("status") != "completed"]
         if active:
             for job in active:
                 record(str(job.get("name") or ""), job.get("status") == "queued", job.get("labels"))

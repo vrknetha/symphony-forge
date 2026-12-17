@@ -5,9 +5,11 @@ regression is the old age-only refusal; elapsed time and GitHub alone are faked.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -17,9 +19,9 @@ from conftest import GH_STUB, ROOT, _end_left, _install, machine_cores
 from test_close import GREEN, env, run  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _until
 from test_land import GH, ITEM, RUNS, URL, _agent, _fix, _queue, _runs, land  # noqa: F401
-from test_land_releases_check_wait_slots import _advance_remote_main, _configure_two_pools, _docs_fix
+from test_land_releases_check_wait_slots import _advance_remote_main, _approved_story, _docs_fix, _start_task
 from test_land_waits_for_check_progress import clock  # noqa: F401
-from test_queue_land_all import _edit, _fix as _qfix, _number, client  # noqa: F401 -- pytest fixture
+from test_queue_land_all import _edit, _fix as _qfix, _number, _settings, client  # noqa: F401 -- pytest fixture
 from test_runner_moves_approved_work_to_merge import _idle_macos_memory
 
 STORY = "FIX-BUSY-NOT-MISSING"
@@ -142,9 +144,10 @@ def _runner_activity(env, history, command, activity):
 @pytest.mark.timeout(180)
 def test_4_runner_yields_merge_priority_and_isolates_ci_pools(client, monkeypatch):
     """The background runner yields merge priority when a ready PR waits on remote checks, admits
-    free-pool work while blocking full-pool work plus stacking and overlapping-file conflicts, and
-    resumes automatically once the pool clears."""
+    free-pool, already-green, and local-build work while blocking full-pool CI plus disjoint After
+    dependencies, stacking and overlapping-file conflicts, and resumes automatically once the pool clears."""
     env = client
+    env.repo.enable_claude_sdk()
     _idle_macos_memory(env.repo)
     machine_cores(env.repo, 4)
     monkeypatch.setenv("FORGE_CHECKS_POLL", "0.05")
@@ -152,19 +155,28 @@ def test_4_runner_yields_merge_priority_and_isolates_ci_pools(client, monkeypatc
     monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
     monkeypatch.setenv("FORGE_TEST_ROOT", env.tmp.as_posix())
     monkeypatch.setenv("FORGE_NO_RUNNER", "1")
-    _configure_two_pools(env)
+    monkeypatch.setenv("STUB_CLAUDE_LEAVE", "local_built.py")
+    monkeypatch.setenv("STUB_CLAUDE_COMMIT_FROM", "1")
+    _settings(env, runner="ubuntu-24.04", test_runner="gpu")
+    _approved_story(env, [
+        ("BASE", "Base part", "shared.py", ""),
+        ("DEP", "Dependent part", "dep.py", "BASE"),
+        ("LOCAL", "Local part", "local_built.py", ""),
+    ])
 
-    _qfix(env, monkeypatch, "base", 1, {"shared.py": _edit(1, "base")})
-    assert env.repo.forge("close", "base").returncode == 0
+    _start_task(env, monkeypatch, "SHOP-1/BASE", 1, {"shared.py": _edit(1, "base")}, close_it=True)
     _advance_remote_main(env)
-    _qfix(env, monkeypatch, "child", 2, {"child.py": "CHILD = True\n"}, parent="fix/base")
-    _qfix(env, monkeypatch, "shared", 3, {"shared.py": _edit(7, "shared")})
-    _docs_fix(env, monkeypatch, "docs-free", 4, {"docs/guide.md": "Plain docs update.\n"})
-    _qfix(env, monkeypatch, "code-gpu", 5, {"code.py": "CODE = True\n"})
+    # Unstacked, disjoint-file dependency (only After: BASE in plans/SHOP-1.md).
+    _start_task(env, monkeypatch, "SHOP-1/DEP", 3, {"dep.py": "DEP = True\n"})
+    _qfix(env, monkeypatch, "child", 4, {"child.py": "CHILD = True\n"}, parent="task/SHOP-1-BASE")
+    _qfix(env, monkeypatch, "shared", 5, {"shared.py": _edit(7, "shared")})
+    _docs_fix(env, monkeypatch, "docs-free", 6, {"docs/guide.md": "Plain docs update.\n"})
+    _qfix(env, monkeypatch, "code-gpu", 7, {"code.py": "CODE = True\n"})
 
     docs_merged = env.repo.bin / f"merged-{_number('fix/docs-free')}"
     code_merged = env.repo.bin / f"merged-{_number('fix/code-gpu')}"
-    base_merged = env.repo.bin / f"merged-{_number('fix/base')}"
+    base_merged = env.repo.bin / f"merged-{_number('task/SHOP-1-BASE')}"
+    dep_merged = env.repo.bin / f"merged-{_number('task/SHOP-1-DEP')}"
     child_merged = env.repo.bin / f"merged-{_number('fix/child')}"
     shared_merged = env.repo.bin / f"merged-{_number('fix/shared')}"
     base_waiting = env.tmp / "runner-base-waiting"
@@ -174,7 +186,7 @@ def test_4_runner_yields_merge_priority_and_isolates_ci_pools(client, monkeypatc
            + json.dumps({{"id": 9012, "name": "Review pull request", "status": "in_progress", "labels": ["ubuntu-24.04"]}}))
 if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
     branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
-    if branch == "fix/base":
+    if branch == "task/SHOP-1-BASE":
         pathlib.Path({base_waiting.as_posix()!r}).touch()
         if pathlib.Path({code_merged.as_posix()!r}).exists():
             rows = [{{"name": "tests", "status": "completed", "conclusion": "success"}},
@@ -198,7 +210,7 @@ if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
 
     # Register repo and start the real background runner.
     runner_env = {k: v for k, v in os.environ.items() if k != "FORGE_NO_RUNNER"}
-    runner_env["PYTHONPATH"] = str(ROOT / "src")
+    runner_env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(ROOT / "src"), runner_env.get("PYTHONPATH"))))
     proc = subprocess.Popen(
         [sys.executable, "-c",
          "from pathlib import Path; from forge import machine, runner; "
@@ -209,29 +221,69 @@ if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
     reviews_file = env.tmp / "review-starts.jsonl"
     runner_log = env.repo.path / ".git" / "forge" / "runner.log"
 
+    def log_text() -> str:
+        return runner_log.read_text("utf-8") if runner_log.exists() else ""
+
     def reviewed() -> list[str]:
         if not reviews_file.exists():
             return []
         return [json.loads(line)["fix"] for line in reviews_file.read_text("utf-8").splitlines() if line.strip()]
 
+    def local_built() -> bool:
+        out = env.repo.git("worktree", "list", "--porcelain")
+        match = re.search(r"^worktree (.+)\n[^\n]*\nbranch refs/heads/task/SHOP-1-LOCAL$", out, re.M)
+        return bool(match and (Path(match[1]) / "local_built.py").exists())
+
+    def wait_state(cond, what: str, timeout: float = 45.0) -> None:
+        deadline = time.monotonic() + timeout
+        while not cond():
+            if time.monotonic() >= deadline:
+                pytest.fail(
+                    f"timed out waiting for {what}: base_waiting={base_waiting.exists()} "
+                    f"docs={docs_merged.exists()} local={local_built()} "
+                    f"worktrees={env.repo.git('worktree', 'list', '--porcelain')}\n"
+                    f"runner.log:\n{log_text()}"
+                )
+            time.sleep(0.1)
+
     try:
-        # Phase 1: base waits with gpu queued & ubuntu-24.04 running -> docs-free merges while others stay blocked.
-        _until(lambda: base_waiting.exists() and docs_merged.exists() or proc.poll() is not None,
-               "docs-free to merge in runner while base waits on gpu")
-        assert proc.poll() is None, (runner_log.read_text("utf-8") if runner_log.exists() else "")
-        assert not base_merged.exists()
+        # Phase 1: base waits with gpu queued & ubuntu-24.04 running -> docs-free merges and
+        # unstarted SHOP-1/LOCAL starts & builds locally while GPU CI and DEP/child/shared stay blocked.
+        wait_state(lambda: (base_waiting.exists() and docs_merged.exists() and local_built())
+                   or proc.poll() is not None,
+                   "docs-free and local build while base waits on gpu")
+        assert proc.poll() is None, log_text()
+        assert docs_merged.exists() and local_built(), log_text()
+        assert not base_merged.exists() and not dep_merged.exists() and not code_merged.exists(), log_text()
         assert "code-gpu" not in reviewed() and "child" not in reviewed() and "shared" not in reviewed(), reviewed()
 
-        # Phase 2: gpu clears (in_progress) -> code-gpu merges automatically, while child & shared stay blocked.
+        # An already-green PR on current origin/main needs no new CI submission and merges while gpu is queued.
+        _qfix(env, monkeypatch, "green-ready", 8, {"green.py": "GREEN = True\n"})
+        assert env.repo.forge("close", "green-ready").returncode == 0
+        green_merged = env.repo.bin / f"merged-{_number('fix/green-ready')}"
+        env.repo.git("fetch", "-q", "origin", "main")
+        queue_out = env.repo.forge("next", "--queue")
+        assert queue_out.returncode == 0, queue_out.stdout + queue_out.stderr
+        green_line = next(line for line in queue_out.stdout.splitlines() if "[green-ready]" in line)
+        assert "Can start now" in green_line and "Merge the changes." in green_line, green_line
+        _until(lambda: green_merged.exists() or proc.poll() is not None,
+               "already-green PR to merge while gpu stays queued")
+        assert proc.poll() is None and green_merged.exists(), log_text()
+        assert "code-gpu" not in reviewed(), reviewed()
+
+        # Phase 2: gpu clears (in_progress) -> code-gpu merges automatically while DEP/child/shared stay blocked.
         release_gpu.touch()
         _until(lambda: code_merged.exists() or proc.poll() is not None,
                "code-gpu to merge once gpu pool clears")
-        assert not base_merged.exists()
-        assert "child" not in reviewed() and "shared" not in reviewed(), reviewed()
+        assert proc.poll() is None, log_text()
+        assert code_merged.exists() and not base_merged.exists(), log_text()
+        assert not dep_merged.exists() and "child" not in reviewed() and "shared" not in reviewed(), reviewed()
 
-        # Phase 3: base merges -> child and shared merge.
-        _until(lambda: base_merged.exists() and child_merged.exists() and shared_merged.exists()
-               or proc.poll() is not None, "base, child and shared to merge")
+        # Phase 3: base merges -> disjoint After dependency DEP, stacked child and overlapping shared all merge.
+        _until(lambda: (base_merged.exists() and dep_merged.exists()
+                        and child_merged.exists() and shared_merged.exists())
+               or proc.poll() is not None, "base, dep, child and shared to merge")
+        assert base_merged.exists() and dep_merged.exists() and child_merged.exists() and shared_merged.exists(), log_text()
         assert reviewed().count("code-gpu") == 1, reviewed()
     finally:
         release_gpu.touch()

@@ -387,7 +387,8 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
                 tree = trees.get(f"task/{key}-{part}")
                 status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
                 status, action, wait = gh.apply_queue_waits(
-                    top, item, status, action, tree, history["landed"], repo_disk_wait, slot_waits, ci_state, format_wait)
+                    top, item, status, action, tree, history["landed"], repo_disk_wait, slot_waits, ci_state, format_wait,
+                    state=state, pr=pr)
             elif pr:
                 status, action = "Waiting", CHECK_WAIT
             elif part in eligibility:
@@ -426,7 +427,8 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         fixes.add(item)
         status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
         status, action, wait = gh.apply_queue_waits(
-            top, item, status, action, tree, history["landed"], repo_disk_wait, slot_waits, ci_state, format_wait)
+            top, item, status, action, tree, history["landed"], repo_disk_wait, slot_waits, ci_state, format_wait,
+            state=state, pr=pr)
         add(item, "Fix", state.get("title") or state.get("why") or title(item), status, action, wait)
 
     _mark_groups(result, pr_checks, prs)

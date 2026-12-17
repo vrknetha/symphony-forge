@@ -269,7 +269,7 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
                 final_read = explicit and timeout > 0 and started >= deadline
                 watch.begin_pass(fresh_since=deadline if final_read else None, keep_errors=final_read)
             try:
-                seen, _, runs, _ = _seen(top, item, sha, names, watch=watch)
+                seen, _, runs, statuses = _seen(top, item, sha, names, watch=watch)
             except github_watch.ReadError as error:
                 if not error.retry_at or time.monotonic() >= deadline:
                     _watch_refusal(item, error)
@@ -331,12 +331,11 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
                             "the code's checks are still queued or running")
             _notice("Waiting: the code's checks are still queued or running.")
             queued_pools, running_pools, unknown_queued = _pool_states(
-                top, item, [] if failed else runs, [], workflows=workflows,
-                ignore_names=frozenset({"forge-pr-check", "Review pull request"}))
+                top, item, runs, statuses, workflows=workflows)
             if report_pools is not None:
                 report_pools(queued_pools, running_pools, unknown_queued, active=True)
             if slot is not None:
-                slot(not github.all_ci_pools_blocked(top, queued_pools, unknown_queued))
+                slot(True)
             watch.pause(now + left)
     finally:
         if slot is not None:
@@ -528,11 +527,11 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
             if retrying:
                 evidence_pending(item, reason)
             repo.refuse(REFUSALS["not_green"], reason=reason, item=item)
-        # Queued checks keep backpressure only on their own pools; free pools and local work can proceed.
+        # Release the local land place for remote waits; pool admission enforces submission limits.
         if not retry_at:
             if report_pools is not None:
                 report_pools(queued_pools, running_pools, unknown_queued, active=True)
-            waiting(not github.all_ci_pools_blocked(top, queued_pools, unknown_queued))
+            waiting(True)
         watch.pause(time.monotonic() + left, retry_at=retry_at)
 
 
@@ -638,16 +637,15 @@ def _action_job(top: Path, item: str, run: dict[str, Any]) -> dict[str, Any] | N
 
 
 def _pool_states(top: Path, item: str, runs: list[dict[str, Any]], statuses: list[dict[str, Any]], *,
-                 review_state: str | None = None, workflows: list[dict[str, Any]] = (),
-                 ignore_names: frozenset[str] = frozenset()) -> tuple[set[str], set[str], bool]:
+                 review_state: str | None = None,
+                 workflows: list[dict[str, Any]] = ()) -> tuple[set[str], set[str], bool]:
     def fetch(field: str, endpoint: str) -> list[dict[str, Any]] | None:
         try:
             return _ask(top, item, field, endpoint, paginate=False)
         except repo.Refused:
             return None
 
-    return github.pool_states(top, runs, statuses, fetch, review_state=review_state,
-                              workflows=workflows, ignore_names=ignore_names)
+    return github.pool_states(top, runs, statuses, fetch, review_state=review_state, workflows=workflows)
 
 
 def _review_workflow(top: Path, item: str, run_id: str) -> dict[str, Any]:
