@@ -898,7 +898,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             attempts=attempts, retries=retries, now=now, retry_wait=_retry_wait, log=_log_append)
                         local_items, incomplete_starts = workqueue.split_incomplete_starts(top, local_items)
                         local_names = {item for item, *_ in local_items}
-                        pending_active |= pending_after
+                        pending_active = pending_after
                         if refreshed_plans is not None:
                             plans = refreshed_plans
                     start_retry = False
