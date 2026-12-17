@@ -2,11 +2,15 @@
   "accounting_since": "2026-12-17T11:00:57.216846+00:00",
   "doc": "plans/FORGE-SLACK-DELIVERY-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-17T11:00:57.190881+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T11:37:10.641214+00:00",
+      "step": "read"
     }
   ],
   "title": "Deliver Slack broadcasts and tracked replies",
