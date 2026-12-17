@@ -20,9 +20,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "db802271e6d58fee1c716795f427327781858a2d59d240e1f8f553f9874c41e8",
-    "changed": "1fe4d757ca58c7db459e1178960b5766044815522256b27309cf1ed0d148d52e",
-    "commit": "4806dfccab45b184908abe307520bdcea6327c6c",
+    "branch_diff": "3b95ec07722af6bb10219834dcc131ba0e0ccde47356bb0373bbb43245f33dd3",
+    "changed": "90aa19797c564ba2f50c40c7c64c1e6748be9b8aaf269911941807dc6981386a",
+    "commit": "374b4590acaebd485fac0b32304d08f3345c2a4c",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
@@ -30,7 +30,7 @@
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A reviewer repeats an accepted cold-read finding without new evidence of harm.\nThe test supplies `CLEAN` at line 93, so closing successfully proves nothing about how a repeated blocking finding is handled. The prompt assertions verify that the reviewer receives the notes and instructions, but the test still passes if a repeat forces another review round. Exercise `forge close` with a reviewer response repeating an accepted finding and assert that it does not block closure.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A reviewer repeats an accepted cold-read finding without new evidence of harm.\nThe test still supplies `CLEAN` at line 93. Its prompt assertions prove that the reviewer receives the notes and instructions, but the test would pass even if a repeated blocking finding forced another review round. Supply a reviewer response repeating an accepted finding at blocking severity and assert that `forge close` succeeds without another round.",
         "file": "tests/test_story_review_known_cold_read_notes.py",
         "gain": 3,
         "harm": 3,
@@ -40,12 +40,20 @@
         "work": 2
       }
     ],
-    "id": "6ac3e5e6-e1f7-4278-b495-e3e8fdca07da",
+    "id": "bced1c84-6436-4e05-88b2-087f0c46bf8d",
     "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "a17e6d4c3e6c6520fb26af165691f934f8fa0f7a21711631a537b9cd54ebe815",
+      "product": "5382b11e1edfe473c98b60553bf75d675af03c3a9a3f1e6045d7cffbbe7e3a46",
+      "proof": "b18713bc0d7ea5694d4169e854a384ff946311546c0134991e352a6aefc41f02",
+      "requirements": "79bbc0a96b479828fb157022a07c8a3a2755f48a5eed65aece019c7fb7fcc18a",
+      "review_level": "P1",
+      "tests_workflows": "d42bfa012e05f464f64afbf24601badb52c9a16955d426ae7a24efd909eab373"
+    },
     "status": "blocked"
   },
   "round": 1,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-10-11T15:24:06.219895+00:00",
@@ -71,16 +79,21 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-17T16:18:11.115720+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T16:18:11.131612+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-16T08:35:46.461979+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-17T16:18:11.131612+00:00",
     "file": "tests/test_story_review_known_cold_read_notes.py",
-    "reason": "Owner chose one more round to fix the test so it exercises a repeated blocking finding.",
-    "wait_id": "a7bad604-01f3-4402-98bb-d3ef5c77b022",
-    "worker_round": 1
+    "wait_id": "bbf41106-65b3-4b99-90b5-795426a5379a"
   },
   "stuck": {
     "close": null,
