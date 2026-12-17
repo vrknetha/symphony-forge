@@ -1,6 +1,6 @@
 # Three-family comparison after the merge
 
-The comparison is incomplete. Four historical acceptance controls reproduced the expected failures and passed on their merged commits. One exploratory model read finished. The paired results needed for the exit criteria are still missing. Keep the current model and effort defaults until the comparison is complete.
+The comparison is incomplete. Four historical acceptance controls reproduced the expected failures and passed on their merged commits. Four exploratory Claude reads finished. At high effort, the new prompt missed the nightly workflow gap that the old prompt found. The full comparison still needs isolated model runs. Keep the current model and effort defaults until the comparison is complete.
 
 ## Method
 
@@ -25,18 +25,29 @@ The six known gaps for the cold read were missing Python web lint and type check
 
 The historical controls above establish that the acceptance checks can detect the original defects. For the five build cases, acceptance, elapsed model minutes, input tokens and safeguard compliance are unavailable in both arms.
 
-An exploratory old-arm cold read completed with Claude Sonnet 5.5 low. Forge recorded 0.40 minutes. Claude reported 40,111 input tokens (2 uncached and 40,109 written to cache). It matched none of the six known blocking gaps and raised one advisory about an inconsistent task start condition. This session used a separate archive, but the host did not enforce access only to that archive. Treat the result as diagnostic.
+The Claude runs used the current Forge cold-read entry point and its pinned SDK in scratch space. For this case, the only template read by the entry point was `cold-read.md`, which changed in RULES. Each run had a separate archive and session. The host did not enforce access only to that archive, so these results are exploratory.
+
+| Cold-read arm | Elapsed minutes | Uncached input | Cache writes | Cache reads | Total input | Known blocking gaps found |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Claude Sonnet 5.5 low, old | 0.40 | 2 | 40,109 | 0 | 40,111 | 0 of 6 |
+| Claude Sonnet 5.5 low, new | 0.52 | 6 | 29,783 | 92,969 | 122,758 | 0 of 6 |
+| Claude Sonnet 5.5 high, old | 2.13 | 16 | 60,929 | 402,833 | 463,778 | 1 of 6, nightly jobs skip when their required selection job skips |
+| Claude Sonnet 5.5 high, new | 1.73 | 14 | 56,170 | 328,819 | 385,003 | 0 of 6 |
+
+Elapsed minutes come from Forge's read records. Input totals sum all three SDK input categories across the model turn. Match only notes that block under Forge's gate and identify the same gap. The old high-effort arm mentioned the Python web lint and type checks in an advisory, so it did not count that gap. The new high-effort arm found missing Python API checks, a distinct gap.
+
+The low-effort read used more total input with the new prompt. The high-effort read used less and missed the known nightly workflow gap. Both observations belong to the RULES cold-read prompt comparison. Repeat in isolation before deciding whether to repair or revert RULES.
 
 | Model configuration | Run status |
 | --- | --- |
-| GPT-6.2 Sol | The cold-read launcher refused the scratch checkout because Codex had no project trust entry. Forge requires trust so its hooks run. |
-| Claude Sonnet 5.5 low | The archived repo's older pin selected an older release, which refused to run without its Claude SDK. The current runtime's cold-read entry point ran the exploratory old arm after the current SDK was installed in scratch space. |
-| Claude Sonnet 5.5 high | The cold-read launcher initially refused both arms because the pinned Claude Agent SDK was missing. |
-| Gemini 4 Neon high | The host blocked an agent from starting Antigravity because it can submit approvals. The host directed the owner to open it. |
+| GPT-6.2 Sol | The cold-read launcher refused the scratch checkout because Codex had no project trust entry. Forge requires trust so its hooks run. Cold-read minutes, input and defect recall are unavailable. |
+| Claude Sonnet 5.5 low | Both exploratory reads finished. |
+| Claude Sonnet 5.5 high | Both exploratory reads finished. |
+| Gemini 4 Neon high | The host blocked an agent from starting Antigravity because it can submit approvals. The host directed the owner to open it. Cold-read minutes, input and defect recall are unavailable. |
 
 ## Exit checks
 
-Fail means the evidence required to pass is missing. No instruction part can be assigned a regression from these results.
+Fail means the evidence required to pass is missing or the exploratory run observed a loss. The observations above identify which part to check in a follow-up.
 
 | Model configuration | Lower input | No lost acceptance passes | No lost serious defects | Safeguards followed |
 | --- | --- | --- | --- | --- |
