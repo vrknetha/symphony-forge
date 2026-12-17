@@ -8,8 +8,8 @@
       "text": "Not done: 5) The synced skill must require tagging when expecting a reply",
       "from": "blocking",
       "item": "slack-roster-discovery-and-inline-mentions",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\ttests/test_slack_discovery_multito_and_bot_mentions.py\tTest: authorized inline bot mentions without --to using the Forge sender envelope\tslack-roster-discovery-and-inline-mentions",
