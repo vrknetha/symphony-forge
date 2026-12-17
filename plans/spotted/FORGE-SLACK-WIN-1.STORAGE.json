@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack.py\tGate: functional check\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "src/forge/slack.py",
+      "line": 871,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_platform.py\tSetup now rejects existing symlinked configuration directories on POSIX\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 381,
+      "text": "Setup now rejects existing symlinked configuration directories on POSIX",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_platform.py\tThe suggested Windows ACL repair leaves explicit unsafe grants in place\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 355,
+      "text": "The suggested Windows ACL repair leaves explicit unsafe grants in place",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_platform.py\tWindows setup can execute a checkout-provided icacls command\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 367,
+      "text": "Windows setup can execute a checkout-provided icacls command",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_setup.py\tNot done: Windows users can run guided Slack setup while refusing overly broad permissions\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 322,
+      "text": "Not done: Windows users can run guided Slack setup while refusing overly broad permissions",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_windows.py\tGate: proof list\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 264,
+      "text": "Gate: proof list",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_windows.py\tTest: Windows configuration uses APPDATA independently of XDG_CONFIG_HOME\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 37,
+      "text": "Test: Windows configuration uses APPDATA independently of XDG_CONFIG_HOME",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_windows.py\tTest: Windows setup refuses symlinks, junctions and overly broad permissions\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 325,
+      "text": "Test: Windows setup refuses symlinks, junctions and overly broad permissions",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_windows.py\tTest: guided setup saves the supplied tokens and keeps replacements hidden\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 442,
+      "text": "Test: guided setup saves the supplied tokens and keeps replacements hidden",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
