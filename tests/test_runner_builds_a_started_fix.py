@@ -74,14 +74,17 @@ def test_2_runner_builds_a_started_fix(case, land, tmp_path, monkeypatch, reques
                        for event in record["events"])
         assert _without_how_it_went(after) == _without_how_it_went(before)
 
-        # Dirty human-merged fix: folder with local changes is left in place by doctor.tidy_finished.
+        # Dirty human-merged fix: doctor.tidy_finished saves local changes to recovery and removes the folder.
         started_dirty = land.repo.forge("fix", "start", "Dirty fix", "--done", "Dirty fix merged", "--slug", "dirty-fix")
         assert started_dirty.returncode == 0, started_dirty.stderr
         _wait_for(lambda: "dirty-fix is ready; a human merges" in _runner_log(land), timeout=45.0)
         (tmp_path / "repo-fix-dirty-fix" / "local-notes.txt").write_text("keep me\n", encoding="utf-8")
         _human_merge(land, tmp_path, "fix/dirty-fix")
-        _wait_for(lambda: _runner_exited(tmp_path), timeout=45.0)
-        assert (tmp_path / "repo-fix-dirty-fix" / "local-notes.txt").exists()
+        _wait_for(lambda: not (tmp_path / "repo-fix-dirty-fix").exists() and _runner_exited(tmp_path), timeout=45.0)
+        copies = list((land.repo.path / ".git" / "forge" / "recovery" / "dirty-fix").glob("saved-*"))
+        assert len(copies) == 1
+        land.repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+        assert land.repo.git("show", "FETCH_HEAD:local-notes.txt") == "keep me"
         dirty_path = _pr_path(land, "fix/dirty-fix")
         dirty = json.loads(dirty_path.read_text("utf-8"))["body"]
         assert "Human touches: 1\n" in dirty
@@ -141,6 +144,8 @@ def test_2_runner_builds_a_started_fix(case, land, tmp_path, monkeypatch, reques
     _install_multi_gh(land, tmp_path)
     _agent(land)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    report = "The fix adds a numbered file to record the completed work."
+    monkeypatch.setenv("STUB_CLAUDE_RESULT", report)
     monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
 
     # 1. Ordinary fix: reaches merge with no other command, folder removed, brief forbids forge.toml.
@@ -148,6 +153,9 @@ def test_2_runner_builds_a_started_fix(case, land, tmp_path, monkeypatch, reques
     assert started.returncode == 0, started.stderr
     _wait_for(lambda: (land.repo.bin / "merged-fix-ordinary-fix").exists() and _runner_exited(tmp_path))
     assert not (tmp_path / "repo-fix-ordinary-fix").exists()
+    ordinary_body = json.loads(_pr_path(land, "fix/ordinary-fix").read_text("utf-8"))["body"]
+    ordinary_changes = ordinary_body.split("## What changed\n\n", 1)[1].split("\n## Verification", 1)[0]
+    assert report in ordinary_changes
     ordinary_calls = calls(land.repo.bin / "claude-sdk-calls.jsonl")
     assert ordinary_calls
     assert "Workers never edit `forge.toml`" in ordinary_calls[-1]["prompt"]
@@ -163,6 +171,7 @@ def test_2_runner_builds_a_started_fix(case, land, tmp_path, monkeypatch, reques
         module.read_text("utf-8").replace('        Path(f"work-{done + 1}.txt").write_text("worked\\n", encoding="utf-8")\n', edit_toml),
         "utf-8",
     )
+    monkeypatch.setenv("STUB_CLAUDE_RESULT", "Updated the welcome text in greeting.py.")
     started_cfg = land.repo.forge(
         "fix", "start", "Update cold read rounds",
         "--done", "cold_read_rounds is set to 1 in forge.toml",
@@ -171,6 +180,9 @@ def test_2_runner_builds_a_started_fix(case, land, tmp_path, monkeypatch, reques
     assert started_cfg.returncode == 0, started_cfg.stderr
     _wait_for(lambda: (land.repo.bin / "merged-fix-settings-fix").exists() and _runner_exited(tmp_path))
     assert not (tmp_path / "repo-fix-settings-fix").exists()
+    settings_body = json.loads(_pr_path(land, "fix/settings-fix").read_text("utf-8"))["body"]
+    lead = settings_body.split("## Verification", 1)[0]
+    assert "forge.toml" in lead and "greeting.py" not in lead
     settings_calls = calls(land.repo.bin / "claude-sdk-calls.jsonl")
     assert "Workers never edit `forge.toml`" not in settings_calls[-1]["prompt"]
     land.repo.git("fetch", "-q", "origin", "main")

@@ -899,8 +899,8 @@
       "order": 78
     },
     {
-      "key": "FORGE-ROUNDTEST-1",
-      "title": "Catch related test failures before builders hand back work",
+      "key": "FORGE-RUNAGE-1",
+      "title": "Keep older approved work moving",
       "order": 137
     },
     {
@@ -1060,6 +1060,11 @@
       "order": 137
     },
     {
+      "key": "FORGE-ROUNDTEST-1",
+      "title": "Catch related test failures before builders hand back work",
+      "order": 137
+    },
+    {
       "key": "FORGE-SETUPAPPROVAL-1",
       "title": "Set up Forge and approve plans from any supported agent",
       "order": 137
@@ -1143,6 +1148,56 @@
       "key": "FORGE-PRTESTS-1",
       "title": "Run only related tests on pull requests",
       "order": 138
+    },
+    {
+      "key": "FORGE-PR-READABILITY",
+      "title": "Make Forge pull requests easier to read",
+      "order": 142
+    },
+    {
+      "key": "FORGE-CI-BUILD-1",
+      "title": "Build Forge once per CI run",
+      "order": 137
+    },
+    {
+      "key": "FORGE-DBPR-1",
+      "title": "Run related database tests before merging client pull requests",
+      "order": 143
+    },
+    {
+      "key": "FORGE-SLACK-UX-1",
+      "title": "Polished Symphony Forge Slack collaboration across Antigravity, T3 Code, Codex, Claude Code, and Slack",
+      "order": 144
+    },
+    {
+      "key": "FORGE-SLACK-UX-2",
+      "title": "Make Slack setup, threads, shared channels, status, and merge cards effortless",
+      "order": 145
+    },
+    {
+      "key": "FORGE-RUNNER-EVENTS-1",
+      "title": "Keep Forge work moving without polling",
+      "order": 143
+    },
+    {
+      "key": "FORGE-SIMPLICITY-1",
+      "title": "Enforce simplicity in code reviews and repair rounds",
+      "order": 146
+    },
+    {
+      "key": "FORGE-REVIEWCAUSE-1",
+      "title": "Explain why reviewed work needs another review",
+      "order": 145
+    },
+    {
+      "key": "FORGE-DISPATCH-1",
+      "title": "Keep ready work moving when one machine is full",
+      "order": 143
+    },
+    {
+      "key": "FORGE-ESCAPES-1",
+      "title": "Connect confirmed regressions to their originating changes",
+      "order": 145
     }
   ],
   "epics": [

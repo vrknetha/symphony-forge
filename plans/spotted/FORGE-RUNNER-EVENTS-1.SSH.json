@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/machine.py\tOne remote opening admits every eligible waiter\tFORGE-RUNNER-EVENTS-1/SSH",
+      "kind": "bug",
+      "path": "src/forge/machine.py",
+      "line": 375,
+      "text": "One remote opening admits every eligible waiter",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tNative fallback releases the local slot that just won admission\tFORGE-RUNNER-EVENTS-1/SSH",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 310,
+      "text": "Native fallback releases the local slot that just won admission",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ssh_capacity.py\tStandard: Tests check behaviour at the boundary the user touches\tFORGE-RUNNER-EVENTS-1/SSH",
+      "kind": "bug",
+      "path": "tests/test_ssh_capacity.py",
+      "line": 67,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ssh_capacity.py\tTest: Forge listens for free remote capacity without repeatedly asking for the list of runs\tFORGE-RUNNER-EVENTS-1/SSH",
+      "kind": "bug",
+      "path": "tests/test_ssh_capacity.py",
+      "line": 165,
+      "text": "Test: Forge listens for free remote capacity without repeatedly asking for the list of runs",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/box_ssh_rounds.py\tNot done: Forge listens for free remote capacity only while eligible work waits, without repeatedly asking for the list of runs",
+      "kind": "edge",
+      "path": "src/forge/box_ssh_rounds.py",
+      "line": 137,
+      "text": "Not done: Forge listens for free remote capacity only while eligible work waits, without repeatedly asking for the list of runs",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/machine.py\tOne remote opening admits every eligible waiter",
+      "kind": "edge",
+      "path": "src/forge/machine.py",
+      "line": 312,
+      "text": "One remote opening admits every eligible waiter",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ssh_capacity.py\tStandard: Tests check behaviour at the boundary the user touches",
+      "kind": "edge",
+      "path": "tests/test_ssh_capacity.py",
+      "line": 164,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

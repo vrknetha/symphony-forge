@@ -118,9 +118,11 @@ def test_2_added_work_is_weighed_against_its_cost(env, adopted):
                                "Adds work: a retry; F 1 x H 1 = 1; 2 x C = 4")))
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
-    for prompt in (cold_read, flat(env.prompt())):
+    review_prompt = flat(env.prompt())
+    assert "Adds work: <what>; F <f> x H <h> = <p>; 2 x C = <c>" in cold_read
+    assert "Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>" in review_prompt
+    for prompt in (cold_read, review_prompt):
         for phrase in ("Four principles govern every change.",
-                       "Adds work: <what>; F <f> x H <h> = <p>; 2 x C = <c>",
                        "When p is less than 2 x C, score its Gain 2 or less",
                        "a cold read keeps it with its disposition in the read notes",
                        "A check that a Done-when item promises is not added work",

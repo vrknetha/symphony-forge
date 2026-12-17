@@ -1,7 +1,8 @@
 """Source-file checks do not refuse conditional main headings."""
 import pytest
 
-from test_close import CLEAN, GREEN, env  # noqa: F401
+from test_ci_review_screens import screen_checks
+from test_close import CLEAN, env  # noqa: F401 -- pytest loads the imported env fixture
 from test_score_notes import _client_repo
 
 STORY = "FIX-UI-CHECK-CONDITIONAL-HEADINGS"
@@ -15,7 +16,7 @@ def test_1_conditional_main_headings_do_not_block_close(env, tmp_path, adopted):
     # The owner removed source heading counts. No production test seam is needed.
     _client_repo(env, tmp_path, adopted)
     screen = "apps/web/src/screen.tsx"
-    item, _ = env.start(
+    item, where = env.start(
         "heading-branches", "fix/heading-branches", ".factory/fixes/heading-branches.json",
         {"kind": "fix", "why": "Keep conditional headings",
          "done_when": "Source heading counts do not block close"},
@@ -23,7 +24,7 @@ def test_1_conditional_main_headings_do_not_block_close(env, tmp_path, adopted):
                  '  if (ready) return <main><h1>Orders</h1></main>;\n'
                  '  else return <main><h1>Loading</h1></main>;\n}\n'},
     )
-    env.checks(GREEN)
+    screen_checks(env, where)
     env.reviews(CLEAN)
     passed = env.close(item)
     assert passed.returncode == 0, passed.stdout + passed.stderr

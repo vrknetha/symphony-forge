@@ -16,13 +16,12 @@ import threading
 import time
 import tomllib
 from collections.abc import Callable
-from contextlib import contextmanager
-from functools import partial
+from contextlib import contextmanager, suppress
 from graphlib import TopologicalSorter
 from pathlib import Path
 
 from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
-from forge import land_outcome, mainred, round_notes
+from forge import land_outcome, land_repair, mainred, round_notes, runner_events
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -36,9 +35,13 @@ REFUSALS = {
 }
 # A child of forge land --all: lend its queue place while close waits for CI.
 QUEUED = "FORGE_LAND_QUEUED"
-SLOT_WAIT, SLOT_RESUME = "::forge-land-wait::", "::forge-land-resume::"
+BUILD_ONLY = "_FORGE_LAND_BUILD_ONLY"
+SLOT_WAIT, SLOT_RESUME, SLOT_POOLS = "::forge-land-wait::", "::forge-land-resume::", "::forge-land-pools::"
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
-say = partial(print, flush=True)
+_say_lock = threading.Lock()
+def say(text: str = "") -> None:
+    with _say_lock:
+        print(f"{text}\n", end="", flush=True)
 _active_lock = None
 _worktree_releases: set[Callable[[], None]] = set()
 
@@ -116,12 +119,16 @@ def checkout_command(top: Path) -> list[str] | None:
 
 def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     """Use the item checkout for a named land run, or the current source project for its pin."""
+    from forge import runner_batch, runner_claim
+
+    if os.environ.get(runner_batch.PIN) or os.environ.get(runner_claim.ENV) or stops.in_batch(top, item):
+        return None  # The runner's release owns the final shared check or claimed recovery.
     if repo.ITEM.fullmatch(item):
         branches = (f"task/{item.replace('/', '-')}",) if "/" in item else (f"fix/{item}", f"forge/{item}")
         trees = story.worktrees(top)
         for branch in branches:
             if (folder := trees.get(branch)) is not None:
-                if os.environ.get("FORGE_RUNNER") and folder != top and (folder / "forge.toml").is_file():
+                if os.environ.get("FORGE_RUNNER") and repo.current_branch(folder) == branch and (folder / "forge.toml").is_file():
                     from forge import runner_recovery
 
                     saved = stops.recovery(top, item)
@@ -236,12 +243,39 @@ def _land(args: argparse.Namespace) -> int:
                     repo.refuse(close.REFUSALS["not_started"], item=item)
             if not queued and not os.environ.get("FORGE_RUNNER"):
                 stops.lift(main_root, item)
+            from forge import runner_claim
+            claim = runner_claim.from_env()
+            if claim is not None:
+                try:
+                    with runner_claim.activate(main_root, claim):
+                        if not tool:
+                            top = close._worktree(item)
+                        runner_claim.verify_checkout(top, claim)
+                        with stops.track_refusal(main_root, item, top):
+                            return _land_one(args, item, top, queued)
+                except runner_claim.ClaimLost as error:
+                    say(str(error))
+                    return land_outcome.publish(item, "wait", "progress", "claim_aborted", message=str(error))
             if not tool:
                 top = close._worktree(item)
             with stops.track_refusal(main_root, item, top):
                 return _land_one(args, item, top, queued)
     finally:
         _release_lock()
+
+
+def needs_build(top: Path, item: str, state: dict) -> bool:
+    """Would land start a worker before closing this checkout?"""
+    if state.get("kind") in ("story-done", "adopt") or (state.get("land") or {}).get("conflict"):
+        return False
+    head = repo.git("rev-parse", "HEAD", cwd=top)
+    if _completed_handback(top, item, head):
+        return False
+    status = state.get("status", "started")
+    return (task.unbuilt_fix(item, state, top)
+            or status == "started" and head == repo.git(
+                "log", "-1", "--diff-filter=A", "--format=%H", "--", repo.state_path(item), cwd=top)
+            or status == "working" and repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working")
 
 
 def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> int:
@@ -257,6 +291,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
     review_retry = False
     released = False
     report = land_outcome.requested(item) and not queued
+    build_only = report and os.environ.pop(BUILD_ONLY, None) == item
     try:
         if report and (task._merged(story.landed_ref(repo.root()), item, repo.root()) or _merged(top, branch)):
             if _needs_merge_cleanup(top, item, state):
@@ -265,6 +300,9 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
         if merge.queue_status(repo.root(), top, item):
             return land_outcome.publish(item, "wait", "queue")
         close.check_stop(item, state, top)
+        from forge import runner_claim, runner_recovery
+        if active_claim := runner_claim.active_for(branch):
+            runner_recovery.update_branch(top, item, branch, active_claim.head)
         fix = state.get(mainred.FIELD)
         if fix and fix != mainred.RELEASED:
             default = repo.default_branch(top)
@@ -296,23 +334,15 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             saved.get("rounds", 0) if state.get("status") != "ready" and saved.get("stop") == state.get("stop")
             else 0)
         merged = not report and _merged(top, branch)
-        status = state.get("status", "started")
-        start = repo.git("log", "-1", "--diff-filter=A", "--format=%H", "--",
-                         repo.state_path(item), cwd=top)
         if _pending(top, item):  # a round is out with the session's subagent, whatever the status
             _save_tool(top, item, state, tool)
             _problems(top, item)
             say(f"Next: run the subagent, forge handback {item}, then forge land {item}")
             return land_outcome.publish(item, "wait", "progress")
-        head = repo.git("rev-parse", "HEAD", cwd=top)
         from forge import box_rounds
         remote_round = (box_rounds.pending(top, item) or {}).get("operation") not in (None, "review")
-        if remote_round or not merged and (released or (state.get("kind") not in ("story-done", "adopt") and (
-                step.note is not None or not saved.get("conflict") and (task.unbuilt_fix(item, state, top) or
-                status == "started" and head == start or
-                status == "working" and
-                repo.git("log", "-1", "--format=%s", cwd=top) == f"{item} is working") and
-                not _completed_handback(top, item, head)))):
+        noted = step.note is not None and state.get("kind") not in ("story-done", "adopt")
+        if remote_round or not merged and (released or noted or needs_build(top, item, state)):
             if released and not remote_round:
                 # Closing first would publish records over the CI run that has the failed test logs.
                 rounds = 1
@@ -326,15 +356,48 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             del step.tool
         else:
             _save_tool(top, item, state, tool)
+        if build_only:
+            if question := codex.record(top, item).get("question"):
+                repo.refuse(worker.REFUSALS["question"], item=item, question=question)
+            if needs_build(top, item, repo.read_state(item, top) or state):
+                raise repo.Refused("The build round did not finish. The worker left no committed work.",
+                                   f"forge work {item}")
+            return land_outcome.publish(item, "wait", "progress", "built")
         while True:
             repo.resume_pin(top, pin, rounds)
             step.land_rounds = rounds
+            if report and not merged and rounds < 1:
+                current_state = repo.read_state(item, top) or state
+                if (not land_repair.check_missing_row(top, item, current_state)
+                        and (uncommitted := land_repair.check_uncommitted(top, item, current_state))):
+                    rounds += 1
+                    step.land_rounds = rounds
+                    step.repair_note = uncommitted.brief
+                    if _handed_out(step, top, f"Fix round {rounds} of 1: the worker fixes {uncommitted.what}."):
+                        return land_outcome.publish(item, "wait", "progress")
+                    step.repair_note = ""
+                    continue
             say(f"Closing {item}.")
             try:
                 close.close(step)
+            except subprocess.CalledProcessError as error:
+                if (report and rounds < 1 and error.cmd == ["git", "merge"]
+                        and land_repair.BLOCKED_MERGE in (error.stderr or "")
+                        and (repair := land_repair.check_uncommitted(
+                            top, item, repo.read_state(item, top) or state, blocked_merge=True))):
+                    rounds += 1
+                    step.land_rounds = rounds
+                    step.repair_note = repair.brief
+                    if _handed_out(step, top, f"Fix round {rounds} of 1: the worker fixes {repair.what}."):
+                        return land_outcome.publish(item, "wait", "progress")
+                    step.repair_note = ""
+                    continue
+                raise
             except repo.Refused as error:
-                if error.entry is close.REFUSALS["conflict"]:
-                    if _repair_conflict(step, top, error):
+                if error.entry is close.REFUSALS["conflict"] or (report and error.entry is close.REFUSALS["replay_conflict"]):
+                    if report and not land_repair.authorized(top, item, repo.read_state(item, top) or state):
+                        raise
+                    if _repair_conflict(step, top, error, allow_replay=report):
                         return land_outcome.publish(item, "wait", "progress")
                     continue
                 if error.entry is checks.REFUSALS["conflict"] and not conflict_retry:
@@ -361,11 +424,21 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                         if mainred.hold(top, item, failing):
                             repair = (repo.read_state(item, top) or {}).get(mainred.FIELD, "")
                             return land_outcome.publish(item, "wait", "repair", repair)
-                what = ("the review's serious findings" if error.entry is close.REFUSALS["blocked"]
+                current_state = repo.read_state(item, top) or state
+                repair = land_repair.from_refusal(top, item, current_state, error, failing=failing) if report else None
+                if report and (
+                    (red and repair is None)
+                    or (error.entry is close.REFUSALS["tests_failed"]
+                        and (repair is None and land_repair.proof.uncommitted(top)
+                             or not land_repair.authorized(top, item, current_state)))
+                ):
+                    raise
+                what = (repair.what if repair
+                        else "the review's serious findings" if error.entry is close.REFUSALS["blocked"]
                         else "the failing tests" if error.entry is close.REFUSALS["tests_failed"]
                         # In a queue run, close's own check gate decides (a skipped required check
                         # fails there too); one change's fix rounds still use the worker's reading.
-                        else "the failing checks" if red and (queued or failing) else "")
+                        else "the failing checks" if red and not report and (queued or failing) else "")
                 if not what:
                     raise
                 policy = (not red and owner_choices.policy_pending(repo.read_state(item, top) or {}))
@@ -376,12 +449,16 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     rounds += 1  # this stop says why itself, so no stop line
                     say(f"Stopped after one fix round: {item} still has {what}.")
                     raise
+                if repair and repair.kind == "missing_row":
+                    land_repair.apply_plan_repair(top, item, repair)
                 rounds += 1
                 announcement = ("The owner's policy permits this repair round." if policy else
                                 f"Fix round {rounds} of 1: the worker fixes {what}.")
                 step.land_rounds = rounds
+                step.repair_note = repair.brief if repair else ""
                 if _handed_out(step, top, announcement):
                     return land_outcome.publish(item, "wait", "progress")
+                step.repair_note = ""
                 continue
             stacked_on = (repo.read_state(item, top) or {}).get("stacked_on")
             if stacked_on and not task._merged(
@@ -402,20 +479,56 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     repo.refuse(merge.REFUSALS["red_default"], run=nightly)
                 say(f"{item} is ready; a human merges its pull request: {url}")
                 return land_outcome.publish(item, "wait", "human", url)
+            from forge import runner_batch
+            if not merged and not os.environ.get(runner_batch.PIN) and stops.in_batch(top, item):
+                if not queued and not os.environ.get("FORGE_RUNNER") and stops.retry_batch(top, item, ready_items(top, "")):
+                    say("The runner will check these pull requests together again.")
+                say(f"{item} waits for the shared check.")
+                return land_outcome.publish(item, "wait", "progress", "batch")
             say(f"Merging {item}.")
             try:
                 code = merge.merge(step)
                 if report and (merged or _merged(repo.root(), branch)):
                     return land_outcome.publish(item, "merged", "verified", code=code)
                 return land_outcome.publish(item, "wait", "queue", code=code)
+            except runner_batch.Changed:
+                return land_outcome.publish(item, "wait", "progress", "batch")
             except repo.Refused as error:
-                if error.entry is close.REFUSALS["conflict"]:
-                    if _repair_conflict(step, top, error):
+                if error.entry is close.REFUSALS["conflict"] or (report and error.entry is close.REFUSALS["replay_conflict"]):
+                    if report and not land_repair.authorized(top, item, repo.read_state(item, top) or state):
+                        raise
+                    if _repair_conflict(step, top, error, allow_replay=report):
                         return land_outcome.publish(item, "wait", "progress")
                     continue
-                if error.entry is not checks.REFUSALS["conflict"] or conflict_retry:
-                    raise
-                conflict_retry = True
+                if error.entry is checks.REFUSALS["conflict"] and not conflict_retry:
+                    conflict_retry = True
+                    continue
+                if report:
+                    failing = []
+                    if error.entry is checks.REFUSALS["red"]:
+                        with checks.phase(top, item, "check_recovery"):
+                            failing = worker._failing(branch)
+                            if _rerun(top, item, branch):
+                                continue
+                            if mainred.hold(top, item, failing):
+                                held = (repo.read_state(item, top) or {}).get(mainred.FIELD, "")
+                                return land_outcome.publish(item, "wait", "repair", held)
+                    if repair := land_repair.from_refusal(top, item, repo.read_state(item, top) or state,
+                                                          error, failing=failing):
+                        if rounds >= 1:
+                            rounds += 1
+                            say(f"Stopped after one fix round: {item} still has {repair.what}.")
+                            raise
+                        if repair.kind == "missing_row":
+                            land_repair.apply_plan_repair(top, item, repair)
+                        rounds += 1
+                        step.land_rounds = rounds
+                        step.repair_note = repair.brief
+                        if _handed_out(step, top, f"Fix round {rounds} of 1: the worker fixes {repair.what}."):
+                            return land_outcome.publish(item, "wait", "progress")
+                        step.repair_note = ""
+                        continue
+                raise
     except subprocess.CalledProcessError as error:
         if error.cmd == ["git", "merge"]:
             worker.refuse_blocked_merge(top, item, "land", error.stderr or "")
@@ -435,9 +548,12 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
 
 
 def _needs_merge_cleanup(top: Path, item: str, state: dict) -> bool:
-    ready = repo.ready_path(item, top)
-    receipt = json.loads(ready.read_text(encoding="utf-8")) if ready.is_file() else {}
-    return receipt.get("review") == "clean" and not receipt.get("tidied") and close.merger(top, state) == "agent"
+    try:
+        receipt = json.loads(repo.ready_path(item, top).read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return False
+    return (isinstance(receipt, dict) and receipt.get("review") == "clean"
+            and not receipt.get("tidied") and close.merger(top, state) == "agent")
 
 
 def _save_tool(top: Path, item: str, state: dict, tool: str | None) -> None:
@@ -453,8 +569,10 @@ def conflict_base(top: Path, item: str, default: str) -> str | None:
     return base if base != attempted else None
 
 
-def _repair_conflict(step: argparse.Namespace, top: Path, error: repo.Refused) -> bool:
-    if error.entry is not close.REFUSALS["conflict"]:
+def _repair_conflict(step: argparse.Namespace, top: Path, error: repo.Refused, *,
+                     allow_replay: bool = False) -> bool:
+    allowed = (close.REFUSALS["conflict"], close.REFUSALS["replay_conflict"]) if allow_replay else (close.REFUSALS["conflict"],)
+    if error.entry not in allowed:
         raise error
     close.check_stop(step.item, repo.read_state(step.item, top) or {}, top)
     base = conflict_base(top, step.item, repo.default_branch(top))
@@ -494,7 +612,7 @@ def _problems(top: Path, item: str) -> None:
     """Show the coordinator the evidence that also goes into the worker's brief."""
     state = repo.read_state(item, top) or {}
     findings = score.open_findings(state.get("review") or {})
-    _, failing = worker._fix_round(state)
+    _, failing = worker._fix_round(top, item, state)
     if findings:
         say("Open findings:")
         for finding in findings:
@@ -512,7 +630,7 @@ def _rerun(top: Path, item: str, branch: str) -> bool:
     cfg = repo.config(top)
     if cfg["test_place"] != "ci":
         return False
-    listed = _listed(top, branch)
+    listed = checks.github.pr_checks_listed(top, branch)
     if listed is None:
         return False
     failing = [check for check in listed if check.get("bucket") not in ("pass", "skipping")]
@@ -530,7 +648,7 @@ def _rerun(top: Path, item: str, branch: str) -> bool:
     if _names({run: [text for text in texts if not _workerd(text)]
                for run, texts in logs.items()}, changed):
         return False
-    attempts = {run: _attempt(top, run) for run in logs}
+    attempts = {run: checks.github.run_attempt(top, run) for run in logs}
     if None in attempts.values():
         checks.evidence_pending(item, "the current GitHub check attempt is missing")
     runs: dict[str, list[str]] = {}
@@ -554,16 +672,6 @@ def _rerun(top: Path, item: str, branch: str) -> bool:
     return True
 
 
-def _listed(top: Path, branch: str) -> list[dict] | None:
-    """The pull request's checks. gh exits non-zero when a check fails, so read what it printed either way."""
-    try:
-        listed = json.loads(repo.run("gh", "pr", "checks", branch, "--json", "name,bucket,link",
-                                     cwd=top).stdout)
-    except ValueError:
-        return None
-    return listed if isinstance(listed, list) else None
-
-
 def _own(check: dict, skip: set[int]) -> bool:
     """Forge's own review: its status, and the run of forge.yml's pull_request_target workflow."""
     run = re.search(r"/runs/(\d+)/", check.get("link") or "")
@@ -575,7 +683,7 @@ def _failed_logs(top: Path, branch: str, skip: set[int] = frozenset()) -> dict[s
     """Run id to the full failed-job logs of the checks that failed, leaving out Forge's own review (its
     status, and the "Review pull request" job of a run in skip). None when any other failing check is not
     a "fail" with a job link."""
-    listed = _listed(top, branch)
+    listed = checks.github.pr_checks_listed(top, branch)
     if listed is None:
         return None
     failed: dict[str, list[tuple[str, str]]] = {}
@@ -661,13 +769,17 @@ def _job_log(top: Path, job: str, run: str = "", conclusion: str = "") -> str | 
     return text if not log.returncode or conclusion == "cancelled" else None
 
 
-def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None) -> bool:
+def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None,
+                  tests_only: bool = False) -> bool:
     attempt = ("--attempt", str(exhausted_attempt)) if exhausted_attempt is not None else ()
     shown = repo.run("gh", "run", "view", run, "--json", "jobs", *attempt, cwd=top)
     try:
         jobs = json.loads(shown.stdout)["jobs"] if not shown.returncode else []
     except (ValueError, KeyError, TypeError):
         jobs = []
+    if tests_only:
+        jobs = [job for job in jobs if job.get("name") == "tests"
+                or re.fullmatch(r"test group \d+ of \d+", job.get("name", ""))]
     failed = [job for job in jobs if job.get("conclusion") in
               ("failure", "cancelled", "timed_out", "startup_failure")]
     if not failed:
@@ -684,13 +796,15 @@ def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None) 
     return True
 
 
-def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False) -> str:
+def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False,
+             tests_only: bool = False) -> str:
     """Return the run that is still waiting, or gh for a refusal."""
     from forge.close_remote import write
 
     folder = repo.forge_dir(top) / "reruns"
     receipts = {run: folder / f"{run}-{attempt}" for run in runs}
-    if not confirmed and not all(receipts[run].is_file() or _interruption(top, run) for run in runs):
+    if not confirmed and not all(receipts[run].is_file() or _interruption(top, run, tests_only=tests_only)
+                                 for run in runs):
         return "gh"
     for run in runs:
         def observed():
@@ -713,7 +827,7 @@ def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: 
     # ponytail: FORGE_CHECKS_WAIT is the wait seam, as in checks.wait (tests set 0 to look once).
     deadline = time.monotonic() + float(os.environ.get("FORGE_CHECKS_WAIT", "600"))
     for run in runs:
-        while (_attempt(top, run) or 0) <= attempt:
+        while (checks.github.run_attempt(top, run) or 0) <= attempt:
             left = deadline - time.monotonic()
             if left <= 0:
                 return run
@@ -721,25 +835,21 @@ def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: 
     return ""
 
 
-def _attempt(top: Path, run: str) -> int | None:
-    """The run's latest attempt number, or None when gh can't say."""
-    done = repo.run("gh", "run", "view", run, "--json", "attempt", cwd=top)
-    try:
-        attempt = json.loads(done.stdout).get("attempt") if not done.returncode else None
-    except (ValueError, AttributeError):
-        return None
-    return attempt if isinstance(attempt, int) else None
-
-
 def _merged(top: Path, branch: str) -> bool:
     return (close._pull_request(top, branch) or {}).get("state") == "MERGED"
 
 
-def _check_slot(waiting: bool) -> None:
+def _check_slot(waiting: bool | str) -> None:
     """Lend this child's place during CI, then wait for the queue to return it."""
+    if waiting == "pools":
+        say(SLOT_POOLS)
+        return
     say(SLOT_WAIT if waiting else SLOT_RESUME)
     if not waiting and not sys.stdin.readline():
         raise SystemExit("The land queue ended before this close could resume.")
+
+
+_check_slot._pools = True  # type: ignore[attr-defined] -- signal CI pool updates to land --all
 
 
 def _land_all(only: set[str], left_out: set[str]) -> int:
@@ -792,6 +902,11 @@ def ready_items(top: Path, current: str) -> set[str]:
     return found
 
 
+def land_order(tree: Path, item: str) -> tuple[int, str]:
+    return (int(repo.git("log", "-1", "--diff-filter=A", "--format=%ct", "--",
+                         repo.state_path(item), cwd=tree) or 0), item)
+
+
 def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     """Close and merge every change in close, bases before stacked fixes, otherwise oldest first.
     Run up to the agent places at once. An unready change waits for a ready agent merge or
@@ -800,7 +915,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     default = repo.default_branch(top)
     hold = repo.merge_setting(top) == "agent"
     live = {run.get("item") for run in machine.entries() if run.get("repo_root") == top.as_posix()}
-    changes, needs, stacked, branches = [], {}, {}, {}
+    changes, needs, stacked, branches, item_pools, item_meta = [], {}, {}, {}, {}, {}
     ready_to_merge = set()
     prs = {pr.get("headRefName"): pr for pr in board._machine_prs(top)}
     for branch, tree in _item_worktrees(top):
@@ -813,8 +928,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         state = nextstep.at_ref(top, item, state, prs.get(branch))
         if state.get("status") == "dropped":
             continue
-        age = (int(repo.git("log", "-1", "--diff-filter=A", "--format=%ct", "--",
-                            repo.state_path(item), cwd=tree) or 0), item)
+        age = land_order(tree, item)
         try:
             task.require_active(item, tree)
         except repo.Refused as error:
@@ -840,16 +954,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         else:
             pr = close._pull_request(tree, branch)
             merged = bool(pr and pr.get("state") == "MERGED")
-            ready = None
-            if merged:
-                try:
-                    ready = json.loads(repo.ready_path(item, tree).read_text(encoding="utf-8"))
-                except FileNotFoundError:
-                    pass
-                except (OSError, ValueError, UnicodeDecodeError):
-                    ready = {}
-            if merged and not (isinstance(ready, dict) and ready.get("review") == "clean"
-                               and not ready.get("tidied") and close.merger(tree, state) == "agent"):
+            if merged and not _needs_merge_cleanup(tree, item, state):
                 say(f"Left out {item}: its pull request already merged.")
                 left_out.add(item)
             else:
@@ -862,12 +967,14 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                 if hold and is_ready and close.merger(tree, state) == "agent":
                     ready_to_merge.add(item)
                 changes.append((age, item, files, is_ready))
-                stacked[item] = state.get("stacked_on")
+                stacked[item] = checks.github.item_dependencies(top, item, state)
                 branches[item] = branch
+                item_meta[item], item_pools[item] = checks.github.land_pool_entry(
+                    top, item, tree, state, base=f"origin/{default}", is_ready=is_ready, pr=active_pr, merged=merged)
     changes.sort()
     queued = {item: age for age, item, *_ in changes}
     dependencies = TopologicalSorter({
-        item: [stacked[item]] if stacked[item] in queued else []
+        item: [dep for dep in stacked[item] if dep in queued]
         for _, item, *_ in changes})
     dependencies.prepare()
     available = list(dependencies.get_ready())
@@ -886,111 +993,132 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     main_waits = {}
     collided: dict[str, int] = {}  # how often an item met another change's git lock
 
-    def spawn(item: str) -> tuple[subprocess.Popen, threading.Thread, list[str]]:
-        return _child(top, item, slots)
-
-    while len(finished) < len(changes):
-        # A returning child takes a free place before any new close starts.
-        for item, (child, _, _) in running.items():
-            if slots[item] == SLOT_RESUME and child.poll() is None and (
-                    sum(value == "active" for value in slots.values()) < machine.half_cores()):
-                slots[item] = "active"
-                try:
-                    child.stdin.write("resume\n")
-                    child.stdin.flush()
-                except BrokenPipeError:  # The child ended after poll; the result below owns it.
-                    pass
-        for index, (age, item, files, ready) in enumerate(changes):
-            if item in running or item in finished:
-                continue
-            parent = stacked[item]
-            if parent and parent not in queued and not task._merged(f"origin/{default}", parent, top):
-                needs[item] = (age, *needs[parent][1:]) if parent in needs else (
-                    age, f"its base {parent} is not merged.", f"forge land {parent}")
-                finished.add(item)
-                continue
-            if hold and parent in queued:
-                if parent not in finished:
+    with runner_events.EventWaiter(watch_files=False) as waiter:
+        while len(finished) < len(changes):
+            waiter.begin_pass()
+            before, limit, slot_blocked = len(finished), machine.half_cores(), False
+            busy_pools = checks.github.busy_ci_pools(top)
+            # A returning child takes a free place before any new close starts.
+            for item, (child, _, _) in running.items():
+                if slots[item] == SLOT_RESUME and child.poll() is None:
+                    if sum(value == "active" for value in slots.values()) >= limit:
+                        slot_blocked = True
+                        break
+                    slots[item] = "active"
+                    with suppress(BrokenPipeError):  # The child ended after poll; the result below owns it.
+                        child.stdin.write("resume\n")
+                        child.stdin.flush()
+            for index, (age, item, files, ready) in enumerate(changes):
+                if item in running or item in finished:
                     continue
-                if parent in needs or parent in pending_evidence:
-                    results = needs if parent in needs else pending_evidence
-                    results[item] = (age, *results[parent][1:])
+                deps = stacked[item]
+                missing = next((dep for dep in deps if dep not in queued
+                                and not task._merged(f"origin/{default}", dep, top)), None)
+                if missing:
+                    needs[item] = (age, *needs[missing][1:]) if missing in needs else (
+                        age, f"its base {missing} is not merged.", f"forge land {missing}")
                     finished.add(item)
                     continue
-            # The hold first, so a held change says whom it waits for whatever the places are doing.
-            older = next(((other, min(files & theirs)) for _, other, theirs, _ in changes[:index]
-                          if other not in finished and files & theirs), None)
-            if older and not ready and hold:
-                if item not in waiting:
-                    say(f"{item} waits for {older[0]}: both change {older[1]}.")
-                    waiting.add(item)
-                continue
-            if not ready and any(
-                    not stacked[other] or task._merged(f"origin/{default}", stacked[other], top)
-                    for other in ready_to_merge - finished):
-                continue
-            # Keep queue order: the next change starts once every started one has entered close.
-            if sum(value == "active" for value in slots.values()) >= machine.half_cores() or any(
-                    child.poll() is None and f"Closing {other}." not in lines
-                    for other, (child, _, lines) in running.items()):
-                continue
-            say(f"Starting {item}.")
-            running[item] = spawn(item)
-        for age, item, *_ in changes:
-            if item not in running or running[item][0].poll() is None:
-                continue
-            child, reader, lines = running.pop(item)
-            reader.join()
-            slots.pop(item)
-            child.stdin.close()
-            # Two closes fetching at the same moment can collide on git's lock of a shared ref, and the
-            # retry can collide again, so an item starts again up to twice.
-            # A short network outage is retried the same way.
-            lock = any("cannot lock ref" in line for line in lines)
-            # Forge's own words after the gh read retries ran out count too.
-            pending = any(line.startswith("Evidence is pending: ") for line in lines)
-            net = pending or any(m in line for line in lines
-                                 for m in (*repo.NETWORK, repo.REFUSALS["no_github"][0]))
-            if child.returncode and collided.get(item, 0) < 2 and (lock or net):
-                if not lock:  # wait 10 s, then 30 s, so the two tries span a short outage
-                    time.sleep(float(os.environ.get("FORGE_NETWORK_RETRY_WAIT", "10")) * 3 ** collided.get(item, 0))
-                collided[item] = collided.get(item, 0) + 1
-                say(f"{item} met " + ("another change's git lock" if lock else
-                    "a wait for evidence" if pending else "a short network problem")
-                    + "; starting it again.")
-                running[item] = spawn(item)
-                continue
-            finished.add(item)
-            url = next((line.rsplit(": ", 1)[1] for line in lines
-                        if line.startswith(f"{item} is ready; a human merges")), None)
-            wait_prefix = f"{item} waits for "
-            fix = next((line.removeprefix(wait_prefix).partition(":")[0] for line in lines
-                        if line.startswith(wait_prefix)), None)
-            if child.returncode == 0 and fix:
-                main_waits[item] = fix
-            elif child.returncode == 0 and (queued_url := next((line.removeprefix(
-                    f"{item} is queued on GitHub: ") for line in lines
-                    if line.startswith(f"{item} is queued on GitHub: ")), None)) is not None:
-                queued_prs.append((order[item], f"{item} {queued_url}"))
-            elif child.returncode == 0 and url:
-                ready_prs.append((order[item], f"{item} {url}"))
-                say(f"{item} is ready for a human merge.")
-            elif child.returncode == 0 and _merged(top, branches[item]):
-                merged.append(item)
-                say(f"{item} merged.")
-            elif child.returncode == 0:  # exit 0 is not a merge: GitHub must say so
-                after = next((line[len("Next: "):] for line in reversed(lines) if line.startswith("Next: ")),
-                             f"forge land {item}")  # a subagent handoff names its own next step
-                why = next((line.split(": ", 1)[1].rstrip(".") for line in lines if line.startswith("Fix round ")),
-                           "its builder has the round")
-                needs[item] = (age, f"{why}, so its pull request is not merged yet.", after)
-                say(f"{item} stopped: {needs[item][1]}")
-            elif pending:
-                pending_evidence[item] = _stop(item, age, lines, child.returncode)
-            else:
-                needs[item] = _stop(item, age, lines, child.returncode)
-                say(f"{item} stopped: {needs[item][1]}")
-        time.sleep(0.5)
+                if hold and any(dep in queued for dep in deps):
+                    if any(dep in queued and dep not in finished for dep in deps):
+                        continue
+                    shared_wait = next((dep for dep in deps if main_waits.get(dep) == "the shared check"), None)
+                    if shared_wait:
+                        main_waits[item] = main_waits[shared_wait]
+                        finished.add(item)
+                        continue
+                    failed_dep = next((dep for dep in deps if dep in needs or dep in pending_evidence), None)
+                    if failed_dep:
+                        results = needs if failed_dep in needs else pending_evidence
+                        results[item] = (age, *results[failed_dep][1:])
+                        finished.add(item)
+                        continue
+                # The hold first, so a held change says whom it waits for whatever the places are doing.
+                older = next(((other, min(files & theirs)) for _, other, theirs, _ in changes[:index]
+                              if other not in finished and files & theirs), None)
+                if older and not ready and hold:
+                    if item not in waiting:
+                        say(f"{item} waits for {older[0]}: both change {older[1]}.")
+                        waiting.add(item)
+                    continue
+                if not ready and any(
+                        all(task._merged(f"origin/{default}", dep, top) for dep in stacked[other])
+                        and slots.get(other) != SLOT_WAIT and not (item_pools[other] & busy_pools)
+                        for other in ready_to_merge - finished):
+                    continue
+                if checks.github.land_pool_blocked(
+                        item, item_pools, item_meta, busy_pools, ready_to_merge, running, slots, SLOT_WAIT):
+                    continue
+                # Keep queue order: the next change starts once every started one has entered close.
+                if any(child.poll() is None and f"Closing {other}." not in lines
+                       for other, (child, _, lines) in running.items()):
+                    continue
+                if sum(value == "active" for value in slots.values()) >= limit:
+                    slot_blocked = True
+                    continue
+                say(f"Starting {item}.")
+                running[item] = _child(top, item, slots, waiter)
+            for age, item, *_ in changes:
+                if item not in running or running[item][0].poll() is None:
+                    continue
+                child, reader, lines = running.pop(item)
+                reader.join()
+                slots.pop(item)
+                child.stdin.close()
+                # Two closes fetching at the same moment can collide on git's lock of a shared ref, and the
+                # retry can collide again, so an item starts again up to twice.
+                # A short network outage is retried the same way.
+                lock = any("cannot lock ref" in line for line in lines)
+                # Forge's own words after the gh read retries ran out count too.
+                pending = any(line.startswith("Evidence is pending: ") for line in lines)
+                net = pending or any(m in line for line in lines
+                                     for m in (*repo.NETWORK, repo.REFUSALS["no_github"][0]))
+                if child.returncode and collided.get(item, 0) < 2 and (lock or net):
+                    if not lock:  # wait 10 s, then 30 s, so the two tries span a short outage
+                        time.sleep(float(os.environ.get("FORGE_NETWORK_RETRY_WAIT", "10")) * 3 ** collided.get(item, 0))
+                    collided[item] = collided.get(item, 0) + 1
+                    say(f"{item} met " + ("another change's git lock" if lock else
+                        "a wait for evidence" if pending else "a short network problem")
+                        + "; starting it again.")
+                    running[item] = _child(top, item, slots, waiter)
+                    continue
+                finished.add(item)
+                url = next((line.rsplit(": ", 1)[1] for line in lines
+                            if line.startswith(f"{item} is ready; a human merges")), None)
+                wait_prefix = f"{item} waits for "
+                fix = next((line.removeprefix(wait_prefix).partition(":")[0] for line in lines
+                            if line.startswith(wait_prefix)), None)
+                if child.returncode == 0 and f"{item} waits for the shared check." in lines:
+                    main_waits[item] = "the shared check"
+                elif child.returncode == 0 and fix:
+                    main_waits[item] = f"the fix {fix}"
+                elif child.returncode == 0 and (queued_url := next((line.removeprefix(
+                        f"{item} is queued on GitHub: ") for line in lines
+                        if line.startswith(f"{item} is queued on GitHub: ")), None)) is not None:
+                    queued_prs.append((order[item], f"{item} {queued_url}"))
+                elif child.returncode == 0 and url:
+                    ready_prs.append((order[item], f"{item} {url}"))
+                    say(f"{item} is ready for a human merge.")
+                elif child.returncode == 0 and _merged(top, branches[item]):
+                    merged.append(item)
+                    checks.github.refresh_land_pools(top, default, item_pools, item_meta, finished)
+                    say(f"{item} merged.")
+                elif child.returncode == 0:  # exit 0 is not a merge: GitHub must say so
+                    after = next((line[len("Next: "):] for line in reversed(lines) if line.startswith("Next: ")),
+                                 f"forge land {item}")  # a subagent handoff names its own next step
+                    why = next((line.split(": ", 1)[1].rstrip(".") for line in lines if line.startswith("Fix round ")),
+                               "its builder has the round")
+                    needs[item] = (age, f"{why}, so its pull request is not merged yet.", after)
+                    say(f"{item} stopped: {needs[item][1]}")
+                elif pending:
+                    pending_evidence[item] = _stop(item, age, lines, child.returncode)
+                else:
+                    needs[item] = _stop(item, age, lines, child.returncode)
+                    say(f"{item} stopped: {needs[item][1]}")
+            if len(finished) < len(changes) and len(finished) == before:
+                need_poll = (slot_blocked and sum(value == "active" for value in slots.values()) < machine.half_cores(0)
+                             or bool(busy_pools) and not (checks.github.ci_pool_state(top)["waiting_items"] & running.keys()))
+                waiter.wait(time.monotonic() + 1.0 if need_poll else None)
     stopped = sorted(needs, key=lambda item: needs[item][0])
     ready_prs = [line for _, line in sorted(ready_prs)]  # queue order: bases before stacked fixes
     summary = (f"Merged ({len(merged)}): {', '.join(merged) or 'none'} · Ready to merge ({len(ready_prs)}): "
@@ -1002,8 +1130,8 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         + (f" · Waiting ({len(main_waits) + len(pending_evidence)}): "
            + ", ".join([*main_waits, *pending_evidence]) if main_waits or pending_evidence else "")
         + (f" · Left out ({len(left_out)}): {', '.join(sorted(left_out))}" if left_out else ""))
-    for item, fix in main_waits.items():
-        say(f"- {item}: it waits for the fix {fix}.")
+    for item, reason in main_waits.items():
+        say(f"- {item}: it waits for {reason}.")
     for item in stopped:
         say(f"- {item}: {needs[item][1]}\n  Next: {needs[item][2]}")
     for item, (_, reason, command) in pending_evidence.items():
@@ -1020,7 +1148,7 @@ def _stop(item: str, age: int, lines: list[str], code: int | None) -> tuple[int,
         age, f"its land run ended with exit code {code}.", f"forge land {item}")
 
 
-def _child(top: Path, item: str, slots: dict[str, str]) -> tuple[subprocess.Popen, threading.Thread, list[str]]:
+def _child(top: Path, item: str, slots: dict[str, str], waiter: runner_events.EventWaiter) -> tuple[subprocess.Popen, threading.Thread, list[str]]:
     """forge land <item> in its own process, since close and merge change the working folder; its
     lines come out prefixed with the change's name."""
     code = (f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r}); "
@@ -1032,14 +1160,21 @@ def _child(top: Path, item: str, slots: dict[str, str]) -> tuple[subprocess.Pope
                              encoding="utf-8", errors="replace")
     lines: list[str] = []
     slots[item] = "active"
+    waiter.watch_child(child, tag=("child", item))
 
     def relay() -> None:
         for line in child.stdout:
-            if line.rstrip("\n") in (SLOT_WAIT, SLOT_RESUME):
-                slots[item] = line.rstrip("\n")
-                continue
-            lines.append(line.rstrip("\n"))
-            say(f"{item}: {lines[-1]}")
+            text = line.rstrip("\n")
+            if text == SLOT_POOLS:
+                waiter.signal(("pools", item))
+            elif text in (SLOT_WAIT, SLOT_RESUME):
+                slots[item] = text
+                waiter.signal(("slot", item))
+            else:
+                lines.append(text)
+                say(f"{item}: {text}")
+                if text == f"Closing {item}.":
+                    waiter.signal(("closing", item))
     reader = threading.Thread(target=relay, daemon=True)
     reader.start()
     return child, reader, lines
@@ -1055,11 +1190,11 @@ COMMANDS = [{
              (("--all",), {"action": "store_true",
                            "help": "close and merge every change in close, oldest first"})],
     "position": 165,
-    "listing": "| `forge land <item>` / `forge land <item> <item> ...` / `forge land --all` | Builds, closes, "
-               "runs at most one fix round and merges a task or fix where the repo allows agent merges; "
-               "`--all` closes and merges every change in close, and several named items only those, oldest "
-               "first, several at a time, with its own close and checks for each item; `--note \"<text>\"` "
-               "guides one item's first round and "
-               "`--tool <family>` chooses one item's builder; run it in "
-               "the background |",
+    "listing": (
+        "| `forge land <item>` / `forge land <item> <item> ...` / `forge land --all` | Builds, closes, "
+        "runs at most one fix round and merges a task or fix where the repo allows agent merges; "
+        "`--all` closes and merges every change in close, and several named items only those, oldest "
+        "first, several at a time, with its own close and checks for each item; `--note \"<text>\"` "
+        "guides one item's first round and `--tool <family>` chooses one item's builder; run it in the background |"
+    ),
 }]

@@ -16,8 +16,8 @@ from test_runner_moves_approved_work_to_merge import (
     _wait_for,
     runner_cleanup,  # noqa: F401
 )
-from test_runner_plans_a_story_to_approval import _plan_stub
-from test_story import approved_constitution
+from test_runner_plans_a_story_to_approval import _plan_stub, _reader_sequence
+from test_story import approved_constitution, worktree
 from test_task import story
 
 STORY = "FIX-FORGE-CHECKS-FOR-FILE-OVERLAPS-WITHIN-A"
@@ -29,7 +29,8 @@ def test_1_writer_sees_paths_owned_by_started_parts(land, tmp_path, monkeypatch)
     approved_constitution(repo)
     _install_process_tracker(land, tmp_path)
     _agent(land, 'tools = "claude"\n')
-    turns = _plan_stub(land) / "plan-turns.jsonl"
+    bin_dir = _plan_stub(land)
+    turns = bin_dir / "plan-turns.jsonl"
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
 
     story(repo)
@@ -37,6 +38,7 @@ def test_1_writer_sees_paths_owned_by_started_parts(land, tmp_path, monkeypatch)
     assert started.returncode == 0, started.stdout + started.stderr
     made = repo.forge("story", "new", "PLAN", "Change small basket screen spacing")
     assert made.returncode == 0, made.stdout + made.stderr
+    _reader_sequence(bin_dir, worktree(repo, "story/PLAN"), ["No findings."])
 
     monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
     woke = repo.forge("next")

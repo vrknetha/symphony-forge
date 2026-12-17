@@ -286,6 +286,9 @@ def next_lines(top: Path, history: dict | None = None) -> list[str]:
     if queue is not None:
         paths = set(queue["states"]) | queue["landed_fixes"]
     items = rows(top, landed_paths=paths, queue=queue)
+    stale = stale_rows(items)
+    stale_ids = {id(row) for row, _ in stale}
+    now = time_records.when(repo.now())
     lines = []
     merged = []
     for row in items:
@@ -298,9 +301,12 @@ def next_lines(top: Path, history: dict | None = None) -> list[str]:
         else:
             progress = f" ({row['done']} of {row['parts']} parts merged)" if row.get("done") else ""
             question = f" Question: {row['question']}" if row.get("question") else ""
-            lines.append(f"{title} is {state}{progress}.{question}")
+            age = ""
+            if "start" in row and id(row) not in stale_ids and now and (moved := time_records.when(row["moved"])):
+                age = f" Idle for {time_records.plain((now - moved).total_seconds())}."
+            lines.append(f"{title} is {state}{progress}.{age}{question}")
 
-    for row, days in stale_rows(items):
+    for row, days in stale:
         key, title = row["key"], row["title"]
         if row.get("fix"):
             later = repo.quote(f"Do this later: {title} (kept on fix {key})")

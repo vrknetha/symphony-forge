@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_reclaimable_memory.py\tFollow-up: avoid requiring an exact sysctl argument order",
+      "kind": "edge",
+      "path": "tests/test_reclaimable_memory.py",
+      "line": 144,
+      "text": "Follow-up: avoid requiring an exact sysctl argument order",
+      "from": "review",
+      "item": "fix-macos-memory-status-level",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_reclaimable_memory.py\tGate: proof list",
+      "kind": "edge",
+      "path": "tests/test_reclaimable_memory.py",
+      "line": 97,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "fix-macos-memory-status-level",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

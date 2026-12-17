@@ -9,6 +9,7 @@ import zipfile
 import pytest
 
 from conftest import IDLE_MACHINE
+from installed_release import uv_no_index_config
 from test_close import env  # noqa: F401 - reuse the configured client and service stubs
 from test_proto_signoff import SOL_HIGH, _client, _decision
 
@@ -71,7 +72,7 @@ def wheel_command(installed, tmp_path, monkeypatch):
 def installed_command(scripts, tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(scripts) + os.pathsep + os.environ["PATH"])
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
-    monkeypatch.setenv("UV_NO_INDEX", "1")
+    monkeypatch.setenv("UV_CONFIG_FILE", uv_no_index_config(tmp_path))
     monkeypatch.setenv("UV_NO_CACHE", "1")
     monkeypatch.delenv("UV_FIND_LINKS", raising=False)
     monkeypatch.delenv("PYTHONPATH", raising=False)
@@ -87,8 +88,8 @@ def installed_command(scripts, tmp_path, monkeypatch):
 @pytest.mark.parametrize("flow", ["close", "canvas-signoff"])
 def test_3_core_closes_work_offline(flow, repo, request, monkeypatch, tmp_path):
     if flow == "canvas-signoff":
-        run = request.getfixturevalue("wheel_command")
         dist = request.getfixturevalue("companion_feed")
+        run = request.getfixturevalue("wheel_command")
         fix, answers, queue = _client(repo, tmp_path, monkeypatch, working_build=False)
         created = run("decision", "new", "client-signoff", cwd=fix)
         assert created.returncode == 0, created.stdout + created.stderr

@@ -1,0 +1,146 @@
+{
+  "accounting_since": "2026-12-15T02:03:25.786533+00:00",
+  "branch": "task/FORGE-NOMISS-1-SHIP",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_1_upgrade_to_installed_release_continues_during_runs() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 553,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_1_upgrade_to_installed_release_continues_during_runs",
+      "work": 2
+    },
+    {
+      "area": "test_1_upgrade_to_installed_release_continues_during_runs() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 623,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches, never internal record formats",
+      "work": 2
+    },
+    {
+      "area": "_install_commit_only_claim_hook() in tests/test_runner_unfinished_work.py",
+      "file": "tests/test_runner_unfinished_work.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 48,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: A path written into a file or compared as text goes through json.dumps or as_posix",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 156,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 4,
+      "security": false,
+      "title": "Not done: The coordinator guide explains how stops, questions, and teammate recovery work.",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "dc0114e0e9fdf7a0f00e1b6f21ecb6e95a258b33886b7bfe946c6a2a58b9a551",
+    "changed": "722a1c2799047d68aea0052ba6b10891b31260f6f06faaa43d30df4a7f8d3a6c",
+    "commit": "2251f437fd9375b104c9a3b7b95aa4d56b40b2ec",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a teammate tries to recover published work while the original owner's laptop is offline.\nThe guide says teammates can claim a pull request's exact tip while offline. The recovering teammate needs remote access, as `src/forge/runner_claim.py:144\u2013150` runs `git ls-remote` and `git fetch`. It is the original owner's laptop that can be offline. The guide also promises daily reminders without explaining that reminders require an existing runner pass, and line 172 tells coordinators to ask only on a notice despite supported machines without desktop notifications. Clarify these conditions and direct coordinators to pending questions in `forge next` or the board. Update `tests/test_runner_wait_for_stop.py:33\u201336`, which currently requires the misleading wording in every installed guide.",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 156,
+        "priority": "P1",
+        "title": "Not done: The coordinator guide explains how stops, questions, and teammate recovery work.",
+        "work": 2
+      }
+    ],
+    "id": "70fa61a6-5c16-4434-96e5-20de410c1c5a",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T00:20:24.289221+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:00:40.261931+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6bbd0940-a141-4078-80f0-2cd7bc5962d5"
+    },
+    {
+      "at": "2026-12-15T02:03:25.771770+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T02:06:37.951565+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T03:21:59.486265+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T03:23:52.852854+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T03:33:32.228347+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T04:19:04.174396+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T04:52:10.804810+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T05:58:02.507788+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T06:23:01.589827+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "59c0e154-ad47-4cfe-84cf-9528e110ce99",
+    "head": "dacbf5f4dc1f7faa9d588a91451169c0cf8e2fd3",
+    "keys": {},
+    "round": 3
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

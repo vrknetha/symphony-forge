@@ -15,7 +15,7 @@ import sys
 from tempfile import TemporaryDirectory
 from typing import Callable
 
-from forge import __version__, codex, deny, machine, repo
+from forge import __version__, codex, deny, machine, read_notes, repo
 from forge.adapters import antigravity as transport
 from forge.adapters.antigravity import (
     FULL_FLAGS, INSTALL as INSTALL, MINIMUM as MINIMUM, OLD as OLD, PROGRAM, SIGNED_OUT,
@@ -457,6 +457,7 @@ def require_unfiltered(top: Path, paths: list[str]) -> None:
 
 
 def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
+         read_result: dict | None = None,
          kind: str = "grill", again: str | None = None,
          exact_effort: bool = False, ask_key: str | None = None, resume: str | None = None,
          on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
@@ -481,7 +482,7 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
         resume = (codex.record(top, target, "Grill").get("antigravity") or {}).get("id")
     temporary = kind in ("explore", "ask") and not ask_key
     with (TemporaryDirectory(dir=folder, prefix="explore-") if temporary else nullcontext()) as scratch, \
-            repo.record_run(top, target, "ask" if kind == "ask" else "read",
+            read_notes.record_run(top, target, "ask" if kind == "ask" else "read", read_result,
                             family="antigravity", **models) as ran:
         if ask_key:
             cwd = folder / "ask" / ask_key

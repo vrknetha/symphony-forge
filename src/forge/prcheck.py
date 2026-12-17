@@ -105,18 +105,18 @@ jobs:
 
   tests:
     needs: docs-check
-    if: always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
-    name: test group ${{ matrix.group }} of ${{ needs.docs-check.outputs.shared-inputs == 'true' && <shared-groups> || needs.docs-check.outputs.one-group == 'true' && 1 || <groups> }}
+    if: cancelled() == false && (<batch> || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
+    name: test group ${{ matrix.group }} of ${{ <use-full-groups> && <shared-groups> || needs.docs-check.outputs.one-group == 'true' && 1 || <groups> }}
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(needs.docs-check.outputs.shared-inputs == 'true' && '<shared-group-list>' || needs.docs-check.outputs.one-group == 'true' && '[1]' || '<group-list>') }}
+        group: ${{ fromJSON(<use-full-groups> && '<shared-group-list>' || needs.docs-check.outputs.one-group == 'true' && '[1]' || '<group-list>') }}
     runs-on: <test-runner>
     env:
       UV_FROZEN: '1'
       FORGE_MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
       FORGE_GROUP: ${{ matrix.group }}
-      FORGE_GROUPS: ${{ needs.docs-check.outputs.shared-inputs == 'true' && '<shared-groups>' || needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}
+      FORGE_GROUPS: ${{ <use-full-groups> && '<shared-groups>' || needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}
 <containers><tests-timeout>    steps:
       - uses: actions/checkout@v7
         with:
@@ -125,6 +125,10 @@ jobs:
           persist-credentials: ${{ github.event_name == 'pull_request' }}
       - if: github.event_name == 'pull_request'
         run: git remote set-head origin --auto
+      - if: github.event_name == 'push'
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: git remote set-head origin "<default-branch-env>"
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -142,18 +146,22 @@ jobs:
       - if: steps.parent-tests.outputs.parent-conclusion == 'failure'
         run: exit 1
 <npm-cache><node><test-install><browser-packages>      - run: <test>
-<test-env>        if: steps.parent-tests.outputs.reuse != 'true'
+<test-env>        if: steps.parent-tests.outputs.reuse != 'true' && github.event_name != 'push'
+      - if: github.event_name == 'push'
+        run: forge test --full
+        env:
+          GH_TOKEN: ${{ github.token }}
 <screens-upload>
   tests-passed:
     # Skipped jobs can satisfy a required check. Use its name only on events that run it.
     needs: [docs-check, tests]
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
-    name: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'tests' || 'Pull request tests inactive' }}
+    if: always() && (<test-event>)
+    name: ${{ (<test-event>) && 'tests' || 'Pull request tests inactive' }}
     runs-on: <runner>
     steps:
 <group-warning>      - env:
           TEST_GROUP_RESULT: ${{ needs.tests.result }}
-          DOCS_CHECK: ${{ github.event_name == 'merge_group' && 'success' || needs.docs-check.result }}
+          DOCS_CHECK: ${{ github.event_name != 'pull_request' && 'success' || needs.docs-check.result }}
           DOCS_ONLY: ${{ needs.docs-check.outputs.docs-only }}
         shell: bash
         run: test "$DOCS_CHECK" = success && { test "$TEST_GROUP_RESULT" = success || { test "$DOCS_ONLY" = true && test "$TEST_GROUP_RESULT" = skipped; }; }
@@ -228,6 +236,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - if: steps.pull.outputs.number != ''
+        run: git remote set-head origin --auto
       - uses: astral-sh/setup-uv@v6
         if: steps.pull.outputs.number != ''
         with:
@@ -312,6 +322,7 @@ QUEUE_REVIEW = """\
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - run: git remote set-head origin --auto
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -574,7 +585,7 @@ CHOOSE = r"""          pin() {
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge import board_facts, quicktest, sync
+    from forge import board_facts, pr_database, quicktest, sync
 
     if repo.sample_data(top, cfg):
         return {}
@@ -638,9 +649,13 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     full_warning = quicktest.group_warning(top, {**cfg, "fast_test": ""})
     full_groups = (1 if full_warning else configured_groups if configured_groups is not None
                    else 6 if repo.pytest_split(top, cfg["test"]) else 1)
-    fixed = re.search(r"\{group\}/([1-9]\d*)\b", cfg["test"] or change_command)
+    full_command = cfg["test"] or change_command
+    fixed = re.search(r"\{group\}/([1-9]\d*)\b", full_command)
+    if not fixed and "{group}" in full_command:
+        fixed = re.search(r"(?:^|\s)--splits(?:=|\s+)([1-9]\d*)\b", full_command)
     shared_groups = int(fixed[1]) if fixed else full_groups if cfg["test"] else groups
     ci_tests = repo.test_place(cfg) == "ci" and "tests" in cfg.get("checks", [])
+    db_tests = ci_tests and not source and (top / pr_database.CONFIG_PATH).is_file()
     browser_ci = not source and (
         any(name in package.get(field, {}) for field in ("dependencies", "devDependencies")
             for name in ("@playwright/test", "playwright"))
@@ -706,6 +721,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                      "          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}\n")
     full_npm_cache = npm_cache.replace("        if: steps.parent-tests.outputs.reuse != 'true'\n", "")
     full_triggers = "  schedule:\n    - cron: '0 3 * * *'\n  workflow_dispatch:\n" if full_run else ""
+    if ci_tests:
+        full_triggers += "  push:\n    branches: ['forge-batch/**']\n"
     cpu_sample = cpu_report = test_id = ""
     if source and test_runner.startswith("ubuntu-"):
         # Aggregate user, nice, system, IRQ and soft IRQ ticks across all runner CPUs.
@@ -744,7 +761,6 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                   "      FORGE_GROUP: ${{ matrix.group }}\n"
                   "      FORGE_GROUPS: '<groups>'\n"
                   "<containers>      GH_TOKEN: ${{ github.token }}\n"
-                  "    timeout-minutes: 60\n"
                   "    steps:\n"
                   "<cpu-sample>"
                   "      - uses: actions/checkout@v7\n"
@@ -803,7 +819,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     if full_warning and not warning:
         full_suite = full_suite.replace("    steps:\n", "    steps:\n      - run: " + json.dumps(
             'echo "::warning::' + full_warning + '"') + "\n", 1)
-    template = WORKFLOW
+    template = pr_database.apply_workflow(WORKFLOW) if db_tests else WORKFLOW
     if (("{groups}" not in change_command and not repo.pytest_split(top, change_command))
             or re.search(r"(?:\{group\}|--shard=\d+)/\d+", change_command)):
         # A fixed shard count must keep every shard, even for a small change.
@@ -819,17 +835,17 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             "      - run: echo 'The trusted Forge review follows this run.'\n"
             "<full-suite-job>"
         )
-    elif groups == shared_groups == 1 and test_runner == regular_runner:
+    elif groups == shared_groups == 1 and test_runner == regular_runner and not db_tests:
         start = template.index("  docs-check:\n")
         tests = template.index("  tests:\n", start)
         runner = template.index("    runs-on:", tests)
         end = template.index("  tests-passed:\n", runner)
         single = ("  tests:\n"
-                  "    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'\n"
-                  "    name: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && 'tests' || 'Pull request tests inactive' }}\n"
+                  "    if: <test-event>\n"
+                  "    name: ${{ (<test-event>) && 'tests' || 'Pull request tests inactive' }}\n"
                   + template[runner:end])
         single = single.replace("${{ matrix.group }}", "'1'").replace(
-            "${{ needs.docs-check.outputs.shared-inputs == 'true' && '<shared-groups>' || "
+            "${{ <use-full-groups> && '<shared-groups>' || "
             "needs.docs-check.outputs.one-group == 'true' && '1' || '<groups>' }}", "'1'")
         single = single.replace("    steps:\n", "    steps:\n<group-warning>", 1)
         for output in ("reuse", "parent-conclusion"):
@@ -844,11 +860,11 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         if windows != regular_runner.startswith("windows-"):
             docs_test = windows_test if regular_runner.startswith("windows-") else plain_test
             template = template.replace("      - run: <test>\n<test-env>"
-                "        if: steps.parent-tests.outputs.reuse != 'true'\n",
+                "        if: steps.parent-tests.outputs.reuse != 'true' && github.event_name != 'push'\n",
                 "      - run: " + json.dumps(docs_test) + "\n<test-env>"
                 "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests == 'true'\n"
                 "      - run: <test>\n<test-env>"
-                "        if: steps.parent-tests.outputs.reuse != 'true' && needs.docs-check.outputs.docs-tests != 'true'\n")
+                "        if: steps.parent-tests.outputs.reuse != 'true' && github.event_name != 'push' && needs.docs-check.outputs.docs-tests != 'true'\n")
     selector = "steps.parent-tests" if "  docs-check:\n" not in template else "needs.docs-check"
     setup = "" if source else CI_SETUP_STEP
     test_setup = setup + "        if: steps.parent-tests.outputs.reuse != 'true'\n" if setup else ""
@@ -867,12 +883,17 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
           include-hidden-files: true
 """ if not source else "")
                 .replace("<full-triggers>", full_triggers)
+                .replace("<test-event>", "github.event_name == 'pull_request' || github.event_name == 'merge_group' || <batch>")
+                .replace("<batch>", "(github.event_name == 'push' && github.event.deleted == false)")
+                .replace("<use-full-groups>", "(github.event_name == 'push' || needs.docs-check.outputs.shared-inputs == 'true')")
                 .replace("<full-suite-job>", full_suite)
                 .replace("<cpu-sample>", cpu_sample)
                 .replace("<full-test-id>", test_id)
                 .replace("<browser-packages>", test_setup + browser_packages.replace(
                     "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))
                 .replace("<full-browser-packages>", setup + browser_packages.replace("<reuse-condition>", ""))
+                .replace("<database-setup>", setup)
+                .replace("<database-runner>", json.dumps(test_runner))
                 .replace("      - uses: astral-sh/setup-uv@v6\n",
                          "      - uses: astral-sh/setup-uv@v6\n"
                          "        id: setup-uv\n"
@@ -925,6 +946,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<shared-groups>", str(shared_groups))
                 .replace("<shared-group-list>", str(list(range(1, shared_groups + 1))))
                 .replace("<test-runner>", json.dumps(test_runner))
+                .replace("<default-branch-env>", "$env:DEFAULT_BRANCH" if windows else "$DEFAULT_BRANCH")
                 .replace("<runner>", json.dumps(regular_runner)))
     if not source:
         header, _, body = workflow.partition("\n")
@@ -939,11 +961,14 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                .replace("<install>", "uv tool install ." if source else sync.install_line("${FORGE_RELEASE#v}"))
                .replace("<runner>", json.dumps(regular_runner))
                .replace("<dispatch-workflow>", quote(dispatch_workflow or "", safe="")))
-    return {WORKFLOW_PATH: workflow,
-            REVIEW_WORKFLOW_PATH: trusted,
-            ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
-            ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
-                .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
+    shipped = {WORKFLOW_PATH: workflow,
+               REVIEW_WORKFLOW_PATH: trusted,
+               ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
+               ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
+                   .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
+    if db_tests:
+        shipped[pr_database.SCRIPT_PATH] = Path(pr_database.__file__).read_text(encoding="utf-8")
+    return shipped
 
 
 def workflow_entries(text: str) -> dict:
@@ -991,6 +1016,7 @@ def pr_check(args: argparse.Namespace) -> int:
         default = (json.loads(Path(event).read_text(encoding="utf-8"))["repository"]["default_branch"]
                    if event else repo.default_branch(top))
         if not task._merged(f"origin/{default}", parent, top):
+            _mark_review_pending()
             repo.refuse(REFUSALS["stacked"], item=item, parent=parent, default=default)
     changed = repo.git("diff", "--name-only", f"{base}...{head}", cwd=top).splitlines()
     proof_base = base
@@ -1028,15 +1054,16 @@ def pr_check(args: argparse.Namespace) -> int:
                     and not docskip.names_plan_test(review.commit_paragraph(
                         top, proof_base, "Proof list:", head))):
                 print(f"Done-when proof: {proof.CI_DOCS_ONLY}", flush=True)
+    from forge import review_skip
+
     result = state.get("review")
     if isinstance(result, dict) and isinstance(result.get("findings"), list):
         review.bound_review(top, item, state, result, head)
     if not (isinstance(result, dict) and isinstance(result.get("findings"), list)
             and isinstance(result.get("dismissals"), list)):
         # Keep the command's refusal, but let the trusted workflow distinguish the first push.
-        if result is None and os.environ.get("GITHUB_OUTPUT"):
-            with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-                output.write("review-pending=true\n")
+        if result is None:
+            _mark_review_pending()
         problem = "missing"
     elif not _on_branch(top, str(result.get("commit", "")), head):
         problem = "for a commit that isn't part of this branch"
@@ -1045,12 +1072,20 @@ def pr_check(args: argparse.Namespace) -> int:
         problem = "out of date: the product files or what the change must do changed after it"
     elif review.blocking(result):
         problem = "blocked by serious findings no one fixed or dismissed"
+    elif mech_problem := review_skip.mechanical_problem(top, item, state, cfg, base, head, result):
+        problem = mech_problem
     elif state.get("tests"):  # upgrade PRs run the previous release's check; CI's tests check covers them
         problem = "blocked by local tests that failed"
     else:
         print(f"forge-pr-check passed for {branch}.")
         return 0
     repo.refuse(REFUSALS["not_reviewed"], branch=branch, problem=problem, item=item)
+
+
+def _mark_review_pending() -> None:
+    if path := os.environ.get("GITHUB_OUTPUT"):
+        with Path(path).open("a", encoding="utf-8") as output:
+            output.write("review-pending=true\n")
 
 
 def pull_request_test_base(top: Path, remote: str) -> str:

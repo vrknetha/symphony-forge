@@ -22,14 +22,17 @@ def work_log(top: Path, item: str) -> Path:
 
 
 def record_timing(top: Path, item: str, step: str, start: str, clock: float,
-                  outcome: str, model: dict[str, str] | None = None, *, worker_round: int | None = None) -> None:
+                  outcome: str, model: dict[str, str] | None = None, *,
+                  worker_round: int | None = None, cause: str | None = None,
+                  after_clean: bool | None = None, mechanical: bool | None = None) -> None:
     """Append a best-effort timing in the shared, uncommitted Git directory."""
     if worker_round is None:
         worker_round = (repo.read_state(item, top) or {}).get("round", 0)
     # Timing is diagnostic. An unwritable Git directory must not fail the command.
     with suppress(OSError):
         event_log.record_timing(repo.forge_dir(top), item, step, start, clock, outcome, model,
-                                worker_round=worker_round)
+                                worker_round=worker_round, cause=cause,
+                                after_clean=after_clean, mechanical=mechanical)
 
 
 def record_event(top: Path, item: str, event: str, **fields: Any) -> str:
@@ -45,6 +48,8 @@ def record_event(top: Path, item: str, event: str, **fields: Any) -> str:
 @contextmanager
 def record_run(top: Path, item: str, kind: str, **fields: Any):
     """Keep starts and ends even for a run entirely between two board refreshes."""
+    if kind == "ask":
+        fields["checkout"] = top.resolve().as_posix()
     identity = record_event(top, item, "run start", kind=kind, **fields)
     result = {"outcome": "failed", "run_id": identity,
               **{key: fields[key] for key in ("family", "model", "effort") if fields.get(key)}}
@@ -303,11 +308,15 @@ def attempt_ended(top: Path, lane_id: str) -> bool:
 def read(top: Path) -> list[dict[str, Any]]:
     from forge import item_time, machine
 
+    folder = repo._common_path(top) / "forge"
+    if not folder.is_dir():
+        return []
+
     def interrupted(open_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         identities = machine._identities({row["process"]["pid"] for row in open_runs})
         return [start for start in open_runs if not machine._running(start["process"], identities)]
 
-    rows = event_log.read(repo.forge_dir(top), interrupted, repo.command_fact("retained history", top, dict))
+    rows = event_log.read(folder, interrupted, repo.command_fact("retained history", top, dict))
     # Keep the parent's interruption in history, but its child can still own a live test lane.
     interrupted_tests = {row.get("run_id") for row in rows if row.get("event") == "run end"
                          and row.get("kind") == "test" and row.get("end_known") is False}

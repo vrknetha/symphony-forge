@@ -46,10 +46,8 @@ $story_files
 
 Fix and commit merge conflicts from `forge land`. Ask the owner if you need a product decision.
 
-In the Forge source repo, resolve guide body conflicts in `src/forge/templates/skill.md`.
-Body-only edits reach both hosts immediately. If the generated entries conflict or need refreshing,
-run `uv run --frozen forge sync` and stage the refreshed entries before committing.
-If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
+In the Forge source repo, resolve guide conflicts in `src/forge/templates/skill.md`, run
+`uv run --frozen forge sync` if generated entries conflict, and align `docs/guide.md` if it conflicts.
 
 $delegation
 - Edit files only inside this checkout.
@@ -59,7 +57,7 @@ $delegation
   covered by the task (including its Done-when details) names `forge.toml`.
   It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
   passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
-  unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
+  unchanged. Initial adoption keeps its new settings until its first pull request merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
 - Antigravity reviews, cold reads and asks run in a throwaway clone with a full shell.
@@ -100,6 +98,8 @@ $delegation
   `forge work <item> --note "<answer>"`. A recorded allowance or amendment clears the question
   that names its command. Other blocks stay open.
   A recorded allowance or amendment also clears a second question in the same paragraph.
+
+The coordinator can send a note during your turn. Follow it within the item's Scope.
 
 <!-- if coordinator -->
 ## From the coordinator
@@ -186,10 +186,11 @@ Other agent-recorded allowances must match the whole diff.
 
 Every `Not done:` finding blocks a fix, including one about builder details.
 An unmet Done-when item blocks even below the score bar or in a light review.
-If close prints a `forge fix amend` step, wait for the coordinator to update Done when before
-more work. Leave dropping or restoring the fix to the owner and coordinator. A dropped fix
-must be restored before its checkout can be used for another fix. Leave the files Forge kept
-until the owner decides what to do with them.
+If close prints `forge fix amend`, wait for the coordinator to update Done when. For a confirmed
+regression, the coordinator links it with `--regression-of <origin>` and `--escape-kind` on
+`forge fix start` or `fix amend`. Only the owner and coordinator drop or restore a fix (restore
+before reusing its checkout). Confirmed merges save local work under `.git/forge/recovery/<item>/`;
+leave kept files for the owner (see `run-reference.md`).
 
 Never run `forge fix allow-large`. After the owner agrees, the coordinator can record the fix allowance during an open round.
 If the commit hook refuses a fix that exceeds five files, stop and report the refusal in your last message.
@@ -249,6 +250,7 @@ For Vitest filters, the `--test-name-pattern` spelling is not seen, so use `--te
 In CI-test repos, local `forge test --change` runs separate lint and type checks.
 Pull request CI runs tests and sends failures to the next build round.
 Keep the full nightly suite in `test` and change selection in `fast_test`.
+Run `forge test --full` only on the default branch after merge, never on a worker branch (it refuses worker branches and commits that differ from the default branch). To prove the full suite on a worker branch, run `forge.toml`'s configured `test` command directly alongside your normal test step.
 
 During adoption review, name cheap whole-repo checks that read shared files without imports,
 such as rule checks, file inventories and configuration checks. Changed-only selection can miss
@@ -274,6 +276,9 @@ the Proof list instead of the Tests column.
 
 List required pytest files or node IDs in `.forge/always-tests.txt`, one per line.
 They join `always_test` even for broad selections and docs-only changes.
+
+With `.forge/database-tests.toml`, PR and merge queue CI runs only changed database groups in
+sequence against a temporary database, and main runs the full suite.
 
 You may update tests when Done-when deliberately changes behaviour: explain the old and new contract in
 the test and handoff, and never weaken a test to hide a defect. Call a test failure
@@ -424,7 +429,7 @@ Simplest option: <the first rung of the ladder that works, and why; for each che
 Existing code reused: <the existing code you will use, or none and why>
 
 Use `git commit --allow-empty` with that paragraph in the commit body. Keep the original
-three lines. Forge copies them into the pull request summary and gives them to the reviewer.
+three lines. Forge puts them in Forge run details and gives them to the reviewer.
 Answer these principles in the three lines:
 
 Four principles govern every change.
@@ -559,9 +564,6 @@ text, low contrast or a wrong address. To waive one kind, add `waive: { '<kind>'
 Use only test data in screenshots. In CI-test repos, leave tests outside the round check to pull request CI.
 Review can use screenshots from that run for the reviewed commit. In local-test repos with browser
 tests, run them after your last commit for the review screenshots.
-On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
-A step that reaches Playwright through another file still runs. Pull request checks and close
-keep their configured browser steps.
 The rendered check runs with browser tests in the full test command and nightly full run.
 For Forge's separate browser job, follow this default.
 Keep all browser projects in the nightly full command and outside `fast_test`.
@@ -676,6 +678,7 @@ lines that name its ID in the same change.
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
+Eligible in-place edits to ordinary `docs/` Markdown or client-facing release-note bullets pass a mechanical review check without calling a model; the accuracy and completeness of the prose remain the author's responsibility, and required tests and pull-request checks still run.
 
 Before close, put a `Proof list:` paragraph in your last commit message (close reads commit messages only, not your report; `forge handback` copies a Proof list from your report into a commit only when you wrote none): each covered item has a numbered line `- <n>: <test> (<decision>)` (a fix uses `- Done when:`, and `- 1, 3:` covers two items), naming a pytest node ID or file, or a Vitest or Playwright file with an optional title in backticks, such as `path.test.ts::title` or `path.spec.ts::suite > title`; the decision is `reuse`, `extend <closest test>`, or `new; closest <test or none>; proves <outcome>`, and `check:` replaces the test only for an item that changes only settings, docs or tests, or whose proof can exist only after the merge (naming the check).
 Write no test results: close refuses an item with no test, a named test that is not on the branch, and a named pytest test that did not run, failed or was skipped. Name any other check with its result. Every commit's `Proof list:` carries

@@ -100,7 +100,11 @@ def test_1_next_recovers_each_item_once(repo, gh):
                  "conflict", "SHOP/SAVE", "PLAN"):
         assert queue.stdout.count(f"[{item}]") == 1, queue.stdout
     assert "[PLAN/SAVE]" not in queue.stdout
-    assert "[PEER/SAVE] · Can start now · Start building." in queue.stdout, queue.stdout
+    # Old contract: unassigned parts with no verifiable approver showed Can start now.
+    # New contract: they show Waiting with the plain-English approver reason.
+    assert ("[PEER/SAVE] · Waiting · Automatic start cannot verify the approver. "
+            "Assign it to yourself with forge assign, or start it manually with forge task start."
+            in queue.stdout), queue.stdout
     assert "[PEER]" not in queue.stdout
     assert "[SHOP/OLD]" not in queue.stdout
     assert "[checkout-only] · Held · You paused this work." in queue.stdout

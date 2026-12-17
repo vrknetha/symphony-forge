@@ -1,15 +1,19 @@
 """Run one step of a local story's plan for the background runner."""
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
+from contextlib import ExitStack
 from pathlib import Path
-from typing import BinaryIO
+from typing import Any, BinaryIO
 
 from forge import agent_tools, antigravity, approval, box_rounds, codex, design, machine, nextstep, repo, roles, routing, runner, story, task, worker
 
 QUESTION = "### Question for the owner"
+APPROVAL = "The plan is ready for your approval."
+DESIGN_QUESTION = "Can you add the screen design and link it in the plan?"
 EVIDENCE = "<Evidence, edge cases and the tests that prove item 1.>"
 
 
@@ -25,8 +29,10 @@ def eligible(key: str, folder: Path, lock_path: Path) -> bool:
     return approval.waiting_digest(key, folder) is not None
 
 
-def _needs_owner(key: str, question: str) -> int:
+def _needs_owner(key: str, question: str, step: str = "") -> int:
     print(f"The plan for {key} needs you.\n{question}")
+    if step:
+        print(step)
     return 1
 
 
@@ -134,10 +140,10 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
         elif any(line.startswith("Next: give finding ") and line.endswith(f", then forge read {key}")
                  for line in lines):
             step = "answer"
-        elif any(line.startswith(f"Next: forge read {key} --resolve ") for line in lines):
-            return _needs_owner(key, story.read_question(text, (folder / notes).read_text(encoding="utf-8")))
+        elif choice := next((line for line in lines if line.startswith(f"Next: forge read {key} --resolve ")), ""):
+            return _needs_owner(key, story.read_question(text, (folder / notes).read_text(encoding="utf-8")), choice)
         elif any(" is waiting for approval" in line for line in lines):
-            return _needs_owner(key, "The plan is ready for your approval.")
+            return _needs_owner(key, APPROVAL)
         else:
             return 3
 
@@ -147,7 +153,7 @@ def _step(top: Path, key: str, folder: Path, lock: BinaryIO) -> int:
         try:
             design.check(folder, text)
         except repo.Refused:
-            return _needs_owner(key, "Can you add the screen design and link it in the plan?")
+            return _needs_owner(key, DESIGN_QUESTION)
         result = subprocess.run(
             runner._child_cmd(["read", key]), cwd=folder,
             env=runner._runner_env({"FORGE_RUNNER": "1", "FORGE_RUNNER_AS": family}),
@@ -203,18 +209,58 @@ def _owner_replied(previous: str, current: str) -> bool:
     return bool(old and new.startswith(old + "\n") and new[len(old):].strip())
 
 
+def pick_up(top: Path, key: str, source: Any = None) -> Path:
+    """Pick up a story checkout under its planning lock."""
+    with (repo.forge_dir(top) / f"plan-{key}.lock").open("a+b") as lock:
+        if not codex._try_lock(lock):
+            raise repo.Refused("Forge is still checking the plan turn.", f"forge read {key}")
+        try:
+            return story.pick_up_plan(top, key, source)
+        finally:
+            codex._unlock(lock)
+
+
+def run_read(args: Any) -> int:
+    """Pick up a worktree-less story under its plan lock and run pre-read checks and cold read."""
+    picked_up = False
+    top: Path | None = None
+    if story.KEY.fullmatch(args.target):
+        root = repo.root()
+        if not (os.environ.get("FORGE_RUNNER") == "1" and story.stories_here(root).get(args.target)):
+            before = story.stories_here(root).get(args.target)
+            top = pick_up(root, args.target)
+            picked_up = before is None and story.stories_here(root).get(args.target) == top
+    top, doc, notes, is_story = story._paths(args.target, top)
+    repo._work_branch(top)  # pyright: ignore[reportPrivateUsage] -- shared branch guard moved from story.read
+    if not (args.resolve or args.reason):
+        if picked_up:
+            try:
+                story.check_read(args.target, top)
+            except (repo.Refused, ValueError):
+                pass
+            else:
+                print(f"Picked up {args.target} in {top}. The cold read already passed.\nNext: forge next")
+                return 0
+        if is_story and (status := collect(args.target, top)):
+            return status
+        routing.refresh_reviews(top, args.target)
+    config = routing.routed_reviews(top, repo.config(top), backup=is_story)
+    with ExitStack() as stack:
+        return story._read(args, top, doc, notes, is_story, config, stack)
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
-    key, = sys.argv[1:]
+    if not 1 <= len(sys.argv[1:]) <= 2:
+        return 3
+    key = sys.argv[1]
+    source = sys.argv[2] if len(sys.argv) == 3 else None
     if not story.KEY.fullmatch(key):
         return 3
     top = repo.root()
-    folder = story.stories_here(top).get(key)
-    if folder is None:
-        return 3
     try:
-        return _locked_step(top, key, folder)
+        return _locked_step(top, key, None, source=source)
     except (repo.Refused, ValueError) as exc:
         print(exc, file=sys.stderr)
         return 1
@@ -227,13 +273,21 @@ def collect(key: str, folder: Path) -> int:
     return _locked_step(repo.root(), key, folder, collect=True)
 
 
-def _locked_step(top: Path, key: str, folder: Path, *, collect: bool = False) -> int:
+def _locked_step(top: Path, key: str, folder: Path | None, *,
+                 collect: bool = False, source: Any = None) -> int:
     with (repo.forge_dir(top) / f"plan-{key}.lock").open("a+b") as lock:
         if not codex._try_lock(lock):
             if collect:
                 raise repo.Refused("Forge is still checking the plan turn.", f"forge read {key}")
             return 3
         try:
+            if folder is None:
+                try:
+                    folder = story.pick_up_plan(top, key, source)
+                except repo.Refused as exc:
+                    if exc.entry is story.REFUSALS["no_story"]:
+                        return 3
+                    raise
             if collect and not box_rounds.pending_plan(folder, key):
                 return 0
             return _step(top, key, folder, lock)

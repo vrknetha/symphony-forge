@@ -76,7 +76,16 @@ def guidance(top: Path, key: str, title: str, digest: str, text: str) -> list[st
     terminal = (f"Next: Show {shown} in its story worktree. "
                 f"Ask the owner to type in their terminal: forge story approve {key}")
     if agychat.here():
-        return [waiting, terminal]
+        return [
+            waiting,
+            f"Next: In Antigravity, show {shown} unchanged, alone in the same turn immediately "
+            'before one single-choice ask_question call. Ask "Approve this plan?" with options '
+            '"Approve plan", "Request changes", "Stop". '
+            f"Or show the unchanged plan and ask the owner to type exactly: approve {key} {digest[:6]}",
+            'Check for "Recorded the approval" and run forge next. If the plan changes, show it '
+            "again with the new code. If Forge cannot verify the answer, use the terminal option.",
+            terminal,
+        ]
     return [waiting,
             f"Next: in Claude Code, show {shown} in Plan Mode and exit Plan Mode with it as the plan",
             *codex_guidance(shown, key, digest), terminal]
@@ -122,7 +131,8 @@ def terminal(args: Any) -> int:
              "Run the approval command again to read the current plan.")
     if digest is None or digest != waiting_digest(key, path):
         raise repo.Refused(stale, "")
-    _, rounds = _eligible(key, path, doc)
+    _, read = _eligible(key, path, doc)
+    rounds = read["round"]
     changed = _changed_at(plan)
     offered = story._text(handoff_path(top, key)).strip()  # pyright: ignore[reportPrivateUsage]
     parts = len(story.parse(doc)["tasks"])
@@ -143,12 +153,13 @@ def terminal(args: Any) -> int:
         current = story._text(plan)  # pyright: ignore[reportPrivateUsage]
         if story.approval_hash(current) != digest or waiting_digest(key, path) != digest:
             raise repo.Refused(stale, "")
-        folder, rounds = _eligible(key, path, current)
+        folder, read = _eligible(key, path, current)
         state = repo.read_state(key, path) or {}
         if waiting_digest(key, path) != digest:
             raise repo.Refused(stale, "")
         event = uuid.uuid4().hex
-        _save_approval(key, path, current, digest, state, folder, rounds, "terminal", event, event, event)
+        _save_approval(key, path, current, digest, state, folder, read,
+                       "terminal", event, event, event)
     last_refusal(top).unlink(missing_ok=True)
     print("Approved. Forge builds in the background and tells you when something needs you.")
     return 0
@@ -245,6 +256,21 @@ def last_refusal(top: Path) -> Path:
     return repo.forge_dir(top) / "approval-refused.txt"
 
 
+def agy_diagnostic(top: Path) -> Path:
+    """Why the last Antigravity PreInvocation failed validation. Local, never committed."""
+    return repo.forge_dir(top) / "agy-approval-diag.txt"
+
+
+def _record_agy_diagnostic(cwd: object, reason: str) -> None:
+    if not reason:
+        return
+    try:
+        top = repo.root(cwd if isinstance(cwd, str) and Path(cwd).is_dir() else None)
+        agy_diagnostic(top).write_text(reason.strip() + "\n", encoding="utf-8")
+    except (repo.Refused, OSError):
+        return
+
+
 def _typed_line(value: object, cwd: object) -> tuple[Path, str, str | None] | None:
     """Ignore prose. Keep a missing or malformed code so the host can explain the refusal."""
     prompt = _text(value)
@@ -302,9 +328,13 @@ def _checkouts(top: Path) -> dict[Path, None]:
 def _antigravity(payload: dict[str, Any]) -> int:
     from forge import agy_approval
 
-    action = agy_approval.read(payload, CHOICES)
+    action, reason = agy_approval.inspect(payload, CHOICES)
     cwd = payload.get("cwd")
-    if not action or not isinstance(cwd, str) or not Path(cwd).is_dir():
+    if not action:
+        _record_agy_diagnostic(cwd, reason)
+        return 0
+    if not isinstance(cwd, str) or not Path(cwd).is_dir():
+        _record_agy_diagnostic(None, "invalid cwd")
         return 0
     typed_key = code = None
     try:
@@ -329,6 +359,7 @@ def _antigravity(payload: dict[str, Any]) -> int:
     if action.ordinary:
         for number in action.ordinary:
             _touch(top, {"session_id": action.session, "tool_use_id": f"{action.event}:{number}"})
+        agy_diagnostic(top).unlink(missing_ok=True)
         return 0
     output = StringIO()
     try:
@@ -355,14 +386,15 @@ def _antigravity(payload: dict[str, Any]) -> int:
                 if action.choice != CHOICES[0]:
                     if owner_touches.capture(path, key, state, f"approval:{marker}"):
                         repo.write_state(key, state, path)
+                    agy_diagnostic(top).unlink(missing_ok=True)
                     return 0
             try:
-                folder, rounds = _eligible(key, path, doc)
+                folder, read = _eligible(key, path, doc)
             except repo.Refused:
                 if action.plan and owner_touches.capture(path, key, state, f"approval:{marker}"):
                     repo.write_state(key, state, path)
                 raise
-            _save_approval(key, path, doc, digest, state, folder, rounds, runtime,
+            _save_approval(key, path, doc, digest, state, folder, read, runtime,
                            action.session, action.event, marker, used, story_used)
     except repo.Refused as refusal:
         if action.plan and action.choice != CHOICES[0]:
@@ -371,6 +403,7 @@ def _antigravity(payload: dict[str, Any]) -> int:
         last_refusal(top).write_text(message.partition("\nNext: ")[0], encoding="utf-8")
     else:
         last_refusal(top).unlink(missing_ok=True)
+        agy_diagnostic(top).unlink(missing_ok=True)
         message = output.getvalue().strip()
     print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": message}}]}))
     return 0
@@ -396,8 +429,8 @@ def _record_approval(top: Path, payload: dict[str, Any], runtime: str, code: str
     if story_used.exists():
         repo.refuse(REFUSALS["replay"])
     doc = (path / "plans" / f"{key}.md").read_text(encoding="utf-8")
-    folder, rounds = _eligible(key, path, doc)
-    _save_approval(key, path, doc, digest, state, folder, rounds, runtime, session, event,
+    folder, read = _eligible(key, path, doc)
+    _save_approval(key, path, doc, digest, state, folder, read, runtime, session, event,
                    marker, chat_used, story_used)
 
 
@@ -426,23 +459,26 @@ def _match(top: Path, code: str, named_key: str | None) -> tuple[str, Path, str,
     return matches[0]
 
 
-def _eligible(key: str, path: Path, doc: str) -> tuple[str | None, int]:
+def _eligible(key: str, path: Path, doc: str) -> tuple[str | None, dict[str, Any]]:
     folder = design.check(path, doc)
     story.check_read(key, path)
     if repo.is_prototype(path):
         repo.refuse(REFUSALS["no_signoff"])
     notes = story._record(story._text(path / "plans" / f"{key}.read.md"))[0]  # pyright: ignore[reportPrivateUsage]
     # The round it passed, so the story keeps needing a passing round even if its notes go.
-    return folder, int(notes.get("round") or 1)
+    read = {"round": int(notes.get("round") or 1), "plan_hash": notes["read_hash"]}
+    if notes.get("read_at") and notes.get("doc_seen", notes["read_hash"]) == notes["read_hash"]:
+        read["read_at"] = notes["read_at"]
+    return folder, read
 
 
 def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str, Any],
-                   folder: str | None, rounds: int, runtime: str, session: str, event: str,
+                   folder: str | None, read: dict[str, Any], runtime: str, session: str, event: str,
                    marker: str, *markers: Path) -> None:
     pinned = repo.config(path)["version"]
     approval = {"by": f"human-via-{runtime.capitalize()}", "at": repo.now(), "hash": digest,
                 "runtime": runtime, "session": session, "event": event,
-                "round": rounds}
+                **read}
     if login := task.github_login(path, warn=False):
         approval["login"] = login
     state.update(status="approved", approval=approval)

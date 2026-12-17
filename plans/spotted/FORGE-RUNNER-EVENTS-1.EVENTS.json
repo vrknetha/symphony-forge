@@ -1,0 +1,147 @@
+{
+  "items": [
+    {
+      "key": "bug\tpyproject.toml\tRequire watchdog 7.1.1 for the runner's event imports\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "pyproject.toml",
+      "line": 11,
+      "text": "Require watchdog 7.1.1 for the runner's event imports",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tNot done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 779,
+      "text": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tFailed filesystem subscriptions leave the runner asleep indefinitely\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 162,
+      "text": "Failed filesystem subscriptions leave the runner asleep indefinitely",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tGate: Production waits switch to an uninterruptible sleep under the fake clock\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 279,
+      "text": "Gate: Production waits switch to an uninterruptible sleep under the fake clock",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tNot done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 101,
+      "text": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_events.py\tTest: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "tests/test_runner_events.py",
+      "line": 84,
+      "text": "Test: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tA completed repository pass can suppress another process\u2019s stop-file change",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 1155,
+      "text": "A completed repository pass can suppress another process\u2019s stop-file change",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tRemote-only recovery work loses its retry when another runner holds the claim",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 1125,
+      "text": "Remote-only recovery work loses its retry when another runner holds the claim",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_events.py\tUnrelated lane changes rescan repositories waiting on held locks",
+      "kind": "edge",
+      "path": "src/forge/runner_events.py",
+      "line": 586,
+      "text": "Unrelated lane changes rescan repositories waiting on held locks",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_events.py\tWindows file reads can wake the runner and rescan quiet repositories",
+      "kind": "edge",
+      "path": "src/forge/runner_events.py",
+      "line": 146,
+      "text": "Windows file reads can wake the runner and rescan quiet repositories",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_events.py\tGate: functional check",
+      "kind": "edge",
+      "path": "tests/test_runner_events.py",
+      "line": 72,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_moves_approved_work_to_merge.py\tGate: catch-up test counts condition waits as completed repository passes",
+      "kind": "edge",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 520,
+      "text": "Gate: catch-up test counts condition waits as completed repository passes",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_upgrade_pauses_the_runner.py\tGate: sleeping upgrade test can pass without the installation wake",
+      "kind": "edge",
+      "path": "tests/test_upgrade_pauses_the_runner.py",
+      "line": 80,
+      "text": "Gate: sleeping upgrade test can pass without the installation wake",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

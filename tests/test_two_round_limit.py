@@ -119,7 +119,10 @@ def test_4_round_two_reviews_only_round_one_findings_and_p0s_that_happen_in_norm
     assert len(env.review_calls()) == 2
     prompt = " ".join(env.prompt().split())
     assert old["title"] in prompt
-    assert "fixed" in prompt and "not fixed" in prompt
+    # Old contract: round two asked reviewers to check every previous finding, fixed or not fixed.
+    # New contract: round two rechecks only open blocking findings and returns each still-open one.
+    assert "recheck only the open blocking findings from the previous round" in prompt
+    assert "still open" in prompt
     assert "only" in prompt and "P0" in prompt and "normal use" in prompt
     assert "main path" in prompt and "Harm 4" in prompt
     args = env.review_calls()[-1]["args"]

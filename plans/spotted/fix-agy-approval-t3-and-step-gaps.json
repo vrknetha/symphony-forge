@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/agy_approval.py\tKeep approval evidence within the SYSTEM_MESSAGE-woken turn\tfix-agy-approval-t3-and-step-gaps",
+      "kind": "bug",
+      "path": "src/forge/agy_approval.py",
+      "line": 115,
+      "text": "Keep approval evidence within the SYSTEM_MESSAGE-woken turn",
+      "from": "blocking",
+      "item": "fix-agy-approval-t3-and-step-gaps",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/agy_approval.py\tNot done: Record a diagnostic for malformed ask_question tool calls\tfix-agy-approval-t3-and-step-gaps",
+      "kind": "bug",
+      "path": "src/forge/agy_approval.py",
+      "line": 144,
+      "text": "Not done: Record a diagnostic for malformed ask_question tool calls",
+      "from": "blocking",
+      "item": "fix-agy-approval-t3-and-step-gaps",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/agy_approval.py\tNot done: Restrict the row-count fallback to gaps before the current turn\tfix-agy-approval-t3-and-step-gaps",
+      "kind": "bug",
+      "path": "src/forge/agy_approval.py",
+      "line": 100,
+      "text": "Not done: Restrict the row-count fallback to gaps before the current turn",
+      "from": "blocking",
+      "item": "fix-agy-approval-t3-and-step-gaps",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_agy_approval.py\tTest: Prove both initialNumSteps conventions with earlier skipped steps\tfix-agy-approval-t3-and-step-gaps",
+      "kind": "bug",
+      "path": "tests/test_agy_approval.py",
+      "line": 123,
+      "text": "Test: Prove both initialNumSteps conventions with earlier skipped steps",
+      "from": "blocking",
+      "item": "fix-agy-approval-t3-and-step-gaps",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_agy_approval.py\tGate: proof list omits normal install and upgrade delivery",
+      "kind": "edge",
+      "path": "tests/test_agy_approval.py",
+      "line": 99,
+      "text": "Gate: proof list omits normal install and upgrade delivery",
+      "from": "review",
+      "item": "fix-agy-approval-t3-and-step-gaps",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

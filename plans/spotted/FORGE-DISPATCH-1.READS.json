@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_next_reuses_command_work.py\tNot done: Plan check 5: A failed refresh after a successful scan must prevent automatic starts\tFORGE-DISPATCH-1/READS",
+      "kind": "bug",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 372,
+      "text": "Not done: Plan check 5: A failed refresh after a successful scan must prevent automatic starts",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_next_reuses_command_work.py\tTest: Read the Git records needed for eligibility in batches and reuse the results across unchanged scans\tFORGE-DISPATCH-1/READS",
+      "kind": "bug",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 278,
+      "text": "Test: Read the Git records needed for eligibility in batches and reuse the results across unchanged scans",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/READS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_next_reuses_command_work.py\tTest: Refresh eligibility independently when worktree records or holds change\tFORGE-DISPATCH-1/READS",
+      "kind": "bug",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 321,
+      "text": "Test: Refresh eligibility independently when worktree records or holds change",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/READS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

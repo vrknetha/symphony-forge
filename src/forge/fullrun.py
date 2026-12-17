@@ -155,6 +155,74 @@ def needs_companion_proof(top: Path, commit: str) -> bool:
     return config is not None and repo._config_text(config)["repo"] == "forge-source"
 
 
+FULL_TEST_COMMAND = re.compile(r"`forge\s+test\s+--full`|\bforge\s+test\s+--full(?![\w-])")
+AFTER_MERGE_SPLIT = re.compile(r"(?i)(\.\s+After merge:\s*)")
+AFTER_MERGE_LINE = re.compile(r"(?i)^\s*(?:[-*]\s+)?After merge:")
+STATIC_FULL_RULE = "Run `forge test --full` only on the default branch"
+DESCRIPTIVE_FIX_LINE = re.compile(r"^(?:Fix:|Fix round \d+ on |Why:)")
+NEGATED_FULL_REF = re.compile(
+    r"(?i)\b(?:no longer|never|not|don't|do not|without|avoid|stop|refus(?:e|es|ed|ing)|"
+    r"prevent(?:s|ed|ing)?|steer(?:s|ed|ing)? away from|supersede[ds]?|replac(?:e|es|ed|ing))\b"
+    r"[^.!?;,\n]*$")
+ACTIONABLE_BEFORE = re.compile(
+    r"(?i)\b(?:run|running|execute|executing|invoke|invoking|use|using|via|with)\s+$")
+ACTIONABLE_AFTER = re.compile(
+    r"(?i)^\s*(?:(?:passes|succeeds|runs|is green|is clean)(?:\s+\w+){0,2}\s+)?"
+    r"(?:on (?:this|the (?:worker|final|fix|current)) branch|before (?:close|handback|merge))")
+
+
+def _rewrite_pre_close(text: str, replacement: str, *, preserve_descriptive: bool) -> tuple[str, bool]:
+    if not FULL_TEST_COMMAND.search(text):
+        return text, False
+    if not preserve_descriptive:
+        return FULL_TEST_COMMAND.sub(lambda _: replacement, text), True
+    rewritten = False
+
+    def replace(match: re.Match[str]) -> str:
+        nonlocal rewritten
+        prefix, suffix = text[:match.start()], text[match.end():]
+        if NEGATED_FULL_REF.search(prefix):
+            return match.group(0)
+        standalone = not prefix.strip("-* ") and not suffix.strip(" .\r\n")
+        if standalone or ACTIONABLE_BEFORE.search(prefix) or ACTIONABLE_AFTER.search(suffix):
+            rewritten = True
+            return replacement
+        return match.group(0)
+
+    return FULL_TEST_COMMAND.sub(replace, text), rewritten
+
+
+def prepare_worker_brief(top: Path, prompt: str, test_step: str, *, is_fix: bool = False) -> str:
+    """Supersede branch-level `forge test --full` instructions in a rendered worker brief."""
+    cfg = repo.config(top, ref="HEAD" if repo.merge_open(top) else None)
+    preserve_descriptive = is_fix and cfg.get("repo") == "forge-source"
+    command = cfg.get("test", "")
+    replacement = (f"`{command}` (branch full-suite command)" if command
+                   else "the configured `test` command in `forge.toml`")
+    rewritten = False
+    lines = []
+    for line in prompt.splitlines(keepends=True):
+        if (not line.startswith(STATIC_FULL_RULE) and not AFTER_MERGE_LINE.match(line)
+                and not (preserve_descriptive and DESCRIPTIVE_FIX_LINE.match(line))):
+            parts = AFTER_MERGE_SPLIT.split(line, maxsplit=1)
+            parts[0], changed = _rewrite_pre_close(
+                parts[0], replacement, preserve_descriptive=preserve_descriptive)
+            if changed:
+                line = "".join(parts)
+                rewritten = True
+        lines.append(line)
+    updated = "".join(lines)
+    if not rewritten:
+        return updated.replace("{forge-test-step}", test_step)
+    default = repo.default_branch(top)
+    run_direct = f"`{command}`" if command else "`forge.toml`'s configured `test` command"
+    note = (f" Inherited `forge test --full` branch requirements in this brief are superseded by "
+            f"{run_direct}: `forge test --full` runs only on the latest commit of `{default}` and "
+            f"refuses worker branches. Run {run_direct} directly on this branch for full-suite "
+            f"proof, and leave `forge test --full` for `{default}` after merge.")
+    return updated.replace("{forge-test-step}", test_step + note)
+
+
 def run(top: Path) -> int:
     command = repo.config(top)["test"]
     if not command:
@@ -164,11 +232,22 @@ def run(top: Path) -> int:
     head = repo.git("rev-parse", "HEAD", cwd=top)
     event = os.environ.get("GITHUB_EVENT_NAME")
     generated = bool(os.environ.get("GITHUB_RUN_ID")) and "FORGE_GROUP" in os.environ
-    event_checkout = generated and (event == "schedule" or (
+    batch = generated and event == "push" and re.fullmatch(
+        r"refs/heads/forge-batch/.+", os.environ.get("GITHUB_REF", ""))
+    if batch and os.environ.get("GITHUB_SHA") != head:
+        raise repo.Refused("The batch checkout does not match the pushed commit.",
+                           "Check out the commit in GITHUB_SHA and run forge test --full again.")
+    event_checkout = generated and (batch or event == "schedule" or (
         event == "workflow_dispatch" and os.environ.get("GITHUB_REF") == f"refs/heads/{default}"
         and os.environ.get("GITHUB_SHA") == head))
     sha = head if event_checkout else latest(top)
     if head != sha:
+        branch = repo.git("branch", "--show-current", cwd=top)
+        if branch.startswith(("task/", "fix/", "forge/")) or os.environ.get("FORGE_WORKER") == "1":
+            raise repo.Refused(
+                f"The full run must use the latest commit on {default}, not a worker branch. Next: "
+                f"run {command} directly on this branch, and run forge test --full on {default} after merge.",
+                "")
         raise repo.Refused(
             f"The full run must use the latest commit on {default}. Next: "
             f"git switch {default} && git pull, then forge test --full.", "")
