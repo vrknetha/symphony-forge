@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-17T16:06:30.811587+00:00",
   "branch": "task/FORGE-COST-1-CODEX",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T16:06:30.794077+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T16:06:57.245464+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "251dd9b75d4105dac121795b54b4ab3b123fc11a",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
