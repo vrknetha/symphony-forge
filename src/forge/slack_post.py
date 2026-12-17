@@ -57,6 +57,16 @@ def _validate_address(
     )
 
 
+def _resolve_send_kind(kind: str | None, text: str) -> tuple[str, str]:
+    if kind is not None:
+        return slack_format.normalize_kind(kind), text
+    default_kind = slack_format.normalize_kind(None)
+    parsed, stripped = slack_format.parse_kind(text, default=default_kind)
+    if parsed == "ask":
+        return parsed, stripped if stripped.strip() else text
+    return default_kind, text
+
+
 def format_send(
     user_id: str,
     session: str,
@@ -69,9 +79,9 @@ def format_send(
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Provide a non-empty message to send.")
     address = _validate_address(to, people)
-    normalized_kind = slack_format.normalize_kind(kind, addressed=address is not None)
+    normalized_kind, message_text = _resolve_send_kind(kind, text)
     return slack_format.format_envelope(
-        user_id, session, text, kind=normalized_kind, address=address,
+        user_id, session, message_text, kind=normalized_kind, address=address,
     )
 
 
@@ -623,9 +633,9 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Provide a non-empty message to send.")
     address = _validate_address(to, _project_people(data, project))
-    normalized_kind = slack_format.normalize_kind(kind, addressed=address is not None)
+    normalized_kind, message_text = _resolve_send_kind(kind, text)
     body = slack_format.format_envelope(
-        data["user_id"], chosen_session, text, kind=normalized_kind, address=address,
+        data["user_id"], chosen_session, message_text, kind=normalized_kind, address=address,
     )
     resolved_host = clean_host if clean_host is not None else slack_format.detect_host()
     resolved_machine = slack_format.resolve_machine(data)
@@ -648,13 +658,13 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
         else []
     )
     meta = slack_format.format_item_meta(
-        text,
+        message_text,
         pr_number=pr_link[0] if pr_link else None,
         pr_url=pr_link[1] if pr_link else None,
         unblocks=unblocks,
     )
     blocks = slack_format.format_blocks(
-        text, kind=normalized_kind, address=address, signature=signature, meta=meta,
+        message_text, kind=normalized_kind, address=address, signature=signature, meta=meta,
     )
     result = post_message(
         data["bot_token"], project["channel"], body, thread_ts=clean_thread, blocks=blocks,

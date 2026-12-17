@@ -319,8 +319,8 @@ def test_4_send_reply_reply_to_reply_and_broadcast_between_two_apps():
 
             posts = _read_posts(posts_log)
             assert len(posts) == 1
-            # FORGE-SLACK-UX-1 adds the default [ask] intent tag to addressed plain-text envelopes.
-            assert posts[0]["text"] == "<@U2> ui:\nFrom U1 main\n[ask] Please check the login layout."
+            # Default kind for addressed sends without --kind is [fyi] (Heads up); ask is explicit.
+            assert posts[0]["text"] == "<@U2> ui:\nFrom U1 main\n[fyi] Please check the login layout."
             assert posts[0]["thread_ts"] is None
 
             _deliver_post(posts[0], [listener1, listener2], [ack1, ack2])

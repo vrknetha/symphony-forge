@@ -18,12 +18,41 @@ from slack_sdk.socket_mode.response import SocketModeResponse
 
 from forge import slack, slack_format, slack_inbox, slack_post
 
-HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>\s]+)>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
+HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
 HUMAN_MENTION = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>")
-BOT_ADDRESS = re.compile(r"^(?:forge-all|<@([^>\s]+)>(?:[ \t]+([^\s:]+):)?)$")
+BOT_ADDRESS = re.compile(r"^(?:forge-all|<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):)?)$")
 BOT_FROM = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)$")
+BOT_FLAT_ENVELOPE = re.compile(
+    r"^(?:forge-all|<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):)?)"
+    r"[ \t]+From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+(.*))?$",
+)
+BOT_FROM_PREFIX = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+.*)?$")
 HISTORY_CATCHUP_LIMIT = 100
 CONFIG_POLL_INTERVAL = 0.25
+
+
+def _parse_bot_envelope(text: str) -> tuple[str | None, str | None, str, str, str] | None:
+    lines = text.splitlines()
+    if not lines:
+        return None
+    first = lines[0].strip()
+    address = BOT_ADDRESS.match(first)
+    if address:
+        if len(lines) < 2:
+            return None
+        origin = BOT_FROM.match(lines[1].strip())
+        if not origin:
+            return None
+        target, session = address.groups()
+        from_user, sender_session = origin.groups()
+        return target, session, from_user, sender_session, "\n".join(lines[2:])
+    flat = BOT_FLAT_ENVELOPE.match(first)
+    if not flat:
+        return None
+    target, session, from_user, sender_session, first_body = flat.groups()
+    tail = "\n".join(lines[1:])
+    body = f"{first_body}\n{tail}" if first_body and tail else (first_body or tail)
+    return target, session, from_user, sender_session, body
 
 
 def _file_stamp(path: Path) -> tuple[int, int, int] | None:
@@ -462,9 +491,9 @@ def listen(directory: Path, config: dict) -> None:
             lines = text.splitlines()
             if not lines:
                 return
-            address = BOT_ADDRESS.match(lines[0].strip())
-            if not address:
-                unaddr_origin = BOT_FROM.match(lines[0].strip())
+            envelope = _parse_bot_envelope(text)
+            if envelope is None:
+                unaddr_origin = BOT_FROM_PREFIX.match(lines[0].strip())
                 if unaddr_origin and is_thread_reply:
                     tracked = local.tracked_thread_session(channel, thread)
                     tracked_proj = session_checkouts.get((channel, tracked)) if tracked is not None else None
@@ -474,18 +503,11 @@ def listen(directory: Path, config: dict) -> None:
                             and (tracked_owner != user or unaddr_origin.group(2) != tracked)):
                         _mark_ambiguous_once()
                 return
-            if len(lines) < 2:
-                return
-            origin = BOT_FROM.match(lines[1].strip())
-            if not origin:
-                return
-            from_user, sender_session = origin.groups()
+            target, session, from_user, sender_session, body = envelope
             authorized_projects = {p for p, o in bot_owners.items() if o == from_user}
             if not authorized_projects:
                 return
             sender = from_user
-            body = "\n".join(lines[2:])
-            target, session = address.groups()
             if target is None:
                 is_broadcast = True
                 sessions = [
@@ -557,8 +579,18 @@ def listen(directory: Path, config: dict) -> None:
                         if session_checkouts.get((channel, name)) in authorized_projects
                     ]
                 elif target not in targets:
-                    _clear_tracked_if_authorized(authorized_projects)
-                    return
+                    if any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text)):
+                        main_target = channel_main[channel]
+                        if (main_target is None
+                                or session_checkouts.get((channel, main_target)) not in authorized_projects):
+                            _clear_tracked_if_authorized(authorized_projects)
+                            return
+                        body = text
+                        sessions = [main_target]
+                        track_explicit = True
+                    else:
+                        _clear_tracked_if_authorized(authorized_projects)
+                        return
                 else:
                     if session is None:
                         main_target = channel_main[channel]
