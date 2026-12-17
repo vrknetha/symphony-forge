@@ -31,8 +31,8 @@
     },
     "status": "clean"
   },
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-14T11:24:10.433364+00:00",
@@ -56,13 +56,18 @@
       "at": "2026-12-17T08:26:48.494331+00:00",
       "repair": "the-default-branch-fails-these-tests-tes-28",
       "step": "default branch release"
+    },
+    {
+      "at": "2026-12-17T08:48:54.551917+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "508b923bf77cfcef283fbe9e712c67ac1a406215",
+    "close": "93d65bf9-0114-4493-b012-546b46457f19",
+    "head": "6c7a63cb66f4de29c839f5177be21e9cfcd71208",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "codex"
