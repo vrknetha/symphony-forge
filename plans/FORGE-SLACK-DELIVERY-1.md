@@ -1,15 +1,19 @@
 # Deliver Slack broadcasts and tracked replies
 
-<n> parts · Risks: ... · New moving parts: ...
+2 parts · Risks: none one-way · New moving parts: none
 
 ## What changes for you
 
-- Trusted teammates can use Slack’s built-in broadcasts to reach every configured session in the project channel.
-- Teams can opt in to receiving ordinary channel traffic, and operators can see when a bot mention was dropped because the sender was unlisted.
+- Trusted teammates can use Slack's built-in broadcasts (`<!channel>`, `<!here>`, and `<!everyone>`) to reach every configured session in the project channel, and unaddressed replies from listed bots reach the session tracking a thread without echoing back to the sending session.
+- Teams can opt a project into `deliver = "all"` to receive ordinary channel messages and thread replies from listed people and bots (tagged with a distinct `via` value), while projects without the setting keep addressed delivery, broadcasts, and tracked replies.
+- Operators see a listener warning and a live count in `forge-slack status` whenever a bot mention is dropped because the sender is unlisted.
+- New repositories receive the updated delivery behavior and synced guides at setup and adoption; existing repositories receive them on upgrade and `forge sync`, keeping existing `slack.toml` and `forge.toml` files working unchanged.
+
+Design: none (terminal CLI status output, Slack listener routing, and config settings only; adds no screen or UI flow)
 
 ## Why
 
-The listener recognizes `forge-all` but misses Slack’s built-in broadcasts, drops unaddressed bot replies in tracked threads, and gives operators no way to see when an unlisted sender’s bot mention was rejected.
+The listener recognizes `forge-all` but misses Slack's built-in broadcasts, drops unaddressed bot replies in tracked threads, and gives operators no way to see when an unlisted sender's bot mention was rejected.
 
 ## Done when
 
@@ -21,49 +25,64 @@ The listener recognizes `forge-all` but misses Slack’s built-in broadcasts, dr
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+Risks: none one-way. Existing `slack.toml` and `forge.toml` files without `deliver` keep addressed delivery, broadcasts, and tracked replies unchanged; existing `forge-slack send` fallback text and visible Block Kit elements stay unchanged.
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. **Built-in Slack broadcasts (`BROADCAST-FOLLOW`):**
+   - Recognize `<!channel>`, `<!here>`, and `<!everyone>` (including optional Slack label syntax such as `<!here|here>`, matched by `<!(?:channel|here|everyone)(?:\|[^>\s]*)?>`) from trusted humans (`authorized_projects` non-empty: `user_id`, `[bots]` owners, or `[people]` UIDs for projects on that channel). Do not match unrelated special mentions like `<!subteam^...>` or `<!date^...>`.
+   - Support both leading broadcasts (strip the leading broadcast token before `slack_format.parse_kind(body, default="ask")` so `<!channel> [fyi] deploy` parses `kind = "fyi"`) and mid-message broadcasts (including messages starting with another user's `<@...>` or posted inside a tracked thread; check broadcast before `thread_follow` so a channel-wide broadcast inside a tracked thread wakes every session rather than only the tracked session).
+   - Deliver to all configured sessions belonging to `authorized_projects` on that channel (`is_broadcast = True`, `buffer_unarmed = False`, marking the thread ambiguous via `local.mark_thread_ambiguous`, matching `forge-all` reaction and dedup behavior, with no `via` field on the receipt).
+   - Unlisted humans posting `<!channel>`, `<!here>`, or `<!everyone>` wake nobody.
+   - Proved by `tests/test_slack_delivery_modes.py::test_1_builtin_broadcasts_reach_all_configured_sessions` (leading, labeled, and mid-message `<!channel>`/`<!here>`/`<!everyone>`, shared-channel project-scoped trust, tracked-thread ambiguity, and unlisted-human refusal).
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+2. **Unaddressed listed-bot replies in tracked threads (`BROADCAST-FOLLOW`):**
+   - Attach race-free sender attribution to `forge-slack send` Block Kit payloads: add optional `sender_user: str | None = None, sender_session: str | None = None` to `slack_format.format_blocks(...)` (called from `slack_post.send(...)`), setting `"block_id": f"forge:{sender_user}:{sender_session}"` on the `context` block without altering `text` (`[kind] ...`) or visible Block Kit elements.
+   - In `slack_transport.py`, when a listed bot (`bot_owners` non-empty) posts an unaddressed thread reply (`envelope is None`, `is_thread_reply` is True, and `text.lstrip()` does not start with `<@` or `forge-all` so malformed addressed envelopes stay rejected):
+     - Extract optional `sender_session` and validate owner consistency from either a leading `From <from_user> <sender_session>` prefix (`BOT_FROM_PREFIX`, stripping it from `body` before `parse_kind`) OR a Forge context `block_id` (`forge:<block_user>:<block_session>`). Reject the message if an explicit `From` user or Forge `block_id` user does not match `bot_owners[tracked_proj]` (spoof guard).
+     - Look up `tracked = local.tracked_thread_session(channel, thread)` and verify `tracked_proj = session_checkouts.get((channel, tracked))` is in `authorized_projects` (respecting project-scoped `[slack.bots]` and preserving ambiguous broadcast threads where `tracked is None`).
+     - Self-post exclusion: if `sender == user` (our own bot owner) and (`sender_session is None` or `tracked == sender_session`), do NOT deliver so the sending session never receives its own post (including unattributed own-bot posts). Sibling sessions (`sender == user` with `sender_session != tracked`, including multi-machine same-user sessions) and other listed bots (`sender != user`) deliver to `[tracked]` with `"via": "thread_follow"`, `sender = owner`, parsed `kind` (default `"ask"`), and `"sender_session"` when identified, using the same `eyes`/`warning` reactions and `buffer_unarmed = True` as human `thread_follow`.
+   - Update the outdated "Bot posts in threads never trigger thread-follow" sentence in `src/forge/templates/run-reference.md` (and synced `.claude/` and `.codex/` copies) and update the corresponding assertion in `tests/test_slack_ux2.py::test_4_active_thread_follow_replies` (lines 2330–2341) where listed bot `B2` now wakes `main` with `via == "thread_follow"`, while self-session `B1`/`U1 main` and unlisted bots stay silent.
+   - Proved by `tests/test_slack_delivery_modes.py::test_2_listed_bot_unaddressed_thread_replies_follow_without_self_echo` and the updated `tests/test_slack_ux2.py::test_4_active_thread_follow_replies`.
+
+3. **Opt-in `deliver = "all"` project mode (`DELIVER-ALL-AND-STATUS`):**
+   - Allow optional `deliver` in both repo `forge.toml` (`[slack]` in `src/forge/state/settings.py`) and private `slack.toml` (`[projects."<path>"]` in `src/forge/slack.py`), accepting only `"addressed"` (default when omitted) or `"all"`. Refuse any other value loudly in both `forge` and `forge-slack`. Merge private `slack.toml` over repo `forge.toml` (matching `channel` and `alias`), and apply changes live via existing config hot-reload without restarting the listener.
+   - Include `"deliver"` in `forge-slack status --json` project entries only when explicitly configured so existing status assertions on default configs stay unchanged.
+   - In `slack_transport.py`, keep addressed mentions (no `via`), broadcasts (no `via`), and tracked-thread replies (`"via": "thread_follow"`) working identically first. When a message from a listed human (`authorized_projects` non-empty) or listed bot (`authorized_projects` non-empty, after `From` / Forge `block_id` spoof validation and after running any tracked-thread handoff clearing) would otherwise be dropped, deliver it to the primary session (`sessions[0]`) of each `authorized_projects` entry with `deliver == "all"` (excluding the tracking project if already delivered via `thread_follow`, and excluding the sending session on bot posts: skip when `sender == user and (sender_session is None or name == sender_session)`).
+   - Set `"via": "channel_all"` on ordinary traffic receipts, do not auto-track the thread (`track_explicit = False`), do not buffer for unarmed sessions (`buffer_unarmed = False`), and do not add `eyes`/`warning` reactions to ordinary `channel_all` traffic so casual channel chat stays quiet in Slack.
+   - Projects without `deliver` (or with `deliver = "addressed"`) keep existing behavior unchanged (ordinary channel messages and untracked thread replies wake nobody). Unlisted humans and unlisted bots remain ignored even when `deliver = "all"`.
+   - Proved by `tests/test_slack_delivery_modes.py::test_3_deliver_all_receives_ordinary_traffic_and_default_keeps_addressed` (config validation/override in `forge.toml` and `slack.toml`, ordinary top-level and thread messages from listed humans and bots with `via == "channel_all"`, no reactions, no self-echo, addressed/thread-follow precedence, default project staying silent, unlisted sender refusal, and live hot-reload toggle).
+
+4. **Warning and `forge-slack status` count for dropped bot mentions from unlisted senders (`DELIVER-ALL-AND-STATUS`):**
+   - Track `eff_bot_user` (`cfg.get("bot_user_id") or auto_bot_user`) in routing state and maintain a lock-protected `dropped_unlisted_mentions` counter in `slack_transport.py`, exposed through `LocalInbox.status_snapshot()` via an optional `status_extra` callable passed to `LocalInbox.__init__` (keeping `src/forge/slack_inbox.py` strictly `<= 1,200` lines).
+   - Whenever an unlisted human (`not authorized_projects`, or a human listed only in another project on a shared channel targeting a project where they are unlisted) or an unlisted bot (`not bot_owners`) posts a message on a configured channel that mentions `<@eff_bot_user>` (matched by `HUMAN_MENTION`), deduplicate with `_record_event_once()` so retries and history catch-up replays never double-count, log a warning naming the channel, unlisted user/bot ID, and where to list them (`[people]`/`[slack.people]` or `[bots]`/`[slack.bots]`, never logging message text or tokens), and increment `dropped_unlisted_mentions`.
+   - Unlisted mentions of only the human owner `<@USER_ID>` (not `<@eff_bot_user>`) and plain unlisted chat do not increment the counter.
+   - Expose `"dropped_unlisted_mentions"` in `forge-slack status --json` (live int when running, `0` when stopped, `None` when `status_unavailable`) and print `Dropped unlisted bot mentions: <n>` in plain `forge-slack status` when the listener is running and responsive.
+   - Proved by `tests/test_slack_delivery_modes.py::test_4_unlisted_bot_mention_warns_and_increments_status_count` (unlisted human and unlisted bot mentions of `<@BOT_USER_ID>`, sanitized warning log, status JSON and plain output increment, retry deduplication, non-bot mention non-increment, and listed mention normal delivery).
+
+5. **New and upgraded repos and synced guides (`DELIVER-ALL-AND-STATUS`):**
+   - Update `src/forge/templates/run-reference.md` with `deliver = "all"` / `"via": "channel_all"`, dropped unlisted bot-mention warnings and `forge-slack status` count, and what new clients get at setup/adoption vs existing clients on upgrade (`forge sync`).
+   - Make a tiny update on the `"Connect on Slack"` row of `src/forge/templates/skill.md` (keeping it strictly `< 61,500` bytes; currently 61,373 bytes) and sync `.claude/skills/forge/SKILL.md`, `.claude/skills/forge/run-reference.md`, `.codex/skills/forge/SKILL.md`, and `.codex/skills/forge/run-reference.md`.
+   - Proved by extending `tests/test_guide_loads_by_topic.py` (new repo `forge init` receives updated guides) and `tests/test_upgrade_to_installed_release.py` (upgraded earlier repo accepts `[slack] deliver = "all"`, refuses invalid `deliver`, reports `dropped_unlisted_mentions` in `forge-slack status --json`, keeps existing `slack.toml` without `deliver` working unchanged, and receives synced guides).
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| BROADCAST-FOLLOW | Built-in broadcasts and listed-bot thread follow | Deliver `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans to all configured sessions; deliver unaddressed replies from listed bots in tracked threads with `via = "thread_follow"` and race-free self-session exclusion via Forge context `block_id`; update `run-reference.md` and thread-follow tests. | 1, 2 | `src/forge/slack_transport.py`, `src/forge/slack_format.py`, `src/forge/slack_post.py`, `src/forge/templates/run-reference.md`, `.claude/skills/forge/run-reference.md`, `.codex/skills/forge/run-reference.md`, `tests/test_slack_delivery_modes.py`, `tests/test_slack_ux2.py` | `tests/test_slack_delivery_modes.py::test_1_builtin_broadcasts_reach_all_configured_sessions`, `tests/test_slack_delivery_modes.py::test_2_listed_bot_unaddressed_thread_replies_follow_without_self_echo`, `tests/test_slack_ux2.py::test_4_active_thread_follow_replies` | none | yes | |
+| DELIVER-ALL-AND-STATUS | Opt-in deliver-all, unlisted-drop status, and upgrade guides | Support optional `deliver = "all"` (`via = "channel_all"`) in `forge.toml` and `slack.toml` with live hot-reload; warn and expose `dropped_unlisted_mentions` in `forge-slack status` for unlisted bot mentions; update guides and new/upgraded repo tests. | 3, 4, 5 | `src/forge/state/settings.py`, `src/forge/slack.py`, `src/forge/slack_inbox.py`, `src/forge/slack_transport.py`, `src/forge/templates/skill.md`, `src/forge/templates/run-reference.md`, `.claude/skills/forge/SKILL.md`, `.claude/skills/forge/run-reference.md`, `.codex/skills/forge/SKILL.md`, `.codex/skills/forge/run-reference.md`, `tests/test_slack_delivery_modes.py`, `tests/test_guide_loads_by_topic.py`, `tests/test_upgrade_to_installed_release.py` | `tests/test_slack_delivery_modes.py::test_3_deliver_all_receives_ordinary_traffic_and_default_keeps_addressed`, `tests/test_slack_delivery_modes.py::test_4_unlisted_bot_mention_warns_and_increments_status_count`, `tests/test_guide_loads_by_topic.py`, `tests/test_upgrade_to_installed_release.py` | BROADCAST-FOLLOW | yes | |
 
 New moving parts: none
 
 ## Notes
+
+- **Parallel story coordination (`FORGE-SLACK-WIN-1/STORAGE`):** `FORGE-SLACK-WIN-1/STORAGE` owns `src/forge/slack_platform.py`, `src/forge/slack_setup.py`, `src/forge/slack.py`, and `tests/test_slack_windows.py`. This plan places the independent part (`BROADCAST-FOLLOW`) first with zero overlap, avoids touching `src/forge/slack_setup.py` completely (its TOML serializer already preserves unknown project scalar keys like `deliver`), and isolates `src/forge/slack.py` edits to the second part (`DELIVER-ALL-AND-STATUS`).
+- **Module size and guide ceilings:** `src/forge/slack_inbox.py` is currently 1,198 lines and `src/forge/slack_transport.py` is 1,003 lines (`tests/test_rules.py::test_5_forge_stays_small` enforces `<= 1,200` lines per `.py` file). In `BROADCAST-FOLLOW`, place pure broadcast/block-id/unaddressed-origin parsing helpers in `src/forge/slack_format.py` (currently 242 lines) so `src/forge/slack_transport.py` stays comfortably below 1,200 lines through both parts. In `DELIVER-ALL-AND-STATUS`, pass `status_extra` to `LocalInbox` and tighten a few verbose lines in `slack_inbox.py` so it stays comfortably under 1,200 lines. Keep `src/forge/templates/skill.md` strictly `< 61,500` bytes (currently 61,373 bytes). Run `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small` every round.
+- **Test rules and shared setup:** Set `STORY = "FORGE-SLACK-DELIVERY-1"` in `tests/test_slack_delivery_modes.py`, use `test_<n>_<rule>` function names with unique numbers and no `Test*` classes, do not import `forge` directly (invoke via `subprocess`), run 100% offline with fake Slack clients, and share one compact listener/config fixture across `test_1`–`test_4` (reusing helpers from `tests/test_slack_ux2.py` and `tests/test_slack_wake.py`) to stay concise.
+- **Ruling: `"channel_all"` as the ordinary-traffic `via` value** — mirrors `"thread_follow"` and cannot be confused with Slack's `channel` field or Claude's `channel` mode.
+- **Ruling: `deliver` accepts `"addressed"` (default) and `"all"` in both `forge.toml` `[slack]` and private `slack.toml` `[projects."<path>"]` (private overrides repo)** — matches `channel` and `alias` inheritance and lets a developer opt out locally when a team enables `deliver = "all"` in `forge.toml`.
+- **Ruling: ordinary `deliver = "all"` traffic routes to the project's primary session (`sessions[0]`) without Slack reactions or unarmed buffering** — avoids flooding specialist sessions (`ui`, `api`) or slapping `:eyes:`/`:warning:` onto casual human chat in Slack, while explicit mentions still route to named sessions, tracked threads keep `via = "thread_follow"`, and broadcasts still reach all configured sessions.
+- **Ruling: `dropped_unlisted_mentions` counts unlisted human and unlisted bot mentions of the resolved bot user ID (`<@BOT_USER_ID>`) only** — matches Done-when 4 ("bot mention dropped because the sender is unlisted") without false positives when an unlisted colleague tags the human owner (`<@USER_ID>`) in ordinary Slack chat.
+- **Ruling: race-free self-session attribution via Forge context `block_id` (`forge:<user_id>:<session>`) alongside `From` headers** — Socket Mode can deliver a posted message before `chat.postMessage` returns `ts` to `slack_post.py`; embedding `block_id` in the existing context block preserves existing `[kind] ...` text assertions, works across machines of the same user, and lets unattributed own-bot posts be conservatively excluded so a session never receives its own post.
