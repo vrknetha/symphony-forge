@@ -74,8 +74,8 @@
       "text": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
       "from": "blocking",
       "item": "FORGE-DISPATCH-1/CI",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\ttests/test_ci_waits_for_busy_runners.py\tGate: Runner proof can pass after the runner exits before completing the merges\tFORGE-DISPATCH-1/CI",
@@ -96,8 +96,8 @@
       "text": "Not done: Plan check 1: Prove dependency protection while merge priority is yielded",
       "from": "blocking",
       "item": "FORGE-DISPATCH-1/CI",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\ttests/test_land_releases_check_wait_slots.py\tNot done: Plan check 2: Prove job-label attribution, generated-name fallback and mixed pool states\tFORGE-DISPATCH-1/CI",
