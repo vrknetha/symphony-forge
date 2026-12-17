@@ -440,10 +440,9 @@ def test_2_listed_bot_unaddressed_thread_replies_follow_without_self_echo():
             started = harness.run("listen", "--background")
             assert started.returncode == 0, started.stderr
 
-            # Track thread t1 on alpha-main.
+            # Track thread t1 on alpha-main (leave beta-main unregistered until step 5).
             w_am = harness.start_wait("alpha-main", cwd=repo_a)
             w_au = harness.start_wait("alpha-ui", cwd=repo_a)
-            w_bm = harness.start_wait("beta-main", cwd=repo_b)
             t1 = "1700002001.000100"
             harness.push_event("ev-t1-init", _human_payload("ev-t1-init", "U1", "<@U1> alpha-main: track", t1))
             assert harness.finish_wait(w_am)["event_id"] == "ev-t1-init"
@@ -538,25 +537,52 @@ def test_2_listed_bot_unaddressed_thread_replies_follow_without_self_echo():
             assert rec_b2["sender_session"] == "ops"
             assert rec_b2["kind"] == "shipped"
 
-            # 5. While alpha-main is unarmed, listed bot B2 reply buffers (buffer_unarmed=True)
-            #    and adds warning reaction; re-arming delivers it with via="thread_follow".
-            ts_unarmed = "1700002001.000350"
+            # 5. Buffering and warning/eyes reactions (buffer_unarmed=True):
+            #    5a. Re-arming buffer on alpha-main delivers queued B2 reply on re-arm with eyes.
+            ts_rearm = "1700002001.000350"
             harness.push_event(
-                "ev-b2-unarmed",
-                _bot_payload("ev-b2-unarmed", "B2", "queued while unarmed", ts_unarmed, thread_ts=t1),
+                "ev-b2-rearm",
+                _bot_payload("ev-b2-rearm", "B2", "queued while re-arming", ts_rearm, thread_ts=t1),
             )
-            assert [r["name"] for r in harness.reactions_for(ts_unarmed)] == ["warning"]
             w_am = subprocess.Popen(
                 [sys.executable, "-P", "-m", "forge.slack", "wait", "alpha-main"],
                 cwd=repo_a, env=harness.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
             )
             harness.child_procs.append(w_am)
             rec_buf = harness.finish_wait(w_am)
-            assert rec_buf["event_id"] == "ev-b2-unarmed"
+            assert rec_buf["event_id"] == "ev-b2-rearm"
             assert rec_buf["via"] == "thread_follow"
             assert rec_buf["sender"] == "U2"
             assert rec_buf["kind"] == "ask"
             assert "sender_session" not in rec_buf
+            assert [r["name"] for r in harness.reactions_for(ts_rearm)] == ["eyes"]
+
+            #    5b. Unregistered session beta-main tracks a thread root via send, receives a
+            #        sibling-session bot reply with warning reaction + buffering, and drains it
+            #        once armed.
+            beta_root = harness.run("send", "--session", "beta-main", "beta root", cwd=repo_b)
+            assert beta_root.returncode == 0, beta_root.stderr
+            t_beta = json.loads(beta_root.stdout)["thread_ts"]
+            ts_unreg = "1700002002.000150"
+            harness.push_event(
+                "ev-beta-unreg",
+                _bot_payload(
+                    "ev-beta-unreg", "B1", "[fyi] sibling check", ts_unreg, thread_ts=t_beta,
+                    blocks=[{"type": "context", "block_id": "forge:U1:alpha-main", "elements": []}],
+                ),
+            )
+            assert [r["name"] for r in harness.reactions_for(ts_unreg)] == ["warning"]
+            w_bm = subprocess.Popen(
+                [sys.executable, "-P", "-m", "forge.slack", "wait", "beta-main"],
+                cwd=repo_b, env=harness.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            harness.child_procs.append(w_bm)
+            rec_beta_unreg = harness.finish_wait(w_bm)
+            assert rec_beta_unreg["event_id"] == "ev-beta-unreg"
+            assert rec_beta_unreg["via"] == "thread_follow"
+            assert rec_beta_unreg["sender"] == "U1"
+            assert rec_beta_unreg["sender_session"] == "alpha-main"
+            assert rec_beta_unreg["kind"] == "fyi"
 
             # 6. Reject spoofed From, spoofed block_id, disagreeing From vs block_id,
             #    malformed <@ / forge-all addressed envelopes, top-level bot post, and unlisted bot.
@@ -582,10 +608,7 @@ def test_2_listed_bot_unaddressed_thread_replies_follow_without_self_echo():
             assert w_au.poll() is None
 
             # 7. Project-scoped [slack.bots]: B2 is listed in alpha only, NOT beta;
-            #    unaddressed B2 reply in beta's tracked thread wakes nobody.
-            t_beta = "1700002002.000100"
-            harness.push_event("ev-tb-init", _human_payload("ev-tb-init", "U1", "<@U1> beta-main: watch", t_beta))
-            assert harness.finish_wait(w_bm)["event_id"] == "ev-tb-init"
+            #    unaddressed B2 reply in beta's tracked thread t_beta wakes nobody.
             w_bm = harness.start_wait("beta-main", cwd=repo_b)
             harness.push_event(
                 "ev-b2-in-beta",
