@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-17T05:50:21.170604+00:00",
+  "branch": "task/FORGE-DISPATCH-1-SYSTEMS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T14:59:42.251586+00:00",
+      "dependency": "FORGE-DISPATCH-1/CI",
+      "ended_at": "2026-12-17T05:45:54.244411+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "78880b4d-fe70-4a28-beed-2cd46e2d79be"
+    },
+    {
+      "at": "2026-12-17T05:50:21.153370+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
