@@ -45,7 +45,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-10-11T15:24:06.219895+00:00",
@@ -64,12 +64,23 @@
       "at": "2026-12-16T08:35:46.461979+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-17T16:15:42.273088+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T08:35:46.461979+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_story_review_known_cold_read_notes.py",
-    "wait_id": "a7bad604-01f3-4402-98bb-d3ef5c77b022"
+    "reason": "Owner chose one more round to fix the test so it exercises a repeated blocking finding.",
+    "wait_id": "a7bad604-01f3-4402-98bb-d3ef5c77b022",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -77,6 +88,10 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "83aebd5d0d6854f498bc1a3f"
+  ],
+  "touches": 1,
   "why": "Code reviews raise again problems that the owner already chose to live with during the plan's cold read, which adds rounds",
   "worker": "antigravity"
 }
