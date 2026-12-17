@@ -1,4 +1,4 @@
-"""Forge's extra workflow allocates PR runners only for plugin changes.
+"""Forge's extra workflow selects plugin and dispatch changes on pull requests.
 
 Test-audit: The workflow is GitHub's configuration boundary. An absent job
 condition, a dependency on selection or an incorrect path filter skips necessary
@@ -22,17 +22,20 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.mark.platform
 def test_1_pull_requests_filter_plugin_changes():
     workflow = (ROOT / ".github/workflows/forge-next.yml").read_text(encoding="utf-8")
-    # The plugin is the only useful PR job here. Filter pull requests to plugin
-    # and workflow paths without allocating a separate selector runner;
-    # installed-forge runs only on nightly, release tag, and manual triggers.
+    # Filter pull requests without a separate selector runner. The installed
+    # checks keep their nightly, release tag, and manual triggers.
     trigger = workflow.split("\n  pull_request:\n", 1)[1].split("\n  push:\n", 1)[0]
     paths = [shlex.split(value)[0] for value in re.findall(r"^      - (.+)$", trigger, re.M)]
     assert sorted(paths) == [
         ".claude-plugin/marketplace.json",
         ".github/workflows/forge-next.yml",
         "src/forge/mod/**",
+        "tests/test_dispatch.py",
     ]
-    plugin, installed = workflow.split("\n  plugin:\n", 1)[1].split("\n  installed-forge:\n", 1)
+    plugin, rest = workflow.split("\n  plugin:\n", 1)[1].split("\n  installed-forge:\n", 1)
+    installed, dispatch = rest.split("\n  dispatch:\n", 1)
+    assert "os: [ubuntu-24.04, macos-latest, windows-latest]" in dispatch
+    assert not re.search(r"^    (?:if|needs):", dispatch, re.M)
     # The plugin needs to run when a path matches.
     assert not re.search(r"^    needs:", plugin, re.M), "Plugin checks must run independently"
     plugin_guard = re.search(r"^    if: (.+)$", plugin, re.M)
@@ -46,6 +49,7 @@ def test_1_pull_requests_filter_plugin_changes():
         ("src/forge/runner.py", False),
         ("src/forge/runner_events.py", False),
         ("tests/test_runner_events.py", False),
+        ("tests/test_dispatch.py", True),
         ("src/forge/stops.py", False),
         ("src/forge/sync.py", False),
         ("src/forge/merge.py", False),
