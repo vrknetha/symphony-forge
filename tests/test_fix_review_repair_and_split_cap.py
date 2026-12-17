@@ -1,7 +1,8 @@
 """Close gives a fix a repair round and limits the choices on a split fix."""
 import pytest
 
-from test_close import blocked, env  # noqa: F401  # pytest discovers env here
+from test_close import Forge, blocked, env, finding  # noqa: F401  # pytest discovers env here
+from test_proto_signoff import _client, _decision
 from test_simplicity_enforcement import _simpler_finding
 from test_two_round_limit import client, note
 
@@ -39,19 +40,53 @@ def test_2_split_fix_cannot_split_again(env):
         env.reviews(blocked(finding))
         result = env.close(item)
         assert result.returncode == 1 and finding["title"] in result.stdout
-    branches = set(env.repo.git("branch", "--format=%(refname:short)").splitlines())
+    branches = local_branches(env.repo)
     split = env.close(item, "--resolve", "split", "--reason", "Repair saving separately")
     assert split.returncode == 0, split.stdout + split.stderr
-    after = set(env.repo.git("branch", "--format=%(refname:short)").splitlines())
+    assert_split_fix_choices(env, branches, finding)
+    assert_client_guides(env)
+
+
+def test_3_signoff_split_fix_cannot_split_again(repo, gh, tmp_path, monkeypatch):
+    signoff, answers, _ = _client(repo, tmp_path, monkeypatch)
+    _decision(signoff, answers)
+    env = Forge(repo, gh, tmp_path)
+    gh.respond("pr", "list", stdout="[]")
+    gh.respond("pr", "create", stdout="https://github.com/acme/shop/pull/7\n")
+    gh.respond("pr", "edit")
+    signoff_finding = finding("P1", "Order submission fails")
+    signoff_finding["body"] = "Gain 5, Work 2, Harm 3\nThe order cannot be submitted."
+    env.reviews(blocked(signoff_finding))
+    for _ in range(2):
+        stopped = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=signoff)
+        assert stopped.returncode == 1, stopped.stdout + stopped.stderr
+    assert "One more round, split or accept?" in stopped.stderr
+    branches = local_branches(repo)
+    split = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", "--resolve", "split",
+                       "--reason", "Repair order submission separately", cwd=signoff)
+    assert split.returncode == 0, split.stdout + split.stderr
+    assert_split_fix_choices(env, branches, finding("P0", "Order submission loses the order"))
+
+
+def local_branches(repo):
+    return set(repo.git("branch", "--format=%(refname:short)").splitlines())
+
+
+def assert_split_fix_choices(env, branches, finding):
+    after = local_branches(env.repo)
     [branch] = after - branches
     child = branch.removeprefix("fix/")
     child_where = env.repo.path.parent / f"{env.repo.path.name}-fix-{child}"
     for attempt in range(2):
         env.commit(child_where, "app.py", f"print('repair {attempt}')\n",
-                   "Repair saving\n\nProof list:\n- Done when: check: Save a basket")
+                   "Repair the reported issue\n\nProof list:\n- Done when: check: The issue is resolved")
         env.reviews(blocked(finding))
         result = env.close(child)
-        assert result.returncode == 1 and finding["title"] in result.stdout
+        assert result.returncode == 1 and finding["title"] in result.stdout, result.stdout + result.stderr
+        if attempt == 0:
+            too_early = env.close(child, "--resolve", "split", "--reason", "Split the repair again")
+            assert too_early.returncode == 1
+            assert f"Next: forge work {child}" in too_early.stderr
     assert "One more round or accept?" in result.stderr
     assert "<more|accept>" in result.stderr
     shown = env.repo.forge("next")
@@ -59,10 +94,10 @@ def test_2_split_fix_cannot_split_again(env):
 
     refused = env.close(child, "--resolve", "split", "--reason", "Split the repair again")
     assert refused.returncode == 1 and "already came from a split" in refused.stderr
-    assert set(env.repo.git("branch", "--format=%(refname:short)").splitlines()) == after
+    assert "<more|accept>" in refused.stderr
+    assert local_branches(env.repo) == after
     accepted = env.close(child, "--resolve", "accept", "--reason", "The owner accepts the risk")
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
-    assert_client_guides(env)
 
 
 def assert_client_guides(env):
