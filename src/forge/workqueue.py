@@ -1,6 +1,7 @@
 """The work both `forge next` and Now can see, in one order."""
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
@@ -758,41 +759,31 @@ def format_wait(destination: str | None, reason: str | None) -> str:
     return "Wait for a free place."
 
 
-def disk_wait_entries(
-    resource_waits: dict[tuple[Path, str], tuple[str, float, float]],
-    repo_disk_waits: dict[Path, float],
-    marker: str,
-) -> list[list[str]]:
-    """Serializable per-item and per-repo local disk waits for runner.json."""
-    entries = [[top.as_posix(), "", LOCAL_DISK_REASON] for top in sorted(repo_disk_waits)]
-    entries.extend(
-        [top.as_posix(), item, LOCAL_DISK_REASON]
-        for (top, item), (reason, _, _) in sorted(resource_waits.items())
-        if reason == marker
-    )
-    return entries
-
-
 class DiskWaits:
     """Isolated per-repo and runner-wide disk-full timers and runner.json sync."""
 
-    def __init__(self, marker: str, retry_delay: float, max_age: float) -> None:
-        self.marker = marker
-        self.retry_delay = retry_delay
-        self.max_age = max_age
+    def __init__(self, marker: str, retry_delay: float, max_age: float,
+                 tidy: Callable[[Path], Any], notify: Callable[[str, str], Any],
+                 ended: Callable[..., Any]) -> None:
+        self.marker, self.retry_delay, self.max_age = marker, retry_delay, max_age
+        self._tidy, self._notify, self._ended = tidy, notify, ended
         self.runner_since: float | None = None
         self.repo_waits: dict[Path, float] = {}
         self.notified: set[Path] = set()
+        self.published_waits: list[list[str]] = []
 
     def sync(self, runner_info: Item, info_path: Path, resource_waits: dict[tuple[Path, str], tuple[str, float, float]],
              write_json: Callable[[Path, Item], None]) -> None:
-        import errno as _errno
-
         active_repos = set(self.repo_waits) | {top for (top, _), (r, _, _) in resource_waits.items() if r == self.marker}
         if self.runner_since is None:
             self.notified.intersection_update(active_repos)
-        waits = disk_wait_entries(resource_waits, self.repo_waits, self.marker)
-        if runner_info.get("disk_waits") == waits:
+        waits = [[top.as_posix(), "", LOCAL_DISK_REASON] for top in sorted(self.repo_waits)]
+        waits.extend(
+            [top.as_posix(), item, LOCAL_DISK_REASON]
+            for (top, item), (reason, _, _) in sorted(resource_waits.items())
+            if reason == self.marker
+        )
+        if waits == self.published_waits and runner_info.get("disk_waits", []) == waits:
             return
         if waits:
             runner_info["disk_waits"] = waits
@@ -801,32 +792,40 @@ class DiskWaits:
         try:
             write_json(info_path, runner_info)
         except OSError as exc:
-            if exc.errno != _errno.ENOSPC:
+            if exc.errno != errno.ENOSPC:
                 raise
+        else:
+            self.published_waits = waits
 
-    def note(self, top: Path, tidy: Callable[[Path], Any], notify: Callable[[str, str], Any]) -> None:
-        import errno as _errno
-
+    def note(self, top: Path) -> None:
         if top in self.notified:
             return
         self.notified.add(top)
         try:
-            tidy(top)
+            self._tidy(top)
         except OSError as exc:
-            if exc.errno != _errno.ENOSPC:
+            if exc.errno != errno.ENOSPC:
                 raise
-        notify("Forge", "The disk is full; Forge waits")
+        self._notify("Forge", "The disk is full; Forge waits")
 
-    def schedule_repo(self, top: Path, now: float, repo_retries: dict[Path, float],
-                      on_expire: Callable[[], None], tidy: Callable[[Path], Any],
-                      notify: Callable[[str, str], Any]) -> None:
+    def stop(self, key: tuple[Path, str] | None, code: int, lines: list[str]) -> None:
+        if key is not None:
+            try:
+                self._ended(*key, code, lines)
+                return
+            except OSError as exc:
+                if exc.errno != errno.ENOSPC:
+                    raise
+        self._notify("Forge", "The disk is still full after 24 hours. Make space and run forge next.")
+
+    def schedule_repo(self, top: Path, now: float, repo_retries: dict[Path, float]) -> None:
         started = self.repo_waits.get(top)
         if started is None:
             started = self.repo_waits[top] = now
-            self.note(top, tidy, notify)
+            self.note(top)
         deadline = started + self.max_age
         if now >= deadline:
-            on_expire()
+            self.stop(None, 1, [self.marker])
             self.repo_waits.pop(top, None)
             repo_retries.pop(top, None)
         else:
@@ -838,11 +837,10 @@ class DiskWaits:
             self.repo_waits.pop(top, None)
         return bool(stale)
 
-    def runner_wait(self, top: Path, now: float, tidy: Callable[[Path], Any],
-                    notify: Callable[[str, str], Any]) -> float | None:
+    def runner_wait(self, top: Path, now: float) -> float | None:
         if self.runner_since is None:
             self.runner_since = now
-            self.note(top, tidy, notify)
+            self.note(top)
         deadline = self.runner_since + self.max_age
         return None if now >= deadline else now + min(self.retry_delay, deadline - now)
 
@@ -851,7 +849,6 @@ class DiskWaits:
         resource_waits: dict[tuple[Path, str], tuple[str, float, float]],
         retries: dict[tuple[Path, str], float],
         *, pin_pattern: re.Pattern[str], poll_initial: float, poll_cap: float,
-        tidy: Callable[[Path], Any], notify: Callable[[str, str], Any],
     ) -> str:
         """Schedule a per-item disk or unpublished-pin retry; return '', 'retry', 'disk_expired', or 'pin_expired'."""
         top, item = key
@@ -862,14 +859,14 @@ class DiskWaits:
             previous_reason, started, _ = resource_waits.get(key, ("", now, self.retry_delay))
             if previous_reason != reason:
                 started = now
-                self.note(top, tidy, notify)
+                self.note(top)
             delay = self.retry_delay
         elif pin:
             reason = pin[1]
             previous_reason, started, delay = resource_waits.get(key, ("", now, 0))
             if previous_reason != reason:
                 started, delay = now, poll_initial
-                notify("Forge", f"{item} waits for Forge {reason} to be published")
+                self._notify("Forge", f"{item} waits for Forge {reason} to be published")
             else:
                 delay = min(delay * 2, poll_cap)
         else:
@@ -931,6 +928,66 @@ def split_incomplete_starts(
     return started, incomplete
 
 
+def _blob_bytes(top: Path, spec: str) -> bytes | None:
+    done = subprocess.run([shutil.which("git") or "git", "cat-file", "blob", spec], cwd=top, capture_output=True)
+    return done.stdout if done.returncode == 0 else None
+
+
+def _expected_roadmap(top: Path, ref: str, carry_ref: str, key: str) -> bytes | None:
+    entries = story.json_of(task.show(carry_ref, "plans/roadmap.json", top)).get("items", [])
+    entry = next((row for row in entries if isinstance(row, dict) and row.get("key") == key), None)
+    data = story.json_of(task.show(ref, "plans/roadmap.json", top))
+    items = data.get("items") if isinstance(data.get("items"), list) else []
+    if not entry or key in {row.get("key") for row in items if isinstance(row, dict)}:
+        return None
+    last = max((row["order"] for row in items if isinstance(row, dict) and isinstance(row.get("order"), int)), default=0)
+    data["items"] = items + [{**{k: v for k, v in entry.items() if k != "status"}, "order": last + 1}]
+    return (json.dumps(data, indent=2) + "\n").encode("utf-8")
+
+
+def _is_expected_carry_commit(top: Path, commit: str, item: str, carry: tuple[str, list[str]]) -> bool:
+    if repo.git("show", "-s", "--format=%s", commit, cwd=top) != f"Bring in the approved plan from {carry[0]}":
+        return False
+    parents = repo.git("rev-list", "--parents", "-n", "1", commit, cwd=top).split()[1:]
+    if len(parents) != 1:
+        return False
+    changed = [p for p in repo.git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z",
+                                   "--no-renames", commit, cwd=top).split("\0") if p]
+    expected_files = [p for p in repo.git("ls-tree", "-r", "--name-only", "-z",
+                                          carry[0], "--", *carry[1], cwd=top).split("\0") if p]
+    roadmap = _expected_roadmap(top, parents[0], carry[0], item.split("/", 1)[0])
+    if not changed or not set(changed) <= (set(expected_files) | ({"plans/roadmap.json"} if roadmap is not None else set())):
+        return False
+    return (all(_blob_bytes(top, f"{commit}:{p}") == _blob_bytes(top, f"{carry[0]}:{p}") for p in expected_files)
+            and (roadmap is None or _blob_bytes(top, f"{commit}:plans/roadmap.json") == roadmap))
+
+
+def _valid_start_dirty(top: Path, path: Path, item: str, branch: str, rel: str,
+                       carry: tuple[str, list[str]] | None, carry_done: bool, entry: str) -> bool:
+    xy, file_rel = entry[:2], entry[3:]
+    full = path / file_rel
+    if full.is_symlink() or not full.is_file():
+        return False
+    raw = full.read_bytes()
+    staged = _blob_bytes(path, f":{file_rel}") if xy[0] not in (" ", "?") else None
+    if file_rel == rel:
+        def ok(data: bytes | None) -> bool:
+            parsed = story.json_of(data.decode("utf-8", errors="replace")) if data is not None else {}
+            return parsed.get("status") == "started" and parsed.get("branch") == branch
+        return ok(raw) and (xy[0] in (" ", "?") or ok(staged))
+    if file_rel == str(Path(rel).with_suffix(".tmp")):
+        return xy == "??" and (not raw or raw.lstrip().startswith(b"{"))
+    if not carry or carry_done:
+        return False
+    if file_rel == "plans/roadmap.json":
+        expected = _expected_roadmap(top, branch, carry[0], item.split("/", 1)[0])
+    elif any(file_rel == p.rstrip("/") or file_rel.startswith(p.rstrip("/") + "/") for p in carry[1]):
+        expected = _blob_bytes(top, f"{carry[0]}:{file_rel}")
+    else:
+        return False
+    return expected is not None and raw == expected and (xy[0] in (" ", "?") or staged == expected)
+
+
 def prepare_checkout(
     item: str, branch: str, path: Path, base: str, carry: tuple[str, list[str]] | None = None,
 ) -> tuple[bool, bool]:
@@ -941,52 +998,29 @@ def prepare_checkout(
         repo.git("worktree", "add", "-q", "--no-track", "-b", branch, str(path), base, cwd=top)
         return False, False
     if not has_branch:
-        raise repo.Refused(
-            f"Folder {path} already exists. Move or remove it before starting {item}.",
-            "git worktree list",
-        )
+        raise repo.Refused(f"Folder {path} already exists. Move or remove it before starting {item}.", "git worktree list")
     rel = repo.state_path(item)
     if (repo.run("git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{branch}", cwd=top).returncode == 0
             or task.show(branch, rel, top) is not None):
-        raise repo.Refused(
-            f"Branch {branch} already has committed work. Inspect it before starting {item}.",
-            f"git log -n 5 --oneline {branch}",
-        )
+        raise repo.Refused(f"Branch {branch} already has committed work. Inspect it before starting {item}.",
+                           f"git log -n 5 --oneline {branch}")
     commits = repo.git("rev-list", f"{base}..{branch}", cwd=top).splitlines()
-    carry_done = (
-        bool(carry) and len(commits) == 1
-        and repo.git("show", "-s", "--format=%s", commits[0], cwd=top).startswith("Bring in the approved plan from ")
-    )
+    carry_done = bool(carry) and len(commits) == 1 and _is_expected_carry_commit(top, commits[0], item, carry)
     if commits and not carry_done:
-        raise repo.Refused(
-            f"Branch {branch} already has commits beyond its base. Save or remove them before starting {item}.",
-            f"git log --oneline {base}..{branch}",
-        )
+        raise repo.Refused(f"Branch {branch} already has commits beyond its base. Save or remove them before starting {item}.",
+                           f"git log --oneline {base}..{branch}")
     existing = story.worktrees(top).get(branch)
     if existing is not None:
         if existing.resolve() != path.resolve():
-            raise repo.Refused(
-                f"Branch {branch} is already checked out at {existing}. Move or remove it before starting {item}.",
-                f"git -C {repo.quote(str(existing))} status",
-            )
-        allowed_exact = {rel, str(Path(rel).with_suffix(".tmp"))}
-        allowed_prefixes: list[str] = []
-        if carry:
-            allowed_exact.add("plans/roadmap.json")
-            for entry in carry[1]:
-                clean = entry.rstrip("/")
-                allowed_exact.add(clean)
-                allowed_prefixes.append(clean + "/")
+            raise repo.Refused(f"Branch {branch} is already checked out at {existing}. Move or remove it before starting {item}.",
+                               f"git -C {repo.quote(str(existing))} status")
         status = repo.run("git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", cwd=path)
         status.check_returncode()
         dirty = [entry for entry in status.stdout.split("\0") if entry]
         for entry in dirty:
-            file_rel = entry[3:]
-            if file_rel not in allowed_exact and not any(file_rel.startswith(prefix) for prefix in allowed_prefixes):
-                raise repo.Refused(
-                    f"Checkout {path} already has local changes ({file_rel}). Save or remove them before starting {item}.",
-                    f"git -C {repo.quote(str(path))} status",
-                )
+            if not _valid_start_dirty(top, path, item, branch, rel, carry, carry_done, entry):
+                raise repo.Refused(f"Checkout {path} already has local changes ({entry[3:]}). Save or remove them before starting {item}.",
+                                   f"git -C {repo.quote(str(path))} status")
         repo.git("reset", "-q", cwd=path)
         (path / rel).with_suffix(".tmp").unlink(missing_ok=True)
         if carry and not carry_done and any(
@@ -995,10 +1029,7 @@ def prepare_checkout(
             repo.run("git", "checkout", "--", "plans/roadmap.json", cwd=path)
     else:
         if path.exists():
-            raise repo.Refused(
-                f"Folder {path} already exists. Move or remove it before starting {item}.",
-                "git worktree list",
-            )
+            raise repo.Refused(f"Folder {path} already exists. Move or remove it before starting {item}.", "git worktree list")
         repo.git("worktree", "add", "-q", str(path), branch, cwd=top)
     return True, carry_done
 

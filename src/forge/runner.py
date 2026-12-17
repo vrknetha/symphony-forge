@@ -313,7 +313,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     retries: dict[tuple[Path, str], float] = {}
     attempts: dict[tuple[Path, str], int] = {}
     resource_waits: dict[tuple[Path, str], tuple[str, float, float]] = {}
-    disk = workqueue.DiskWaits(_DISK_FULL, _DISK_RETRY, _POLL_MAX_AGE)
+    disk = workqueue.DiskWaits(_DISK_FULL, _DISK_RETRY, _POLL_MAX_AGE,
+                               lambda top: doctor.tidy_finished(top, all_prs=False), stops._notify, stops.ended)
     repo_retries: dict[Path, float] = {}
     stop_retries: dict[Path, float] = {}
     repo_attempts: dict[Path, int] = {}
@@ -376,42 +377,27 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
     def sync_disk_waits() -> None:
         disk.sync(runner_info, info_path, resource_waits, _write_json)
 
-    def tidy_disk(top: Path) -> None:
-        doctor.tidy_finished(top, all_prs=False)
-
     def clear_item_retry(key: tuple[Path, str]) -> None:
         retries.pop(key, None)
         attempts.pop(key, None)
         if (prev := resource_waits.pop(key, None)) and prev[0] == _DISK_FULL:
             sync_disk_waits()
 
-    def disk_stop(key: tuple[Path, str] | None, code: int, lines: list[str]) -> None:
-        if key is not None:
-            try:
-                stops.ended(*key, code, lines)
-                return
-            except OSError as exc:
-                if exc.errno != errno.ENOSPC:
-                    raise
-        stops._notify("Forge", "The disk is still full after 24 hours. Make space and run forge next.")
-
     def schedule_repo_disk_retry(top: Path, now: float) -> None:
-        disk.schedule_repo(top, now, repo_retries, lambda: disk_stop(None, 1, [_DISK_FULL]), tidy_disk, stops._notify)
+        disk.schedule_repo(top, now, repo_retries)
         sync_disk_waits()
 
     def schedule_resource_retry(key: tuple[Path, str], code: int, lines: list[str], now: float) -> bool:
-        status = disk.schedule_item(
-            key, lines, now, resource_waits, retries,
-            pin_pattern=_UNPUBLISHED_PIN, poll_initial=_POLL_INITIAL, poll_cap=_POLL_CAP,
-            tidy=tidy_disk, notify=stops._notify,
-        )
+        was_disk = resource_waits.get(key, ("",))[0] == _DISK_FULL
+        status = disk.schedule_item(key, lines, now, resource_waits, retries,
+                                    pin_pattern=_UNPUBLISHED_PIN, poll_initial=_POLL_INITIAL, poll_cap=_POLL_CAP)
         if not status:
             return False
         if status.endswith("_expired"):
-            disk_stop(key, code, lines) if status == "disk_expired" else stops.ended(*key, code, lines)
+            disk.stop(key, code, lines) if status == "disk_expired" else stops.ended(*key, code, lines)
             clear_item_retry(key)
             quiet.add(key)
-        elif status == "disk_retry":
+        elif status == "disk_retry" or was_disk:
             sync_disk_waits()
         return True
 
@@ -429,6 +415,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         top, item = key
         count = attempts.get(key, 0)
         if count < 2:
+            if (prev := resource_waits.pop(key, None)) and prev[0] == _DISK_FULL:
+                sync_disk_waits()
             attempts[key] = count + 1
             retries[key] = now + _retry_wait(count)
         else:
@@ -443,6 +431,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
 
     def retry_network(key: tuple[Path, str], branch: str, code: int, now: float, message: str) -> None:
         top, item = key
+        if resource_waits.get(key, ("",))[0] == _DISK_FULL:
+            clear_item_retry(key)
         count = stops.recovery(top, item).get("retry_count", 0)
         if count < 2:
             stops.retry(top, item, branch, stops._worktree(top, item), now + _retry_wait(count), count + 1)
@@ -506,6 +496,8 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         if not info_written:
             _write_json(info_path, runner_info)
             info_written = True
+        else:
+            sync_disk_waits()
 
         repos_before = runner_events._stat_sig(repos_file)
         remembered = [top for top in machine.remembered() if _allowed_repo(top)]
@@ -529,25 +521,26 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
         # 1. Collect finished child runs.
         for key in list(running):
             proc, out_path, branch = running[key]
-            if proc.poll() is None:
+            if proc.poll() is None or (key in retries and now < retries[key]):
                 continue
             top, item = key
-            pass_needed.add(top)
             try:
                 lines = _collect_output(top, item, out_path)
             except OSError as exc:
                 if exc.errno != errno.ENOSPC:
                     raise
-                running.pop(key, None)
-                running_ready.discard(key)
-                claimed_recoveries.pop(key, None)
-                answering.pop(key, None)
                 schedule_resource_retry(key, 1, [_DISK_FULL], now)
+                if key in quiet:
+                    for store in (running, claimed_recoveries, answering):
+                        store.pop(key, None)
+                    running_ready.discard(key)
                 continue
+            pass_needed.add(top)
             running.pop(key)
             running_ready.discard(key)
             claimed = claimed_recoveries.pop(key, None)
             if branch == "batch":
+                clear_item_retry(key)
                 if problem := batches[top].finish(top, proc.returncode == 0):
                     _log_append(top, f"[runner] {problem}\n")
                     del batches[top]
@@ -566,6 +559,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                 answering.pop(key, None)
                 continue
             if previous_stop := answering.pop(key, None):
+                clear_item_retry(key)
                 if proc.returncode:
                     stops.ended(top, item, proc.returncode, [], message=previous_stop)
                     quiet.add(key)
@@ -920,6 +914,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                      or "/" not in item or item.split("/", 1)[0] in current]
                     active_keys = {(top, item) for item, *_ in current_items} | {(top, key) for key in plans}
                     active_keys.update((top, item) for item in (*to_start, *pending_active))
+                    active_keys.update(running)
                     for key in [k for k in set(retries) | set(attempts) | set(resource_waits)
                                 if k[0] == top and k not in active_keys]:
                         clear_item_retry(key)
@@ -1000,13 +995,20 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                     schedule_resource_retry(key, done.returncode, combined.splitlines(), time.monotonic())
                                     continue
                                 elif _transient(combined):
+                                    if resource_waits.get(key, ("",))[0] == _DISK_FULL:
+                                        clear_item_retry(key)
                                     start_retry = True
                                     continue
                                 else:
+                                    was_disk = resource_waits.get(key, ("",))[0] == _DISK_FULL
+                                    clear_item_retry(key)
                                     recheck = workqueue.start_eligibility(
                                         top, local=local_names, unavailable=unavailable, exclude=recovered_keys,
                                         in_flight=in_flight, candidates=(item,) if item in unstarted else ())
                                     if any(entry.item == item and entry.can_start_automatically for entry in recheck.parts):
+                                        if was_disk:
+                                            stops.ended(top, item, done.returncode, combined.splitlines())
+                                            events.note_self_write(stops._path(top))
                                         quiet.add(key)
                                     continue
                                 branch = "task/" + item.replace("/", "-")
@@ -1176,9 +1178,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             except OSError as exc:
                 if exc.errno != errno.ENOSPC:
                     raise
-                next_due = disk.runner_wait(disk_top, time.monotonic(), tidy_disk, stops._notify)
+                next_due = disk.runner_wait(disk_top, time.monotonic())
                 if next_due is None:
-                    disk_stop(None, 1, [_DISK_FULL])
+                    disk.stop(None, 1, [_DISK_FULL])
                     return 1
                 pass_needed.update(seen_repos)
                 events.wait(next_due)

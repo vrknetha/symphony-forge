@@ -531,3 +531,184 @@ def test_18_partial_checkout_recovery_never_discards_existing_work(land, tmp_pat
     assert refused_dirty.returncode != 0
     assert "already has local changes (notes.txt)" in refused_dirty.stderr
     assert (tree_two / "notes.txt").read_text("utf-8") == "keep this file\n"
+
+    # 3. Carry active (base is main, plan lives on story/KEEP-2): local edits to carried plan or roadmap are refused.
+    plan2 = TWO_PART_PLAN.replace(
+        "| ONE | First part | First change | 1 | `one.txt` | none | | no | |",
+        "| ONE | First part | First change | 1 | `one.txt` | none | KEEP-1/ONE | no | |",
+    ).replace(
+        "| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no | |",
+        "| TWO | Second part | Second change | 2 | `two.txt` | none | KEEP-1/ONE | no | |",
+    )
+    folder2 = _setup_two_part_story(land, key="KEEP-2", plan=plan2)
+    _approve(land, folder2, plan2, claude_payload, monkeypatch)
+    # Mark KEEP-1/ONE merged on origin/main so KEEP-2/ONE and KEEP-2/TWO base on origin/main and carry story/KEEP-2.
+    land.commit(land.repo.path, ".factory/stories/KEEP-1/tasks/ONE.json", json.dumps({"status": "merged"}), "Merge KEEP-1/ONE")
+    land.repo.git("push", "-q", "origin", "main")
+
+    tree_carry = tmp_path / "repo-KEEP-2-ONE"
+    land.repo.git("worktree", "add", "-q", "-b", "task/KEEP-2-ONE", str(tree_carry), "origin/main")
+    edited_plan = plan2 + "\n<!-- local plan edit -->\n"
+    (tree_carry / "plans/KEEP-2.md").write_text(edited_plan, encoding="utf-8")
+    refused_plan = land.repo.forge("task", "start", "KEEP-2/ONE")
+    assert refused_plan.returncode != 0 and "plans/KEEP-2.md" in refused_plan.stderr
+    assert (tree_carry / "plans/KEEP-2.md").read_text("utf-8") == edited_plan
+
+    (tree_carry / "plans/KEEP-2.md").write_text(plan2, encoding="utf-8")
+    edited_roadmap = json.dumps({"items": [{"key": "KEEP-2", "title": "Edited locally"}]}, indent=2) + "\n"
+    (tree_carry / "plans/roadmap.json").write_text(edited_roadmap, encoding="utf-8")
+    refused_roadmap = land.repo.forge("task", "start", "KEEP-2/ONE")
+    assert refused_roadmap.returncode != 0 and "plans/roadmap.json" in refused_roadmap.stderr
+    assert (tree_carry / "plans/roadmap.json").read_text("utf-8") == edited_roadmap
+
+    # 4. Amended single commit reusing the carry subject with extra user work is refused intact.
+    tree_amended = tmp_path / "repo-KEEP-2-TWO"
+    land.repo.git("worktree", "add", "-q", "-b", "task/KEEP-2-TWO", str(tree_amended), "origin/main")
+    (tree_amended / "plans/KEEP-2.md").write_text(plan2, encoding="utf-8")
+    (tree_amended / "amended-work.txt").write_text("user code\n", encoding="utf-8")
+    land.repo.git("add", "plans/KEEP-2.md", "amended-work.txt", cwd=tree_amended)
+    land.repo.git("commit", "-q", "--no-verify", "-m", "Bring in the approved plan from story/KEEP-2", cwd=tree_amended)
+    amended_head = land.repo.git("rev-parse", "task/KEEP-2-TWO")
+    refused_amended = land.repo.forge("task", "start", "KEEP-2/TWO")
+    assert refused_amended.returncode != 0 and "already has commits beyond its base" in refused_amended.stderr
+    assert land.repo.git("rev-parse", "task/KEEP-2-TWO") == amended_head
+    assert (tree_amended / "amended-work.txt").read_text("utf-8") == "user code\n"
+
+
+@pytest.mark.parametrize("case", ["collect_and_republish", "refused_after_disk", "pin_replaces_disk"])
+def test_19_runner_disk_recovery_keeps_completed_child_republishes_wait_and_clears_refusal(
+        land, tmp_path, monkeypatch, fake_clock, claude_payload, case):
+    # Done when 3: retain completed child across ENOSPC, retry runner.json sync, and clear stale disk waits.
+    release_clock = tmp_path / "release-clock"
+    gate_sleep = f"""
+if any('forge.runner' in arg for arg in _s.orig_argv):
+    _orig_sleep = _t.sleep
+    def _gated_sleep(seconds):
+        gate = _p.Path({release_clock.as_posix()!r})
+        if seconds >= 50 and not gate.exists():
+            _orig_sleep(0.05)
+            return
+        _orig_sleep(seconds)
+    _t.sleep = _gated_sleep
+"""
+    if case == "collect_and_republish":
+        item, _ = make_work(land.repo, "Collect fix")
+        land_runs = land.repo.bin / "collect-land-runs"
+        collect_failed = tmp_path / "collect-failed"
+        sync_failed = tmp_path / "sync-failed"
+        code = gate_sleep + f"""
+if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
+    with _p.Path({land_runs.as_posix()!r}).open('a', encoding='utf-8') as out:
+        out.write('run\\n')
+if any('forge.runner' in arg for arg in _s.orig_argv):
+    import errno as _errno
+    _orig_read = _p.Path.read_text
+    _orig_write = _p.Path.write_text
+    def _fail_collect(self, *args, **kwargs):
+        marker = _p.Path({collect_failed.as_posix()!r})
+        if self.name.startswith('land-{item}-') and self.suffix == '.log' and not marker.exists():
+            marker.write_text('1', 'utf-8')
+            raise OSError(_errno.ENOSPC, 'No space left on device')
+        return _orig_read(self, *args, **kwargs)
+    def _fail_sync(self, *args, **kwargs):
+        c_marker = _p.Path({collect_failed.as_posix()!r})
+        s_marker = _p.Path({sync_failed.as_posix()!r})
+        if self.name == 'runner.tmp' and c_marker.exists() and not s_marker.exists():
+            s_marker.write_text('1', 'utf-8')
+            raise OSError(_errno.ENOSPC, 'No space left on device')
+        return _orig_write(self, *args, **kwargs)
+    _p.Path.read_text = _fail_collect
+    _p.Path.write_text = _fail_sync
+"""
+        _runner(land, tmp_path, monkeypatch, code, clock=True)
+        _wait_for(lambda: collect_failed.exists() and sync_failed.exists(), timeout=90, detail=lambda: _runner_log(land))
+        # Trigger another pass so DiskWaits.sync retries publishing runner.json now that ENOSPC cleared for runner.tmp.
+        assert land.repo.forge("lanes").returncode == 0
+
+        def queue_shows_disk():
+            q = land.repo.forge("next", "--queue")
+            return q.returncode == 0 and f"[{item}] · Waiting · Wait for this laptop (local disk is full)." in q.stdout
+
+        _wait_for(queue_shows_disk, timeout=45, detail=lambda: land.repo.forge("next", "--queue").stdout)
+        release_clock.touch()
+        _wait_for(
+            lambda: f"{item} is ready; a human merges its pull request:" in _runner_log(land),
+            timeout=90, detail=lambda: _runner_log(land),
+        )
+        assert len(land_runs.read_text("utf-8").splitlines()) == 1
+        final_q = land.repo.forge("next", "--queue")
+        assert "local disk is full" not in final_q.stdout, final_q.stdout
+        assert f"[{item}] · Needs you · Merge the pull request." in final_q.stdout, final_q.stdout
+    elif case == "refused_after_disk":
+        _agent(land)
+        plan = TWO_PART_PLAN.replace("| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no | |\n", "")
+        folder = _setup_two_part_story(land, key="REFUSE-1", plan=plan)
+        _approve(land, folder, plan, claude_payload, monkeypatch)
+        affected = "REFUSE-1/ONE"
+        failed = tmp_path / "start-enospc"
+        code = gate_sleep + f"""
+if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNNER'):
+    import errno as _errno
+    from forge import repo as _repo
+    marker = _p.Path({failed.as_posix()!r})
+    if not marker.exists():
+        marker.write_text('1', 'utf-8')
+        def _fail(*args, **kwargs):
+            raise OSError(_errno.ENOSPC, 'No space left on device')
+        _repo.write_state = _fail
+"""
+        _runner(land, tmp_path, monkeypatch, code, clock=True)
+        _wait_for(
+            lambda: f"[{affected}] · Waiting · Wait for this laptop (local disk is full)." in land.repo.forge("next", "--queue").stdout,
+            timeout=60, detail=lambda: land.repo.forge("next", "--queue").stdout + "\n" + _runner_log(land),
+        )
+        partial_tree = tmp_path / "repo-REFUSE-1-ONE"
+        (partial_tree / "local-edit.txt").write_text("keep user work\n", encoding="utf-8")
+        release_clock.touch()
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+        assert (partial_tree / "local-edit.txt").read_text("utf-8") == "keep user work\n"
+        q_after = land.repo.forge("next", "--queue")
+        assert "local disk is full" not in q_after.stdout, q_after.stdout
+        assert f"[{affected}] · Needs you ·" in q_after.stdout and "local-edit.txt" in q_after.stdout, q_after.stdout
+    else:  # pin_replaces_disk
+        _agent(land)
+        item, _ = make_work(land.repo, "Switch wait fix")
+        attempts = land.repo.bin / "switch-attempts"
+        release_pin = tmp_path / "release-pin"
+        pin_msg = "Because there is no version of symphony-forge==1.2.99, the requirements cannot be satisfied."
+        code = f"""
+if any('forge.runner' in arg for arg in _s.orig_argv):
+    _orig_sleep = _t.sleep
+    def _gated_sleep(seconds):
+        if seconds >= 200 and not _p.Path({release_clock.as_posix()!r}).exists():
+            _orig_sleep(0.05)
+            return
+        if 50 <= seconds < 200 and not _p.Path({release_pin.as_posix()!r}).exists():
+            _orig_sleep(0.05)
+            return
+        _orig_sleep(seconds)
+    _t.sleep = _gated_sleep
+if _s.argv[1:] == ['land', {item!r}] and _o.environ.get('FORGE_RUNNER'):
+    p = _p.Path({attempts.as_posix()!r})
+    seen = p.read_text('utf-8').splitlines() if p.exists() else []
+    with p.open('a', encoding='utf-8') as out:
+        out.write('1\\n')
+    if len(seen) == 0:
+        print('No space left on device', flush=True)
+        _o._exit(1)
+    if len(seen) == 1:
+        print({pin_msg!r}, flush=True)
+        _o._exit(1)
+"""
+        _runner(land, tmp_path, monkeypatch, code, clock=True)
+        _wait_for(
+            lambda: f"[{item}] · Waiting · Wait for this laptop (local disk is full)." in land.repo.forge("next", "--queue").stdout,
+            timeout=60, detail=lambda: land.repo.forge("next", "--queue").stdout + "\n" + _runner_log(land),
+        )
+        release_clock.touch()
+        _wait_for(lambda: pin_msg in _runner_log(land), timeout=90, detail=lambda: _runner_log(land))
+        assert not _runner_exited(tmp_path)
+        assert "local disk is full" not in land.repo.forge("next", "--queue").stdout
+        release_pin.touch()
+        _wait_for(lambda: (land.repo.bin / f"merged-fix-{item}").exists() and _runner_exited(tmp_path),
+                  timeout=90, detail=lambda: _runner_log(land))
