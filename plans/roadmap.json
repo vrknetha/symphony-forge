@@ -1198,6 +1198,11 @@
       "key": "FORGE-ESCAPES-1",
       "title": "Connect confirmed regressions to their originating changes",
       "order": 145
+    },
+    {
+      "key": "FORGE-SLACK-WIN-1",
+      "title": "Support forge-slack natively on Windows",
+      "order": 147
     }
   ],
   "epics": [
