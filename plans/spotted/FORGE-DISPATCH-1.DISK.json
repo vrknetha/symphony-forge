@@ -45,6 +45,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/workqueue.py\tNot done: Plan check 4: A full disk leaves a partly created task checkout\tFORGE-DISPATCH-1/DISK",
+      "kind": "bug",
+      "path": "src/forge/workqueue.py",
+      "line": 978,
+      "text": "Not done: Plan check 4: A full disk leaves a partly created task checkout",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/DISK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/workqueue.py\tRecovery can discard local edits to the roadmap and carried plan files\tFORGE-DISPATCH-1/DISK",
       "kind": "bug",
       "path": "src/forge/workqueue.py",
