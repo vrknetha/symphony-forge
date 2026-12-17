@@ -268,7 +268,7 @@
     },
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -336,6 +336,11 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-17T05:30:00.601845+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -348,13 +353,12 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "17c68e6e-9f6e-4c1f-9120-4286a5c38c2b",
-    "head": "6a45572144db35a23dd19472c66472b044d060e4",
+    "close": "e0a0b7de-498f-4ac5-93d6-915a35c767ce",
+    "head": "114ec558a0845e5d8b92aa079912bea66177faa2",
     "keys": {
-      "the open P0 not done: each configured cloud box and remote ci destination applies its own capacity limits in src/forge/git/github.py": 1,
-      "the open P0 queued checks still occupy the land place when every configured pool is busy in src/forge/checks.py": 1
+      "the open P0 not done: each configured cloud box and remote ci destination applies its own capacity limits in src/forge/land.py": 1
     },
-    "round": 1
+    "round": 2
   },
   "touch_ids": [
     "f79972d415e1eaa1ec07e185"
