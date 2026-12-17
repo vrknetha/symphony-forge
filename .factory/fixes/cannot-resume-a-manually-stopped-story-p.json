@@ -14,7 +14,7 @@
       "gain": 3,
       "harm": 3,
       "line": 138,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -50,64 +50,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "4c9321d99cca04f87ca4542c724d33e78a6b62b2a0daa83867606bdeb07458fd",
-    "changed": "dda55171522a0c95b223ae5b28567df1da76af2c4a932d3f304e3e7ec933cf59",
-    "commit": "e10267d65ba211c788667945c24bb19e6931d2e2",
+    "branch_diff": "7b40bcea3dc14dbddc7df18edb53a84e6b235977fa631c0091990667b88ffa3a",
+    "changed": "e725b6db53762b3ea7fc4a457483d753f80bec4bb8a07cdc43f8890f54f6cc5c",
+    "commit": "d9b73462d136a05e252a130831300579980dd093",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - An existing repository resumes a stopped story after upgrading Forge.\nThe upgrade case writes a legacy stop record into the same new repository after planning and cold-read have already finished. It never exercises the stop \u2192 next \u2192 land sequence on an upgraded repository. Waiting for `_runner_exited` also succeeds if no runner starts. The test would pass if worktree resume cleared the record but failed to restart planning. Exercise an upgraded repository with unfinished planning and assert observable progress after landing from its story worktree.",
-        "file": "tests/test_land_resumes_stopped_story.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 138,
-        "priority": "P1",
-        "title": "Test: Prove that story planning resumes on upgraded repositories",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - A coordinator follows the installed Forge instructions to resume a stopped story.\nThe branch changes the accepted targets of `forge land` and updates the run reference, but neither `src/forge/templates/skill.md` nor `src/forge/templates/brief.md` receives the matching update required by the repository's command-change rule. Add the story-resume instruction to the applicable template so new and upgraded installations receive it there.",
-        "file": "src/forge/templates/run-reference.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 612,
-        "priority": "P1",
-        "title": "Gate: Document story resume in the coordinator or builder template",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - An invalid resume option must leave the story stopped and explain the refusal.\nThe standard says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d Lines 86, 101, 130 and 148 assert the internal `runner.json` representation. In particular, the `--note` case accepts any nonzero exit, including a crash, without checking its refusal message. Verify the refusal text and the remaining stop through `forge next`, and verify successful resume through observable runner progress. Keep the legacy record as fixture input where necessary.",
-        "file": "tests/test_land_resumes_stopped_story.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 101,
-        "priority": "P1",
-        "title": "Standard: Verify manual-stop behavior through the CLI boundary",
-        "work": 2
-      }
-    ],
-    "id": "e3a0fb26-7d11-44c6-859d-8981a84a38d8",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "24c8e95e-5d5d-4c66-b9c8-389210d56605",
     "last_finding_number": 3,
     "review_inputs": {
-      "cited": "c4b8c1562b68f7ee30546e2455f578561a486111245f160942380dce50a18d0c",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "a4860f267756149ad7daa1425a08cd1cb70f21d4177c954f88f8420d3ab3ca99",
-      "proof": "91b77b3b177249d2c1f2c2257107da88fedaac05fbddad406611440f0251ee24",
+      "proof": "467af14115e1f5b76794db2cda3cf81ca6004a53057ec1926cb8e1bcfeaab727",
       "requirements": "06d7b52efda8b9f02ed899cd972c7d2e46cc577b3144f6ac3178adf6addd9a6b",
       "review_level": "P1",
-      "tests_workflows": "3d8c014f043493ba4f54b1841f1ea18d0954bf33ef57e445250b732deed6eb98"
+      "tests_workflows": "4654ade3ba8dc33bcda2f844b418a00fd2a3263f217857b26cf28fa798e191df"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T18:34:56.627105+00:00",
@@ -126,6 +89,10 @@
       "at": "2026-12-17T18:58:00.673455+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T19:04:27.577312+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
