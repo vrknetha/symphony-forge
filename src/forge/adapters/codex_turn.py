@@ -54,6 +54,22 @@ def overloaded(error: dict[str, Any]) -> bool:
             re.search(r"at capacity|overloaded", error.get("message", ""), re.I) is not None)
 
 
+def classify_billing(account: Any = None, auth_mode: Any = None) -> str:
+    """Classify provider-reported billing into plan, api_key or unknown."""
+    if isinstance(account, dict):
+        kind = account.get("type")
+        if kind == "chatgpt":
+            return "plan"
+        if kind == "apiKey":
+            return "api_key"
+    if isinstance(auth_mode, str):
+        if auth_mode in ("chatgpt", "chatgptAuthTokens"):
+            return "plan"
+        if auth_mode == "apikey":
+            return "api_key"
+    return "unknown"
+
+
 def decline(method: str, params: dict[str, Any] | None) -> dict[str, Any]:
     """Forge's answer to every request Codex sends in a read-only turn, known or unknown."""
     emit(declined=method)
@@ -78,10 +94,16 @@ class Client(CodexClient):
             thread, turn = params["threadId"], params["turnId"]
             # Resume reports the earlier turn's totals before this turn's notifications.
             # Rate-limit and compaction updates can repeat usage without a model response.
-            self.usage_before_turn.setdefault((thread, turn), self.usage_by_thread.get(thread, {}))
+            self.usage_replayed.add(thread)
+            self.usage_before_turn.setdefault((thread, turn), dict(self.usage_by_thread.get(thread, {})))
             reported = {key: count for key, count in params["tokenUsage"]["total"].items()
                         if type(count) is int}
             self.usage_by_thread[thread] = {**self.usage_by_thread.get(thread, {}), **reported}
+        if method == "account/updated" and isinstance(params, dict):
+            mode = params.get("authMode")
+            if isinstance(mode, str):
+                self.auth_mode = mode
+                emit(billing=classify_billing(auth_mode=mode))
         # Settings receipts are thread-scoped, so the SDK's turn stream omits them.
         if (method == "thread/settings/updated" and isinstance(params, dict)
                 and self.speed_thread and params.get("threadId") == self.speed_thread):
@@ -95,6 +117,8 @@ class Client(CodexClient):
     def start(self) -> None:
         self.usage_by_thread = {}
         self.usage_before_turn = {}
+        self.usage_replayed = set()
+        self.auth_mode = None
         with STARTING:
             super().start()
             SERVER.append(self._proc.pid)
@@ -231,10 +255,19 @@ def main() -> int:
         resume_settings = {**settings, "config": resume_config or None}
         # The SDK's high-level Thread discards these settings; null effort follows the model.
         request_raw = client._request_raw
+        account = None
+        try:
+            account = request_raw("account/read", {"refreshToken": False}).get("account")
+        except Exception:
+            account = None
+        emit(billing=classify_billing(account=account, auth_mode=client.auth_mode))
         tier = "default"  # The protocol's standard-speed override also clears inherited Fast.
         selection = {}
+        resumed_had_turns = False
+        outer_attempt = 0
+
         def selected_request(method, params=None):
-            nonlocal tier, selection
+            nonlocal tier, selection, resumed_had_turns
             if sandbox is Sandbox.full_access and method in ("thread/start", "thread/resume", "turn/start"):
                 params = {**params, "approvalPolicy": "on-request", "approvalsReviewer": "user"}
             if method == "turn/start":
@@ -244,6 +277,9 @@ def main() -> int:
                     client.received_tier = None
                 params = {**params, "serviceTier": tier, "serviceTierForTurn": tier}
             for attempt in range(RETRIES + 1):
+                if method == "turn/start":
+                    emit(attempt_start=True, is_retry=(outer_attempt > 0 or attempt > 0),
+                         model=selection.get("model"))
                 try:
                     response = request_raw(method, params)
                     break
@@ -251,12 +287,17 @@ def main() -> int:
                     # A rejected start has no turn stream or completion to drive the retry below.
                     if (method != "turn/start" or attempt == RETRIES
                             or not overloaded({"message": error.message})):
+                        if method == "turn/start":
+                            emit(attempt_failed=error.message)
                         raise
+                    emit(attempt_failed=error.message)
                     wait = RETRY_WAIT * 2 ** attempt
                     emit(retry=wait, attempt=attempt + 2, of=RETRIES + 1)
                     RECORDED.acquire()
                     time.sleep(wait)
             if method in ("thread/start", "thread/resume"):
+                if method == "thread/resume":
+                    resumed_had_turns = bool((response.get("thread") or {}).get("turns"))
                 effort, cursor = response.get("reasoningEffort"), None
                 while effort is None or request.get("fast"):
                     page = request_raw("model/list", {"includeHidden": True, "cursor": cursor})
@@ -315,7 +356,16 @@ def main() -> int:
             thread.set_name(request["name"])
         prompt = (request["prompt"] if resumed is not None else
                   request.get("fresh_prompt", request["prompt"]))
+        baseline_verified = (
+            resumed is None or thread.id in client.usage_replayed or not resumed_had_turns
+        )
         for attempt in range(RETRIES + 1):
+            outer_attempt = attempt
+            if attempt > 0 and thread.id in client.usage_replayed:
+                baseline_verified = True
+            helper_baselines = {tid: dict(usage) for tid, usage in client.usage_by_thread.items()
+                                if tid != thread.id}
+            helpers: dict[str, dict[str, Any]] = {}
             turn = thread.turn(prompt, approval_mode=ApprovalMode.deny_all, sandbox=sandbox,
                                effort=turn_effort)
             with ACTIVE_LOCK:
@@ -333,11 +383,40 @@ def main() -> int:
                           payload.model_dump(mode="json", by_alias=True, exclude_none=True,
                                              warnings=False))
                 if event.method == "thread/tokenUsage/updated":
-                    before = client.usage_before_turn[(thread.id, turn.id)]
-                    emit(usage={key: count - before.get(key, 0)
-                                for key, count in params["tokenUsage"]["total"].items()
-                                if type(count) is int})
+                    if baseline_verified:
+                        before = client.usage_before_turn[(thread.id, turn.id)]
+                        total = client.usage_by_thread.get(thread.id, {})
+                        if any(type(count) is int and count < before.get(key, 0)
+                               for key, count in total.items()):
+                            baseline_verified = False
+                        else:
+                            emit(usage={key: count - before.get(key, 0)
+                                        for key, count in total.items()
+                                        if type(count) is int})
                     continue
+                if event.method in ("item/started", "item/completed"):
+                    item_obj = params.get("item") or {}
+                    item_type = item_obj.get("type")
+                    if item_type == "collabAgentToolCall":
+                        hids = [tid for tid in [*(item_obj.get("receiverThreadIds") or []),
+                                                *(item_obj.get("agentsStates") or {}).keys()]
+                                if isinstance(tid, str) and tid and tid != thread.id]
+                    elif item_type == "subAgentActivity":
+                        hid = item_obj.get("agentThreadId")
+                        hids = [hid] if isinstance(hid, str) and hid and hid != thread.id else []
+                    else:
+                        hids = []
+                    for hid in hids:
+                        info = helpers.setdefault(hid, {})
+                        if isinstance(item_obj.get("model"), str) and item_obj["model"]:
+                            info["model"] = item_obj["model"]
+                        if type(item_obj.get("startedAtMs")) is int:
+                            info.setdefault("started_at_ms", item_obj["startedAtMs"])
+                        if type(item_obj.get("completedAtMs")) is int:
+                            info["completed_at_ms"] = item_obj["completedAtMs"]
+                        status_val = item_obj.get("status") or item_obj.get("kind")
+                        if isinstance(status_val, str):
+                            info["status"] = status_val
                 emit(event=event.method, params=params)
                 if isinstance(payload, ItemCompletedNotification):
                     items.append(payload.item)
@@ -353,6 +432,24 @@ def main() -> int:
                     # The same final text as the SDK's TurnResult.final_response.
                     emit(status=payload.turn.status.value, error=error and error.message,
                          text=_final_assistant_response_from_items(items))
+            for hid, info in helpers.items():
+                current = client.usage_by_thread.get(hid)
+                before = helper_baselines.get(hid, {})
+                delta = None
+                if current:
+                    if all(count >= before.get(key, 0) for key, count in current.items()):
+                        delta = {key: count - before.get(key, 0) for key, count in current.items()}
+                    helper_baselines[hid] = dict(current)
+                duration = None
+                if (type(info.get("started_at_ms")) is int
+                        and type(info.get("completed_at_ms")) is int
+                        and info["completed_at_ms"] >= info["started_at_ms"]):
+                    duration = round((info["completed_at_ms"] - info["started_at_ms"]) / 1000.0, 3)
+                raw_status = info.get("status")
+                helper_status = (raw_status if raw_status in ("completed", "failed", "interrupted")
+                                 else "completed" if completed else "interrupted")
+                emit(helper={"thread_id": hid, "model": info.get("model"), "usage": delta,
+                             "status": helper_status, "duration_seconds": duration})
             if not completed:
                 return 1
             if attempt == 0 and not ephemeral:

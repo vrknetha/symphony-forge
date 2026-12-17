@@ -15,6 +15,7 @@ import pytest
 from conftest import _install
 from test_close import CLEAN, env  # noqa: F401
 from test_codex_worker import ROOT, _codex_repo, _sent, sdk_data  # noqa: F401
+from test_round_usage_totals import has_usage, usage_attempts
 
 STORY = "codex-capacity-retry"
 
@@ -80,6 +81,17 @@ def _work(repo, monkeypatch, sdk_data, failures):
     assert all(turn == turns[0] for turn in turns)
     assert done.stdout.count("Codex is at capacity") == (2 if failures == 2 else 3)
     assert _events(trace) == _expected(failures)
+    receipts = usage_attempts(repo, "BOARD/PAGE")
+    assert len(receipts) == (3 if failures == 2 else 4)
+    assert [r["role"] for r in receipts] == ["primary", *(["retry"] * (len(receipts) - 1))]
+    if failures == 2:
+        assert [r["status"] for r in receipts] == ["failed", "failed", "completed"]
+        assert [has_usage(r) for r in receipts] == [False, False, True]
+        assert receipts[-1]["uncached_input_tokens"] == 200
+        assert receipts[-1]["cache_read_tokens"] == 1000
+    else:
+        assert [r["status"] for r in receipts] == ["failed", "failed", "failed", "failed"]
+        assert all(not has_usage(r) for r in receipts)
 
 
 def _close(env, failures):

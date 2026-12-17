@@ -88,6 +88,20 @@ def finish_turn(config, status, overloaded=False, cwd=".", test=None):
     patch = {"type": "fileChange", "id": "patch-1", "status": "declined",
              "changes": [{"path": "web/board.py", "kind": {"type": "update"}, "diff": ""}]}
     notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=3, item=patch)
+    if helpers_raw := os.environ.get("STUB_CODEX_HELPERS"):
+        for index, helper in enumerate(json.loads(helpers_raw), 1):
+            hid = helper["threadId"]
+            collab = {"type": "collabAgentToolCall", "id": f"collab-{index}", "tool": "spawnAgent",
+                      "status": "inProgress", "senderThreadId": THREAD, "receiverThreadIds": [hid],
+                      "agentsStates": {}, "startedAtMs": 1000}
+            if helper.get("model"):
+                collab["model"] = helper["model"]
+            notify("item/started", threadId=THREAD, turnId=TURN, item=collab)
+            if helper.get("usage"):
+                notify("thread/tokenUsage/updated", threadId=hid, turnId=f"helper-turn-{index}",
+                       tokenUsage={"last": helper["usage"], "total": helper["usage"]})
+            notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=3,
+                   item={**collab, "status": helper.get("status", "completed"), "completedAtMs": 2500})
     if not os.environ.get("STUB_CODEX_NO_USAGE"):
         last = {"inputTokens": 1200, "cachedInputTokens": 1000, "outputTokens": 300,
                 "reasoningOutputTokens": 0, "totalTokens": 1500}
@@ -213,7 +227,8 @@ def main():
             continue
         method, params = message["method"], message.get("params") or {}
         log(method=method, params=params)
-        if method == "thread/resume":
+        resumed_call = method == "thread/resume"
+        if resumed_call:
             method = "thread/start"  # resumed as it starts one
         if "id" not in message:  # a notification, such as initialized
             continue
@@ -223,15 +238,28 @@ def main():
                 return
             reply(message, {"userAgent": "codex_app_server/" + VERSION,
                             "serverInfo": {"name": "codex", "version": VERSION}})
+        elif method == "account/read":
+            mode = os.environ.get("STUB_CODEX_ACCOUNT", "")
+            if mode == "error":
+                send(id=message["id"], error={"code": -32601, "message": "stub: no account/read"})
+            elif mode in ("plan", "chatgpt"):
+                reply(message, {"account": {"type": "chatgpt", "planType": "pro"},
+                                "requiresOpenaiAuth": True})
+            elif mode in ("api_key", "apiKey"):
+                reply(message, {"account": {"type": "apiKey"}, "requiresOpenaiAuth": True})
+            else:
+                reply(message, {"account": None, "requiresOpenaiAuth": True})
         elif method == "thread/start":
             if status == "hold":
                 time.sleep(120)
                 return
             cwd, config = params.get("cwd", "."), params.get("config")
+            prior = ([{"id": "previous-turn", "items": [], "status": "completed"}]
+                     if resumed_call and os.environ.get("STUB_CODEX_RESUME_TURNS") else [])
             thread = {"id": THREAD, "cliVersion": VERSION, "createdAt": 0, "updatedAt": 0,
                       "cwd": cwd, "ephemeral": False, "modelProvider": "openai", "preview": "",
                       "sessionId": "stub-session", "source": "appServer",
-                      "status": {"type": "idle"}, "turns": [], "stubUnknownField": True}
+                      "status": {"type": "idle"}, "turns": prior, "stubUnknownField": True}
             reply(message, {"approvalPolicy": params.get("approvalPolicy", "on-request"),
                             "approvalsReviewer": "user", "cwd": cwd,
                             "model": (config or {}).get("model", "stub-model"),
@@ -254,6 +282,14 @@ def main():
             reply(message, {"data": listed})
         elif method == "thread/name/set":
             reply(message, {})
+        elif method == "thread/read":
+            thread = {"id": params.get("threadId", THREAD), "cliVersion": VERSION, "createdAt": 0,
+                      "updatedAt": 0, "cwd": cwd, "ephemeral": False, "modelProvider": "openai",
+                      "preview": "", "sessionId": "stub-session", "source": "appServer",
+                      "status": {"type": "idle"},
+                      "turns": [{"id": TURN, "items": [], "status": "interrupted"}],
+                      "stubUnknownField": True}
+            reply(message, {"thread": thread})
         elif method == "turn/start":
             turns += 1
             log(turn_started=time.time(), cwd=cwd)

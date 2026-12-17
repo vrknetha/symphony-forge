@@ -1,0 +1,442 @@
+"""Token and duration receipt contract stored in the Forge event log."""
+from __future__ import annotations
+
+import time
+import uuid
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any
+
+from forge import repo
+
+EVENT = "usage attempt"
+ACTIVITIES = ("build", "read", "review")
+BILLING_MODES = ("plan", "api_key", "unknown")
+MAX_TOKENS = (1 << 53) - 1
+MAX_DURATION_SECONDS = 315_360_000  # 10 years, matching Forge's duration bound.
+TOKEN_FIELDS = (
+    "uncached_input_tokens",
+    "cache_read_tokens",
+    "cache_write_5m_tokens",
+    "cache_write_1h_tokens",
+    "cache_write_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+)
+TERMINAL_STATUSES = frozenset({"completed", "failed", "interrupted"})
+LEGACY_RUN_ACTIVITIES = {"work": "build", "worker": "build", "review": "review", "read": "read"}
+
+
+def valid_tokens(value: Any) -> int | None:
+    """Return an exact non-negative integer within JS safe range, else None."""
+    return value if type(value) is int and 0 <= value <= MAX_TOKENS else None
+
+
+def valid_duration(value: Any) -> float | None:
+    """Return a non-negative duration in seconds within Forge's limit, else None."""
+    if type(value) not in (int, float) or value < 0 or value > MAX_DURATION_SECONDS:
+        return None
+    return round(float(value), 3)
+
+
+def normalize_billing(value: Any) -> str:
+    """Persist only the confirmed billing category: plan, api_key or unknown."""
+    return value if isinstance(value, str) and value in BILLING_MODES else "unknown"
+
+
+def normalize_codex_billing(account: Any = None, auth_mode: Any = None) -> str:
+    """Classify Codex's provider-reported account or auth mode without storing secrets."""
+    if isinstance(account, dict):
+        kind = account.get("type")
+        if kind == "chatgpt":
+            return "plan"
+        if kind == "apiKey":
+            return "api_key"
+    if isinstance(auth_mode, str):
+        if auth_mode in ("chatgpt", "chatgptAuthTokens"):
+            return "plan"
+        if auth_mode == "apikey":
+            return "api_key"
+    return "unknown"
+
+
+def empty_tokens() -> dict[str, None]:
+    return dict.fromkeys(TOKEN_FIELDS)
+
+
+def normalize_tokens(raw: dict[str, Any] | None) -> dict[str, int | None]:
+    source = raw if isinstance(raw, dict) else {}
+    return {field: valid_tokens(source.get(field)) for field in TOKEN_FIELDS}
+
+
+def codex_tokens(reported: dict[str, Any] | None) -> dict[str, int | None]:
+    """Normalize a Codex delta TokenUsageBreakdown into the receipt token fields.
+
+    Codex's inputTokens is total input (including cachedInputTokens and any cacheWriteInputTokens).
+    """
+    if not isinstance(reported, dict) or not reported:
+        return empty_tokens()
+    inp = valid_tokens(reported.get("inputTokens"))
+    cached = valid_tokens(reported.get("cachedInputTokens"))
+    write = valid_tokens(reported.get("cacheWriteInputTokens"))
+    out = valid_tokens(reported.get("outputTokens"))
+    reasoning = valid_tokens(reported.get("reasoningOutputTokens"))
+    uncached = max(0, inp - (cached or 0) - (write or 0)) if inp is not None else None
+    return {
+        "uncached_input_tokens": uncached,
+        "cache_read_tokens": cached,
+        "cache_write_5m_tokens": None,
+        "cache_write_1h_tokens": None,
+        "cache_write_tokens": write,
+        "output_tokens": out,
+        "reasoning_tokens": reasoning,
+    }
+
+
+def has_usage(receipt: dict[str, Any]) -> bool:
+    """Whether at least one token category was measured (including zero)."""
+    return any(valid_tokens(receipt.get(field)) is not None for field in TOKEN_FIELDS)
+
+
+def _clean_text(value: Any) -> str | None:
+    if isinstance(value, str):
+        stripped = value.strip()
+        return stripped or None
+    return None
+
+
+def starter(top: Path) -> str | None:
+    """The person who started the run, from the repo's git user.name."""
+    def _read() -> str | None:
+        done = repo.run("git", "config", "user.name", cwd=top)
+        return _clean_text(done.stdout) if done.returncode == 0 else None
+    return repo.command_fact("starter", top, _read)
+
+
+def new_attempt_id() -> str:
+    return str(uuid.uuid4())
+
+
+def build_receipt(
+    item: str,
+    activity: str,
+    *,
+    attempt_id: str | None = None,
+    run_id: str | None = None,
+    family: str | None = None,
+    model: str | None = None,
+    starter_name: str | None = None,
+    billing: str = "unknown",
+    started_at: str | None = None,
+    ended_at: str | None = None,
+    duration_seconds: float | None = None,
+    status: str = "started",
+    role: str | None = None,
+    thread_id: str | None = None,
+    parent_attempt_id: str | None = None,
+    tokens: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Construct a validated receipt matching the shared event-log contract."""
+    if activity not in ACTIVITIES:
+        raise ValueError(f"Unsupported usage activity: {activity!r}")
+    return {
+        "attempt_id": _clean_text(attempt_id) or new_attempt_id(),
+        "run_id": _clean_text(run_id),
+        "item": item,
+        "activity": activity,
+        "family": _clean_text(family),
+        "model": _clean_text(model),
+        "starter": _clean_text(starter_name),
+        "billing": normalize_billing(billing),
+        "started_at": _clean_text(started_at) or repo.now(),
+        "ended_at": _clean_text(ended_at),
+        "duration_seconds": valid_duration(duration_seconds),
+        "status": _clean_text(status) or "unknown",
+        "role": _clean_text(role),
+        "thread_id": _clean_text(thread_id),
+        "parent_attempt_id": _clean_text(parent_attempt_id),
+        **normalize_tokens(tokens),
+    }
+
+
+def record_attempt(
+    top: Path,
+    receipt: dict[str, Any],
+    *,
+    round_number: int | None = None,
+) -> str:
+    """Append a usage attempt receipt to the existing Forge event log."""
+    fields = {key: value for key, value in receipt.items() if key != "item"}
+    if round_number is not None:
+        fields["round"] = round_number
+    return repo.record_event(top, receipt["item"], EVENT, **fields)
+
+
+def _merge_receipt(base: dict[str, Any], update: dict[str, Any]) -> dict[str, Any]:
+    merged = dict(base)
+    for key in ("run_id", "family", "model", "starter", "role", "thread_id", "parent_attempt_id"):
+        if value := _clean_text(update.get(key)):
+            merged[key] = value
+    if not merged.get("started_at") and (started := _clean_text(update.get("started_at"))):
+        merged["started_at"] = started
+    if ended := _clean_text(update.get("ended_at")):
+        merged["ended_at"] = ended
+    if (duration := valid_duration(update.get("duration_seconds"))) is not None:
+        merged["duration_seconds"] = duration
+    new_billing = normalize_billing(update.get("billing"))
+    if new_billing != "unknown":
+        merged["billing"] = new_billing
+    new_status = _clean_text(update.get("status"))
+    if new_status and (new_status in TERMINAL_STATUSES or merged.get("status") not in TERMINAL_STATUSES):
+        merged["status"] = new_status
+    if has_usage(update):
+        for field in TOKEN_FIELDS:
+            if (count := valid_tokens(update.get(field))) is not None:
+                merged[field] = count
+    if "round" in update and type(update["round"]) is int:
+        merged["round"] = update["round"]
+    return merged
+
+
+def attempts(events: Iterable[dict[str, Any]], *, item: str | None = None) -> list[dict[str, Any]]:
+    """Return one merged receipt per attempt_id from event log rows, preserving first-seen order."""
+    by_id: dict[str, dict[str, Any]] = {}
+    for row in events:
+        if row.get("event") != EVENT:
+            continue
+        if item is not None and row.get("item") != item:
+            continue
+        attempt_id = _clean_text(row.get("attempt_id"))
+        activity = row.get("activity")
+        row_item = row.get("item")
+        if not attempt_id or activity not in ACTIVITIES or not isinstance(row_item, str) or not row_item:
+            continue
+        normalized = build_receipt(
+            row_item,
+            activity,
+            attempt_id=attempt_id,
+            run_id=row.get("run_id"),
+            family=row.get("family"),
+            model=row.get("model"),
+            starter_name=row.get("starter"),
+            billing=row.get("billing") or "unknown",
+            started_at=row.get("started_at") or row.get("at"),
+            ended_at=row.get("ended_at"),
+            duration_seconds=row.get("duration_seconds"),
+            status=row.get("status") or "unknown",
+            role=row.get("role"),
+            thread_id=row.get("thread_id"),
+            parent_attempt_id=row.get("parent_attempt_id"),
+            tokens=row,
+        )
+        if type(row.get("round")) is int:
+            normalized["round"] = row["round"]
+        if attempt_id in by_id:
+            by_id[attempt_id] = _merge_receipt(by_id[attempt_id], normalized)
+        else:
+            by_id[attempt_id] = normalized
+    return list(by_id.values())
+
+
+def _legacy_attempts(
+    events: Iterable[dict[str, Any]],
+    receipt_run_ids: set[str],
+    *,
+    item: str | None = None,
+) -> list[dict[str, Any]]:
+    """Read legacy run-end summaries only for runs that emitted no usage receipts."""
+    seen: set[str] = set()
+    found: list[dict[str, Any]] = []
+    for row in events:
+        if row.get("event") != "run end":
+            continue
+        if item is not None and row.get("item") != item:
+            continue
+        activity = LEGACY_RUN_ACTIVITIES.get(row.get("kind") or "")
+        row_item = row.get("item")
+        if not activity or not isinstance(row_item, str) or not row_item:
+            continue
+        run_id = _clean_text(row.get("run_id"))
+        if run_id and run_id in receipt_run_ids:
+            continue
+        key = run_id or _clean_text(row.get("id"))
+        if key:
+            if key in seen:
+                continue
+            seen.add(key)
+        inp = valid_tokens(row.get("input_tokens"))
+        cached = valid_tokens(row.get("cached_input_tokens"))
+        out = valid_tokens(row.get("output_tokens"))
+        reasoning = valid_tokens(row.get("reasoning_output_tokens"))
+        uncached = max(0, inp - (cached or 0)) if inp is not None else None
+        found.append(build_receipt(
+            row_item,
+            activity,
+            attempt_id=f"legacy:{key}" if key else new_attempt_id(),
+            run_id=run_id,
+            family=row.get("family"),
+            model=row.get("model") if not row.get("requested") else None,
+            billing="unknown",
+            started_at=row.get("at"),
+            ended_at=row.get("at"),
+            status=_clean_text(row.get("outcome")) or "unknown",
+            role="legacy",
+            tokens={
+                "uncached_input_tokens": uncached,
+                "cache_read_tokens": cached,
+                "output_tokens": out,
+                "reasoning_tokens": reasoning,
+            },
+        ))
+    return found
+
+
+def totals(
+    events: Iterable[dict[str, Any]],
+    *,
+    item: str | None = None,
+    include_legacy: bool = True,
+) -> dict[str, Any]:
+    """Sum token counts and coverage across deduplicated attempt receipts."""
+    rows = list(events)
+    receipts = attempts(rows, item=item)
+    if include_legacy:
+        receipt_runs = {r["run_id"] for r in receipts if r.get("run_id")}
+        receipts.extend(_legacy_attempts(rows, receipt_runs, item=item))
+    token_totals: dict[str, int | None] = empty_tokens()
+    with_usage = 0
+    for receipt in receipts:
+        if has_usage(receipt):
+            with_usage += 1
+        for field in TOKEN_FIELDS:
+            if (count := valid_tokens(receipt.get(field))) is not None:
+                token_totals[field] = (token_totals[field] or 0) + count
+    return {
+        "attempts": len(receipts),
+        "with_usage": with_usage,
+        "unknown": len(receipts) - with_usage,
+        "tokens": token_totals,
+    }
+
+
+class CodexTracker:
+    """Record per-attempt Codex receipts (turns, retries, nudges and helper threads)."""
+
+    def __init__(self, top: Path, item: str, activity: str, *,
+                 role: str = "primary", starter_name: str | None = None) -> None:
+        self.top = top
+        self.item = item
+        self.activity = activity
+        self.default_role = role
+        self.starter_name = starter_name
+        self.run_id: str | None = None
+        self.round_number: int | None = None
+        self.billing = "unknown"
+        self.model: str | None = None
+        self.thread_id: str | None = None
+        self.current: dict[str, Any] | None = None
+
+    def set_run(self, run_id: str | None, round_number: int | None) -> None:
+        self.run_id = _clean_text(run_id)
+        self.round_number = round_number if type(round_number) is int else None
+
+    def set_billing(self, billing: Any) -> None:
+        self.billing = normalize_billing(billing)
+
+    def set_model(self, model: Any) -> None:
+        if cleaned := _clean_text(model):
+            self.model = cleaned
+            if self.current and not self.current["closed"]:
+                self.current["model"] = cleaned
+
+    def set_thread(self, thread_id: Any) -> None:
+        if cleaned := _clean_text(thread_id):
+            self.thread_id = cleaned
+
+    def start(self, *, is_retry: bool = False, model: Any = None) -> None:
+        if self.current and not self.current["closed"]:
+            self._close("interrupted")
+        chosen_model = _clean_text(model) or self.model
+        self.current = {
+            "attempt_id": new_attempt_id(),
+            "started_at": repo.now(),
+            "clock": time.monotonic(),
+            "role": "retry" if is_retry else self.default_role,
+            "model": chosen_model,
+            "raw_usage": None,
+            "closed": False,
+        }
+        receipt = build_receipt(
+            self.item,
+            self.activity,
+            attempt_id=self.current["attempt_id"],
+            run_id=self.run_id,
+            family="codex",
+            model=chosen_model,
+            starter_name=self.starter_name,
+            billing=self.billing,
+            started_at=self.current["started_at"],
+            status="started",
+            role=self.current["role"],
+            thread_id=self.thread_id,
+        )
+        record_attempt(self.top, receipt, round_number=self.round_number)
+
+    def update_usage(self, raw: dict[str, Any]) -> None:
+        if self.current and not self.current["closed"] and isinstance(raw, dict):
+            self.current["raw_usage"] = dict(raw)
+
+    def _close(self, status: str) -> None:
+        if not self.current or self.current["closed"]:
+            return
+        self.current["closed"] = True
+        receipt = build_receipt(
+            self.item,
+            self.activity,
+            attempt_id=self.current["attempt_id"],
+            run_id=self.run_id,
+            family="codex",
+            model=self.current["model"] or self.model,
+            starter_name=self.starter_name,
+            billing=self.billing,
+            started_at=self.current["started_at"],
+            ended_at=repo.now(),
+            duration_seconds=time.monotonic() - self.current["clock"],
+            status=status,
+            role=self.current["role"],
+            thread_id=self.thread_id,
+            tokens=codex_tokens(self.current["raw_usage"]),
+        )
+        record_attempt(self.top, receipt, round_number=self.round_number)
+
+    def fail(self) -> None:
+        self._close("failed")
+
+    def finish(self, status: str) -> None:
+        self._close(_clean_text(status) or "completed")
+
+    def interrupt(self) -> None:
+        self._close("interrupted")
+
+    def record_helper(self, helper: dict[str, Any]) -> None:
+        if not isinstance(helper, dict):
+            return
+        receipt = build_receipt(
+            self.item,
+            self.activity,
+            attempt_id=new_attempt_id(),
+            run_id=self.run_id,
+            family="codex",
+            model=helper.get("model"),
+            starter_name=self.starter_name,
+            billing=self.billing,
+            started_at=self.current["started_at"] if self.current else repo.now(),
+            ended_at=repo.now(),
+            duration_seconds=helper.get("duration_seconds"),
+            status=helper.get("status") or "completed",
+            role="helper",
+            thread_id=helper.get("thread_id"),
+            parent_attempt_id=self.current["attempt_id"] if self.current else None,
+            tokens=codex_tokens(helper.get("usage")),
+        )
+        record_attempt(self.top, receipt, round_number=self.round_number)

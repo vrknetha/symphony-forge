@@ -194,7 +194,8 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
          env: dict[str, str], agent_started: Callable[[int, Path], None],
          listen: Callable[[Path, str, Callable[[str], dict[str, Any]]], contextlib.AbstractContextManager],
          prepare: Callable[[dict[str, Any]], None], on_thread: Callable[[str, Path], None],
-         record_event: Callable[..., str], worker_step: Callable[[str, dict[str, Any]], str]) -> dict[str, Any]:
+         record_event: Callable[..., str], worker_step: Callable[[str, dict[str, Any]], str],
+         usage_tracker: Any = None) -> dict[str, Any]:
     name = request["name"]
     record, turns = (_item_file(checkout, item, suffix, kind) for suffix in (".json", ".log"))
     started: dict[str, Any] = {}
@@ -215,6 +216,8 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
             errors="replace", env=env, **GROUP) as driver, \
             contextlib.ExitStack() as channels:
         agent_started(driver.pid, log)
+        if usage_tracker is not None:
+            usage_tracker.set_run(ran.get("run_id"), ran.get("round"))
         out.write(f"--- forge {command} {item} at {now()}\n")
         started_by: dict[str, Any] | None = None
 
@@ -302,7 +305,25 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
                     text = f"project_skipped={said['project_skipped']}"
                 elif "fresh" in said:  # Codex couldn't resume the conversation
                     fresh, text = said["fresh"], ""
+                elif "billing" in said:
+                    if usage_tracker is not None:
+                        usage_tracker.set_billing(said["billing"])
+                    text = ""
+                elif "attempt_start" in said:
+                    if usage_tracker is not None:
+                        usage_tracker.start(is_retry=bool(said.get("is_retry")), model=said.get("model"))
+                    text = ""
+                elif "attempt_failed" in said:
+                    if usage_tracker is not None:
+                        usage_tracker.fail()
+                    text = ""
+                elif "helper" in said:
+                    if usage_tracker is not None:
+                        usage_tracker.record_helper(said["helper"])
+                    text = ""
                 elif "selection" in said:
+                    if usage_tracker is not None:
+                        usage_tracker.set_model(said["selection"].get("model"))
                     if ran.get("run_id"):
                         record_progress(log.parent, item, ran["run_id"],
                                         model=said["selection"]["model"],
@@ -321,6 +342,8 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
                     if request.get("same_thread") and (not said["continued"] or said["thread"] != request["thread"]):
                         break
                     result["conversation"] = said["thread"]
+                    if usage_tracker is not None:
+                        usage_tracker.set_thread(said["thread"])
                     continued = {"continued": said["continued"],
                                  "fresh_start": None if said["continued"] else fresh}
                     # Codex may start the turn before Forge logs it, so a crash between the two
@@ -342,6 +365,8 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
                 elif "turn" in said:
                     turn_usage.clear()
                     result["turn"] = said["turn"]
+                    if usage_tracker is not None:
+                        usage_tracker.set_model(said.get("model"))
                     started = {"conversation": result["conversation"], "turn": said["turn"],
                                "kind": kind, "started": now(),
                                **{key: said[key] for key in ("model", "fast_wanted", "requested_tier", "tier")},
@@ -363,6 +388,8 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
                 elif "accepted" in said:
                     text = f"Accepted Codex's request {said['accepted']}"
                 elif "usage" in said:
+                    if usage_tracker is not None:
+                        usage_tracker.update_usage(said["usage"])
                     # The driver reports cumulative counts for this turn. Keep the difference
                     # so repeated updates and retries contribute only the usage they incurred.
                     changed = {}
@@ -378,6 +405,8 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
                         record_progress(log.parent, item, ran["run_id"], **changed)
                     text = ""
                 elif "status" in said:
+                    if usage_tracker is not None:
+                        usage_tracker.finish(said["status"])
                     result.update(status=said["status"], text=said.get("text"), usage={
                         key: turn_usage.get(key) for key in TOKENS})
                     ran.update(chat=result["conversation"])
@@ -423,6 +452,8 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
                 driver.wait()
             if os.name != "nt" and not kill_driver_group(driver.pid):
                 refuse(REFUSALS["leftover"], pid=driver.pid, item=item, command=command)
+            if usage_tracker is not None:
+                usage_tracker.interrupt()
             ran["outcome"] = result.get("status") or "failed"
     if refused:
         refuse(REFUSALS[refused], log=log, item=item, command=command,
