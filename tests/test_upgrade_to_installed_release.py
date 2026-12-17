@@ -803,7 +803,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "demonstrable substantial over-engineering" in " ".join(guide.split())
             assert "runs immediately on demand without joining the worker queue" in " ".join(guide.split())
             close_ref = " ".join(upgrade.repo.git("show", f"{folder}/close-reference.md").split())
-            assert "starts with `Test:` or `Simpler:` waits for the same choice at the review limit" in close_ref
+            assert "An open P1 `Test:` or `Simpler:` finding on a fix goes back to the worker after the first blocked review." in close_ref
             assert "or with `F x H < 2 x C`, becomes a follow-up in Known issues" in close_ref
             assert_unfinished_work_guide(guide)
             settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
@@ -988,6 +988,12 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     assert "Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>" in upgrade_review_prompt
     assert "Extra defensive edge cases not promised by the Done-when line are added work" in upgrade_review_prompt
     assert "P1 `Simpler:` under `Raise: Simplicity`" in upgrade_review_prompt
+    assert f"forge work {item}" in simpler_blocked.stderr
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product WHERE id > 2; -- forge-db-ignore: reconcile old orders\n")
+    upgrade.env.reviews(blocked(simpler_note))
+    stopped_review = installed_repo.forge("close", item)
+    assert stopped_review.returncode == 1, stopped_review.stdout + stopped_review.stderr
+    assert "One more round, split or accept?" in stopped_review.stderr
     more_round = installed_repo.forge("close", item, "--resolve", "more", "--reason", "Check upgraded builder brief")
     assert more_round.returncode == 0, more_round.stdout + more_round.stderr
     builder_log = install_claude(upgrade.repo)

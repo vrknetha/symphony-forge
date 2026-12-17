@@ -315,9 +315,12 @@ notes at Harm 4 or 5 and notes marked `Not fixed` or `Disputed keep` hold the pl
 ### When a loop stops
 
 A fix gets one full review. A story part uses `task_review_rounds`, two by default. After two reviews, an open P0 or unmet approved requirement stops for your choice, unless your standing policy grants another round for a lower required finding. For a fix, only blocked reviews count toward this stop.
-Forge asks: "One more round, split or accept?" Close, land and work show the same question until you answer.
+A fix with open P1 `Test:` or `Simpler:` findings gets a repair round after the first blocked
+review. Forge asks you to choose after the second blocked review if the findings stay open.
+Close, land and work show the same question until you answer.
 
 One more round gives the worker one more attempt. Split moves the open findings to a follow-up fix.
+If a fix came from a split of review or sign-off findings, you can choose one more round or accept.
 Accept puts them in Known issues as follow-ups with your reason.
 A merge of the default branch or a clean review does not clear an unanswered stop.
 
