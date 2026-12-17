@@ -197,7 +197,7 @@
     "status": "blocked"
   },
   "round": 8,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-10-10T15:16:51+00:00",
@@ -216,12 +216,23 @@
       "at": "2026-12-16T08:40:47.304285+00:00",
       "round": 8,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-17T16:15:52.634278+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 8,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T08:40:47.304285+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/repairtest.py",
-    "wait_id": "36349676-95f4-4736-9744-eac64c6159db"
+    "reason": "Owner chose one more round to fix the functional and test findings.",
+    "wait_id": "36349676-95f4-4736-9744-eac64c6159db",
+    "worker_round": 8
   },
   "stuck": {
     "close": null,
@@ -229,6 +240,10 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "3a03cdfbdf78d607be883bc9"
+  ],
+  "touches": 1,
   "why": "A repair round reruns everything even when one test failed",
   "worker": "antigravity"
 }
