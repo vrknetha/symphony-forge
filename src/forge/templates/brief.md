@@ -28,11 +28,9 @@ only when a person presses Promote in Mainline. Never deploy or promote producti
 
 $review_loop
 
-Repair open P1 `Test:` or `Simpler:` findings after the first blocked review of a fix. If they
-remain open after the second blocked review, wait for the owner. In a story part, these findings
-need the owner's choice at the configured limit. New blocking P1 `Simpler:` findings can stay
-open from round two. If the fix came from a split of review or sign-off findings, the owner can
-choose one more round or accept.
+Repair open P1 `Test:` or `Simpler:` findings after a fix's first blocked review.
+If they stay open, the owner decides after the second blocked review or at a story part's limit.
+For a fix split from review or sign-off findings, the owner can choose `more` or `accept`.
 
 Follow an approved `docs/product/CONSTITUTION.md`. Fix blockers in scope.
 From round two, fix past blockers and new P0s in normal use. A round-one repair that breaks the main
