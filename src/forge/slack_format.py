@@ -20,6 +20,17 @@ INTENT_KINDS = tuple(INTENT_LABELS)
 
 _KIND_PREFIX = re.compile(r"^\s*\[([A-Za-z]+)\](?:[ \t]+|(?=\r?\n|$))")
 _USER_TARGET = re.compile(r"^<@([UW][A-Za-z0-9]+)>(?:[ \t]+([^\s:]+):)?$")
+_BUILTIN_BROADCAST = re.compile(r"<!(?:channel|here|everyone)(?:\|[^>\s]*)?>")
+_LEADING_BUILTIN_BROADCAST = re.compile(r"^\s*<!(?:channel|here|everyone)(?:\|[^>\s]*)?>")
+
+
+def match_builtin_broadcast(text: str) -> tuple[bool, str]:
+    leading = _LEADING_BUILTIN_BROADCAST.match(text)
+    if leading:
+        return True, text[leading.end():]
+    if _BUILTIN_BROADCAST.search(text):
+        return True, text
+    return False, text
 
 
 def normalize_kind(kind: str | None, *, addressed: bool = False) -> str:

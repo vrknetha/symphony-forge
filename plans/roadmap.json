@@ -1198,6 +1198,11 @@
       "key": "FORGE-ESCAPES-1",
       "title": "Connect confirmed regressions to their originating changes",
       "order": 145
+    },
+    {
+      "key": "FORGE-SLACK-DELIVERY-1",
+      "title": "Deliver Slack broadcasts and tracked replies",
+      "order": 147
     }
   ],
   "epics": [
