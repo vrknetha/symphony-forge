@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/checks.py\tQueued checks still occupy the land place when every configured pool is busy\tFORGE-DISPATCH-1/CI",
+      "kind": "bug",
+      "path": "src/forge/checks.py",
+      "line": 535,
+      "text": "Queued checks still occupy the land place when every configured pool is busy",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/checks.py\tThe check-finish wait discards queued review jobs when calculating pool capacity\tFORGE-DISPATCH-1/CI",
+      "kind": "bug",
+      "path": "src/forge/checks.py",
+      "line": 336,
+      "text": "The check-finish wait discards queued review jobs when calculating pool capacity",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/git/github.py\tNot done: Each configured cloud box and remote CI destination applies its own capacity limits\tFORGE-DISPATCH-1/CI",
+      "kind": "bug",
+      "path": "src/forge/git/github.py",
+      "line": 604,
+      "text": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tAlready-green pull requests are blocked by pools they do not need to submit work to\tFORGE-DISPATCH-1/CI",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 1044,
+      "text": "Already-green pull requests are blocked by pools they do not need to submit work to",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tGate: functional check\tFORGE-DISPATCH-1/CI",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 1044,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ci_waits_for_busy_runners.py\tGate: Runner proof can pass after the runner exits before completing the merges\tFORGE-DISPATCH-1/CI",
+      "kind": "bug",
+      "path": "tests/test_ci_waits_for_busy_runners.py",
+      "line": 234,
+      "text": "Gate: Runner proof can pass after the runner exits before completing the merges",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ci_waits_for_busy_runners.py\tNot done: Plan check 1: Prove dependency protection while merge priority is yielded\tFORGE-DISPATCH-1/CI",
+      "kind": "bug",
+      "path": "tests/test_ci_waits_for_busy_runners.py",
+      "line": 160,
+      "text": "Not done: Plan check 1: Prove dependency protection while merge priority is yielded",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_land_releases_check_wait_slots.py\tNot done: Plan check 2: Prove job-label attribution, generated-name fallback and mixed pool states\tFORGE-DISPATCH-1/CI",
+      "kind": "bug",
+      "path": "tests/test_land_releases_check_wait_slots.py",
+      "line": 441,
+      "text": "Not done: Plan check 2: Prove job-label attribution, generated-name fallback and mixed pool states",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_land_releases_check_wait_slots.py\tTest: The land proof does not establish that a full pool prevents another admission\tFORGE-DISPATCH-1/CI",
+      "kind": "bug",
+      "path": "tests/test_land_releases_check_wait_slots.py",
+      "line": 424,
+      "text": "Test: The land proof does not establish that a full pool prevents another admission",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

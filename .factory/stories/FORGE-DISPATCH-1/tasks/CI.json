@@ -2,8 +2,299 @@
   "accounting_since": "2026-12-17T03:16:07.917373+00:00",
   "branch": "task/FORGE-DISPATCH-1-CI",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "RunnerCI.gate() in src/forge/git/github.py",
+      "file": "src/forge/git/github.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 604,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
+      "work": 2
+    },
+    {
+      "area": "_wait() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 535,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Queued checks still occupy the land place when every configured pool is busy",
+      "work": 2
+    },
+    {
+      "area": "_queue() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1044,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Already-green pull requests are blocked by pools they do not need to submit work to",
+      "work": 2
+    },
+    {
+      "area": "_let_finish() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 336,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The check-finish wait discards queued review jobs when calculating pool capacity",
+      "work": 2
+    },
+    {
+      "area": "_wait() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 452,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The required-check wait admits work before queued workflows expand into jobs",
+      "work": 3
+    },
+    {
+      "area": "check_wait() in src/forge/git/github.py",
+      "file": "src/forge/git/github.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 159,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "CI backpressure disappears when the process observing a queued job exits",
+      "work": 3
+    },
+    {
+      "area": "test_4_runner_yields_merge_priority_and_isolates_ci_pools() in tests/test_ci_waits_for_busy_runners.py",
+      "file": "tests/test_ci_waits_for_busy_runners.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 160,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 1: Prove dependency protection while merge priority is yielded",
+      "work": 2
+    },
+    {
+      "area": "test_3_ready_pr_check_wait_yields_merge_priority_and_isolates_ci_pools() in tests/test_land_releases_check_wait_slots.py",
+      "file": "tests/test_land_releases_check_wait_slots.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 441,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 2: Prove job-label attribution, generated-name fallback and mixed pool states",
+      "work": 2
+    },
+    {
+      "area": "test_3_ready_pr_check_wait_yields_merge_priority_and_isolates_ci_pools() in tests/test_land_releases_check_wait_slots.py",
+      "file": "tests/test_land_releases_check_wait_slots.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 424,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The land proof does not establish that a full pool prevents another admission",
+      "work": 2
+    },
+    {
+      "area": "test_4_runner_yields_merge_priority_and_isolates_ci_pools() in tests/test_ci_waits_for_busy_runners.py",
+      "file": "tests/test_ci_waits_for_busy_runners.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 234,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Runner proof can pass after the runner exits before completing the merges",
+      "work": 1
+    },
+    {
+      "area": "_queue() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1044,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a53efbea3c9c54f957b03fd98c7a17f11b59cf9a8d13c2b578dab27c1f3574b8",
+    "changed": "8a584cef4791d22b39d99d119e7fa5e09c2af60207130a0218b0ac25fb893ddc",
+    "commit": "f201fd6d9821939bb0371bdaddb45992ade6759e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "10": 10,
+      "11": 11,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7,
+      "8": 8,
+      "9": 9
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A GPU check is queued while an approved, unstarted part could build locally.\nItem 4 requires that \u201cEach configured cloud box and remote CI destination applies its own capacity limits, so a full destination delays only work that needs it.\u201d RunnerCI.gate sets build_only when a pool is busy, then skips every candidate with tree is None. Those include the unstarted candidates that runner.py combines with local items at line 944. The previous gate allowed these candidates to start in build-only mode. Preserve that path so remote saturation delays CI submission without preventing local work from starting.",
+        "file": "src/forge/git/github.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 604,
+        "priority": "P1",
+        "title": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Two independent changes share one land place and one configured CI pool.\nBoth checks.py:338 and checks.py:535 lend the place only when all_ci_pools_blocked returns false. If the first change lends its place while running and the second encounters a queued check, the second keeps the only place. The first then cannot resume after its checks turn green until the second gets a runner. Unattributed queued checks have the same effect. Release the local place for remote waits and enforce submission limits separately through the pool admission gate.",
+        "file": "src/forge/checks.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 535,
+        "priority": "P1",
+        "title": "Queued checks still occupy the land place when every configured pool is busy",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A ready pull request has green checks against the current default branch while another pull request queues GPU tests.\nThe land queue skips every item whose configured target pools intersect busy_pools, including ready items with no refresh required. RunnerCI similarly removes these items from merge_ready at github.py:588-590 and skips them through gate at lines 601-605. The work queue also marks \u201cMerge the changes.\u201d as blocked. Distinguish a merge that can use its existing green checks from a refresh that will submit new CI work.",
+        "file": "src/forge/land.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 1044,
+        "priority": "P1",
+        "title": "Already-green pull requests are blocked by pools they do not need to submit work to",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Tests are running on GPU while Review pull request is queued on the general runner.\n_let_finish passes both review check names in ignore_names. pool_states filters those names from check runs and workflow jobs at github.py:685 and 702-703. With the tests still active, the resulting snapshot reports no queued general-runner job and permits another close targeting it. Keep the exclusions needed to decide when code checks have finished separate from the evidence used to determine capacity.",
+        "file": "src/forge/checks.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 336,
+        "priority": "P1",
+        "title": "The check-finish wait discards queued review jobs when calculating pool capacity",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Functional\nCase: normal use - GitHub has queued a workflow but has not created the required job check runs yet.\n_wait calculates pool state only when review_state or a seen check is queued or running, and its call to _pool_states supplies no workflows. While the required checks are absent, it can publish empty pool sets and lend its place at lines 533-535. The workflow fallback implemented in github.py:697-708 is reached through _let_finish only. Include queued workflow evidence in the required-check wait so an unexpanded workflow withholds new CI admissions until it can be attributed or clears.",
+        "file": "src/forge/checks.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 452,
+        "priority": "P1",
+        "title": "The required-check wait admits work before queued workflows expand into jobs",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Functional\nCase: normal use - A check wait times out or the runner restarts while GitHub still has queued jobs.\ncheck_wait removes its pool entry unconditionally on exit, and _live_ci_entries drops entries belonging to stopped processes. Both land.py:999 and RunnerCI at github.py:583-584 derive admission solely from those entries. Consequently the next pass can submit more work to the same full pool before any waiter observes the existing queue again. Re-establish live queue evidence for outstanding checks before admitting new CI work after a restart or timeout.",
+        "file": "src/forge/git/github.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 159,
+        "priority": "P1",
+        "title": "CI backpressure disappears when the process observing a queued job exits",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A task depends on a waiting task without being stacked on its branch or editing the same files.\nThe named runner proof creates a stacked child and a shared-file fix at lines 160-161. The land proof creates the same cases at test_land_releases_check_wait_slots.py:432-433. Neither creates an independent dependency-only candidate. Both proofs could pass if yielding priority also let a dependent task proceed. Exercise a dependency with disjoint files and no stacking in both queues, and verify that it starts only after its prerequisite lands.",
+        "file": "tests/test_ci_waits_for_busy_runners.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 160,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Plan check 1: Prove dependency protection while merge priority is yielded",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - GitHub omits labels for a generated tests job, or its job labels identify a different configured pool from its name.\nThe land and runner fixtures give tests the configured test_runner label and Review pull request the configured runner label. Their assertions would still pass if those jobs were always classified by name, or if running-pool evidence were discarded. The handoff test covers an unknown custom name and later supplies labels, so it never establishes the generated-name fallback either. Exercise a label that overrides the generated-name mapping and a missing-label generated job, and verify the observable mixed-state result for both pools.",
+        "file": "tests/test_land_releases_check_wait_slots.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 441,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Plan check 2: Prove job-label attribution, generated-name fallback and mixed pool states",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Independent GPU work is eligible while a documentation close occupies the only local place.\nThe test configures one land place, starts docs-free ahead of code-gpu, and switches the GPU check to in_progress as soon as docs-free merges at line 452. Queue order and the occupied place can therefore keep code-gpu out until the simulated pool clears even if the new pool admission guard is removed. Leave the GPU queued after the documentation close releases its place, verify that code-gpu remains withheld, then explicitly clear the pool and verify automatic admission.",
+        "file": "tests/test_land_releases_check_wait_slots.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 424,
+        "priority": "P1",
+        "title": "Test: The land proof does not establish that a full pool prevents another admission",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - The runner exits after beginning the GPU review but before merging the remaining changes.\nThe second and third _until predicates accept proc.poll() is not None. Unlike the first phase, neither phase asserts that the runner remained alive or that its expected merge markers exist afterward. Once code-gpu has been reviewed once, the final assertion can pass even if it, base, child and shared never merge. Assert the expected merge markers after each wait and surface the runner log on premature exit.",
+        "file": "tests/test_ci_waits_for_busy_runners.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 234,
+        "priority": "P1",
+        "title": "Gate: Runner proof can pass after the runner exits before completing the merges",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A developer expects independent work to proceed while a configured CI destination is full.\nThe recorded functional check verifies queue wording, lane output and rejection of invalid land arguments. It records no walk through the covered capacity behavior where work targeting the busy pool waits, independent work starts and the withheld work resumes when capacity returns. Exercise that scheduling path through the CLI and record the observed outcomes in the functional check.",
+        "file": "src/forge/land.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 1044,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 2
+      }
+    ],
+    "id": "896d3073-8c4f-43d4-bda8-55d1dd4b6d69",
+    "last_finding_number": 11,
+    "review_inputs": {
+      "cited": "2399c8d53b2f7f05f04b92f84de90e4792174384548514bda4dacfa518c9a3a4",
+      "product": "83005589a6e18473752aeeb4d25fd8b80f2a4a9c058ae8b6098abcb483bb75cb",
+      "proof": "ec69d7965e4816dff9b109bb30424165301e3588d5867cc4116e993d6c48ea5b",
+      "requirements": "6ecd8e6af20290333e789640cf2fb230f254556615d9588b5b35d44cedb36abf",
+      "review_level": "P1",
+      "tests_workflows": "4fff618f56e1c0ca92365e9bc6e3b935c3d53d40e3f53b6b05bdfcdce824eab5"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -45,6 +336,10 @@
       "at": "2026-12-17T03:16:29.541743+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T03:53:38.268246+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
