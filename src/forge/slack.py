@@ -738,8 +738,9 @@ def main(argv=None) -> int:
         sanitize_errors=is_setup,
         epilog="""Setup on each laptop:
   1. Run `forge-slack manifest` and create a Slack app from that manifest.
-     Public channels use `message.channels` with `channels:history`.
-     For private channels, add `message.groups` with `groups:history`.
+     Public channels use `message.channels` with `channels:history`, `channels:read`,
+     and `users:read`.
+     For private channels, add `message.groups` with `groups:history` and `groups:read`.
   2. Install the app to your workspace and invite its bot to each project channel.
   3. Generate a Socket Mode app-level token (`xapp-`, scope `connections:write`)
      and copy the bot OAuth token (`xoxb-`).
@@ -830,7 +831,8 @@ def main(argv=None) -> int:
     send_parser.add_argument("message", help="Message text to post")
     send_parser.add_argument(
         "--to",
-        help="Destination: <@USER_ID>, <@USER_ID> <session>:, <name>, @<name>, <name> <session>:, or forge-all",
+        action="append",
+        help="Destination (repeatable or comma-separated): <@USER_ID>, <@USER_ID> <session>:, <name>, @<name>, <name> <session>:, or forge-all",
     )
     send_parser.add_argument(
         "--session",

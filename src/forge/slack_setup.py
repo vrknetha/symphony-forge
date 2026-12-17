@@ -552,6 +552,9 @@ def run_setup(
     team_id, bot_id, bot_user_id, bot_name = _auth_test(client)
     _check_workspace(existing, team_id)
     _verify_channel(client, resolved_channel, bot_name)
+    discovered_people, discovered_bots, discovery_tip = slack_post.discover_channel_roster(
+        client, resolved_channel,
+    )
     verified_channels = {resolved_channel}
 
     with _setup_lock(directory):
@@ -608,8 +611,8 @@ def run_setup(
         candidate["bots"] = bots
 
         canonical_name: str | None = None
+        people = dict(candidate.get("people") or {}) if isinstance(candidate.get("people"), dict) else {}
         if resolved_name:
-            people = dict(candidate.get("people") or {}) if isinstance(candidate.get("people"), dict) else {}
             matched_key = next(
                 (key for key in people if isinstance(key, str) and key.lower() == resolved_name.lower()),
                 None,
@@ -624,6 +627,20 @@ def run_setup(
             else:
                 people[resolved_name] = resolved_user_id
                 canonical_name = resolved_name
+        repo_people = repo_slack.get("people") if isinstance(repo_slack.get("people"), dict) else {}
+        explicit_lower = {
+            key.lower() for key in (*people.keys(), *repo_people.keys()) if isinstance(key, str)
+        }
+        explicit_uids = {
+            uid for uid in (*people.values(), *repo_people.values()) if isinstance(uid, str)
+        }
+        for disc_name, disc_uid in discovered_people.items():
+            if disc_name.lower() in explicit_lower or disc_uid in explicit_uids:
+                continue
+            people[disc_name] = disc_uid
+            explicit_lower.add(disc_name.lower())
+            explicit_uids.add(disc_uid)
+        if people:
             candidate["people"] = people
 
         projects = (
@@ -688,4 +705,26 @@ def run_setup(
             "  [slack.people]",
             f"  {_toml_key(share_name)} = {_toml_value(resolved_user_id)}",
         ])
+    other_bots = [item for item in discovered_bots if item["bot_id"] != bot_id]
+    if other_bots:
+        repo_bots = repo_slack.get("bots") if isinstance(repo_slack.get("bots"), dict) else {}
+        all_known_bots = {**repo_bots, **bots}
+        output.append("")
+        output.append(
+            "Discovered channel bots (not auto-authorized; add approved entries to [bots] or [slack.bots]):"
+        )
+        for entry in other_bots:
+            bid = entry["bot_id"]
+            bname = entry["name"]
+            buid = entry["user_id"]
+            existing_owner = all_known_bots.get(bid)
+            if isinstance(existing_owner, str) and existing_owner:
+                output.append(
+                    f"  {_toml_key(bid)} = {_toml_value(existing_owner)}  "
+                    f"# {bname} ({buid}; already authorized)"
+                )
+            else:
+                output.append(f'  {_toml_key(bid)} = "<OWNER_USER_ID>"  # {bname} ({buid})')
+    if discovery_tip:
+        output.extend(["", discovery_tip])
     return "\n".join(output)
