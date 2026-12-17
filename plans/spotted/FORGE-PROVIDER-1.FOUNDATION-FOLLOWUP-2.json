@@ -10,6 +10,17 @@
       "item": "FORGE-PROVIDER-1/FOUNDATION-FOLLOWUP-2",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_uses_land_outcomes.py\tThe exit check can succeed before the runner acquires its lock, which leaves the log empty when the test reads it.",
+      "kind": "bug",
+      "path": "tests/test_runner_uses_land_outcomes.py",
+      "line": 198,
+      "text": "The exit check can succeed before the runner acquires its lock, which leaves the log empty when the test reads it.",
+      "from": "worker",
+      "item": "FORGE-PROVIDER-1/FOUNDATION-FOLLOWUP-2",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
