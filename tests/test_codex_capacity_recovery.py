@@ -65,7 +65,7 @@ def _work(repo, monkeypatch, sdk_data, failures):
     _, calls = _codex_repo(repo, monkeypatch, sdk_data)
     trace = _clock(repo)
     program = (ROOT / "tests/stubs/codex-app-server").read_text("utf-8").replace(
-        '            log(turn_started=time.time())', '''            log(turn_started=time.time())
+        '            log(turn_started=time.time(), cwd=cwd)', '''            log(turn_started=time.time(), cwd=cwd)
             from sitecustomize import capacity_event
             capacity_event(["attempt"])
             if turns <= ''' + str(failures) + ''':
