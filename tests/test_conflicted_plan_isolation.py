@@ -100,6 +100,7 @@ def _upgrade_repo(repo, tmp_path: Path) -> None:
     repo.git("-c", f"core.hooksPath={no_hooks}", "push", "-q", "origin", "main")
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("repo_kind", ["new", "upgraded"])
 def test_1_conflicted_or_unreadable_story_plan_is_isolated_from_unrelated_approved_stories(
     land, tmp_path, monkeypatch, claude_payload, runner_cleanup, repo_kind,
