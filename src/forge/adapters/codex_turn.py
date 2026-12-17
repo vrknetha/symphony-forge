@@ -40,6 +40,15 @@ PLACE = {"key", "sourcePath", "source", "pluginId", "displayOrder", "enabled", "
 RETRIES = 3  # the times a turn Codex ends as at capacity is sent again, each wait twice the last
 # ponytail: the tests' seam, like FORGE_CHECKS_WAIT
 RETRY_WAIT = float(os.environ.get("FORGE_CODEX_RETRY_WAIT", "30"))
+SPAWN_TOOLS = frozenset({"spawnAgent"})
+WORK_TOOLS = frozenset({"sendInput", "sendMessage", "followupTask"})
+PASSIVE_TOOLS = frozenset({"wait", "closeAgent", "interruptAgent", "listAgents", "resumeAgent"})
+AGENT_TERMINAL = {
+    "completed": "completed",
+    "errored": "failed",
+    "interrupted": "interrupted",
+    "shutdown": "completed",
+}
 
 
 def emit(**line: Any) -> None:
@@ -92,13 +101,20 @@ class Client(CodexClient):
     def _coerce_notification(self, method, params):
         if method == "thread/tokenUsage/updated" and isinstance(params, dict):
             thread, turn = params["threadId"], params["turnId"]
-            # Resume reports the earlier turn's totals before this turn's notifications.
-            # Rate-limit and compaction updates can repeat usage without a model response.
-            self.usage_replayed.add(thread)
-            self.usage_before_turn.setdefault((thread, turn), dict(self.usage_by_thread.get(thread, {})))
             reported = {key: count for key, count in params["tokenUsage"]["total"].items()
                         if type(count) is int}
-            self.usage_by_thread[thread] = {**self.usage_by_thread.get(thread, {}), **reported}
+            with self.usage_lock:
+                # Resume reports the earlier turn's totals before this turn's notifications.
+                # Rate-limit and compaction updates can repeat usage without a model response.
+                self.usage_replayed.add(thread)
+                self.usage_seq[thread] = self.usage_seq.get(thread, 0) + 1
+                self.usage_before_turn.setdefault((thread, turn), dict(self.usage_by_thread.get(thread, {})))
+                self.usage_by_thread[thread] = {**self.usage_by_thread.get(thread, {}), **reported}
+                snapshot = dict(self.usage_by_thread[thread])
+                seq = self.usage_seq[thread]
+                callback = self.on_thread_usage
+            if callback is not None:
+                callback(thread, snapshot, seq)
         if method == "account/updated" and isinstance(params, dict):
             mode = params.get("authMode")
             if isinstance(mode, str):
@@ -115,9 +131,12 @@ class Client(CodexClient):
         return super()._coerce_notification(method, params)
 
     def start(self) -> None:
+        self.usage_lock = threading.Lock()
         self.usage_by_thread = {}
         self.usage_before_turn = {}
         self.usage_replayed = set()
+        self.usage_seq = {}
+        self.on_thread_usage = None
         self.auth_mode = None
         with STARTING:
             super().start()
@@ -131,6 +150,226 @@ class Client(CodexClient):
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(self._proc.pid)],
                            capture_output=True)
         super().close()
+
+
+class HelperState:
+    """Track active helper executions, verified per-thread baselines and live usage updates."""
+
+    def __init__(self, parent_thread: str, persisted: dict[str, Any] | None, client: Client) -> None:
+        self.lock = threading.Lock()
+        self.parent_thread = parent_thread
+        self.client = client
+        self.known_baselines: dict[str, dict[str, int]] = {}
+        if isinstance(persisted, dict):
+            for tid, usage in persisted.items():
+                if isinstance(tid, str) and tid != parent_thread and isinstance(usage, dict):
+                    clean = {k: v for k, v in usage.items() if type(v) is int}
+                    if clean:
+                        self.known_baselines[tid] = clean
+        with client.usage_lock:
+            for tid, usage in client.usage_by_thread.items():
+                if tid != parent_thread and usage:
+                    self.known_baselines[tid] = dict(usage)
+            self.turn_start_seq = dict(client.usage_seq)
+        self.active: dict[str, dict[str, Any]] = {}
+        self.last_closed_seq: dict[str, int] = {}
+        self.seq = 0
+        self.in_turn = False
+
+    def begin_turn(self) -> None:
+        with self.lock:
+            self.in_turn = True
+            with self.client.usage_lock:
+                for tid, usage in self.client.usage_by_thread.items():
+                    if tid != self.parent_thread and usage:
+                        self.known_baselines[tid] = dict(usage)
+                self.turn_start_seq = dict(self.client.usage_seq)
+
+    def on_usage(self, tid: str, snapshot: dict[str, int], seq: int) -> None:
+        with self.lock:
+            if tid == self.parent_thread:
+                return
+            if not self.in_turn:
+                self.known_baselines[tid] = dict(snapshot)
+                return
+            entry = self.active.get(tid)
+            if entry is None:
+                return
+            self._apply_snapshot_locked(entry, snapshot, seq)
+
+    def _compute_delta(self, entry: dict[str, Any], snapshot: dict[str, int]) -> dict[str, int] | None:
+        if not entry["verified"] or entry["baseline"] is None:
+            return None
+        if any(count < entry["baseline"].get(k, 0) for k, count in snapshot.items()):
+            entry["verified"] = False
+            return None
+        return {k: count - entry["baseline"].get(k, 0) for k, count in snapshot.items()}
+
+    def _apply_snapshot_locked(self, entry: dict[str, Any], snapshot: dict[str, int], seq: int) -> None:
+        delta = self._compute_delta(entry, snapshot)
+        entry["last_usage"] = delta
+        entry["last_cumulative"] = dict(snapshot)
+        entry["last_seq"] = seq
+        emit(helper_update={
+            "key": entry["key"],
+            "thread_id": entry["thread_id"],
+            "model": entry.get("model"),
+            "usage": delta,
+            "cumulative": dict(snapshot),
+        })
+
+    @staticmethod
+    def _duration(entry: dict[str, Any]) -> float | None:
+        start, end = entry.get("started_at_ms"), entry.get("completed_at_ms")
+        if type(start) is int and type(end) is int and end >= start:
+            return round((end - start) / 1000.0, 3)
+        return None
+
+    def _start_locked(self, hid: str, *, item_id: str | None, source: str, is_fresh: bool,
+                      model: str | None, started_at_ms: Any, completed_at_ms: Any) -> dict[str, Any]:
+        if hid in self.active:
+            self._finish_locked(hid, "completed")
+        if hid in self.known_baselines:
+            baseline, verified = dict(self.known_baselines[hid]), True
+        elif is_fresh:
+            baseline, verified = {}, True
+        else:
+            baseline, verified = None, False
+        self.seq += 1
+        start_seq = self.last_closed_seq.get(hid, self.turn_start_seq.get(hid, 0))
+        entry: dict[str, Any] = {
+            "key": f"{self.seq}:{hid}",
+            "thread_id": hid,
+            "item_id": item_id,
+            "source": source,
+            "model": model,
+            "started_at_ms": started_at_ms if type(started_at_ms) is int else None,
+            "completed_at_ms": completed_at_ms if type(completed_at_ms) is int else None,
+            "baseline": baseline,
+            "verified": verified,
+            "start_seq": start_seq,
+            "last_seq": start_seq,
+            "last_usage": None,
+            "last_cumulative": None,
+            "subagent_linked": False,
+        }
+        self.active[hid] = entry
+        emit(helper_start={"key": entry["key"], "thread_id": hid, "model": model})
+        with self.client.usage_lock:
+            seq = self.client.usage_seq.get(hid, 0)
+            snap = dict(self.client.usage_by_thread.get(hid) or {})
+        if seq > start_seq and snap:
+            self._apply_snapshot_locked(entry, snap, seq)
+        return entry
+
+    def _update_meta_locked(self, entry: dict[str, Any], model: Any, started_at_ms: Any, completed_at_ms: Any) -> None:
+        if isinstance(model, str) and model:
+            entry["model"] = model
+        if type(started_at_ms) is int and entry.get("started_at_ms") is None:
+            entry["started_at_ms"] = started_at_ms
+        if type(completed_at_ms) is int:
+            entry["completed_at_ms"] = completed_at_ms
+
+    def _finish_locked(self, hid: str, status: str) -> None:
+        entry = self.active.pop(hid, None)
+        if entry is None:
+            return
+        with self.client.usage_lock:
+            seq = self.client.usage_seq.get(hid, 0)
+            snap = dict(self.client.usage_by_thread.get(hid) or {})
+        if seq > entry["last_seq"] and snap:
+            entry["last_usage"] = self._compute_delta(entry, snap)
+            entry["last_cumulative"] = dict(snap)
+            entry["last_seq"] = seq
+        if entry["last_cumulative"] is not None:
+            self.known_baselines[hid] = dict(entry["last_cumulative"])
+        self.last_closed_seq[hid] = max(entry["last_seq"], seq)
+        emit(helper_finish={
+            "key": entry["key"],
+            "thread_id": hid,
+            "model": entry.get("model"),
+            "usage": entry["last_usage"],
+            "cumulative": entry["last_cumulative"],
+            "status": status,
+            "duration_seconds": self._duration(entry),
+        })
+
+    def on_item(self, item_obj: dict[str, Any], *, resumed: bool) -> None:
+        with self.lock:
+            item_type = item_obj.get("type")
+            item_id = item_obj.get("id") if isinstance(item_obj.get("id"), str) else None
+            model = item_obj.get("model") if isinstance(item_obj.get("model"), str) and item_obj["model"] else None
+            started_ms, completed_ms = item_obj.get("startedAtMs"), item_obj.get("completedAtMs")
+            if item_type == "collabAgentToolCall":
+                tool = item_obj.get("tool")
+                agents_states = item_obj.get("agentsStates") or {}
+                receivers = [tid for tid in (item_obj.get("receiverThreadIds") or [])
+                             if isinstance(tid, str) and tid and tid != self.parent_thread]
+                all_hids = list(dict.fromkeys([
+                    *receivers,
+                    *(tid for tid in agents_states.keys()
+                      if isinstance(tid, str) and tid and tid != self.parent_thread),
+                ]))
+                is_work = tool in WORK_TOOLS or (tool == "resumeAgent" and bool(item_obj.get("prompt")))
+                if tool in SPAWN_TOOLS or is_work:
+                    is_spawn = tool in SPAWN_TOOLS
+                    source = "collab_spawn" if is_spawn else "collab_resume"
+                    call_status = item_obj.get("status")
+                    for hid in (list(dict.fromkeys(receivers)) if receivers else all_hids):
+                        existing = self.active.get(hid)
+                        if existing is not None and item_id and existing["item_id"] == item_id:
+                            self._update_meta_locked(existing, model, started_ms, completed_ms)
+                            if call_status in ("failed", "interrupted"):
+                                self._finish_locked(hid, call_status)
+                        else:
+                            self._start_locked(
+                                hid, item_id=item_id, source=source, is_fresh=is_spawn,
+                                model=model, started_at_ms=started_ms, completed_at_ms=completed_ms,
+                            )
+                            if call_status in ("failed", "interrupted"):
+                                self._finish_locked(hid, call_status)
+                elif tool in PASSIVE_TOOLS:
+                    for hid in all_hids:
+                        existing = self.active.get(hid)
+                        if existing is None:
+                            continue
+                        self._update_meta_locked(existing, model, started_ms, completed_ms)
+                        state = agents_states.get(hid) if isinstance(agents_states, dict) else None
+                        raw = state.get("status") if isinstance(state, dict) else None
+                        if raw in AGENT_TERMINAL:
+                            mapped = "interrupted" if tool == "interruptAgent" and raw == "shutdown" else AGENT_TERMINAL[raw]
+                            self._finish_locked(hid, mapped)
+            elif item_type == "subAgentActivity":
+                hid = item_obj.get("agentThreadId")
+                act_kind = item_obj.get("kind")
+                if not isinstance(hid, str) or not hid or hid == self.parent_thread:
+                    return
+                if act_kind in ("started", "interacted"):
+                    existing = self.active.get(hid)
+                    if existing is not None:
+                        if (act_kind == "started" or (item_id and existing["item_id"] == item_id)
+                                or (act_kind == "interacted" and existing["source"] == "collab_resume"
+                                    and not existing["subagent_linked"])):
+                            self._update_meta_locked(existing, model, started_ms, completed_ms)
+                            existing["subagent_linked"] = True
+                            return
+                    is_fresh = act_kind == "started" and not resumed
+                    self._start_locked(
+                        hid, item_id=item_id, source=f"subagent_{act_kind}", is_fresh=is_fresh,
+                        model=model, started_at_ms=started_ms, completed_at_ms=completed_ms,
+                    )
+                elif act_kind in ("completed", "interrupted"):
+                    existing = self.active.get(hid)
+                    if existing is not None:
+                        self._update_meta_locked(existing, model, started_ms, completed_ms)
+                        self._finish_locked(hid, act_kind)
+
+    def end_turn(self, *, completed: bool) -> None:
+        with self.lock:
+            self.in_turn = False
+            status = "completed" if completed else "interrupted"
+            for hid in list(self.active):
+                self._finish_locked(hid, status)
 
 
 # ponytail: Codex() makes its client from this module global and takes no other; SDK_PIN keeps it.
@@ -359,13 +598,17 @@ def main() -> int:
         baseline_verified = (
             resumed is None or thread.id in client.usage_replayed or not resumed_had_turns
         )
+        helper_state = HelperState(
+            thread.id,
+            request.get("helper_usage") if resumed is not None else None,
+            client,
+        )
+        client.on_thread_usage = helper_state.on_usage
         for attempt in range(RETRIES + 1):
             outer_attempt = attempt
             if attempt > 0 and thread.id in client.usage_replayed:
                 baseline_verified = True
-            helper_baselines = {tid: dict(usage) for tid, usage in client.usage_by_thread.items()
-                                if tid != thread.id}
-            helpers: dict[str, dict[str, Any]] = {}
+            helper_state.begin_turn()
             turn = thread.turn(prompt, approval_mode=ApprovalMode.deny_all, sandbox=sandbox,
                                effort=turn_effort)
             with ACTIVE_LOCK:
@@ -376,80 +619,45 @@ def main() -> int:
             emit(turn=turn.id, requested_tier=tier, tier=client.received_tier,
                  model=selection["model"], fast_wanted=selection["fast_wanted"])
             items, busy, completed = [], False, False
-            for event in turn.stream():
-                payload = event.payload
-                # warnings=False: the SDK's own models warn about their own union and enum fields.
-                params = (payload.params if isinstance(payload, UnknownNotification) else
-                          payload.model_dump(mode="json", by_alias=True, exclude_none=True,
-                                             warnings=False))
-                if event.method == "thread/tokenUsage/updated":
-                    if baseline_verified:
-                        before = client.usage_before_turn[(thread.id, turn.id)]
-                        total = client.usage_by_thread.get(thread.id, {})
-                        if any(type(count) is int and count < before.get(key, 0)
-                               for key, count in total.items()):
-                            baseline_verified = False
-                        else:
-                            emit(usage={key: count - before.get(key, 0)
-                                        for key, count in total.items()
-                                        if type(count) is int})
-                    continue
-                if event.method in ("item/started", "item/completed"):
-                    item_obj = params.get("item") or {}
-                    item_type = item_obj.get("type")
-                    if item_type == "collabAgentToolCall":
-                        hids = [tid for tid in [*(item_obj.get("receiverThreadIds") or []),
-                                                *(item_obj.get("agentsStates") or {}).keys()]
-                                if isinstance(tid, str) and tid and tid != thread.id]
-                    elif item_type == "subAgentActivity":
-                        hid = item_obj.get("agentThreadId")
-                        hids = [hid] if isinstance(hid, str) and hid and hid != thread.id else []
-                    else:
-                        hids = []
-                    for hid in hids:
-                        info = helpers.setdefault(hid, {})
-                        if isinstance(item_obj.get("model"), str) and item_obj["model"]:
-                            info["model"] = item_obj["model"]
-                        if type(item_obj.get("startedAtMs")) is int:
-                            info.setdefault("started_at_ms", item_obj["startedAtMs"])
-                        if type(item_obj.get("completedAtMs")) is int:
-                            info["completed_at_ms"] = item_obj["completedAtMs"]
-                        status_val = item_obj.get("status") or item_obj.get("kind")
-                        if isinstance(status_val, str):
-                            info["status"] = status_val
-                emit(event=event.method, params=params)
-                if isinstance(payload, ItemCompletedNotification):
-                    items.append(payload.item)
-                elif isinstance(payload, TurnCompletedNotification):
-                    completed = True
-                    with ACTIVE_LOCK:
-                        ACTIVE_TURN = None
-                    error = payload.turn.error
-                    busy = payload.turn.status.value == "failed" and overloaded(
-                        params["turn"].get("error") or {})
-                    emit(speed={**selection, "turn": turn.id, "requested_tier": tier,
-                                "tier": client.received_tier})
-                    # The same final text as the SDK's TurnResult.final_response.
-                    emit(status=payload.turn.status.value, error=error and error.message,
-                         text=_final_assistant_response_from_items(items))
-            for hid, info in helpers.items():
-                current = client.usage_by_thread.get(hid)
-                before = helper_baselines.get(hid, {})
-                delta = None
-                if current:
-                    if all(count >= before.get(key, 0) for key, count in current.items()):
-                        delta = {key: count - before.get(key, 0) for key, count in current.items()}
-                    helper_baselines[hid] = dict(current)
-                duration = None
-                if (type(info.get("started_at_ms")) is int
-                        and type(info.get("completed_at_ms")) is int
-                        and info["completed_at_ms"] >= info["started_at_ms"]):
-                    duration = round((info["completed_at_ms"] - info["started_at_ms"]) / 1000.0, 3)
-                raw_status = info.get("status")
-                helper_status = (raw_status if raw_status in ("completed", "failed", "interrupted")
-                                 else "completed" if completed else "interrupted")
-                emit(helper={"thread_id": hid, "model": info.get("model"), "usage": delta,
-                             "status": helper_status, "duration_seconds": duration})
+            try:
+                for event in turn.stream():
+                    payload = event.payload
+                    # warnings=False: the SDK's own models warn about their own union and enum fields.
+                    params = (payload.params if isinstance(payload, UnknownNotification) else
+                              payload.model_dump(mode="json", by_alias=True, exclude_none=True,
+                                                 warnings=False))
+                    if event.method == "thread/tokenUsage/updated":
+                        if baseline_verified:
+                            with client.usage_lock:
+                                before = client.usage_before_turn[(thread.id, turn.id)]
+                                total = dict(client.usage_by_thread.get(thread.id, {}))
+                            if any(type(count) is int and count < before.get(key, 0)
+                                   for key, count in total.items()):
+                                baseline_verified = False
+                            else:
+                                emit(usage={key: count - before.get(key, 0)
+                                            for key, count in total.items()
+                                            if type(count) is int})
+                        continue
+                    if event.method in ("item/started", "item/completed"):
+                        helper_state.on_item(params.get("item") or {}, resumed=resumed is not None)
+                    emit(event=event.method, params=params)
+                    if isinstance(payload, ItemCompletedNotification):
+                        items.append(payload.item)
+                    elif isinstance(payload, TurnCompletedNotification):
+                        completed = True
+                        with ACTIVE_LOCK:
+                            ACTIVE_TURN = None
+                        error = payload.turn.error
+                        busy = payload.turn.status.value == "failed" and overloaded(
+                            params["turn"].get("error") or {})
+                        emit(speed={**selection, "turn": turn.id, "requested_tier": tier,
+                                    "tier": client.received_tier})
+                        # The same final text as the SDK's TurnResult.final_response.
+                        emit(status=payload.turn.status.value, error=error and error.message,
+                             text=_final_assistant_response_from_items(items))
+            finally:
+                helper_state.end_turn(completed=completed)
             if not completed:
                 return 1
             if attempt == 0 and not ephemeral:

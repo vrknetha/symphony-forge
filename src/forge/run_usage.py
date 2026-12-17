@@ -335,6 +335,7 @@ class CodexTracker:
         self.model: str | None = None
         self.thread_id: str | None = None
         self.current: dict[str, Any] | None = None
+        self.active_helpers: dict[str, dict[str, Any]] = {}
 
     def set_run(self, run_id: str | None, round_number: int | None) -> None:
         self.run_id = _clean_text(run_id)
@@ -416,27 +417,111 @@ class CodexTracker:
         self._close(_clean_text(status) or "completed")
 
     def interrupt(self) -> None:
+        for entry in list(self.active_helpers.values()):
+            self._close_helper_entry(entry, "interrupted", None)
+        self.active_helpers.clear()
         self._close("interrupted")
 
-    def record_helper(self, helper: dict[str, Any]) -> None:
+    def start_helper(self, helper: dict[str, Any]) -> None:
         if not isinstance(helper, dict):
             return
+        key = _clean_text(helper.get("key"))
+        thread_id = _clean_text(helper.get("thread_id"))
+        if not key or not thread_id:
+            return
+        entry = {
+            "key": key,
+            "attempt_id": new_attempt_id(),
+            "started_at": repo.now(),
+            "clock": time.monotonic(),
+            "thread_id": thread_id,
+            "model": _clean_text(helper.get("model")),
+            "parent_attempt_id": self.current["attempt_id"] if self.current else None,
+            "raw_usage": None,
+            "last_written_tokens": None,
+        }
+        self.active_helpers[key] = entry
         receipt = build_receipt(
             self.item,
             self.activity,
-            attempt_id=new_attempt_id(),
+            attempt_id=entry["attempt_id"],
             run_id=self.run_id,
             family="codex",
-            model=helper.get("model"),
+            model=entry["model"],
             starter_name=self.starter_name,
             billing=self.billing,
-            started_at=self.current["started_at"] if self.current else repo.now(),
-            ended_at=repo.now(),
-            duration_seconds=helper.get("duration_seconds"),
-            status=helper.get("status") or "completed",
+            started_at=entry["started_at"],
+            status="started",
             role="helper",
-            thread_id=helper.get("thread_id"),
-            parent_attempt_id=self.current["attempt_id"] if self.current else None,
-            tokens=codex_tokens(helper.get("usage")),
+            thread_id=thread_id,
+            parent_attempt_id=entry["parent_attempt_id"],
         )
         record_attempt(self.top, receipt, round_number=self.round_number)
+
+    def update_helper(self, helper: dict[str, Any]) -> None:
+        if not isinstance(helper, dict):
+            return
+        key = _clean_text(helper.get("key"))
+        entry = self.active_helpers.get(key) if key else None
+        if entry is None:
+            return
+        if model := _clean_text(helper.get("model")):
+            entry["model"] = model
+        if "usage" in helper:
+            entry["raw_usage"] = dict(helper["usage"]) if isinstance(helper["usage"], dict) else None
+        tokens = codex_tokens(entry["raw_usage"])
+        if has_usage(tokens) and tokens != entry["last_written_tokens"]:
+            entry["last_written_tokens"] = tokens
+            receipt = build_receipt(
+                self.item,
+                self.activity,
+                attempt_id=entry["attempt_id"],
+                run_id=self.run_id,
+                family="codex",
+                model=entry["model"],
+                starter_name=self.starter_name,
+                billing=self.billing,
+                started_at=entry["started_at"],
+                status="started",
+                role="helper",
+                thread_id=entry["thread_id"],
+                parent_attempt_id=entry["parent_attempt_id"],
+                tokens=tokens,
+            )
+            record_attempt(self.top, receipt, round_number=self.round_number)
+
+    def _close_helper_entry(self, entry: dict[str, Any], status: str, duration: Any) -> None:
+        measured = duration if duration is not None else time.monotonic() - entry["clock"]
+        receipt = build_receipt(
+            self.item,
+            self.activity,
+            attempt_id=entry["attempt_id"],
+            run_id=self.run_id,
+            family="codex",
+            model=entry["model"],
+            starter_name=self.starter_name,
+            billing=self.billing,
+            started_at=entry["started_at"],
+            ended_at=repo.now(),
+            duration_seconds=measured,
+            status=status,
+            role="helper",
+            thread_id=entry["thread_id"],
+            parent_attempt_id=entry["parent_attempt_id"],
+            tokens=codex_tokens(entry["raw_usage"]),
+        )
+        record_attempt(self.top, receipt, round_number=self.round_number)
+
+    def finish_helper(self, helper: dict[str, Any]) -> None:
+        if not isinstance(helper, dict):
+            return
+        key = _clean_text(helper.get("key"))
+        entry = self.active_helpers.pop(key, None) if key else None
+        if entry is None:
+            return
+        if model := _clean_text(helper.get("model")):
+            entry["model"] = model
+        if "usage" in helper:
+            entry["raw_usage"] = dict(helper["usage"]) if isinstance(helper["usage"], dict) else None
+        status = _clean_text(helper.get("status")) or "completed"
+        self._close_helper_entry(entry, status, helper.get("duration_seconds"))

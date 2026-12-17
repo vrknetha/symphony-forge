@@ -249,6 +249,18 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
             """Tell the driver the id it sent is on record, so it goes on."""
             with contextlib.suppress(OSError):  # a driver that has gone waits for nothing
                 write("recorded")
+
+        def save_helper_usage(helper: dict[str, Any]) -> None:
+            conv = result.get("conversation")
+            hid = helper.get("thread_id") if isinstance(helper, dict) else None
+            cumulative = helper.get("cumulative") if isinstance(helper, dict) else None
+            if not (conv and isinstance(hid, str) and hid and isinstance(cumulative, dict) and cumulative):
+                return
+            all_saved = dict(_json(record).get("helper_usage") or {})
+            conv_map = dict(all_saved.get(conv) or {})
+            conv_map[hid] = cumulative
+            all_saved[conv] = conv_map
+            _record(record, helper_usage=all_saved)
         try:
             for line in driver.stdout:
                 try:
@@ -269,6 +281,10 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
                     _record(record, driver=started_by, app_server=None)
                     # One line, and stdin stays open: the driver ends its group once Forge's closes.
                     prepare(request)
+                    if usage_tracker is not None and request.get("thread"):
+                        saved_helpers = (_json(record).get("helper_usage") or {}).get(request["thread"])
+                        if isinstance(saved_helpers, dict) and saved_helpers:
+                            request["helper_usage"] = saved_helpers
                     write(json.dumps(request))
                     if ran.get("run_id") and os.environ.get("FORGE_BOX_GUEST") != "1":
                         with contextlib.suppress(OSError, subprocess.CalledProcessError):
@@ -317,9 +333,19 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
                     if usage_tracker is not None:
                         usage_tracker.fail()
                     text = ""
-                elif "helper" in said:
+                elif "helper_start" in said:
                     if usage_tracker is not None:
-                        usage_tracker.record_helper(said["helper"])
+                        usage_tracker.start_helper(said["helper_start"])
+                    text = ""
+                elif "helper_update" in said:
+                    if usage_tracker is not None:
+                        usage_tracker.update_helper(said["helper_update"])
+                    save_helper_usage(said["helper_update"])
+                    text = ""
+                elif "helper_finish" in said:
+                    if usage_tracker is not None:
+                        usage_tracker.finish_helper(said["helper_finish"])
+                    save_helper_usage(said["helper_finish"])
                     text = ""
                 elif "selection" in said:
                     if usage_tracker is not None:

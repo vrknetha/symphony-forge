@@ -216,64 +216,134 @@ def test_2_codex_receipts_cover_nudges_helpers_interrupted_billing_and_exclude_p
     # An API key in the environment alone must not establish API billing when provider reports none.
     monkeypatch.setenv('OPENAI_API_KEY', 'sk-test-env-only')
     monkeypatch.setenv('STUB_CODEX_ACCOUNT', 'none')
-    # Uncommitted file triggers a commit nudge turn; helpers run on separate thread IDs.
+    # Uncommitted file triggers a commit nudge (turn 2) resuming the same conversation.
     monkeypatch.setenv('STUB_CODEX_TOUCH', 'uncommitted.txt')
     monkeypatch.setenv('STUB_CODEX_COMMIT_FROM', '2')
-    monkeypatch.setenv('STUB_CODEX_HELPERS', json.dumps([
-        {'threadId': 'thr-helper-1', 'model': 'gpt-6-mini',
-         'usage': {'inputTokens': 400, 'cachedInputTokens': 100, 'outputTokens': 50,
-                   'reasoningOutputTokens': 0, 'totalTokens': 450}},
-        {'threadId': 'thr-helper-2', 'model': 'gpt-6-mini', 'usage': None},
-    ]))
+    monkeypatch.setenv('STUB_CODEX_USAGE_BY_TURN', json.dumps({
+        '1': {'total': {'inputTokens': 1200, 'cachedInputTokens': 1000, 'outputTokens': 300,
+                        'reasoningOutputTokens': 0, 'totalTokens': 1500}},
+        '2': {'replay': {'inputTokens': 1200, 'cachedInputTokens': 1000, 'outputTokens': 300,
+                         'reasoningOutputTokens': 0, 'totalTokens': 1500},
+              'total': {'inputTokens': 1700, 'cachedInputTokens': 1300, 'outputTokens': 380,
+                        'reasoningOutputTokens': 10, 'totalTokens': 2080}},
+    }))
+    monkeypatch.setenv('STUB_CODEX_HELPERS_BY_TURN', json.dumps({
+        '1': [
+            {'tool': 'spawnAgent', 'threadId': 'thr-helper-1', 'model': 'gpt-6-mini',
+             'usage': {'inputTokens': 400, 'cachedInputTokens': 100, 'outputTokens': 50,
+                       'reasoningOutputTokens': 0, 'totalTokens': 450}},
+            {'tool': 'spawnAgent', 'threadId': 'thr-helper-2', 'model': 'gpt-6-mini', 'usage': None},
+        ],
+        '2': [
+            # Reused helper with increased cumulative snapshot (450 vs prior 400 -> delta 50).
+            {'tool': 'sendInput', 'threadId': 'thr-helper-1', 'model': 'gpt-6-mini',
+             'usage': {'inputTokens': 450, 'cachedInputTokens': 120, 'outputTokens': 60,
+                       'reasoningOutputTokens': 2, 'totalTokens': 510}},
+            # Passive observations of existing helpers must not create new attempts.
+            {'tool': 'wait', 'threadId': 'thr-helper-2',
+             'agentsStates': {'thr-helper-2': {'status': 'completed'}}},
+            {'tool': 'closeAgent', 'threadId': 'thr-helper-2',
+             'agentsStates': {'thr-helper-2': {'status': 'shutdown'}}},
+            {'tool': 'listAgents', 'threadIds': ['thr-helper-1', 'thr-helper-2'],
+             'agentsStates': {'thr-helper-1': {'status': 'completed'},
+                              'thr-helper-2': {'status': 'shutdown'}}},
+            # Distinct new helper spawned during the nudge.
+            {'tool': 'spawnAgent', 'threadId': 'thr-helper-3', 'model': 'gpt-6-mini',
+             'usage': {'inputTokens': 200, 'cachedInputTokens': 50, 'outputTokens': 25,
+                       'reasoningOutputTokens': 5, 'totalTokens': 225}},
+            # Reused helper with no prior baseline must stay unknown instead of counting 900.
+            {'tool': 'sendInput', 'threadId': 'thr-helper-unseen', 'model': 'gpt-6-mini',
+             'usage': {'inputTokens': 900, 'cachedInputTokens': 300, 'outputTokens': 100,
+                       'reasoningOutputTokens': 0, 'totalTokens': 1000}},
+        ],
+        '3': [
+            {'tool': 'spawnAgent', 'threadId': 'thr-helper-vanish-used', 'model': 'gpt-6-mini',
+             'before_vanish': True,
+             'usage': {'inputTokens': 250, 'cachedInputTokens': 50, 'outputTokens': 30,
+                       'reasoningOutputTokens': 4, 'totalTokens': 280}},
+            {'tool': 'spawnAgent', 'threadId': 'thr-helper-vanish-empty', 'model': 'gpt-6-mini',
+             'before_vanish': True, 'usage': None},
+        ],
+    }))
     done = repo.forge('work', 'BOARD/PAGE')
     assert done.returncode == 0, done.stdout + done.stderr
 
     receipts = usage_attempts(repo, 'BOARD/PAGE')
-    roles = [r['role'] for r in receipts]
-    assert roles.count('primary') == 1
-    assert roles.count('nudge') == 1
-    assert roles.count('helper') == 4  # 2 helpers on primary turn + 2 on nudge turn
+    assert len(receipts) == 7
+    assert [r['role'] for r in receipts].count('primary') == 1
+    assert [r['role'] for r in receipts].count('nudge') == 1
+    assert [r['role'] for r in receipts].count('helper') == 5
     assert all(r['billing'] == 'unknown' for r in receipts)
     primary = next(r for r in receipts if r['role'] == 'primary')
-    # Parent keeps its own counts (1200-1000=200 uncached, 1000 cached, 300 out, 0 reasoning).
-    assert (primary['uncached_input_tokens'], primary['cache_read_tokens'],
-            primary['output_tokens'], primary['reasoning_tokens']) == (200, 1000, 300, 0)
-    measured_helper = next(r for r in receipts if r['role'] == 'helper' and r['thread_id'] == 'thr-helper-1')
-    assert measured_helper['parent_attempt_id'] == primary['attempt_id']
-    assert measured_helper['model'] == 'gpt-6-mini'
-    assert (measured_helper['uncached_input_tokens'], measured_helper['cache_read_tokens'],
-            measured_helper['output_tokens'], measured_helper['reasoning_tokens']) == (300, 100, 50, 0)
-    missing_helper = next(r for r in receipts if r['role'] == 'helper' and r['thread_id'] == 'thr-helper-2')
-    assert not has_usage(missing_helper)
+    nudge = next(r for r in receipts if r['role'] == 'nudge')
+    assert tuple(primary[f] for f in TOKEN_FIELDS) == (200, 1000, None, None, None, 300, 0)
+    assert tuple(nudge[f] for f in TOKEN_FIELDS) == (200, 300, None, None, None, 80, 10)
+    helpers = [r for r in receipts if r['role'] == 'helper']
+    by_parent_thread = {(r['parent_attempt_id'], r['thread_id']): r for r in helpers}
+    assert set(by_parent_thread) == {
+        (primary['attempt_id'], 'thr-helper-1'),
+        (primary['attempt_id'], 'thr-helper-2'),
+        (nudge['attempt_id'], 'thr-helper-1'),
+        (nudge['attempt_id'], 'thr-helper-3'),
+        (nudge['attempt_id'], 'thr-helper-unseen'),
+    }
+    assert tuple(by_parent_thread[(primary['attempt_id'], 'thr-helper-1')][f]
+                 for f in TOKEN_FIELDS) == (300, 100, None, None, None, 50, 0)
+    assert by_parent_thread[(primary['attempt_id'], 'thr-helper-1')]['model'] == 'gpt-6-mini'
+    assert not has_usage(by_parent_thread[(primary['attempt_id'], 'thr-helper-2')])
+    # Reused helper counts only its 50-token delta (30 uncached, 20 cached, 10 output, 2 reasoning).
+    assert tuple(by_parent_thread[(nudge['attempt_id'], 'thr-helper-1')][f]
+                 for f in TOKEN_FIELDS) == (30, 20, None, None, None, 10, 2)
+    assert tuple(by_parent_thread[(nudge['attempt_id'], 'thr-helper-3')][f]
+                 for f in TOKEN_FIELDS) == (150, 50, None, None, None, 25, 5)
+    assert not has_usage(by_parent_thread[(nudge['attempt_id'], 'thr-helper-unseen')])
+    # Exact combined token totals across primary + nudge + measured helpers.
+    assert sum(r['uncached_input_tokens'] or 0 for r in receipts) == 880
+    assert sum(r['cache_read_tokens'] or 0 for r in receipts) == 1470
+    assert sum(r['output_tokens'] or 0 for r in receipts) == 465
+    assert sum(r['reasoning_tokens'] or 0 for r in receipts) == 17
 
-    # Interrupted turn remains visible with unknown counts.
-    monkeypatch.delenv('STUB_CODEX_HELPERS')
+    # Interrupted turn preserves both the parent attempt and any started helpers (with or without usage).
     monkeypatch.delenv('STUB_CODEX_TOUCH')
     monkeypatch.delenv('STUB_CODEX_COMMIT_FROM')
     monkeypatch.setenv('STUB_CODEX_ACCOUNT', 'plan')
     monkeypatch.setenv('STUB_CODEX_STATUS', 'vanish')
-    before_count = len(receipts)
     vanished = repo.forge('work', 'BOARD/PAGE')
     assert vanished.returncode != 0
     after_vanish = usage_attempts(repo, 'BOARD/PAGE')
-    assert len(after_vanish) == before_count + 1
-    assert after_vanish[-1]['status'] == 'interrupted'
-    assert after_vanish[-1]['billing'] == 'plan'
-    assert not has_usage(after_vanish[-1])
+    assert len(after_vanish) == 10
+    vanish_group = after_vanish[7:]
+    vanish_primary = next(r for r in vanish_group if r['role'] == 'primary')
+    assert vanish_primary['status'] == 'interrupted'
+    assert vanish_primary['billing'] == 'plan'
+    assert not has_usage(vanish_primary)
+    vanish_helpers = {r['thread_id']: r for r in vanish_group if r['role'] == 'helper'}
+    assert set(vanish_helpers) == {'thr-helper-vanish-used', 'thr-helper-vanish-empty'}
+    assert vanish_helpers['thr-helper-vanish-used']['status'] == 'interrupted'
+    assert vanish_helpers['thr-helper-vanish-used']['billing'] == 'plan'
+    assert vanish_helpers['thr-helper-vanish-used']['parent_attempt_id'] == vanish_primary['attempt_id']
+    assert tuple(vanish_helpers['thr-helper-vanish-used'][f]
+                 for f in TOKEN_FIELDS) == (200, 50, None, None, None, 30, 4)
+    assert vanish_helpers['thr-helper-vanish-empty']['status'] == 'interrupted'
+    assert vanish_helpers['thr-helper-vanish-empty']['billing'] == 'plan'
+    assert vanish_helpers['thr-helper-vanish-empty']['parent_attempt_id'] == vanish_primary['attempt_id']
+    assert not has_usage(vanish_helpers['thr-helper-vanish-empty'])
 
     # Resumed thread with prior turns and no replayed baseline must not fabricate deltas.
+    monkeypatch.delenv('STUB_CODEX_USAGE_BY_TURN')
+    monkeypatch.delenv('STUB_CODEX_HELPERS_BY_TURN')
     monkeypatch.setenv('STUB_CODEX_STATUS', 'completed')
     monkeypatch.setenv('STUB_CODEX_RESUME_TURNS', '1')
     resumed = repo.forge('work', 'BOARD/PAGE')
     assert resumed.returncode == 0, resumed.stdout + resumed.stderr
     after_resume = usage_attempts(repo, 'BOARD/PAGE')
-    assert len(after_resume) == before_count + 2
+    assert len(after_resume) == 11
     assert after_resume[-1]['status'] == 'completed'
     assert not has_usage(after_resume[-1])
 
     # Planning calls through planrun.planner use kind="Build" on Codex and must emit no receipts.
-    # Also verify run_usage.totals is idempotent under replay and ignores run-end summaries
-    # for runs that already emitted receipts while preserving legacy run-end summaries.
+    # Also verify run_usage.totals matches the exact combined attempt deltas, is idempotent under
+    # replay, and counts legacy run-end summaries only for runs without receipts.
     plan_tree = new_story(repo, 'PLAN')
     plan_check = subprocess.run(
         [sys.executable, '-c',
@@ -285,11 +355,15 @@ def test_2_codex_receipts_cover_nudges_helpers_interrupted_billing_and_exclude_p
          'rows = event_log.read(top); '
          't1 = run_usage.totals(rows, item="BOARD/PAGE"); '
          'assert t1 == run_usage.totals(rows + rows, item="BOARD/PAGE"); '
-         'assert t1["attempts"] == 8 and t1["with_usage"] == 4 and t1["unknown"] == 4; '
+         'assert t1["attempts"] == 11 and t1["with_usage"] == 6 and t1["unknown"] == 5; '
+         'assert t1["tokens"]["uncached_input_tokens"] == 1080; '
+         'assert t1["tokens"]["cache_read_tokens"] == 1520; '
+         'assert t1["tokens"]["output_tokens"] == 495; '
+         'assert t1["tokens"]["reasoning_tokens"] == 21; '
          'legacy = [{"event": "run end", "id": "leg-1", "run_id": "leg-run", "item": "BOARD/PAGE", '
          '"kind": "work", "input_tokens": 50, "cached_input_tokens": 10, "output_tokens": 5}]; '
          't2 = run_usage.totals(rows + legacy, item="BOARD/PAGE"); '
-         'assert t2["attempts"] == 9 and t2["tokens"]["uncached_input_tokens"] == t1["tokens"]["uncached_input_tokens"] + 40'],
+         'assert t2["attempts"] == 12 and t2["tokens"]["uncached_input_tokens"] == 1120'],
         cwd=plan_tree, capture_output=True, text=True, check=False,
     )
     assert plan_check.returncode == 0, plan_check.stdout + plan_check.stderr

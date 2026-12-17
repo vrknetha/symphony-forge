@@ -60,7 +60,35 @@ def receive_steer(message):
     reply(message, {"turnId": TURN})
 
 
-def finish_turn(config, status, overloaded=False, cwd=".", test=None):
+def emit_helpers(ran, *, before_vanish=False):
+    by_turn = os.environ.get("STUB_CODEX_HELPERS_BY_TURN")
+    if by_turn:
+        helpers = json.loads(by_turn).get(str(ran), [])
+    elif raw := os.environ.get("STUB_CODEX_HELPERS"):
+        helpers = json.loads(raw)
+    else:
+        return
+    for index, helper in enumerate(helpers, 1):
+        if bool(helper.get("before_vanish")) != before_vanish:
+            continue
+        tool = helper.get("tool", "spawnAgent")
+        hids = list(helper.get("threadIds") or ([helper["threadId"]] if helper.get("threadId") else []))
+        states = helper.get("agentsStates") or {}
+        collab = {"type": "collabAgentToolCall", "id": f"collab-{ran}-{index}", "tool": tool,
+                  "status": "inProgress", "senderThreadId": THREAD, "receiverThreadIds": hids,
+                  "agentsStates": states, "startedAtMs": 1000}
+        if helper.get("model"):
+            collab["model"] = helper["model"]
+        notify("item/started", threadId=THREAD, turnId=TURN, item=collab)
+        if helper.get("usage") and hids:
+            notify("thread/tokenUsage/updated", threadId=hids[0], turnId=f"helper-turn-{ran}-{index}",
+                   tokenUsage={"last": helper["usage"], "total": helper["usage"]})
+        if not before_vanish:
+            notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=3,
+                   item={**collab, "status": helper.get("status", "completed"), "completedAtMs": 2500})
+
+
+def finish_turn(config, status, overloaded=False, cwd=".", test=None, ran=1):
     if test:
         notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=2, item=test)
         if gate := os.environ.get("STUB_CODEX_WAIT_FOR"):
@@ -88,23 +116,12 @@ def finish_turn(config, status, overloaded=False, cwd=".", test=None):
     patch = {"type": "fileChange", "id": "patch-1", "status": "declined",
              "changes": [{"path": "web/board.py", "kind": {"type": "update"}, "diff": ""}]}
     notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=3, item=patch)
-    if helpers_raw := os.environ.get("STUB_CODEX_HELPERS"):
-        for index, helper in enumerate(json.loads(helpers_raw), 1):
-            hid = helper["threadId"]
-            collab = {"type": "collabAgentToolCall", "id": f"collab-{index}", "tool": "spawnAgent",
-                      "status": "inProgress", "senderThreadId": THREAD, "receiverThreadIds": [hid],
-                      "agentsStates": {}, "startedAtMs": 1000}
-            if helper.get("model"):
-                collab["model"] = helper["model"]
-            notify("item/started", threadId=THREAD, turnId=TURN, item=collab)
-            if helper.get("usage"):
-                notify("thread/tokenUsage/updated", threadId=hid, turnId=f"helper-turn-{index}",
-                       tokenUsage={"last": helper["usage"], "total": helper["usage"]})
-            notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=3,
-                   item={**collab, "status": helper.get("status", "completed"), "completedAtMs": 2500})
+    emit_helpers(ran, before_vanish=False)
     if not os.environ.get("STUB_CODEX_NO_USAGE"):
-        last = {"inputTokens": 1200, "cachedInputTokens": 1000, "outputTokens": 300,
-                "reasoningOutputTokens": 0, "totalTokens": 1500}
+        custom = json.loads(os.environ.get("STUB_CODEX_USAGE_BY_TURN", "{}")).get(str(ran), {})
+        last = custom.get("total") or {"inputTokens": 1200, "cachedInputTokens": 1000,
+                                       "outputTokens": 300, "reasoningOutputTokens": 0,
+                                       "totalTokens": 1500}
         notify("thread/tokenUsage/updated", threadId=THREAD, turnId=TURN,
                tokenUsage={"last": last, "total": last})
     turn = {"id": TURN, "items": [], "status": status, "startedAt": 1, "completedAt": 4}
@@ -216,10 +233,11 @@ def main():
                         subprocess.run(["git", "commit", "-q", "-m", "Worker round"], cwd=cwd,
                                        check=True, stdout=sys.stderr)
                 if status == "vanish":
+                    emit_helpers(ran, before_vanish=True)
                     return
                 finish_args = (config, status,
                                turns <= int(os.environ.get("STUB_CODEX_OVERLOADED", "0")), cwd,
-                               test)
+                               test, ran)
                 if os.environ.get("STUB_CODEX_WAIT_FOR"):
                     threading.Thread(target=finish_turn, args=finish_args, daemon=True).start()
                 else:
@@ -229,6 +247,12 @@ def main():
         log(method=method, params=params)
         resumed_call = method == "thread/resume"
         if resumed_call:
+            if usage_by_turn := os.environ.get("STUB_CODEX_USAGE_BY_TURN"):
+                so_far = sum("turn_started" in entry for entry in LOG.read_text(encoding="utf-8").splitlines()) if LOG.exists() else 0
+                replay = json.loads(usage_by_turn).get(str(so_far + 1), {}).get("replay")
+                if replay:
+                    notify("thread/tokenUsage/updated", threadId=THREAD, turnId="previous-turn",
+                           tokenUsage={"last": replay, "total": replay})
             method = "thread/start"  # resumed as it starts one
         if "id" not in message:  # a notification, such as initialized
             continue
