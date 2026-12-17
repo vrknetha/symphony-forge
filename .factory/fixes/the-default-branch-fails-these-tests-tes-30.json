@@ -35,5 +35,10 @@
   },
   "touch_tracking": true,
   "why": "The default branch fails these tests: tests/test_mixed_review_attempt_history.py::test_23_timing_only_review_and_modern_result_in_one_worker_turn_keep_both_attempts",
-  "worker": "codex"
+  "worker": "codex",
+  "worker_question": {
+    "at": "2026-12-17T11:54:17.486357+00:00",
+    "question": "Question:\nMay I update the assertion to check the scores and final decision while keeping all checks that prove both review attempts appear?",
+    "wait_id": "78e07dcc-193d-437b-a6a0-7e3703dc6af5"
+  }
 }
