@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-17T05:50:21.630323+00:00",
+  "branch": "task/FORGE-DISPATCH-1-UPGRADE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-16T14:59:42.251586+00:00",
+      "dependency": "FORGE-DISPATCH-1/CI",
+      "ended_at": "2026-12-17T05:45:54.244411+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8d54a5b4-5a47-4c96-8eac-1e4982427f79"
+    },
+    {
+      "at": "2026-12-17T05:50:21.614760+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
