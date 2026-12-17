@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-17T08:52:25.662204+00:00",
+  "base": "b2407dc0b77ec9c675ffe675a9ccb0955431a4ff",
+  "branch": "fix/slack-bot-delivery-and-default-kind",
+  "done_when": "1) slack_transport parses both multi-line and Slack-flattened single-line Block Kit bot envelopes (e.g. '<@BOT> From U... session [kind] body' and 'forge-all From U... session [kind] body') so bot-to-bot messages deliver reliably; 2) human messages starting with another user/bot mention still wake our session when our user or bot ID is mentioned later in the message; 3) forge-slack send without --kind defaults to fyi (Heads up) instead of ask (Question) even when addressed with --to, reserving ask for explicit --kind ask or [ask] prefix, with updated tests and synced guides for new and upgraded repos",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T08:52:25.645862+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Live Slack flattens newlines in Block Kit fallback text dropping bot-to-bot messages, human messages mentioning another user first drop mid-message mentions of our bot, and normal addressed messages without --kind are labeled Question instead of Heads up"
+}
