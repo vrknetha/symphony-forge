@@ -1,0 +1,362 @@
+{
+  "accounting_since": "2026-12-17T03:16:07.917373+00:00",
+  "branch": "task/FORGE-DISPATCH-1-CI",
+  "human_touches": 2,
+  "known": [
+    {
+      "area": "RunnerCI.gate() in src/forge/git/github.py",
+      "file": "src/forge/git/github.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 604,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
+      "work": 2
+    },
+    {
+      "area": "_wait() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 535,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Queued checks still occupy the land place when every configured pool is busy",
+      "work": 2
+    },
+    {
+      "area": "_queue() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1044,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Already-green pull requests are blocked by pools they do not need to submit work to",
+      "work": 2
+    },
+    {
+      "area": "_let_finish() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 336,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The check-finish wait discards queued review jobs when calculating pool capacity",
+      "work": 2
+    },
+    {
+      "area": "_wait() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 452,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The required-check wait admits work before queued workflows expand into jobs",
+      "work": 3
+    },
+    {
+      "area": "check_wait() in src/forge/git/github.py",
+      "file": "src/forge/git/github.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 159,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "CI backpressure disappears when the process observing a queued job exits",
+      "work": 3
+    },
+    {
+      "area": "test_4_runner_yields_merge_priority_and_isolates_ci_pools() in tests/test_ci_waits_for_busy_runners.py",
+      "file": "tests/test_ci_waits_for_busy_runners.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 160,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the remaining test-assertion refinement and external mid-land merge edge case as Known issues after core fixes passed review",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 1: Prove dependency protection while merge priority is yielded",
+      "work": 2
+    },
+    {
+      "area": "test_3_ready_pr_check_wait_yields_merge_priority_and_isolates_ci_pools() in tests/test_land_releases_check_wait_slots.py",
+      "file": "tests/test_land_releases_check_wait_slots.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 441,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 2: Prove job-label attribution, generated-name fallback and mixed pool states",
+      "work": 2
+    },
+    {
+      "area": "test_3_ready_pr_check_wait_yields_merge_priority_and_isolates_ci_pools() in tests/test_land_releases_check_wait_slots.py",
+      "file": "tests/test_land_releases_check_wait_slots.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 424,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The land proof does not establish that a full pool prevents another admission",
+      "work": 2
+    },
+    {
+      "area": "test_4_runner_yields_merge_priority_and_isolates_ci_pools() in tests/test_ci_waits_for_busy_runners.py",
+      "file": "tests/test_ci_waits_for_busy_runners.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 234,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Runner proof can pass after the runner exits before completing the merges",
+      "work": 1
+    },
+    {
+      "area": "_queue() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1044,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    },
+    {
+      "area": "_queue() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 972,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the remaining test-assertion refinement and external mid-land merge edge case as Known issues after core fixes passed review",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
+      "work": 2
+    },
+    {
+      "area": "runner_conflicts_with_waiting() in src/forge/git/github.py",
+      "file": "src/forge/git/github.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 684,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Plan check 1: Preserve stacked dependencies while merge priority is yielded",
+      "work": 2
+    },
+    {
+      "area": "test_3_ready_pr_check_wait_yields_merge_priority_and_isolates_ci_pools() in tests/test_land_releases_check_wait_slots.py",
+      "file": "tests/test_land_releases_check_wait_slots.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 577,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: CI pool proofs depend on the private ci-pools.json record format",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "817a3c13ef7664ab5d6b641faf521a6326f40fe54ec293abcf3f89652813bd08",
+    "changed": "089ca3b264a7067df9d47aa3616134668652c799ef9d8f7647acc59a60e57eb2",
+    "commit": "a6b0d2e0cb788a7302a7a8417ba05ae157b2e940",
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the remaining test-assertion refinement and external mid-land merge edge case as Known issues after core fixes passed review",
+        "finding": 1
+      },
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the remaining test-assertion refinement and external mid-land merge edge case as Known issues after core fixes passed review",
+        "finding": 2
+      }
+    ],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 12,
+      "2": 7
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A teammate merges a change while a ready pull request waits for a land place and GPU checks are queued.\nThe repair refreshes pool exemptions only after this queue confirms one of its own merges. If the default branch advances elsewhere, releasing a land place for a remote check wait does not refresh the cached empty pool set. The ready pull request can therefore pass land_pool_blocked even though it now needs a GPU refresh. Revalidate the exemption against the current default branch before admitting an exempt pull request to a busy pool.",
+        "file": "src/forge/land.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 1104,
+        "priority": "P1",
+        "title": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - DEP waits on remote checks after BASE merges, and its stacked child starts before DEP lands.\nThe repair proves that DEP starts after BASE merges. For dep-child, however, the first-start assertion compares against BASE, its grandparent, and the assertion against DEP compares only merge times. The log assertions repeat that distinction. A child that starts during DEP's check wait and finishes after DEP still satisfies every ordering assertion. Exercise that wait and compare DEP's merge with dep-child's first observable start to establish the strict stacked dependency order claimed in the proof list.",
+        "file": "tests/test_ci_waits_for_busy_runners.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 319,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Plan check 1: Prove dependency protection while merge priority is yielded",
+        "work": 2
+      }
+    ],
+    "id": "bbdfe1b2-5e68-44b1-8fee-5a87113293bb",
+    "last_finding_number": 14,
+    "review_inputs": {
+      "cited": "5057813f1d61f7748c579303665f62007ac39342ec20e016fb02104b875ed1ec",
+      "product": "9fc96fb35ff45a80475f8ac3b81c73d807322358b09fdc593bac129583aa5e42",
+      "proof": "cb49954c3141fe4410a71c6f8244fb46a074830ed3d94c17735821720f6aebb0",
+      "requirements": "6ecd8e6af20290333e789640cf2fb230f254556615d9588b5b35d44cedb36abf",
+      "review_level": "P1",
+      "tests_workflows": "59e29d563970e8c230a6ba66f32dd1e36f0dd5f68b8360e0afb5a50687a234f2"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T14:59:42.251586+00:00",
+      "dependency": "FORGE-DISPATCH-1/DISK",
+      "ended_at": "2026-12-17T03:11:39.644168+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2b3b86cb-b854-4934-99ad-42ef5f23a1f0"
+    },
+    {
+      "at": "2026-12-16T16:19:58.308085+00:00",
+      "dependency": "FORGE-DISPATCH-1/QUEUE",
+      "ended_at": "2026-12-16T17:45:30Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "292496d0-bc05-4acf-a9d5-1d65042c3af1"
+    },
+    {
+      "at": "2026-12-16T18:02:27.375812+00:00",
+      "dependency": "FORGE-DISPATCH-1/READS",
+      "ended_at": "2026-12-17T01:50:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "528b40cd-627c-44e6-b0a9-9a164e21b667"
+    },
+    {
+      "at": "2026-12-17T01:53:26.807084+00:00",
+      "dependency": "FORGE-DISPATCH-1/HOSTS",
+      "ended_at": "2026-12-17T02:21:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6e4448d9-7caf-495a-9ff4-9cbfbf510f10"
+    },
+    {
+      "at": "2026-12-17T03:16:07.902480+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T03:16:29.541743+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T03:53:38.268246+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T03:53:44.079006+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T04:21:30.972033+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T04:21:30.973142+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-17T05:29:37.681311+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-17T05:30:00.601845+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T05:43:57.789500+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T05:43:57.790456+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-17T05:45:33.614396+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 3,
+      "step": "owner decision"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-17T05:43:57.790456+00:00",
+    "by": "owner",
+    "choice": "accept",
+    "file": "tests/test_ci_waits_for_busy_runners.py",
+    "reason": "Owner accepted the remaining test-assertion refinement and external mid-land merge edge case as Known issues after core fixes passed review",
+    "wait_id": "301007e7-a458-4c75-abcb-982fb9bcd3b2",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "e0a0b7de-498f-4ac5-93d6-915a35c767ce",
+    "head": "114ec558a0845e5d8b92aa079912bea66177faa2",
+    "keys": {
+      "the open P0 not done: each configured cloud box and remote ci destination applies its own capacity limits in src/forge/land.py": 1
+    },
+    "round": 2
+  },
+  "touch_ids": [
+    "022ff3410adcd5856fd5971b",
+    "f79972d415e1eaa1ec07e185"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "worker": "antigravity"
+}
