@@ -97,9 +97,9 @@ def _prompt_optional(label: str, default: str | None = None) -> str | None:
 
 
 def _load_existing(path: Path) -> dict[str, Any] | None:
-    if os.name == "nt" and (path.parent.exists() or slack_platform.is_reparse_point(path.parent)):
+    if os.name == "nt" and slack_platform.lstat_if_exists(path.parent) is not None:
         slack_platform.verify_windows_dir(path.parent)
-    if not path.exists() and not slack_platform.is_reparse_point(path):
+    if slack_platform.lstat_if_exists(path) is None:
         return None
     with slack_platform.open_private_read(path, binary=True) as stream:
         try:
@@ -329,7 +329,7 @@ def _write_validated(directory: Path, candidate: dict[str, Any]) -> Path:
     rendered = _render_toml(candidate)
     slack_platform.ensure_private_dir(directory, allow_existing_posix=True)
     target = directory / "slack.toml"
-    if os.name == "nt" and (target.exists() or slack_platform.is_reparse_point(target)):
+    if os.name == "nt":
         slack_platform.reject_reparse_point(target)
     with tempfile.TemporaryDirectory(dir=directory, prefix=".slack-setup-") as tmp_dir:
         tmp_root = Path(tmp_dir)

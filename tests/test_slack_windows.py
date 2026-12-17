@@ -236,9 +236,75 @@ if os.name == "nt":
 else:
     assert not slack_platform.same_checkout(str(repo), str(repo).upper())
     assert slack_platform.find_project(projects, str(repo).upper()) is None
+
+# Windows checkout identity must distinguish case-differing existing dirs while falling back
+# to normalized spelling when filesystem identity is unavailable.
+from types import SimpleNamespace
+_real_stat = os.stat
+_fake_stats = {
+    "C:\\\\work\\\\API": SimpleNamespace(st_dev=7, st_ino=101),
+    "C:\\\\work\\\\api": SimpleNamespace(st_dev=7, st_ino=202),
+    "C:\\\\work\\\\Repo": SimpleNamespace(st_dev=7, st_ino=303),
+    "c:/work/repo/": SimpleNamespace(st_dev=7, st_ino=303),
+    "C:\\\\work\\\\OnlyUpper": SimpleNamespace(st_dev=7, st_ino=404),
+    "C:\\\\virt\\\\Repo": SimpleNamespace(st_dev=0, st_ino=0),
+    "c:/virt/repo": SimpleNamespace(st_dev=0, st_ino=0),
+}
+def _fake_stat(p, *args, **kwargs):
+    key = str(p)
+    if key in _fake_stats:
+        return _fake_stats[key]
+    if key in ("C:\\\\work\\\\onlyupper", "C:\\\\gone\\\\Repo", "c:/gone/repo/"):
+        raise FileNotFoundError(key)
+    return _real_stat(p, *args, **kwargs)
+
+os.stat = _fake_stat
+try:
+    assert slack_platform._windows_same_checkout("C:\\\\work\\\\API", "C:\\\\work\\\\api") is False
+    assert slack_platform._windows_same_checkout("C:\\\\work\\\\Repo", "c:/work/repo/") is True
+    assert slack_platform._windows_same_checkout("C:\\\\work\\\\OnlyUpper", "C:\\\\work\\\\onlyupper") is False
+    assert slack_platform._windows_same_checkout("C:\\\\gone\\\\Repo", "c:/gone/repo/") is True
+    assert slack_platform._windows_same_checkout("C:\\\\virt\\\\Repo", "c:/virt/repo") is True
+finally:
+    os.stat = _real_stat
+
+# Non-following lstat checks: _load_existing, ensure_private_dir, exclusive_lock, and is_lock_held
+# must never call os.stat (follow symlinks) on a symlink path before rejecting it.
+from forge import slack_setup
+tmp_root = Path(os.environ["FORGE_TEST_TMP"])
+sym_box = tmp_root / "sym_box"
+sym_box.mkdir()
+if os.name == "nt":
+    slack_platform.restrict_private_path(sym_box, is_dir=True)
+else:
+    sym_box.chmod(0o700)
+dangling_file = sym_box / "dangling_file"
+dangling_dir = sym_box / "dangling_dir"
+os.symlink(tmp_root / "nonexistent_target_file", dangling_file)
+os.symlink(tmp_root / "nonexistent_target_dir", dangling_dir, target_is_directory=True)
+forbidden = {str(dangling_file), str(dangling_dir)}
+def _no_follow_stat(p, *args, **kwargs):
+    if str(p) in forbidden:
+        raise AssertionError(f"followed symlink via os.stat: {p}")
+    return _real_stat(p, *args, **kwargs)
+os.stat = _no_follow_stat
+try:
+    for fn in (
+        lambda: slack_setup._load_existing(dangling_file),
+        lambda: slack_platform.ensure_private_dir(dangling_dir),
+        lambda: slack_platform.exclusive_lock(dangling_file).__enter__(),
+        lambda: slack_platform.is_lock_held(dangling_file),
+    ):
+        try:
+            fn()
+            raise AssertionError("expected symlink refusal")
+        except (ValueError, OSError):
+            pass
+finally:
+    os.stat = _real_stat
 print("ok")
 """
-    env = {**slack_env["env"], "FORGE_TEST_REPO": str(slack_env["repo"])}
+    env = {**slack_env["env"], "FORGE_TEST_REPO": str(slack_env["repo"]), "FORGE_TEST_TMP": str(slack_env["tmp"])}
     result = _run_python(code, env=env)
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "ok"
@@ -420,6 +486,50 @@ def test_3_windows_acl_and_reparse_refusal(slack_env):
     link_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env={**base_setup_env, "APPDATA": str(area_b)})
     assert link_setup.returncode != 0
     assert "must not be a symlink, junction, or reparse point." in link_setup.stderr
+
+    # 6. Dangling file symlink as slack.toml is rejected via lstat without following the target.
+    area_c = slack_env["tmp"] / "area_c"
+    forge_c = area_c / "forge"
+    forge_c.mkdir(parents=True)
+    tighten_c = _run_python(
+        f"from pathlib import Path; from forge import slack_platform; "
+        f"slack_platform.restrict_private_path(Path({json.dumps(str(forge_c))}), is_dir=True)",
+        env=slack_env["env"],
+    )
+    assert tighten_c.returncode == 0, tighten_c.stderr
+    os.symlink(slack_env["tmp"] / "missing_target_file.toml", forge_c / "slack.toml")
+    dangling_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env={**base_setup_env, "APPDATA": str(area_c)})
+    assert dangling_setup.returncode != 0
+    assert "must not be a symlink, junction, or reparse point." in dangling_setup.stderr
+
+    # 7. When per-directory case sensitivity is available on Windows, two repos differing only in case
+    #    remain distinct project entries in slack.toml instead of overwriting each other.
+    cs_parent = slack_env["tmp"] / "cs_work"
+    cs_parent.mkdir()
+    cs_enable = subprocess.run(
+        ["fsutil", "file", "setCaseSensitiveInfo", str(cs_parent), "enable"],
+        capture_output=True, text=True,
+    )
+    if cs_enable.returncode == 0:
+        repo_upper = _init_repo(cs_parent / "API")
+        repo_lower = _init_repo(cs_parent / "api")
+        cs_appdata = slack_env["tmp"] / "area_cs"
+        cs_env = {**base_setup_env, "APPDATA": str(cs_appdata)}
+        r_up = _run_setup_cli(
+            ["setup", "--non-interactive", "--user-id", "UWIN001", "--channel", "CWIN001",
+             "--alias", "upper", "--session", "upper"],
+            cwd=repo_upper, env=cs_env,
+        )
+        assert r_up.returncode == 0, r_up.stderr
+        r_lo = _run_setup_cli(
+            ["setup", "--non-interactive", "--user-id", "UWIN001", "--channel", "CWIN001",
+             "--alias", "lower", "--session", "lower", "--secondary"],
+            cwd=repo_lower, env=cs_env,
+        )
+        assert r_lo.returncode == 0, r_lo.stderr
+        cs_saved = tomllib.loads((cs_appdata / "forge" / "slack.toml").read_text(encoding="utf-8"))
+        assert len(cs_saved["projects"]) == 2
+        assert {p["alias"] for p in cs_saved["projects"].values()} == {"upper", "lower"}
 
 
 def test_4_setup_non_interactive_env_and_stdin(slack_env):

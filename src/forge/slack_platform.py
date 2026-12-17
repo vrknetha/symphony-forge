@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import ctypes
+import ntpath
 import os
 from pathlib import Path
 import stat
@@ -74,22 +75,53 @@ def _strip_windows_extended_prefix(raw: str) -> str:
     return raw
 
 
-def normalize_checkout(path: str | Path) -> str:
-    """Normalize a checkout path for identity matching (case/slash/8.3 on Windows, exact on POSIX)."""
+def _normalize_windows_spelling(path: str | Path) -> str:
     raw = str(path)
-    if os.name != "nt":
-        return raw
+    if os.name == "nt":
+        try:
+            raw = str(Path(raw).resolve())
+        except OSError:
+            pass
+    cleaned = _strip_windows_extended_prefix(raw)
+    return ntpath.normcase(ntpath.normpath(cleaned))
+
+
+def _windows_path_identity(path: str | Path) -> tuple[str, tuple[int, int] | None]:
     try:
-        resolved = str(Path(raw).resolve())
+        st = os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return "absent", None
     except OSError:
-        resolved = raw
-    cleaned = _strip_windows_extended_prefix(resolved)
-    return os.path.normcase(os.path.normpath(cleaned))
+        return "unavailable", None
+    if st.st_dev and st.st_ino:
+        return "id", (st.st_dev, st.st_ino)
+    return "unavailable", None
+
+
+def _windows_same_checkout(a: str | Path, b: str | Path) -> bool:
+    if str(a) == str(b):
+        return True
+    state_a, id_a = _windows_path_identity(a)
+    state_b, id_b = _windows_path_identity(b)
+    if state_a == "id" and state_b == "id":
+        return id_a == id_b
+    if (state_a == "id" and state_b == "absent") or (state_a == "absent" and state_b == "id"):
+        return False
+    return _normalize_windows_spelling(a) == _normalize_windows_spelling(b)
+
+
+def normalize_checkout(path: str | Path) -> str:
+    """Normalize a checkout path spelling (case/slash/8.3 on Windows, exact on POSIX)."""
+    if os.name != "nt":
+        return str(path)
+    return _normalize_windows_spelling(path)
 
 
 def same_checkout(a: str | Path, b: str | Path) -> bool:
     """Return True when two checkout paths refer to the same checkout on this OS."""
-    return normalize_checkout(a) == normalize_checkout(b)
+    if os.name != "nt":
+        return str(a) == str(b)
+    return _windows_same_checkout(a, b)
 
 
 def find_project(projects: dict[str, Any], checkout: Path | str) -> tuple[str, dict[str, Any]] | None:
@@ -102,19 +134,21 @@ def find_project(projects: dict[str, Any], checkout: Path | str) -> tuple[str, d
         return direct_key, direct
     if os.name != "nt":
         return None
-    target = normalize_checkout(checkout)
     for key, value in projects.items():
-        if isinstance(key, str) and isinstance(value, dict) and normalize_checkout(key) == target:
+        if isinstance(key, str) and isinstance(value, dict) and same_checkout(key, checkout):
             return key, value
     return None
 
 
-def is_reparse_point(path: Path) -> bool:
-    """Return True for a symlink, Windows junction, or any NTFS reparse point (Python 3.11-safe)."""
+def lstat_if_exists(path: Path) -> os.stat_result | None:
+    """Return os.lstat(path) without following symlinks/junctions, or None only if absent."""
     try:
-        st = os.lstat(path)
-    except OSError:
-        return False
+        return os.lstat(path)
+    except FileNotFoundError:
+        return None
+
+
+def _stat_is_reparse_point(st: os.stat_result) -> bool:
     if stat.S_ISLNK(st.st_mode):
         return True
     if os.name != "nt":
@@ -122,8 +156,15 @@ def is_reparse_point(path: Path) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT)
 
 
-def reject_reparse_point(path: Path) -> None:
-    if is_reparse_point(path):
+def is_reparse_point(path: Path) -> bool:
+    """Return True for a symlink, Windows junction, or any NTFS reparse point (Python 3.11-safe)."""
+    st = lstat_if_exists(path)
+    return False if st is None else _stat_is_reparse_point(st)
+
+
+def reject_reparse_point(path: Path, st: os.stat_result | None = None) -> None:
+    info = lstat_if_exists(path) if st is None else st
+    if info is not None and _stat_is_reparse_point(info):
         raise ValueError(f"{path} must not be a symlink, junction, or reparse point.")
 
 
@@ -498,33 +539,34 @@ def verify_windows_dir(path: Path) -> None:
     """On Windows, verify an existing config directory is not a reparse point and has private ACLs."""
     if os.name != "nt":
         return
-    reject_reparse_point(path)
-    private(path, path.lstat(), stat.S_IFDIR, 0o700)
+    st = path.lstat()
+    reject_reparse_point(path, st)
+    private(path, st, stat.S_IFDIR, 0o700)
 
 
 def ensure_private_dir(path: Path, *, allow_existing_posix: bool = False) -> Path:
     """Ensure path exists as a private directory.
 
     On Windows, always rejects symlinks/junctions and enforces owner-only ACLs even for an
-    existing directory. On POSIX, set allow_existing_posix=True for the top-level ~/.config/forge
-    folder to preserve compatibility with existing 0755 or dotfiles-symlinked config directories.
+    existing directory without following symlinks. On POSIX, set allow_existing_posix=True for
+    the top-level ~/.config/forge folder to preserve compatibility with existing 0755 or
+    dotfiles-symlinked config directories.
     """
-    if os.name != "nt":
-        existed = path.exists() if allow_existing_posix else (path.exists() or path.is_symlink())
+    if os.name != "nt" and allow_existing_posix:
+        existed = path.exists()
         path.mkdir(mode=0o700, parents=True, exist_ok=True)
         if not existed:
             restrict_private_path(path, is_dir=True)
-        if not allow_existing_posix:
-            private(path, path.lstat(), stat.S_IFDIR, 0o700)
         return path
 
-    existed = path.exists() or is_reparse_point(path)
-    if existed:
-        reject_reparse_point(path)
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if not existed:
+    st = lstat_if_exists(path)
+    if st is None:
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
         restrict_private_path(path, is_dir=True)
-    private(path, path.lstat(), stat.S_IFDIR, 0o700)
+        st = path.lstat()
+    elif os.name == "nt":
+        reject_reparse_point(path, st)
+    private(path, st, stat.S_IFDIR, 0o700)
     return path
 
 
@@ -587,7 +629,7 @@ def exclusive_lock(
     busy_message: str = "That Slack listener is already running.",
 ) -> Iterator[None]:
     """Acquire an exclusive cross-process lock on a private lock file."""
-    if os.name == "nt" and (path.exists() or is_reparse_point(path)):
+    if os.name == "nt":
         reject_reparse_point(path)
     created = False
     base_flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
@@ -639,10 +681,11 @@ def exclusive_lock(
 
 def is_lock_held(lock_path: Path) -> bool:
     """Return True if another process holds the exclusive lock on lock_path."""
-    if not lock_path.exists() and not is_reparse_point(lock_path):
+    st = lstat_if_exists(lock_path)
+    if st is None:
         return False
     if os.name == "nt":
-        reject_reparse_point(lock_path)
+        reject_reparse_point(lock_path, st)
     try:
         fd = os.open(lock_path, os.O_RDWR | getattr(os, "O_NOFOLLOW", 0))
     except FileNotFoundError:
