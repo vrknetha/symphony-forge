@@ -7,7 +7,7 @@
     "head": null,
     "start": "4ff39ce0c75e023df31e10cdfc94b81b24c19ecc"
   },
-  "human_touches": 1,
+  "human_touches": 2,
   "round": 2,
   "status": "working",
   "steps": [
@@ -33,14 +33,10 @@
     "round": null
   },
   "touch_ids": [
-    "3b90a77cb24632f5bd4beaaf"
+    "3b90a77cb24632f5bd4beaaf",
+    "7d3fcf29881c747f740ceca5"
   ],
   "touch_tracking": true,
-  "touches": 1,
-  "worker": "codex",
-  "worker_question": {
-    "at": "2026-12-17T13:12:22.205785+00:00",
-    "question": "Question:\nCan you provide an isolated benchmark host with the scratch checkouts trusted in Codex and Antigravity open so I can finish the comparison?",
-    "wait_id": "3cb5421f-a051-4dc5-a1a0-c804441ebdec"
-  }
+  "touches": 2,
+  "worker": "codex"
 }
