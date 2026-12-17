@@ -2,19 +2,20 @@
 from collections import OrderedDict, deque
 from contextlib import contextmanager
 import hashlib
+import hmac
 import json
 import logging
 import os
 from pathlib import Path
 import queue
 import select
-import shutil
 import socket
-import stat
 import subprocess
-from threading import Event, Lock, Thread
+from threading import BoundedSemaphore, Event, Lock, Thread
 import time
 import uuid
+
+from forge import slack_platform
 
 REARM_QUEUE_LIMIT = 64
 CHANNEL_OUTBOX_LIMIT = 64
@@ -28,10 +29,10 @@ class CheckoutMismatchError(ValueError):
     """Raised when a session registration's checkout no longer owns (channel, session)."""
 
 
-def private(path: Path, info: os.stat_result, kind: int, mode: int) -> None:
-    if (info.st_uid != os.getuid() or stat.S_IFMT(info.st_mode) != kind
-            or stat.S_IMODE(info.st_mode) != mode):
-        raise ValueError(f"{path} must belong to the current user and have mode {mode:04o}.")
+private = slack_platform.private
+write_private_text = slack_platform.write_private_text
+exclusive = slack_platform.exclusive_lock
+open_inbox = slack_platform.open_inbox
 
 
 def validate_thread_uuid(thread: str) -> str:
@@ -52,10 +53,7 @@ def validate_thread_uuid(thread: str) -> str:
 
 
 def _slack_dir(directory: Path) -> Path:
-    slack_dir = directory / "slack"
-    slack_dir.mkdir(mode=0o700, exist_ok=True)
-    private(slack_dir, slack_dir.lstat(), stat.S_IFDIR, 0o700)
-    return slack_dir
+    return slack_platform.ensure_private_dir(directory / "slack")
 
 
 def _user_hash(user: str) -> str:
@@ -63,7 +61,7 @@ def _user_hash(user: str) -> str:
 
 
 def inbox(directory: Path, user: str) -> Path:
-    return _slack_dir(directory) / f"{_user_hash(user)}.sock"
+    return _slack_dir(directory) / f"{_user_hash(user)}{slack_platform.inbox_suffix()}"
 
 
 def bindings_file(directory: Path, user: str) -> Path:
@@ -72,19 +70,6 @@ def bindings_file(directory: Path, user: str) -> Path:
 
 def pending_file(directory: Path, user: str) -> Path:
     return _slack_dir(directory) / f"pending-{_user_hash(user)}.json"
-
-
-def write_private_text(path: Path, prefix: str, content: str) -> None:
-    temp_path = path.parent / f"{prefix}-{uuid.uuid4().hex}.tmp"
-    fd = os.open(temp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            private(temp_path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
-            handle.write(content)
-        os.replace(temp_path, path)
-    except Exception:
-        temp_path.unlink(missing_ok=True)
-        raise
 
 
 def log_file(directory: Path) -> Path:
@@ -102,11 +87,9 @@ def write_pid_file(path: Path, pid: int) -> None:
 
 
 def read_pid_file(path: Path) -> int | None:
-    if not path.exists():
+    if slack_platform.lstat_if_exists(path) is None:
         return None
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "r", encoding="utf-8") as stream:
-        private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+    with slack_platform.open_private_read(path, binary=False) as stream:
         raw = stream.read().strip()
     try:
         pid = int(raw)
@@ -116,7 +99,7 @@ def read_pid_file(path: Path) -> int | None:
 
 
 def remove_pid_file(path: Path, expected_pid: int | None = None) -> None:
-    if not path.exists():
+    if slack_platform.lstat_if_exists(path) is None:
         return
     if expected_pid is not None:
         try:
@@ -125,69 +108,17 @@ def remove_pid_file(path: Path, expected_pid: int | None = None) -> None:
             return
         if current != expected_pid:
             return
-    path.unlink(missing_ok=True)
+    slack_platform.unlink_retry(path)
 
 
 def is_lock_held(inbox_path: Path) -> bool:
-    import fcntl
-
-    lock_path = inbox_path.with_suffix(".lock")
-    if not lock_path.exists():
-        return False
-    fd = os.open(lock_path, os.O_WRONLY | os.O_NOFOLLOW)
-    with os.fdopen(fd, "wb") as lock:
-        private(lock_path, os.fstat(lock.fileno()), stat.S_IFREG, 0o600)
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return True
-        fcntl.flock(lock, fcntl.LOCK_UN)
-        return False
-
-
-@contextmanager
-def exclusive(path: Path):
-    import fcntl
-
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "wb") as lock:
-        private(path, os.fstat(lock.fileno()), stat.S_IFREG, 0o600)
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise ValueError("That Slack listener is already running.") from None
-        yield
-
-
-@contextmanager
-def open_inbox(path: Path):
-    with exclusive(path.with_suffix(".lock")), socket.socket(socket.AF_UNIX) as server:
-        if path.exists():
-            private(path, path.lstat(), stat.S_IFSOCK, 0o600)
-            path.unlink()
-        temp_path = path.parent / f".{path.stem}.t"
-        temp_path.unlink(missing_ok=True)
-        server.bind(str(temp_path))
-        try:
-            temp_path.chmod(0o600)
-            server.listen()
-            os.replace(temp_path, path)
-            yield server
-        finally:
-            temp_path.unlink(missing_ok=True)
-            path.unlink(missing_ok=True)
+    return slack_platform.is_lock_held(inbox_path.with_suffix(".lock"))
 
 
 def _write_codex_receipt(directory: Path, message: dict) -> Path:
-    codex_dir = _slack_dir(directory) / "codex"
-    codex_dir.mkdir(mode=0o700, exist_ok=True)
-    private(codex_dir, codex_dir.lstat(), stat.S_IFDIR, 0o700)
+    codex_dir = slack_platform.ensure_private_dir(_slack_dir(directory) / "codex")
     receipt_path = codex_dir / f"{uuid.uuid4()}.json"
-    fd = os.open(receipt_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        private(receipt_path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
-        json.dump(message, handle, indent=2)
-        handle.write("\n")
+    write_private_text(receipt_path, ".receipt", json.dumps(message, indent=2) + "\n")
     return receipt_path
 
 
@@ -196,7 +127,7 @@ def deliver_codex(directory: Path, session: str, thread: str, message: dict, che
         thread = validate_thread_uuid(thread)
     except ValueError:
         return "failed"
-    codex = shutil.which("codex")
+    codex = slack_platform.find_codex(checkout)
     if not codex:
         return "failed"
     try:
@@ -210,13 +141,13 @@ def deliver_codex(directory: Path, session: str, thread: str, message: dict, che
     try:
         result = subprocess.run(
             [codex, "queue", "--thread", thread, "--message", prompt, "--resume", "-C", checkout],
-            capture_output=True, text=True, timeout=30,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
         )
     except (OSError, subprocess.SubprocessError):
-        receipt_path.unlink(missing_ok=True)
+        slack_platform.unlink_retry(receipt_path)
         return "failed"
     if result.returncode != 0:
-        receipt_path.unlink(missing_ok=True)
+        slack_platform.unlink_retry(receipt_path)
         return "failed"
     if result.stderr.strip():
         return "queued_unresumed"
@@ -262,6 +193,7 @@ class LocalInbox:
         self._codex: dict[tuple[str, str], tuple[str, str]] = {}
         self._threads: OrderedDict[tuple[str, str], tuple[str | None, float]] = OrderedDict()
         self._warned_mismatches: OrderedDict[tuple[str, str, str, str | None, str | None], None] = OrderedDict()
+        self._preauth = BoundedSemaphore(slack_platform.INBOX_PREAUTH_LIMIT)
         self._stop = Event()
         self._load_bindings(allowed_sessions)
         self._load_pending(allowed_sessions)
@@ -304,7 +236,11 @@ class LocalInbox:
                 if key[1] not in new_allowed.get(key[0], ()):
                     return True
                 expected = new_checkouts.get(key)
-                return expected is not None and owner is not None and owner != expected
+                return (
+                    expected is not None
+                    and owner is not None
+                    and not slack_platform.same_checkout(owner, expected)
+                )
 
             for key in list(self._waiters):
                 if _stale(key, self._waiters[key].get("checkout") or old_checkouts.get(key)):
@@ -495,11 +431,9 @@ class LocalInbox:
         self._notify(self._on_failed, message)
 
     def _load_bindings(self, allowed_sessions: dict[str, list[str]]) -> None:
-        if not self._bindings_path.exists():
+        if slack_platform.lstat_if_exists(self._bindings_path) is None:
             return
-        fd = os.open(self._bindings_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as stream:
-            private(self._bindings_path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+        with slack_platform.open_private_read(self._bindings_path, binary=True) as stream:
             try:
                 raw = json.load(stream)
             except ValueError:
@@ -521,7 +455,7 @@ class LocalInbox:
                 except ValueError:
                     continue
                 expected_checkout = self._session_checkouts.get((channel, session))
-                if expected_checkout is not None and checkout != expected_checkout:
+                if expected_checkout is not None and not slack_platform.same_checkout(checkout, expected_checkout):
                     self._logger.warning(
                         "Dropped persisted Codex binding for session %s on channel %s: "
                         "saved checkout %s no longer matches configured project %s. "
@@ -544,12 +478,10 @@ class LocalInbox:
         write_private_text(self._bindings_path, ".bindings", json.dumps(data, indent=2) + "\n")
 
     def _load_pending(self, allowed_sessions: dict[str, list[str]]) -> None:
-        if not self._pending_path.exists():
+        if slack_platform.lstat_if_exists(self._pending_path) is None:
             return
         try:
-            fd = os.open(self._pending_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-            with os.fdopen(fd, "rb") as stream:
-                private(self._pending_path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+            with slack_platform.open_private_read(self._pending_path, binary=True) as stream:
                 raw = json.load(stream)
         except (OSError, ValueError):
             self._logger.warning("Could not read Slack pending wakes file; starting with empty queues.")
@@ -568,7 +500,7 @@ class LocalInbox:
                 saved_checkout = entry.get("checkout")
                 expected_checkout = self._session_checkouts.get((channel, session))
                 if (expected_checkout is not None and isinstance(saved_checkout, str)
-                        and saved_checkout and saved_checkout != expected_checkout):
+                        and saved_checkout and not slack_platform.same_checkout(saved_checkout, expected_checkout)):
                     changed = True
                     continue
                 raw_msgs = entry.get("messages")
@@ -608,6 +540,7 @@ class LocalInbox:
 
     def serve(self, server: socket.socket, stop: Event) -> None:
         self._stop = stop
+        expected_token = slack_platform.inbox_token(server)
         server.settimeout(0.25)
         try:
             while not stop.is_set():
@@ -617,7 +550,24 @@ class LocalInbox:
                     continue
                 except OSError:
                     break
-                Thread(target=self._handle, args=(connection,), daemon=True).start()
+                if not self._preauth.acquire(blocking=False):
+                    try:
+                        connection.close()
+                    except OSError:
+                        pass
+                    continue
+                try:
+                    Thread(
+                        target=self._handle,
+                        args=(connection, expected_token, True),
+                        daemon=True,
+                    ).start()
+                except Exception:
+                    self._preauth.release()
+                    try:
+                        connection.close()
+                    except OSError:
+                        pass
         finally:
             with self._lock:
                 active = list(self._waiters.values())
@@ -701,7 +651,10 @@ class LocalInbox:
             return
         error = None
         with self._lock:
-            if self._session_checkouts and self._session_checkouts.get(key) != checkout:
+            expected_checkout = self._session_checkouts.get(key)
+            if self._session_checkouts and (
+                expected_checkout is None or not slack_platform.same_checkout(checkout, expected_checkout)
+            ):
                 error = (
                     f"Checkout {checkout} no longer owns Slack session {key[1]} on "
                     f"channel {key[0]}. Re-run from the configured project checkout."
@@ -768,22 +721,48 @@ class LocalInbox:
             "thread": canonical,
         })
 
-    def _handle(self, connection: socket.socket) -> None:
+    def _handle(
+        self,
+        connection: socket.socket,
+        expected_token: str | None = None,
+        has_preauth_slot: bool = False,
+    ) -> None:
         key = None
         waiter = None
         action = None
+        preauth_held = has_preauth_slot
+
+        def _release_preauth() -> None:
+            nonlocal preauth_held
+            if preauth_held:
+                preauth_held = False
+                self._preauth.release()
+
         try:
-            connection.settimeout(WRITE_TIMEOUT)
-            with connection.makefile("rb") as stream:
-                line = stream.readline()
+            line = slack_platform.read_bounded_line(
+                connection,
+                max_bytes=slack_platform.INBOX_MAX_AUTH_LINE,
+                timeout=WRITE_TIMEOUT,
+            )
             if not line:
                 return
             request = json.loads(line)
+            if not isinstance(request, dict):
+                return
+            if expected_token is not None:
+                supplied = request.get("token")
+                if not isinstance(supplied, str) or not hmac.compare_digest(supplied, expected_token):
+                    return
+            _release_preauth()
             if self._on_before_request is not None:
                 self._on_before_request()
             action = request.get("action")
             if action == "status":
                 _send_bounded(connection, self.status_snapshot())
+                return
+            if action == "shutdown":
+                self._stop.set()
+                _send_bounded(connection, {"ok": True})
                 return
             if action in ("track_thread", "untrack_thread", "mark_thread_ambiguous"):
                 channel = request.get("channel")
@@ -823,7 +802,8 @@ class LocalInbox:
                 expected_checkout = checkouts.get(key)
                 req_checkout = request.get("checkout")
                 has_checkout = isinstance(req_checkout, str) and bool(req_checkout)
-                if expected_checkout is None or not has_checkout or req_checkout != expected_checkout:
+                if (expected_checkout is None or not has_checkout
+                        or not slack_platform.same_checkout(req_checkout, expected_checkout)):
                     mismatch_key = (
                         action,
                         channel,
@@ -881,8 +861,12 @@ class LocalInbox:
             req_checkout = request.get("checkout")
             reg_checkout = req_checkout if isinstance(req_checkout, str) and req_checkout else None
             with self._lock:
+                expected_checkout = self._session_checkouts.get(key)
                 if self._session_checkouts and (
-                        reg_checkout is None or self._session_checkouts.get(key) != reg_checkout):
+                    reg_checkout is None
+                    or expected_checkout is None
+                    or not slack_platform.same_checkout(reg_checkout, expected_checkout)
+                ):
                     error_code = "checkout_mismatch"
                     error = (
                         f"Checkout {reg_checkout} no longer owns Slack session {session} on "
@@ -981,6 +965,7 @@ class LocalInbox:
         except (OSError, ValueError, TimeoutError):
             pass
         finally:
+            _release_preauth()
             if key is not None and waiter is not None:
                 with self._lock:
                     if self._waiters.get(key) is waiter:
@@ -1073,14 +1058,11 @@ class LocalInbox:
 
 
 def _connect(path: Path, request: dict) -> tuple[socket.socket, object, dict]:
-    if not path.exists():
-        raise ValueError("Start forge-slack listen before connecting a session.")
-    private(path, path.lstat(), stat.S_IFSOCK, 0o600)
-    connection = socket.socket(socket.AF_UNIX)
     try:
-        connection.settimeout(WRITE_TIMEOUT)
-        connection.connect(str(path))
-        connection.sendall(_encode(request))
+        connection = slack_platform.connect_inbox(path, request, timeout=WRITE_TIMEOUT)
+    except (FileNotFoundError, ConnectionRefusedError):
+        raise ValueError("Start forge-slack listen before connecting a session.") from None
+    try:
         stream = connection.makefile("rb")
         reply_line = stream.readline()
         if not reply_line:
@@ -1093,9 +1075,6 @@ def _connect(path: Path, request: dict) -> tuple[socket.socket, object, dict]:
             raise ValueError(message)
         connection.settimeout(None)
         return connection, stream, reply
-    except (FileNotFoundError, ConnectionRefusedError):
-        connection.close()
-        raise ValueError("Start forge-slack listen before connecting a session.") from None
     except Exception:
         connection.close()
         raise
@@ -1153,11 +1132,8 @@ def open_channel(path: Path, channel: str, session: str, *, checkout: str | None
 
 
 def _rpc_once(path: Path, payload: dict[str, object]) -> dict | None:
-    connection = socket.socket(socket.AF_UNIX)
+    connection = slack_platform.connect_inbox(path, payload, timeout=WRITE_TIMEOUT)
     try:
-        connection.settimeout(WRITE_TIMEOUT)
-        connection.connect(str(path))
-        connection.sendall(_encode(payload))
         with connection.makefile("rb") as stream:
             reply_line = stream.readline()
         if not reply_line:
@@ -1169,13 +1145,21 @@ def _rpc_once(path: Path, payload: dict[str, object]) -> dict | None:
 
 
 def query_status(path: Path) -> dict | None:
-    if not path.exists():
+    if slack_platform.lstat_if_exists(path) is None:
         return None
-    private(path, path.lstat(), stat.S_IFSOCK, 0o600)
     try:
         return _rpc_once(path, {"action": "status"})
     except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError, TimeoutError):
         return None
+
+
+def request_shutdown(path: Path) -> bool:
+    if slack_platform.lstat_if_exists(path) is None:
+        return False
+    try:
+        return _rpc_once(path, {"action": "shutdown"}) is not None
+    except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError, TimeoutError):
+        return False
 
 
 def notify_thread(
@@ -1186,13 +1170,14 @@ def notify_thread(
     *,
     session: str | None = None,
 ) -> bool:
-    if action not in ("track_thread", "untrack_thread", "mark_thread_ambiguous") or not path.exists():
+    if action not in ("track_thread", "untrack_thread", "mark_thread_ambiguous"):
+        return False
+    if slack_platform.lstat_if_exists(path) is None:
         return False
     payload: dict[str, object] = {"action": action, "channel": channel, "thread_ts": thread_ts}
     if session is not None:
         payload["session"] = session
     try:
-        private(path, path.lstat(), stat.S_IFSOCK, 0o600)
         return _rpc_once(path, payload) is not None
     except (OSError, ValueError, TimeoutError):
         return False

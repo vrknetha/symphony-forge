@@ -3,11 +3,16 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import ctypes
+import json
 import ntpath
 import os
 from pathlib import Path
+import secrets
+import shutil
+import socket
 import stat
 import subprocess
+from threading import Lock
 import time
 from typing import Any, Iterator
 import uuid
@@ -56,6 +61,11 @@ _SDDL_WELL_KNOWN_SIDS: dict[str, str] = {
 _CACHED_WINDOWS_USER_SID: str | None = None
 _CACHED_WINDOWS_IS_ADMIN: bool | None = None
 _CACHED_WINDOWS_ICACLS: str | None = None
+
+INBOX_MAX_AUTH_LINE = 64 * 1024
+INBOX_PREAUTH_LIMIT = 16
+_INBOX_TOKENS: dict[int, str] = {}
+_INBOX_TOKENS_LOCK = Lock()
 
 
 def config_dir() -> Path:
@@ -711,3 +721,217 @@ def is_lock_held(lock_path: Path) -> bool:
         except OSError:
             pass
         return False
+
+
+def unlink_retry(path: Path) -> None:
+    """Remove path if present, retrying transient Windows PermissionError."""
+    if os.name != "nt":
+        path.unlink(missing_ok=True)
+        return
+    for attempt in range(_REPLACE_RETRIES):
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError:
+            if attempt + 1 < _REPLACE_RETRIES:
+                time.sleep(_REPLACE_BASE_DELAY * (attempt + 1))
+
+
+def inbox_suffix() -> str:
+    """Return the local inbox path suffix for the current OS."""
+    return ".endpoint" if os.name == "nt" else ".sock"
+
+
+def inbox_token(server: socket.socket) -> str | None:
+    """Return the auth token bound to a loopback inbox server socket, or None for AF_UNIX."""
+    with _INBOX_TOKENS_LOCK:
+        return _INBOX_TOKENS.get(id(server))
+
+
+def read_bounded_line(
+    connection: socket.socket,
+    *,
+    max_bytes: int = INBOX_MAX_AUTH_LINE,
+    timeout: float = 2.0,
+) -> bytes | None:
+    """Read one newline-delimited request line within max_bytes and total timeout."""
+    deadline = time.monotonic() + timeout
+    buf = bytearray()
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        connection.settimeout(remaining)
+        want = min(4096, max_bytes + 1 - len(buf))
+        if want <= 0:
+            return None
+        try:
+            chunk = connection.recv(want)
+        except (OSError, TimeoutError):
+            return None
+        if not chunk:
+            return bytes(buf) if buf and len(buf) <= max_bytes else None
+        nl = chunk.find(b"\n")
+        if nl != -1:
+            buf.extend(chunk[:nl + 1])
+            return bytes(buf) if len(buf) <= max_bytes else None
+        buf.extend(chunk)
+        if len(buf) > max_bytes:
+            return None
+
+
+@contextmanager
+def open_loopback_inbox(path: Path) -> Iterator[socket.socket]:
+    """Open an authenticated 127.0.0.1 TCP inbox with an owner-only .endpoint file."""
+    with exclusive_lock(path.with_suffix(".lock")), socket.socket(
+        socket.AF_INET, socket.SOCK_STREAM,
+    ) as server:
+        reject_reparse_point(path)
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        port = int(server.getsockname()[1])
+        token = secrets.token_hex(32)
+        key = id(server)
+        with _INBOX_TOKENS_LOCK:
+            _INBOX_TOKENS[key] = token
+        try:
+            payload = json.dumps({"port": port, "token": token}) + "\n"
+            write_private_text(path, ".endpoint", payload)
+            yield server
+        finally:
+            with _INBOX_TOKENS_LOCK:
+                _INBOX_TOKENS.pop(key, None)
+            unlink_retry(path)
+
+
+@contextmanager
+def open_inbox(path: Path) -> Iterator[socket.socket]:
+    """Open the local inbox socket (AF_UNIX on POSIX, authenticated loopback on Windows)."""
+    if os.name == "nt":
+        with open_loopback_inbox(path) as server:
+            yield server
+        return
+    with exclusive_lock(path.with_suffix(".lock")), socket.socket(socket.AF_UNIX) as server:
+        st = lstat_if_exists(path)
+        if st is not None:
+            private(path, st, stat.S_IFSOCK, 0o600)
+            path.unlink()
+        temp_path = path.parent / f".{path.stem}.t"
+        temp_path.unlink(missing_ok=True)
+        server.bind(str(temp_path))
+        try:
+            temp_path.chmod(0o600)
+            server.listen()
+            os.replace(temp_path, path)
+            yield server
+        finally:
+            temp_path.unlink(missing_ok=True)
+            path.unlink(missing_ok=True)
+
+
+def read_loopback_endpoint(path: Path) -> tuple[int, str]:
+    """Read and validate (port, token) from an owner-only .endpoint file."""
+    with open_private_read(path, binary=False) as stream:
+        try:
+            data = json.load(stream)
+        except ValueError as error:
+            raise ValueError("Invalid Slack listener endpoint file.") from error
+    if not isinstance(data, dict):
+        raise ValueError("Invalid Slack listener endpoint file.")
+    port = data.get("port")
+    token = data.get("token")
+    if (isinstance(port, bool) or not isinstance(port, int) or not (1 <= port <= 65535)
+            or not isinstance(token, str) or len(token) < 32):
+        raise ValueError("Invalid Slack listener endpoint file.")
+    return port, token
+
+
+def connect_loopback_inbox(
+    path: Path,
+    payload: dict[str, Any],
+    *,
+    timeout: float = 2.0,
+) -> socket.socket:
+    """Connect to a loopback inbox endpoint and send an authenticated request line."""
+    port, token = read_loopback_endpoint(path)
+    connection = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        connection.settimeout(timeout)
+        connection.connect(("127.0.0.1", port))
+        wire = {**payload, "token": token}
+        connection.sendall(json.dumps(wire).encode() + b"\n")
+        return connection
+    except Exception:
+        connection.close()
+        raise
+
+
+def connect_inbox(
+    path: Path,
+    payload: dict[str, Any],
+    *,
+    timeout: float = 2.0,
+) -> socket.socket:
+    """Connect to the local inbox and send one request line (AF_UNIX on POSIX, loopback on Windows)."""
+    if os.name == "nt":
+        return connect_loopback_inbox(path, payload, timeout=timeout)
+    st = lstat_if_exists(path)
+    if st is None:
+        raise FileNotFoundError(str(path))
+    private(path, st, stat.S_IFSOCK, 0o600)
+    connection = socket.socket(socket.AF_UNIX)
+    try:
+        connection.settimeout(timeout)
+        connection.connect(str(path))
+        connection.sendall(json.dumps(payload).encode() + b"\n")
+        return connection
+    except Exception:
+        connection.close()
+        raise
+
+
+def _is_windows_abs_dir(entry: str) -> bool:
+    if not entry or entry in (".", ".."):
+        return False
+    drive, _ = ntpath.splitdrive(entry)
+    return bool(drive) and ntpath.isabs(entry)
+
+
+def _find_windows_executable(
+    name: str,
+    *,
+    exclude_dir: str | Path | None = None,
+    path_env: str | None = None,
+    pathext_env: str | None = None,
+) -> str | None:
+    """Find an executable on Windows PATH without searching CWD or exclude_dir."""
+    raw_path = os.environ.get("PATH", "") if path_env is None else path_env
+    raw_pathext = os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD") if pathext_env is None else pathext_env
+    exts = [
+        ext if ext.startswith(".") else f".{ext}"
+        for part in raw_pathext.split(";")
+        if (ext := part.strip())
+    ] or [".COM", ".EXE", ".BAT", ".CMD"]
+    for raw_entry in raw_path.split(";"):
+        entry = raw_entry.strip().strip('"')
+        if not _is_windows_abs_dir(entry):
+            continue
+        if exclude_dir is not None and _windows_same_checkout(entry, exclude_dir):
+            continue
+        base = Path(entry)
+        for ext in exts:
+            for suffix in (ext, ext.lower()) if ext != ext.lower() else (ext,):
+                candidate = base / f"{name}{suffix}"
+                try:
+                    if candidate.is_file():
+                        return str(candidate)
+                except OSError:
+                    continue
+    return None
+
+
+def find_codex(checkout: str | Path | None = None) -> str | None:
+    """Locate the codex executable safely without searching CWD or checkout on Windows."""
+    if os.name != "nt":
+        return shutil.which("codex")
+    return _find_windows_executable("codex", exclude_dir=checkout)
