@@ -89,8 +89,8 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2d97bb1a39458646947683aad2486362af8fad9d52888f3b1231df3023cf34e1",
-    "changed": "627a0a477b63108067459ee5957344d3f52f6aaf1a11166ab4471874f07321a8",
+    "branch_diff": "f1f62604261c53b20897454f79f7651174621297467fe255d4780c8615853dda",
+    "changed": "2b96b82e364a12070263cd616726c9cf7767c15d8309d1caadf8e515d2368376",
     "commit": "aba7996726e6ffb7a0c6c911e5124a0ef5d54017",
     "dismissals": [],
     "family": "codex",
@@ -104,12 +104,12 @@
       "proof": "9d2490bc1eb6285ffb6cdd57b37687b4778df79ec51662428a6ea605c849799d",
       "requirements": "2ae3d57f637f7382f4290fa1a6f7f537c84b576c0f5c919e118de2f704f03be2",
       "review_level": "P1",
-      "tests_workflows": "473bfaab63bc805910d0fa3095df1963b4c7769c8e1540e155ee6b64c258dc66"
+      "tests_workflows": "3920097b4c4a6d097ff645fa37b1934879def045458f5a904b4cd25187901596"
     },
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T09:36:34.194116+00:00",
