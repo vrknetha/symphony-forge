@@ -30,7 +30,7 @@ BOT_FROM = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)$")
 BOT_FLAT_ENVELOPE = re.compile(
     rf"^({_BOT_ADDR_EXPR})[ \t]+From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+(.*))?$",
 )
-BOT_FROM_PREFIX = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+.*)?$")
+BOT_FROM_PREFIX = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+(.*))?$")
 _BOT_MALFORMED_ENVELOPE = re.compile(
     r"^(?:forge-all|<@[^>|\s]+(?:\|[^>\s]*)?>).*[ \t]+From [UW][A-Za-z0-9]+ [^\s:]+",
 )
@@ -542,19 +542,26 @@ def listen(directory: Path, config: dict) -> None:
                     match.group(1) in targets for match in HUMAN_MENTION.finditer(text)
                 ):
                     if unaddr_origin:
-                        orig_user, orig_session = unaddr_origin.groups()
+                        orig_user, orig_session, first_body = unaddr_origin.groups()
+                        tail = "\n".join(lines[1:])
+                        unaddr_body = (
+                            f"{first_body}\n{tail}"
+                            if first_body and tail
+                            else (first_body or tail)
+                        )
                         inline_projects = {
                             p for p, o in bot_owners.items() if o == orig_user and o != user
                         }
                     else:
                         orig_session = None
+                        unaddr_body = text
                         inline_projects = {p for p, o in bot_owners.items() if o != user}
                     main_target = channel_main[channel]
                     if (main_target is not None
                             and session_checkouts.get((channel, main_target)) in inline_projects):
                         sender = bot_owners[session_checkouts[(channel, main_target)]]
                         sender_session = orig_session
-                        body = text
+                        body = unaddr_body
                         sessions = [main_target]
                         track_explicit = True
                     else:

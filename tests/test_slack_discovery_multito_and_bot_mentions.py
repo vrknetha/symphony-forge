@@ -425,6 +425,8 @@ def test_3_listen_discovers_humans_and_wakes_on_inline_and_multi_recipient_bot_m
             '[bots]\n'
             'B1 = "U1"\n'
             'B2 = "U2"\n\n'
+            '[people]\n'
+            'alex = "U999"\n\n'
             f'[projects.{json.dumps(str(checkout))}]\n'
             'channel = "C1"\n'
             'sessions = ["main", "ui"]\n',
@@ -432,17 +434,43 @@ def test_3_listen_discovers_humans_and_wakes_on_inline_and_multi_recipient_bot_m
         )
         cfg_file.chmod(0o600)
 
+        # Peer coordinator config (U2, session ops) to capture real CLI unaddressed send output.
+        peer_cfg = root / "cfg-peer"
+        peer_forge_dir = peer_cfg / "forge"
+        peer_forge_dir.mkdir(mode=0o700, parents=True)
+        peer_cfg_file = peer_forge_dir / "slack.toml"
+        peer_cfg_file.write_text(
+            'app_token = "xapp-2"\n'
+            'bot_token = "xoxb-peer"\n'
+            'team_id = "T1"\n'
+            'user_id = "U2"\n\n'
+            '[bots]\n'
+            'B2 = "U2"\n\n'
+            f'[projects.{json.dumps(str(checkout))}]\n'
+            'channel = "C1"\n'
+            'sessions = ["ops"]\n',
+            encoding="utf-8",
+        )
+        peer_cfg_file.chmod(0o600)
+        peer_posts_log = root / "peer-posts.jsonl"
+
         ready = root / "ready.flag"
-        channel_members = {"C1": [["U1", "U2", "U3", "UBOT1", "UBOT2"]]}
+        channel_members = {"C1": [["U1", "U2", "U3", "U4", "UBOT1", "UBOT2"]]}
         users_info = {
             "U1": {"id": "U1", "is_bot": False, "name": "ravi", "profile": {"display_name": "Ravi"}},
             "U2": {"id": "U2", "is_bot": False, "name": "sakshi", "profile": {"display_name": "Sakshi"}},
             "U3": {"id": "U3", "is_bot": False, "name": "alex", "profile": {"display_name": "Alex"}},
+            "U4": {"id": "U4", "is_bot": False, "name": "maya", "profile": {"display_name": "Maya"}},
             "UBOT1": {"id": "UBOT1", "is_bot": True, "name": "ravi-bot", "profile": {"bot_id": "B1"}},
             "UBOT2": {"id": "UBOT2", "is_bot": True, "name": "sakshi-bot", "profile": {"bot_id": "B2"}},
         }
         env = _base_env(home, cfg, fake_dir, {
             "FORGE_TEST_READY": str(ready),
+            "FORGE_TEST_CHANNEL_MEMBERS": json.dumps(channel_members),
+            "FORGE_TEST_USERS_INFO": json.dumps(users_info),
+        })
+        peer_env = _base_env(home, peer_cfg, fake_dir, {
+            "FORGE_TEST_POSTS": str(peer_posts_log),
             "FORGE_TEST_CHANNEL_MEMBERS": json.dumps(channel_members),
             "FORGE_TEST_USERS_INFO": json.dumps(users_info),
         })
@@ -466,11 +494,14 @@ def test_3_listen_discovers_humans_and_wakes_on_inline_and_multi_recipient_bot_m
         try:
             _wait_until(ready.exists)
 
-            # 1. Auto-discovered human U3 (not listed in slack.toml [people]) can wake main.
+            # 1. Listener merges discovered members under explicit [people] overrides:
+            #    - non-conflicting discovered human U4 (Maya) wakes main;
+            #    - displaced discovered human U3 (Alex, overridden by explicit alex = "U999") is ignored;
+            #    - explicit override human U999 wakes main.
             w = arm_wait("main")
             human_text = "<@U1> Hey from auto-discovered channel member"
             _send_event(listener, "ev-human-disc", {
-                "type": "message", "channel": "C1", "user": "U3",
+                "type": "message", "channel": "C1", "user": "U4",
                 "text": human_text, "ts": "1700004001.000100",
             })
             out, err = w.communicate(timeout=5)
@@ -479,20 +510,93 @@ def test_3_listen_discovers_humans_and_wakes_on_inline_and_multi_recipient_bot_m
             assert rec["event_id"] == "ev-human-disc"
             assert rec["text"] == human_text
 
-            # 2. Authorized bot B2 mentions our user ID inline WITHOUT --to -> wakes main with full body.
             w = arm_wait("main")
-            inline_uid_text = "[ask] Hey <@U3> and <@U1>, please review PR #42"
-            _send_event(listener, "ev-bot-inline-uid", {
-                "type": "message", "subtype": "bot_message", "channel": "C1",
-                "bot_id": "B2", "text": inline_uid_text, "ts": "1700004001.000200",
+            _send_event(listener, "ev-human-displaced", {
+                "type": "message", "channel": "C1", "user": "U3",
+                "text": "<@U1> Displaced discovered Alex should not wake",
+                "ts": "1700004001.000150",
+            })
+            override_text = "<@U1> Explicit override Alex should wake"
+            _send_event(listener, "ev-human-override", {
+                "type": "message", "channel": "C1", "user": "U999",
+                "text": override_text, "ts": "1700004001.000160",
             })
             out, err = w.communicate(timeout=5)
             assert w.returncode == 0, err
             rec = json.loads(out)
-            assert rec["event_id"] == "ev-bot-inline-uid"
-            assert rec["kind"] == "ask"
+            assert rec["event_id"] == "ev-human-override"
+            assert rec["sender"] == "U999"
+            assert rec["text"] == override_text
+
+            # 2. Real CLI unaddressed `forge-slack send` (no --to) mentioning our user ID inline
+            #    wakes main with full delivered text and parsed kind.
+            cli_send = subprocess.run(
+                [
+                    sys.executable, "-m", "forge.slack", "send",
+                    "--session", "ops", "--kind", "handoff",
+                    "Hey <@U4> and <@U1>, please review PR #42",
+                ],
+                cwd=checkout, env=peer_env, capture_output=True, text=True, timeout=15,
+            )
+            assert cli_send.returncode == 0, cli_send.stderr
+            cli_posted = json.loads(peer_posts_log.read_text(encoding="utf-8").splitlines()[-1])["text"]
+
+            w = arm_wait("main")
+            _send_event(listener, "ev-bot-cli-unaddr", {
+                "type": "message", "subtype": "bot_message", "channel": "C1",
+                "bot_id": "B2", "text": cli_posted, "ts": "1700004001.000200",
+            })
+            out, err = w.communicate(timeout=5)
+            assert w.returncode == 0, err
+            rec = json.loads(out)
+            assert rec["event_id"] == "ev-bot-cli-unaddr"
+            assert rec["kind"] == "handoff"
             assert rec["sender"] == "U2"
-            assert rec["text"] == inline_uid_text
+            assert rec["text"] == cli_posted
+
+            # 2b. Unaddressed bot messages with a `From <USER_ID> <session>` sender prefix
+            #     (multi-line and flattened) wake main with full text, sender_session, and
+            #     parsed kind (sender header does not interfere with kind parsing), while
+            #     spoofed or self `From` prefixes are ignored.
+            w = arm_wait("main")
+            _send_event(listener, "ev-from-spoof", {
+                "type": "message", "subtype": "bot_message", "channel": "C1",
+                "bot_id": "B2", "text": "From U9 ops\n[ask] <@U1> spoofed owner",
+                "ts": "1700004001.000220",
+            })
+            _send_event(listener, "ev-from-self", {
+                "type": "message", "subtype": "bot_message", "channel": "C1",
+                "bot_id": "B1", "text": "From U1 main\n[ask] <@U1> self from-prefix",
+                "ts": "1700004001.000230",
+            })
+            from_ml_text = "From U2 ops\n[fyi] Heads up <@U1>, staging build is green"
+            _send_event(listener, "ev-bot-from-ml", {
+                "type": "message", "subtype": "bot_message", "channel": "C1",
+                "bot_id": "B2", "text": from_ml_text, "ts": "1700004001.000240",
+            })
+            out, err = w.communicate(timeout=5)
+            assert w.returncode == 0, err
+            rec = json.loads(out)
+            assert rec["event_id"] == "ev-bot-from-ml"
+            assert rec["sender"] == "U2"
+            assert rec["sender_session"] == "ops"
+            assert rec["kind"] == "fyi"
+            assert rec["text"] == from_ml_text
+
+            w = arm_wait("main")
+            from_flat_text = "From U2 ops [handoff] <@UBOT1> please take over QA"
+            _send_event(listener, "ev-bot-from-flat", {
+                "type": "message", "subtype": "bot_message", "channel": "C1",
+                "bot_id": "B2", "text": from_flat_text, "ts": "1700004001.000250",
+            })
+            out, err = w.communicate(timeout=5)
+            assert w.returncode == 0, err
+            rec = json.loads(out)
+            assert rec["event_id"] == "ev-bot-from-flat"
+            assert rec["sender"] == "U2"
+            assert rec["sender_session"] == "ops"
+            assert rec["kind"] == "handoff"
+            assert rec["text"] == from_flat_text
 
             # 3. Authorized bot B2 mentions our bot user ID inline WITHOUT --to -> wakes main with full body.
             w = arm_wait("main")
