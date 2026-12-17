@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-17T01:51:21.205277+00:00",
   "branch": "task/FORGE-DISPATCH-1-HOSTS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -31,7 +32,19 @@
     {
       "at": "2026-12-17T01:51:21.189785+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T01:51:46.041732+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "e107c1aef3d019f7ff6738bdc36a95e83b9a3c35",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
