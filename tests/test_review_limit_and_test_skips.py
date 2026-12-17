@@ -1,7 +1,7 @@
 """Keep unproved changes from passing close or the commit hook."""
 import pytest
 
-from test_close import STORY_DOC, blocked, env  # noqa: F401  # pytest discovers env here
+from test_close import CLEAN, STORY_DOC, blocked, env  # noqa: F401  # pytest discovers env here
 from test_commits_refuse_always_true_checks import _commit, _stage
 from test_githooks import hooked, start_fix
 from test_two_round_limit import client, note
@@ -23,7 +23,15 @@ def test_1_open_p1_test_findings_need_an_owner_at_the_review_limit(env, upgraded
         env.commit(where, "app.py", "print('save still needs proof')\n")
         env.reviews(blocked(finding))
     else:
-        item, _ = env.start_fix()
+        # A standalone fix gets a repair before the owner is asked. A successful repair closes it.
+        item, where = env.start_fix()
+        first = env.close(item)
+        assert first.returncode == 1 and f"Next: forge work {item}" in first.stderr
+        env.commit(where, "app.py", "print('save has proof')\n")
+        env.reviews(CLEAN)
+        repaired = env.close(item)
+        assert repaired.returncode == 0 and "Ready:" in repaired.stdout
+        return
 
     stopped = env.close(item)
     assert stopped.returncode == 1, stopped.stdout + stopped.stderr

@@ -207,9 +207,9 @@ def amend_next(top: Path, item: str, state: dict[str, Any], *, unbuilt: bool) ->
                     f'Next: cd {repo.quote(str(top))} && forge fix allow-large "<reason>"',
                 ]
         elif "question" in stop:
-            return [stop["question"], "Next: " + close.REFUSALS["stuck"][1].format(item=item)]
+            return [stop["question"], "Next: " + close.REFUSALS["stuck"][1].format(item=item, choices=owner_choices.review_choices(state, stuck=True))]
         else:
-            return ["Next: " + close.REFUSALS["hotspot"][1].format(item=item, **stop)]
+            return ["Next: " + close.REFUSALS["hotspot"][1].format(item=item, choices=owner_choices.review_choices(state))]
     if question := owner_choices.worker_question(top, item, close.branch_pr(top, state)):
         return [question, "Next: " + close.REFUSALS["question"][1].format(item=item)]
     command = "work" if unbuilt else "close"
