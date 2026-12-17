@@ -21,6 +21,17 @@
       "item": "cut-forge-v1-2-66-with-release-notes-cov",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_wake.py\tGate: Slack wake test changes fall outside the release allowance",
+      "kind": "edge",
+      "path": "tests/test_slack_wake.py",
+      "line": 649,
+      "text": "Gate: Slack wake test changes fall outside the release allowance",
+      "from": "review",
+      "item": "cut-forge-v1-2-66-with-release-notes-cov",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }

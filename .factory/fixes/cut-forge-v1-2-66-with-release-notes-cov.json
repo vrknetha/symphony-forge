@@ -28,31 +28,58 @@
       "security": false,
       "title": "Not done: src/forge/release-notes/v1.2.66.md covers all client-visible changes since v1.2.65 without internal work, tests, or client names",
       "work": 1
+    },
+    {
+      "area": "test_2_listener_wakes_named_claude_session_holds_rearm_reconnects_and_checks_codex_resume.main_status() in tests/test_slack_wake.py",
+      "file": "tests/test_slack_wake.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 649,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Gate: Slack wake test changes fall outside the release allowance",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "550d74c237d5bcdead0c2da3fd896e794984825e395c5d22223b2a7be68cf711",
-    "changed": "62bd3b3ac66afe1addd30cb7f56ae82fbb0a2849cfcdfb86037f8287a5ad9678",
-    "commit": "65236d230efe7ffd5d542b5cfd0c29d1d5812f85",
+    "branch_diff": "d320d38c8345157b1e88d4f22c2324b9d069271aad591ccf8695b374922d3fee",
+    "changed": "e00f2aafa97154349218d6cc345cd311b19b814e7e2d35abad4bae8661deabab",
+    "commit": "c4740661bb8aaf7f5fe2fefa6c0c7c7e2b3299b9",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "1515323e-8181-4c28-92e8-6c879d37afc6",
-    "last_finding_number": 1,
+    "finding_numbers": {
+      "1": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - merging the v1.2.66 release.\nThe recorded allowance covers version pins and synced workflows. Starting at line 649, this branch also changes Slack listener test synchronization, adds socket status probes, drains queued messages and replaces the wait retry loop. These changes address a separate testing problem and serve no stated release requirement. Remove them from the release branch and handle them in a separate fix.",
+        "file": "tests/test_slack_wake.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 2,
+        "line": 649,
+        "priority": "P1",
+        "title": "Gate: Slack wake test changes fall outside the release allowance",
+        "work": 1
+      }
+    ],
+    "id": "f52d24b2-1cb4-43f9-8232-8a357c041f75",
+    "last_finding_number": 2,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cited": "71e76928781ce0b82668593071bf315733759cb0987a1fa1d75c64ee077dcd5e",
       "product": "f93e3fecc6d4b5f3c7f24f9f8ee30b7c0607ea401f799949bd650a161c4c40d5",
-      "proof": "94e5c1698373ab2cf654d016b35b00bd4c22949db616e89b261f5468f0b48c4b",
+      "proof": "4f1486e567054ffb0f518910bb92394083d438cf26f8e56bd3ee34ee87ef68b5",
       "requirements": "cb983cf4f567ef19ec69562a3808ec7b176b207c837ab6e1227c885e13a702e7",
       "review_level": "P1",
-      "tests_workflows": "37ee06cfaff6dcd25f184614a288c470b69877aa0d4eb3cea6d57a63c3399af7"
+      "tests_workflows": "06e6742442382195b5132b13f29643acf0371d01b9e9605c664261221d9c949a"
     },
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T18:14:45.702061+00:00",
@@ -75,6 +102,10 @@
       "at": "2026-12-17T21:05:28.684649+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T21:14:46.300957+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
