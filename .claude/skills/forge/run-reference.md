@@ -734,11 +734,13 @@ manual full run passes. The mark is for the owner; still start the fix without a
 After two reviews (two blocked reviews for a fix), close stops for an open P0 or unmet approved
 requirement unless the standing policy covers the lower required finding. Close, land and work show
 the same question until the owner records a choice.
+A fix with open P1 `Test:` or `Simpler:` findings gets a repair round before the owner chooses.
 An older release's unanswered stop also waits for the owner.
 Land prints the owner's question, open findings and failing checks, then exits with status 3
 (needs a choice). It does not wait or send the worker back while the stop is unanswered.
 Record the choice with
 `forge close <item> --resolve <more|split|accept> --reason "<human's choice>"`.
+For a fix created by splitting review or sign-off findings, choose `more` or `accept`.
 Close saves the choice and returns while checks run. The runner resumes the item from the saved
 choice. If you run Forge by hand, use the next command that close prints.
 Land also prints open findings and failing checks when it stops for another reason or hands a
