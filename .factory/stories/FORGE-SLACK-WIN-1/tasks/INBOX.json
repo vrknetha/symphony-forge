@@ -2,8 +2,225 @@
   "accounting_since": "2026-12-17T17:47:47.025576+00:00",
   "branch": "task/FORGE-SLACK-WIN-1-INBOX",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_find_windows_executable() in src/forge/slack_platform.py",
+      "file": "src/forge/slack_platform.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 919,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Windows Codex discovery still permits executables inside the checkout",
+      "work": 2
+    },
+    {
+      "area": "LocalInbox.serve() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 551,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "An unauthenticated TCP disconnect can terminate the Windows inbox",
+      "work": 2
+    },
+    {
+      "area": "LocalInbox._handle() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 754,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Malformed unauthenticated requests can repeatedly emit worker tracebacks",
+      "work": 2
+    },
+    {
+      "area": "unlink_retry() in src/forge/slack_platform.py",
+      "file": "src/forge/slack_platform.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 736,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Windows cleanup silently succeeds when the final unlink attempt fails",
+      "work": 1
+    },
+    {
+      "area": "test_6_authenticated_loopback_inbox_security_and_shutdown() in tests/test_slack_windows.py",
+      "file": "tests/test_slack_windows.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 773,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_6_authenticated_loopback_inbox_security_and_shutdown does not prove either resource limit",
+      "work": 2
+    },
+    {
+      "area": "test_6_authenticated_loopback_inbox_security_and_shutdown() in tests/test_slack_windows.py",
+      "file": "tests/test_slack_windows.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 787,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Windows inbox waiting and persistent channel streaming",
+      "work": 2
+    },
+    {
+      "area": "test_8_checkout_identity_bind_reload_and_restart() in tests/test_slack_windows.py",
+      "file": "tests/test_slack_windows.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1049,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: test_8 does not independently prove binding restoration across checkout spellings",
+      "work": 2
+    },
+    {
+      "area": "test_7_windows_codex_discovery_excludes_checkout() in tests/test_slack_windows.py",
+      "file": "tests/test_slack_windows.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 954,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "008044c3174d94f9cfebe149d061b9ac5273b47bb4503a5576ef6a341a0081e5",
+    "changed": "3276105843d6a74fae9fd04b6e2d129a0e6e6235d7b55ea32cfe7b79a69f52e9",
+    "commit": "169c648473ce50a71f7ece6ee76a19967450e1c3",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7,
+      "8": 8
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - starting the listener from a development shell with project-local tools on PATH.\nThe exclusion at slack_platform.py:919 checks directory equality only. An absolute PATH entry such as the checkout's node_modules\\.bin or .venv\\Scripts passes that check, allowing a checkout-provided Codex executable to run under the listener's account. An absolute current-directory entry also passes when the listener serves another checkout. Exclude resolved checkout descendants and the current directory, and extend test_7 with a competing executable in a nested PATH directory.\nAdds work: check executable containment and current-directory identity; F 2 x H 3 = 6; 2 x C 1 = 2",
+        "file": "src/forge/slack_platform.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 919,
+        "priority": "P1",
+        "title": "Windows Codex discovery still permits executables inside the checkout",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a local caller abandons a pending connection while the listener is accepting connections.\nThe new TCP listener feeds LocalInbox.serve, where slack_inbox.py:551\u2013552 breaks out of the entire accept loop on any OSError other than a timeout. [Winsock documents that accept can return WSAECONNRESET](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-accept) when a pending client disconnects. That ends inbox service and enters subscriber cleanup before the caller has authenticated. Continue accepting on connection-specific reset or abort errors while retaining the exit path for a closed listener.\nAdds work: distinguish abandoned connections from listener failure; F 1 x H 3 = 3; 2 x C 1 = 2",
+        "file": "src/forge/slack_inbox.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 551,
+        "priority": "P1",
+        "title": "An unauthenticated TCP disconnect can terminate the Windows inbox",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Security\nCase: normal use - an unauthorized local process sends malformed authentication requests.\nThe token check at line 754 accepts any string before calling compare_digest, which [requires ASCII strings](https://docs.python.org/3.11/library/hmac.html#hmac.compare_digest). A non-ASCII token raises TypeError. Deeply nested JSON at line 749 can also raise RecursionError within the byte cap. Neither exception is caught at line 965, so each request can produce an uncaught worker traceback on stderr. Reject non-ASCII tokens and handle excessive JSON nesting at the parsing boundary so malformed callers cannot flood listener diagnostics.\nAdds work: reject malformed pre-authentication input quietly; F 1 x H 3 = 3; 2 x C 1 = 2",
+        "file": "src/forge/slack_inbox.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 754,
+        "priority": "P1",
+        "title": "Malformed unauthenticated requests can repeatedly emit worker tracebacks",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a Windows file handle prevents deletion throughout the cleanup retry period.\nThe final PermissionError at slack_platform.py:735\u2013737 falls through the loop without raising. Consequently open_loopback_inbox can finish with a stale endpoint still published, and the same helper silently leaves PID files and failed Codex receipts behind. Re-raise the last PermissionError after exhausting retries so callers can report incomplete cleanup.",
+        "file": "src/forge/slack_platform.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 736,
+        "priority": "P1",
+        "title": "Windows cleanup silently succeeds when the final unlink attempt fails",
+        "work": 1
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Test\nCase: normal use - Windows CI checks whether unauthenticated requests have bounded resource costs.\nThe oversized request at line 773 and the excess-connection probe at line 810 both omit the token. Ordinary authentication rejection produces exactly the empty response these assertions expect, even if the byte cap and semaphore are removed entirely. The test also derives both expected limits from production constants. Send otherwise valid authenticated requests above the specified 64 KiB boundary and while 16 silent connections occupy the slots, and verify that equivalent requests succeed below the limits and after recovery. Keep the independent wrong-token checks.",
+        "file": "tests/test_slack_windows.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 773,
+        "priority": "P1",
+        "title": "Gate: test_6_authenticated_loopback_inbox_security_and_shutdown does not prove either resource limit",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a coordinator waits for a message or keeps a channel subscription open for successive messages.\nThe Windows proof opens a raw channel request at lines 787\u2013791 and reads one delivery at lines 823\u2013827. None of the listed proofs registers a wait request, and a channel implementation that closes after the first delivery would pass. Exercise the real inbox waiting client and receive two successive messages through the channel client on the same subscription in the Windows workflow. This covers the waiting and streaming clauses of item 2 independently of the later CLI lifecycle work.",
+        "file": "tests/test_slack_windows.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 787,
+        "priority": "P1",
+        "title": "Test: Windows inbox waiting and persistent channel streaming",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - restarting the listener after changing the spelling of a Windows checkout.\nThe bind at line 1014 supplies alt_spelling, the reload at line 1029 switches to alt_spelling, and the restart at line 1049 again uses alt_spelling. A listener that persists the supplied binding spelling and compares it literally on restart can pass this sequence. Restart under a spelling different from the saved binding and independently verify that queued messages survive a spelling change between persistence and restoration.",
+        "file": "tests/test_slack_windows.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 1049,
+        "priority": "P1",
+        "title": "Gate: test_8 does not independently prove binding restoration across checkout spellings",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - running the Codex discovery proof on macOS or Linux.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d The POSIX branch at lines 933\u2013968 calls two private Windows helpers, replaces Path.is_file globally and asserts which candidates the implementation inspected. A behaviour-preserving replacement of the lookup algorithm breaks this test. The Windows branch already exercises deliver_codex with real competing commands. Keep the discovery proof at that boundary and remove the simulated private-helper assertions.",
+        "file": "tests/test_slack_windows.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 954,
+        "priority": "P1",
+        "title": "Standard: Tests check behaviour at the boundary the user touches",
+        "work": 1
+      }
+    ],
+    "id": "8788aff6-83d3-48fc-af7c-90263b85b904",
+    "last_finding_number": 8,
+    "review_inputs": {
+      "cited": "6a43bcd29ce91ae8e1b5e9dfb217aa3ac78e51bea20890b8a01b448389f7dc27",
+      "product": "5317833d4578873f5e5061837829e374e62484a20feb72f7d8d44408afdbf2da",
+      "proof": "653e1ec38e0bbd48e67da1962b239f477127d2328226f082fed9b6a05f212807",
+      "requirements": "fae6ce5d3dda2a464c103f2a014a27c2858e13d72d522c3a0ed383340e2b2620",
+      "review_level": "P1",
+      "tests_workflows": "9a43b89aaed5d7acf14e16f3fcd3804d3178bdf617bd95b908b3d8cf6016da5c"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -21,6 +238,10 @@
       "at": "2026-12-17T17:48:11.569104+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T18:01:00.604137+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
