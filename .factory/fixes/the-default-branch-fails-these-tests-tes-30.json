@@ -12,7 +12,7 @@
   "done_when": "These tests pass on the default branch: tests/test_mixed_review_attempt_history.py::test_23_timing_only_review_and_modern_result_in_one_worker_turn_keep_both_attempts",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "round": 1,
   "status": "working",
@@ -33,12 +33,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "b5f192c9f444da3d49dba3dc"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "The default branch fails these tests: tests/test_mixed_review_attempt_history.py::test_23_timing_only_review_and_modern_result_in_one_worker_turn_keep_both_attempts",
-  "worker": "codex",
-  "worker_question": {
-    "at": "2026-12-17T11:54:17.486357+00:00",
-    "question": "Question:\nMay I update the assertion to check the scores and final decision while keeping all checks that prove both review attempts appear?",
-    "wait_id": "78e07dcc-193d-437b-a6a0-7e3703dc6af5"
-  }
+  "worker": "codex"
 }
