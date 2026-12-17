@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T07:49:55.033737+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T07:50:15.024982+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "25f29d509446a9948214bbf9ec04de82c3acafbd",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "One conflicted or unreadable story plan raises Refused inside workqueue and stops the background runner from auto-starting every other approved story in the repo"
+  "why": "One conflicted or unreadable story plan raises Refused inside workqueue and stops the background runner from auto-starting every other approved story in the repo",
+  "worker": "antigravity"
 }
