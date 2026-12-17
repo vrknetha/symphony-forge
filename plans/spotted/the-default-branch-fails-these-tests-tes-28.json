@@ -1,0 +1,323 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_agy_approval.py\tTest: Prove both initialNumSteps conventions with earlier skipped steps\tfix-agy-approval-t3-and-step-gaps",
+      "kind": "bug",
+      "path": "tests/test_agy_approval.py",
+      "line": 123,
+      "text": "Test: Prove both initialNumSteps conventions with earlier skipped steps",
+      "from": "blocking",
+      "item": "fix-agy-approval-t3-and-step-gaps",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_contracts.py\tGate: test_6_third_party_contracts[gh] fails before checking GitHub\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "tests/test_contracts.py",
+      "line": 328,
+      "text": "Gate: test_6_third_party_contracts[gh] fails before checking GitHub",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_contracts.py\tTest: a job event from GitHub starts nothing unless its signature is right, its repo is this private repo and it asks for the AWS label\tFORGE-PROVIDER-1/LAUNCH",
+      "kind": "bug",
+      "path": "tests/test_contracts.py",
+      "line": 354,
+      "text": "Test: a job event from GitHub starts nothing unless its signature is right, its repo is this private repo and it asks for the AWS label",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tA failed assertion can leave the reviewer blocked and hide the assertion behind a cleanup timeout.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 382,
+      "text": "A failed assertion can leave the reviewer blocked and hide the assertion behind a cleanup timeout.",
+      "from": "worker",
+      "item": "pane-readable",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tNot done: activity actions and review-result events in both views\tFORGE-MOD-1/LIVE",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 343,
+      "text": "Not done: activity actions and review-result events in both views",
+      "from": "blocking",
+      "item": "FORGE-MOD-1/LIVE",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tNot done: at most one progress record per ten seconds\tFORGE-MOD-1/LIVE",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 316,
+      "text": "Not done: at most one progress record per ten seconds",
+      "from": "blocking",
+      "item": "FORGE-MOD-1/LIVE",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tNot done: proof list\tFORGE-MOD-1/LIVE",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 34,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "FORGE-MOD-1/LIVE",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tThe Codex status case timed out in a suite and did not reproduce in focused runs.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 325,
+      "text": "The Codex status case timed out in a suite and did not reproduce in focused runs.",
+      "from": "worker",
+      "item": "FORGE-GITCOST-1/FACTS",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tThe close-run CI case timed out in the suite and passed in the focused rerun; the failure remains unresolved.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 348,
+      "text": "The close-run CI case timed out in the suite and passed in the focused rerun; the failure remains unresolved.",
+      "from": "worker",
+      "item": "FORGE-MOD-1/SHIP",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tThe review-fallback Claude case timed out in Ubuntu CI and passed alone locally; that flaky failure remains unresolved.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 330,
+      "text": "The review-fallback Claude case timed out in Ubuntu CI and passed alone locally; that flaky failure remains unresolved.",
+      "from": "worker",
+      "item": "FORGE-MOD-1/GUIDE",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tThree Codex cases time out in the related suite and pass when run alone.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 325,
+      "text": "Three Codex cases time out in the related suite and pass when run alone.",
+      "from": "worker",
+      "item": "dismiss-after-merge",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tThree Codex setup cases can stop before their socket handshake in the default branch's full-file run.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 325,
+      "text": "Three Codex setup cases can stop before their socket handshake in the default branch's full-file run.",
+      "from": "worker",
+      "item": "pane-readable",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tThree existing Codex cases failed in the related run and one also failed on the default branch.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 42,
+      "text": "Three existing Codex cases failed in the related run and one also failed on the default branch.",
+      "from": "worker",
+      "item": "append-only-events",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tTwo Codex cases failed in the related suite but passed a targeted rerun and the read-Codex refusal also occurs on the default branch.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 42,
+      "text": "Two Codex cases failed in the related suite but passed a targeted rerun and the read-Codex refusal also occurs on the default branch.",
+      "from": "worker",
+      "item": "append-only-events",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tTwo live-status cases fail in the related suite and pass on retry, so their failure remains unresolved.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 118,
+      "text": "Two live-status cases fail in the related suite and pass on retry, so their failure remains unresolved.",
+      "from": "worker",
+      "item": "docs-only-skips-tests",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tTwo progress cases time out in the suite but pass separately, so the cause remains unresolved.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 325,
+      "text": "Two progress cases time out in the suite but pass separately, so the cause remains unresolved.",
+      "from": "worker",
+      "item": "merge-before-replay",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_orphan_runner.py\tStandard: Fake only third-party services at their edge\tFORGE-ORPHAN-1/RESUME",
+      "kind": "bug",
+      "path": "tests/test_orphan_runner.py",
+      "line": 269,
+      "text": "Standard: Fake only third-party services at their edge",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_orphan_runner.py\tTest: The runner resumes or finishes each recovered item through the normal checks and follows the repo\u2019s merge setting.\tFORGE-ORPHAN-1/RESUME",
+      "kind": "bug",
+      "path": "tests/test_orphan_runner.py",
+      "line": 170,
+      "text": "Test: The runner resumes or finishes each recovered item through the normal checks and follows the repo\u2019s merge setting.",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_runner_stops_one_item_and_tells_the_owner.py\tDefault branch origin/main (38c6d3baa) fails test_3_4_runner_stops_one_item_and_tells_the_owner[cold_read] with JSONDecodeError because the PR body lacks the forge:runner-stop marker.",
+      "kind": "bug",
+      "path": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "line": 307,
+      "text": "Default branch origin/main (38c6d3baa) fails test_3_4_runner_stops_one_item_and_tells_the_owner[cold_read] with JSONDecodeError because the PR body lacks the forge:runner-stop marker.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_runner_stops_one_item_and_tells_the_owner.py\tFlaky timing assertion in cold_read failed in CI group 2 with 58.935s < 59s while passing alone and passing on the previous identical code commit.",
+      "kind": "bug",
+      "path": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "line": 318,
+      "text": "Flaky timing assertion in cold_read failed in CI group 2 with 58.935s < 59s while passing alone and passing on the previous identical code commit.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_started_branches_claim_the_work.py\tNot done: proof list\tstart-is-claim",
+      "kind": "bug",
+      "path": "tests/test_started_branches_claim_the_work.py",
+      "line": 119,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "start-is-claim",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "bug\ttests/test_started_branches_claim_the_work.py\tNot done: required tests check\tstart-is-claim",
+      "kind": "bug",
+      "path": "tests/test_started_branches_claim_the_work.py",
+      "line": 86,
+      "text": "Not done: required tests check",
+      "from": "blocking",
+      "item": "start-is-claim",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "edge\ttests/test_agy_approval.py\tGate: proof list omits normal install and upgrade delivery",
+      "kind": "edge",
+      "path": "tests/test_agy_approval.py",
+      "line": 99,
+      "text": "Gate: proof list omits normal install and upgrade delivery",
+      "from": "review",
+      "item": "fix-agy-approval-t3-and-step-gaps",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "edge\ttests/test_live_status.py\tThe default Codex read case timed out in the selected suite but passed alone after the cache repair.",
+      "kind": "edge",
+      "path": "tests/test_live_status.py",
+      "line": 325,
+      "text": "The default Codex read case timed out in the selected suite but passed alone after the cache repair.",
+      "from": "worker",
+      "item": "review-after-replay",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "edge\ttests/test_live_status.py\tTwo Codex read cases could not find a coordinator session in the selected run.",
+      "kind": "edge",
+      "path": "tests/test_live_status.py",
+      "line": 107,
+      "text": "Two Codex read cases could not find a coordinator session in the selected run.",
+      "from": "worker",
+      "item": "review-after-replay",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "edge\ttests/test_orphan_runner.py\tGate: Cleanup retry test depends on private recovery records",
+      "kind": "edge",
+      "path": "tests/test_orphan_runner.py",
+      "line": 390,
+      "text": "Gate: Cleanup retry test depends on private recovery records",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "edge\ttests/test_orphan_runner.py\tGate: Recovered planning test depends on the private story record",
+      "kind": "edge",
+      "path": "tests/test_orphan_runner.py",
+      "line": 427,
+      "text": "Gate: Recovered planning test depends on the private story record",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "edge\ttests/test_runner_plans_a_story_to_approval.py\tFollow-up: _process_running uses os.kill(pid, 0), which is not a liveness check on Windows",
+      "kind": "edge",
+      "path": "tests/test_runner_plans_a_story_to_approval.py",
+      "line": 156,
+      "text": "Follow-up: _process_running uses os.kill(pid, 0), which is not a liveness check on Windows",
+      "from": "review",
+      "item": "FORGE-PLANQUEUE-1/PLAN",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    },
+    {
+      "key": "edge\ttests/test_runner_stops_one_item_and_tells_the_owner.py\tGate: Restore the runner retry backoff checks",
+      "kind": "edge",
+      "path": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "line": 319,
+      "text": "Gate: Restore the runner retry backoff checks",
+      "from": "review",
+      "item": "fix-ci-flakes-github-watch-and-cold-read",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-28"
+    }
+  ]
+}

@@ -131,7 +131,8 @@ def snapshot_blob(top: Path, spec: str) -> Any:
     tree_oid = snapshot.get("ref_trees", {}).get(ref) or snapshot.get("tip_trees", {}).get(ref)
     if tree_oid is None:
         return _SNAPSHOT_MISS
-    if _SNAPSHOT_DOC.fullmatch(rel):
+    # The document index contains branch names. A commit ID still needs a Git read.
+    if ref in doc_refs and _SNAPSHOT_DOC.fullmatch(rel):
         return None
     if _SNAPSHOT_STATE.fullmatch(rel):
         if rel in snapshot.get("omitted_fixes", ()):
