@@ -16,6 +16,7 @@ from test_slack_ux2 import FAKE_SETUP_WEB_CLIENT
 from test_slack_wake import SOURCE, _wait_until
 
 STORY = "FORGE-SLACK-WIN-1"
+pytestmark = pytest.mark.platform
 
 _APP_TOKEN = "xapp-1-WIN-TEST-APP-SECRET"
 _BOT_TOKEN = "xoxb-WIN-TEST-BOT-SECRET"
