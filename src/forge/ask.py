@@ -1,12 +1,11 @@
 """forge ask: read-only conversations with Codex, Claude or Gemini."""
 import contextlib
 import io
-import os
 import uuid
 from pathlib import Path
 from typing import Any
 
-from forge import agent_tools, antigravity, claude_sdk, codex, doctor, machine, repo, roles, routing
+from forge import agent_tools, antigravity, claude_sdk, codex, doctor, repo, roles, routing
 
 COMMANDS = [{"words": "ask", "run": "ask", "changes_state": False,
     "help": "Continue the last conversation in this checkout and model family. Every turn is read-only.",
@@ -14,7 +13,7 @@ COMMANDS = [{"words": "ask", "run": "ask", "changes_state": False,
     "args": [(("question",), {}), (("--model",), {"metavar": "MODEL"}),
              (("--effort",), {"metavar": "LEVEL", "choices": ["low", "medium", "high", "xhigh", "max"]}),
              (("--new",), {"action": "store_true", "help": "Start a fresh conversation."})],
-    "listing": '| `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` | Continues the last conversation in the same checkout and model family. Use `--new` or switch families to start fresh. Every turn is read-only, waits for an agent place and prints the answer. `--model` overrides `[models.ask]`. Without a model, Forge asks a family other than the session’s. `--effort` sets the thinking level for that question only. Gemini asks default to high. |'}]
+    "listing": '| `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` | Continues the last conversation in the same checkout and model family. Use `--new` or switch families to start fresh. Every turn is read-only, runs immediately on demand without joining the worker queue, and prints the answer. `--model` overrides `[models.ask]`. Without a model, Forge asks a family other than the session’s. `--effort` sets the thinking level for that question only. Gemini asks default to high. |'}]
 
 
 def _choose(cfg: dict[str, Any], requested: str | None,
@@ -39,7 +38,7 @@ def ask(args: Any) -> int:
 def read_answer(top: Path, question: str, requested: str | None = None, *,
                 effort: str | None = None, install_missing: bool = True,
                 keep_context: bool = False, new: bool = False) -> str:
-    """Run one read-only turn and return the model's reply apart from queue output."""
+    """Run one read-only turn on demand without joining the worker queue and return the model's reply."""
     cfg = routing.routed(top, repo.config(top))
     family, model, level = _choose(cfg, requested, effort)
     driver = agent_tools.tool(family)
@@ -61,9 +60,6 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
              + (f" and --model {repo.quote(requested)}" if requested else "")
              + (f" and --effort {effort}" if effort else "")
              + (" and --new" if new else ""))
-    # A worker or reader already holds a place for its whole round, so its question needs no second one.
-    place = (contextlib.nullcontext() if os.environ.get("FORGE_WORKER") == "1"
-             else machine.agent_slot(top, "ask", None, model, level))
     conversation: str | None = None
 
     def answered(session: str) -> None:
@@ -78,7 +74,6 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
             if not codex._try_lock(lock):
                 raise repo.Refused("another forge ask is running in this checkout", again)
             stack.callback(codex._unlock, lock)
-        stack.enter_context(place)
         saved = codex._json(path) if path and not new else {}
         resume = saved.get("conversation") if saved.get("family") == family else None
         if family == "codex":

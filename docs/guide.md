@@ -670,7 +670,7 @@ subagent role. It uses the explore entry in `forge.toml`; no separate Forge comm
 To ask Codex, Claude or Gemini, run `forge ask "<question>" [--model <model>] [--effort <level>] [--new]`.
 Forge continues the last conversation in the same checkout and model family. Use `--new` to start a fresh conversation.
 Switch model families to start a fresh conversation in the selected family.
-Every ask runs one read-only turn in an agent place and prints the answer.
+Every ask runs one read-only turn immediately on demand without joining the worker queue and prints the answer.
 Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` settings.
 The model and effort flags apply to one question.
 
