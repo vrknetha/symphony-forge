@@ -1,6 +1,13 @@
 {
   "accounting_since": "2026-12-17T05:50:21.630323+00:00",
   "branch": "task/FORGE-DISPATCH-1-UPGRADE",
+  "chat": {
+    "approval": "66212e98f9485f341938385defddfa49ff335c7778fa59a23a0f5914e8e26c7a",
+    "claude": null,
+    "conversation": "01a2829c-5d41-7e40-8ee0-51e2b9181141",
+    "head": null,
+    "start": "4d188dee9b2aa89cb21b1bcc161f6bd73729cb10"
+  },
   "human_touches": 0,
   "round": 1,
   "status": "working",
