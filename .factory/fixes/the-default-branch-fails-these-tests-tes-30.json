@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-17T11:51:32.049822+00:00",
+  "base": "3f8bcea0755f1e84db83c9a5511372848cc2faf8",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-30",
+  "done_when": "These tests pass on the default branch: tests/test_mixed_review_attempt_history.py::test_23_timing_only_review_and_modern_result_in_one_worker_turn_keep_both_attempts",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T11:51:32.025571+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_mixed_review_attempt_history.py::test_23_timing_only_review_and_modern_result_in_one_worker_turn_keep_both_attempts"
+}
