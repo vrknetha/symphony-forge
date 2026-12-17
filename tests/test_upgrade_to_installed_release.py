@@ -69,7 +69,7 @@ from claude_plugin_stub import _claude, _state
 from conftest import REAL_UV, ROOT, Repo, _install
 from guide_text import release_appendix
 from installed_release import installed_target_release, uv_no_index_config  # noqa: F401 -- pytest discovers the imported fixture here
-from test_close import CLEAN, GREEN, body, env  # noqa: F401
+from test_close import CLEAN, GREEN, blocked, body, env, finding  # noqa: F401 -- pytest discovers the imported env fixture here
 from test_database_boundary_delivery import assert_boundary_guides
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_board_after_upgrade import NOW, History
@@ -78,6 +78,7 @@ from test_first_start_survives_history_changes import (
 )
 from test_lanes_agents import finish, hold_agents, start
 from test_recorded_wait_and_resume_times import start_tracked_fix
+from test_worker import calls, install_claude
 from test_runner_moves_approved_work_to_merge import (  # noqa: F401 -- pytest fixture import
     _lock_is_free,
     _runner_lock,
@@ -553,7 +554,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         {"id": "up-leg-mech-2", "item": "pre-upgrade-mech", "event": "review result", "round": 2,
          "outcome": "clean", "at": "2026-11-10T01:01:00+00:00"},
         {"id": "up-leg-mod-1", "item": "pre-upgrade-model", "event": "review result", "round": 1,
-         "outcome": "clean", "at": "2026-11-10T02:00:00+00:00"},
+         "outcome": "clean", "at": "2026-11-10T02:00:00+00:00",
+         "findings": [{"title": "Legacy advisory note", "priority": "P2", "file": "app.py"}]},
         {"id": "up-leg-mod-2", "item": "pre-upgrade-model", "event": "review result", "round": 2,
          "outcome": "clean", "at": "2026-11-10T02:01:00+00:00"},
     ]
@@ -752,6 +754,10 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "migrate-skill.md" not in guide
             assert "New and adopted repos get runner recovery from setup." in guide
             assert "(excluding upgrade's fix)." in guide
+            assert "demonstrable substantial over-engineering" in " ".join(guide.split())
+            close_ref = " ".join(upgrade.repo.git("show", f"{folder}/close-reference.md").split())
+            assert "starts with `Test:` or `Simpler:` waits for the same choice at the review limit" in close_ref
+            assert "or with `F x H < 2 x C`, becomes a follow-up in Known issues" in close_ref
             assert_unfinished_work_guide(guide)
             settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
             assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref
@@ -855,6 +861,58 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         e["item"] == item and e["line"] == "Review clean (product code changed)"
         for e in board_payload["events"]
     ), board_payload["events"]
+    # Post-upgrade close enforces Simpler: and Adds work: F x H >= 2 x C and records final scores/dispositions.
+    simpler_note = {
+        **finding("P1", "Simpler: delete custom CSV parser → use csv.DictReader", query),
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Simplicity\nCase: normal use - Replace duplicate parser.",
+    }
+    below_work = {
+        **finding("P1", "Retry transient lookup", query),
+        "body": "Gain 4, Work 2, Harm 1\nAdds work: retry lookup; F 1 x H 2 = 2; 2 x C 2 = 4",
+    }
+    upgrade.env.reviews(blocked(simpler_note, below_work))
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product WHERE id > 1; -- forge-db-ignore: reconcile old orders\n")
+    simpler_blocked = installed_repo.forge("close", item)
+    assert simpler_blocked.returncode == 1, simpler_blocked.stdout + simpler_blocked.stderr
+    assert simpler_note["title"] in simpler_blocked.stderr
+    assert "Does not block: Adds work below F x H >= 2 x C bar." in simpler_blocked.stdout
+    post_events = [
+        json.loads(line) for line in (runner_dir / "events.jsonl").read_text("utf-8").splitlines()
+        if line.strip()
+    ]
+    latest_review = [e for e in post_events if e.get("item") == item and e.get("event") == "review result"][-1]
+    assert latest_review["outcome"] == "blocked"
+    recorded_by_title = {f["title"]: f for f in latest_review["findings"]}
+    assert recorded_by_title[simpler_note["title"]] == {
+        "title": simpler_note["title"], "priority": "P1", "file": query,
+        "gain": 4, "work": 2, "harm": 3, "disposition": "blocked",
+    }
+    assert recorded_by_title[below_work["title"]] == {
+        "title": below_work["title"], "priority": "P1", "file": query,
+        "gain": 4, "work": 2, "harm": 1, "disposition": "follow_up",
+        "follow_up_reason": "Adds work below F x H >= 2 x C bar.",
+    }
+    mixed_board = installed_repo.forge("board", "--json")
+    assert mixed_board.returncode == 0, mixed_board.stdout + mixed_board.stderr
+    # Post-upgrade close and work deliver updated reviewer (review.md) and builder (REVIEW_LOOP) instructions.
+    upgrade_review_prompt = " ".join(upgrade.env.prompt().split())
+    assert "Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>" in upgrade_review_prompt
+    assert "Extra defensive edge cases not promised by the Done-when line are added work" in upgrade_review_prompt
+    assert "P1 `Simpler:` under `Raise: Simplicity`" in upgrade_review_prompt
+    more_round = installed_repo.forge("close", item, "--resolve", "more", "--reason", "Check upgraded builder brief")
+    assert more_round.returncode == 0, more_round.stdout + more_round.stderr
+    builder_log = install_claude(upgrade.repo)
+    upgraded_work = installed_repo.forge("work", item)
+    assert upgraded_work.returncode == 0, upgraded_work.stdout + upgraded_work.stderr
+    upgraded_brief = calls(builder_log)[-1]["brief"]
+    assert (
+        "When repairing a finding, choose the smallest sufficient fix and reuse any existing "
+        "helper named in the finding"
+    ) in upgraded_brief
+    assert (
+        "From round two, new blocking P1 `Simpler:` findings also stay open and wait for the "
+        "owner's choice at the review limit."
+    ) in upgraded_brief
 
     # After upgrade, pause the unrelated after-upgrade fix through the CLI without recreating the
     # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old
