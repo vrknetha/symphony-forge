@@ -22,7 +22,7 @@
       "gain": 4,
       "harm": 3,
       "line": 321,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -45,40 +45,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "fe5b87cdb538c88866b2e602b8ed320464cc7764b0b56abc21b3b2cff5e844c1",
-    "changed": "f7d2fdcc5e7dc29eab7c672a47316838ee72f3cc5bab65568c4045c79f3b3e74",
-    "commit": "c9781a743d7b47bbc4d731cf56bcdf46c169fd59",
+    "branch_diff": "6b38884de4fcefb6d7e9cdb5378932923115384fe039aee38c3c63e63dd2c36f",
+    "changed": "165727e92d9d876800896c507f50f9abdb9724878655895f95de59f6a27d327d",
+    "commit": "47a838e636898e40877ee0526fb890e4aaf2316e",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a runner incorrectly selects a reassigned or held part.\nThe negative assertions at lines 341 and 361 still check only whether a task directory exists immediately after the dispatch queue-order read. That read finishes before the selected task's worktree must exist. The test then removes the story worktree or releases the hold and accepts the eventual merge. A start selected while the part was blocked can therefore satisfy the positive assertion. Wait through the following runner pass with each restriction still in place and verify that neither a task start nor a completed merge occurred before lifting it.",
-        "file": "tests/test_next_reuses_command_work.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 341,
-        "priority": "P1",
-        "title": "Test: Refresh eligibility independently when worktree records or holds change",
-        "work": 2
-      }
-    ],
-    "id": "970efc51-a305-4f59-a660-233a5c3517fb",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "03834809-c191-4f4a-a228-e6fd1235e3f4",
     "last_finding_number": 3,
     "review_inputs": {
-      "cited": "02bcd1a29220f036ec9e31b141a16749849a6aefa4979a3e149d6d48e504ddf9",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "29b55430436ce1f8f00b0c1c14d14e4740bd60fd0884ee588ae0a17d31da97cd",
-      "proof": "8b807364036e3438fb69a7eace0de6fe5c6d2dc43fa12be30e622dba22b6cc6c",
+      "proof": "dd3aaac51d6f7a5afdf1d1d05a506b6de803ad4a1ad9b0d8b38d2d456d08ce51",
       "requirements": "a3d444910ab7d2e0aef2ecb3bf75c306d851fbfa586ef21658805360b0ca54ed",
       "review_level": "P1",
-      "tests_workflows": "aad613dc4ff93f0e36fdb4ba5e704d53d553ef47106c37e56f7c839161bf0d0e"
+      "tests_workflows": "ef49e6ec4cb37eff33e32c347e6968ed954babcd50cd114aca673c32bf15ddcc"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -142,6 +129,10 @@
       "at": "2026-12-17T01:40:57.133043+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T01:46:42.146581+00:00",
+      "step": "review"
     }
   ],
   "stop": {
