@@ -28,6 +28,15 @@ WORK_BRANCH_REFS = ("refs/heads/task/", "refs/heads/fix/", "refs/heads/story/", 
 _command_cache: dict[tuple, Any] | None = None
 _blob_lock = RLock()
 _land_command: ContextVar[str] = ContextVar("land_command", default="")
+_SNAPSHOT_PREFIXES = (
+    "story/", "origin/story/", "task/", "origin/task/",
+    "fix/", "origin/fix/", "forge/", "origin/forge/",
+)
+_SNAPSHOT_STATE = re.compile(
+    r"\.factory/(?:stories/[A-Z][A-Z0-9-]*/(?:story|tasks/[A-Z0-9][A-Z0-9-]*)|fixes/[a-z0-9][a-z0-9-]*)\.json"
+)
+_SNAPSHOT_DOC = re.compile(r"forge\.toml|plans/[A-Z0-9][A-Z0-9-]*(?:\.read)?\.md")
+_SNAPSHOT_MISS = object()
 
 
 @contextmanager
@@ -92,8 +101,53 @@ def command_fact(kind: Any, cwd: str | os.PathLike[str] | None, read):
     return _command_cache[key]
 
 
+def seed_history(top: Path, history: dict[str, Any]) -> None:
+    """Expose a bulk history snapshot to this command's Git readers until a mutating Git command runs."""
+    if _command_cache is None:
+        return
+    common = _common_path(top)
+    _command_cache[("history snapshot", common)] = history
+    for blob, text in history.get("past notes", {}).items():
+        _command_cache[(("read blob", blob), common)] = text
+
+
+def history_snapshot(top: Path) -> dict[str, Any] | None:
+    if _command_cache is None:
+        return None
+    return _command_cache.get(("history snapshot", _common_path(top)))
+
+
+def snapshot_blob(top: Path, spec: str) -> Any:
+    """Resolve `ref_or_oid:rel` from the active bulk history snapshot, or _SNAPSHOT_MISS if outside it."""
+    if ":" not in spec or (snapshot := history_snapshot(top)) is None:
+        return _SNAPSHOT_MISS
+    docs = snapshot.get("docs")
+    if docs is not None and spec in docs:
+        return docs[spec]
+    ref, _, rel = spec.partition(":")
+    doc_refs = snapshot.get("doc_refs", ())
+    if ref.startswith(_SNAPSHOT_PREFIXES) and ref not in doc_refs:
+        return None
+    tree_oid = snapshot.get("ref_trees", {}).get(ref) or snapshot.get("tip_trees", {}).get(ref)
+    if tree_oid is None:
+        return _SNAPSHOT_MISS
+    if _SNAPSHOT_DOC.fullmatch(rel):
+        return None
+    if _SNAPSHOT_STATE.fullmatch(rel):
+        if rel in snapshot.get("omitted_fixes", ()):
+            return _SNAPSHOT_MISS
+        blob = snapshot.get("state_files", {}).get(tree_oid, {}).get(rel)
+        if blob is None:
+            return None
+        return snapshot.get("texts", {}).get(blob, _SNAPSHOT_MISS)
+    return _SNAPSHOT_MISS
+
+
 def read_blob(top: Path, name: str) -> str | None:
     """A blob's text or None; only object IDs can reuse text after a ref moves."""
+    found = snapshot_blob(top, name)
+    if found is not _SNAPSHOT_MISS:
+        return found
     def read() -> str | None:
         if ":" in name and not re.fullmatch(r"[\w./-]+(?:[~^]\d*)*", name.partition(":")[0]):
             done = run("git", "show", name, cwd=top)
@@ -106,8 +160,18 @@ def read_blob(top: Path, name: str) -> str | None:
 
 
 def blob_texts(top: Path, specs: list[str]) -> dict[str, str]:
-    return {spec: data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
-            for spec, data in blob_bytes(top, specs).items()}
+    found: dict[str, str] = {}
+    remaining: list[str] = []
+    for spec in specs:
+        cached = snapshot_blob(top, spec)
+        if cached is _SNAPSHOT_MISS:
+            remaining.append(spec)
+        elif isinstance(cached, str):
+            found[spec] = cached
+    if remaining:
+        found.update({spec: data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+                      for spec, data in blob_bytes(top, remaining).items()})
+    return found
 
 
 def blob_bytes(top: Path, specs: list[str]) -> dict[str, bytes]:
@@ -261,6 +325,9 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
             and (args[1] in ("switch", "checkout", "worktree", "branch"))):
         _command_cache.pop(("worktrees", _common_path(cwd)), None)  # a checkout's branch or folder changed
         _command_cache.pop(("worktree listing", _common_path(cwd)), None)
+    if (_command_cache is not None and done.returncode == 0 and args[0] == "git"
+            and args[1] in ("fetch", "merge", "switch", "checkout", "worktree", "branch", "commit", "reset", "update-ref")):
+        _command_cache.pop(("history snapshot", _common_path(cwd)), None)
     if (_command_cache is not None and done.returncode == 0 and args[0] == "git"
             and args[1] in ("fetch", "merge", "switch", "checkout")):
         common = _common_path(cwd)

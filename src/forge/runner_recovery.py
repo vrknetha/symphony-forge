@@ -107,26 +107,31 @@ def _has_candidates(top: Path) -> bool:
 
 def inventory(top: Path, *, remote: bool = True) -> dict[str, Any]:
     """Read the shared recovery inventory for one runner pass."""
-    from forge import board_facts, recovery
+    from forge import board_facts, recovery, story, workqueue
 
-    if not remote:
-        return recovery.inventory(top, board_facts.cached_open_prs(top), set(), remote=False)
-    if not _has_candidates(top):
-        return {}
-    merged: set[str] = set()
-    if shutil.which("gh"):
-        live_open = board_facts._listing(top, "open", fields=board_facts.QUEUE_OPEN)
-        if live_open is not None:
-            board_facts.save_open_snapshot(top, live_open)
-            opened = live_open
+    with repo.command_cache(snapshot=True):
+        landed = story.landed_ref(top)
+        history = (workqueue.eligibility_history(top)
+                   if repo.run("git", "rev-parse", "-q", "--verify", f"{landed}^{{commit}}", cwd=top).returncode == 0
+                   else None)
+        if not remote:
+            return recovery.inventory(top, board_facts.cached_open_prs(top), set(), history=history, remote=False)
+        if not _has_candidates(top):
+            return {}
+        merged: set[str] = set()
+        if shutil.which("gh"):
+            live_open = board_facts._listing(top, "open", fields=board_facts.QUEUE_OPEN)
+            if live_open is not None:
+                board_facts.save_open_snapshot(top, live_open)
+                opened = live_open
+            else:
+                opened = board_facts.cached_open_prs(top)
+            live_merged = board_facts._listing(top, "merged", fields="headRefName,isCrossRepository")
+            if live_merged is not None:
+                merged = board_facts.same_repo_branches(live_merged)
         else:
             opened = board_facts.cached_open_prs(top)
-        live_merged = board_facts._listing(top, "merged", fields="headRefName,isCrossRepository")
-        if live_merged is not None:
-            merged = board_facts.same_repo_branches(live_merged)
-    else:
-        opened = board_facts.cached_open_prs(top)
-    return recovery.inventory(top, opened, merged, remote=True)
+        return recovery.inventory(top, opened, merged, history=history, remote=True)
 
 
 def _assigned_to_other(top: Path, item: str, entries: dict[str, Any],
@@ -309,8 +314,9 @@ def scan_repo(
                  and planrun.eligible(key, tree, forge_dir / f"plan-{key}.lock")}
         return work_queue.runner_local_started(top), plans, set(), set(), set(), False, False
     pending_active, pending_done = retry_pending_cleanups(top, attempts, retries, now, retry_wait, log)
-    local_items, plans, approved, needs_tidy, keys = partition(
-        top, inventory(top, remote=remote_scan), quiet, forge_dir)
+    with repo.command_cache(snapshot=True):
+        local_items, plans, approved, needs_tidy, keys = partition(
+            top, inventory(top, remote=remote_scan), quiet, forge_dir)
     current |= approved
     for item in keys:
         unstarted.pop(item, None)

@@ -2,15 +2,20 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 import subprocess
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from functools import cache
 from pathlib import Path
+from threading import RLock
 from typing import Any
 
 from forge import approval, board, board_facts, codex, dependency_time, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task
+from forge.git import transport
 
 Item = dict[str, Any]
 CHECK_WAIT = "Wait for the checks to finish."
@@ -22,6 +27,164 @@ TRAIN = re.compile(r"Forge merge train: (.+) \(do not merge\)")
 NEXT_ITEM = re.compile(r"Next: forge (task start|work|close|merge|land) (\S+)")
 PART_KEY = re.compile(r"(?<![\w/-])[A-Z][A-Z0-9-]*/[A-Z0-9][A-Z0-9-]*(?![\w/-])")
 _UNSET = object()
+_GIT_CACHE_LOCK = RLock()
+_GIT_CACHE: dict[Path, Item] = {}
+
+
+def invalidate_git_cache(top: Path) -> None:
+    """Drop the latest reusable Git facts for this repo."""
+    common = repo._common_path(top)
+    with _GIT_CACHE_LOCK:
+        _GIT_CACHE.pop(common, None)
+
+
+def read_ref_snapshot(top: Path, landed: str, refs: dict[str, str], tips: dict[str, str],
+                      omitted: set[str]) -> Item:
+    """Reuse bulk ref/tree/blob reads while relevant refs are unchanged; keep only the latest per repo."""
+    common = repo._common_path(top)
+    landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
+    landed_oid = tips.get(landed_ref, "")
+    cache_key = (landed, tuple(sorted(refs.items())), tuple(sorted(tips.items())), frozenset(omitted))
+    with _GIT_CACHE_LOCK:
+        cached = _GIT_CACHE.get(common)
+        if cached is not None and cached.get("ref_key") == cache_key:
+            return cached["ref_data"]
+        previous = _GIT_CACHE.pop(common, None)
+    empty = repo.run("git", "hash-object", "-t", "tree", "--stdin", cwd=top)
+    empty.check_returncode()
+    # Apply each branch's differences to the default snapshot; retained branches share most blobs.
+    snapshots: dict[str, dict[str, str]] = {tree: {} for tree in refs.values()}
+    base_tree = refs[landed]
+    # Git requires LF pairs; text-mode stdin adds CR on Windows and Git silently lists nothing.
+    done = subprocess.run([shutil.which("git") or "git", "diff-tree", "--stdin", "-r", "--raw",
+                           "-z", "--no-abbrev", "--no-renames", "--", ".factory/stories",
+                           ".factory/fixes", "plans", "forge.toml"], cwd=top,
+                          input=(f"{empty.stdout.strip()} {base_tree}\n" + "".join(
+                              f"{base_tree} {tree}\n" for tree in snapshots if tree != base_tree)).encode("utf-8"),
+                          capture_output=True, check=True, env={**os.environ, "FORGE_WORKER": "1"})
+    fields = iter(done.stdout.decode("utf-8", errors="replace").split("\0"))
+    tree = base_tree
+    for field in fields:
+        for line in field.splitlines():
+            if line.startswith(":"):
+                rel = next(fields)
+                if rel not in omitted and (board.STATE.fullmatch(rel) or rel == "forge.toml"
+                        or re.fullmatch(r"plans/[A-Z0-9][A-Z0-9-]*(\.read)?\.md", rel)):
+                    blob = line.split()[3]
+                    if blob == "0" * len(blob):
+                        snapshots[tree].pop(rel, None)
+                    else:
+                        snapshots[tree][rel] = blob
+            elif line:
+                tree = line.split()[1]
+                if tree != base_tree:
+                    snapshots[tree] = dict(snapshots[base_tree])
+    texts = board._blob_texts(top, list(dict.fromkeys(blob for files in snapshots.values() for blob in files.values())))
+    blobs = {blob: repo.without_size_stop(story.json_of(text)) for blob, text in texts.items()}
+    state_files = {tree_oid: {rel: blob for rel, blob in sorted(files.items()) if board.STATE.fullmatch(rel)}
+                   for tree_oid, files in snapshots.items()}
+    ref_copies: list[tuple[str, Item, str]] = []
+    seen_states = set()
+    for ref, tree_oid in refs.items():
+        if ref == landed or ref.startswith("refs/remotes/"):
+            for rel, blob in state_files[tree_oid].items():
+                if ref == landed or (rel, blob) not in seen_states:
+                    seen_states.add((rel, blob))
+                    ref_copies.append((rel, blobs[blob], ref))
+    ref_states = {ref: {rel: blobs[blob] for rel, blob in state_files[tree_oid].items()}
+                  for ref, tree_oid in refs.items()}
+    doc_refs = {alias for ref in refs
+                for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))}
+    ref_trees = {alias: tree_oid for ref, tree_oid in refs.items()
+                 for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))}
+    tip_trees = {oid: refs[landed] if ref == landed_ref else refs[ref]
+                 for ref, oid in tips.items() if ref == landed_ref or ref in refs}
+    docs = {f"{alias}:{rel}": texts[blob] for ref, tree_oid in refs.items()
+            for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))
+            for rel, blob in snapshots[tree_oid].items() if rel not in state_files[tree_oid]}
+    seen = list(dict.fromkeys(h for text in dict.fromkeys(docs.values())
+                              for h in map(story._record(text)[0].get,  # pyright: ignore[reportPrivateUsage] -- shared plan-read frontmatter parser
+                                           ("read_hash", "notes_seen")) if h))
+    past_notes = board._blob_texts(top, seen, follow_notes=True)
+    ref_data: Item = {
+        "blobs": blobs,
+        "texts": texts,
+        "state_files": state_files,
+        "ref_trees": ref_trees,
+        "tip_trees": tip_trees,
+        "ref_copies": ref_copies,
+        "ref_states": ref_states,
+        "docs": docs,
+        "doc_refs": doc_refs,
+        "past_notes": past_notes,
+        "tips": dict(tips),
+    }
+    entry: Item = {"ref_key": cache_key, "ref_data": ref_data}
+    if previous is not None and landed_oid and previous.get("landed_oid") == landed_oid and "landed_data" in previous:
+        entry["landed_oid"] = landed_oid
+        entry["landed_data"] = previous["landed_data"]
+    with _GIT_CACHE_LOCK:
+        _GIT_CACHE[common] = entry
+    return ref_data
+
+
+def landed_history_facts(
+    top: Path, landed: str, landed_oid: str = "",
+) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]], dict[str, str], dict[str, str]]:
+    """Reuse merge dates and task outcomes while the landed commit OID is unchanged."""
+    common = repo._common_path(top)
+    oid = landed_oid or repo.resolve_commit(top, landed)
+    with _GIT_CACHE_LOCK:
+        cached = _GIT_CACHE.get(common)
+        if cached is not None and cached.get("landed_oid") == oid and "landed_data" in cached:
+            return cached["landed_data"]
+    try:
+        newest, first = board_facts.merge_dates(top, landed)
+        dates = {rel: at.isoformat() for rel, (_, date) in newest.items()
+                 if board.STATE.fullmatch(rel) and (at := board._when(date)) is not None}
+        messages = board_facts.task_outcomes(top, landed, newest)
+    except Exception:
+        with _GIT_CACHE_LOCK:
+            _GIT_CACHE.pop(common, None)
+        raise
+    data = (newest, first, dates, messages)
+    with _GIT_CACHE_LOCK:
+        entry = dict(_GIT_CACHE.get(common, {}))
+        entry["landed_oid"] = oid
+        entry["landed_data"] = data
+        _GIT_CACHE[common] = entry
+    return data
+
+
+def eligibility_history(top: Path) -> Item:
+    """Load bulk Git facts for queue eligibility, reusing unchanged ref/tree/blob snapshots."""
+    common = repo._common_path(top)
+    try:
+        landed = story.landed_ref(top)
+        history: Item = {"landed": landed}
+        copies = board._copies(top, landed, history)
+        landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
+        landed_oid = history["tips"][landed_ref]
+        _, _, dates, messages = landed_history_facts(top, landed, landed_oid)
+    except Exception:
+        with _GIT_CACHE_LOCK:
+            _GIT_CACHE.pop(common, None)
+        raise
+    landed_states = {rel: state for rel, state, where in copies if where == landed}
+    states = {match["key"]: state for rel, state in landed_states.items()
+              if (match := board.STATE.fullmatch(rel)) and match["key"] and not match["task"]}
+    history.update(copies=copies, stories=states, dates=dates, messages=messages, states=landed_states)
+    for key in states:
+        states[key] = story.completed(top, key, landed, history)
+    cutoff = (board._when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
+    expired = {rel for rel, at in dates.items() if not rel.endswith("/story.json")
+               and (when := board._when(at)) is not None and when < cutoff}
+    for key, state in states.items():
+        if state.get("status") == "done" and (at := board._when(state.get("finished"))) and at < cutoff:
+            expired.add(repo.state_path(key))
+    history["expired"] = expired
+    transport.seed_history(top, history)
+    return history
 
 
 @dataclass(frozen=True)
@@ -418,7 +581,31 @@ def start_eligibility(
     allowed = set(candidates) if candidates is not None else None
     if allowed is not None and not allowed:
         return EligibilityPlan((), waiting_elsewhere=False)
-    main = history["landed"] if history is not None else story.landed_ref(top)
+    with repo.command_cache(snapshot=True):
+        if history is None:
+            history = eligibility_history(top)
+        else:
+            transport.seed_history(top, history)
+        return _start_eligibility(
+            top, history=history, local=local, unavailable=unavailable, exclude=exclude,
+            in_flight=in_flight, allowed=allowed, record_waits=record_waits, prs=prs, merged_prs=merged_prs,
+        )
+
+
+def _start_eligibility(
+    top: Path,
+    *,
+    history: Item,
+    local: Iterable[str] = (),
+    unavailable: Iterable[str] = (),
+    exclude: Iterable[str] = (),
+    in_flight: Iterable[str] = (),
+    allowed: set[str] | None = None,
+    record_waits: bool = False,
+    prs: dict[str, Item] | None = None,
+    merged_prs: set[str] | None = None,
+) -> EligibilityPlan:
+    main = history["landed"]
     local_set, unavailable_set, exclude_set = set(local), set(unavailable), set(exclude)
     active_children = set(in_flight)
     merged_set, prs_map = merged_prs or set(), prs or {}

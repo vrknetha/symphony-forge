@@ -202,7 +202,14 @@ def unfinished(top: Path, *, prs: list[Item] | None = None,
     Reads local refs, remote-tracking refs, worktrees, runner records and the open PR snapshot
     without invoking gh, fetching, sending notices or changing state.
     """
-    landed = story.landed_ref(top)
+    from forge import workqueue
+
+    if history is None:
+        with repo.command_cache(snapshot=True):
+            landed = story.landed_ref(top)
+            if repo.run("git", "rev-parse", "-q", "--verify", f"{landed}^{{commit}}", cwd=top).returncode == 0:
+                return unfinished(top, prs=prs, history=workqueue.eligibility_history(top))
+    landed = history["landed"] if history is not None else story.landed_ref(top)
     trees = history["worktrees"] if history is not None and "worktrees" in history else story.worktrees(top)
     local_refs, remote_refs = _refs(top, history)
     _, landed_stories, landed_tasks, landed_fixes = _landed_inventory(top, landed, history)
@@ -229,7 +236,8 @@ def unfinished(top: Path, *, prs: list[Item] | None = None,
             continue
         branch = f"story/{key}"
         ref = story.plan_ref(top, key, history)
-        record = story.state_of(top, key, ref, history)
+        record = (repo.read_state(key, trees[branch]) or {}
+                  if ref == branch and branch in trees else story.state_of(top, key, ref, history))
         if record.get("status") in ("done", "dropped"):
             continue
         if story.completed(top, key, landed, history).get("status") == "done":
