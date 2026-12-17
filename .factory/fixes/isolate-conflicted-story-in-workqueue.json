@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-17T07:49:55.050274+00:00",
+  "base": "41a0d37186a9c59c05c4909c37ed73dbd671e70a",
+  "branch": "fix/isolate-conflicted-story-in-workqueue",
+  "done_when": "A single story whose plan cannot be read or merged (such as local vs published plan conflict raising Refused) is isolated as its own blocker in workqueue.start_eligibility so unrelated approved stories still auto-start in the runner and appear in forge next --queue, with command-level tests covering both new and upgraded repos",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T07:49:55.033737+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "One conflicted or unreadable story plan raises Refused inside workqueue and stops the background runner from auto-starting every other approved story in the repo"
+}
