@@ -576,13 +576,38 @@ def needs_ci_submission(top: Path, item: str, tree: Path | None, state: dict[str
     return repo.run("git", "merge-base", "--is-ancestor", default_tip, head, cwd=tree).returncode != 0
 
 
-def land_item_pools(top: Path, item: str, tree: Path | None, state: dict[str, Any], *,
+def land_pool_entry(top: Path, item: str, tree: Path | None, state: dict[str, Any], *,
                     base: str, is_ready: bool, pr: dict[str, Any] | None = None,
-                    merged: bool = False) -> set[str]:
-    """Return CI pools needed for a land-queue item, or empty when existing green checks suffice."""
-    if not needs_ci_submission(top, item, tree, state, base=base, is_ready=is_ready, pr=pr, merged=merged):
-        return set()
-    return target_pools(top, tree, base=base)
+                    merged: bool = False) -> tuple[tuple[Any, ...], set[str]]:
+    """Return (metadata, active CI pools) for a land-queue item."""
+    raw = target_pools(top, tree, base=base)
+    active = raw if needs_ci_submission(top, item, tree, state, base=base, is_ready=is_ready, pr=pr, merged=merged) else set()
+    return (tree, state, is_ready, pr, merged, raw), active
+
+
+def refresh_land_pools(top: Path, default: str, item_pools: dict[str, set[str]],
+                       item_meta: dict[str, tuple[Any, ...]], finished: set[str]) -> None:
+    """Re-evaluate ready-PR CI pool exemptions after another merge advances the default branch."""
+    from forge import repo
+
+    repo.run("git", "fetch", "-q", "origin", default, cwd=top)
+    base = f"origin/{default}"
+    for other, (tree, state, is_ready, active_pr, was_merged, raw) in item_meta.items():
+        if other not in finished and not item_pools.get(other):
+            if needs_ci_submission(top, other, tree, state, base=base, is_ready=is_ready, pr=active_pr, merged=was_merged):
+                item_pools[other] = raw
+
+
+def land_pool_blocked(item: str, item_pools: dict[str, set[str]], item_meta: dict[str, tuple[Any, ...]],
+                      busy_pools: set[str], ready_to_merge: set[str], running: dict[str, Any],
+                      slots: dict[str, str], slot_wait: str) -> bool:
+    """Block CI admissions targeting busy pools, and serialize exempted ready merges while a pool is busy."""
+    if item_pools[item] & busy_pools:
+        return True
+    if busy_pools and not item_pools[item] and (item_meta[item][5] & busy_pools):
+        return any(other != item and other in running and slots.get(other) != slot_wait and not item_pools[other]
+                   for other in ready_to_merge)
+    return False
 
 
 def ci_wait_detail(pools: list[str] | set[str], *, unknown: bool = False) -> tuple[str, str]:
@@ -680,9 +705,7 @@ def runner_conflicts_with_waiting(top: Path, default: str, item: str, tree: Path
     deps = item_dependencies(top, item, state)
     stacked = state.get("stacked_on")
     for dep in deps:
-        if dep in waiting_trees:
-            return True
-        if dep != stacked and not task._merged(f"origin/{default}", dep, top):
+        if (waiting_trees or dep != stacked) and not task._merged(f"origin/{default}", dep, top):
             return True
     if not waiting_trees or tree is None:
         return False

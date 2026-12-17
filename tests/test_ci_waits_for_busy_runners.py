@@ -166,17 +166,20 @@ def test_4_runner_yields_merge_priority_and_isolates_ci_pools(client, monkeypatc
 
     _start_task(env, monkeypatch, "SHOP-1/BASE", 1, {"shared.py": _edit(1, "base")}, close_it=True)
     _advance_remote_main(env)
-    # Unstacked, disjoint-file dependency (only After: BASE in plans/SHOP-1.md).
+    # Unstacked, disjoint-file dependency (only After: BASE in plans/SHOP-1.md), plus a child stacked
+    # on DEP (transitive dependency: BASE <- DEP <- dep-child).
     _start_task(env, monkeypatch, "SHOP-1/DEP", 3, {"dep.py": "DEP = True\n"})
-    _qfix(env, monkeypatch, "child", 4, {"child.py": "CHILD = True\n"}, parent="task/SHOP-1-BASE")
-    _qfix(env, monkeypatch, "shared", 5, {"shared.py": _edit(7, "shared")})
-    _docs_fix(env, monkeypatch, "docs-free", 6, {"docs/guide.md": "Plain docs update.\n"})
-    _qfix(env, monkeypatch, "code-gpu", 7, {"code.py": "CODE = True\n"})
+    _qfix(env, monkeypatch, "dep-child", 4, {"dep_child.py": "DEP_CHILD = True\n"}, parent="task/SHOP-1-DEP")
+    _qfix(env, monkeypatch, "child", 5, {"child.py": "CHILD = True\n"}, parent="task/SHOP-1-BASE")
+    _qfix(env, monkeypatch, "shared", 6, {"shared.py": _edit(7, "shared")})
+    _docs_fix(env, monkeypatch, "docs-free", 7, {"docs/guide.md": "Plain docs update.\n"})
+    _qfix(env, monkeypatch, "code-gpu", 8, {"code.py": "CODE = True\n"})
 
     docs_merged = env.repo.bin / f"merged-{_number('fix/docs-free')}"
     code_merged = env.repo.bin / f"merged-{_number('fix/code-gpu')}"
     base_merged = env.repo.bin / f"merged-{_number('task/SHOP-1-BASE')}"
     dep_merged = env.repo.bin / f"merged-{_number('task/SHOP-1-DEP')}"
+    dep_child_merged = env.repo.bin / f"merged-{_number('fix/dep-child')}"
     child_merged = env.repo.bin / f"merged-{_number('fix/child')}"
     shared_merged = env.repo.bin / f"merged-{_number('fix/shared')}"
     base_waiting = env.tmp / "runner-base-waiting"
@@ -208,18 +211,23 @@ if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
         'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:',
         hook + 'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:', 1), encoding="utf-8")
 
-    # Register repo and start the real background runner.
-    runner_env = {k: v for k, v in os.environ.items() if k != "FORGE_NO_RUNNER"}
-    runner_env["PYTHONPATH"] = os.pathsep.join(filter(None, (str(ROOT / "src"), runner_env.get("PYTHONPATH"))))
-    proc = subprocess.Popen(
-        [sys.executable, "-c",
-         "from pathlib import Path; from forge import machine, runner; "
-         "machine.remember(Path.cwd()); raise SystemExit(runner.main())"],
-        cwd=env.repo.path, env=runner_env, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-    )
+    # Start the real background runner through the CLI boundary (`forge lanes`).
+    state_dir = Path(os.environ.get("APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME")
+                     or Path.home() / ("AppData/Roaming" if os.name == "nt" else ".config")) / "forge"
+    runner_info = state_dir / "runner.json"
+    monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
+    monkeypatch.delenv("CI", raising=False)
+    woke = env.repo.forge("lanes")
+    assert woke.returncode == 0, woke.stdout + woke.stderr
+    _until(lambda: runner_info.exists(), "background runner to write runner.json")
+    runner_pid = json.loads(runner_info.read_text("utf-8"))["pid"]
+
     reviews_file = env.tmp / "review-starts.jsonl"
     runner_log = env.repo.path / ".git" / "forge" / "runner.log"
+    gh_timed = env.repo.bin / "gh-timed.jsonl"
+
+    def runner_alive() -> bool:
+        return runner_info.exists()
 
     def log_text() -> str:
         return runner_log.read_text("utf-8") if runner_log.exists() else ""
@@ -228,6 +236,10 @@ if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
         if not reviews_file.exists():
             return []
         return [json.loads(line)["fix"] for line in reviews_file.read_text("utf-8").splitlines() if line.strip()]
+
+    def pr_exists(branch: str) -> bool:
+        return any(json.loads(p.read_text("utf-8")).get("headRefName") == branch
+                   for p in env.repo.bin.glob("pr-*.json"))
 
     def local_built() -> bool:
         out = env.repo.git("worktree", "list", "--porcelain")
@@ -240,58 +252,83 @@ if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
             if time.monotonic() >= deadline:
                 pytest.fail(
                     f"timed out waiting for {what}: base_waiting={base_waiting.exists()} "
-                    f"docs={docs_merged.exists()} local={local_built()} "
-                    f"worktrees={env.repo.git('worktree', 'list', '--porcelain')}\n"
+                    f"docs={docs_merged.exists()} local={local_built()} alive={runner_alive()}\n"
                     f"runner.log:\n{log_text()}"
                 )
             time.sleep(0.1)
 
     try:
         # Phase 1: base waits with gpu queued & ubuntu-24.04 running -> docs-free merges and
-        # unstarted SHOP-1/LOCAL starts & builds locally while GPU CI and DEP/child/shared stay blocked.
+        # unstarted SHOP-1/LOCAL starts & builds locally while GPU CI and DEP/dep-child/child/shared stay blocked.
         wait_state(lambda: (base_waiting.exists() and docs_merged.exists() and local_built())
-                   or proc.poll() is not None,
+                   or not runner_alive(),
                    "docs-free and local build while base waits on gpu")
-        assert proc.poll() is None, log_text()
+        assert runner_alive(), log_text()
         assert docs_merged.exists() and local_built(), log_text()
         assert not base_merged.exists() and not dep_merged.exists() and not code_merged.exists(), log_text()
-        assert "code-gpu" not in reviewed() and "child" not in reviewed() and "shared" not in reviewed(), reviewed()
+        assert "[SHOP-1/DEP]" not in log_text() and not pr_exists("task/SHOP-1-DEP"), log_text()
+        assert "[dep-child]" not in log_text() and not pr_exists("fix/dep-child"), log_text()
+        assert all(name not in reviewed() for name in ("code-gpu", "dep-child", "child", "shared")), reviewed()
 
         # An already-green PR on current origin/main needs no new CI submission and merges while gpu is queued.
-        _qfix(env, monkeypatch, "green-ready", 8, {"green.py": "GREEN = True\n"})
-        assert env.repo.forge("close", "green-ready").returncode == 0
-        green_merged = env.repo.bin / f"merged-{_number('fix/green-ready')}"
-        env.repo.git("fetch", "-q", "origin", "main")
-        queue_out = env.repo.forge("next", "--queue")
+        with monkeypatch.context() as paused:
+            paused.setenv("FORGE_NO_RUNNER", "1")
+            _qfix(env, monkeypatch, "green-ready", 9, {"green.py": "GREEN = True\n"})
+            assert env.repo.forge("close", "green-ready").returncode == 0
+            green_merged = env.repo.bin / f"merged-{_number('fix/green-ready')}"
+            env.repo.git("fetch", "-q", "origin", "main")
+            queue_out = env.repo.forge("next", "--queue")
         assert queue_out.returncode == 0, queue_out.stdout + queue_out.stderr
         green_line = next(line for line in queue_out.stdout.splitlines() if "[green-ready]" in line)
         assert "Can start now" in green_line and "Merge the changes." in green_line, green_line
-        _until(lambda: green_merged.exists() or proc.poll() is not None,
-               "already-green PR to merge while gpu stays queued")
-        assert proc.poll() is None and green_merged.exists(), log_text()
-        assert "code-gpu" not in reviewed(), reviewed()
+        assert env.repo.forge("lanes").returncode == 0  # nudge runner
+        wait_state(lambda: green_merged.exists() or not runner_alive(),
+                   "already-green PR to merge while gpu stays queued")
+        assert runner_alive() and green_merged.exists(), log_text()
+        assert "code-gpu" not in reviewed() and "[SHOP-1/DEP]" not in log_text() and "[dep-child]" not in log_text(), log_text()
 
-        # Phase 2: gpu clears (in_progress) -> code-gpu merges automatically while DEP/child/shared stay blocked.
+        # Phase 2: gpu clears (in_progress) -> code-gpu merges automatically while DEP/dep-child/child/shared stay blocked.
         release_gpu.touch()
-        _until(lambda: code_merged.exists() or proc.poll() is not None,
-               "code-gpu to merge once gpu pool clears")
-        assert proc.poll() is None, log_text()
+        wait_state(lambda: code_merged.exists() or not runner_alive(),
+                   "code-gpu to merge once gpu pool clears")
+        assert runner_alive(), log_text()
         assert code_merged.exists() and not base_merged.exists(), log_text()
-        assert not dep_merged.exists() and "child" not in reviewed() and "shared" not in reviewed(), reviewed()
+        assert "[SHOP-1/DEP]" not in log_text() and not pr_exists("task/SHOP-1-DEP"), log_text()
+        assert "[dep-child]" not in log_text() and not pr_exists("fix/dep-child"), log_text()
+        assert all(name not in reviewed() for name in ("dep-child", "child", "shared")), reviewed()
 
-        # Phase 3: base merges -> disjoint After dependency DEP, stacked child and overlapping shared all merge.
-        _until(lambda: (base_merged.exists() and dep_merged.exists()
-                        and child_merged.exists() and shared_merged.exists())
-               or proc.poll() is not None, "base, dep, child and shared to merge")
-        assert base_merged.exists() and dep_merged.exists() and child_merged.exists() and shared_merged.exists(), log_text()
+        # Phase 3: base merges -> disjoint After dependency DEP merges -> stacked dep-child, child and shared merge.
+        wait_state(lambda: (base_merged.exists() and dep_merged.exists() and dep_child_merged.exists()
+                            and child_merged.exists() and shared_merged.exists()
+                            and "[dep-child] Merged dep-child" in log_text())
+                   or not runner_alive(), "base, dep, dep-child, child and shared to merge", timeout=90.0)
+        assert (base_merged.exists() and dep_merged.exists() and dep_child_merged.exists()
+                and child_merged.exists() and shared_merged.exists()), log_text()
         assert reviewed().count("code-gpu") == 1, reviewed()
+
+        # Prove strict dependency start order: both DEP's and stacked dep-child's first observable
+        # starts follow BASE's merge (while BASE yielded merge priority), and dep-child merges after DEP.
+        timed = [json.loads(line) for line in gh_timed.read_text("utf-8").splitlines() if line.strip()]
+        base_merge_at = max(row["at"] for row in timed if row["args"][:3] == ["pr", "merge", _number("task/SHOP-1-BASE")])
+        dep_first_at = min(row["at"] for row in timed if "task/SHOP-1-DEP" in row["args"])
+        dep_merge_at = max(row["at"] for row in timed if row["args"][:3] == ["pr", "merge", _number("task/SHOP-1-DEP")])
+        dep_child_first_at = min(row["at"] for row in timed if "fix/dep-child" in row["args"])
+        dep_child_merge_at = max(row["at"] for row in timed if row["args"][:3] == ["pr", "merge", _number("fix/dep-child")])
+        assert base_merge_at < dep_first_at, (base_merge_at, dep_first_at, log_text())
+        assert base_merge_at < dep_child_first_at, (base_merge_at, dep_child_first_at, log_text())
+        assert dep_merge_at < dep_child_merge_at, (dep_merge_at, dep_child_merge_at, log_text())
+        full_log = log_text()
+        assert full_log.index("[SHOP-1/BASE] Merged SHOP-1/BASE") < full_log.index("[SHOP-1/DEP] Closing SHOP-1/DEP."), full_log
+        assert full_log.index("[SHOP-1/BASE] Merged SHOP-1/BASE") < full_log.index("[dep-child] Closing dep-child."), full_log
+        assert full_log.index("[SHOP-1/DEP] Merged SHOP-1/DEP") < full_log.index("[dep-child] Merged dep-child"), full_log
     finally:
         release_gpu.touch()
-        if proc.poll() is None:
-            proc.terminate()
+        if runner_info.exists():
             try:
-                proc.wait(timeout=15)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait(timeout=10)
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(runner_pid)], capture_output=True)
+                else:
+                    os.kill(runner_pid, 15)
+            except OSError:
+                pass
         _end_left(env.tmp)

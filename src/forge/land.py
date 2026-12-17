@@ -915,7 +915,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     default = repo.default_branch(top)
     hold = repo.merge_setting(top) == "agent"
     live = {run.get("item") for run in machine.entries() if run.get("repo_root") == top.as_posix()}
-    changes, needs, stacked, branches, item_pools = [], {}, {}, {}, {}
+    changes, needs, stacked, branches, item_pools, item_meta = [], {}, {}, {}, {}, {}
     ready_to_merge = set()
     prs = {pr.get("headRefName"): pr for pr in board._machine_prs(top)}
     for branch, tree in _item_worktrees(top):
@@ -969,7 +969,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                 changes.append((age, item, files, is_ready))
                 stacked[item] = checks.github.item_dependencies(top, item, state)
                 branches[item] = branch
-                item_pools[item] = checks.github.land_item_pools(
+                item_meta[item], item_pools[item] = checks.github.land_pool_entry(
                     top, item, tree, state, base=f"origin/{default}", is_ready=is_ready, pr=active_pr, merged=merged)
     changes.sort()
     queued = {item: age for age, item, *_ in changes}
@@ -1046,7 +1046,8 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                         and slots.get(other) != SLOT_WAIT and not (item_pools[other] & busy_pools)
                         for other in ready_to_merge - finished):
                     continue
-                if item_pools[item] & busy_pools:
+                if checks.github.land_pool_blocked(
+                        item, item_pools, item_meta, busy_pools, ready_to_merge, running, slots, SLOT_WAIT):
                     continue
                 # Keep queue order: the next change starts once every started one has entered close.
                 if any(child.poll() is None and f"Closing {other}." not in lines
@@ -1100,6 +1101,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                     say(f"{item} is ready for a human merge.")
                 elif child.returncode == 0 and _merged(top, branches[item]):
                     merged.append(item)
+                    checks.github.refresh_land_pools(top, default, item_pools, item_meta, finished)
                     say(f"{item} merged.")
                 elif child.returncode == 0:  # exit 0 is not a merge: GitHub must say so
                     after = next((line[len("Next: "):] for line in reversed(lines) if line.startswith("Next: ")),

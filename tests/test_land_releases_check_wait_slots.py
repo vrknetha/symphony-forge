@@ -482,15 +482,18 @@ def test_3_ready_pr_check_wait_yields_merge_priority_and_isolates_ci_pools(clien
 
     _start_task(env, monkeypatch, "SHOP-1/BASE", 1, {"shared.py": _edit(1, "base")}, close_it=True)
     _advance_remote_main(env)
-    # Already green against current origin/main -> needs no new CI submission, even while GPU is queued.
+    # Two already-green PRs against current origin/main: the first merges without submitting CI,
+    # advancing origin/main so the second now needs a GPU refresh and must be withheld until GPU clears.
     _fix(env, monkeypatch, "green-ready", 2, {"green.py": "GREEN = True\n"})
     assert env.repo.forge("close", "green-ready").returncode == 0
+    _fix(env, monkeypatch, "green-ready-2", 3, {"green2.py": "GREEN2 = True\n"})
+    assert env.repo.forge("close", "green-ready-2").returncode == 0
     # Unstacked, disjoint-file dependency (only After: BASE in plans/SHOP-1.md).
-    _start_task(env, monkeypatch, "SHOP-1/DEP", 3, {"dep.py": "DEP = True\n"})
-    _fix(env, monkeypatch, "child", 4, {"child.py": "CHILD = True\n"}, parent="task/SHOP-1-BASE")
-    _fix(env, monkeypatch, "shared", 5, {"shared.py": _edit(7, "shared")})
-    _docs_fix(env, monkeypatch, "docs-free", 6, {"docs/guide.md": "Plain docs update.\n"})
-    _fix(env, monkeypatch, "code-gpu", 7, {"code.py": "CODE = True\n"})
+    _start_task(env, monkeypatch, "SHOP-1/DEP", 4, {"dep.py": "DEP = True\n"})
+    _fix(env, monkeypatch, "child", 5, {"child.py": "CHILD = True\n"}, parent="task/SHOP-1-BASE")
+    _fix(env, monkeypatch, "shared", 6, {"shared.py": _edit(7, "shared")})
+    _docs_fix(env, monkeypatch, "docs-free", 7, {"docs/guide.md": "Plain docs update.\n"})
+    _fix(env, monkeypatch, "code-gpu", 8, {"code.py": "CODE = True\n"})
 
     code_merged = env.repo.bin / f"merged-{_number('fix/code-gpu')}"
     fallback_mode = env.tmp / "fallback-mode"
@@ -563,6 +566,7 @@ if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
                "additional polls with free land slot while gpu stays queued")
         so_far = out_file.read_text("utf-8")
         assert "Starting code-gpu." not in so_far, so_far
+        assert "Starting green-ready-2." not in so_far, so_far
         assert all(f"Starting {blocked}." not in so_far for blocked in ("SHOP-1/DEP", "child", "shared")), so_far
         queued_view = env.repo.forge("next", "--queue")
         assert queued_view.returncode == 0, queued_view.stdout + queued_view.stderr
@@ -578,6 +582,7 @@ if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
         assert snap_fb.get("queued_pools") == ["gpu"] and snap_fb.get("running_pools") == ["ubuntu-24.04"], snap_fb
         assert not snap_fb.get("unknown_queued"), snap_fb
         assert "Starting code-gpu." not in out_file.read_text("utf-8"), out_file.read_text("utf-8")
+        assert "Starting green-ready-2." not in out_file.read_text("utf-8"), out_file.read_text("utf-8")
 
         # Phase 3: clear gpu -> code-gpu resumes automatically once; DEP/child/shared stay blocked until BASE merges.
         release_gpu.touch()
@@ -591,10 +596,12 @@ if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
 
     output = out_file.read_text("utf-8")
     lines = output.splitlines()
-    assert "Merged (7):" in output, output
+    assert "Merged (8):" in output, output
     assert lines.index("docs-free merged.") < lines.index("Starting code-gpu."), output
+    assert lines.index("green-ready merged.") < lines.index("Starting green-ready-2."), output
     assert lines.index("green-ready merged.") < lines.index("Starting code-gpu."), output
     assert lines.index("code-gpu merged.") < lines.index("SHOP-1/BASE merged."), output
     for blocked in ("SHOP-1/DEP", "child", "shared"):
         assert lines.index("SHOP-1/BASE merged.") < lines.index(f"Starting {blocked}."), output
     assert lines.count("Starting code-gpu.") == 1, output
+    assert lines.count("Starting green-ready-2.") == 1, output
