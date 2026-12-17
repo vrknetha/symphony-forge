@@ -5,7 +5,7 @@
   "done_when": "1) forge-slack manifest adds channels:read and users:read (and documents groups:read alongside groups:history for private channels); 2) forge-slack setup and runtime send/listen auto-discover channel human members ([people] name->U...) via conversations.members and users.info merged under explicit overrides (degrading cleanly on missing_scope for older apps with a one-line scope tip) and setup prints discovered channel bot B0... IDs for explicit [bots]/[slack.bots] approval; 3) slack_transport wakes our primary session when an authorized [bots] app mentions our user or bot ID inline even without --to or when another recipient is listed first (ignoring self-posts unless addressed to another local session) and tests assert full delivered body text; 4) forge-slack send supports multiple --to recipients (repeated --to or comma-separated) resolving names to <@USER_ID> tags; 5) synced coordinator guides (run-reference.md, skill.md) instruct coordinators to always tag people or bots with <@USER_ID> or --to <name> instead of plain names when expecting a reply, verified for new and upgraded repos",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "known": [
     {
@@ -105,8 +105,8 @@
       "gain": 3,
       "harm": 3,
       "line": 118,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the shortened wording in skill.md because run-reference.md already states the full rule and skill.md stays under the 61,500-byte limit.",
       "round": 3,
       "security": false,
       "title": "Not done: 5) The synced skill must require tagging when expecting a reply",
@@ -131,7 +131,13 @@
     "branch_diff": "99338de48f68b345ea659d83df0ee19172436b8f8bccb9336a54f9fa177124a9",
     "changed": "dbe2e11a721f9f9a4c9984146ab422a4ea0f7968e5727d0cbab0a9f2031ff0db",
     "commit": "4c1ad40ea8a92c4f92c2669db40ed980ec09f446",
-    "dismissals": [],
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the shortened wording in skill.md because run-reference.md already states the full rule and skill.md stays under the 61,500-byte limit.",
+        "finding": 2
+      }
+    ],
     "family": "codex",
     "finding_numbers": {
       "1": 7,
@@ -171,10 +177,10 @@
       "review_level": "P1",
       "tests_workflows": "3920097b4c4a6d097ff645fa37b1934879def045458f5a904b4cd25187901596"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 4,
-  "status": "hotspot",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T09:36:34.194116+00:00",
@@ -228,12 +234,23 @@
       "at": "2026-12-17T17:25:18.341026+00:00",
       "round": 4,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-17T17:32:06.305331+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 4,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-17T17:25:18.341026+00:00",
+    "by": "owner",
+    "choice": "accept",
     "file": "src/forge/templates/skill.md",
-    "wait_id": "cdc89635-a7d3-47de-bd8c-b3b3626a5fce"
+    "reason": "Owner accepted the shortened wording in skill.md because run-reference.md already states the full rule and skill.md stays under the 61,500-byte limit.",
+    "wait_id": "cdc89635-a7d3-47de-bd8c-b3b3626a5fce",
+    "worker_round": 4
   },
   "stuck": {
     "close": "bcdea420-387f-4f94-aaea-c1c712f04804",
@@ -242,10 +259,11 @@
     "round": 3
   },
   "touch_ids": [
-    "44a0afaf9012032de15f6f05"
+    "44a0afaf9012032de15f6f05",
+    "46afd3b2ad4ea73639babcbc"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Coordinators have to hunt manually for channel U... people IDs and B0... bot IDs, authorized bot messages tagging multiple people inline without --to are dropped, --to only accepts one recipient, and guides do not warn against plain names",
   "worker": "antigravity"
 }
