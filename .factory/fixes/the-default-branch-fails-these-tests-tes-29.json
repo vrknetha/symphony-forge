@@ -28,5 +28,10 @@
   },
   "touch_tracking": true,
   "why": "The default branch fails these tests: tests/test_agent_lane_prioritizes_dependencies.py::test_1_waiting_prerequisites_start_first_and_explain_their_place[scope-only-draft-new], tests/test_board_logins.py::test_8_approval_identity_comes_from_the_approvers_own_record[local], tests/test_machine_views.py::test_1_board_shows_stories_workers_checks_and_findings[live read], tests/test_owner_decides_at_the_round_limit.py::test_3_the_cold_read_limit_gives_high_harm_a_round_and_keeps_legacy_stops[SHOP-legacy high], tests/test_owner_decides_at_the_round_limit.py::test_3_the_cold_read_limit_gives_high_harm_a_round_and_keeps_legacy_stops[SHOP-legacy repeat], tests/test_personal_reader_sdk.py::test_4_setup_prepares_only_selected_routes, tests/test_reviewchoice_rounds.py::test_3_cold_read_and_task_review_round_limits_are_configurable[cold-default], tests/test_runner_wait_for_stop.py::test_6_wait_keeps_saved_stops_on_a_new_repo, tests/test_score_bar.py::test_5_stop_questions_rank_open_notes_in_one_table[init], tests/test_shortplan_docs.py::test_2_you_approve_only_the_top_part, tests/test_task_starts_after_story_merges.py::test_1_older_content_on_main_does_not_refuse_a_new_story_copy, tests/test_two_round_limit.py::test_2_round_two_checks_earlier_notes_and_new_high_harm_gaps[SHOP], tests/test_two_round_limit.py::test_2_round_two_checks_earlier_notes_and_new_high_harm_gaps[invoices]",
-  "worker": "antigravity"
+  "worker": "antigravity",
+  "worker_question": {
+    "at": "2026-12-17T08:18:37.031687+00:00",
+    "question": "Question:\nAll 13 tests already pass on the default branch after the previous fix merged, so no code change is needed. Should we drop this duplicate fix?",
+    "wait_id": "a0da6f58-2cb2-4d29-974f-e745a242e49f"
+  }
 }
