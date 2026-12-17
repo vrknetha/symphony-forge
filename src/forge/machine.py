@@ -159,7 +159,7 @@ def remember(top: Path) -> None:
 
 def _unblocks(top: Path, item: str) -> bool:
     """Read current plans and merge state locally; admission needs no board or GitHub history."""
-    from forge import board, plan_scope, story, task
+    from forge import board, plan_scope, story, task, work_queue
 
     landed = story.landed_ref(top)
     paths = set(repo.git("ls-tree", "-r", "--name-only", landed, "--", ".factory/stories", cwd=top).splitlines())
@@ -173,7 +173,7 @@ def _unblocks(top: Path, item: str) -> bool:
                 if story.json_of(text).get("status") == "done"}
     busy = task._started(landed, top)
     for key in keys - finished:
-        parts = task.rows(task.sections(story._plan(top, key)))
+        parts = task.rows(task.sections(work_queue.read_plan(top, key)[0]))
         for tid, part in parts.items():
             dependent = f"{key}/{tid.strip('` ')}"
             if repo.state_path(dependent) in paths:

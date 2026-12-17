@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board.py\tA conflicted story plan can still raise Refused while building board item details.",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 325,
+      "text": "A conflicted story plan can still raise Refused while building board item details.",
+      "from": "worker",
+      "item": "isolate-conflicted-story-in-workqueue",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/work_queue.py\tNot done: An inaccessible story plan can still abort workqueue.start_eligibility\tisolate-conflicted-story-in-workqueue",
+      "kind": "bug",
+      "path": "src/forge/work_queue.py",
+      "line": 39,
+      "text": "Not done: An inaccessible story plan can still abort workqueue.start_eligibility",
+      "from": "blocking",
+      "item": "isolate-conflicted-story-in-workqueue",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workqueue.py\tNot done: Unreadable stories awaiting approval lose their individual blocker\tisolate-conflicted-story-in-workqueue",
+      "kind": "bug",
+      "path": "src/forge/workqueue.py",
+      "line": 665,
+      "text": "Not done: Unreadable stories awaiting approval lose their individual blocker",
+      "from": "blocking",
+      "item": "isolate-conflicted-story-in-workqueue",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_conflicted_plan_isolation.py\tTest: The command proof does not establish that start_eligibility returns the story blocker\tisolate-conflicted-story-in-workqueue",
+      "kind": "bug",
+      "path": "tests/test_conflicted_plan_isolation.py",
+      "line": 132,
+      "text": "Test: The command proof does not establish that start_eligibility returns the story blocker",
+      "from": "blocking",
+      "item": "isolate-conflicted-story-in-workqueue",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

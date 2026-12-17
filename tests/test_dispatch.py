@@ -25,11 +25,13 @@ from pathlib import Path
 
 import pytest
 
+from conftest import IDLE_MACHINE, ROOT
 from ssh_host import machine as make_host
+from test_codex_worker import _codex_repo
 from test_ssh_build_round import _stub, _task
 
-pytestmark = [pytest.mark.platform,
-              pytest.mark.skipif(os.name == "nt", reason="the test machine runs shell scripts")]
+pytestmark = pytest.mark.platform
+shell_guest = pytest.mark.skipif(os.name == "nt", reason="the test machine runs shell scripts")
 
 STORY = "FORGE-DISPATCH-1"
 
@@ -98,6 +100,7 @@ class _Runner:
                 proc.wait(timeout=10)
 
 
+@shell_guest
 @pytest.mark.parametrize("case", [
     "laptop_worker", "laptop_load", "laptop_memory", "ssh_full", "both_full_free_ssh_first",
 ])
@@ -192,6 +195,7 @@ def test_3_free_machine_starts_and_queue_names_wait(repo, gh, monkeypatch, sdk_d
         run.close()
 
 
+@shell_guest
 @pytest.mark.parametrize("mode", ["distinct_hosts", "shared_host"])
 def test_4_box_clones_apply_per_host_capacity_limits(repo, gh, monkeypatch, sdk_data, tmp_path, mode):
     host_a, _, _, _ = _task(repo, monkeypatch, sdk_data, codex_fast="off")
@@ -263,3 +267,152 @@ def test_4_box_clones_apply_per_host_capacity_limits(repo, gh, monkeypatch, sdk_
     finally:
         host_a.hold("input.bundle", False)
         run.close()
+
+
+# Implements the Linux host's replies over SSH. The controller still probes, reserves,
+# sends the bundle and request, and consumes capacity updates through real Forge subprocesses.
+SSH_DISPATCH = """import json
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+root = Path(__file__).parent
+script = sys.argv[-1]
+busy = root / "ssh-full"
+if "forge lanes --json" in script:
+    print(sys.argv[1])
+    print(json.dumps(dict(busy=busy.exists(), agents=dict(size=1, entries=[]))))
+elif "last_sent" in script:
+    closed = threading.Event()
+    def read_eof():
+        sys.stdin.buffer.read()
+        closed.set()
+    threading.Thread(target=read_eof, daemon=True).start()
+    old = None
+    while not closed.is_set():
+        available = int(not busy.exists())
+        if available != old:
+            print(json.dumps(dict(available=available, active=[],
+                                  reason="" if available else "all worker places are in use")), flush=True)
+            old = available
+        closed.wait(0.05)
+elif 'cat > "$run/input.bundle"' in script:
+    assert sys.stdin.buffer.read(32).startswith(b"# v"), "expected a Git bundle"
+    sys.stdin.buffer.read()
+elif "nohup" in script:
+    request = json.load(sys.stdin)
+    (root / ("remote-" + request["item"] + "-" + str(os.getpid()))).touch()
+    deadline = time.monotonic() + 120
+    while not (root / "finish").exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    # Disconnect during teardown. This check owns dispatch, not result collection.
+    sys.exit(255)
+else:
+    sys.exit(255)
+"""
+
+
+@pytest.mark.timeout(240)
+@pytest.mark.parametrize("full", ["laptop", "ssh"])
+def test_5_runner_dispatches_and_retries_when_capacity_returns(repo, gh, monkeypatch, sdk_data, full):
+    """Prove the runner starts both rounds even if one destination is full, then retries on
+    release. The manual cases above miss a runner that stops dispatching before work admission.
+    Check the fix at each destination so two active lanes cannot hide a duplicate dispatch.
+    Use the existing process and SDK boundaries without a production seam.
+    """
+    _, local_log = _codex_repo(repo, monkeypatch, sdk_data, client=True, start_task=False)
+    settings = repo.path / "forge.toml"
+    settings.write_text(settings.read_text("utf-8").replace(
+        '\n[models.', '\nboxes = "ssh"\ntools = "codex"\ncodex_fast = "off"\n\n[models.', 1),
+        encoding="utf-8")
+    repo.git("add", "forge.toml")
+    repo.git("commit", "-qm", "Enable SSH for dispatch")
+    repo.git("push", "-q", "origin", "main")
+    state = repo.path / ".git/forge"
+    state.mkdir(exist_ok=True)
+    (state / "box.json").write_text(json.dumps(
+        dict(provider="ssh", host="devbox", clone="/guest/clone")), encoding="utf-8")
+    ssh = repo.bin / "ssh_dispatch.py"
+    ssh.write_text(SSH_DISPATCH, encoding="utf-8")
+    (repo.bin / "sitecustomize.py").write_text(
+        "import os, sys\nfrom pathlib import Path\n"
+        f"sys.path.insert(0, {str(ROOT / 'src')!r})\n"
+        + IDLE_MACHINE
+        + "from forge.adapters import box_ssh, codex\n"
+        + f"box_ssh.SSH[:1] = [sys.executable, {str(ssh)!r}, codex.WANTED]\n"
+        + "os.cpu_count = os.process_cpu_count = lambda: 2\n"
+        + "os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
+        + f"_pressure = Path({str(repo.bin / 'laptop-full')!r})\n"
+        + "machine.memory = lambda: dict(total_bytes=16_000_000_000, "
+        + "available_bytes=500_000_000 if _pressure.exists() else 8_000_000_000)\n",
+        encoding="utf-8")
+    pressure = repo.bin / f"{full}-full"
+    pressure.touch()
+    finish = repo.bin / "finish"
+    local = repo.bin / "local-start"
+    monkeypatch.setenv("STUB_CODEX_TEST_COMMAND", "git --version")
+    monkeypatch.setenv("STUB_CODEX_WAIT_FOR", finish.as_posix())
+    monkeypatch.setenv("STUB_CODEX_WAITING", local.as_posix())
+    queued = ("first-round", "second-round")
+    for item in queued:
+        started = repo.forge("fix", "start", item.replace("-", " "), "--done", f"Finish {item}", "--slug", item)
+        assert started.returncode == 0, started.stdout + started.stderr
+    for _ in range(20):
+        gh.respond("pr", "list", stdout="[]")
+
+    def lanes():
+        status = repo.forge("lanes", "--json")
+        assert status.returncode == 0, status.stderr
+        return {e["item"]: e for e in json.loads(status.stdout)["agents"]["entries"] if e["item"] in queued}
+
+    def remote_starts():
+        return [p.name.removeprefix("remote-").rsplit("-", 1)[0] for p in repo.bin.glob("remote-*-*")]
+
+    def local_starts():
+        return [repo.git("branch", "--show-current", cwd=Path(row["cwd"]))
+                for row in _stub(local_log) if "turn_started" in row]
+
+    runner_log = state / "runner.log"
+
+    def detail():
+        return "\n".join(path.read_text("utf-8", errors="replace") for path in
+                         [runner_log, *state.glob("land-*.log")] if path.exists())
+
+    first_host = "devbox" if full == "laptop" else None
+    with subprocess.Popen(
+        [sys.executable, "-c",
+         "from pathlib import Path; from forge import machine, runner; "
+         "machine.remember(Path.cwd()); raise SystemExit(runner.main())"],
+        cwd=repo.path, stdin=subprocess.DEVNULL,
+    ) as runner:
+        try:
+            def waiting_pair():
+                entries = lanes()
+                return (len(entries) == 2 and sum(e["waiting"] for e in entries.values()) == 1
+                        and (bool(remote_starts()) if first_host else local.exists()))
+
+            _wait_until(waiting_pair, timeout=65, message=detail)
+            entries = lanes()
+            first = next(item for item, entry in entries.items() if not entry["waiting"])
+            second = next(item for item in queued if item != first)
+            assert entries[first].get("host") == first_host and entries[second]["waiting"], entries
+            assert (remote_starts(), local.exists()) == (([first], False) if first_host else ([], True))
+            assert local_starts() == ([] if first_host else [f"fix/{first}"])
+
+            pressure.unlink()
+            _wait_until(lambda: local.exists() and bool(remote_starts()), timeout=45, message=detail)
+            entries = lanes()
+            assert all(item in entries and not entries[item]["waiting"] for item in queued), entries
+            assert remote_starts() == [first if first_host else second]
+            assert local_starts() == [f"fix/{second if first_host else first}"]
+        finally:
+            pressure.unlink(missing_ok=True)
+            finish.touch()
+            try:
+                runner.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                runner.kill()
+                runner.wait(timeout=10)
+    assert runner.returncode == 0, detail()

@@ -119,7 +119,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
-Use `--new` or switch model families to start fresh. Each turn is read-only.
+Use `--new` or switch model families to start fresh. Each turn is read-only. It runs immediately on demand without joining the worker queue.
 [Read-only access](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
 [Fix branch and size rules](close-reference.md#preparing-work-and-proof).
 
@@ -305,6 +305,7 @@ Ask one question at a time, recommendation first. Save each answer before the ne
 
 - Put a choice about an item in its plan's Notes or the recorded choice:
   `forge close <item> --resolve <more|split|accept> --reason "<human's choice>"`.
+  For a fix created by splitting review or sign-off findings, use `more` or `accept`.
 - Save a standing rule or direction with `forge decision new <slug>`. Batch decision
   docs into the next fix; do not open one pull request per decision.
   For a large decision, run `forge read <decision-slug>` before acceptance. Amend the decision

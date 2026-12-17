@@ -19,7 +19,7 @@ from typing import Any
 
 from forge import (agychat, approval, board, board_facts, close, codex, contextsize, gaps, ideas, machine, migration_warnings,
                    intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
-from forge import dependency_time, recovery
+from forge import dependency_time, recovery, work_queue
 from forge.board_facts import queue_listing as _prs
 from forge.read_notes import read_loop as _read_loop
 from forge.task import developer, github_login, owner, sections, start_base, unbuilt_fix
@@ -592,7 +592,7 @@ def _stories(top: Path, history: dict[str, Any] | None = None) -> dict[str, tupl
             continue
         state, doc = repo.read_state(key, path), path / "plans" / f"{key}.md"
         if state is not None and found.get(key, (None, {}, ""))[1].get("status") != "done":
-            found[key] = (path, state, doc.read_text(encoding="utf-8") if doc.is_file() else "")
+            found[key] = (path, state, work_queue.read_doc(doc, history, key))
     for branch in [ref.removeprefix("refs/remotes/origin/") for ref in branch_tips(top)
                    if ref.startswith("refs/remotes/origin/story/")]:
         key = branch.removeprefix("story/")
@@ -607,7 +607,7 @@ def _stories(top: Path, history: dict[str, Any] | None = None) -> dict[str, tupl
             full = f"refs/heads/{ref}" if ref.startswith("story/") else f"refs/remotes/{ref}" if ref.startswith("origin/story/") else ref
             state = history["ref_states"].get(full, {}).get(repo.state_path(key), {})
         if state:
-            found[key] = (story.stories_here(top).get(key), state, story._plan(top, key, history=history))
+            found[key] = (story.stories_here(top).get(key), state, work_queue.read_plan(top, key, history)[0])
     return {key: item for key, item in found.items() if item[1].get("status") != "dropped"}
 
 
@@ -1078,10 +1078,10 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
         if "question" in stop:
             return [f"Forge stopped {label}. Ask the human:", stop["question"],
                     f'Next: cd {repo.quote(str(path or top))} && forge fix allow-large "<reason>"' if stop.get("predicted_files")
-                    else "Next: " + close.REFUSALS["stuck"][1].format(item=item)]
+                    else "Next: " + close.REFUSALS["stuck"][1].format(item=item, choices=owner_choices.review_choices(state, stuck=True))]
         return [f"Close stopped {label}: its review reached the round limit with open findings.",
                 review.stop_question(path or top, item, state),
-                "Next: " + close.REFUSALS["hotspot"][1].format(item=item, **stop)]
+                "Next: " + close.REFUSALS["hotspot"][1].format(item=item, choices=owner_choices.review_choices(state))]
     if question := owner_choices.worker_question(top, item, pr):
         return [f"The worker on {label} asked a question. Ask the human:", question,
                 "Next: " + close.REFUSALS["question"][1].format(item=item)]
@@ -1157,10 +1157,13 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
                        f"Next: {step.format(**values)}{built}"]
 
 
-def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool) -> tuple[str, str]:
+def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool, choice: str | None = None) -> tuple[str, str]:
     """The refusal of --resolve on an item with no open stop; its next step is the one forge next gives."""
     stop = state.get("stop")
     if stop and not stop.get("choice"):
+        if choice == "split" and owner_choices.split_fix(state):
+            return ("This fix already came from a split.",
+                    close.REFUSALS["stuck" if stuck else "hotspot"][1])
         return (close.REFUSALS["bad_choice"][0], close.REFUSALS["stuck"][1]) if stuck else close.REFUSALS["bad_choice"]
     lines = _item(item, item, state, top, top, {}, {})
     step = (lines[-1].removeprefix("Next: ").split("  # ")[0]) if lines else "forge next"

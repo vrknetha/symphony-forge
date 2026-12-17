@@ -157,7 +157,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
 
     res_addr = run_send("--to", "<@U2> ui:", "--session", "main", "Can you review the button spacing?")
     assert res_addr.returncode == 0, res_addr.stderr
-    assert json.loads(res_addr.stdout)["kind"] == "ask"
+    assert json.loads(res_addr.stdout)["kind"] == "fyi"
 
     res_unaddr = run_send("Release notes are staged.")
     assert res_unaddr.returncode == 0, res_unaddr.stderr
@@ -165,10 +165,10 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
 
     posts = _read_posts(posts_log)
     assert len(posts) == 2
-    assert posts[0]["text"] == "<@U2> ui:\nFrom U1 main\n[ask] Can you review the button spacing?"
+    assert posts[0]["text"] == "<@U2> ui:\nFrom U1 main\n[fyi] Can you review the button spacing?"
     _assert_compact_blocks(
         posts[0],
-        "<@U2> (ui) · *❓ Question*\nCan you review the button spacing?",
+        "<@U2> (ui) · *💬 Heads up*\nCan you review the button spacing?",
         f"⚒️ Symphony Forge · U1 (main) · {short_host}",
     )
 
@@ -248,10 +248,10 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
     session_named = run_send("--to", "<@U2> ui:", "--session", "ui", "Using per-session name.")
     assert session_named.returncode == 0, session_named.stderr
     post_session = _read_posts(posts_log)[-1]
-    assert post_session["text"] == "<@U2> ui:\nFrom U1 ui\n[ask] Using per-session name."
+    assert post_session["text"] == "<@U2> ui:\nFrom U1 ui\n[fyi] Using per-session name."
     _assert_compact_blocks(
         post_session,
-        "<@U2> (ui) · *❓ Question*\nUsing per-session name.",
+        "<@U2> (ui) · *💬 Heads up*\nUsing per-session name.",
         "⚒️ Symphony Forge · Pixel (Ravi · ui) · ravi-mbp",
     )
 
@@ -962,7 +962,7 @@ SLACK_GUIDE_TOKENS = (
     "bot_user_id", "<@BOT_USER_ID>",
     "separate Slack app", "main = false", "Antigravity", "T3 Code · Codex",
     "T3 Code · Antigravity", "--session <session> --thread <thread_ts> --ack-ts <ts> --kind <kind>",
-    "`ask` (default when `--to` is set), `handoff`, `blocked`, `decision`, `fyi` (default when `--to` is omitted), `claimed`, or `shipped`",
+    "`fyi` (default for `forge-slack send`, including addressed `--to` messages), `ask` (pass explicit `--kind ask` or start the message with `[ask]`), `handoff`, `blocked`, `decision`, `claimed`, or `shipped`",
     "dry developer wit", "zero puns", "starting work", "still running", "retrying CI", "thanks / got it",
     "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
     "3 turns", "--kind decision", "approval or merge gates",

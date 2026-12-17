@@ -19,6 +19,13 @@ Queue delivery audit:
    release history and guide sync, not the live queue.
 4. No production seam is needed; use the real upgraded command and GitHub test edge.
 
+Installed dispatch audit:
+1. Protect saved queue order and owner holds when the upgraded runner starts waiting parts.
+2. Losing the saved order starts the first plan row first. Losing holds starts the held part.
+3. Extend the existing upgrade journey. Its queue display and orphan recovery do not start
+   multiple waiting parts from an approved plan.
+4. Use the existing installed launcher, runner log, and GitHub stub without a production seam.
+
 Unfinished-work recovery audit:
 1. Protect reclassification and recovery of an existing parked item with a stale Forge pin after
    upgrading to the installed release, and verify the updated stops/questions/teammate-recovery guide.
@@ -56,6 +63,14 @@ Escaped regressions board summary audit:
 3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
    upgrade journey while `tests/test_escapes.py` owns fresh-repo setup and board metric cases.
 4. No production seam is needed; use the real installed `forge fix start` and `forge board --json`.
+
+On-demand ask guide upgrade audit:
+1. Protect syncing the updated `forge ask` on-demand wording into `SKILL.md` and `settings-reference.md`
+   when upgrading an existing repo from an earlier release.
+2. An upgrade could leave stale "in an agent place" guide text in existing repos.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
+   upgrade journey while `tests/test_ask_runs_on_demand_without_queue.py` owns fresh-repo and runtime proofs.
+4. No production seam is needed; inspect the synced guides produced by the real upgrade command.
 """
 
 import hashlib
@@ -79,7 +94,7 @@ from claude_plugin_stub import _claude, _state
 from conftest import REAL_UV, ROOT, Repo, _install
 from guide_text import release_appendix
 from installed_release import installed_target_release, uv_no_index_config  # noqa: F401 -- pytest discovers the imported fixture here
-from test_close import CLEAN, GREEN, blocked, body, env, finding  # noqa: F401 -- pytest discovers the imported env fixture here
+from test_close import CLEAN, GREEN, STORY_DOC, approve_story, blocked, body, env, finding  # noqa: F401 -- pytest discovers the imported env fixture here
 from test_database_boundary_delivery import assert_boundary_guides
 from test_escapes import assert_regression_brief, assert_regression_guides
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
@@ -92,6 +107,7 @@ from test_recorded_wait_and_resume_times import start_tracked_fix
 from test_worker import calls, install_claude
 from test_runner_moves_approved_work_to_merge import (  # noqa: F401 -- pytest fixture import
     _lock_is_free,
+    _runner_exited,
     _runner_lock,
     _wait_for,
     runner_cleanup,
@@ -431,7 +447,12 @@ pytestmark = pytest.mark.platform
 
 @pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_upgrade_to_installed_release_continues_during_runs(
-        upgrade, tmp_path, adopted, monkeypatch):
+        upgrade, tmp_path, adopted, monkeypatch, runner_cleanup):
+    with monkeypatch.context() as before_upgrade:
+        before_upgrade.delenv("FORGE_NO_RUNNER")
+        started = upgrade.repo.forge("lanes")
+        assert started.returncode == 0, started.stdout + started.stderr
+        _wait_for(lambda: _runner_exited(tmp_path))
     history = History(upgrade, monkeypatch, adopted=False)
     history.story()
     merged_url = "https://github.com/acme/shop/pull/321"
@@ -453,6 +474,20 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         full, trimmed = capture_board(upgrade.repo, tmp_path / "before-upgrade")
         before = assert_released_history(full, "ARCHIVE", tag)
         assert assert_released_history(trimmed, "ARCHIVE", tag) == before
+
+    dispatch = "UPGRADE-QUEUE"
+    first, held, last = (f"{dispatch}/{part}" for part in ("T2", "HELD", "T1"))
+    # SHOP/T1 already owns app.py in this upgrade fixture.
+    plan = STORY_DOC.replace("`app.py`", "`save.py`").replace("| T1 | yes |", "| — | yes |").replace(
+        "\n\nNew moving parts: none",
+        "\n| HELD | Keep a basket note | Notes stay with the basket | 1 | `note.py` | none | — | no |"
+        "\n\nNew moving parts: none",
+    )
+    approve_story(upgrade.repo, plan, key=dispatch)
+    # Put an otherwise startable held part between two eligible parts in non-default order.
+    for item, other in ((held, last), (first, held)):
+        moved = upgrade.repo.forge("next", "--move", item, "--before", other)
+        assert moved.returncode == 0, moved.stdout + moved.stderr
 
     release = upgrade.repo.forge("--version").stdout.split()[-1]
     hooks = ".agents/hooks.json"
@@ -550,7 +585,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     runner_dir = upgrade.repo.path / ".git/forge"
     runner_dir.mkdir(parents=True, exist_ok=True)
     (runner_dir / "runner.json").write_text(
-        json.dumps({"stopped": ["SHOP/T1"], "told": {parked_item: parked_sig}}),
+        json.dumps({"stopped": ["SHOP/T1", held], "told": {parked_item: parked_sig}}),
         encoding="utf-8",
     )
     (runner_dir / "runner.log").write_text(
@@ -766,13 +801,16 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "New and adopted repos get runner recovery from setup." in guide
             assert "(excluding upgrade's fix)." in guide
             assert "demonstrable substantial over-engineering" in " ".join(guide.split())
+            assert "runs immediately on demand without joining the worker queue" in " ".join(guide.split())
             close_ref = " ".join(upgrade.repo.git("show", f"{folder}/close-reference.md").split())
-            assert "starts with `Test:` or `Simpler:` waits for the same choice at the review limit" in close_ref
+            assert "An open P1 `Test:` or `Simpler:` finding on a fix goes back to the worker after the first blocked review." in close_ref
             assert "or with `F x H < 2 x C`, becomes a follow-up in Known issues" in close_ref
             assert_unfinished_work_guide(guide)
             settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
             assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref
             assert "Initial migration" not in settings_ref
+            assert "runs immediately on demand without joining the worker queue" in settings_ref
+            assert "in an agent place" not in settings_ref
             deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
             assert "## Mainline Deploy\n" in deployment
             assert "Deploy dev, and wait until dev reports healthy" in deployment
@@ -794,7 +832,9 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 "forge-slack listen", "forge-slack wait", "forge-slack bind",
                 "codex resume", "--replace",
                 "--session <session> --thread <thread_ts> --ack-ts <ts> --kind <kind>",
-                "`ask` (default when `--to` is set), `handoff`, `blocked`, `decision`, `fyi` (default when `--to` is omitted), `claimed`, or `shipped`",
+                "`fyi` (default for `forge-slack send`, including addressed `--to` messages), `ask` (pass explicit `--kind ask` or start the message with `[ask]`), `handoff`, `blocked`, `decision`, `claimed`, or `shipped`",
+                "Slack-flattened single-line Block Kit fallback envelopes",
+                "even when a human message begins with another user or bot mention",
                 "dry developer wit", "zero puns", "starting work", "still running",
                 "retrying CI", "thanks / got it",
                 "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
@@ -948,6 +988,12 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     assert "Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>" in upgrade_review_prompt
     assert "Extra defensive edge cases not promised by the Done-when line are added work" in upgrade_review_prompt
     assert "P1 `Simpler:` under `Raise: Simplicity`" in upgrade_review_prompt
+    assert f"forge work {item}" in simpler_blocked.stderr
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product WHERE id > 2; -- forge-db-ignore: reconcile old orders\n")
+    upgrade.env.reviews(blocked(simpler_note))
+    stopped_review = installed_repo.forge("close", item)
+    assert stopped_review.returncode == 1, stopped_review.stdout + stopped_review.stderr
+    assert "One more round, split or accept?" in stopped_review.stderr
     more_round = installed_repo.forge("close", item, "--resolve", "more", "--reason", "Check upgraded builder brief")
     assert more_round.returncode == 0, more_round.stdout + more_round.stderr
     builder_log = install_claude(upgrade.repo)
@@ -1052,6 +1098,16 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert f"{parked_item} is ready; a human merges its pull request" in offline_after.stdout, offline_after.stdout
         assert f"{orphan_item} is ready; a human merges its pull request" in offline_after.stdout, offline_after.stdout
         assert "This fix pins Forge v1.0.0" not in offline_after.stdout, offline_after.stdout
+        _wait_for(
+            lambda: all(f"Started {item} on " in (runner_dir / "runner.log").read_text("utf-8")
+                        for item in (first, last)),
+            timeout=90,
+            detail=_upgrade_runner_detail,
+        )
+        dispatched = (runner_dir / "runner.log").read_text("utf-8")
+        assert dispatched.index(f"Started {first} on ") < dispatched.index(f"Started {last} on "), dispatched
+        assert upgrade.repo.git("branch", "--list", f"task/{dispatch}-HELD") == "", dispatched
+        assert f"Started {held} on " not in dispatched, dispatched
     finally:
         release_others.touch()
         gh_path.write_text(gh_original, encoding="utf-8")
