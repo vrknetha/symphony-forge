@@ -33,11 +33,11 @@ LIBRARIES = frozenset({
 })
 
 
-def check(top: Path, cfg: dict[str, Any], base: str, files: list[str]) -> None:
+def check(top: Path, cfg: dict[str, Any], base: str, files: list[str], head: str = "HEAD") -> None:
     """Refuse added UI libraries and design problems in changed client files."""
     if cfg.get("repo") != "client":
         return
-    paths = repo.git("ls-tree", "-r", "--name-only", "-z", "HEAD", cwd=top).split("\0")
+    paths = repo.git("ls-tree", "-r", "--name-only", "-z", head, cwd=top).split("\0")
     shadcn = any(PurePosixPath(path).name == "components.json" for path in paths)
 
     def libraries(ref: str) -> set[str]:
@@ -49,7 +49,7 @@ def check(top: Path, cfg: dict[str, Any], base: str, files: list[str]) -> None:
                     found.update(LIBRARIES.intersection(package.get(group, {})))
         return found
 
-    problems = sorted(libraries("HEAD") - libraries(base)) if shadcn else []
+    problems = sorted(libraries(head) - libraries(base)) if shadcn else []
     if problems:
         repo.refuse(REFUSALS["shadcn"], problems="; ".join(problems),
                     item=repo.current_branch(top).partition("/")[2])
@@ -59,16 +59,16 @@ def check(top: Path, cfg: dict[str, Any], base: str, files: list[str]) -> None:
                     item=repo.current_branch(top).partition("/")[2])
 
 
-def services(top: Path, cfg: dict[str, Any]) -> None:
+def services(top: Path, cfg: dict[str, Any], head: str = "HEAD") -> None:
     """Check the committed list against this branch's committed Dockerfiles."""
     if cfg.get("repo") != "client":
         return
-    paths = set(repo.git("ls-tree", "-r", "--name-only", "-z", "HEAD", cwd=top).split("\0")) - {""}
+    paths = set(repo.git("ls-tree", "-r", "--name-only", "-z", head, cwd=top).split("\0")) - {""}
     if "services.toml" not in paths:
         return
     item = repo.current_branch(top).partition("/")[2]
     try:
-        listed = tomllib.loads(repo.git("show", "HEAD:services.toml", cwd=top)).get("service", [])
+        listed = tomllib.loads(repo.git("show", f"{head}:services.toml", cwd=top)).get("service", [])
     except tomllib.TOMLDecodeError as error:
         repo.refuse(REFUSALS["services"], problem=f"is not valid TOML: {error}", item=item)
     if not isinstance(listed, list):

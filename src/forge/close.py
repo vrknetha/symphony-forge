@@ -329,10 +329,10 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     base = repo.resolve_commit(top, review_ref)
     baseline = repo.git("merge-base", base, head, cwd=top)
     changed_files = repo.git("diff", "--name-only", "-z", "--no-renames", baseline, head, cwd=top).split("\0")
-    app_baseline.check(top, cfg, baseline, changed_files)
+    app_baseline.check(top, cfg, baseline, changed_files, head=head)
     if cfg.get("repo") == "client":
         db_boundaries.check(top, head, changed_files)
-    app_baseline.services(top, cfg)
+    app_baseline.services(top, cfg, head=head)
     app_baseline.migrations(top, cfg, baseline)
     if not adopting:
         _synced(top, item, changed_files)
