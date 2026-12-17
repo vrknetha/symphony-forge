@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 230,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 3,
       "harm": 3,
       "line": 325,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -71,85 +71,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "636b05965a7232fbd5d4378cf66fbd124b64ffcedfba32dc3f2325ce664f158f",
-    "changed": "a2baddc264e04314bbc3051d793c648f7d24d895a90ee2db651ec38f4a47b5a1",
-    "commit": "8d720c7691aab1e3e9855ff01f239c2285710de1",
+    "branch_diff": "eaf9c41d303c40585a265a45c49ffa1dd9f33b644ee115ecaab494260071b265",
+    "changed": "b8db7269c9c471c3482b79ec413896d5c842812b10a375eb85280b62955e1e9c",
+    "commit": "8688a0369ea7da82b9f204cac4c002e64ee695ba",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a review or cold read starts while another clone is preparing a build on a single-slot SSH host.\nThe capacity check counts outstanding reservations only when `operation == \"work\"`. The locked check in `box_rounds.py:111` has the same restriction. Consequently, a review or read can select a host whose last place is already reserved but whose build has not appeared in `forge lanes` yet. Once that build appears, the same readiness check would reject the host. Apply outstanding reservations consistently to operations that check host capacity so a full destination delays only work that needs it.",
-        "file": "src/forge/box_ssh_rounds.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 284,
-        "priority": "P1",
-        "title": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - the runner encounters a blocked item before eligible work for another machine.\nThe laptop-full cases explicitly launch `forge work BOARD/PAGE` through `run.work`. The SSH-full case at line 160 also manually launches a remote-eligible task and checks its laptop fallback. Neither exercises automatic selection by the runner. The extended SSH lane test also launches each target individually. These tests would pass if the runner stopped dispatching eligible work whenever the first destination was full. Exercise the runner with both items eligible and verify the independent round starts without a separate work command.",
-        "file": "tests/test_dispatch.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 142,
-        "priority": "P1",
-        "title": "Test: Automatic SSH and local starts when the other machine is full",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - two clones submit builds to a single-slot host before the first build registers remotely.\nThe shared-host test waits for the first build's test command to complete before submitting the next build. At that point the remote lane already exposes the occupied place. Removing the new outstanding-reservation checks from both `ready` and `admit_remote` would still satisfy this test. Hold the first build during remote preparation, submit the second clone's build while the remote lane still appears empty, and verify that only one is admitted until capacity returns.",
-        "file": "tests/test_dispatch.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 230,
-        "priority": "P1",
-        "title": "Test: Shared SSH capacity while the first clone is preparing its round",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - SSH load falls while all its worker places remain occupied and the laptop is still full.\nThe watcher receives `wait_reason` once from the initial readiness result. `update_wait_state` subsequently reads that same attribute on every retry. The queue can therefore continue reporting high SSH load after it has recovered, or report occupied places after they have freed but memory is low. Update the reason from the current capacity observation alongside the admission decision.\nAdds work: refresh the reported SSH blocker during existing retries; F 2 x H 2 = 4; 2 x C 2 = 4",
-        "file": "src/forge/box_ssh_rounds.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 325,
-        "priority": "P1",
-        "title": "Refresh the SSH wait reason when the limiting resource changes",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 3, Harm 2\nThe item 4 proof exercises SSH boxes only. It does not establish independent admission for remote CI pools or show that a queued job on one pool leaves another free. The recorded ruling assigns that implementation and proof to the CI task after the active checks edit. Keep that portion of item 4 open for CI.",
-        "file": "tests/test_dispatch.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 196,
-        "priority": "P2",
-        "title": "Later: CI must prove independent remote CI destination limits",
-        "work": 3
-      }
-    ],
-    "id": "edd97567-6e59-4508-9201-bf6cca3c6c72",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "64df9fa6-c1fe-4109-b7b8-0fadca0de86b",
     "last_finding_number": 5,
     "review_inputs": {
-      "cited": "26c23dd6110dafda75d9d561781e63fe41d88b86887ea7eff8b34e9d98be0521",
-      "product": "8bb34cd81280e7f5c50efe64cce3474ba80d5b9c7e251ca52303dac372a677ce",
-      "proof": "934814a111aad233e57a6cc0f5bc3d0e2163e64158ed89a58ca3924d5ec239b6",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "ec7445813961477072475460e3ed78f749a6580e01129f43cfd836839ef646b0",
+      "proof": "4a44d1ce16cac1a534001d3ed70ec9b646435762c0b3ee50c3e91bc6ee94134d",
       "requirements": "e06ca4e0b09a5a2319b1c84ce69f9015e6146c29a29de1e02007ffd1a7862435",
       "review_level": "P1",
-      "tests_workflows": "c516e29a9f10ea0c279bc385ed2e2a2e9c0969a611c13dc906a9fd4d3cb55ead"
+      "tests_workflows": "9a12e171e0ad9dd2c798f84dc06225668f7b2932793a3c7508dfc74d422988a1"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -192,6 +134,10 @@
       "at": "2026-12-17T02:10:59.192088+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T02:17:42.624787+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
