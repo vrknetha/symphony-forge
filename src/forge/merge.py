@@ -216,8 +216,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     worktree = close._worktree(item)
     # The task folder can vanish while checks run, including the caller's checkout.
     main_checkout = repo.forge_dir(top).parent.parent
-    if top == worktree:
-        os.chdir(main_checkout)
+    repo.leave_folder(worktree, main_checkout)
     top = main_checkout
     branch = repo.current_branch(worktree)
     default = repo.default_branch(top)
