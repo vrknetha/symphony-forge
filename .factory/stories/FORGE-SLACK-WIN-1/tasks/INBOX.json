@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 4,
       "line": 919,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -22,7 +22,7 @@
       "gain": 5,
       "harm": 4,
       "line": 551,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 4,
       "line": 754,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 736,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 5,
       "harm": 3,
       "line": 773,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 4,
       "harm": 3,
       "line": 787,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -87,7 +87,7 @@
       "gain": 4,
       "harm": 3,
       "line": 1049,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -100,127 +100,100 @@
       "gain": 3,
       "harm": 3,
       "line": 954,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "Standard: Tests check behaviour at the boundary the user touches",
       "work": 1
+    },
+    {
+      "area": "test_7_windows_codex_discovery_excludes_checkout() in tests/test_slack_windows.py",
+      "file": "tests/test_slack_windows.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 1031,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Gate: test_7_windows_codex_discovery_excludes_checkout fails on its second Windows run",
+      "work": 1
+    },
+    {
+      "area": "unlink_retry() in src/forge/slack_platform.py",
+      "file": "src/forge/slack_platform.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 758,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: persistent Windows cleanup failure has no regression test",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "008044c3174d94f9cfebe149d061b9ac5273b47bb4503a5576ef6a341a0081e5",
-    "changed": "3276105843d6a74fae9fd04b6e2d129a0e6e6235d7b55ea32cfe7b79a69f52e9",
-    "commit": "169c648473ce50a71f7ece6ee76a19967450e1c3",
+    "branch_diff": "8a0c1f2e85be35e3b36bdc813babdd736acff2d17b065c6aa9a48b24b89f0b6b",
+    "changed": "15d108150f9ad721a8aac346181ae4e2d5804d76111215d2c18b7475dfde172e",
+    "commit": "0d32d8e3f61df8e1727de6f1eecda0afd10e4828",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7,
-      "8": 8
+      "1": 9,
+      "2": 8,
+      "3": 10
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - starting the listener from a development shell with project-local tools on PATH.\nThe exclusion at slack_platform.py:919 checks directory equality only. An absolute PATH entry such as the checkout's node_modules\\.bin or .venv\\Scripts passes that check, allowing a checkout-provided Codex executable to run under the listener's account. An absolute current-directory entry also passes when the listener serves another checkout. Exclude resolved checkout descendants and the current directory, and extend test_7 with a competing executable in a nested PATH directory.\nAdds work: check executable containment and current-directory identity; F 2 x H 3 = 6; 2 x C 1 = 2",
-        "file": "src/forge/slack_platform.py",
+        "body": "Gain 5, Work 1, Harm 3\nRaise: Gate\nCase: normal use - running the dedicated Windows pull-request check.\nThe PATH at line 1000 puts other_cwd before the installed Codex directory. The second run at line 1031 changes CWD to checkout but reuses that PATH. Now other_cwd is an ordinary absolute directory outside the checkout, so the repaired lookup legitimately selects its decoy, which exits with status 1. The test cannot produce the two successful installed-command invocations required at line 1040. Remove other_cwd from the second run's PATH or keep only the first scenario, which already exercises all three exclusions.",
+        "file": "tests/test_slack_windows.py",
         "gain": 5,
-        "harm": 4,
-        "line": 919,
-        "priority": "P1",
-        "title": "Windows Codex discovery still permits executables inside the checkout",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a local caller abandons a pending connection while the listener is accepting connections.\nThe new TCP listener feeds LocalInbox.serve, where slack_inbox.py:551\u2013552 breaks out of the entire accept loop on any OSError other than a timeout. [Winsock documents that accept can return WSAECONNRESET](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-accept) when a pending client disconnects. That ends inbox service and enters subscriber cleanup before the caller has authenticated. Continue accepting on connection-specific reset or abort errors while retaining the exit path for a closed listener.\nAdds work: distinguish abandoned connections from listener failure; F 1 x H 3 = 3; 2 x C 1 = 2",
-        "file": "src/forge/slack_inbox.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 551,
-        "priority": "P1",
-        "title": "An unauthenticated TCP disconnect can terminate the Windows inbox",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Security\nCase: normal use - an unauthorized local process sends malformed authentication requests.\nThe token check at line 754 accepts any string before calling compare_digest, which [requires ASCII strings](https://docs.python.org/3.11/library/hmac.html#hmac.compare_digest). A non-ASCII token raises TypeError. Deeply nested JSON at line 749 can also raise RecursionError within the byte cap. Neither exception is caught at line 965, so each request can produce an uncaught worker traceback on stderr. Reject non-ASCII tokens and handle excessive JSON nesting at the parsing boundary so malformed callers cannot flood listener diagnostics.\nAdds work: reject malformed pre-authentication input quietly; F 1 x H 3 = 3; 2 x C 1 = 2",
-        "file": "src/forge/slack_inbox.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 754,
-        "priority": "P1",
-        "title": "Malformed unauthenticated requests can repeatedly emit worker tracebacks",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a Windows file handle prevents deletion throughout the cleanup retry period.\nThe final PermissionError at slack_platform.py:735\u2013737 falls through the loop without raising. Consequently open_loopback_inbox can finish with a stale endpoint still published, and the same helper silently leaves PID files and failed Codex receipts behind. Re-raise the last PermissionError after exhausting retries so callers can report incomplete cleanup.",
-        "file": "src/forge/slack_platform.py",
-        "gain": 4,
         "harm": 3,
-        "line": 736,
+        "line": 1031,
         "priority": "P1",
-        "title": "Windows cleanup silently succeeds when the final unlink attempt fails",
+        "title": "Gate: test_7_windows_codex_discovery_excludes_checkout fails on its second Windows run",
         "work": 1
       },
       {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Test\nCase: normal use - Windows CI checks whether unauthenticated requests have bounded resource costs.\nThe oversized request at line 773 and the excess-connection probe at line 810 both omit the token. Ordinary authentication rejection produces exactly the empty response these assertions expect, even if the byte cap and semaphore are removed entirely. The test also derives both expected limits from production constants. Send otherwise valid authenticated requests above the specified 64 KiB boundary and while 16 silent connections occupy the slots, and verify that equivalent requests succeed below the limits and after recovery. Keep the independent wrong-token checks.",
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - verifying binding and queue restoration after a Windows listener restart.\nThe repair removes the private-helper assertions from test_7 but introduces direct assertions about the binding and pending JSON formats at lines 1122\u20131128. The rule says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d A listener that canonicalizes stored checkout paths while preserving both bindings and messages would fail these assertions. Keep the three distinct input spellings and the observable post-restart binding and queue checks, and remove the serialized-record assertions.",
         "file": "tests/test_slack_windows.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 773,
-        "priority": "P1",
-        "title": "Gate: test_6_authenticated_loopback_inbox_security_and_shutdown does not prove either resource limit",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a coordinator waits for a message or keeps a channel subscription open for successive messages.\nThe Windows proof opens a raw channel request at lines 787\u2013791 and reads one delivery at lines 823\u2013827. None of the listed proofs registers a wait request, and a channel implementation that closes after the first delivery would pass. Exercise the real inbox waiting client and receive two successive messages through the channel client on the same subscription in the Windows workflow. This covers the waiting and streaming clauses of item 2 independently of the later CLI lifecycle work.",
-        "file": "tests/test_slack_windows.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 787,
-        "priority": "P1",
-        "title": "Test: Windows inbox waiting and persistent channel streaming",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - restarting the listener after changing the spelling of a Windows checkout.\nThe bind at line 1014 supplies alt_spelling, the reload at line 1029 switches to alt_spelling, and the restart at line 1049 again uses alt_spelling. A listener that persists the supplied binding spelling and compares it literally on restart can pass this sequence. Restart under a spelling different from the saved binding and independently verify that queued messages survive a spelling change between persistence and restoration.",
-        "file": "tests/test_slack_windows.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 1049,
-        "priority": "P1",
-        "title": "Gate: test_8 does not independently prove binding restoration across checkout spellings",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - running the Codex discovery proof on macOS or Linux.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d The POSIX branch at lines 933\u2013968 calls two private Windows helpers, replaces Path.is_file globally and asserts which candidates the implementation inspected. A behaviour-preserving replacement of the lookup algorithm breaks this test. The Windows branch already exercises deliver_codex with real competing commands. Keep the discovery proof at that boundary and remove the simulated private-helper assertions.",
-        "file": "tests/test_slack_windows.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 954,
+        "line": 1122,
         "priority": "P1",
         "title": "Standard: Tests check behaviour at the boundary the user touches",
         "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a Windows file handle prevents endpoint deletion throughout the retry period.\nThe repair now raises the final PermissionError, but test_6 only verifies successful endpoint removal at line 916. The previous implementation that silently exhausted its retries would pass that check. The standard requires each bug fix to add a test that fails without the fix. Exercise real Windows endpoint cleanup with a handle that prevents deletion through the retry period and verify that cleanup reports failure, then release the handle for teardown.",
+        "file": "src/forge/slack_platform.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 758,
+        "priority": "P1",
+        "title": "Gate: persistent Windows cleanup failure has no regression test",
+        "work": 2
       }
     ],
-    "id": "8788aff6-83d3-48fc-af7c-90263b85b904",
-    "last_finding_number": 8,
+    "id": "5a654cee-d16f-4d28-8cb5-6d559e35e1d1",
+    "last_finding_number": 10,
     "review_inputs": {
-      "cited": "6a43bcd29ce91ae8e1b5e9dfb217aa3ac78e51bea20890b8a01b448389f7dc27",
-      "product": "5317833d4578873f5e5061837829e374e62484a20feb72f7d8d44408afdbf2da",
-      "proof": "653e1ec38e0bbd48e67da1962b239f477127d2328226f082fed9b6a05f212807",
+      "cited": "7bcfca05e70693f834c21095a202fca2c251ab1042a3f829112852f32796c103",
+      "product": "78d4a4ac2d15f72c42d71a6c69ebdaf94f909559a4344283e7428dd092a0c09e",
+      "proof": "03ef761be588ab938ec9ec19a2385ef3b8a648374b571b9149efa20fff5368d3",
       "requirements": "fae6ce5d3dda2a464c103f2a014a27c2858e13d72d522c3a0ed383340e2b2620",
       "review_level": "P1",
-      "tests_workflows": "9a43b89aaed5d7acf14e16f3fcd3804d3178bdf617bd95b908b3d8cf6016da5c"
+      "tests_workflows": "e229dec38f5478f0f87fb0a33f2df28f18b2801900db046b496bf8d8b40b16c1"
     },
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -247,8 +220,22 @@
       "at": "2026-12-17T18:01:06.392125+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T18:20:33.813095+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T18:20:33.816040+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-17T18:20:33.816040+00:00",
+    "file": "tests/test_slack_windows.py",
+    "wait_id": "68551133-b283-4107-89ec-8cb8e4d5269e"
+  },
   "stuck": {
     "close": "0fac4ce1-bfbb-40e8-a3ad-606578bd9487",
     "head": "5f3efc5e64aa4ffc4217562b6cd86d127f90fc84",

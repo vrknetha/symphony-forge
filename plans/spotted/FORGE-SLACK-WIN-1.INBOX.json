@@ -56,6 +56,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_slack_windows.py\tGate: test_7_windows_codex_discovery_excludes_checkout fails on its second Windows run\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 1031,
+      "text": "Gate: test_7_windows_codex_discovery_excludes_checkout fails on its second Windows run",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_slack_windows.py\tGate: test_8 does not independently prove binding restoration across checkout spellings\tFORGE-SLACK-WIN-1/INBOX",
       "kind": "bug",
       "path": "tests/test_slack_windows.py",
@@ -84,6 +95,28 @@
       "line": 787,
       "text": "Test: Windows inbox waiting and persistent channel streaming",
       "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_platform.py\tGate: persistent Windows cleanup failure has no regression test",
+      "kind": "edge",
+      "path": "src/forge/slack_platform.py",
+      "line": 758,
+      "text": "Gate: persistent Windows cleanup failure has no regression test",
+      "from": "review",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_windows.py\tStandard: Tests check behaviour at the boundary the user touches",
+      "kind": "edge",
+      "path": "tests/test_slack_windows.py",
+      "line": 1122,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
+      "from": "review",
       "item": "FORGE-SLACK-WIN-1/INBOX",
       "status": "open",
       "closed_by": null
