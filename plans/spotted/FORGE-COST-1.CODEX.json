@@ -45,11 +45,33 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/adapters/codex_turn.py\tCount helper work only when a helper actually runs",
+      "kind": "edge",
+      "path": "src/forge/adapters/codex_turn.py",
+      "line": 357,
+      "text": "Count helper work only when a helper actually runs",
+      "from": "review",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/adapters/codex_turn.py\tFollow-up: derive helper timing and outcome from the helper lifecycle",
       "kind": "edge",
       "path": "src/forge/adapters/codex_turn.py",
       "line": 413,
       "text": "Follow-up: derive helper timing and outcome from the helper lifecycle",
+      "from": "review",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/adapters/codex_turn.py\tNot done: Retries, commit nudges and helper threads each count once.",
+      "kind": "edge",
+      "path": "src/forge/adapters/codex_turn.py",
+      "line": 356,
+      "text": "Not done: Retries, commit nudges and helper threads each count once.",
       "from": "review",
       "item": "FORGE-COST-1/CODEX",
       "status": "open",

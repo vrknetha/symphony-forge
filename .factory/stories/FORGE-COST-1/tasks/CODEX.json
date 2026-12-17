@@ -9,8 +9,8 @@
       "gain": 5,
       "harm": 4,
       "line": 437,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
       "round": 1,
       "security": false,
       "title": "Not done: Retries, commit nudges and helper threads each count once.",
@@ -22,8 +22,8 @@
       "gain": 4,
       "harm": 3,
       "line": 400,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "Count helper work only when a helper actually runs",
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 4,
       "line": 435,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 235,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -71,84 +71,53 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b93bec1fe2ef450fec4859678d8c03fc115cf7a20d50c17b8ddfb17e88d865fa",
-    "changed": "c1db40d728acb1b88c7d9a8bde5ca7a45e3a2547aec506ab3beb8f5d1f63248a",
-    "commit": "152c7916716c8c3313156c75a4d6c34daa5457c5",
+    "branch_diff": "17ae6857af13a4da69acf625ae7869e136a5f3da192e52cd3a8a7b67105ff223",
+    "changed": "c62c03ae9e011feced28a381992358487589c15efb68d944548a5d9de211fc06",
+    "commit": "75a3195523a876182368bf795a4a3b004f0cbca5",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5
+      "2": 2
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a resumed build or commit nudge reuses a helper thread.\nThe helper baseline defaults to an empty dictionary whenever the current driver has no previous snapshot for that thread. Each driver starts with an empty usage map, so a helper reporting 450 cumulative tokens after previously using 400 contributes 450 again instead of 50. The parent has a baseline verification check, but helpers bypass it. Require a verified baseline for reused helpers and retain unknown counts when the delta cannot be established.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a resumed build or commit nudge spawns a new helper.\nLine 356 treats a `subAgentActivity` start as fresh only when the parent conversation is new. [Codex's V2 spawn handler](https://github.com/openai/codex/blob/main/codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs#L153-L174) emits `started` with the newly created thread ID. On a resumed parent, that helper has no saved baseline, so `_compute_delta` discards every reported count. The stub exercises only `collabAgentToolCall`, whose spawn path correctly handles this case. Establish freshness from the helper's creation event independently of the parent's resume state and exercise that event in the command test.",
         "file": "src/forge/adapters/codex_turn.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 437,
-        "priority": "P1",
-        "title": "Not done: Retries, commit nudges and helper threads each count once.",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a follow-up turn waits for or closes a helper created during the previous turn.\nEvery receiver and every entry in agentsStates creates a helper receipt, regardless of which collaboration operation produced it. The [Codex collaboration contract](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/typescript/v2/CollabAgentTool.ts) includes wait, closeAgent and listAgents. Observing an existing agent through those operations creates another attempt even when it performed no new work. Distinguish actual helper execution from status observations and associate subsequent notifications with the existing attempt.",
-        "file": "src/forge/adapters/codex_turn.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
         "gain": 4,
         "harm": 3,
-        "line": 400,
+        "line": 356,
+        "priority": "P1",
+        "title": "Not done: Retries, commit nudges and helper threads each count once.",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a parent sends a clarification to a helper that is already running.\nThe `interacted` branch starts another receipt when the message has a different item ID from the original spawn. `_start_locked` then closes the active receipt at line 231. [Codex's V2 message handler](https://github.com/openai/codex/blob/main/codex-rs/core/src/tools/handlers/multi_agents_v2/message_tool.rs#L87-L100) emits `interacted` even for [queue-only messages](https://github.com/openai/codex/blob/main/codex-rs/core/src/tools/handlers/multi_agents_v2/send_message.rs#L35-L42), which do not start a turn. `WORK_TOOLS` also treats every `sendMessage` as new work. This inflates attempt counts and can split one helper's usage across receipts. Keep messages associated with the active execution and require evidence of a new execution before opening another receipt. The current stub covers wait, close and list operations but misses this interaction.",
+        "file": "src/forge/adapters/codex_turn.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 357,
         "priority": "P1",
         "title": "Count helper work only when a helper actually runs",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 4\nRaise: Functional\nCase: normal use - the user interrupts a build after Codex has spawned helpers, or the app server disconnects during their work.\nHelper identities remain in the driver's local dictionary until the parent stream finishes normally. If the stream raises or the driver is terminated, the helper emission loop never runs. The transport's interrupt cleanup closes only the primary attempt, so even helpers whose starts and usage were already observed disappear. Record helper starts as they are observed and finalize the same attempt IDs when usage or termination arrives.",
-        "file": "src/forge/adapters/codex_turn.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 435,
-        "priority": "P1",
-        "title": "Preserve started helpers when the parent turn is interrupted",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a nudge observes the same helper threads as the initial build.\nThe stub repeats the same two helper IDs and identical cumulative counts on both turns. The test explicitly expects four helper receipts, checks the first measured helper only, and never verifies the nudge's individual token counts or the exact combined token total. Replaying the first helper's entire usage therefore passes the proof. Exercise a reused helper with an increased cumulative snapshot, a passive observation and a distinct new helper. Assert the individual deltas, parent associations and exact total through the command receipts.",
-        "file": "tests/test_round_usage_totals.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 235,
-        "priority": "P1",
-        "title": "Test: Retries, commit nudges and helper threads each count once.",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\nThe driver reads startedAtMs and completedAtMs from item_obj, while Codex places these fields on the [started notification](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/typescript/v2/ItemStartedNotification.ts) and [completed notification](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/typescript/v2/ItemCompletedNotification.ts). The stub puts timestamps inside the item, concealing the mismatch. The driver also treats successful completion of a collaboration tool call as successful completion of its agent, even though [agent status](https://github.com/openai/codex/blob/main/codex-rs/app-server-protocol/schema/typescript/v2/CollabAgentStatus.ts) is reported separately. Use actual helper lifecycle observations where available and leave unavailable duration unknown.",
-        "file": "src/forge/adapters/codex_turn.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 413,
-        "priority": "P2",
-        "title": "Follow-up: derive helper timing and outcome from the helper lifecycle",
-        "work": 2
       }
     ],
-    "id": "a4fe87f3-3d1c-4986-873f-d671f586ef90",
+    "id": "f7271c68-abda-45d2-808d-dbacaa9e7c35",
     "last_finding_number": 5,
     "review_inputs": {
-      "cited": "8f4d0497046683d3975f4d470a52784ac81d27b29c13a6fdc42b4e8204708aed",
-      "product": "390f93955626ee4f28f1ec9d6e2f8e223ce4f336c9a572a8c6e0c9259c8b73a9",
-      "proof": "22aa701e1d89013384b56479be10d8f4c589bf261d9dcf226f0782d79ce719b0",
+      "cited": "8ab293b8adf3a0373e9fcda87ba214619142f63ade55e397c3c8f19cd855f872",
+      "product": "dbcf327596500167ae04c37ff9f87fbd7e361affee6bd7467002a2f46a967cfe",
+      "proof": "29e34dc17a0bde293a639a05e2119292126495ad2db889785f3aeb592cc802fc",
       "requirements": "692c9cde8ec8d3dfce3b005da25fd2c317f5b013473cd9aabafd9f888b2e2b31",
       "review_level": "P1",
-      "tests_workflows": "d0a8c853bbd9292ec61bea3f8768ceff132bedd522cdc2ea8d9cf52d714a89cf"
+      "tests_workflows": "017a034169db597e1d0041167aa2dbde6c24b262e156c285174d794fe3ead593"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T16:06:30.794077+00:00",
@@ -167,6 +136,10 @@
       "at": "2026-12-17T16:28:02.810815+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T16:41:27.904129+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
