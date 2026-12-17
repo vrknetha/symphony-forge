@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T09:36:34.194116+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T09:36:51.706837+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "73bd178d98451fcb362ff7d87ca1e3f35ce3d173",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Coordinators have to hunt manually for channel U... people IDs and B0... bot IDs, authorized bot messages tagging multiple people inline without --to are dropped, --to only accepts one recipient, and guides do not warn against plain names"
+  "why": "Coordinators have to hunt manually for channel U... people IDs and B0... bot IDs, authorized bot messages tagging multiple people inline without --to are dropped, --to only accepts one recipient, and guides do not warn against plain names",
+  "worker": "antigravity"
 }
