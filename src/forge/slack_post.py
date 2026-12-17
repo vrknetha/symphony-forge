@@ -874,7 +874,13 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
         unblocks=unblocks,
     )
     blocks = slack_format.format_blocks(
-        message_text, kind=normalized_kind, address=address, signature=signature, meta=meta,
+        message_text,
+        kind=normalized_kind,
+        address=address,
+        signature=signature,
+        meta=meta,
+        sender_user=data["user_id"],
+        sender_session=chosen_session,
     )
     result = post_message(
         data["bot_token"], project["channel"], body, thread_ts=clean_thread, blocks=blocks,
