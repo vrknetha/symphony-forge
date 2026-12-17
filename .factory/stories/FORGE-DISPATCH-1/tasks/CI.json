@@ -293,7 +293,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -340,13 +340,21 @@
     {
       "at": "2026-12-17T03:53:38.268246+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-17T03:53:44.079006+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "d0642ff31e727c04377af36bb0f34a5408bcd2b2",
-    "keys": {},
-    "round": null
+    "close": "17c68e6e-9f6e-4c1f-9120-4286a5c38c2b",
+    "head": "6a45572144db35a23dd19472c66472b044d060e4",
+    "keys": {
+      "the open P0 not done: each configured cloud box and remote ci destination applies its own capacity limits in src/forge/git/github.py": 1,
+      "the open P0 queued checks still occupy the land place when every configured pool is busy in src/forge/checks.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
