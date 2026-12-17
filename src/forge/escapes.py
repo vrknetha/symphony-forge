@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,10 @@ KINDS = ("fix-forward", "revert", "release-failure")
 DEFAULT_KIND = "fix-forward"
 _PR_NUMBER = re.compile(r"#?([1-9][0-9]*)")
 _HEX_SHA = re.compile(r"[0-9a-fA-F]{4,40}")
-_MESSAGE_PR = re.compile(r"(?:\(#([1-9][0-9]*)\)|Merge pull request #([1-9][0-9]*)(?!\d))")
+_MESSAGE_PR = re.compile(r"^Merge pull request #([1-9][0-9]*)(?!\d)|\(#([1-9][0-9]*)\)\s*$")
+_FIX_REL = re.compile(r"\.factory/fixes/([^/]+)\.json")
+_REVERTS_COMMIT = re.compile(r"\bThis reverts commit ([0-9a-fA-F]{4,40})(?=\.|,|\s|$)")
+_UNATTRIBUTED_SIGNAL = re.compile(r"\b(?:revert(?:s|ed|ing)?|regressions?)\b", re.IGNORECASE)
 
 
 def default_ref(top: Path) -> str:
@@ -30,19 +34,18 @@ def _is_ancestor(top: Path, commit: str, base: str) -> bool:
     return repo.run("git", "merge-base", "--is-ancestor", commit, base, cwd=top).returncode == 0
 
 
-def _pr_from_message(top: Path, commit: str) -> int | None:
-    done = repo.run("git", "log", "-1", "--format=%B", commit, cwd=top)
-    if done.returncode != 0:
-        return None
-    match = _MESSAGE_PR.search(done.stdout)
+def _pr_from_text(text: str) -> int | None:
+    subject = text.splitlines()[0].strip() if text else ""
+    match = _MESSAGE_PR.search(subject)
     return int(match.group(1) or match.group(2)) if match else None
 
 
-def _pr_from_record(blob: str) -> int | None:
-    try:
-        data = json.loads(blob)
-    except ValueError:
-        return None
+def _pr_from_message(top: Path, commit: str) -> int | None:
+    done = repo.run("git", "log", "-1", "--format=%B", commit, cwd=top)
+    return _pr_from_text(done.stdout) if done.returncode == 0 else None
+
+
+def _pr_from_state(data: Any) -> int | None:
     if not isinstance(data, dict):
         return None
     for key in ("pr", "pull_request"):
@@ -52,6 +55,13 @@ def _pr_from_record(blob: str) -> int | None:
         if isinstance(value, dict) and type(value.get("number")) is int:
             return value["number"]
     return None
+
+
+def _pr_from_record(blob: str) -> int | None:
+    try:
+        return _pr_from_state(json.loads(blob))
+    except ValueError:
+        return None
 
 
 def _landing_commit(top: Path, base: str, rel: str) -> str | None:
@@ -201,12 +211,208 @@ def amend_next(top: Path, item: str, state: dict[str, Any], *, unbuilt: bool) ->
     return [f"Next: forge {command} {item}"]
 
 
-def collect(top: Path, *, ref: str | None = None) -> dict[str, Any]:
-    """Collect confirmed escape metrics across the default branch history."""
+def _iso_utc(raw: str | None) -> tuple[datetime | None, str | None]:
+    if not raw:
+        return None, None
+    try:
+        dt = datetime.fromisoformat(raw).astimezone(timezone.utc)
+    except ValueError:
+        return None, raw
+    return dt, dt.isoformat()
+
+
+def _rate(count: int, merged_changes: int) -> float | None:
+    return round(count * 1000.0 / merged_changes, 2) if merged_changes > 0 else None
+
+
+def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Collect confirmed escape metrics across the default branch's full first-parent history."""
+    landed = (history.get("landed") if isinstance(history, dict) else None) or repo.landed_ref(top)
+    fp_done = repo.run("git", "rev-list", "--first-parent", landed, cwd=top)
+    first_parents = fp_done.stdout.splitlines() if fp_done.returncode == 0 else []
+    merged_changes = max(0, len(first_parents) - 1)
+    if not first_parents:
+        return {
+            "merged_changes": 0,
+            "counts": {"reverts": 0, "fix_forwards": 0, "release_failures": 0,
+                       "total_confirmed": 0, "unattributed": 0},
+            "per_1000": {"reverts": None, "fix_forwards": None,
+                         "release_failures": None, "total_confirmed": None},
+            "entries": [],
+        }
+
+    fp_rank = {sha: idx for idx, sha in enumerate(first_parents)}
+    verified_cache: dict[str, str | None] = {}
+    pr_cache: dict[str, int | None] = {}
+
+    def verify_ancestor(raw_sha: Any) -> str | None:
+        if not isinstance(raw_sha, str):
+            return None
+        key = raw_sha.strip().lower()
+        if not _HEX_SHA.fullmatch(key):
+            return None
+        if key in fp_rank:
+            return key
+        if key in verified_cache:
+            return verified_cache[key]
+        resolved = repo.run("git", "rev-parse", "-q", "--verify", f"{key}^{{commit}}", cwd=top)
+        if resolved.returncode != 0:
+            verified_cache[key] = None
+            return None
+        full = resolved.stdout.strip().lower()
+        ok = full in fp_rank or _is_ancestor(top, full, landed)
+        verified_cache[key] = full if ok else None
+        return verified_cache[key]
+
+    def commit_pr(sha: str, text: str | None = None) -> int | None:
+        if sha not in pr_cache:
+            pr_cache[sha] = _pr_from_text(text) if text is not None else _pr_from_message(top, sha)
+        return pr_cache[sha]
+
+    # Source 1: all landed .factory/fixes/*.json records across full default-branch history.
+    log_done = repo.run(
+        "git", "log", "--first-parent", "-m", "--diff-filter=A", "--no-renames",
+        "--format=%x00%H %cI%x00", "--name-only", landed, "--", ".factory/fixes",
+        cwd=top,
+    )
+    additions: list[tuple[str, str, str, str]] = []
+    seen_additions: set[tuple[str, str]] = set()
+    newest_for_rel: dict[str, str] = {}
+    if log_done.returncode == 0 and log_done.stdout:
+        parts = log_done.stdout.split("\0")[1:]
+        for header, paths in zip(parts[::2], parts[1::2]):
+            tokens = header.split()
+            if len(tokens) < 2:
+                continue
+            commit, date = tokens[0], tokens[1]
+            for rel in paths.splitlines():
+                if (commit, rel) not in seen_additions and (match := _FIX_REL.fullmatch(rel)):
+                    seen_additions.add((commit, rel))
+                    additions.append((commit, date, rel, match.group(1)))
+                    newest_for_rel.setdefault(rel, commit)
+
+    landed_states = history.get("states", {}) if isinstance(history, dict) else {}
+    specs = [
+        f"{commit}:{rel}" for commit, _, rel, _ in additions
+        if not (rel in landed_states and newest_for_rel.get(rel) == commit)
+    ]
+    blobs = repo.blob_texts(top, specs) if specs else {}
+
+    entries: list[tuple[datetime | None, int, dict[str, Any]]] = []
+    attributed_commits: set[str] = set()
+    attributed_pairs: set[tuple[str, str]] = set()
+    fixes_by_commit: dict[str, list[str]] = {}
+    unlinked_fixes: list[tuple[str, dict[str, Any]]] = []
+
+    for commit, date, rel, slug in additions:
+        if rel in landed_states and newest_for_rel.get(rel) == commit:
+            state = landed_states[rel]
+        else:
+            raw_blob = blobs.get(f"{commit}:{rel}")
+            try:
+                state = json.loads(raw_blob) if raw_blob else None
+            except ValueError:
+                state = None
+        if not isinstance(state, dict) or state.get("kind") == "story-done":
+            continue
+        fixes_by_commit.setdefault(commit, []).append(slug)
+        reg = state.get("regression")
+        if (isinstance(reg, dict) and reg.get("kind") in KINDS
+                and (origin_commit := verify_ancestor(reg.get("commit")))):
+            if (commit, origin_commit) not in attributed_pairs:
+                dt, at = _iso_utc(date)
+                entries.append((dt, -fp_rank.get(commit, len(first_parents)), {
+                    "kind": reg["kind"],
+                    "origin_commit": origin_commit,
+                    "origin_item": reg.get("item") if isinstance(reg.get("item"), str) else None,
+                    "origin_pr": reg.get("pr") if type(reg.get("pr")) is int else None,
+                    "fix_item": slug,
+                    "fix_commit": commit,
+                    "fix_pr": _pr_from_state(state) or commit_pr(commit),
+                    "at": at,
+                }))
+                attributed_commits.add(commit)
+                attributed_pairs.add((commit, origin_commit))
+        else:
+            unlinked_fixes.append((commit, state))
+
+    # Source 2: landed first-parent Git revert commits (subject starts with `Revert "`).
+    rev_done = repo.run(
+        "git", "log", "--first-parent", "--fixed-strings", '--grep=Revert "',
+        "--format=%x1e%H%x00%cI%x00%s%x00%b", landed, cwd=top,
+    )
+    unverified_reverts: set[str] = set()
+    if rev_done.returncode == 0 and rev_done.stdout:
+        for chunk in rev_done.stdout.split("\x1e"):
+            if not chunk.strip():
+                continue
+            fields = chunk.split("\x00", 3)
+            if len(fields) < 4:
+                continue
+            commit, date, subject, body = fields[0].lstrip("\n"), fields[1], fields[2], fields[3]
+            if not subject.startswith('Revert "'):
+                continue
+            verified_origins = list(dict.fromkeys(
+                origin for raw_sha in _REVERTS_COMMIT.findall(body)
+                if (origin := verify_ancestor(raw_sha))
+            ))
+            if not verified_origins:
+                unverified_reverts.add(commit)
+                continue
+            if commit in attributed_commits:
+                continue
+            dt, at = _iso_utc(date)
+            fix_slugs = fixes_by_commit.get(commit, [])
+            fix_item = fix_slugs[0] if len(fix_slugs) == 1 else None
+            fix_pr = commit_pr(commit, f"{subject}\n{body}")
+            for origin_commit in verified_origins:
+                if (commit, origin_commit) in attributed_pairs:
+                    continue
+                origin_slugs = fixes_by_commit.get(origin_commit, [])
+                entries.append((dt, -fp_rank.get(commit, len(first_parents)), {
+                    "kind": "revert",
+                    "origin_commit": origin_commit,
+                    "origin_item": origin_slugs[0] if len(origin_slugs) == 1 else None,
+                    "origin_pr": commit_pr(origin_commit),
+                    "fix_item": fix_item,
+                    "fix_commit": commit,
+                    "fix_pr": fix_pr,
+                    "at": at,
+                }))
+                attributed_commits.add(commit)
+                attributed_pairs.add((commit, origin_commit))
+
+    # Unattributed failures: strictly separate, verified attribution takes strict precedence,
+    # deduplicated by distinct landing commit.
+    unattributed_commits = {c for c in unverified_reverts if c not in attributed_commits}
+    for commit, state in unlinked_fixes:
+        if commit in attributed_commits:
+            continue
+        why = state.get("why")
+        if isinstance(why, str) and _UNATTRIBUTED_SIGNAL.search(why):
+            unattributed_commits.add(commit)
+
+    min_dt = datetime.min.replace(tzinfo=timezone.utc)
+    entries.sort(key=lambda row: (row[0] or min_dt, row[1]), reverse=True)
+    ordered = [entry for _, _, entry in entries]
+    reverts = sum(1 for e in ordered if e["kind"] == "revert")
+    fix_forwards = sum(1 for e in ordered if e["kind"] == "fix-forward")
+    release_failures = sum(1 for e in ordered if e["kind"] == "release-failure")
+    total_confirmed = reverts + fix_forwards + release_failures
     return {
-        "merged_changes": 0,
-        "confirmed": {"total": 0, "fix_forward": 0, "revert": 0, "release_failure": 0},
-        "rates_per_1000": {"total": 0.0, "fix_forward": 0.0, "revert": 0.0, "release_failure": 0.0},
-        "unattributed": 0,
-        "links": [],
+        "merged_changes": merged_changes,
+        "counts": {
+            "reverts": reverts,
+            "fix_forwards": fix_forwards,
+            "release_failures": release_failures,
+            "total_confirmed": total_confirmed,
+            "unattributed": len(unattributed_commits),
+        },
+        "per_1000": {
+            "reverts": _rate(reverts, merged_changes),
+            "fix_forwards": _rate(fix_forwards, merged_changes),
+            "release_failures": _rate(release_failures, merged_changes),
+            "total_confirmed": _rate(total_confirmed, merged_changes),
+        },
+        "entries": ordered,
     }
