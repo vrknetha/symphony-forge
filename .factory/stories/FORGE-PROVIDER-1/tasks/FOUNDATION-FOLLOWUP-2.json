@@ -10,7 +10,6 @@
   },
   "human_touches": 0,
   "known": [],
-  "main_red_fix": "the-default-branch-fails-these-tests-tes-28",
   "review": {
     "blocking_level": "P1",
     "branch_diff": "b78b4ae3ce1d6e87440cf58730a4bd40fe2378ea56f9d13a8fcc6ee7efe7aa16",
@@ -44,6 +43,11 @@
       "at": "2026-12-17T07:02:51.949606+00:00",
       "repair": "the-default-branch-fails-these-tests-tes-28",
       "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-17T08:26:48.494331+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-28",
+      "step": "default branch release"
     }
   ],
   "stuck": {
