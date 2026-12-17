@@ -4,14 +4,23 @@ Audit: real close, land and doctor commands consume GitHub run/job responses. Th
 regression is the old age-only refusal; elapsed time and GitHub alone are faked.
 """
 import json
+import os
 import shutil
+import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
-from conftest import GH_STUB, ROOT, _install
+import pytest
+
+from conftest import GH_STUB, ROOT, _end_left, _install, machine_cores
 from test_close import GREEN, env, run  # noqa: F401
+from test_fix_agent_runs_wait_in_line import _until
 from test_land import GH, ITEM, RUNS, URL, _agent, _fix, _queue, _runs, land  # noqa: F401
+from test_land_releases_check_wait_slots import _advance_remote_main, _configure_two_pools, _docs_fix
 from test_land_waits_for_check_progress import clock  # noqa: F401
+from test_queue_land_all import _edit, _fix as _qfix, _number, client  # noqa: F401 -- pytest fixture
+from test_runner_moves_approved_work_to_merge import _idle_macos_memory
 
 STORY = "FIX-BUSY-NOT-MISSING"
 ACTIONS = ["api", "--jq", ".workflow_runs[]"]
@@ -127,3 +136,110 @@ def _runner_activity(env, history, command, activity):
             assert done.returncode == 0, output
             assert "clean review and green checks" in output, output
             assert len(env.gh_calls(*RUNS)) >= len(looks), output
+
+
+@pytest.mark.platform
+@pytest.mark.timeout(180)
+def test_4_runner_yields_merge_priority_and_isolates_ci_pools(client, monkeypatch):
+    """The background runner yields merge priority when a ready PR waits on remote checks, admits
+    free-pool work while blocking full-pool work plus stacking and overlapping-file conflicts, and
+    resumes automatically once the pool clears."""
+    env = client
+    _idle_macos_memory(env.repo)
+    machine_cores(env.repo, 4)
+    monkeypatch.setenv("FORGE_CHECKS_POLL", "0.05")
+    monkeypatch.setenv("FORGE_CHECKS_WAIT", "120")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    monkeypatch.setenv("FORGE_TEST_ROOT", env.tmp.as_posix())
+    monkeypatch.setenv("FORGE_NO_RUNNER", "1")
+    _configure_two_pools(env)
+
+    _qfix(env, monkeypatch, "base", 1, {"shared.py": _edit(1, "base")})
+    assert env.repo.forge("close", "base").returncode == 0
+    _advance_remote_main(env)
+    _qfix(env, monkeypatch, "child", 2, {"child.py": "CHILD = True\n"}, parent="fix/base")
+    _qfix(env, monkeypatch, "shared", 3, {"shared.py": _edit(7, "shared")})
+    _docs_fix(env, monkeypatch, "docs-free", 4, {"docs/guide.md": "Plain docs update.\n"})
+    _qfix(env, monkeypatch, "code-gpu", 5, {"code.py": "CODE = True\n"})
+
+    docs_merged = env.repo.bin / f"merged-{_number('fix/docs-free')}"
+    code_merged = env.repo.bin / f"merged-{_number('fix/code-gpu')}"
+    base_merged = env.repo.bin / f"merged-{_number('fix/base')}"
+    child_merged = env.repo.bin / f"merged-{_number('fix/child')}"
+    shared_merged = env.repo.bin / f"merged-{_number('fix/shared')}"
+    base_waiting = env.tmp / "runner-base-waiting"
+    release_gpu = env.tmp / "runner-release-gpu"
+    hook = f'''if args[:3] == ["api", "--jq", ".jobs[]"] and "/actions/runs/902/jobs" in args[-1]:
+    answer(json.dumps({{"id": 9011, "name": "tests", "status": "queued", "labels": ["gpu"]}}) + "\\n"
+           + json.dumps({{"id": 9012, "name": "Review pull request", "status": "in_progress", "labels": ["ubuntu-24.04"]}}))
+if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
+    branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+    if branch == "fix/base":
+        pathlib.Path({base_waiting.as_posix()!r}).touch()
+        if pathlib.Path({code_merged.as_posix()!r}).exists():
+            rows = [{{"name": "tests", "status": "completed", "conclusion": "success"}},
+                    {{"name": "forge-pr-check", "status": "completed", "conclusion": "success"}}]
+        elif pathlib.Path({release_gpu.as_posix()!r}).exists():
+            rows = [{{"name": "tests", "status": "in_progress", "conclusion": None,
+                      "details_url": "https://github.com/acme/shop/actions/runs/902/job/9011"}},
+                    {{"name": "Review pull request", "status": "in_progress", "conclusion": None,
+                      "details_url": "https://github.com/acme/shop/actions/runs/902/job/9012"}}]
+        else:
+            rows = [{{"name": "tests", "status": "queued", "conclusion": None,
+                      "details_url": "https://github.com/acme/shop/actions/runs/902/job/9011"}},
+                    {{"name": "Review pull request", "status": "in_progress", "conclusion": None,
+                      "details_url": "https://github.com/acme/shop/actions/runs/902/job/9012"}}]
+        answer("\\n".join(json.dumps(r) for r in rows))
+'''
+    gh = env.repo.bin / "gh"
+    gh.write_text(gh.read_text("utf-8").replace(
+        'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:',
+        hook + 'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:', 1), encoding="utf-8")
+
+    # Register repo and start the real background runner.
+    runner_env = {k: v for k, v in os.environ.items() if k != "FORGE_NO_RUNNER"}
+    runner_env["PYTHONPATH"] = str(ROOT / "src")
+    proc = subprocess.Popen(
+        [sys.executable, "-c",
+         "from pathlib import Path; from forge import machine, runner; "
+         "machine.remember(Path.cwd()); raise SystemExit(runner.main())"],
+        cwd=env.repo.path, env=runner_env, stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+    )
+    reviews_file = env.tmp / "review-starts.jsonl"
+    runner_log = env.repo.path / ".git" / "forge" / "runner.log"
+
+    def reviewed() -> list[str]:
+        if not reviews_file.exists():
+            return []
+        return [json.loads(line)["fix"] for line in reviews_file.read_text("utf-8").splitlines() if line.strip()]
+
+    try:
+        # Phase 1: base waits with gpu queued & ubuntu-24.04 running -> docs-free merges while others stay blocked.
+        _until(lambda: base_waiting.exists() and docs_merged.exists() or proc.poll() is not None,
+               "docs-free to merge in runner while base waits on gpu")
+        assert proc.poll() is None, (runner_log.read_text("utf-8") if runner_log.exists() else "")
+        assert not base_merged.exists()
+        assert "code-gpu" not in reviewed() and "child" not in reviewed() and "shared" not in reviewed(), reviewed()
+
+        # Phase 2: gpu clears (in_progress) -> code-gpu merges automatically, while child & shared stay blocked.
+        release_gpu.touch()
+        _until(lambda: code_merged.exists() or proc.poll() is not None,
+               "code-gpu to merge once gpu pool clears")
+        assert not base_merged.exists()
+        assert "child" not in reviewed() and "shared" not in reviewed(), reviewed()
+
+        # Phase 3: base merges -> child and shared merge.
+        _until(lambda: base_merged.exists() and child_merged.exists() and shared_merged.exists()
+               or proc.poll() is not None, "base, child and shared to merge")
+        assert reviewed().count("code-gpu") == 1, reviewed()
+    finally:
+        release_gpu.touch()
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=10)
+        _end_left(env.tmp)

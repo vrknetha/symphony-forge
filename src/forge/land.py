@@ -36,7 +36,7 @@ REFUSALS = {
 # A child of forge land --all: lend its queue place while close waits for CI.
 QUEUED = "FORGE_LAND_QUEUED"
 BUILD_ONLY = "_FORGE_LAND_BUILD_ONLY"
-SLOT_WAIT, SLOT_RESUME = "::forge-land-wait::", "::forge-land-resume::"
+SLOT_WAIT, SLOT_RESUME, SLOT_POOLS = "::forge-land-wait::", "::forge-land-resume::", "::forge-land-pools::"
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
 _say_lock = threading.Lock()
 def say(text: str = "") -> None:
@@ -630,7 +630,7 @@ def _rerun(top: Path, item: str, branch: str) -> bool:
     cfg = repo.config(top)
     if cfg["test_place"] != "ci":
         return False
-    listed = _listed(top, branch)
+    listed = checks.github.pr_checks_listed(top, branch)
     if listed is None:
         return False
     failing = [check for check in listed if check.get("bucket") not in ("pass", "skipping")]
@@ -648,7 +648,7 @@ def _rerun(top: Path, item: str, branch: str) -> bool:
     if _names({run: [text for text in texts if not _workerd(text)]
                for run, texts in logs.items()}, changed):
         return False
-    attempts = {run: _attempt(top, run) for run in logs}
+    attempts = {run: checks.github.run_attempt(top, run) for run in logs}
     if None in attempts.values():
         checks.evidence_pending(item, "the current GitHub check attempt is missing")
     runs: dict[str, list[str]] = {}
@@ -672,16 +672,6 @@ def _rerun(top: Path, item: str, branch: str) -> bool:
     return True
 
 
-def _listed(top: Path, branch: str) -> list[dict] | None:
-    """The pull request's checks. gh exits non-zero when a check fails, so read what it printed either way."""
-    try:
-        listed = json.loads(repo.run("gh", "pr", "checks", branch, "--json", "name,bucket,link",
-                                     cwd=top).stdout)
-    except ValueError:
-        return None
-    return listed if isinstance(listed, list) else None
-
-
 def _own(check: dict, skip: set[int]) -> bool:
     """Forge's own review: its status, and the run of forge.yml's pull_request_target workflow."""
     run = re.search(r"/runs/(\d+)/", check.get("link") or "")
@@ -693,7 +683,7 @@ def _failed_logs(top: Path, branch: str, skip: set[int] = frozenset()) -> dict[s
     """Run id to the full failed-job logs of the checks that failed, leaving out Forge's own review (its
     status, and the "Review pull request" job of a run in skip). None when any other failing check is not
     a "fail" with a job link."""
-    listed = _listed(top, branch)
+    listed = checks.github.pr_checks_listed(top, branch)
     if listed is None:
         return None
     failed: dict[str, list[tuple[str, str]]] = {}
@@ -837,7 +827,7 @@ def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: 
     # ponytail: FORGE_CHECKS_WAIT is the wait seam, as in checks.wait (tests set 0 to look once).
     deadline = time.monotonic() + float(os.environ.get("FORGE_CHECKS_WAIT", "600"))
     for run in runs:
-        while (_attempt(top, run) or 0) <= attempt:
+        while (checks.github.run_attempt(top, run) or 0) <= attempt:
             left = deadline - time.monotonic()
             if left <= 0:
                 return run
@@ -845,25 +835,21 @@ def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: 
     return ""
 
 
-def _attempt(top: Path, run: str) -> int | None:
-    """The run's latest attempt number, or None when gh can't say."""
-    done = repo.run("gh", "run", "view", run, "--json", "attempt", cwd=top)
-    try:
-        attempt = json.loads(done.stdout).get("attempt") if not done.returncode else None
-    except (ValueError, AttributeError):
-        return None
-    return attempt if isinstance(attempt, int) else None
-
-
 def _merged(top: Path, branch: str) -> bool:
     return (close._pull_request(top, branch) or {}).get("state") == "MERGED"
 
 
-def _check_slot(waiting: bool) -> None:
+def _check_slot(waiting: bool | str) -> None:
     """Lend this child's place during CI, then wait for the queue to return it."""
+    if waiting == "pools":
+        say(SLOT_POOLS)
+        return
     say(SLOT_WAIT if waiting else SLOT_RESUME)
     if not waiting and not sys.stdin.readline():
         raise SystemExit("The land queue ended before this close could resume.")
+
+
+_check_slot._pools = True  # type: ignore[attr-defined] -- signal CI pool updates to land --all
 
 
 def _land_all(only: set[str], left_out: set[str]) -> int:
@@ -929,7 +915,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
     default = repo.default_branch(top)
     hold = repo.merge_setting(top) == "agent"
     live = {run.get("item") for run in machine.entries() if run.get("repo_root") == top.as_posix()}
-    changes, needs, stacked, branches = [], {}, {}, {}
+    changes, needs, stacked, branches, item_pools = [], {}, {}, {}, {}
     ready_to_merge = set()
     prs = {pr.get("headRefName"): pr for pr in board._machine_prs(top)}
     for branch, tree in _item_worktrees(top):
@@ -983,6 +969,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                 changes.append((age, item, files, is_ready))
                 stacked[item] = state.get("stacked_on")
                 branches[item] = branch
+                item_pools[item] = checks.github.target_pools(top, tree, base=f"origin/{default}")
     changes.sort()
     queued = {item: age for age, item, *_ in changes}
     dependencies = TopologicalSorter({
@@ -1009,6 +996,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         while len(finished) < len(changes):
             waiter.begin_pass()
             before, limit, slot_blocked = len(finished), machine.half_cores(), False
+            busy_pools = checks.github.busy_ci_pools(top)
             # A returning child takes a free place before any new close starts.
             for item, (child, _, _) in running.items():
                 if slots[item] == SLOT_RESUME and child.poll() is None:
@@ -1049,8 +1037,11 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                         waiting.add(item)
                     continue
                 if not ready and any(
-                        not stacked[other] or task._merged(f"origin/{default}", stacked[other], top)
+                        (not stacked[other] or task._merged(f"origin/{default}", stacked[other], top))
+                        and slots.get(other) != SLOT_WAIT and not (item_pools[other] & busy_pools)
                         for other in ready_to_merge - finished):
+                    continue
+                if item_pools[item] & busy_pools:
                     continue
                 # Keep queue order: the next change starts once every started one has entered close.
                 if any(child.poll() is None and f"Closing {other}." not in lines
@@ -1118,8 +1109,9 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                     needs[item] = _stop(item, age, lines, child.returncode)
                     say(f"{item} stopped: {needs[item][1]}")
             if len(finished) < len(changes) and len(finished) == before:
-                waiter.wait(time.monotonic() + 1.0 if slot_blocked and sum(
-                    value == "active" for value in slots.values()) < machine.half_cores(0) else None)
+                need_poll = (slot_blocked and sum(value == "active" for value in slots.values()) < machine.half_cores(0)
+                             or bool(busy_pools) and not (checks.github.ci_pool_state(top)["waiting_items"] & running.keys()))
+                waiter.wait(time.monotonic() + 1.0 if need_poll else None)
     stopped = sorted(needs, key=lambda item: needs[item][0])
     ready_prs = [line for _, line in sorted(ready_prs)]  # queue order: bases before stacked fixes
     summary = (f"Merged ({len(merged)}): {', '.join(merged) or 'none'} · Ready to merge ({len(ready_prs)}): "
@@ -1166,7 +1158,9 @@ def _child(top: Path, item: str, slots: dict[str, str], waiter: runner_events.Ev
     def relay() -> None:
         for line in child.stdout:
             text = line.rstrip("\n")
-            if text in (SLOT_WAIT, SLOT_RESUME):
+            if text == SLOT_POOLS:
+                waiter.signal(("pools", item))
+            elif text in (SLOT_WAIT, SLOT_RESUME):
                 slots[item] = text
                 waiter.signal(("slot", item))
             else:
@@ -1189,11 +1183,11 @@ COMMANDS = [{
              (("--all",), {"action": "store_true",
                            "help": "close and merge every change in close, oldest first"})],
     "position": 165,
-    "listing": "| `forge land <item>` / `forge land <item> <item> ...` / `forge land --all` | Builds, closes, "
-               "runs at most one fix round and merges a task or fix where the repo allows agent merges; "
-               "`--all` closes and merges every change in close, and several named items only those, oldest "
-               "first, several at a time, with its own close and checks for each item; `--note \"<text>\"` "
-               "guides one item's first round and "
-               "`--tool <family>` chooses one item's builder; run it in "
-               "the background |",
+    "listing": (
+        "| `forge land <item>` / `forge land <item> <item> ...` / `forge land --all` | Builds, closes, "
+        "runs at most one fix round and merges a task or fix where the repo allows agent merges; "
+        "`--all` closes and merges every change in close, and several named items only those, oldest "
+        "first, several at a time, with its own close and checks for each item; `--note \"<text>\"` "
+        "guides one item's first round and `--tool <family>` chooses one item's builder; run it in the background |"
+    ),
 }]

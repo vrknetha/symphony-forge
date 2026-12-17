@@ -16,7 +16,7 @@ from threading import RLock
 from typing import Any
 
 from forge import approval, board, board_facts, codex, dependency_time, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task
-from forge.git import transport
+from forge.git import github as gh, transport
 
 Item = dict[str, Any]
 CHECK_WAIT = "Wait for the checks to finish."
@@ -330,6 +330,7 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
     owner_stops = {item: owner_stop(item, reason, step) for item, reason, step in stops.open_list(top)}
     root = main_checkout.as_posix()
     repo_disk_wait, item_disk_waits = _disk_waits(root)
+    ci_state = gh.ci_pool_state(top)
     slot_waits = {
         **item_disk_waits,
         **{
@@ -383,12 +384,10 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         for part, item, state, pr in row_items:
             wait = None
             if state:
-                status, action = _started(top, item, state, trees.get(f"task/{key}-{part}"), pr,
-                                          full_run_failed, owner_stops, slot_waits, title, landed)
-                if status == "Can start now" and repo_disk_wait is not None:
-                    status, action, wait = "Waiting", format_wait(*repo_disk_wait), repo_disk_wait
-                elif status == "Waiting" and (slot := slot_waits.get(item)) and action == format_wait(*slot):
-                    wait = slot
+                tree = trees.get(f"task/{key}-{part}")
+                status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
+                status, action, wait = gh.apply_queue_waits(
+                    top, item, status, action, tree, history["landed"], repo_disk_wait, slot_waits, ci_state, format_wait)
             elif pr:
                 status, action = "Waiting", CHECK_WAIT
             elif part in eligibility:
@@ -426,11 +425,8 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             continue
         fixes.add(item)
         status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
-        wait = None
-        if status == "Can start now" and repo_disk_wait is not None:
-            status, action, wait = "Waiting", format_wait(*repo_disk_wait), repo_disk_wait
-        elif status == "Waiting" and (slot := slot_waits.get(item)) and action == format_wait(*slot):
-            wait = slot
+        status, action, wait = gh.apply_queue_waits(
+            top, item, status, action, tree, history["landed"], repo_disk_wait, slot_waits, ci_state, format_wait)
         add(item, "Fix", state.get("title") or state.get("why") or title(item), status, action, wait)
 
     _mark_groups(result, pr_checks, prs)

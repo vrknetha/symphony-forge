@@ -14,7 +14,8 @@ import pytest
 
 from conftest import _end_left, machine_cores
 from test_close import env  # noqa: F401
-from test_land_releases_check_wait_slots import HELD_CHECKS
+from test_fix_agent_runs_wait_in_line import _until
+from test_land_releases_check_wait_slots import HELD_CHECKS, _advance_remote_main, _configure_two_pools, _docs_fix
 from test_queue_land_all import _fix, _number, client  # noqa: F401
 
 STORY = "check-waits-by-quota"
@@ -112,3 +113,78 @@ time.monotonic = lambda: real_monotonic() + elapsed
     assert "in_progress" in states and states[-1] == "completed", states
     if handoff == "queued":
         assert "queued" in states[states.index("in_progress") + 1:], states
+
+
+@pytest.mark.timeout(180)
+def test_4_unlabeled_unknown_queued_check_fails_closed_across_pools(client, monkeypatch):
+    """When a queued non-Forge check lacks labels (or jobs lookup fails), Forge fails closed across
+    all configured CI pools even while another pool is running, then admits free-pool work once
+    GitHub reports labels."""
+    env = client
+    machine_cores(env.repo, 2)
+    monkeypatch.setenv("FORGE_CHECKS_POLL", "0.05")
+    monkeypatch.setenv("FORGE_CHECKS_WAIT", "120")
+    _configure_two_pools(env)
+
+    _fix(env, monkeypatch, "base", 1, {"base.py": "VALUE = 1\n"})
+    assert env.repo.forge("close", "base").returncode == 0
+    _advance_remote_main(env)
+    _docs_fix(env, monkeypatch, "docs-free", 2, {"docs/note.md": "Docs only.\n"})
+
+    reveal_labels = env.tmp / "reveal-labels"
+    base_unlabeled = env.tmp / "base-unlabeled"
+    docs_merged = env.repo.bin / f"merged-{_number('fix/docs-free')}"
+    hook = f'''if args[:3] == ["api", "--jq", ".jobs[]"] and "/actions/runs/777/jobs" in args[-1]:
+    if pathlib.Path({reveal_labels.as_posix()!r}).exists():
+        answer(json.dumps({{"id": 888, "name": "custom-deploy", "status": "queued", "labels": ["gpu"]}}))
+    answer("not found", 1)
+if args[:3] == ["api", "--jq", "[.][]"] and "/actions/jobs/888" in args[-1]:
+    answer("not found", 1)
+if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
+    branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+    if branch == "fix/base":
+        if pathlib.Path({docs_merged.as_posix()!r}).exists():
+            answer("\\n".join(json.dumps(r) for r in [
+                {{"name": "tests", "status": "completed", "conclusion": "success"}},
+                {{"name": "forge-pr-check", "status": "completed", "conclusion": "success"}}]))
+        pathlib.Path({base_unlabeled.as_posix()!r}).touch()
+        answer("\\n".join(json.dumps(r) for r in [
+            {{"name": "custom-deploy", "status": "queued", "conclusion": None,
+              "details_url": "https://github.com/acme/shop/actions/runs/777/job/888"}},
+            {{"name": "tests", "status": "in_progress", "conclusion": None, "labels": ["gpu"]}}]))
+'''
+    gh = env.repo.bin / "gh"
+    gh.write_text(gh.read_text("utf-8").replace(
+        'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:',
+        hook + 'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:', 1), encoding="utf-8")
+
+    out_file = env.tmp / "fail-closed-land.out"
+    with out_file.open("w", encoding="utf-8") as sink:
+        proc = subprocess.Popen(
+            [sys.executable, str(env.repo.bin / "forge"), "land", "base", "docs-free"],
+            cwd=env.repo.path, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT,
+        )
+    try:
+        _until(lambda: base_unlabeled.exists() or proc.poll() is not None, "base to hit unlabeled queued check")
+        assert proc.poll() is None, out_file.read_text("utf-8")
+        # Wait until ci-pools.json records unknown_queued and verify docs-free is withheld fail-closed.
+        _until(lambda: "queued checks cannot be matched to one pool" in env.repo.forge("next", "--queue").stdout
+               or proc.poll() is not None, "work queue to show fail-closed CI wait")
+        assert "Starting docs-free." not in out_file.read_text("utf-8"), out_file.read_text("utf-8")
+
+        # Reporting labels attributes custom-deploy to gpu only, releasing ubuntu-24.04 for docs-free.
+        reveal_labels.touch()
+        try:
+            assert proc.wait(timeout=60) == 0, out_file.read_text("utf-8")
+        except subprocess.TimeoutExpired:
+            pytest.fail("Fail-closed land timed out:\n" + out_file.read_text("utf-8"))
+    finally:
+        reveal_labels.touch()
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=10)
+        _end_left(env.tmp)
+
+    output = out_file.read_text("utf-8")
+    assert "Merged (2):" in output, output
+    assert output.index("docs-free merged.") < output.index("base merged."), output

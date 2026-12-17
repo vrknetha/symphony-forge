@@ -211,10 +211,11 @@ def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
                          round=worker_round) as result:
         result.update(outcome="unknown", state="unknown")
         try:
-            with github.check_wait(top, slot, poll=POLL) as (admit, waiting):
+            with github.check_wait(top, slot, poll=POLL, item=item) as (admit, waiting, report_pools):
                 with github_watch.subscribe(top, branch, sha, POLL) as watch:
                     tests_run = _wait(top, item, sha, names, branch, progress, result, waiting, admit,
-                                      watch, retry_review=command == "close", tests_pr=tests_pr)
+                                      watch, report_pools=report_pools, retry_review=command == "close",
+                                      tests_pr=tests_pr)
             report_time = True
         except repo.Refused as error:
             report_time = error.entry in (REFUSALS["red"], REFUSALS["timeout"])
@@ -244,14 +245,15 @@ def let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
     (a running wait lends the land queue place back) and needs no change to the workflow.
     A workflow can be queued before its job checks exist. Inspect the branch's recent
     workflows too, including retries on earlier heads with the same code."""
-    with github.check_wait(top, slot, poll=POLL) as (admit, waiting):
+    with github.check_wait(top, slot, poll=POLL, item=item) as (admit, waiting, report_pools):
         with github_watch.subscribe(top, branch, sha, POLL, pull=False) as watch:
-            _let_finish(top, item, sha, names, branch, waiting, admit, watch=watch)
+            _let_finish(top, item, sha, names, branch, waiting, admit, watch=watch, report_pools=report_pools)
 
 
 def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
                 slot: Callable[[bool], None] | None, admit: Callable[[], None],
-                *, wait: bool = True, watch: github_watch.Subscription | None = None) -> bool:
+                *, wait: bool = True, watch: github_watch.Subscription | None = None,
+                report_pools: Callable[..., None] | None = None) -> bool:
     explicit = "FORGE_CHECKS_WAIT" in os.environ
     timeout = float(os.environ.get("FORGE_CHECKS_WAIT", "600"))
     deadline = time.monotonic() + timeout
@@ -328,8 +330,13 @@ def _let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
                             reason=f"GitHub has shown no check progress for {timeout / 60:g} minutes: "
                             "the code's checks are still queued or running")
             _notice("Waiting: the code's checks are still queued or running.")
+            queued_pools, running_pools, unknown_queued = _pool_states(
+                top, item, [] if failed else runs, [], workflows=workflows,
+                ignore_names=frozenset({"forge-pr-check", "Review pull request"}))
+            if report_pools is not None:
+                report_pools(queued_pools, running_pools, unknown_queued, active=True)
             if slot is not None:
-                slot(QUEUED not in states)  # queued runs keep the place; running ones lend it
+                slot(not github.all_ci_pools_blocked(top, queued_pools, unknown_queued))
             watch.pause(now + left)
     finally:
         if slot is not None:
@@ -359,7 +366,8 @@ def after_code_ci(top: Path, item: str, branch: str, cfg: dict[str, Any],
 
 def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progress: bool,
           result: dict[str, Any], waiting: Callable[[bool], None], admit: Callable[[], None],
-          watch: github_watch.Subscription, *, retry_review: bool = False, tests_pr: int | None = None) -> dict[str, Any] | None:
+          watch: github_watch.Subscription, *, report_pools: Callable[..., None] | None = None,
+          retry_review: bool = False, tests_pr: int | None = None) -> dict[str, Any] | None:
     # ponytail: an env override is the whole wait seam (tests set 0 to look once).
     timeout = float(os.environ.get("FORGE_CHECKS_WAIT", "1800" if progress else "600"))
     deadline = time.monotonic() + timeout
@@ -381,6 +389,9 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
         watch.begin_pass(fresh_since=deadline if final_read else confirm_since, keep_errors=final_read)
         queued = False
         running = False
+        queued_pools: set[str] = set()
+        running_pools: set[str] = set()
+        unknown_queued = False
         retry_at = 0.0
         try:
             try:
@@ -438,7 +449,19 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
                 reason = reason or "GitHub has not determined whether this pull request can merge"
             queued = review_state == QUEUED or any(state == QUEUED for _, state in seen)
             running = review_state == PENDING or any(state == PENDING for _, state in seen)
+            if queued or running:
+                queued_pools, running_pools, unknown_queued = _pool_states(
+                    top, item, check_runs, statuses, review_state=review_state)
+                queued = queued or bool(queued_pools) or unknown_queued
+                running = running or bool(running_pools)
             result["state"] = "running" if running else "queued" if queued else "unknown"
+            if queued_pools or running_pools or unknown_queued:
+                result["pools"] = {
+                    pool: {"queued": pool in queued_pools, "running": pool in running_pools}
+                    for pool in sorted(queued_pools | running_pools)
+                }
+                if unknown_queued:
+                    result["unattributed_queued"] = True
         except github_watch.ReadError as error:
             retry_at = error.retry_at
             if rate_notice != retry_at:
@@ -505,9 +528,11 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
             if retrying:
                 evidence_pending(item, reason)
             repo.refuse(REFUSALS["not_green"], reason=reason, item=item)
-        # Queued checks keep backpressure; running checks need no local close place.
+        # Queued checks keep backpressure only on their own pools; free pools and local work can proceed.
         if not retry_at:
-            waiting(not queued)
+            if report_pools is not None:
+                report_pools(queued_pools, running_pools, unknown_queued, active=True)
+            waiting(not github.all_ci_pools_blocked(top, queued_pools, unknown_queued))
         watch.pause(time.monotonic() + left, retry_at=retry_at)
 
 
@@ -610,6 +635,19 @@ def _action_job(top: Path, item: str, run: dict[str, Any]) -> dict[str, Any] | N
         return None
     jobs = _ask(top, item, "[.]", f"repos/{{owner}}/{{repo}}/actions/jobs/{job_id[1]}")
     return jobs[0] if jobs else None
+
+
+def _pool_states(top: Path, item: str, runs: list[dict[str, Any]], statuses: list[dict[str, Any]], *,
+                 review_state: str | None = None, workflows: list[dict[str, Any]] = (),
+                 ignore_names: frozenset[str] = frozenset()) -> tuple[set[str], set[str], bool]:
+    def fetch(field: str, endpoint: str) -> list[dict[str, Any]] | None:
+        try:
+            return _ask(top, item, field, endpoint, paginate=False)
+        except repo.Refused:
+            return None
+
+    return github.pool_states(top, runs, statuses, fetch, review_state=review_state,
+                              workflows=workflows, ignore_names=ignore_names)
 
 
 def _review_workflow(top: Path, item: str, run_id: str) -> dict[str, Any]:

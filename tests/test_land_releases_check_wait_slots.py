@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _install, machine_cores
+from conftest import _end_left, _install, machine_cores
 from test_close import env  # noqa: F401
 from test_fix_agent_runs_wait_in_line import _until
 from test_queue_land_all import _edit, _fix, _number, client  # noqa: F401
@@ -379,3 +379,130 @@ else:
         if proc.poll() is None:
             proc.kill()
         proc.wait(timeout=30)
+
+
+def _configure_two_pools(env):
+    env.repo.git("switch", "-qc", "fix/two-pools")
+    env.commit(env.repo.path, ".factory/fixes/two-pools.json", json.dumps({
+        "kind": "fix", "branch": "fix/two-pools", "why": "Configure two CI pools",
+        "done_when": "Set runner and test_runner in forge.toml", "status": "started"}))
+    path = env.repo.path / "forge.toml"
+    text = path.read_text("utf-8").rstrip() + '\nrunner = "ubuntu-24.04"\ntest_runner = "gpu"\n'
+    env.commit(env.repo.path, "forge.toml", text)
+    remote = env.repo.git("remote", "get-url", "origin")
+    env.repo.git("push", "-q", "origin", "HEAD:refs/heads/two-pools-setup")
+    head = env.repo.git("rev-parse", "HEAD")
+    env.repo.git("update-ref", "refs/heads/main", head, cwd=remote)
+    env.repo.git("update-ref", "-d", "refs/heads/two-pools-setup", cwd=remote)
+    env.repo.git("switch", "-q", "main")
+    env.repo.git("fetch", "-q", "origin", "main")
+    env.repo.git("merge", "--ff-only", "-q", "origin/main")
+    env.repo.git("branch", "-qD", "fix/two-pools")
+
+
+def _advance_remote_main(env):
+    remote = env.repo.git("remote", "get-url", "origin")
+    before = env.repo.git("rev-parse", "refs/heads/main", cwd=remote)
+    moved = env.repo.git("commit-tree", before + "^{tree}", "-p", before, "-m", "Main moved", cwd=remote)
+    env.repo.git("update-ref", "refs/heads/main", moved, before, cwd=remote)
+
+
+def _docs_fix(env, monkeypatch, name, order, files):
+    tree = _fix(env, monkeypatch, name, order, files)
+    env.repo.git("commit", "--allow-empty", "-q", "-m",
+                 "Add docs proof\n\nProof list:\n- Done when: check: verified the updated docs.", cwd=tree)
+    return tree
+
+
+@pytest.mark.timeout(180)
+def test_3_ready_pr_check_wait_yields_merge_priority_and_isolates_ci_pools(client, monkeypatch):
+    """A ready PR waiting on a queued GPU pool yields land slot + merge priority to free-pool work,
+    names the waiting pool in the work queue, keeps stacking/file conflicts blocked, and resumes
+    GPU work automatically once the pool clears."""
+    env = client
+    _idle_macos_memory(env.repo)
+    machine_cores(env.repo, 2)  # 1 land place
+    monkeypatch.setenv("FORGE_CHECKS_POLL", "0.05")
+    monkeypatch.setenv("FORGE_CHECKS_WAIT", "120")
+    _configure_two_pools(env)
+
+    _fix(env, monkeypatch, "base", 1, {"shared.py": _edit(1, "base")})
+    assert env.repo.forge("close", "base").returncode == 0
+    _advance_remote_main(env)
+    _fix(env, monkeypatch, "child", 2, {"child.py": "CHILD = True\n"}, parent="fix/base")
+    _fix(env, monkeypatch, "shared", 3, {"shared.py": _edit(7, "shared")})
+    _docs_fix(env, monkeypatch, "docs-free", 4, {"docs/guide.md": "Plain docs update.\n"})
+    _fix(env, monkeypatch, "code-gpu", 5, {"code.py": "CODE = True\n"})
+
+    docs_merged = env.repo.bin / f"merged-{_number('fix/docs-free')}"
+    code_merged = env.repo.bin / f"merged-{_number('fix/code-gpu')}"
+    base_waiting = env.tmp / "base-waiting-gpu"
+    pool_hook = f'''if args[:3] == ["api", "--jq", ".jobs[]"] and "/actions/runs/901/jobs" in args[-1]:
+    answer(json.dumps({{"id": 9001, "name": "tests", "status": "queued", "labels": ["GPU"]}}) + "\\n"
+           + json.dumps({{"id": 9002, "name": "Review pull request", "status": "in_progress", "labels": ["ubuntu-24.04"]}}))
+if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
+    branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+    if branch == "fix/base":
+        docs_done = pathlib.Path({docs_merged.as_posix()!r}).exists()
+        code_done = pathlib.Path({code_merged.as_posix()!r}).exists()
+        pathlib.Path({base_waiting.as_posix()!r}).touch()
+        if code_done:
+            rows = [{{"name": "tests", "status": "completed", "conclusion": "success"}},
+                    {{"name": "forge-pr-check", "status": "completed", "conclusion": "success"}}]
+        elif docs_done:
+            rows = [{{"name": "tests", "status": "in_progress", "conclusion": None,
+                      "details_url": "https://github.com/acme/shop/actions/runs/901/job/9001"}},
+                    {{"name": "Review pull request", "status": "in_progress", "conclusion": None,
+                      "details_url": "https://github.com/acme/shop/actions/runs/901/job/9002"}}]
+        else:
+            rows = [{{"name": "tests", "status": "queued", "conclusion": None,
+                      "details_url": "https://github.com/acme/shop/actions/runs/901/job/9001"}},
+                    {{"name": "Review pull request", "status": "in_progress", "conclusion": None,
+                      "details_url": "https://github.com/acme/shop/actions/runs/901/job/9002"}}]
+        answer("\\n".join(json.dumps(r) for r in rows))
+'''
+    gh = env.repo.bin / "gh"
+    gh.write_text(gh.read_text("utf-8").replace(
+        'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:',
+        pool_hook + 'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:', 1), encoding="utf-8")
+
+    go_docs = env.tmp / "go-docs-free"
+    (env.tmp / "wait-docs-free").write_text(go_docs.as_posix(), encoding="utf-8")
+    out_file = env.tmp / "two-pool-land.out"
+    with out_file.open("w", encoding="utf-8") as sink:
+        proc = subprocess.Popen(
+            [sys.executable, str(env.repo.bin / "forge"), "land", "--all"],
+            cwd=env.repo.path, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT,
+        )
+    try:
+        # base is ready_to_merge, refreshes, enters queued-on-gpu + running-on-ubuntu wait, and yields priority.
+        _until(lambda: base_waiting.exists() and "Starting docs-free." in out_file.read_text("utf-8")
+               or proc.poll() is not None, "docs-free to start while base waits on gpu")
+        assert proc.poll() is None, out_file.read_text("utf-8")
+        # While gpu is queued, code-gpu, child and shared stay blocked, and the work queue names CI pool gpu.
+        so_far = out_file.read_text("utf-8")
+        assert "Starting code-gpu." not in so_far, so_far
+        assert "Starting child." not in so_far and "Starting shared." not in so_far, so_far
+        queued_view = env.repo.forge("next", "--queue")
+        assert queued_view.returncode == 0, queued_view.stdout + queued_view.stderr
+        code_line = next(line for line in queued_view.stdout.splitlines() if "[code-gpu]" in line)
+        assert "Waiting" in code_line and "CI pool gpu" in code_line, code_line
+
+        go_docs.touch()
+        assert proc.wait(timeout=120) == 0, out_file.read_text("utf-8")
+    finally:
+        go_docs.touch()
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=10)
+        _end_left(env.tmp)
+
+    output = out_file.read_text("utf-8")
+    lines = output.splitlines()
+    assert "Merged (5):" in output, output
+    assert lines.index("Starting docs-free.") < lines.index("Starting code-gpu."), output
+    assert lines.index("docs-free merged.") < lines.index("Starting code-gpu."), output
+    assert lines.index("code-gpu merged.") < lines.index("base merged."), output
+    assert lines.index("base merged.") < lines.index("Starting child."), output
+    assert lines.index("base merged.") < lines.index("Starting shared."), output
+    assert lines.count("Starting code-gpu.") == 1, output

@@ -931,6 +931,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         _log_append(top, f"[runner] git fetch failed: {detail}\n")
                         schedule_repo_retry(top, now, "Forge could not fetch changes from the remote repository.")
                         continue
+                    local = {item: (branch, tree, state) for item, branch, tree, state in current_items}
                     # The land queue owns close work while it holds the repo lock.
                     merge_ready = {item for item, _, tree, _ in current_items
                                    if item in merge_ready and (top, item) not in quiet
@@ -939,7 +940,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                    and ((top, item) in running or lock_free_or_watch(top, "all"))}
                     # A catch-up merge can advance the branch before it updates the ready receipt.
                     merge_ready.update(item for root, item in running_ready if root == top)
-                    local = {item: (branch, tree, state) for item, branch, tree, state in current_items}
+                    ci_ctx = land.checks.github.RunnerCI(top, default, local, running, merge_ready, events=events, forge_dir=forge_dir)
                     ordered = workqueue.ordered_ids(top, [*local, *to_start])
                     candidates = [item for item in ordered if item in merge_ready and item in local
                                   and local[item][1] is not None
@@ -1049,9 +1050,9 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                                    for run in board.active_runs(tree or top, item)):
                                 pending_repos.add(top)
                                 continue
-                            # Build in spare slots, but leave close and merge to the ready items.
-                            build_only = bool(merge_ready) and item not in merge_ready
-                            if build_only and (was_merged or (tree is not None and not land.needs_build(tree, item, state))):
+                            skip, build_only = ci_ctx.gate(item, tree, state, in_local=item in local,
+                                                           was_merged=was_merged, merge_ready=merge_ready, needs_build=land.needs_build)
+                            if skip:
                                 pending_repos.add(top)
                                 continue
                             retries.pop(key, None)
