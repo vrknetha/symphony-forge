@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-14T11:24:10.447061+00:00",
   "branch": "task/FORGE-PROVIDER-1-FOUNDATION-FOLLOWUP-2",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-14T11:24:10.433364+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T06:03:31.061925+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "508b923bf77cfcef283fbe9e712c67ac1a406215",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
