@@ -1,4 +1,16 @@
 {
+  "approval": {
+    "at": "2026-12-17T12:52:25.118911+00:00",
+    "by": "human-via-Antigravity",
+    "event": "83",
+    "hash": "49d3a932073ce8e6fabafa37886d2624a2ab6dfe59375ea560ca04c90cdc7a2d",
+    "login": "vrknetha",
+    "plan_hash": "d46fa4594c1294ca2ab4f099f3ee28cb88bfcf87",
+    "read_at": "2026-12-06T03:57:38.218490+00:00",
+    "round": 3,
+    "runtime": "antigravity",
+    "session": "b08cd8c7-baf1-4a62-85b5-53971ad45125"
+  },
   "chat": {
     "approval": null,
     "claude": null,
@@ -7,7 +19,7 @@
     "start": "407e680b86e284ae3e35b5f89db6cd3aa43f2c7e"
   },
   "doc": "plans/FORGE-COST-1.md",
-  "status": "read",
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-05T07:30:04.750554+00:00",
@@ -24,8 +36,15 @@
     {
       "at": "2026-12-06T03:57:38.304804+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-17T12:52:25.768254+00:00",
+      "step": "approved"
     }
   ],
   "title": "Every run keeps its token count, and the board shows cost and time per item",
-  "touches": 0
+  "touch_ids": [
+    "bf52444277e19d0f78ae7da4"
+  ],
+  "touches": 1
 }
