@@ -189,7 +189,8 @@ def stream(host: str, script: str, request: str, started: Callable[[int], None],
 class CapacityWatch:
     """Demand-only SSH subscription that tracks remote capacity openings until closed."""
 
-    def __init__(self, host: str, script: str, admission: dict[str, Any]) -> None:
+    def __init__(self, host: str, script: str, admission: dict[str, Any],
+                 wait_reason: str = "all worker places are in use") -> None:
         self.host = host
         self._script = script
         self._admission = admission
@@ -197,6 +198,7 @@ class CapacityWatch:
         self._thread: threading.Thread | None = None
         self._available = 0
         self._active: frozenset[str] = frozenset()
+        self._reason = wait_reason
         self._ended = False
         self._closed = False
         self._lock = threading.Lock()
@@ -228,11 +230,14 @@ class CapacityWatch:
                         continue
                     available = max(0, int(event.get("available") or 0))
                     active = frozenset(str(round_id) for round_id in (event.get("active") or ()))
+                    reason = event.get("reason")
                     with self._lock:
                         if self._closed:
                             break
                         self._available = available
                         self._active = active
+                        if isinstance(reason, str):
+                            self._reason = reason
                     notify()
             except OSError:
                 pass
@@ -244,6 +249,11 @@ class CapacityWatch:
 
         self._thread = threading.Thread(target=_read, name=f"forge-ssh-cap-{self.host}", daemon=True)
         self._thread.start()
+
+    @property
+    def wait_reason(self) -> str:
+        with self._lock:
+            return self._reason
 
     def active(self) -> bool:
         with self._lock:

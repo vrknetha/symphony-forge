@@ -9,7 +9,7 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, checks, close, codex, dependency_time, fasttest, github, init, pr_database, prcheck, quicktest, repo, review, review_skip, story, task, time_records
+from forge import board_facts, checks, close, codex, dependency_time, docskip, fasttest, github, init, pr_database, prcheck, quicktest, repo, review, review_cause, review_skip, story, task, time_records
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -123,7 +123,7 @@ def _shared_test_input(name: str) -> bool:
     path = Path(name)
     return (
         name.startswith((".github/workflows/", ".forge/"))
-        or "templates" in path.parts[:-1]
+        or "templates" in path.parts[:-1] and not docskip.is_forge_guide_template(name)
         or path.name in {"forge.toml", "conftest.py", "package.json", "pyproject.toml", "Pipfile",
                          "pytest.ini", "tox.ini", "setup.cfg", "pnpm-workspace.yaml", "nx.json",
                          "turbo.json", ".npmrc", ".nvmrc", ".node-version", ".python-version"}
@@ -216,8 +216,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     worktree = close._worktree(item)
     # The task folder can vanish while checks run, including the caller's checkout.
     main_checkout = repo.forge_dir(top).parent.parent
-    if top == worktree:
-        os.chdir(main_checkout)
+    repo.leave_folder(worktree, main_checkout)
     top = main_checkout
     branch = repo.current_branch(worktree)
     default = repo.default_branch(top)
@@ -334,9 +333,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     else:
                         print(f"Pull request CI runs the combined change's tests. "
                               f"If the wait ends, run forge merge {item} after the checks pass.", flush=True)
-                    state["review"].update(
-                        changed=review.fingerprint(combined, item, worktree, state, checked_default),
-                        branch_diff=review.fingerprint(combined, item, worktree, state, checked_default, branch_diff=True))
+                    review_cause.refresh_review(state["review"], combined, item, worktree, state, checked_default)
                     close._save(worktree, item, state, "Keep the review on the combined change")
                     head = repo.git("rev-parse", "HEAD", cwd=worktree)
                     checks.push_after_checks(worktree, branch, slot=getattr(args, "check_slot", None))

@@ -24,10 +24,10 @@ HERE = Path(__file__).parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
 TEST_PATHS = repo.TEST_PATHS
 REVIEW_LOOP = (
-    "A fix gets one full review. A story part gets up to two. "
-    "Ordinary open findings become named follow-ups at the limit. "
-    "Repair an open P0 or required finding in the first round. If either remains open "
-    "after the second review, wait for the owner's choice of one more round, split or accept. "
+    "A fix gets one full review. A story part gets up to two. Ordinary open findings become named follow-ups at the limit. "
+    "Repair an open P0 or required finding in the first round. If either remains open after the second review, wait for the owner's choice of one more round, split or accept. "
+    "From round two, new blocking P1 `Simpler:` findings also stay open and wait for the owner's choice at the review limit. "
+    "When repairing a finding, choose the smallest sufficient fix and reuse any existing helper named in the finding (or explain in the commit why the existing path cannot cover the case) rather than building a larger custom subsystem. "
     "If close applied the owner's policy for a lower required finding, complete that repair round. "
     "At the cold-read limit, open story notes become checks the builders must prove. "
     "A spec or decision keeps them as accepted risks.")
@@ -280,18 +280,24 @@ def _work(args: argparse.Namespace) -> bool:
     if claude:
         claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
     answered = note is not None and answer_id
+    cleared_branch = False
     if answered:
         from forge import owner_touches, stops
 
         if not auto_answer_id:
             owner_touches.capture(top, item, state, f"worker-answer:{item}:{answered}")
+            if (state.get("worker_question") or {}).get("wait_id") == answered:
+                state.pop("worker_question", None)
+                cleared_branch = True
             repo.commit_state(f"Record the owner's answer for {item}", repo.write_state(item, state, top), top=top)
         repo.record_event(top, item, "owner wait end", wait_id=answered)
         stops.lift(top, item, keep_stop=True)
     pending_merge = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")
     if pending_merge:
         repo.record_event(top, item, "owner wait end", wait_id=pending_merge["id"])
-    if pr and (answered or pending_merge):
+    if answered:
+        close.share_wait(top, item, state, push=cleared_branch, clear_question=answered)
+    elif pr and pending_merge:
         close._refresh_record(top, item, state, pr)
     # Every worker takes the item's lock, so one round at a time reads and updates its record. Codex
     # workers also stop a leftover Codex process and read back a turn it left before the status
@@ -319,9 +325,9 @@ def _work(args: argparse.Namespace) -> bool:
             holding.enter_context(codex.hold(top, item, kind, notes=True))
             if not remote and not on_codex:
                 print(building, flush=True)
-            was_busy = bool(remote and remote.get("busy"))
+            had_remote = bool(remote)
             admission, remote = box_rounds.enter_work_slot(holding, top, item, chosen, remote)
-            if was_busy and not remote:
+            if had_remote and not remote:
                 switch_local(False)
         box_rounds.require_recovered(top, item)
         if on_codex and not is_native and not remote:
@@ -584,7 +590,7 @@ def _work(args: argparse.Namespace) -> bool:
             repo.record_timing(top, item, "worker round", start, clock, outcome, chosen)
             repo.require_finished_merge(top, item)
             if asked:
-                close.share_wait(top, item, state)
+                close.share_wait(top, item, state, question=(asked, identity) if identity else None)
             elif pr and (note is not None or pending_merge):
                 close._refresh_record(top, item, state)
             if left := _git_status(top, "-uall").splitlines():

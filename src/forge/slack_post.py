@@ -57,6 +57,16 @@ def _validate_address(
     )
 
 
+def _resolve_send_kind(kind: str | None, text: str) -> tuple[str, str]:
+    if kind is not None:
+        return slack_format.normalize_kind(kind), text
+    default_kind = slack_format.normalize_kind(None)
+    parsed, stripped = slack_format.parse_kind(text, default=default_kind)
+    if parsed == "ask":
+        return parsed, stripped if stripped.strip() else text
+    return default_kind, text
+
+
 def format_send(
     user_id: str,
     session: str,
@@ -69,9 +79,9 @@ def format_send(
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Provide a non-empty message to send.")
     address = _validate_address(to, people)
-    normalized_kind = slack_format.normalize_kind(kind, addressed=address is not None)
+    normalized_kind, message_text = _resolve_send_kind(kind, text)
     return slack_format.format_envelope(
-        user_id, session, text, kind=normalized_kind, address=address,
+        user_id, session, message_text, kind=normalized_kind, address=address,
     )
 
 
@@ -241,15 +251,31 @@ def _clean_optional(value: str | None, flag: str, label: str) -> str | None:
     return cleaned
 
 
+def _project_bots(data: dict[str, Any], project: dict[str, Any] | None = None) -> dict[str, Any]:
+    if isinstance(project, dict) and isinstance(project.get("bots"), dict):
+        return project["bots"]
+    return data.get("bots") if isinstance(data.get("bots"), dict) else {}
+
+
+def _project_people(data: dict[str, Any], project: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    if isinstance(project, dict) and isinstance(project.get("people"), dict):
+        return project["people"]
+    return data.get("people") if isinstance(data.get("people"), dict) else None
+
+
 def _resolve_person(
     data: dict[str, Any],
     *,
+    project: dict[str, Any] | None = None,
     cwd: Path | None = None,
     person: str | None = None,
 ) -> str:
     if isinstance(person, str) and person.strip():
         return person.strip()
-    mapped = slack_format.resolve_person_name(data)
+    people = _project_people(data, project)
+    mapped = slack_format.resolve_person_name(
+        {"user_id": data.get("user_id"), "people": people} if people is not None else data,
+    )
     if mapped:
         return mapped
     try:
@@ -295,13 +321,13 @@ def _should_track_outgoing(
     if target_token is not None or normalized_kind == "handoff":
         return False
     other_bot_owners = {
-        owner for owner in (data.get("bots") or {}).values()
+        owner for owner in _project_bots(data, project).values()
         if isinstance(owner, str) and owner != my_user
     }
     if target_id in other_bot_owners:
         return False
     people_uids = {
-        uid for uid in (data.get("people") or {}).values()
+        uid for uid in (_project_people(data, project) or {}).values()
         if isinstance(uid, str)
     }
     return target_id in people_uids
@@ -606,17 +632,17 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
     clean_name = _clean_optional(name, "--name", "coordinator name")
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Provide a non-empty message to send.")
-    address = _validate_address(to, data.get("people"))
-    normalized_kind = slack_format.normalize_kind(kind, addressed=address is not None)
+    address = _validate_address(to, _project_people(data, project))
+    normalized_kind, message_text = _resolve_send_kind(kind, text)
     body = slack_format.format_envelope(
-        data["user_id"], chosen_session, text, kind=normalized_kind, address=address,
+        data["user_id"], chosen_session, message_text, kind=normalized_kind, address=address,
     )
     resolved_host = clean_host if clean_host is not None else slack_format.detect_host()
     resolved_machine = slack_format.resolve_machine(data)
     resolved_name = slack_format.resolve_coordinator_name(
         data, project, chosen_session, override=clean_name,
     )
-    resolved_person = _resolve_person(data, cwd=cwd, person=person)
+    resolved_person = _resolve_person(data, project=project, cwd=cwd, person=person)
     signature = slack_format.format_signature(
         person=resolved_person,
         session=chosen_session,
@@ -632,13 +658,13 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
         else []
     )
     meta = slack_format.format_item_meta(
-        text,
+        message_text,
         pr_number=pr_link[0] if pr_link else None,
         pr_url=pr_link[1] if pr_link else None,
         unblocks=unblocks,
     )
     blocks = slack_format.format_blocks(
-        text, kind=normalized_kind, address=address, signature=signature, meta=meta,
+        message_text, kind=normalized_kind, address=address, signature=signature, meta=meta,
     )
     result = post_message(
         data["bot_token"], project["channel"], body, thread_ts=clean_thread, blocks=blocks,

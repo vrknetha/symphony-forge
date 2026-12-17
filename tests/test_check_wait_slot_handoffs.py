@@ -14,8 +14,9 @@ import pytest
 
 from conftest import _end_left, machine_cores
 from test_close import env  # noqa: F401
-from test_land_releases_check_wait_slots import HELD_CHECKS
-from test_queue_land_all import _fix, _number, client  # noqa: F401
+from test_fix_agent_runs_wait_in_line import _until
+from test_land_releases_check_wait_slots import HELD_CHECKS, _advance_remote_main, _docs_fix
+from test_queue_land_all import _fix, _number, _settings, client  # noqa: F401 -- pytest fixture
 
 STORY = "check-waits-by-quota"
 pytestmark = pytest.mark.platform
@@ -112,3 +113,149 @@ time.monotonic = lambda: real_monotonic() + elapsed
     assert "in_progress" in states and states[-1] == "completed", states
     if handoff == "queued":
         assert "queued" in states[states.index("in_progress") + 1:], states
+
+
+@pytest.mark.parametrize("mode", ["unlabeled", "records_review"])
+@pytest.mark.timeout(180)
+def test_4_unlabeled_unknown_queued_check_fails_closed_across_pools(client, monkeypatch, mode):
+    """Unlabeled unknown queued checks fail closed across all configured CI pools yet still release
+    the local land place so an earlier green child can resume; _let_finish also keeps queued review
+    jobs in pool capacity alongside running GPU tests."""
+    env = client
+    machine_cores(env.repo, 2)  # 1 land place
+    monkeypatch.setenv("FORGE_CHECKS_POLL", "0.05")
+    monkeypatch.setenv("FORGE_CHECKS_WAIT", "120")
+    _settings(env, runner="ubuntu-24.04", test_runner="gpu")
+
+    if mode == "records_review":
+        base = _fix(env, monkeypatch, "base", 1, {"base.py": "VALUE = 1\n"})
+        assert env.repo.forge("close", "base").returncode == 0
+        env.commit(base, ".factory/review-note.json", '{"note": "record only"}\n')
+        _docs_fix(env, monkeypatch, "docs-free", 2, {"docs/note.md": "Docs only.\n"})
+        release_review = env.tmp / "release-review"
+        polls = env.tmp / "records-polls.log"
+        hook = f'''if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
+    branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+    if branch == "fix/base":
+        with pathlib.Path({polls.as_posix()!r}).open("a", encoding="utf-8") as log:
+            log.write("poll\\n")
+        if pathlib.Path({release_review.as_posix()!r}).exists():
+            rows = [{{"name": "tests", "status": "completed", "conclusion": "success"}},
+                    {{"name": "Review pull request", "status": "completed", "conclusion": "success"}},
+                    {{"name": "forge-pr-check", "status": "completed", "conclusion": "success"}}]
+        else:
+            rows = [{{"name": "tests", "status": "in_progress", "conclusion": None, "labels": ["gpu"]}},
+                    {{"name": "Review pull request", "status": "queued", "conclusion": None, "labels": ["ubuntu-24.04"]}}]
+        answer("\\n".join(json.dumps(r) for r in rows))
+'''
+        gh = env.repo.bin / "gh"
+        gh.write_text(gh.read_text("utf-8").replace(
+            'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:',
+            hook + 'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:', 1), encoding="utf-8")
+        out_file = env.tmp / "records-review-land.out"
+        pools_path = env.repo.path / ".git" / "forge" / "ci-pools.json"
+        with out_file.open("w", encoding="utf-8") as sink:
+            proc = subprocess.Popen(
+                [sys.executable, str(env.repo.bin / "forge"), "land", "base", "docs-free"],
+                cwd=env.repo.path, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT,
+            )
+        try:
+            _until(lambda: (polls.exists() and len(polls.read_text("utf-8").splitlines()) >= 3)
+                   or proc.poll() is not None, "_let_finish to observe queued Review pull request")
+            assert proc.poll() is None, out_file.read_text("utf-8")
+            snap = next(iter(json.loads(pools_path.read_text("utf-8")).values()))
+            assert snap["queued_pools"] == ["ubuntu-24.04"] and snap["running_pools"] == ["gpu"], snap
+            assert "Starting docs-free." not in out_file.read_text("utf-8"), out_file.read_text("utf-8")
+            release_review.touch()
+            assert proc.wait(timeout=60) == 0, out_file.read_text("utf-8")
+        finally:
+            release_review.touch()
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=10)
+            _end_left(env.tmp)
+        assert "Merged (2):" in out_file.read_text("utf-8"), out_file.read_text("utf-8")
+        return
+
+    # Mode "unlabeled": first lends while running, second takes the only place and hits an unlabeled
+    # queued check -> second still releases the place so first can turn green and merge while second
+    # remains fail-closed, withholding docs-free until GitHub reports labels for second.
+    _fix(env, monkeypatch, "first", 1, {"first.py": "FIRST = 1\n"})
+    _fix(env, monkeypatch, "second", 2, {"second.py": "SECOND = 1\n"})
+    _docs_fix(env, monkeypatch, "docs-free", 3, {"docs/note.md": "Docs only.\n"})
+
+    reveal_labels = env.tmp / "reveal-labels"
+    second_unlabeled = env.tmp / "second-unlabeled"
+    first_green = env.tmp / "first-green"
+    first_merged = env.repo.bin / f"merged-{_number('fix/first')}"
+    docs_merged = env.repo.bin / f"merged-{_number('fix/docs-free')}"
+    hook = f'''if args[:3] == ["api", "--jq", ".jobs[]"] and "/actions/runs/777/jobs" in args[-1]:
+    if pathlib.Path({reveal_labels.as_posix()!r}).exists():
+        answer(json.dumps({{"id": 888, "name": "custom-deploy", "status": "queued", "labels": ["gpu"]}}))
+    answer("not found", 1)
+if args[:3] == ["api", "--jq", "[.][]"] and "/actions/jobs/888" in args[-1]:
+    answer("not found", 1)
+if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
+    branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True).stdout.strip()
+    if branch == "fix/first":
+        if pathlib.Path({first_green.as_posix()!r}).exists():
+            rows = [{{"name": "tests", "status": "completed", "conclusion": "success"}},
+                    {{"name": "forge-pr-check", "status": "completed", "conclusion": "success"}}]
+        else:
+            rows = [{{"name": "tests", "status": "in_progress", "conclusion": None, "labels": ["gpu"]}},
+                    {{"name": "forge-pr-check", "status": "completed", "conclusion": "success"}}]
+        answer("\\n".join(json.dumps(r) for r in rows))
+    if branch == "fix/second":
+        if pathlib.Path({docs_merged.as_posix()!r}).exists():
+            answer("\\n".join(json.dumps(r) for r in [
+                {{"name": "tests", "status": "completed", "conclusion": "success"}},
+                {{"name": "forge-pr-check", "status": "completed", "conclusion": "success"}}]))
+        pathlib.Path({second_unlabeled.as_posix()!r}).touch()
+        answer("\\n".join(json.dumps(r) for r in [
+            {{"name": "custom-deploy", "status": "queued", "conclusion": None,
+              "details_url": "https://github.com/acme/shop/actions/runs/777/job/888"}},
+            {{"name": "tests", "status": "in_progress", "conclusion": None, "labels": ["gpu"]}}]))
+'''
+    gh = env.repo.bin / "gh"
+    gh.write_text(gh.read_text("utf-8").replace(
+        'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:',
+        hook + 'if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:', 1), encoding="utf-8")
+
+    out_file = env.tmp / "fail-closed-land.out"
+    with out_file.open("w", encoding="utf-8") as sink:
+        proc = subprocess.Popen(
+            [sys.executable, str(env.repo.bin / "forge"), "land", "first", "second", "docs-free"],
+            cwd=env.repo.path, stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT,
+        )
+    try:
+        _until(lambda: second_unlabeled.exists() or proc.poll() is not None, "second to hit unlabeled queued check")
+        assert proc.poll() is None, out_file.read_text("utf-8")
+        _until(lambda: "queued checks cannot be matched to one pool" in env.repo.forge("next", "--queue").stdout
+               or proc.poll() is not None, "work queue to show fail-closed CI wait")
+        assert "Starting docs-free." not in out_file.read_text("utf-8"), out_file.read_text("utf-8")
+
+        # Turn first green while second is STILL queued/unlabeled: second released the land place, so first merges!
+        first_green.touch()
+        _until(lambda: first_merged.exists() or proc.poll() is not None,
+               "first to resume and merge while second stays queued")
+        assert proc.poll() is None and first_merged.exists(), out_file.read_text("utf-8")
+        assert "Starting docs-free." not in out_file.read_text("utf-8"), out_file.read_text("utf-8")
+
+        # Reporting labels attributes custom-deploy to gpu only, releasing ubuntu-24.04 for docs-free.
+        reveal_labels.touch()
+        try:
+            assert proc.wait(timeout=60) == 0, out_file.read_text("utf-8")
+        except subprocess.TimeoutExpired:
+            pytest.fail("Fail-closed land timed out:\n" + out_file.read_text("utf-8"))
+    finally:
+        first_green.touch()
+        reveal_labels.touch()
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=10)
+        _end_left(env.tmp)
+
+    output = out_file.read_text("utf-8")
+    assert "Merged (3):" in output, output
+    assert output.index("first merged.") < output.index("Starting docs-free."), output
+    assert output.index("docs-free merged.") < output.index("second merged."), output

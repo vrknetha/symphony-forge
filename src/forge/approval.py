@@ -256,6 +256,21 @@ def last_refusal(top: Path) -> Path:
     return repo.forge_dir(top) / "approval-refused.txt"
 
 
+def agy_diagnostic(top: Path) -> Path:
+    """Why the last Antigravity PreInvocation failed validation. Local, never committed."""
+    return repo.forge_dir(top) / "agy-approval-diag.txt"
+
+
+def _record_agy_diagnostic(cwd: object, reason: str) -> None:
+    if not reason:
+        return
+    try:
+        top = repo.root(cwd if isinstance(cwd, str) and Path(cwd).is_dir() else None)
+        agy_diagnostic(top).write_text(reason.strip() + "\n", encoding="utf-8")
+    except (repo.Refused, OSError):
+        return
+
+
 def _typed_line(value: object, cwd: object) -> tuple[Path, str, str | None] | None:
     """Ignore prose. Keep a missing or malformed code so the host can explain the refusal."""
     prompt = _text(value)
@@ -313,9 +328,13 @@ def _checkouts(top: Path) -> dict[Path, None]:
 def _antigravity(payload: dict[str, Any]) -> int:
     from forge import agy_approval
 
-    action = agy_approval.read(payload, CHOICES)
+    action, reason = agy_approval.inspect(payload, CHOICES)
     cwd = payload.get("cwd")
-    if not action or not isinstance(cwd, str) or not Path(cwd).is_dir():
+    if not action:
+        _record_agy_diagnostic(cwd, reason)
+        return 0
+    if not isinstance(cwd, str) or not Path(cwd).is_dir():
+        _record_agy_diagnostic(None, "invalid cwd")
         return 0
     typed_key = code = None
     try:
@@ -340,6 +359,7 @@ def _antigravity(payload: dict[str, Any]) -> int:
     if action.ordinary:
         for number in action.ordinary:
             _touch(top, {"session_id": action.session, "tool_use_id": f"{action.event}:{number}"})
+        agy_diagnostic(top).unlink(missing_ok=True)
         return 0
     output = StringIO()
     try:
@@ -366,6 +386,7 @@ def _antigravity(payload: dict[str, Any]) -> int:
                 if action.choice != CHOICES[0]:
                     if owner_touches.capture(path, key, state, f"approval:{marker}"):
                         repo.write_state(key, state, path)
+                    agy_diagnostic(top).unlink(missing_ok=True)
                     return 0
             try:
                 folder, read = _eligible(key, path, doc)
@@ -382,6 +403,7 @@ def _antigravity(payload: dict[str, Any]) -> int:
         last_refusal(top).write_text(message.partition("\nNext: ")[0], encoding="utf-8")
     else:
         last_refusal(top).unlink(missing_ok=True)
+        agy_diagnostic(top).unlink(missing_ok=True)
         message = output.getvalue().strip()
     print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": message}}]}))
     return 0

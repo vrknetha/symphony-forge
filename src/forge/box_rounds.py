@@ -89,37 +89,77 @@ def candidate(top: Path, config: dict[str, Any], family: str, merge_first: str, 
             raise box.ProviderError("checkout", "this checkout has local changes or needs a merge")
         if any(line.startswith("160000 ") for line in repo.git("ls-files", "--stage", cwd=top).splitlines()):
             raise box.ProviderError("checkout", "this repo has submodules")
-        box_ssh_rounds.ready(saved, config["version"], family, operation)
+        capacity = box_ssh_rounds.ready(saved, config["version"], family, operation)
     except (box.ProviderError, OSError, repo.Refused) as error:
         reason = error.message if isinstance(error, box.ProviderError) else str(error)
         if allow_busy and isinstance(error, box.ProviderError) and error.code == "busy":
-            return {**saved, "round_id": uuid.uuid4().hex, "tool": family,
-                    "operation": operation, "busy": True, "busy_reason": reason}
+            return {**saved, "round_id": uuid.uuid4().hex, "tool": family, "operation": operation,
+                    "busy": True, "busy_reason": reason,
+                    "wait_reason": getattr(error, "wait_reason", "all worker places are in use")}
         action = "build" if operation == "work" else f"run this {TURN_NAMES[operation]}"
         if problems is None:
             print(f"Forge will {action} on this laptop because {reason}.", flush=True)
         else:
             problems.append(reason)
         return None
-    return {**saved, "round_id": uuid.uuid4().hex, "tool": family, "operation": operation}
+    return {**saved, **capacity, "round_id": uuid.uuid4().hex, "tool": family, "operation": operation}
+
+
+def admit_remote(runs: list[dict[str, Any]], entry: dict[str, Any], remote: dict[str, Any],
+                 admitted: Any) -> bool:
+    """Atomically reserve an SSH host slot under the machine queue lock, preventing over-admission."""
+    if entry["kind"] == "work" and "remote_size" in remote:
+        active = set(remote.get("remote_active") or ())
+        outstanding = sum(
+            1 for run in runs
+            if admitted(run) and run.get("provider") == "ssh"
+            and run.get("host") == remote["host"] and run.get("remote_reserved")
+            and run.get("round_id") not in active
+        )
+        if int(remote.get("remote_occupied") or 0) + outstanding >= int(remote["remote_size"]):
+            return False
+    entry.update({key: remote[key] for key in ("provider", "host", "round_id")})
+    entry.update(free=True, admitted=True, remote_reserved=entry["kind"] == "work")
+    return True
+
+
+def update_wait_state(mine: dict[str, Any], entry: dict[str, Any], *, kind: str, admitted: bool,
+                      low_memory: bool, high_load: bool, backlog: bool, remote_wait: Any) -> None:
+    """Record or clear the shared destination and reason on a waiting lane entry."""
+    if admitted:
+        for key in ("remote_host", "wait_destination", "wait_reason"):
+            mine.pop(key, None)
+            entry.pop(key, None)
+        return
+    from forge import workqueue
+
+    remote_host = mine.get("remote_host")
+    remote_reason = getattr(remote_wait, "wait_reason", None) if remote_host and remote_wait is not None else None
+    mine["wait_destination"], mine["wait_reason"] = workqueue.wait_details(
+        kind, low_memory=low_memory, high_load=high_load, backlog=backlog,
+        remote_host=remote_host, remote_reason=remote_reason)
 
 
 def enter_work_slot(holding: contextlib.ExitStack, top: Path, item: str, chosen: dict[str, str],
                     remote: dict[str, Any] | None) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Wait for local or remote capacity when the SSH host is busy, deciding once under lock."""
-    if not remote or not remote.get("busy"):
+    if not remote:
         admission = holding.enter_context(machine.agent_slot(
-            top, "work", item, chosen.get("model"), chosen.get("effort"), remote=remote))
-        return admission, remote
+            top, "work", item, chosen.get("model"), chosen.get("effort")))
+        return admission, None
     from forge import box_ssh_rounds
 
     watcher = box_ssh_rounds.capacity_watcher(remote)
+    immediate = None if remote.get("busy") else remote
     admission = holding.enter_context(machine.agent_slot(
-        top, "work", item, chosen.get("model"), chosen.get("effort"), remote_wait=watcher))
+        top, "work", item, chosen.get("model"), chosen.get("effort"),
+        remote=immediate, remote_wait=watcher))
     if admission.get("provider") == "ssh":
         return admission, {key: value for key, value in remote.items()
-                           if key not in ("busy", "busy_reason")}
-    print(f"Forge will build on this laptop because {remote['busy_reason']}.", flush=True)
+                           if key not in ("busy", "busy_reason", "wait_reason",
+                                          "remote_size", "remote_occupied", "remote_active")}
+    reason = remote.get("busy_reason") or f"{remote['host']} is busy"
+    print(f"Forge will build on this laptop because {reason}.", flush=True)
     return admission, None
 
 

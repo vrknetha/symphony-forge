@@ -16,6 +16,12 @@ def required_tests(top: Path) -> list[str]:
     return [line.strip() for line in listing.read_text("utf-8").splitlines() if line.strip()] if listing.is_file() else []
 
 
+def is_forge_guide_template(name: str) -> bool:
+    """True for Forge's own top-level Markdown guide templates, not starter or client templates."""
+    path = Path(name)
+    return path.parts[:-1] == ("src", "forge", "templates") and path.suffix == ".md"
+
+
 def names_plan_test(proof: str) -> bool:
     """Keep the test job when a plan note names a test. Forge checks the proof itself."""
     entries = re.findall(r"^[ \t]*(?:-[ \t]*)?note[ \t]+\d+[ \t]*:(.*)$", proof, re.I | re.M)

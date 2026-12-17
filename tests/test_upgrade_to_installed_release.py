@@ -19,6 +19,13 @@ Queue delivery audit:
    release history and guide sync, not the live queue.
 4. No production seam is needed; use the real upgraded command and GitHub test edge.
 
+Installed dispatch audit:
+1. Protect saved queue order and owner holds when the upgraded runner starts waiting parts.
+2. Losing the saved order starts the first plan row first. Losing holds starts the held part.
+3. Extend the existing upgrade journey. Its queue display and orphan recovery do not start
+   multiple waiting parts from an approved plan.
+4. Use the existing installed launcher, runner log, and GitHub stub without a production seam.
+
 Unfinished-work recovery audit:
 1. Protect reclassification and recovery of an existing parked item with a stale Forge pin after
    upgrading to the installed release, and verify the updated stops/questions/teammate-recovery guide.
@@ -36,6 +43,34 @@ Orphan runner recovery audit:
 3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
    upgrade journey while `tests/test_orphan_runner.py` owns fresh-repo setup.
 4. No production seam is needed; use the real installed runner and Git/GitHub test edge.
+
+Review-cause board summary audit:
+1. Protect safe reading of pre-upgrade legacy review records (excluding ambiguous mechanical-to-model
+   transitions while retaining confirmed clean-to-clean model repeats as unattributed) and accurate
+   attribution of post-upgrade repeat close reviews in `forge board --json`.
+2. An upgrade could miscount pre-upgrade mechanical reviews as repeats or drop cause attribution on
+   post-upgrade repeat reviews.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
+   upgrade journey while `tests/test_review_cause.py` owns fresh-repo setup.
+4. No production seam is needed; use the real installed `forge close` and `forge board --json`.
+
+Escaped regressions board summary audit:
+1. Protect reading pre-upgrade `.factory/fixes/*.json` records without a `regression` field, syncing
+   the `--regression-of` / Confirmed regressions guides, and reporting a post-upgrade linked
+   regression in `forge board --json`.
+2. An upgrade could omit the regression guide updates, fail on legacy fix records without
+   `regression`, or fail to report post-upgrade confirmed escapes on the board.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
+   upgrade journey while `tests/test_escapes.py` owns fresh-repo setup and board metric cases.
+4. No production seam is needed; use the real installed `forge fix start` and `forge board --json`.
+
+On-demand ask guide upgrade audit:
+1. Protect syncing the updated `forge ask` on-demand wording into `SKILL.md` and `settings-reference.md`
+   when upgrading an existing repo from an earlier release.
+2. An upgrade could leave stale "in an agent place" guide text in existing repos.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
+   upgrade journey while `tests/test_ask_runs_on_demand_without_queue.py` owns fresh-repo and runtime proofs.
+4. No production seam is needed; inspect the synced guides produced by the real upgrade command.
 """
 
 import hashlib
@@ -59,8 +94,9 @@ from claude_plugin_stub import _claude, _state
 from conftest import REAL_UV, ROOT, Repo, _install
 from guide_text import release_appendix
 from installed_release import installed_target_release, uv_no_index_config  # noqa: F401 -- pytest discovers the imported fixture here
-from test_close import CLEAN, GREEN, body, env  # noqa: F401
+from test_close import CLEAN, GREEN, STORY_DOC, approve_story, blocked, body, env, finding  # noqa: F401 -- pytest discovers the imported env fixture here
 from test_database_boundary_delivery import assert_boundary_guides
+from test_escapes import assert_regression_brief, assert_regression_guides
 from test_fix_agent_runs_wait_in_line import _other_repo, _until
 from test_board_after_upgrade import NOW, History
 from test_first_start_survives_history_changes import (
@@ -68,8 +104,10 @@ from test_first_start_survives_history_changes import (
 )
 from test_lanes_agents import finish, hold_agents, start
 from test_recorded_wait_and_resume_times import start_tracked_fix
+from test_worker import calls, install_claude
 from test_runner_moves_approved_work_to_merge import (  # noqa: F401 -- pytest fixture import
     _lock_is_free,
+    _runner_exited,
     _runner_lock,
     _wait_for,
     runner_cleanup,
@@ -323,6 +361,75 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         assert status_payload["projects"][0]["sessions"] == ["main"]
         assert legacy_cfg.read_bytes() == legacy_bytes
         assert stat.S_IMODE(legacy_cfg.stat().st_mode) == 0o600
+
+    # Upgraded repos accept non-secret [slack] in forge.toml across sync and forge-slack, and refuse tokens loudly.
+    upgraded_toml = client_upgrade.folder / "forge.toml"
+    original_upgraded_toml = upgraded_toml.read_bytes()
+    try:
+        upgraded_toml.write_text(
+            original_upgraded_toml.decode("utf-8")
+            + '\n[slack]\nchannel = "CUPGRADED1"\nalias = "upgraded"\n'
+            + '[slack.bots]\nBUP = "U2"\n'
+            + '[slack.people]\nsakshi = "U2"\n',
+            encoding="utf-8",
+        )
+        synced_slack = subprocess.run(
+            [str(installed_forge), "sync"],
+            cwd=client_upgrade.folder, capture_output=True, text=True,
+            encoding="utf-8", timeout=240,
+        )
+        assert synced_slack.returncode == 0, synced_slack.stdout + synced_slack.stderr
+        assert 'channel = "CUPGRADED1"' in upgraded_toml.read_text(encoding="utf-8")
+        if os.name == "posix":
+            upgraded_xdg = tmp_path / f"upgraded-slack-{starter}"
+            upgraded_dir = upgraded_xdg / "forge"
+            upgraded_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+            upgraded_priv = upgraded_dir / "slack.toml"
+            upgraded_priv.write_text(
+                'app_token = "xapp-upgraded"\n'
+                'bot_token = "xoxb-upgraded"\n'
+                'team_id = "T1"\n'
+                'user_id = "U1"\n\n'
+                '[bots]\n'
+                'B1 = "U1"\n\n'
+                f'[projects.{json.dumps(str(client_upgrade.folder.resolve()))}]\n'
+                'sessions = ["main"]\n',
+                encoding="utf-8",
+            )
+            upgraded_priv.chmod(0o600)
+            upgraded_slack_env = {**installed_env, "XDG_CONFIG_HOME": str(upgraded_xdg)}
+            upgraded_status = subprocess.run(
+                [str(forge_slack), "status", "--json"],
+                cwd=client_upgrade.folder, env=upgraded_slack_env,
+                capture_output=True, text=True, encoding="utf-8", timeout=30,
+            )
+            assert upgraded_status.returncode == 0, upgraded_status.stdout + upgraded_status.stderr
+            upgraded_payload = json.loads(upgraded_status.stdout)
+            assert upgraded_payload["projects"][0]["channel"] == "CUPGRADED1"
+            assert upgraded_payload["projects"][0]["alias"] == "upgraded"
+
+        upgraded_toml.write_text(
+            original_upgraded_toml.decode("utf-8")
+            + '\n[extra]\napp_token = "xapp-bad"\n',
+            encoding="utf-8",
+        )
+        refused_sync = subprocess.run(
+            [str(installed_forge), "sync"],
+            cwd=client_upgrade.folder, capture_output=True, text=True,
+            encoding="utf-8", timeout=240,
+        )
+        assert refused_sync.returncode != 0
+        assert "app_token" in refused_sync.stderr and "0600" in refused_sync.stderr
+        if os.name == "posix":
+            refused_slack = subprocess.run(
+                [str(forge_slack), "status", "--json"],
+                cwd=client_upgrade.folder, env=upgraded_slack_env,
+                capture_output=True, text=True, encoding="utf-8", timeout=30,
+            )
+            assert refused_slack.returncode != 0
+            assert "app_token" in refused_slack.stderr and "0600" in refused_slack.stderr
+    finally:
+        upgraded_toml.write_bytes(original_upgraded_toml)
     slack_manifest = subprocess.run(
         [str(forge_slack), "manifest"],
         env=slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
@@ -340,7 +447,12 @@ pytestmark = pytest.mark.platform
 
 @pytest.mark.parametrize("adopted", [False], ids=["new"])
 def test_1_upgrade_to_installed_release_continues_during_runs(
-        upgrade, tmp_path, adopted, monkeypatch):
+        upgrade, tmp_path, adopted, monkeypatch, runner_cleanup):
+    with monkeypatch.context() as before_upgrade:
+        before_upgrade.delenv("FORGE_NO_RUNNER")
+        started = upgrade.repo.forge("lanes")
+        assert started.returncode == 0, started.stdout + started.stderr
+        _wait_for(lambda: _runner_exited(tmp_path))
     history = History(upgrade, monkeypatch, adopted=False)
     history.story()
     merged_url = "https://github.com/acme/shop/pull/321"
@@ -363,6 +475,20 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         before = assert_released_history(full, "ARCHIVE", tag)
         assert assert_released_history(trimmed, "ARCHIVE", tag) == before
 
+    dispatch = "UPGRADE-QUEUE"
+    first, held, last = (f"{dispatch}/{part}" for part in ("T2", "HELD", "T1"))
+    # SHOP/T1 already owns app.py in this upgrade fixture.
+    plan = STORY_DOC.replace("`app.py`", "`save.py`").replace("| T1 | yes |", "| — | yes |").replace(
+        "\n\nNew moving parts: none",
+        "\n| HELD | Keep a basket note | Notes stay with the basket | 1 | `note.py` | none | — | no |"
+        "\n\nNew moving parts: none",
+    )
+    approve_story(upgrade.repo, plan, key=dispatch)
+    # Put an otherwise startable held part between two eligible parts in non-default order.
+    for item, other in ((held, last), (first, held)):
+        moved = upgrade.repo.forge("next", "--move", item, "--before", other)
+        assert moved.returncode == 0, moved.stdout + moved.stderr
+
     release = upgrade.repo.forge("--version").stdout.split()[-1]
     hooks = ".agents/hooks.json"
     earlier = json.loads(upgrade.show(hooks, "main"))
@@ -382,6 +508,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         "  push:\n    branches: ['forge-batch/**']\n", "")
     upgrade.on_main(workflow, "# Generated by forge sync for Forge v1.0.0; forge sync rewrites it.\n"
                     + workflow_prefix + step + after.replace(base_line, "", 1) + "\n")
+    upgrade.on_main(".forge/review-tests.py", "# Earlier workflow selector without guide-template exemption.\n")
     settings = re.sub(r'^version = ".*"', 'version = "v1.0.0"', upgrade.toml(), count=1, flags=re.M)
     settings = re.sub(r"^test_place = .*\n", "", settings, flags=re.M)
     rule = "Leave the required change tests to pull request CI."
@@ -458,13 +585,42 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     runner_dir = upgrade.repo.path / ".git/forge"
     runner_dir.mkdir(parents=True, exist_ok=True)
     (runner_dir / "runner.json").write_text(
-        json.dumps({"stopped": ["SHOP/T1"], "told": {parked_item: parked_sig}}),
+        json.dumps({"stopped": ["SHOP/T1", held], "told": {parked_item: parked_sig}}),
         encoding="utf-8",
     )
     (runner_dir / "runner.log").write_text(
         f'[stop {parked_item} {parked_sig}] "This fix pins Forge v1.0.0, but the default branch pins Forge {release}."\n',
         encoding="utf-8",
     )
+    # Seed pre-upgrade legacy review records: one mechanical->model pair (must not count as a repeat)
+    # and one confirmed clean->clean model pair (must stay readable under "unattributed").
+    legacy_events = [
+        {"id": "up-leg-mech-1", "item": "pre-upgrade-mech", "event": "review result", "round": 1,
+         "outcome": "clean", "at": "2026-11-10T01:00:00+00:00"},
+        {"id": "up-leg-mech-2", "item": "pre-upgrade-mech", "event": "review result", "round": 2,
+         "outcome": "clean", "at": "2026-11-10T01:01:00+00:00"},
+        {"id": "up-leg-mod-1", "item": "pre-upgrade-model", "event": "review result", "round": 1,
+         "outcome": "clean", "at": "2026-11-10T02:00:00+00:00",
+         "findings": [{"title": "Legacy advisory note", "priority": "P2", "file": "app.py"}]},
+        {"id": "up-leg-mod-2", "item": "pre-upgrade-model", "event": "review result", "round": 2,
+         "outcome": "clean", "at": "2026-11-10T02:01:00+00:00"},
+    ]
+    legacy_timings = [
+        {"item": "pre-upgrade-mech", "step": "review", "round": 1,
+         "start": "2026-11-10T00:59:59+00:00", "seconds": 1.0, "outcome": "clean"},
+        {"item": "pre-upgrade-mech", "step": "review", "round": 2,
+         "start": "2026-11-10T01:00:55+00:00", "seconds": 5.0, "outcome": "clean", "model": "gpt-5.3-codex"},
+        {"item": "pre-upgrade-model", "step": "review", "round": 1,
+         "start": "2026-11-10T01:59:55+00:00", "seconds": 5.0, "outcome": "clean", "model": "gpt-5.3-codex"},
+        {"item": "pre-upgrade-model", "step": "review", "round": 2,
+         "start": "2026-11-10T02:00:56+00:00", "seconds": 4.0, "outcome": "clean", "model": "gpt-5.3-codex"},
+    ]
+    with (runner_dir / "events.jsonl").open("a", encoding="utf-8") as handle:
+        for row in legacy_events:
+            handle.write(json.dumps(row) + "\n")
+    with (runner_dir / "timings.jsonl").open("a", encoding="utf-8") as handle:
+        for row in legacy_timings:
+            handle.write(json.dumps(row) + "\n")
     # Seed a worktree-less pre-upgrade fix pushed only to origin so the installed runner must
     # discover and finish it on its first eligible pass after the upgrade lands on local main.
     orphan_item = "orphan-before-upgrade"
@@ -579,6 +735,44 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert "python -I -S .forge/pr-database.py select" in tests_workflow
         assert upgrade.show(".forge/pr-database.py", f"fix/{name}") == (
             ROOT / "src/forge/pr_database.py").read_text(encoding="utf-8").rstrip("\n")
+        upgraded_selector = upgrade.show(".forge/review-tests.py", f"fix/{name}")
+        assert upgraded_selector == (ROOT / ".forge/review-tests.py").read_text(encoding="utf-8").rstrip("\n")
+        selector_probe = tmp_path / "upgraded-selector-probe"
+        selector_probe.mkdir()
+        (selector_probe / ".forge").mkdir()
+        (selector_probe / ".forge/review-tests.py").write_text(upgraded_selector + "\n", encoding="utf-8")
+        for rel in ("src/forge/templates/skill.md", "site/templates/help.md"):
+            target = selector_probe / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("# before\n", encoding="utf-8")
+        upgrade.repo.git("init", "-q", cwd=selector_probe)
+        upgrade.repo.git("config", "user.email", "t@e.com", cwd=selector_probe)
+        upgrade.repo.git("config", "user.name", "T", cwd=selector_probe)
+        upgrade.repo.git("add", "-A", cwd=selector_probe)
+        upgrade.repo.git("commit", "-qm", "base", cwd=selector_probe)
+        probe_base = upgrade.repo.git("rev-parse", "HEAD", cwd=selector_probe)
+        for rel, expected_shared in (("src/forge/templates/skill.md", "false"),
+                                     ("site/templates/help.md", "true")):
+            upgrade.repo.git("checkout", "--detach", probe_base, cwd=selector_probe)
+            (selector_probe / rel).write_text("# after\n", encoding="utf-8")
+            upgrade.repo.git("add", rel, cwd=selector_probe)
+            upgrade.repo.git("commit", "-qm", f"edit {rel}", cwd=selector_probe)
+            probe_head = upgrade.repo.git("rev-parse", "HEAD", cwd=selector_probe)
+            probe_out = tmp_path / "upgraded-selector-output"
+            probe_out.unlink(missing_ok=True)
+            checked = subprocess.run(
+                [sys.executable, ".forge/review-tests.py"],
+                cwd=selector_probe,
+                env=os.environ | {
+                    "BASE_SHA": probe_base, "HEAD_SHA": probe_head,
+                    "GITHUB_EVENT_NAME": "pull_request", "GITHUB_RUN_ATTEMPT": "2",
+                    "GITHUB_OUTPUT": str(probe_out),
+                },
+                capture_output=True, text=True, timeout=30,
+            )
+            assert checked.returncode == 0, checked.stdout + checked.stderr
+            probe_values = dict(line.split("=", 1) for line in probe_out.read_text(encoding="utf-8").splitlines())
+            assert probe_values.get("shared-inputs") == expected_shared, rel
         assert "  workflow_run:" in review_workflow
         assert "  review-merge-group:" in review_workflow
         # The release fixture appends its marker to the source template. Both hosts
@@ -606,15 +800,23 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "migrate-skill.md" not in guide
             assert "New and adopted repos get runner recovery from setup." in guide
             assert "(excluding upgrade's fix)." in guide
+            assert "demonstrable substantial over-engineering" in " ".join(guide.split())
+            assert "runs immediately on demand without joining the worker queue" in " ".join(guide.split())
+            close_ref = " ".join(upgrade.repo.git("show", f"{folder}/close-reference.md").split())
+            assert "An open P1 `Test:` or `Simpler:` finding on a fix goes back to the worker after the first blocked review." in close_ref
+            assert "or with `F x H < 2 x C`, becomes a follow-up in Known issues" in close_ref
             assert_unfinished_work_guide(guide)
             settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
             assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref
             assert "Initial migration" not in settings_ref
+            assert "runs immediately on demand without joining the worker queue" in settings_ref
+            assert "in an agent place" not in settings_ref
             deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
             assert "## Mainline Deploy\n" in deployment
             assert "Deploy dev, and wait until dev reports healthy" in deployment
             run_ref = upgrade.repo.git("show", f"{folder}/run-reference.md")
             assert "## Slack coordinator setup\n" in run_ref
+            assert_regression_guides(guide, run_ref)
             slow_ci_ref = upgrade.repo.git("show", f"{folder}/slow-ci-reference.md")
             assert "### Related database tests on pull requests\n" in slow_ci_ref
             for token in (
@@ -630,11 +832,15 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 "forge-slack listen", "forge-slack wait", "forge-slack bind",
                 "codex resume", "--replace",
                 "--session <session> --thread <thread_ts> --ack-ts <ts> --kind <kind>",
-                "`ask` (default when `--to` is set), `handoff`, `blocked`, `decision`, `fyi` (default when `--to` is omitted), `claimed`, or `shipped`",
+                "`fyi` (default for `forge-slack send`, including addressed `--to` messages), `ask` (pass explicit `--kind ask` or start the message with `[ask]`), `handoff`, `blocked`, `decision`, `claimed`, or `shipped`",
+                "Slack-flattened single-line Block Kit fallback envelopes",
+                "even when a human message begins with another user or bot mention",
                 "dry developer wit", "zero puns", "starting work", "still running",
                 "retrying CI", "thanks / got it",
                 "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
                 "3 turns", "--kind decision", "approval or merge gates",
+                "Shared repo `[slack]` defaults in `forge.toml`",
+                "[slack.bots]", "[slack.people]", "Live config hot-reload",
             ):
                 assert token in run_ref, token
         queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))
@@ -688,6 +894,121 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     closed = installed_repo.forge("close", item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert "Human touches: 0\n" in body(upgrade.env.gh_calls("pr", "edit")[-1])
+    # A post-upgrade product edit triggers an attributed repeat review alongside legacy history.
+    upgrade.env.reviews(CLEAN)
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product WHERE id > 0; -- forge-db-ignore: reconcile old orders\n")
+    repeat_closed = installed_repo.forge("close", item)
+    assert repeat_closed.returncode == 0, repeat_closed.stdout + repeat_closed.stderr
+    assert f"Running AI review for {item} again after a clean review: product code changed." in repeat_closed.stdout
+    upgraded_board = installed_repo.forge("board", "--json")
+    assert upgraded_board.returncode == 0, upgraded_board.stdout + upgraded_board.stderr
+    board_payload = json.loads(upgraded_board.stdout)
+    repeats = board_payload["review_repeats"]
+    assert repeats["total"] == 2, repeats
+    assert repeats["clean"] == 2
+    assert repeats["blocked"] == 0
+    assert repeats["failed"] == 0
+    assert [entry["cause"] for entry in repeats["by_cause"]] == ["product code changed", "unattributed"]
+    assert any(
+        e["item"] == item and e["line"] == "Review clean (product code changed)"
+        for e in board_payload["events"]
+    ), board_payload["events"]
+    # Pre-upgrade fix records without `regression` stay readable and `escapes` reports immediately.
+    initial_escapes = board_payload["escapes"]
+    assert initial_escapes["merged_changes"] > 0
+    assert initial_escapes["counts"]["total_confirmed"] == 0
+    assert initial_escapes["entries"] == []
+    # A post-upgrade linked regression fix exercises --regression-of and --escape-kind and appears on the board.
+    reg_slug = "post-upgrade-reg"
+    reg_started = installed_repo.forge(
+        "fix", "start", "Fix regression after upgrade", "--slug", reg_slug,
+        "--done", "Regression is fixed", "--regression-of", landed, "--escape-kind", "fix-forward",
+    )
+    assert reg_started.returncode == 0, reg_started.stdout + reg_started.stderr
+    reg_tree = upgrade.repo.path.with_name(f"{upgrade.repo.path.name}-fix-{reg_slug}")
+    reg_added_commit = upgrade.repo.git("rev-parse", f"fix/{reg_slug}").strip()
+    reg_amended = installed_repo.forge(
+        "fix", "amend", reg_slug, "--escape-kind", "release-failure",
+        "--because", "Release promotion failed after upgrade",
+        cwd=reg_tree,
+    )
+    assert reg_amended.returncode == 0, reg_amended.stdout + reg_amended.stderr
+    reg_commit = upgrade.repo.git("rev-parse", f"fix/{reg_slug}").strip()
+    upgrade.repo.git("push", "-q", "origin", f"fix/{reg_slug}", cwd=reg_tree)
+    upgrade.repo.git("--git-dir", str(tmp_path / "remote.git"), "update-ref", "refs/heads/main", reg_commit)
+    upgrade.repo.git("--git-dir", str(tmp_path / "remote.git"), "update-ref", "-d", f"refs/heads/fix/{reg_slug}")
+    upgrade.repo.git("pull", "-q", "--ff-only", "origin", "main")
+    upgrade.repo.git("worktree", "remove", "--force", str(reg_tree))
+    upgrade.repo.git("branch", "-D", f"fix/{reg_slug}")
+    upgrade.repo.git("update-ref", "-d", f"refs/remotes/origin/fix/{reg_slug}")
+    reg_board = installed_repo.forge("board", "--json")
+    assert reg_board.returncode == 0, reg_board.stdout + reg_board.stderr
+    reg_escapes = json.loads(reg_board.stdout)["escapes"]
+    assert reg_escapes["counts"]["release_failures"] == 1
+    assert reg_escapes["counts"]["total_confirmed"] == 1
+    assert reg_escapes["entries"][0]["kind"] == "release-failure"
+    assert reg_escapes["entries"][0]["origin_commit"] == landed
+    assert reg_escapes["entries"][0]["fix_item"] == reg_slug
+    assert reg_escapes["entries"][0]["fix_commit"] == reg_added_commit
+    # Post-upgrade close enforces Simpler: and Adds work: F x H >= 2 x C and records final scores/dispositions.
+    simpler_note = {
+        **finding("P1", "Simpler: delete custom CSV parser → use csv.DictReader", query),
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Simplicity\nCase: normal use - Replace duplicate parser.",
+    }
+    below_work = {
+        **finding("P1", "Retry transient lookup", query),
+        "body": "Gain 4, Work 2, Harm 1\nAdds work: retry lookup; F 1 x H 2 = 2; 2 x C 2 = 4",
+    }
+    upgrade.env.reviews(blocked(simpler_note, below_work))
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product WHERE id > 1; -- forge-db-ignore: reconcile old orders\n")
+    simpler_blocked = installed_repo.forge("close", item)
+    assert simpler_blocked.returncode == 1, simpler_blocked.stdout + simpler_blocked.stderr
+    assert simpler_note["title"] in simpler_blocked.stderr
+    assert "Does not block: Adds work below F x H >= 2 x C bar." in simpler_blocked.stdout
+    post_events = [
+        json.loads(line) for line in (runner_dir / "events.jsonl").read_text("utf-8").splitlines()
+        if line.strip()
+    ]
+    latest_review = [e for e in post_events if e.get("item") == item and e.get("event") == "review result"][-1]
+    assert latest_review["outcome"] == "blocked"
+    recorded_by_title = {f["title"]: f for f in latest_review["findings"]}
+    assert recorded_by_title[simpler_note["title"]] == {
+        "title": simpler_note["title"], "priority": "P1", "file": query,
+        "gain": 4, "work": 2, "harm": 3, "disposition": "blocked",
+    }
+    assert recorded_by_title[below_work["title"]] == {
+        "title": below_work["title"], "priority": "P1", "file": query,
+        "gain": 4, "work": 2, "harm": 1, "disposition": "follow_up",
+        "follow_up_reason": "Adds work below F x H >= 2 x C bar.",
+    }
+    mixed_board = installed_repo.forge("board", "--json")
+    assert mixed_board.returncode == 0, mixed_board.stdout + mixed_board.stderr
+    # Post-upgrade close and work deliver updated reviewer (review.md) and builder (REVIEW_LOOP) instructions.
+    upgrade_review_prompt = " ".join(upgrade.env.prompt().split())
+    assert "Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>" in upgrade_review_prompt
+    assert "Extra defensive edge cases not promised by the Done-when line are added work" in upgrade_review_prompt
+    assert "P1 `Simpler:` under `Raise: Simplicity`" in upgrade_review_prompt
+    assert f"forge work {item}" in simpler_blocked.stderr
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product WHERE id > 2; -- forge-db-ignore: reconcile old orders\n")
+    upgrade.env.reviews(blocked(simpler_note))
+    stopped_review = installed_repo.forge("close", item)
+    assert stopped_review.returncode == 1, stopped_review.stdout + stopped_review.stderr
+    assert "One more round, split or accept?" in stopped_review.stderr
+    more_round = installed_repo.forge("close", item, "--resolve", "more", "--reason", "Check upgraded builder brief")
+    assert more_round.returncode == 0, more_round.stdout + more_round.stderr
+    builder_log = install_claude(upgrade.repo)
+    upgraded_work = installed_repo.forge("work", item)
+    assert upgraded_work.returncode == 0, upgraded_work.stdout + upgraded_work.stderr
+    upgraded_brief = calls(builder_log)[-1]["brief"]
+    assert (
+        "When repairing a finding, choose the smallest sufficient fix and reuse any existing "
+        "helper named in the finding"
+    ) in upgraded_brief
+    assert (
+        "From round two, new blocking P1 `Simpler:` findings also stay open and wait for the "
+        "owner's choice at the review limit."
+    ) in upgraded_brief
+    assert_regression_brief(upgraded_brief)
 
     # After upgrade, pause the unrelated after-upgrade fix through the CLI without recreating the
     # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old
@@ -777,6 +1098,16 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert f"{parked_item} is ready; a human merges its pull request" in offline_after.stdout, offline_after.stdout
         assert f"{orphan_item} is ready; a human merges its pull request" in offline_after.stdout, offline_after.stdout
         assert "This fix pins Forge v1.0.0" not in offline_after.stdout, offline_after.stdout
+        _wait_for(
+            lambda: all(f"Started {item} on " in (runner_dir / "runner.log").read_text("utf-8")
+                        for item in (first, last)),
+            timeout=90,
+            detail=_upgrade_runner_detail,
+        )
+        dispatched = (runner_dir / "runner.log").read_text("utf-8")
+        assert dispatched.index(f"Started {first} on ") < dispatched.index(f"Started {last} on "), dispatched
+        assert upgrade.repo.git("branch", "--list", f"task/{dispatch}-HELD") == "", dispatched
+        assert f"Started {held} on " not in dispatched, dispatched
     finally:
         release_others.touch()
         gh_path.write_text(gh_original, encoding="utf-8")

@@ -49,7 +49,10 @@ def test_23_timing_only_review_and_modern_result_in_one_worker_turn_keep_both_at
     assert old["findings"] is None
     assert new["worker_round"] == 1
     assert "review blocked" in new["line"] and "review clean" not in new["line"]
-    assert new["findings"] == [{"priority": "P1", "title": "Greeting disappears", "file": "app.py"}]
+    assert new["findings"] == [{
+        "priority": "P1", "title": "Greeting disappears", "file": "app.py",
+        "gain": 4, "work": 2, "harm": 1, "disposition": "blocked",
+    }]
     timing = [t for t in records(env.repo, "timings.jsonl") if t["step"] == "review"][-1]
     # Rounded prose cannot recover the measured duration; JSON keeps its precision.
     seconds = current["time_breakdown"]["reviewing"] - legacy["seconds"]

@@ -388,6 +388,9 @@ def run_setup(
 ) -> str:
     existing_path = directory / "slack.toml"
     existing = _load_existing(existing_path)
+    repo_slack = slack.repo_slack_config(checkout)
+    repo_channel = repo_slack.get("channel") if isinstance(repo_slack.get("channel"), str) else None
+    repo_alias = repo_slack.get("alias") if isinstance(repo_slack.get("alias"), str) else None
 
     app_token, bot_token = _collect_tokens(
         non_interactive=non_interactive, tokens_stdin=tokens_stdin,
@@ -413,7 +416,7 @@ def run_setup(
         resolved_user_id = (user_id or "").strip()
         if not resolved_user_id:
             raise ValueError("Pass --user-id (U... or W...) in --non-interactive mode.")
-        resolved_channel = (channel or "").strip()
+        resolved_channel = (channel if channel is not None else (repo_channel or "")).strip()
         if not resolved_channel:
             raise ValueError("Pass --channel (C... or G...) in --non-interactive mode.")
         if sessions is not None:
@@ -425,9 +428,14 @@ def run_setup(
         resolved_name = name.strip() if name is not None else None
         if name is not None and not resolved_name:
             raise ValueError("Pass a non-empty name for --name.")
-        resolved_alias = alias.strip() if alias is not None else None
-        if alias is not None and not resolved_alias:
-            raise ValueError("Pass a non-empty alias for --alias.")
+        if alias is not None:
+            resolved_alias = alias.strip()
+            if not resolved_alias:
+                raise ValueError("Pass a non-empty alias for --alias.")
+        elif existing_project and isinstance(existing_project.get("alias"), str) and existing_project.get("alias"):
+            resolved_alias = None
+        else:
+            resolved_alias = repo_alias
         resolved_machine = machine_label.strip() if machine_label is not None else None
         if machine_label is not None and not resolved_machine:
             raise ValueError("Pass a non-empty value for --machine.")
@@ -440,16 +448,23 @@ def run_setup(
         default_channel = (
             existing_project.get("channel")
             if existing_project and isinstance(existing_project.get("channel"), str)
-            else None
+            else repo_channel
         )
         resolved_channel = (
             channel.strip() if channel is not None
             else (_prompt_optional("Slack channel ID (C... or G...)", default_channel) or "")
         )
-        shared_peers = [
-            proj for path_str, proj in (existing_projects or {}).items()
-            if path_str != checkout_key and isinstance(proj, dict) and proj.get("channel") == resolved_channel
-        ]
+        shared_peers = []
+        for path_str, proj in (existing_projects or {}).items():
+            if path_str == checkout_key or not isinstance(proj, dict):
+                continue
+            peer_repo = slack.repo_slack_config(Path(path_str))
+            peer_channel = proj.get("channel") or peer_repo.get("channel")
+            if peer_channel == resolved_channel:
+                eff_peer = dict(proj)
+                if "alias" not in eff_peer and "alias" in peer_repo:
+                    eff_peer["alias"] = peer_repo["alias"]
+                shared_peers.append(eff_peer)
         peer_tokens = {
             tok
             for peer in shared_peers
@@ -464,9 +479,10 @@ def run_setup(
             if existing_project and isinstance(existing_project.get("alias"), str)
             else None
         )
+        preferred_alias = existing_alias or repo_alias
         default_alias = (
-            existing_alias
-            if existing_alias and not (shared_peers and existing_alias in peer_tokens)
+            preferred_alias
+            if preferred_alias and not (shared_peers and preferred_alias in peer_tokens)
             else None
         )
         if not default_alias and shared_peers:
@@ -552,6 +568,8 @@ def run_setup(
                 if proj_path == checkout_key or not isinstance(proj, dict):
                     continue
                 retained_channel = proj.get("channel")
+                if not (isinstance(retained_channel, str) and retained_channel):
+                    retained_channel = slack.repo_slack_config(Path(proj_path)).get("channel")
                 if (isinstance(retained_channel, str) and retained_channel
                         and retained_channel not in verified_channels):
                     _verify_channel(client, retained_channel, bot_name)
@@ -614,13 +632,26 @@ def run_setup(
             else {}
         )
         project_entry = dict(latest_project) if latest_project is not None else {}
-        project_entry["channel"] = resolved_channel
+        inherit_channel = (
+            channel is None
+            and repo_channel is not None
+            and resolved_channel == repo_channel
+            and not (isinstance(project_entry.get("channel"), str) and project_entry.get("channel"))
+        )
+        inherit_alias = (
+            alias is None
+            and repo_alias is not None
+            and resolved_alias == repo_alias
+            and not (isinstance(project_entry.get("alias"), str) and project_entry.get("alias"))
+        )
+        if not inherit_channel:
+            project_entry["channel"] = resolved_channel
         project_entry["sessions"] = resolved_sessions
         if resolved_secondary is True:
             project_entry["main"] = False
         elif resolved_secondary is False and "main" in project_entry:
             project_entry["main"] = True
-        if resolved_alias:
+        if resolved_alias and not inherit_alias:
             project_entry["alias"] = resolved_alias
         projects[checkout_key] = project_entry
         candidate["projects"] = projects
@@ -646,4 +677,15 @@ def run_setup(
     if share_name:
         output.append("  Under [people]:")
         output.append(f"    {_toml_key(share_name)} = {_toml_value(resolved_user_id)}")
+    output.extend([
+        "",
+        "Or share once in this repo's forge.toml (token-free):",
+        "  [slack.bots]",
+        f"  {_toml_key(bot_id)} = {_toml_value(resolved_user_id)}",
+    ])
+    if share_name:
+        output.extend([
+            "  [slack.people]",
+            f"  {_toml_key(share_name)} = {_toml_value(resolved_user_id)}",
+        ])
     return "\n".join(output)

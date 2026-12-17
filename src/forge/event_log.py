@@ -22,14 +22,17 @@ def work_log(top: Path, item: str) -> Path:
 
 
 def record_timing(top: Path, item: str, step: str, start: str, clock: float,
-                  outcome: str, model: dict[str, str] | None = None, *, worker_round: int | None = None) -> None:
+                  outcome: str, model: dict[str, str] | None = None, *,
+                  worker_round: int | None = None, cause: str | None = None,
+                  after_clean: bool | None = None, mechanical: bool | None = None) -> None:
     """Append a best-effort timing in the shared, uncommitted Git directory."""
     if worker_round is None:
         worker_round = (repo.read_state(item, top) or {}).get("round", 0)
     # Timing is diagnostic. An unwritable Git directory must not fail the command.
     with suppress(OSError):
         event_log.record_timing(repo.forge_dir(top), item, step, start, clock, outcome, model,
-                                worker_round=worker_round)
+                                worker_round=worker_round, cause=cause,
+                                after_clean=after_clean, mechanical=mechanical)
 
 
 def record_event(top: Path, item: str, event: str, **fields: Any) -> str:
