@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T07:32:48.246772+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T07:33:03.592999+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "c6b3542edfb09233e78b6d93bac72858dda3c1a0",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "forge ask should skip the worker queue completely because it is used on demand during planning"
+  "why": "forge ask should skip the worker queue completely because it is used on demand during planning",
+  "worker": "antigravity"
 }
