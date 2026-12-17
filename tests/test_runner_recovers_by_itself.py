@@ -454,8 +454,25 @@ if _s.argv[1:] == ['land', {affected!r}] and _o.environ.get('FORGE_RUNNER'):
         _o._exit(1)
 """
     else:
-        hook_fn = "write_state" if fault == "partial_write" else "commit_state"
-        code += f"""
+        if fault == "partial_write":
+            code += f"""
+if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNNER'):
+    import errno as _errno
+    p = _p.Path({attempts_path.as_posix()!r})
+    seen = p.read_text('utf-8').splitlines() if p.exists() else []
+    with p.open('a', encoding='utf-8') as out:
+        out.write(str(_t.monotonic()) + '\\n')
+    if not seen:
+        _orig_wb = _p.Path.write_bytes
+        def _fail_tmp_write(self, data):
+            if self.name == 'ONE.tmp':
+                _orig_wb(self, data[:16])
+                raise OSError(_errno.ENOSPC, 'No space left on device')
+            return _orig_wb(self, data)
+        _p.Path.write_bytes = _fail_tmp_write
+"""
+        else:
+            code += f"""
 if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNNER'):
     import errno as _errno
     from forge import repo as _repo
@@ -464,12 +481,12 @@ if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNN
     with p.open('a', encoding='utf-8') as out:
         out.write(str(_t.monotonic()) + '\\n')
     if not seen:
-        _orig = getattr(_repo, {hook_fn!r})
+        _orig = _repo.commit_state
         def _fail_enospc(*args, **kwargs):
-            if {hook_fn!r} == 'write_state' or (args and str(args[0]).startswith('Start ')):
+            if args and str(args[0]).startswith('Start '):
                 raise OSError(_errno.ENOSPC, 'No space left on device')
             return _orig(*args, **kwargs)
-        setattr(_repo, {hook_fn!r}, _fail_enospc)
+        _repo.commit_state = _fail_enospc
 """
     _runner(land, tmp_path, monkeypatch, code, clock=True)
 
@@ -483,6 +500,8 @@ if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNN
         # Partial checkout exists on disk with the created branch but no committed task state.
         partial_tree = tmp_path / "repo-DISK-1-ONE"
         assert partial_tree.is_dir()
+        if fault == "partial_write":
+            assert (partial_tree / ".factory/stories/DISK-1/tasks/ONE.tmp").is_file()
         assert land.repo.git("branch", "--list", branch)
         assert subprocess.run(
             ["git", "show", f"{branch}:.factory/stories/DISK-1/tasks/ONE.json"],
@@ -560,6 +579,18 @@ def test_18_partial_checkout_recovery_never_discards_existing_work(land, tmp_pat
     refused_roadmap = land.repo.forge("task", "start", "KEEP-2/ONE")
     assert refused_roadmap.returncode != 0 and "plans/roadmap.json" in refused_roadmap.stderr
     assert (tree_carry / "plans/roadmap.json").read_text("utf-8") == edited_roadmap
+
+    # 3b. Ignored local copy of a carried plan file is invisible to git status but still refused intact.
+    land.repo.git("checkout", "--", "plans/roadmap.json", cwd=tree_carry)
+    exclude = land.repo.path / ".git/info/exclude"
+    saved_exclude = exclude.read_text("utf-8")
+    exclude.write_text(saved_exclude + "\nplans/KEEP-2.md\n", encoding="utf-8")
+    (tree_carry / "plans/KEEP-2.md").write_text(edited_plan, encoding="utf-8")
+    assert land.repo.git("status", "--porcelain", "--untracked-files=all", cwd=tree_carry) == ""
+    refused_ignored = land.repo.forge("task", "start", "KEEP-2/ONE")
+    exclude.write_text(saved_exclude, encoding="utf-8")
+    assert refused_ignored.returncode != 0 and "plans/KEEP-2.md" in refused_ignored.stderr
+    assert (tree_carry / "plans/KEEP-2.md").read_text("utf-8") == edited_plan
 
     # 4. Amended single commit reusing the carry subject with extra user work is refused intact.
     tree_amended = tmp_path / "repo-KEEP-2-TWO"

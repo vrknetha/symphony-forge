@@ -772,50 +772,42 @@ class DiskWaits:
         self.notified: set[Path] = set()
         self.published_waits: list[list[str]] = []
 
+    def _suppress_enospc(self, call: Callable[[], Any]) -> bool:
+        try:
+            call()
+            return True
+        except OSError as exc:
+            if exc.errno != errno.ENOSPC:
+                raise
+            return False
+
     def sync(self, runner_info: Item, info_path: Path, resource_waits: dict[tuple[Path, str], tuple[str, float, float]],
              write_json: Callable[[Path, Item], None]) -> None:
         active_repos = set(self.repo_waits) | {top for (top, _), (r, _, _) in resource_waits.items() if r == self.marker}
         if self.runner_since is None:
             self.notified.intersection_update(active_repos)
         waits = [[top.as_posix(), "", LOCAL_DISK_REASON] for top in sorted(self.repo_waits)]
-        waits.extend(
-            [top.as_posix(), item, LOCAL_DISK_REASON]
-            for (top, item), (reason, _, _) in sorted(resource_waits.items())
-            if reason == self.marker
-        )
+        waits.extend([top.as_posix(), item, LOCAL_DISK_REASON]
+                     for (top, item), (reason, _, _) in sorted(resource_waits.items()) if reason == self.marker)
         if waits == self.published_waits and runner_info.get("disk_waits", []) == waits:
             return
         if waits:
             runner_info["disk_waits"] = waits
         else:
             runner_info.pop("disk_waits", None)
-        try:
-            write_json(info_path, runner_info)
-        except OSError as exc:
-            if exc.errno != errno.ENOSPC:
-                raise
-        else:
+        if self._suppress_enospc(lambda: write_json(info_path, runner_info)):
             self.published_waits = waits
 
     def note(self, top: Path) -> None:
         if top in self.notified:
             return
         self.notified.add(top)
-        try:
-            self._tidy(top)
-        except OSError as exc:
-            if exc.errno != errno.ENOSPC:
-                raise
+        self._suppress_enospc(lambda: self._tidy(top))
         self._notify("Forge", "The disk is full; Forge waits")
 
     def stop(self, key: tuple[Path, str] | None, code: int, lines: list[str]) -> None:
-        if key is not None:
-            try:
-                self._ended(*key, code, lines)
-                return
-            except OSError as exc:
-                if exc.errno != errno.ENOSPC:
-                    raise
+        if key is not None and self._suppress_enospc(lambda: self._ended(*key, code, lines)):
+            return
         self._notify("Forge", "The disk is still full after 24 hours. Make space and run forge next.")
 
     def schedule_repo(self, top: Path, now: float, repo_retries: dict[Path, float]) -> None:
@@ -832,10 +824,9 @@ class DiskWaits:
             repo_retries[top] = min(now + self.retry_delay, deadline)
 
     def prune(self, remembered: set[Path]) -> bool:
-        stale = [top for top in self.repo_waits if top not in remembered]
-        for top in stale:
-            self.repo_waits.pop(top, None)
-        return bool(stale)
+        before = len(self.repo_waits)
+        self.repo_waits = {top: since for top, since in self.repo_waits.items() if top in remembered}
+        return len(self.repo_waits) != before
 
     def runner_wait(self, top: Path, now: float) -> float | None:
         if self.runner_since is None:
@@ -886,31 +877,24 @@ def _disk_waits(root: str) -> tuple[tuple[str, str] | None, dict[str, tuple[str,
     repo_wait: tuple[str, str] | None = None
     item_waits: dict[str, tuple[str, str]] = {}
     for entry in runner.active().get("disk_waits", []):
-        if not isinstance(entry, list) or len(entry) < 2 or entry[0] != root:
-            continue
-        reason = entry[2] if len(entry) > 2 and isinstance(entry[2], str) and entry[2] else LOCAL_DISK_REASON
-        wait = ("this laptop", reason)
-        if entry[1]:
-            item_waits[str(entry[1])] = wait
-        else:
-            repo_wait = wait
+        if isinstance(entry, list) and len(entry) >= 2 and entry[0] == root:
+            reason = entry[2] if len(entry) > 2 and isinstance(entry[2], str) and entry[2] else LOCAL_DISK_REASON
+            if entry[1]:
+                item_waits[str(entry[1])] = ("this laptop", reason)
+            else:
+                repo_wait = ("this laptop", reason)
     return repo_wait, item_waits
 
 
-def incomplete_task_checkout(
-    top: Path, item: str, branch: str, tree: Path | None, history: Item | None = None,
-) -> bool:
+def incomplete_task_checkout(top: Path, item: str, branch: str, tree: Path | None, history: Item | None = None) -> bool:
     """Whether a local task checkout has no committed task state on its local or remote branch."""
     if tree is None or not branch.startswith("task/"):
         return False
     rel = repo.state_path(item)
     if history is not None and "ref_states" in history:
-        ref_states = history["ref_states"]
-        if rel in ref_states.get(f"refs/heads/{branch}", {}) or rel in ref_states.get(f"refs/remotes/origin/{branch}", {}):
-            return False
-        return f"refs/heads/{branch}" in ref_states
-    return (task.show(branch, rel, top) is None
-            and task.show(f"origin/{branch}", rel, top) is None
+        refs = history["ref_states"]
+        return f"refs/heads/{branch}" in refs and rel not in refs.get(f"refs/heads/{branch}", {}) and rel not in refs.get(f"refs/remotes/origin/{branch}", {})
+    return (task.show(branch, rel, top) is None and task.show(f"origin/{branch}", rel, top) is None
             and repo.run("git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}", cwd=top).returncode == 0)
 
 
@@ -918,14 +902,8 @@ def split_incomplete_starts(
     top: Path, local_items: list[tuple[str, str, Path | None, Item]],
 ) -> tuple[list[tuple[str, str, Path | None, Item]], list[str]]:
     """Separate partly created task checkouts with uncommitted state from started local items."""
-    started, incomplete = [], []
-    for entry in local_items:
-        item, branch, tree, _ = entry
-        if incomplete_task_checkout(top, item, branch, tree):
-            incomplete.append(item)
-        else:
-            started.append(entry)
-    return started, incomplete
+    incomplete = [item for item, branch, tree, _ in local_items if incomplete_task_checkout(top, item, branch, tree)]
+    return [entry for entry in local_items if entry[0] not in set(incomplete)], incomplete
 
 
 def _blob_bytes(top: Path, spec: str) -> bytes | None:
@@ -962,6 +940,11 @@ def _is_expected_carry_commit(top: Path, commit: str, item: str, carry: tuple[st
             and (roadmap is None or _blob_bytes(top, f"{commit}:plans/roadmap.json") == roadmap))
 
 
+def _is_start_state(data: bytes | None, branch: str) -> bool:
+    parsed = story.json_of(data.decode("utf-8", errors="replace")) if data is not None else {}
+    return parsed.get("status") == "started" and parsed.get("branch") == branch
+
+
 def _valid_start_dirty(top: Path, path: Path, item: str, branch: str, rel: str,
                        carry: tuple[str, list[str]] | None, carry_done: bool, entry: str) -> bool:
     xy, file_rel = entry[:2], entry[3:]
@@ -971,11 +954,8 @@ def _valid_start_dirty(top: Path, path: Path, item: str, branch: str, rel: str,
     raw = full.read_bytes()
     staged = _blob_bytes(path, f":{file_rel}") if xy[0] not in (" ", "?") else None
     if file_rel == rel:
-        def ok(data: bytes | None) -> bool:
-            parsed = story.json_of(data.decode("utf-8", errors="replace")) if data is not None else {}
-            return parsed.get("status") == "started" and parsed.get("branch") == branch
-        return ok(raw) and (xy[0] in (" ", "?") or ok(staged))
-    if file_rel == str(Path(rel).with_suffix(".tmp")):
+        return _is_start_state(raw, branch) and (xy[0] in (" ", "?") or _is_start_state(staged, branch))
+    if file_rel == Path(rel).with_suffix(".tmp").as_posix():
         return xy == "??" and (not raw or raw.lstrip().startswith(b"{"))
     if not carry or carry_done:
         return False
@@ -986,6 +966,31 @@ def _valid_start_dirty(top: Path, path: Path, item: str, branch: str, rel: str,
     else:
         return False
     return expected is not None and raw == expected and (xy[0] in (" ", "?") or staged == expected)
+
+
+def _conflicting_target(top: Path, path: Path, item: str, branch: str, rel: str,
+                        carry: tuple[str, list[str]] | None, carry_done: bool) -> str:
+    """Detect conflicting files at start/carry destinations even when excluded by Git ignore rules."""
+    for target, valid in (
+        (rel, lambda raw: _is_start_state(raw, branch)),
+        (Path(rel).with_suffix(".tmp").as_posix(), lambda raw: not raw or raw.lstrip().startswith(b"{")),
+    ):
+        full = path / target
+        if full.is_symlink() or full.is_dir() or (full.is_file() and not valid(full.read_bytes())):
+            return target
+    if not carry or carry_done:
+        return ""
+    targets = [
+        (p, (_blob_bytes(top, f"{branch}:{p}"), _blob_bytes(top, f"{carry[0]}:{p}")))
+        for p in repo.git("ls-tree", "-r", "--name-only", "-z", carry[0], "--", *carry[1], cwd=top).split("\0") if p
+    ]
+    if (roadmap := _expected_roadmap(top, branch, carry[0], item.split("/", 1)[0])) is not None:
+        targets.append(("plans/roadmap.json", (_blob_bytes(top, f"{branch}:plans/roadmap.json"), roadmap)))
+    for dest_rel, allowed in targets:
+        full = path / dest_rel
+        if full.is_symlink() or full.is_dir() or (full.is_file() and full.read_bytes() not in allowed):
+            return dest_rel
+    return ""
 
 
 def prepare_checkout(
@@ -1017,10 +1022,11 @@ def prepare_checkout(
         status = repo.run("git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", cwd=path)
         status.check_returncode()
         dirty = [entry for entry in status.stdout.split("\0") if entry]
-        for entry in dirty:
-            if not _valid_start_dirty(top, path, item, branch, rel, carry, carry_done, entry):
-                raise repo.Refused(f"Checkout {path} already has local changes ({entry[3:]}). Save or remove them before starting {item}.",
-                                   f"git -C {repo.quote(str(path))} status")
+        bad = next((entry[3:] for entry in dirty if not _valid_start_dirty(top, path, item, branch, rel, carry, carry_done, entry)), "")
+        bad = bad or _conflicting_target(top, path, item, branch, rel, carry, carry_done)
+        if bad:
+            raise repo.Refused(f"Checkout {path} already has local changes ({bad}). Save or remove them before starting {item}.",
+                               f"git -C {repo.quote(str(path))} status")
         repo.git("reset", "-q", cwd=path)
         (path / rel).with_suffix(".tmp").unlink(missing_ok=True)
         if carry and not carry_done and any(
