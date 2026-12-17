@@ -106,7 +106,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -121,13 +121,18 @@
     {
       "at": "2026-12-17T18:57:56.855805+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-17T18:58:00.673455+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "d6818008c51fc518f27ce624bac9bd1e627c60ce",
+    "close": "e9466978-1171-42f0-b265-e3914b03f808",
+    "head": "91a9fbdc6d68f9116e3b1b3b4bbdb850d4e0bc75",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Cannot resume a manually stopped story plan: forge land rejects story keys (issue #661)",
