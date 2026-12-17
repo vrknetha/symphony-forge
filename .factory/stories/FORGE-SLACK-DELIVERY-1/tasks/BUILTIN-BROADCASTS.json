@@ -2,8 +2,82 @@
   "accounting_since": "2026-12-17T16:07:52.630458+00:00",
   "branch": "task/FORGE-SLACK-DELIVERY-1-BUILTIN-BROADCASTS",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "listen._route_message() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 587,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: By default, `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans reach all configured sessions in the project channel.",
+      "work": 2
+    },
+    {
+      "area": "test_1_builtin_broadcasts_reach_all_configured_sessions() in tests/test_slack_delivery_modes.py",
+      "file": "tests/test_slack_delivery_modes.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 261,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: By default, `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans reach all configured sessions in the project channel.",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "356c3b3ec983100ea7e5738cce208bf55f1303c5058f86dc090a7f84a5318796",
+    "changed": "5492b82bb192c65682d90127a164f5693ade9971059914e627410fb64b387763",
+    "commit": "a0d9909ae6a985a3acafc11dc85bfb7b68e0ac65",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A trusted teammate tags the listener's owner or bot before broadcasting an update.\nAt src/forge/slack_transport.py:587, the built-in broadcast check within the leading-address branch runs only when the target is outside `targets`. A message such as `<@U1> heads up <!everyone> freeze merges` therefore follows ordinary addressed routing on U1's listener, leaving its other configured sessions asleep. Check for built-in broadcasts before resolving the leading user or bot address so every authorized session receives the message.",
+        "file": "src/forge/slack_transport.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 587,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: By default, `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans reach all configured sessions in the project channel.",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A trusted human starts a broadcast with the local owner's or bot's mention.\nThe mixed-mention case at tests/test_slack_delivery_modes.py:261 uses only `<@U999>`, which takes the nonlocal-target branch. The test passes despite the listener routing a broadcast beginning with `<@U1>` or `<@UBOT1>` to just the addressed session. Extend the existing command-level test to assert that these messages reach all authorized sessions without a `via` field.",
+        "file": "tests/test_slack_delivery_modes.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 261,
+        "priority": "P1",
+        "title": "Test: By default, `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans reach all configured sessions in the project channel.",
+        "work": 2
+      }
+    ],
+    "id": "248cab38-5ccc-4ba6-a54f-a735eaf89fff",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "03edc0313abbec66cfa95df434ee0aec3a11cf1e85fad223ccbb0efe2ac1c9d7",
+      "product": "b02d95a1bdcb9c46ddcd816315542f0bbaa7b74ecadd345ebca6be56ac3d4648",
+      "proof": "d6e71f9cca96dcf27b8b70f3e4636723d6361d7a191631c8d678703d31b84ca9",
+      "requirements": "139ecd7171e363e9102f50a3b3dcc22ae2146917ee23231a3dd6cbc92cfea314",
+      "review_level": "P1",
+      "tests_workflows": "8d9f83596947f40cb8564a64eaed0b04acf8bdf075a5cc7fda69ea577f3cfad9"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T16:07:52.614103+00:00",
@@ -13,6 +87,10 @@
       "at": "2026-12-17T16:08:23.380577+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T16:21:49.509382+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
