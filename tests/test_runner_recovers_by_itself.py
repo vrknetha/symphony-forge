@@ -13,7 +13,8 @@ from test_close import env  # noqa: F401
 from test_land import _agent, land  # noqa: F401
 from test_lanes_agents import make_work
 from test_runner_moves_approved_work_to_merge import (
-    _install_multi_gh, _runner_exited, _runner_log, _wait_for, runner_cleanup,  # noqa: F401
+    TWO_PART_PLAN, _approve, _install_multi_gh, _runner_exited, _runner_log, _setup_two_part_story,
+    _wait_for, runner_cleanup,  # noqa: F401 -- pytest fixture
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
 from test_runner_wait_for_stop import _owner_stop, _waiting
@@ -398,3 +399,135 @@ def test_8_long_machine_pressure_sends_wait_and_admission_notices(land, fake_clo
         if sent:
             assert any("waits for the machine load to fall" in text for text in sent[0])
             assert any("starts" in text for text in sent[1])
+
+
+@pytest.mark.parametrize("fault", ["partial_write", "partial_commit", "child_error"])
+def test_17_full_disk_pauses_only_affected_work_and_resumes_partial_checkout(
+        land, tmp_path, monkeypatch, fake_clock, claude_payload, fault):
+    # Done when 3: isolate disk errors per item/repo, show local blocker, and safely finish partial task starts.
+    _agent(land)
+    sibling, _ = make_work(land.repo, "Sibling fix")
+    other_path = tmp_path / "other-repo"
+    origin_url = land.repo.git("remote", "get-url", "origin")
+    subprocess.run(["git", "clone", "-q", origin_url, str(other_path)], check=True)
+    other = land.repo.at(other_path)
+    other.forge("sync")
+    other_item, _ = make_work(other, "Other repo fix")
+    assert other.forge("lanes").returncode == 0
+
+    if fault == "child_error":
+        affected, _ = make_work(land.repo, "Disk child fix")
+        branch = f"fix/{affected}"
+    else:
+        plan = TWO_PART_PLAN.replace("| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no | |\n", "")
+        folder = _setup_two_part_story(land, key="DISK-1", plan=plan)
+        _approve(land, folder, plan, claude_payload, monkeypatch)
+        affected, branch = "DISK-1/ONE", "task/DISK-1-ONE"
+
+    attempts_path = land.repo.bin / "disk-attempts"
+    sibling_merged = land.repo.bin / f"merged-fix-{sibling}"
+    other_merged = land.repo.bin / f"merged-fix-{other_item}"
+    affected_merged = land.repo.bin / ("merged-" + branch.replace("/", "-"))
+    release_clock = tmp_path / "release-disk-clock"
+
+    # Hold the fake clock below 300s until independent work merges and we observe the queue wait.
+    code = f"""
+if any('forge.runner' in arg for arg in _s.orig_argv):
+    _orig_sleep = _t.sleep
+    def _gated_sleep(seconds):
+        gate = _p.Path({release_clock.as_posix()!r})
+        if seconds >= 50 and not gate.exists():
+            _orig_sleep(0.05)
+            return
+        _orig_sleep(seconds)
+    _t.sleep = _gated_sleep
+"""
+    if fault == "child_error":
+        code += f"""
+if _s.argv[1:] == ['land', {affected!r}] and _o.environ.get('FORGE_RUNNER'):
+    p = _p.Path({attempts_path.as_posix()!r})
+    seen = p.read_text('utf-8').splitlines() if p.exists() else []
+    with p.open('a', encoding='utf-8') as out:
+        out.write(str(_t.monotonic()) + '\\n')
+    if not seen:
+        print('No space left on device', flush=True)
+        _o._exit(1)
+"""
+    else:
+        hook_fn = "write_state" if fault == "partial_write" else "commit_state"
+        code += f"""
+if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNNER'):
+    import errno as _errno
+    from forge import repo as _repo
+    p = _p.Path({attempts_path.as_posix()!r})
+    seen = p.read_text('utf-8').splitlines() if p.exists() else []
+    with p.open('a', encoding='utf-8') as out:
+        out.write(str(_t.monotonic()) + '\\n')
+    if not seen:
+        _orig = getattr(_repo, {hook_fn!r})
+        def _fail_enospc(*args, **kwargs):
+            if {hook_fn!r} == 'write_state' or (args and str(args[0]).startswith('Start ')):
+                raise OSError(_errno.ENOSPC, 'No space left on device')
+            return _orig(*args, **kwargs)
+        setattr(_repo, {hook_fn!r}, _fail_enospc)
+"""
+    _runner(land, tmp_path, monkeypatch, code, clock=True)
+
+    _wait_for(
+        lambda: attempts_path.exists() and sibling_merged.exists() and other_merged.exists(),
+        timeout=90,
+        detail=lambda: f"attempts={attempts_path.exists()} sibling={sibling_merged.exists()} other={other_merged.exists()}\n{_runner_log(land)}",
+    )
+    assert not affected_merged.exists()
+    if fault != "child_error":
+        # Partial checkout exists on disk with the created branch but no committed task state.
+        partial_tree = tmp_path / "repo-DISK-1-ONE"
+        assert partial_tree.is_dir()
+        assert land.repo.git("branch", "--list", branch)
+        assert subprocess.run(
+            ["git", "show", f"{branch}:.factory/stories/DISK-1/tasks/ONE.json"],
+            cwd=land.repo.path, capture_output=True,
+        ).returncode != 0
+
+    queue_out = land.repo.forge("next", "--queue")
+    assert queue_out.returncode == 0, queue_out.stdout + queue_out.stderr
+    assert f"[{affected}] · Waiting · Wait for this laptop (local disk is full)." in queue_out.stdout, queue_out.stdout
+
+    release_clock.touch()
+    _wait_for(lambda: affected_merged.exists() and _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
+    attempts = list(map(float, attempts_path.read_text("utf-8").splitlines()))
+    assert len(attempts) == 2 and attempts[1] - attempts[0] >= 300, attempts
+    head = affected_merged.read_text("utf-8")
+    assert land.repo.git("rev-list", "--count", head, "--", "work-1.txt") == "1"
+    if fault != "child_error":
+        starts = land.repo.git("log", head, "--grep=^Start DISK-1/ONE$", "--format=%H").splitlines()
+        assert len(starts) == 1, starts
+
+
+def test_18_partial_checkout_recovery_never_discards_existing_work(land, tmp_path, monkeypatch, claude_payload):
+    # Done when 3: never discard existing user commits or local work on an already-used task branch.
+    _agent(land)
+    plan = TWO_PART_PLAN.replace("| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no | |",
+                                 "| TWO | Second part | Second change | 2 | `two.txt` | none | | no | |")
+    folder = _setup_two_part_story(land, key="KEEP-1", plan=plan)
+    _approve(land, folder, plan, claude_payload, monkeypatch)
+
+    # 1. Existing branch with a user commit beyond base (no committed task state).
+    tree_one = tmp_path / "repo-KEEP-1-ONE"
+    land.repo.git("worktree", "add", "-q", "-b", "task/KEEP-1-ONE", str(tree_one), "origin/main")
+    land.commit(tree_one, "user-work.txt", "keep this commit\n", "User WIP commit")
+    user_head = land.repo.git("rev-parse", "task/KEEP-1-ONE")
+    refused_commit = land.repo.forge("task", "start", "KEEP-1/ONE")
+    assert refused_commit.returncode != 0
+    assert "already has commits beyond its base" in refused_commit.stderr
+    assert land.repo.git("rev-parse", "task/KEEP-1-ONE") == user_head
+    assert (tree_one / "user-work.txt").read_text("utf-8") == "keep this commit\n"
+
+    # 2. Existing checkout at base with an untracked user file.
+    tree_two = tmp_path / "repo-KEEP-1-TWO"
+    land.repo.git("worktree", "add", "-q", "-b", "task/KEEP-1-TWO", str(tree_two), "origin/main")
+    (tree_two / "notes.txt").write_text("keep this file\n", encoding="utf-8")
+    refused_dirty = land.repo.forge("task", "start", "KEEP-1/TWO")
+    assert refused_dirty.returncode != 0
+    assert "already has local changes (notes.txt)" in refused_dirty.stderr
+    assert (tree_two / "notes.txt").read_text("utf-8") == "keep this file\n"

@@ -273,13 +273,15 @@ def _new_checkout(item: str, branch: str, folder: str, base: str, state: dict[st
                   message: str, carry: tuple[str, list[str]] | None = None) -> Path:
     """Make the branch in its own worktree and commit the item's state there, after a first
     commit of the files `carry` names from its branch."""
+    from forge import workqueue
+
     path = _folder(folder)
-    git("worktree", "add", "-q", "--no-track", "-b", branch, str(path), base)
+    resuming, carry_done = workqueue.prepare_checkout(item, branch, path, base, carry)
     rel = repo.write_state(item, repo.add_step({**state, "status": "started", "branch": branch},
                                                "start"), path)
-    if carry:  # after the state, so the git hooks know the branch
+    if carry and not carry_done:  # after the state, so the git hooks know the branch
         # Copying files alone would lose the story's starter and approval after cleanup.
-        git("update-ref", f"refs/tags/forge-plan/{branch}", carry[0], "", cwd=path)
+        git("update-ref", f"refs/tags/forge-plan/{branch}", carry[0], *(("",) if not resuming else ()), cwd=path)
         git("checkout", carry[0], "--", *carry[1], cwd=path)
         key = item.split("/")[0]
         entries = json.loads(show(carry[0], "plans/roadmap.json") or "{}").get("items", [])
