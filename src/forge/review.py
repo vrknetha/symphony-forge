@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from collections import defaultdict, deque
 from fnmatch import fnmatch
 from pathlib import Path
@@ -1084,14 +1085,12 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                         finding.pop("follow_up")
                 bound_review(top, item, state, result)
         serious = blocking(result)
-        identity = repo.record_event(top, item, "review result", commit=head,
-            review_round=round_number(top, item, state),
-            outcome="failed" if reason else "blocked" if serious else "clean",
-            findings=None if reason else [{"title": finding["title"],
-                                          "priority": finding["priority"],
-                                          "file": finding["file"]} for finding in findings],
-            **({"signoff": True} if signoff_prompt else {"cause": cause, "after_clean": after_clean, "mechanical": False}))
         if signoff_prompt:
+            repo.record_event(top, item, "review result", commit=head,
+                review_round=round_number(top, item, state),
+                outcome="failed" if reason else "blocked" if serious else "clean",
+                findings=None if reason else score.event_findings(result, {n for n, _ in serious}),
+                signoff=True)
             if reason:
                 problem, action = "The sign-off review did not finish: " + reason + ".", "check Autoreview"
             elif serious and item != "client-signoff":
@@ -1104,10 +1103,18 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
             else:
                 return {"commit": head, **result}
             repo.refuse((problem, f'{action}, then forge decision accept client-signoff --by "<name>"'))
+        identity = str(uuid.uuid4())
     base = repo.resolve_commit(top, base)
     return {"id": identity, "commit": head, "family": engine, **result,
             **{key: fingerprint(head, item, top, state, base, "P0" if light else "P1", findings,
                                 branch_diff=key == "branch_diff") for key in ("changed", "branch_diff")}}
+
+
+def record_event(top: Path, item: str, result: dict[str, Any], serious: list[tuple[int, dict[str, Any]]],
+                 *, deferred: tuple[int | None, dict[str, Any]] | None = None) -> None:
+    """Record a finalized review result or a disposition update on a reused review."""
+    kind, fields = score.review_event(result, {n for n, _ in serious}, deferred=deferred)
+    repo.record_event(top, item, kind, **fields)
 
 
 def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, Any],

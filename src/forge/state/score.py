@@ -313,3 +313,42 @@ def remember(known: list[dict[str, Any]], result: dict[str, Any], round_number: 
         if entry["outcome"] == "open" and key in checked and key not in raised:
             entry["outcome"] = f"fixed in round {round_number}"
     return known
+
+
+def event_findings(result: dict[str, Any], blocking_numbers: set[int]) -> list[dict[str, Any]]:
+    """Serialize findings with their scores and final dispositions for review events."""
+    dismissals = {d["finding"]: d for d in result.get("dismissals", [])
+                  if isinstance(d, dict) and "finding" in d}
+    rows = []
+    for n, f in enumerate(result.get("findings", []), 1):
+        dismissal = dismissals.get(n)
+        scores = of(f)
+        disposition = (
+            "pending" if pending(f) else
+            "split" if split(f) else
+            "accepted" if dismissal and dismissal.get("accepted") else
+            "dismissed" if dismissal else
+            "blocked" if n in blocking_numbers else
+            "follow_up" if f.get("follow_up") or RARE.search(f.get("body", "")) or bar(scores) == "follow-up" else
+            "lived_with"
+        )
+        rows.append({
+            "title": f["title"], "priority": f["priority"], "file": f["file"],
+            **({"gain": scores[0], "work": scores[1], "harm": scores[2]} if scores else {}),
+            "disposition": disposition,
+            **({"follow_up_reason": f["follow_up"]} if f.get("follow_up") else {}),
+        })
+    return rows
+
+
+def review_event(result: dict[str, Any], blocking_numbers: set[int],
+                 *, deferred: tuple[int | None, dict[str, Any]] | None = None) -> tuple[str, dict[str, Any]]:
+    """Build the event name and fields for a finalized review result or disposition update."""
+    fields: dict[str, Any] = {
+        "commit": result.get("commit"),
+        "outcome": "blocked" if blocking_numbers else "clean",
+        "findings": event_findings(result, blocking_numbers),
+    }
+    if deferred is not None:
+        return "review result", {"id": result["id"], "review_round": deferred[0], **fields, **deferred[1]}
+    return "review disposition", {"review_id": result.get("id"), **fields}

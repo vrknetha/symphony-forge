@@ -272,3 +272,125 @@ def test_5_floored_rare_and_migration_findings_block_and_clear_reused_rare_follo
     assert refreshed["outcome"] == "open"
     assert refreshed["reason"] == ""
     assert data_loss["title"] not in known(env, fix_where)
+
+
+def _events(env, item: str, kind: str) -> list[dict]:
+    path = env.repo.path / ".git/forge/events.jsonl"
+    rows = [json.loads(line) for line in path.read_text("utf-8").splitlines() if line.strip()]
+    return [row for row in rows if row.get("item") == item and row.get("event") == kind]
+
+
+def test_6_review_events_record_scores_and_final_dispositions_and_read_legacy(env):
+    _setup_client(env)
+    # 1. Fix close records final scores, dispositions, and follow_up_reason after bound_review
+    # and review_limit: blocked P1 Simpler:, auto-demoted Adds work:, round-limit P1, and P2 lived_with.
+    simpler_p1 = _simpler_finding(
+        "P1", "Simpler: delete custom CSV parser → use csv.DictReader",
+        gain=4, work=2, harm=3,
+    )
+    below_bar = _added_work_finding(
+        "Retry transient lookup", "retry lookup; F 1 x H 2 = 2; 2 x C 2 = 4",
+        gain=4, work=2, harm=1,
+    )
+    round_limit_p1 = {
+        **finding("P1", "Saving drops notes"),
+        "body": "Gain 4, Work 2, Harm 2\nCase: normal use - Notes are lost on save.",
+    }
+    advisory_p2 = _simpler_finding(
+        "P2", "Simpler: rename helper → format_name",
+        gain=2, work=1, harm=1, evidence="Minor naming preference.",
+    )
+    fix_item, _ = env.start_fix(steps=[])
+    env.reviews(blocked(simpler_p1, below_bar, round_limit_p1, advisory_p2))
+    stopped = env.close(fix_item)
+    assert stopped.returncode == 1, stopped.stdout + stopped.stderr
+    [first_review] = _events(env, fix_item, "review result")
+    assert first_review["outcome"] == "blocked"
+    assert first_review["review_round"] == 1
+    assert first_review["cause"] == "first review"
+    assert first_review["mechanical"] is False
+    by_title = {entry["title"]: entry for entry in first_review["findings"]}
+    assert by_title[simpler_p1["title"]] == {
+        "title": simpler_p1["title"], "priority": "P1", "file": "app.py",
+        "gain": 4, "work": 2, "harm": 3, "disposition": "blocked",
+    }
+    assert by_title[below_bar["title"]] == {
+        "title": below_bar["title"], "priority": "P1", "file": "app.py",
+        "gain": 4, "work": 2, "harm": 1, "disposition": "follow_up",
+        "follow_up_reason": "Adds work below F x H >= 2 x C bar.",
+    }
+    assert by_title[round_limit_p1["title"]] == {
+        "title": round_limit_p1["title"], "priority": "P1", "file": "app.py",
+        "gain": 4, "work": 2, "harm": 2, "disposition": "follow_up",
+        "follow_up_reason": "Named follow-up at the round limit",
+    }
+    assert by_title[advisory_p2["title"]] == {
+        "title": advisory_p2["title"], "priority": "P2", "file": "app.py",
+        "gain": 2, "work": 1, "harm": 1, "disposition": "lived_with",
+    }
+
+    # Owner --resolve accept emits a "review disposition" event with "accepted" without
+    # double-counting "review result".
+    accepted = env.close(fix_item, "--resolve", "accept", "--reason", "Owner accepts simplicity tradeoff")
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    assert len(_events(env, fix_item, "review result")) == 1
+    [accept_event] = _events(env, fix_item, "review disposition")
+    assert accept_event["review_id"] == first_review["id"]
+    assert accept_event["outcome"] == "clean"
+    accepted_by_title = {entry["title"]: entry for entry in accept_event["findings"]}
+    assert accepted_by_title[simpler_p1["title"]]["disposition"] == "accepted"
+    assert accepted_by_title[round_limit_p1["title"]]["disposition"] == "follow_up"
+
+    # 2. Reused-review --dismiss emits "review disposition" with "dismissed" and keeps 1 review result.
+    dismissable = {
+        **finding("P1", "Missing fallback header"),
+        "body": "Gain 4, Work 2, Harm 2\nCase: normal use - Header omitted.",
+    }
+    task_item, _ = env.start_task()
+    env.reviews(blocked(dismissable))
+    blocked_task = env.close(task_item)
+    assert blocked_task.returncode == 1, blocked_task.stdout + blocked_task.stderr
+    [task_review] = _events(env, task_item, "review result")
+    dismissed = env.close(task_item, "--dismiss", "1", "--because", "app.py:1 Covered by existing guard")
+    assert dismissed.returncode == 0, dismissed.stdout + dismissed.stderr
+    assert len(_events(env, task_item, "review result")) == 1
+    [dismiss_event] = _events(env, task_item, "review disposition")
+    assert dismiss_event["review_id"] == task_review["id"]
+    assert dismiss_event["outcome"] == "clean"
+    assert dismiss_event["findings"] == [{
+        "title": dismissable["title"], "priority": "P1", "file": "app.py",
+        "gain": 4, "work": 2, "harm": 2, "disposition": "dismissed",
+    }]
+
+    # 3. Owner --resolve split emits "review disposition" with "split" and follow_up_reason.
+    split_fix, _ = env.start(
+        "split-simpler", "fix/split-simpler", ".factory/fixes/split-simpler.json",
+        {"kind": "fix", "why": "Simplify parser", "done_when": "Parser is simple", "steps": []},
+        {"app.py": "print('hello')\n"},
+    )
+    env.reviews(blocked(simpler_p1))
+    assert env.close(split_fix).returncode == 1
+    [split_review] = _events(env, split_fix, "review result")
+    splitted = env.close(split_fix, "--resolve", "split", "--reason", "Split cleanup into follow-up")
+    assert splitted.returncode == 0, splitted.stdout + splitted.stderr
+    assert len(_events(env, split_fix, "review result")) == 1
+    [split_event] = _events(env, split_fix, "review disposition")
+    assert split_event["review_id"] == split_review["id"]
+    assert split_event["outcome"] == "clean"
+    assert split_event["findings"][0]["disposition"] == "split"
+    assert split_event["findings"][0]["follow_up_reason"].startswith("Split into follow-up fix ")
+
+    # 4. Mixed legacy review events (without scores/disposition) and new events load cleanly on board.
+    events_path = env.repo.path / ".git/forge/events.jsonl"
+    legacy_row = {
+        "id": "legacy-review-1", "item": "old-fix", "event": "review result", "round": 1,
+        "review_round": 1, "outcome": "blocked", "at": "2026-11-10T01:00:00+00:00",
+        "findings": [{"title": "Old finding", "priority": "P1", "file": "app.py"}],
+    }
+    with events_path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(legacy_row) + "\n")
+    board = env.repo.forge("board", "--json")
+    assert board.returncode == 0, board.stdout + board.stderr
+    payload = json.loads(board.stdout)
+    assert any(e.get("item") == fix_item for e in payload["events"])
+    assert any(e.get("item") == "old-fix" for e in payload["events"])
