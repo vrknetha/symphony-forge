@@ -97,8 +97,8 @@ def _prompt_optional(label: str, default: str | None = None) -> str | None:
 
 
 def _load_existing(path: Path) -> dict[str, Any] | None:
-    if os.name == "nt":
-        slack_platform.reject_reparse_point(path.parent)
+    if os.name == "nt" and (path.parent.exists() or slack_platform.is_reparse_point(path.parent)):
+        slack_platform.verify_windows_dir(path.parent)
     if not path.exists() and not slack_platform.is_reparse_point(path):
         return None
     with slack_platform.open_private_read(path, binary=True) as stream:
@@ -319,7 +319,7 @@ def _render_toml(data: dict[str, Any]) -> str:
 
 @contextmanager
 def _setup_lock(directory: Path):
-    slack_platform.ensure_private_dir(directory, require_existing_private=False)
+    slack_platform.ensure_private_dir(directory, allow_existing_posix=True)
     lock_path = directory / "slack.toml.lock"
     with slack_platform.exclusive_lock(lock_path, blocking=True):
         yield
@@ -327,7 +327,7 @@ def _setup_lock(directory: Path):
 
 def _write_validated(directory: Path, candidate: dict[str, Any]) -> Path:
     rendered = _render_toml(candidate)
-    slack_platform.ensure_private_dir(directory, require_existing_private=False)
+    slack_platform.ensure_private_dir(directory, allow_existing_posix=True)
     target = directory / "slack.toml"
     if os.name == "nt" and (target.exists() or slack_platform.is_reparse_point(target)):
         slack_platform.reject_reparse_point(target)

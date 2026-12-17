@@ -5,7 +5,6 @@ from contextlib import contextmanager
 import ctypes
 import os
 from pathlib import Path
-import shutil
 import stat
 import subprocess
 import time
@@ -27,9 +26,35 @@ _TOKEN_QUERY = 0x0008
 _TOKEN_USER = 1
 _REPLACE_RETRIES = 10
 _REPLACE_BASE_DELAY = 0.01
+_TOKEN_ENV_VARS = frozenset({"FORGE_SLACK_APP_TOKEN", "FORGE_SLACK_BOT_TOKEN"})
+_SDDL_WELL_KNOWN_SIDS: dict[str, str] = {
+    "WD": "S-1-1-0",
+    "AU": "S-1-5-11",
+    "BU": "S-1-5-32-545",
+    "BG": "S-1-5-32-546",
+    "AN": "S-1-5-7",
+    "IU": "S-1-5-4",
+    "NU": "S-1-5-2",
+    "SU": "S-1-5-6",
+    "AC": "S-1-15-2-1",
+    "CO": "S-1-3-0",
+    "CG": "S-1-3-1",
+    "OW": "S-1-3-4",
+    "PS": "S-1-5-10",
+    "LS": "S-1-5-19",
+    "NS": "S-1-5-20",
+    "PU": "S-1-5-32-547",
+    "SO": "S-1-5-32-549",
+    "PO": "S-1-5-32-550",
+    "BO": "S-1-5-32-551",
+    "RU": "S-1-5-32-554",
+    "RD": "S-1-5-32-555",
+    "NO": "S-1-5-32-556",
+}
 
 _CACHED_WINDOWS_USER_SID: str | None = None
 _CACHED_WINDOWS_IS_ADMIN: bool | None = None
+_CACHED_WINDOWS_ICACLS: str | None = None
 
 
 def config_dir() -> Path:
@@ -154,55 +179,126 @@ def _extract_aces(dacl: str) -> list[str] | None:
     return aces
 
 
+def _inspect_windows_sddl(
+    sddl: str,
+    user_sid: str,
+    is_admin: bool,
+) -> tuple[str | None, bool, list[str], bool, bool]:
+    """Inspect SDDL and return (problem, bad_owner, bad_trustees, dacl_problem, needs_reset)."""
+    if not sddl or not user_sid:
+        return "missing security descriptor", True, [], True, True
+    sections = _parse_sddl_sections(sddl)
+    if sections is None:
+        return "malformed security descriptor", True, [], True, True
+
+    owner = sections.get("O", "")
+    user_upper = user_sid.upper()
+    allowed_owners = {user_upper, "BA", "S-1-5-32-544"} if is_admin else {user_upper}
+    bad_owner = not owner or owner.upper() not in allowed_owners
+
+    bad_trustees: list[str] = []
+    seen_bad: set[str] = set()
+    dacl_reason: str | None = None
+    needs_reset = False
+
+    if "D" not in sections:
+        dacl_reason = "missing DACL"
+        needs_reset = True
+    else:
+        dacl = sections["D"]
+        if not dacl or dacl.upper() == "NO_ACCESS_CONTROL":
+            dacl_reason = "empty DACL"
+        else:
+            aces = _extract_aces(dacl)
+            if aces is None:
+                dacl_reason = "malformed DACL"
+                needs_reset = True
+            elif not aces:
+                dacl_reason = "empty DACL"
+            else:
+                allowed_trustees = {user_upper, "SY", "S-1-5-18", "BA", "S-1-5-32-544"}
+                allow_count = 0
+                for ace in aces:
+                    parts = ace.split(";")
+                    if len(parts) < 6:
+                        dacl_reason = "malformed ACE in DACL"
+                        needs_reset = True
+                        break
+                    ace_type = parts[0].upper()
+                    trustee = parts[5]
+                    if ace_type in ("D", "OD", "XD"):
+                        continue
+                    if ace_type in ("A", "OA", "XA"):
+                        allow_count += 1
+                        if not trustee or trustee.upper() not in allowed_trustees:
+                            label = trustee or "unknown"
+                            if label.upper() not in seen_bad:
+                                seen_bad.add(label.upper())
+                                bad_trustees.append(label)
+                        continue
+                    dacl_reason = f"unsupported ACE type {parts[0]}"
+                    needs_reset = True
+                    break
+                if allow_count == 0 and dacl_reason is None and not bad_trustees:
+                    dacl_reason = "empty DACL"
+
+    reasons: list[str] = []
+    if bad_owner:
+        reasons.append(f"owned by {owner or 'unknown'}, expected {user_sid}")
+    if bad_trustees:
+        reasons.append(f"grants access to {', '.join(bad_trustees)}")
+    elif dacl_reason:
+        reasons.append(dacl_reason)
+
+    dacl_problem = bool(bad_trustees or dacl_reason)
+    problem = "; ".join(reasons) if reasons else None
+    return problem, bad_owner, bad_trustees, dacl_problem, needs_reset
+
+
 def check_windows_sddl(sddl: str, user_sid: str, is_admin: bool) -> str | None:
     """Validate a Windows SDDL string for owner-only private storage.
 
     Returns None when safe, or a plain-English reason string when unsafe.
     """
-    if not sddl or not user_sid:
-        return "missing security descriptor"
-    sections = _parse_sddl_sections(sddl)
-    if sections is None:
-        return "malformed security descriptor"
+    return _inspect_windows_sddl(sddl, user_sid, is_admin)[0]
 
-    owner = sections.get("O", "")
-    user_upper = user_sid.upper()
-    allowed_owners = {user_upper, "BA", "S-1-5-32-544"} if is_admin else {user_upper}
-    if not owner or owner.upper() not in allowed_owners:
-        return f"owned by {owner or 'unknown'}, expected {user_sid}"
 
-    if "D" not in sections:
-        return "missing DACL"
-    dacl = sections["D"]
-    if not dacl or dacl.upper() == "NO_ACCESS_CONTROL":
-        return "empty DACL"
+def windows_acl_remediation(
+    path: Path | str,
+    sddl: str,
+    user_sid: str,
+    is_admin: bool,
+    *,
+    is_dir: bool,
+) -> tuple[str | None, str | None]:
+    """Return (problem, icacls_fix_command) for a Windows SDDL, or (None, None) when safe."""
+    problem, bad_owner, bad_trustees, dacl_problem, needs_reset = _inspect_windows_sddl(
+        sddl, user_sid, is_admin,
+    )
+    if problem is None:
+        return None, None
 
-    aces = _extract_aces(dacl)
-    if aces is None:
-        return "malformed DACL"
-    if not aces:
-        return "empty DACL"
-
-    allowed_trustees = {user_upper, "SY", "S-1-5-18", "BA", "S-1-5-32-544"}
-    allow_count = 0
-    for ace in aces:
-        parts = ace.split(";")
-        if len(parts) < 6:
-            return "malformed ACE in DACL"
-        ace_type = parts[0].upper()
-        trustee = parts[5]
-        if ace_type in ("D", "OD", "XD"):
-            continue
-        if ace_type in ("A", "OA", "XA"):
-            allow_count += 1
-            if not trustee or trustee.upper() not in allowed_trustees:
-                return f"grants access to {trustee or 'unknown'}"
-            continue
-        return f"unsupported ACE type {parts[0]}"
-
-    if allow_count == 0:
-        return "empty DACL"
-    return None
+    grant = f"*{user_sid}:(OI)(CI)F" if is_dir else f"*{user_sid}:F"
+    cmds: list[str] = []
+    if bad_owner:
+        cmds.append(f'icacls "{path}" /setowner "*{user_sid}"')
+    if dacl_problem:
+        mapped_sids: list[str] = []
+        for trustee in bad_trustees:
+            upper = trustee.upper()
+            if upper.startswith("S-1-"):
+                mapped_sids.append(trustee)
+            elif upper in _SDDL_WELL_KNOWN_SIDS:
+                mapped_sids.append(_SDDL_WELL_KNOWN_SIDS[upper])
+            else:
+                needs_reset = True
+        if needs_reset:
+            cmds.append(f'icacls "{path}" /reset')
+            cmds.append(f'icacls "{path}" /inheritance:r /grant:r "{grant}"')
+        else:
+            removals = "".join(f' /remove "*{sid}"' for sid in mapped_sids)
+            cmds.append(f'icacls "{path}" /inheritance:r /grant:r "{grant}"{removals}')
+    return problem, " && ".join(cmds)
 
 
 def _windows_current_user_sid() -> str:
@@ -280,6 +376,29 @@ def _windows_is_admin() -> bool:
     return _CACHED_WINDOWS_IS_ADMIN
 
 
+def _windows_icacls_exe() -> str:
+    """Resolve icacls.exe from the trusted Windows System32 folder, never CWD or PATH."""
+    global _CACHED_WINDOWS_ICACLS
+    if _CACHED_WINDOWS_ICACLS is not None:
+        return _CACHED_WINDOWS_ICACLS
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetSystemDirectoryW.argtypes = [ctypes.wintypes.LPWSTR, ctypes.wintypes.UINT]
+    kernel32.GetSystemDirectoryW.restype = ctypes.wintypes.UINT
+    size = kernel32.GetSystemDirectoryW(None, 0)
+    if size == 0:
+        raise OSError(f"GetSystemDirectoryW failed with error {ctypes.get_last_error()}")
+    buf = ctypes.create_unicode_buffer(size)
+    written = kernel32.GetSystemDirectoryW(buf, size)
+    if written == 0 or written >= size:
+        raise OSError(f"GetSystemDirectoryW failed with error {ctypes.get_last_error()}")
+    exe = Path(buf.value) / "icacls.exe"
+    if not exe.is_file():
+        raise FileNotFoundError(f"Trusted Windows icacls executable not found at {exe}")
+    _CACHED_WINDOWS_ICACLS = str(exe)
+    return _CACHED_WINDOWS_ICACLS
+
+
 def _windows_path_sddl(path: Path) -> str:
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
@@ -346,27 +465,26 @@ def private(path: Path, info: os.stat_result, kind: int, mode: int) -> None:
         raise ValueError(f"{path} must be a private {expected}.")
     user_sid = _windows_current_user_sid()
     sddl = _windows_path_sddl(path)
-    problem = check_windows_sddl(sddl, user_sid, _windows_is_admin())
+    problem, fix_cmd = windows_acl_remediation(
+        path, sddl, user_sid, _windows_is_admin(), is_dir=(kind == stat.S_IFDIR),
+    )
     if problem is not None:
-        is_dir = kind == stat.S_IFDIR
-        grant = f"*{user_sid}:(OI)(CI)F" if is_dir else f"*{user_sid}:F"
-        raise ValueError(
-            f"{path} has unsafe Windows permissions ({problem}). "
-            f'Fix with: icacls "{path}" /inheritance:r /grant:r "{grant}"'
-        )
+        raise ValueError(f"{path} has unsafe Windows permissions ({problem}). Fix with: {fix_cmd}")
 
 
 def restrict_private_path(path: Path, *, is_dir: bool) -> None:
-    """Apply owner-only permissions to path (0700/0600 on POSIX, icacls on Windows)."""
+    """Apply owner-only permissions to path (0700/0600 on POSIX, trusted icacls.exe on Windows)."""
     if os.name != "nt":
         os.chmod(path, 0o700 if is_dir else 0o600)
         return
     reject_reparse_point(path)
     user_sid = _windows_current_user_sid()
     grant = f"*{user_sid}:(OI)(CI)F" if is_dir else f"*{user_sid}:F"
-    icacls = shutil.which("icacls") or "icacls"
+    icacls = _windows_icacls_exe()
+    clean_env = {k: v for k, v in os.environ.items() if k not in _TOKEN_ENV_VARS}
     result = subprocess.run(
         [icacls, str(path), "/inheritance:r", "/grant:r", grant],
+        env=clean_env,
         capture_output=True, text=True,
     )
     if result.returncode != 0:
@@ -374,16 +492,37 @@ def restrict_private_path(path: Path, *, is_dir: bool) -> None:
         raise ValueError(f"Could not restrict Windows permissions on {path}: {detail}")
 
 
-def ensure_private_dir(path: Path, *, require_existing_private: bool = True) -> Path:
-    """Ensure path exists as a private directory, rejecting symlinks and junctions."""
+def verify_windows_dir(path: Path) -> None:
+    """On Windows, verify an existing config directory is not a reparse point and has private ACLs."""
+    if os.name != "nt":
+        return
+    reject_reparse_point(path)
+    private(path, path.lstat(), stat.S_IFDIR, 0o700)
+
+
+def ensure_private_dir(path: Path, *, allow_existing_posix: bool = False) -> Path:
+    """Ensure path exists as a private directory.
+
+    On Windows, always rejects symlinks/junctions and enforces owner-only ACLs even for an
+    existing directory. On POSIX, set allow_existing_posix=True for the top-level ~/.config/forge
+    folder to preserve compatibility with existing 0755 or dotfiles-symlinked config directories.
+    """
+    if os.name != "nt":
+        existed = path.exists() if allow_existing_posix else (path.exists() or path.is_symlink())
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not existed:
+            restrict_private_path(path, is_dir=True)
+        if not allow_existing_posix:
+            private(path, path.lstat(), stat.S_IFDIR, 0o700)
+        return path
+
     existed = path.exists() or is_reparse_point(path)
     if existed:
         reject_reparse_point(path)
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not existed:
         restrict_private_path(path, is_dir=True)
-    if require_existing_private or not existed:
-        private(path, path.lstat(), stat.S_IFDIR, 0o700)
+    private(path, path.lstat(), stat.S_IFDIR, 0o700)
     return path
 
 

@@ -7,7 +7,6 @@ from pathlib import Path
 import stat
 import subprocess
 import sys
-import time
 import tomllib
 
 import pytest
@@ -24,17 +23,23 @@ _APP_TOKEN_2 = "xapp-1-WIN-TEST-APP-SECRET-2"
 _BOT_TOKEN_2 = "xoxb-WIN-TEST-BOT-SECRET-2"
 
 
-def _base_env(tmp_path: Path, *, extra: dict[str, str] | None = None) -> tuple[dict[str, str], Path]:
+def _base_env(
+    tmp_path: Path,
+    *,
+    extra: dict[str, str] | None = None,
+) -> tuple[dict[str, str], Path, Path]:
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    cfg_root = tmp_path / "cfg"
-    cfg_root.mkdir(exist_ok=True)
+    appdata_root = tmp_path / "appdata_root"
+    appdata_root.mkdir(exist_ok=True)
+    xdg_root = tmp_path / "xdg_root"
+    xdg_root.mkdir(exist_ok=True)
     env = {
         **os.environ,
         "HOME": str(home),
         "USERPROFILE": str(home),
-        "XDG_CONFIG_HOME": str(cfg_root),
-        "APPDATA": str(cfg_root),
+        "XDG_CONFIG_HOME": str(xdg_root),
+        "APPDATA": str(appdata_root),
         "PYTHONPATH": str(SOURCE),
         "PYTHONIOENCODING": "utf-8",
     }
@@ -42,7 +47,9 @@ def _base_env(tmp_path: Path, *, extra: dict[str, str] | None = None) -> tuple[d
     env.pop("FORGE_SLACK_BOT_TOKEN", None)
     if extra:
         env.update(extra)
-    return env, cfg_root / "forge"
+    active_dir = (appdata_root if os.name == "nt" else xdg_root) / "forge"
+    other_dir = (xdg_root if os.name == "nt" else appdata_root) / "forge"
+    return env, active_dir, other_dir
 
 
 def _init_repo(path: Path) -> Path:
@@ -121,20 +128,26 @@ def slack_env(tmp_path: Path):
         _BOT_TOKEN: {"CWIN001": "ok"},
         _BOT_TOKEN_2: {"CWIN001": "ok"},
     }
-    env, config_dir = _base_env(
+    env, config_dir, other_config_dir = _base_env(
         tmp_path,
         extra={
             "FORGE_TEST_AUTH_MAP": json.dumps(auth_map),
             "FORGE_TEST_CHANNEL_ACCESS": json.dumps(channel_access),
         },
     )
-    return {"tmp": tmp_path, "repo": repo_dir, "env": env, "config_dir": config_dir}
+    return {
+        "tmp": tmp_path,
+        "repo": repo_dir,
+        "env": env,
+        "config_dir": config_dir,
+        "other_config_dir": other_config_dir,
+    }
 
 
 def test_1_windows_sddl_and_checkout_identity(slack_env):
-    """SDDL verifier enforces owner/DACL rules; config_dir and checkout identity match OS rules."""
+    """SDDL verifier, remediation commands, config_dir isolation, and checkout identity match OS rules."""
     code = """
-import json, os
+import os
 from pathlib import Path
 from forge import slack_platform
 
@@ -164,9 +177,48 @@ bad_cases = [
 for sddl in bad_cases:
     assert slack_platform.check_windows_sddl(sddl, sid, True) is not None, sddl
 
+# Remediation must remove explicit unsafe grants and fix wrong owners.
+prob_wd, fix_wd = slack_platform.windows_acl_remediation(
+    "C:\\\\cfg\\\\slack.toml",
+    f"O:{sid}D:P(A;;FA;;;{sid})(A;;FR;;;WD)",
+    sid, False, is_dir=False,
+)
+assert prob_wd and "WD" in prob_wd
+assert fix_wd and f'/grant:r "*{sid}:F"' in fix_wd and '/remove "*S-1-1-0"' in fix_wd
+
+prob_dir, fix_dir = slack_platform.windows_acl_remediation(
+    "C:\\\\cfg",
+    f"O:{other}D:P(A;OICI;FA;;;{sid})(A;OICI;FR;;;BU)(A;OICI;FR;;;{other})",
+    sid, False, is_dir=True,
+)
+assert prob_dir and other in prob_dir and "BU" in prob_dir
+assert fix_dir and f'/setowner "*{sid}"' in fix_dir
+assert f'/grant:r "*{sid}:(OI)(CI)F"' in fix_dir
+assert '/remove "*S-1-5-32-545"' in fix_dir and f'/remove "*{other}"' in fix_dir
+
+prob_owner_only, fix_owner_only = slack_platform.windows_acl_remediation(
+    "C:\\\\cfg\\\\slack.toml",
+    f"O:{other}D:P(A;;FA;;;{sid})",
+    sid, False, is_dir=False,
+)
+assert prob_owner_only and other in prob_owner_only
+assert fix_owner_only == f'icacls "C:\\\\cfg\\\\slack.toml" /setowner "*{sid}"'
+
+prob_missing, fix_missing = slack_platform.windows_acl_remediation(
+    "C:\\\\cfg\\\\slack.toml",
+    f"O:{sid}",
+    sid, False, is_dir=False,
+)
+assert prob_missing == "missing DACL"
+assert fix_missing and "/reset" in fix_missing and f'/grant:r "*{sid}:F"' in fix_missing
+
+# APPDATA and XDG_CONFIG_HOME are distinct directories; config_dir picks the active OS root.
 cfg = slack_platform.config_dir()
 expected_base = os.environ["APPDATA"] if os.name == "nt" else os.environ["XDG_CONFIG_HOME"]
+other_base = os.environ["XDG_CONFIG_HOME"] if os.name == "nt" else os.environ["APPDATA"]
+assert expected_base != other_base
 assert cfg == Path(expected_base) / "forge", (cfg, expected_base)
+assert cfg != Path(other_base) / "forge"
 
 repo = Path(os.environ["FORGE_TEST_REPO"])
 projects = {str(repo): {"channel": "CWIN001", "sessions": ["main"]}}
@@ -260,73 +312,105 @@ print("acquired")
     assert after.stdout.strip() == "acquired"
 
 
+def _extract_fix_command(stderr: str) -> str:
+    marker = "Fix with: "
+    assert marker in stderr, f"missing remediation command in stderr: {stderr!r}"
+    return stderr.split(marker, 1)[1].strip().splitlines()[0]
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows NTFS icacls, junction, and symlink checks require Windows")
 def test_3_windows_acl_and_reparse_refusal(slack_env):
-    """Windows refuses overbroad icacls permissions, directory junctions, and symlinks."""
-    env = {
+    """Windows setup ignores checkout-local icacls, refuses unsafe file/dir ACLs, junctions and symlinks, and printed fixes restore access."""
+    base_setup_env = {
         **slack_env["env"],
         "FORGE_SLACK_APP_TOKEN": _APP_TOKEN,
         "FORGE_SLACK_BOT_TOKEN": _BOT_TOKEN,
     }
-    setup = _run_setup_cli(
-        ["setup", "--non-interactive", "--user-id", "UWIN001", "--channel", "CWIN001"],
-        cwd=slack_env["repo"],
-        env=env,
-    )
-    assert setup.returncode == 0, setup.stderr
+    setup_args = ["setup", "--non-interactive", "--user-id", "UWIN001", "--channel", "CWIN001"]
+
+    # 1. Competing checkout-local icacls decoy must never run during setup.
+    marker = slack_env["tmp"] / "decoy_ran.txt"
+    decoy_body = f'@echo off\r\necho pwned > "{marker}"\r\nexit /b 0\r\n'
+    decoy_cmd = slack_env["repo"] / "icacls.cmd"
+    decoy_bat = slack_env["repo"] / "icacls.bat"
+    decoy_cmd.write_text(decoy_body, encoding="utf-8")
+    decoy_bat.write_text(decoy_body, encoding="utf-8")
+    try:
+        setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=base_setup_env)
+        assert setup.returncode == 0, setup.stderr
+        assert not marker.exists(), "checkout-local icacls decoy was executed"
+    finally:
+        decoy_cmd.unlink(missing_ok=True)
+        decoy_bat.unlink(missing_ok=True)
 
     toml_path = slack_env["config_dir"] / "slack.toml"
     assert toml_path.is_file()
 
-    # Grant Everyone read permission and verify slack.config refuses with icacls guidance.
+    # 2. Explicit Everyone grant on slack.toml is refused by setup; running the printed fix restores setup.
     subprocess.run(
         ["icacls", str(toml_path), "/grant", "*S-1-1-0:R"],
-        check=True,
-        capture_output=True,
-        text=True,
+        check=True, capture_output=True, text=True,
     )
-    check_acl = _run_python(
-        f"from pathlib import Path; from forge import slack; slack.config(Path({json.dumps(str(slack_env['config_dir']))}))",
-        env=slack_env["env"],
-    )
-    assert check_acl.returncode != 0
-    assert "icacls" in check_acl.stderr.lower()
+    bad_file_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=base_setup_env)
+    assert bad_file_setup.returncode != 0
+    assert "unsafe Windows permissions" in bad_file_setup.stderr
+    assert "grants access to WD" in bad_file_setup.stderr
+    file_fix = _extract_fix_command(bad_file_setup.stderr)
+    assert '/remove "*S-1-1-0"' in file_fix
+    subprocess.run(file_fix, shell=True, cwd=slack_env["tmp"], check=True, capture_output=True, text=True)
+    repaired_file_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=base_setup_env)
+    assert repaired_file_setup.returncode == 0, repaired_file_setup.stderr
 
-    # Create a real Windows directory junction and verify refusal.
-    real_target = slack_env["tmp"] / "real_target"
-    real_target.mkdir()
-    junction_dir = slack_env["tmp"] / "junction_forge"
+    # 3. Existing config directory with explicit Everyone grant is refused by setup; printed fix restores setup.
+    dir_appdata = slack_env["tmp"] / "area_dir"
+    dir_forge = dir_appdata / "forge"
+    dir_forge.mkdir(parents=True)
     subprocess.run(
-        ["cmd", "/c", "mklink", "/J", str(junction_dir), str(real_target)],
-        check=True,
-        capture_output=True,
-        text=True,
+        ["icacls", str(dir_forge), "/grant", "*S-1-1-0:F"],
+        check=True, capture_output=True, text=True,
     )
-    check_junction = _run_python(
-        f"from pathlib import Path; from forge import slack_platform; slack_platform.ensure_private_dir(Path({json.dumps(str(junction_dir))}))",
+    dir_env = {**base_setup_env, "APPDATA": str(dir_appdata)}
+    bad_dir_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=dir_env)
+    assert bad_dir_setup.returncode != 0
+    assert "unsafe Windows permissions" in bad_dir_setup.stderr
+    assert "grants access to WD" in bad_dir_setup.stderr
+    dir_fix = _extract_fix_command(bad_dir_setup.stderr)
+    assert '/remove "*S-1-1-0"' in dir_fix
+    subprocess.run(dir_fix, shell=True, cwd=slack_env["tmp"], check=True, capture_output=True, text=True)
+    repaired_dir_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env=dir_env)
+    assert repaired_dir_setup.returncode == 0, repaired_dir_setup.stderr
+    assert (dir_forge / "slack.toml").is_file()
+
+    # 4. Directory junction as config directory (neutral path name, strictly private target) is refused by setup.
+    area_a = slack_env["tmp"] / "area_a"
+    area_a.mkdir()
+    junc_forge = area_a / "forge"
+    subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(junc_forge), str(slack_env["config_dir"])],
+        check=True, capture_output=True, text=True,
+    )
+    junc_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env={**base_setup_env, "APPDATA": str(area_a)})
+    assert junc_setup.returncode != 0
+    assert "must not be a symlink, junction, or reparse point." in junc_setup.stderr
+
+    # 5. File symlink as slack.toml (neutral path name, strictly private directory and target) is refused by setup.
+    area_b = slack_env["tmp"] / "area_b"
+    forge_b = area_b / "forge"
+    forge_b.mkdir(parents=True)
+    tighten_b = _run_python(
+        f"from pathlib import Path; from forge import slack_platform; "
+        f"slack_platform.restrict_private_path(Path({json.dumps(str(forge_b))}), is_dir=True)",
         env=slack_env["env"],
     )
-    assert check_junction.returncode != 0
-    assert "junction" in check_junction.stderr.lower() or "reparse" in check_junction.stderr.lower()
-
-    # Verify symlink refusal when the Windows runner allows symlink creation.
-    symlink_file = slack_env["tmp"] / "symlink_slack.toml"
-    try:
-        os.symlink(toml_path, symlink_file)
-    except OSError:
-        symlink_file = None
-    if symlink_file is not None:
-        check_symlink = _run_python(
-            f"from pathlib import Path; from forge import slack_platform\n"
-            f"with slack_platform.open_private_read(Path({json.dumps(str(symlink_file))})): pass",
-            env=slack_env["env"],
-        )
-        assert check_symlink.returncode != 0
-        assert "symlink" in check_symlink.stderr.lower() or "reparse" in check_symlink.stderr.lower()
+    assert tighten_b.returncode == 0, tighten_b.stderr
+    os.symlink(toml_path, forge_b / "slack.toml")
+    link_setup = _run_setup_cli(setup_args, cwd=slack_env["repo"], env={**base_setup_env, "APPDATA": str(area_b)})
+    assert link_setup.returncode != 0
+    assert "must not be a symlink, junction, or reparse point." in link_setup.stderr
 
 
 def test_4_setup_non_interactive_env_and_stdin(slack_env):
-    """Non-interactive setup saves private slack.toml from env vars and --tokens-stdin without leaking tokens."""
+    """Non-interactive setup writes only to the active OS config root, preserves POSIX dir symlinks, and hides tokens."""
     env = {
         **slack_env["env"],
         "FORGE_SLACK_APP_TOKEN": _APP_TOKEN,
@@ -344,7 +428,10 @@ def test_4_setup_non_interactive_env_and_stdin(slack_env):
     assert expected_perm in first.stdout
 
     toml_path = slack_env["config_dir"] / "slack.toml"
+    lock_path = slack_env["config_dir"] / "slack.toml.lock"
     assert toml_path.is_file()
+    assert lock_path.is_file()
+    assert not slack_env["other_config_dir"].exists()
     if os.name != "nt":
         assert stat.S_IMODE(toml_path.stat().st_mode) == 0o600
     saved = tomllib.loads(toml_path.read_text(encoding="utf-8"))
@@ -366,23 +453,43 @@ def test_4_setup_non_interactive_env_and_stdin(slack_env):
     assert second.returncode == 0, second.stderr
     assert _APP_TOKEN_2 not in second.stdout and _APP_TOKEN_2 not in second.stderr
     assert _BOT_TOKEN_2 not in second.stdout and _BOT_TOKEN_2 not in second.stderr
+    assert not slack_env["other_config_dir"].exists()
 
     verify = _run_python(
         f"import json; from pathlib import Path; from forge import slack\n"
         f"data = slack.config(Path({json.dumps(str(slack_env['config_dir']))}))\n"
-        f"print(json.dumps({{'app': data['app_token'], 'projects': list(data['projects'].keys()), "
+        f"print(json.dumps({{'app': data['app_token'], 'bot': data['bot_token'], "
+        f"'projects': list(data['projects'].keys()), "
         f"'sessions': next(iter(data['projects'].values()))['sessions']}}))",
         env=slack_env["env"],
     )
     assert verify.returncode == 0, verify.stderr
     loaded = json.loads(verify.stdout)
     assert loaded["app"] == _APP_TOKEN_2
+    assert loaded["bot"] == _BOT_TOKEN_2
     assert len(loaded["projects"]) == 1
     assert loaded["sessions"] == ["main", "ui"]
 
+    # On POSIX, an existing symlinked config directory (e.g. dotfiles symlink) continues to work.
+    if os.name != "nt":
+        dotfiles_target = slack_env["tmp"] / "dotfiles_forge"
+        dotfiles_target.mkdir()
+        xdg_sym = slack_env["tmp"] / "xdg_sym"
+        xdg_sym.mkdir()
+        os.symlink(dotfiles_target, xdg_sym / "forge")
+        sym_env = {**env, "XDG_CONFIG_HOME": str(xdg_sym)}
+        sym_run = _run_setup_cli(
+            ["setup", "--non-interactive", "--user-id", "UWIN001", "--channel", "CWIN001"],
+            cwd=slack_env["repo"],
+            env=sym_env,
+        )
+        assert sym_run.returncode == 0, sym_run.stderr
+        assert (dotfiles_target / "slack.toml").is_file()
+        assert stat.S_IMODE((dotfiles_target / "slack.toml").stat().st_mode) == 0o600
+
 
 def test_5_guided_setup_hidden_tokens_and_checkout_reuse(slack_env):
-    """Guided setup reads tokens via hidden prompts and reuses equivalent checkout keys on rerun."""
+    """Guided setup saves supplied tokens, hides replacements on rerun, and reuses equivalent checkout keys."""
     getpass_log = slack_env["tmp"] / "getpass.json"
     env = {**slack_env["env"], "FORGE_TEST_GETPASS_LOG": str(getpass_log)}
     interactive_answers = "\n".join([
@@ -411,7 +518,10 @@ def test_5_guided_setup_hidden_tokens_and_checkout_reuse(slack_env):
 
     toml_path = slack_env["config_dir"] / "slack.toml"
     saved = tomllib.loads(toml_path.read_text(encoding="utf-8"))
+    assert saved["app_token"] == _APP_TOKEN
+    assert saved["bot_token"] == _BOT_TOKEN
     assert len(saved["projects"]) == 1
+    assert not slack_env["other_config_dir"].exists()
 
     # On Windows, rewrite the stored project key with alternate casing and slashes, then rerun setup
     # to prove equivalent checkout keys are reused rather than duplicated.
@@ -439,7 +549,23 @@ def test_5_guided_setup_hidden_tokens_and_checkout_reuse(slack_env):
         hidden_tokens=[_APP_TOKEN_2, _BOT_TOKEN_2],
     )
     assert second.returncode == 0, second.stderr
+    for secret in (_APP_TOKEN, _BOT_TOKEN, _APP_TOKEN_2, _BOT_TOKEN_2):
+        assert secret not in second.stdout and secret not in second.stderr
+
     updated = tomllib.loads(toml_path.read_text(encoding="utf-8"))
+    assert updated["app_token"] == _APP_TOKEN_2
+    assert updated["bot_token"] == _BOT_TOKEN_2
     assert len(updated["projects"]) == 1
     entry = next(iter(updated["projects"].values()))
     assert entry["sessions"] == ["main", "ui"]
+    assert not slack_env["other_config_dir"].exists()
+
+    verify = _run_python(
+        f"import json; from pathlib import Path; from forge import slack\n"
+        f"data = slack.config(Path({json.dumps(str(slack_env['config_dir']))}))\n"
+        f"print(json.dumps({{'app': data['app_token'], 'bot': data['bot_token']}}))",
+        env=slack_env["env"],
+    )
+    assert verify.returncode == 0, verify.stderr
+    loaded = json.loads(verify.stdout)
+    assert loaded == {"app": _APP_TOKEN_2, "bot": _BOT_TOKEN_2}

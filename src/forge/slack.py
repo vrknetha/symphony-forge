@@ -110,7 +110,7 @@ def find_project(projects: dict, checkout: Path | str) -> tuple[str, dict] | Non
 
 def config(directory: Path) -> dict:
     if os.name == "nt":
-        slack_platform.reject_reparse_point(directory)
+        slack_platform.verify_windows_dir(directory)
     path = directory / "slack.toml"
     with slack_platform.open_private_read(path, binary=True) as stream:
         try:
