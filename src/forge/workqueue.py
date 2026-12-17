@@ -327,17 +327,26 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
 
     owner_stops = {item: owner_stop(item, reason, step) for item, reason, step in stops.open_list(top)}
     root = main_checkout.as_posix()
-    slot_waits = {run.get("item") for run in machine.entries()
-                  if run.get("repo_root") == root and not machine._admitted(run)}
+    slot_waits = {
+        run["item"]: (run.get("wait_destination") or "this laptop", run.get("wait_reason") or "")
+        for run in machine.entries()
+        if run.get("repo_root") == root and run.get("item") and not machine._admitted(run)
+    }
     result = []
 
     def landed(item: str) -> bool:
         key, _, part = item.partition("/")
         return f"task/{key}-{part}" in merged or task._merged(history["landed"], item, top)
 
-    def add(item: str, kind: str, name: str, state: str, action: str) -> None:
-        result.append(dict(place=len(result) + 1, key=item, title=" ".join(name.split()), kind=kind,
-                           state=state, action=" ".join(action.split()), group=None))
+    def add(item: str, kind: str, name: str, state: str, action: str,
+            wait: tuple[str, str] | None = None) -> None:
+        row: Item = dict(place=len(result) + 1, key=item, title=" ".join(name.split()), kind=kind,
+                         state=state, action=" ".join(action.split()), group=None)
+        if wait and wait[0]:
+            row["wait_destination"] = wait[0]
+            if wait[1]:
+                row["wait_reason"] = wait[1]
+        result.append(row)
 
     for key, (path, record, plan, parts) in planned.items():
         pending_parts: dict[str, Item] = {}
@@ -364,16 +373,19 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             busy=busy(), owner_stops=owner_stops, check_viewer=False,
         )
         for part, item, state, pr in row_items:
+            wait = None
             if state:
                 status, action = _started(top, item, state, trees.get(f"task/{key}-{part}"), pr,
                                           full_run_failed, owner_stops, slot_waits, title, landed)
+                if status == "Waiting" and (slot := slot_waits.get(item)) and action == format_wait(*slot):
+                    wait = slot
             elif pr:
                 status, action = "Waiting", CHECK_WAIT
             elif part in eligibility:
                 status, action = _unstarted_row(eligibility[part], title)
             else:
                 continue
-            add(item, "Story part", title(item), status, action)
+            add(item, "Story part", title(item), status, action, wait)
 
     promoted = {state["from_fix"] for _, state, _ in history["copies"] if state.get("from_fix")}
     landed_fixes = history.get("landed_fixes", history["states"])
@@ -402,7 +414,8 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             continue
         fixes.add(item)
         status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
-        add(item, "Fix", state.get("title") or state.get("why") or title(item), status, action)
+        wait = slot if status == "Waiting" and (slot := slot_waits.get(item)) and action == format_wait(*slot) else None
+        add(item, "Fix", state.get("title") or state.get("why") or title(item), status, action, wait)
 
     _mark_groups(result, pr_checks, prs)
     if entries:
@@ -701,9 +714,37 @@ def _start_eligibility(
     return EligibilityPlan(parts=ordered, waiting_elsewhere=any(blockers & elsewhere for blockers in waits.values()))
 
 
+def wait_details(
+    kind: str, *, low_memory: bool = False, high_load: bool = False,
+    backlog: bool = False, remote_host: str | None = None, remote_reason: str | None = None,
+) -> tuple[str, str]:
+    """Shared destination and plain-English wait reason for a machine capacity wait."""
+    local_reason = (
+        "memory is low" if low_memory else
+        "machine load is high" if high_load else
+        "the test line is full" if backlog else
+        "all test places are in use" if kind == "test" else
+        "all worker places are in use"
+    )
+    if remote_host:
+        other = remote_reason or "all worker places are in use"
+        reason = local_reason if other == local_reason else f"this laptop: {local_reason}; {remote_host}: {other}"
+        return f"this laptop and {remote_host}", reason
+    return "this laptop", local_reason
+
+
+def format_wait(destination: str | None, reason: str | None) -> str:
+    """Plain-English queue action text for a destination wait."""
+    if destination and reason:
+        return f"Wait for {destination} ({reason})."
+    if destination:
+        return f"Wait for {destination}."
+    return "Wait for a free place."
+
+
 def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | None, full_run_failed: bool,
-             owner_stops: dict[str, tuple[str, str]], slot_waits: set[str], title: Callable[[str], str],
-             landed: Callable[[str], bool]) -> tuple[str, str]:
+             owner_stops: dict[str, tuple[str, str]], slot_waits: dict[str, tuple[str, str]],
+             title: Callable[[str], str], landed: Callable[[str], bool]) -> tuple[str, str]:
     if state.get("status") in ("merged", "done"):
         return "Merged", "Remove its finished work folder."
     branch = state["branch"]
@@ -733,7 +774,7 @@ def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | No
     if status == "conflict":
         return "Needs you", "Resolve the changes that conflict."
     if item in slot_waits:
-        return "Waiting", "Wait for a free place."
+        return "Waiting", format_wait(*slot_waits[item])
     if status == "reviewing":
         return "In review", "Act on the review when it finishes."
     if status == "working" and (tree or runs):

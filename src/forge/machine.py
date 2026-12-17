@@ -307,10 +307,10 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
         entry["processes"] = 0
         # A test run's output goes here once it starts; the pane's Open output reads it.
         entry["output_path"] = (repository.forge_dir(repo) / f"test-{entry['id']}.log").as_posix()
-    if remote:
-        entry.update({key: remote[key] for key in ("provider", "host", "round_id")})
-        entry.update(free=True, admitted=True, remote_reserved=kind == "work")
+    from forge import box_rounds
+
     with _queue() as runs:
+        admitted_remote = bool(remote and box_rounds.admit_remote(runs, entry, remote, _admitted))
         runs.append(entry)
         if kind == "test":
             for run in runs:
@@ -319,7 +319,7 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
                     run["suspended_by"] = entry["id"]
     _lane_event(entry, "lane joined", at=entry["joined_at"],
                 process={key: me[key] for key in ("pid", "started") if key in me})
-    if remote:
+    if admitted_remote:
         _lane_event(entry, "lane admitted", at=entry["joined_at"])
         return entry
     return _wait(entry, remote_wait=remote_wait)
@@ -379,13 +379,14 @@ def _wait(entry: dict[str, Any], *, remote_wait: Any = None) -> dict[str, Any]:
                     if kind == "test":
                         mine["processes"] = entry["processes"] = min(
                             int(os.environ.get("FORGE_TEST_CPUS") or size), size - occupied)
-                    mine.pop("remote_host", None)
-                    entry.pop("remote_host", None)
                     mine["admitted"] = entry["admitted"] = True
                 elif remote_admit is not None:
-                    entry.pop("remote_host", None)
                     mine.update(remote_admit)
                     entry.update(mine)
+                from forge import box_rounds
+                box_rounds.update_wait_state(mine, entry, kind=kind, admitted=local_ready or remote_admit is not None,
+                                             low_memory=low_memory, high_load=busy is not None, backlog=backlog,
+                                             remote_wait=remote_wait)
             if local_ready or remote_admit is not None:
                 _lane_event(entry, "lane admitted")
                 if notified:
