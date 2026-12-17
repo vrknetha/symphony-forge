@@ -843,7 +843,7 @@ def main(argv=None) -> int:
     )
     send_parser.add_argument(
         "--kind",
-        help="Intent kind: ask, handoff, blocked, decision, fyi, claimed, or shipped",
+        help="Intent kind: fyi (default), ask, handoff, blocked, decision, claimed, or shipped",
     )
     send_parser.add_argument("--item", help="Optional active story or task key for the signature")
     send_parser.add_argument("--host", help="Optional host label override (auto-detected when omitted)")
