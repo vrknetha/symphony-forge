@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-16T18:01:20.962269+00:00",
   "branch": "task/FORGE-DISPATCH-1-READS",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "test_2_runner_batches_and_reuses_unchanged_queue_records() in tests/test_next_reuses_command_work.py",
@@ -78,7 +78,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -130,12 +130,23 @@
       "at": "2026-12-16T18:48:21.919845+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-17T01:40:35.752041+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-16T18:48:21.919845+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_next_reuses_command_work.py",
-    "wait_id": "1484c052-33aa-4a57-a52b-68f7442db571"
+    "reason": "Owner chose one more round to tighten the test wait proving no premature start while reassignment or hold is active",
+    "wait_id": "1484c052-33aa-4a57-a52b-68f7442db571",
+    "worker_round": 2
   },
   "stuck": {
     "close": "8c76ec33-ec12-4e8e-b1f2-5d8d9a37d252",
@@ -143,6 +154,10 @@
     "keys": {},
     "round": 1
   },
+  "touch_ids": [
+    "6fc5a24b3a3798c8e004c552"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
