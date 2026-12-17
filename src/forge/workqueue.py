@@ -278,13 +278,13 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         state = history["stories"][key]
         if state.get("status") == "done":
             plans[key] = None, state, history["docs"].get(f"{history['landed']}:plans/{key}.md", "")
+    blocked_stories = work_queue.story_blockers(top, history, plans.keys(), prs, merged)
     main_checkout = Path(board.repo_root(top))
     roadmap = {entry["key"]: entry.get("status") for entry in repo.roadmap(main_checkout)}
     planned = {}
-    plan_errors: dict[str, tuple[Item, Exception]] = {}
     names = {}
     for key in plans:
-        if roadmap.get(key) in ("dropped", "superseded"):
+        if key in blocked_stories or roadmap.get(key) in ("dropped", "superseded"):
             continue
         path, state, plan = plans[key]
         done = state.get("status") == "done"
@@ -293,10 +293,7 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         if not (done or state.get("approval") or state.get("status") == "approved"):
             continue
         if not done:
-            plan, err = work_queue.read_plan(top, key, history)
-            if err is not None:
-                plan_errors[key] = (state, err)
-                continue
+            plan = story._plan(top, key, history=history)
         parts = {name: spec for name, spec in task.rows(task.sections(plan)).items()
                  if repo.ITEM.fullmatch(f"{key}/{name}")}
         for name, where in retained.get(key, {}).items():
@@ -397,8 +394,9 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             else:
                 continue
             add(item, "Story part", title(item), status, action, wait)
-    for key, (record, err) in plan_errors.items():
-        add(key, "Story", record.get("title") or key, *work_queue.plan_blocker(err))
+    for key, entry in blocked_stories.items():
+        record = plans.get(key, (None, {}, ""))[1]
+        add(entry.item, "Story", record.get("title") or key, *entry.plan_wait)
 
     promoted = {state["from_fix"] for _, state, _ in history["copies"] if state.get("from_fix")}
     landed_fixes = history.get("landed_fixes", history["states"])
@@ -660,12 +658,14 @@ def _start_eligibility(
             continue
         if record.get("status") in ("done", "dropped"):
             continue
-        if not (record.get("approval") or record.get("status") == "approved"):
-            continue
         plan, err = work_queue.read_plan(top, key, history)
         if err is not None:
             if allowed is None or key in allowed or any(i.startswith(f"{key}/") for i in allowed):
                 by_item[key] = work_queue.blocked_story(key, err)
+            continue
+        if not (record.get("approval") or record.get("status") == "approved"):
+            continue
+        if allowed is not None and not any(i.startswith(f"{key}/") for i in allowed):
             continue
         if not _approval_current(key, record, plan, path):
             continue

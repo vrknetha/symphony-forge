@@ -5,6 +5,7 @@ import errno
 import json
 import re
 import subprocess
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -34,29 +35,39 @@ class WorkItem:
     next_step: str = ""
 
 
-def read_doc(path: Path) -> str:
+def read_doc(path: Path, history: Item | None = None, key: str = "") -> str:
     """Read a local plan file without failing the whole repo on unreadable bytes or I/O errors."""
-    if not path.is_file():
-        return ""
     try:
+        if not path.is_file():
+            return ""
         return path.read_text(encoding="utf-8")
     except OSError as exc:
         if exc.errno == errno.ENOSPC:
             raise
+        if history is not None and key:
+            history.setdefault("plan_errors", {})[key] = exc
         return ""
-    except UnicodeDecodeError:
+    except UnicodeDecodeError as exc:
+        if history is not None and key:
+            history.setdefault("plan_errors", {})[key] = exc
         return ""
 
 
 def read_plan(top: Path, key: str, history: Item | None = None) -> tuple[str, Exception | None]:
     """Read or merge one story plan, isolating per-story conflicts and unreadable files."""
+    if history is not None and key in history.get("plan_errors", {}):
+        return "", history["plan_errors"][key]
     try:
         return story._plan(top, key, history=history), None
     except OSError as exc:
         if exc.errno == errno.ENOSPC:
             raise
+        if history is not None:
+            history.setdefault("plan_errors", {})[key] = exc
         return "", exc
     except (repo.Refused, UnicodeDecodeError, subprocess.CalledProcessError) as exc:
+        if history is not None:
+            history.setdefault("plan_errors", {})[key] = exc
         return "", exc
 
 
@@ -83,6 +94,21 @@ def blocked_story(key: str, exc: Exception) -> Any:
         manual_error=exc if isinstance(exc, repo.Refused) else None,
         plan_wait=plan_blocker(exc),
     )
+
+
+def story_blockers(
+    top: Path, history: Item, keys: Iterable[str], prs: dict[str, Item], merged: set[str],
+) -> dict[str, Any]:
+    """Story-level plan blockers derived from workqueue.start_eligibility."""
+    from forge import workqueue
+
+    return {
+        entry.story: entry
+        for entry in workqueue.start_eligibility(
+            top, history=history, candidates=keys, prs=prs, merged_prs=merged,
+        ).parts
+        if not entry.part and entry.plan_wait
+    }
 
 
 def story_plans(top: Path, history: Item | None) -> dict[str, tuple[Path | None, Item, str]]:

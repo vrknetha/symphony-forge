@@ -592,7 +592,7 @@ def _stories(top: Path, history: dict[str, Any] | None = None) -> dict[str, tupl
             continue
         state, doc = repo.read_state(key, path), path / "plans" / f"{key}.md"
         if state is not None and found.get(key, (None, {}, ""))[1].get("status") != "done":
-            found[key] = (path, state, work_queue.read_doc(doc))
+            found[key] = (path, state, work_queue.read_doc(doc, history, key))
     for branch in [ref.removeprefix("refs/remotes/origin/") for ref in branch_tips(top)
                    if ref.startswith("refs/remotes/origin/story/")]:
         key = branch.removeprefix("story/")
