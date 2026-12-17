@@ -243,7 +243,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -258,13 +258,22 @@
     {
       "at": "2026-12-17T10:01:08.777503+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-17T10:01:19.456135+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "464a30b66f4c50e4ecad7fb9f59c6f0db38fd1b8",
-    "keys": {},
-    "round": null
+    "close": "f6adeb03-18ab-4a96-9bee-355233b73d7b",
+    "head": "f859d10485659837e3bd056b9ad515972d6fce91",
+    "keys": {
+      "the open P0 not done: windows users can run guided slack setup while refusing overly broad permissions in src/forge/slack_setup.py": 1,
+      "the open P0 test: windows setup refuses symlinks, junctions and overly broad permissions in tests/test_slack_windows.py": 1,
+      "the open P0 windows setup can execute a checkout-provided icacls command in src/forge/slack_platform.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
