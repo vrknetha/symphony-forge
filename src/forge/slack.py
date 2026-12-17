@@ -168,6 +168,8 @@ def config(directory: Path) -> dict:
             merged_project["channel"] = repo_slack["channel"]
         if "alias" not in merged_project and "alias" in repo_slack:
             merged_project["alias"] = repo_slack["alias"]
+        if "name" not in merged_project and "name" in repo_slack:
+            merged_project["name"] = repo_slack["name"]
         merged_project["bots"] = {**repo_bots, **(private_bots or {})}
         proj_people = _merge_people(repo_people, private_people)
         if proj_people or private_people is not None:
@@ -185,6 +187,11 @@ def config(directory: Path) -> dict:
                 not isinstance(alias, str) or not alias or alias.split() != [alias]
                 or ":" in alias):
             raise ValueError("Set alias to a single word without ':' in [projects] in slack.toml.")
+        proj_name = merged_project.get("name")
+        if proj_name is not None and (
+                not isinstance(proj_name, str) or not proj_name.strip()
+                or "\n" in proj_name or "\r" in proj_name):
+            raise ValueError("Set name to a non-empty single-line string in [projects] in slack.toml.")
         names = merged_project.get("names")
         if names is not None and (
                 not isinstance(names, dict)

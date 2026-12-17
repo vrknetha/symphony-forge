@@ -362,13 +362,13 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         assert legacy_cfg.read_bytes() == legacy_bytes
         assert stat.S_IMODE(legacy_cfg.stat().st_mode) == 0o600
 
-    # Upgraded repos accept non-secret [slack] in forge.toml across sync and forge-slack, and refuse tokens loudly.
+    # Upgraded repos accept non-secret [slack] (including name) in forge.toml across sync and forge-slack, and refuse invalid name/tokens loudly.
     upgraded_toml = client_upgrade.folder / "forge.toml"
     original_upgraded_toml = upgraded_toml.read_bytes()
     try:
         upgraded_toml.write_text(
             original_upgraded_toml.decode("utf-8")
-            + '\n[slack]\nchannel = "CUPGRADED1"\nalias = "upgraded"\n'
+            + '\n[slack]\nname = "Upgraded App"\nchannel = "CUPGRADED1"\nalias = "upgraded"\n'
             + '[slack.bots]\nBUP = "U2"\n'
             + '[slack.people]\nsakshi = "U2"\n',
             encoding="utf-8",
@@ -379,6 +379,7 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
             encoding="utf-8", timeout=240,
         )
         assert synced_slack.returncode == 0, synced_slack.stdout + synced_slack.stderr
+        assert 'name = "Upgraded App"' in upgraded_toml.read_text(encoding="utf-8")
         assert 'channel = "CUPGRADED1"' in upgraded_toml.read_text(encoding="utf-8")
         if os.name == "posix":
             upgraded_xdg = tmp_path / f"upgraded-slack-{starter}"
@@ -840,6 +841,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
                 "3 turns", "--kind decision", "approval or merge gates",
                 "Shared repo `[slack]` defaults in `forge.toml`",
+                'name = "Ukti"', "app display name shown in Slack card footers",
                 "[slack.bots]", "[slack.people]", "Live config hot-reload",
             ):
                 assert token in run_ref, token

@@ -116,6 +116,11 @@ class _ListenerHarness:
         entries = [json.loads(line) for line in self.reactions_file.read_text(encoding="utf-8").splitlines() if line]
         return [entry for entry in entries if entry.get("ts") == ts]
 
+    def read_posts(self) -> list[dict]:
+        if not self.posts_log.exists():
+            return []
+        return [json.loads(line) for line in self.posts_log.read_text(encoding="utf-8").splitlines() if line]
+
     def stop(self) -> None:
         for proc in self.child_procs:
             if proc.poll() is None:
@@ -153,6 +158,7 @@ def _bot_payload(
     *,
     channel: str = "C1",
     thread_ts: str | None = None,
+    blocks: list[dict] | None = None,
 ) -> dict:
     ev: dict[str, object] = {
         "type": "message", "subtype": "bot_message", "bot_id": bot_id,
@@ -160,6 +166,8 @@ def _bot_payload(
     }
     if thread_ts is not None:
         ev["thread_ts"] = thread_ts
+    if blocks is not None:
+        ev["blocks"] = blocks
     return {"team_id": "T1", "event_id": ev_id, "event": ev}
 
 
@@ -381,5 +389,250 @@ def test_1_builtin_broadcasts_reach_all_configured_sessions():
             alpha2_rec = harness.finish_wait(w_am)
             assert alpha2_rec["event_id"] == "ev-alpha2-followup"
             assert alpha2_rec["via"] == "thread_follow"
+        finally:
+            harness.stop()
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_2_listed_bot_unaddressed_thread_replies_follow_without_self_echo():
+    with tempfile.TemporaryDirectory(prefix="sdel-btf-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        repo_a = _init_git_repo(root / "repo-alpha", user_name="Ravi")
+        repo_b = _init_git_repo(root / "repo-beta", user_name="Ravi")
+
+        # Shared channel C1 with project-scoped [slack.bots]:
+        # - alpha trusts B1=U1, B1_VM=U1 (multi-machine same user), and B2=U2.
+        # - beta trusts B1=U1 only (NOT B2).
+        (repo_a / "forge.toml").write_text(
+            '[slack]\nchannel = "C1"\nalias = "alpha"\n\n'
+            '[slack.bots]\nB1 = "U1"\nB1_VM = "U1"\nB2 = "U2"\n',
+            encoding="utf-8",
+        )
+        (repo_b / "forge.toml").write_text(
+            '[slack]\nchannel = "C1"\nalias = "beta"\n\n'
+            '[slack.bots]\nB1 = "U1"\n',
+            encoding="utf-8",
+        )
+
+        harness = _ListenerHarness(root, user_id="U1", bot_user_id="UBOT1", bot_id="B1")
+        harness.default_cwd = repo_a
+        harness.write_config(
+            'app_token = "xapp-U1"\n'
+            'bot_token = "xoxb-U1"\n'
+            'team_id = "T1"\n'
+            'user_id = "U1"\n'
+            'bot_user_id = "UBOT1"\n\n'
+            '[bots]\nB1 = "U1"\n\n'
+            f'[projects.{json.dumps(str(repo_a))}]\n'
+            'channel = "C1"\n'
+            'alias = "alpha"\n'
+            'main = true\n'
+            'sessions = ["alpha-main", "alpha-ui"]\n\n'
+            f'[projects.{json.dumps(str(repo_b))}]\n'
+            'channel = "C1"\n'
+            'alias = "beta"\n'
+            'main = false\n'
+            'sessions = ["beta-main"]\n',
+        )
+
+        try:
+            started = harness.run("listen", "--background")
+            assert started.returncode == 0, started.stderr
+
+            # Track thread t1 on alpha-main (leave beta-main unregistered until step 5).
+            w_am = harness.start_wait("alpha-main", cwd=repo_a)
+            w_au = harness.start_wait("alpha-ui", cwd=repo_a)
+            t1 = "1700002001.000100"
+            harness.push_event("ev-t1-init", _human_payload("ev-t1-init", "U1", "<@U1> alpha-main: track", t1))
+            assert harness.finish_wait(w_am)["event_id"] == "ev-t1-init"
+
+            # 1. End-to-end forge-slack send from sibling session alpha-ui in tracked thread t1:
+            #    preserves fallback text and visible elements, attaches context block_id, wakes
+            #    alpha-main with via="thread_follow" + eyes reaction, and leaves alpha-ui silent.
+            w_am = harness.start_wait("alpha-main", cwd=repo_a)
+            sib_send = harness.run(
+                "send", "--session", "alpha-ui", "--thread", t1, "--kind", "fyi", "ui checks green",
+                cwd=repo_a,
+            )
+            assert sib_send.returncode == 0, sib_send.stderr
+            sib_post = harness.read_posts()[-1]
+            assert sib_post["text"] == "[fyi] ui checks green"
+            context_blocks = [b for b in sib_post["blocks"] if b.get("type") == "context"]
+            assert len(context_blocks) == 1
+            assert context_blocks[0]["block_id"] == "forge:U1:alpha-ui"
+            assert context_blocks[0]["elements"][0]["type"] == "plain_text"
+            # Card footer uses project name, else project alias ("alpha"), else Symphony Forge.
+            assert "⚒️ alpha" in context_blocks[0]["elements"][0]["text"]
+
+            harness.push_event(
+                "ev-sib-send",
+                _bot_payload(
+                    "ev-sib-send", "B1", sib_post["text"], sib_post["ts"],
+                    thread_ts=t1, blocks=sib_post["blocks"],
+                ),
+            )
+            rec_sib = harness.finish_wait(w_am)
+            assert rec_sib["event_id"] == "ev-sib-send"
+            assert rec_sib["via"] == "thread_follow"
+            assert rec_sib["sender"] == "U1"
+            assert rec_sib["sender_session"] == "alpha-ui"
+            assert rec_sib["kind"] == "fyi"
+            assert [r["name"] for r in harness.reactions_for(sib_post["ts"])] == ["eyes"]
+            assert w_au.poll() is None
+
+            # 2. End-to-end forge-slack send from the tracking session alpha-main itself:
+            #    context block_id excludes self-echo.
+            w_am = harness.start_wait("alpha-main", cwd=repo_a)
+            self_send = harness.run(
+                "send", "--session", "alpha-main", "--thread", t1, "--kind", "shipped", "merged PR",
+                cwd=repo_a,
+            )
+            assert self_send.returncode == 0, self_send.stderr
+            self_post = harness.read_posts()[-1]
+            assert self_post["text"] == "[shipped] merged PR"
+            assert self_post["blocks"][1]["block_id"] == "forge:U1:alpha-main"
+            harness.push_event(
+                "ev-self-send",
+                _bot_payload(
+                    "ev-self-send", "B1", self_post["text"], self_post["ts"],
+                    thread_ts=t1, blocks=self_post["blocks"],
+                ),
+            )
+            assert w_am.poll() is None
+            assert harness.reactions_for(self_post["ts"]) == []
+
+            # 3. Unattributed own-bot post is conservatively excluded; multi-machine same-user
+            #    sibling session (B1_VM / vm-main) delivers with via="thread_follow".
+            harness.push_event(
+                "ev-own-unattr",
+                _bot_payload("ev-own-unattr", "B1", "unattributed own bot post", "1700002001.000200", thread_ts=t1),
+            )
+            assert w_am.poll() is None
+
+            vm_blocks = [{"type": "context", "block_id": "forge:U1:vm-main", "elements": []}]
+            harness.push_event(
+                "ev-vm-sib",
+                _bot_payload(
+                    "ev-vm-sib", "B1_VM", "vm build finished", "1700002001.000250",
+                    thread_ts=t1, blocks=vm_blocks,
+                ),
+            )
+            rec_vm = harness.finish_wait(w_am)
+            assert rec_vm["event_id"] == "ev-vm-sib"
+            assert rec_vm["via"] == "thread_follow"
+            assert rec_vm["sender"] == "U1"
+            assert rec_vm["sender_session"] == "vm-main"
+            assert rec_vm["kind"] == "ask"
+
+            # 4. Other listed bot (B2 / U2) with From prefix strips prefix before parse_kind.
+            w_am = harness.start_wait("alpha-main", cwd=repo_a)
+            harness.push_event(
+                "ev-b2-from",
+                _bot_payload("ev-b2-from", "B2", "From U2 ops\n[shipped] staging live", "1700002001.000300", thread_ts=t1),
+            )
+            rec_b2 = harness.finish_wait(w_am)
+            assert rec_b2["event_id"] == "ev-b2-from"
+            assert rec_b2["via"] == "thread_follow"
+            assert rec_b2["sender"] == "U2"
+            assert rec_b2["sender_session"] == "ops"
+            assert rec_b2["kind"] == "shipped"
+
+            # 5. Buffering and warning/eyes reactions (buffer_unarmed=True):
+            #    5a. Re-arming buffer on alpha-main delivers queued B2 reply on re-arm with eyes.
+            ts_rearm = "1700002001.000350"
+            harness.push_event(
+                "ev-b2-rearm",
+                _bot_payload("ev-b2-rearm", "B2", "queued while re-arming", ts_rearm, thread_ts=t1),
+            )
+            w_am = subprocess.Popen(
+                [sys.executable, "-P", "-m", "forge.slack", "wait", "alpha-main"],
+                cwd=repo_a, env=harness.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            harness.child_procs.append(w_am)
+            rec_buf = harness.finish_wait(w_am)
+            assert rec_buf["event_id"] == "ev-b2-rearm"
+            assert rec_buf["via"] == "thread_follow"
+            assert rec_buf["sender"] == "U2"
+            assert rec_buf["kind"] == "ask"
+            assert "sender_session" not in rec_buf
+            assert [r["name"] for r in harness.reactions_for(ts_rearm)] == ["eyes"]
+
+            #    5b. Unregistered session beta-main tracks a thread root via send, receives a
+            #        sibling-session bot reply with warning reaction + buffering, and drains it
+            #        once armed.
+            beta_root = harness.run("send", "--session", "beta-main", "beta root", cwd=repo_b)
+            assert beta_root.returncode == 0, beta_root.stderr
+            t_beta = json.loads(beta_root.stdout)["thread_ts"]
+            ts_unreg = "1700002002.000150"
+            harness.push_event(
+                "ev-beta-unreg",
+                _bot_payload(
+                    "ev-beta-unreg", "B1", "[fyi] sibling check", ts_unreg, thread_ts=t_beta,
+                    blocks=[{"type": "context", "block_id": "forge:U1:alpha-main", "elements": []}],
+                ),
+            )
+            assert [r["name"] for r in harness.reactions_for(ts_unreg)] == ["warning"]
+            w_bm = subprocess.Popen(
+                [sys.executable, "-P", "-m", "forge.slack", "wait", "beta-main"],
+                cwd=repo_b, env=harness.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            harness.child_procs.append(w_bm)
+            rec_beta_unreg = harness.finish_wait(w_bm)
+            assert rec_beta_unreg["event_id"] == "ev-beta-unreg"
+            assert rec_beta_unreg["via"] == "thread_follow"
+            assert rec_beta_unreg["sender"] == "U1"
+            assert rec_beta_unreg["sender_session"] == "alpha-main"
+            assert rec_beta_unreg["kind"] == "fyi"
+
+            # 6. Reject spoofed From, spoofed block_id, disagreeing From vs block_id,
+            #    malformed <@ / forge-all addressed envelopes, top-level bot post, and unlisted bot.
+            w_am = harness.start_wait("alpha-main", cwd=repo_a)
+            rejected_events = [
+                ("ev-rej-spoof-from", _bot_payload("ev-rej-spoof-from", "B2", "From U1 alpha-ui\n[ask] spoof", "1700002001.000401", thread_ts=t1)),
+                ("ev-rej-spoof-blk", _bot_payload(
+                    "ev-rej-spoof-blk", "B2", "[ask] spoof blk", "1700002001.000402", thread_ts=t1,
+                    blocks=[{"type": "context", "block_id": "forge:U1:alpha-ui", "elements": []}],
+                )),
+                ("ev-rej-disagree", _bot_payload(
+                    "ev-rej-disagree", "B1", "From U1 alpha-ui\n[fyi] mismatch", "1700002001.000403", thread_ts=t1,
+                    blocks=[{"type": "context", "block_id": "forge:U1:alpha-main", "elements": []}],
+                )),
+                ("ev-rej-bad-at", _bot_payload("ev-rej-bad-at", "B2", "<@U999> directed elsewhere", "1700002001.000404", thread_ts=t1)),
+                ("ev-rej-malformed-env", _bot_payload("ev-rej-malformed-env", "B2", "<@U1> extra\nFrom U2 ops\nmalformed", "1700002001.000408", thread_ts=t1)),
+                ("ev-rej-bad-all", _bot_payload("ev-rej-bad-all", "B2", "forge-all\nmissing From line", "1700002001.000405", thread_ts=t1)),
+                ("ev-rej-top", _bot_payload("ev-rej-top", "B2", "top-level bot post", "1700002001.000406")),
+                ("ev-rej-unlisted", _bot_payload("ev-rej-unlisted", "B_UNLISTED", "unlisted bot reply", "1700002001.000407", thread_ts=t1)),
+            ]
+            for ev_id, payload in rejected_events:
+                harness.push_event(ev_id, payload)
+            assert w_am.poll() is None
+            assert w_au.poll() is None
+
+            # 7. Project-scoped [slack.bots]: B2 is listed in alpha only, NOT beta;
+            #    unaddressed B2 reply in beta's tracked thread t_beta wakes nobody.
+            w_bm = harness.start_wait("beta-main", cwd=repo_b)
+            harness.push_event(
+                "ev-b2-in-beta",
+                _bot_payload("ev-b2-in-beta", "B2", "cross-project bot reply", "1700002002.000200", thread_ts=t_beta),
+            )
+            assert w_bm.poll() is None
+            assert w_am.poll() is None
+
+            # 8. Ambiguous broadcast thread preserves silence for unaddressed listed-bot replies.
+            harness.push_event(
+                "ev-t1-bc",
+                _human_payload("ev-t1-bc", "U1", "<!channel> pause", "1700002001.000500", thread_ts=t1),
+            )
+            for proc in (w_am, w_au, w_bm):
+                assert harness.finish_wait(proc)["event_id"] == "ev-t1-bc"
+            w_am = harness.start_wait("alpha-main", cwd=repo_a)
+            w_au = harness.start_wait("alpha-ui", cwd=repo_a)
+            harness.push_event(
+                "ev-b2-after-bc",
+                _bot_payload("ev-b2-after-bc", "B2", "still paused?", "1700002001.000600", thread_ts=t1),
+            )
+            assert w_am.poll() is None
+            assert w_au.poll() is None
         finally:
             harness.stop()

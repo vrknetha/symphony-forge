@@ -571,15 +571,24 @@ def listen(directory: Path, config: dict) -> None:
                     else:
                         return
                 else:
-                    if unaddr_origin and is_thread_reply:
-                        tracked = local.tracked_thread_session(channel, thread)
-                        tracked_proj = session_checkouts.get((channel, tracked)) if tracked is not None else None
-                        tracked_owner = bot_owners.get(tracked_proj) if tracked_proj else None
-                        if (tracked is not None and tracked_owner
-                                and unaddr_origin.group(1) == tracked_owner
-                                and (tracked_owner != user or unaddr_origin.group(2) != tracked)):
-                            _mark_ambiguous_once()
-                    return
+                    if not is_thread_reply or slack_format.starts_with_address(text):
+                        return
+                    parsed_origin = slack_format.extract_unaddressed_bot_origin(text, message.get("blocks"))
+                    if parsed_origin is None:
+                        return
+                    origin_user, sender_session, body = parsed_origin
+                    tracked = local.tracked_thread_session(channel, thread)
+                    tracked_proj = session_checkouts.get((channel, tracked)) if tracked is not None else None
+                    owner = bot_owners.get(tracked_proj) if tracked_proj else None
+                    if tracked is None or owner is None:
+                        return
+                    if origin_user is not None and origin_user != owner:
+                        return
+                    if owner == user and (sender_session is None or tracked == sender_session):
+                        return
+                    sender = owner
+                    sessions = [tracked]
+                    via = "thread_follow"
             else:
                 recipients, from_user, sender_session, body = envelope
                 authorized_projects = {p for p, o in bot_owners.items() if o == from_user}
