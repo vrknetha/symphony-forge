@@ -8,8 +8,8 @@
       "text": "Test: Verify that flattened and multi-line bot envelopes deliver the complete message body",
       "from": "blocking",
       "item": "slack-bot-delivery-and-default-kind",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "edge\tsrc/forge/slack.py\tGate: Update the coordinator or builder template for the new --kind default",
