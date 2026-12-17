@@ -34,6 +34,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/slack_platform.py\tWindows checkout matching can overwrite a distinct project's Slack configuration\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 87,
+      "text": "Windows checkout matching can overwrite a distinct project's Slack configuration",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/slack_platform.py\tWindows setup can execute a checkout-provided icacls command\tFORGE-SLACK-WIN-1/STORAGE",
       "kind": "bug",
       "path": "src/forge/slack_platform.py",
@@ -50,6 +61,17 @@
       "path": "src/forge/slack_setup.py",
       "line": 322,
       "text": "Not done: Windows users can run guided Slack setup while refusing overly broad permissions",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/STORAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_setup.py\tWindows setup follows symlinks before rejecting them\tFORGE-SLACK-WIN-1/STORAGE",
+      "kind": "bug",
+      "path": "src/forge/slack_setup.py",
+      "line": 100,
+      "text": "Windows setup follows symlinks before rejecting them",
       "from": "blocking",
       "item": "FORGE-SLACK-WIN-1/STORAGE",
       "status": "open",

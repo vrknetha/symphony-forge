@@ -119,31 +119,81 @@
       "security": false,
       "title": "Test: guided setup saves the supplied tokens and keeps replacements hidden",
       "work": 1
+    },
+    {
+      "area": "_load_existing() in src/forge/slack_setup.py",
+      "file": "src/forge/slack_setup.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 100,
+      "outcome": "open",
+      "reason": "",
+      "round": 4,
+      "security": true,
+      "title": "Windows setup follows symlinks before rejecting them",
+      "work": 2
+    },
+    {
+      "area": "normalize_checkout() in src/forge/slack_platform.py",
+      "file": "src/forge/slack_platform.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 87,
+      "outcome": "open",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Windows checkout matching can overwrite a distinct project's Slack configuration",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "0b9e60be4a740d51153e1f14681a4d456ff38fa95f8a44b71d1ed11b855c3f0b",
+    "branch_diff": "165243ab197360f1cdbe0723df071a6e21e42a187a1c03246d9e10a26bdab47b",
     "changed": "d99556d0fe48c49e4907953d25f34522cb27f1d9238a3d86ddbad235224a1ab5",
-    "commit": "f042ca7b9fb4507dc573ee7358256fbe5399d255",
+    "commit": "7e7bcc82974ace41fa98c8dfe0a42972393c1b23",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "f63f4dcb-0852-476c-af33-3bf12a42c5c5",
-    "last_finding_number": 9,
+    "finding_numbers": {
+      "1": 10,
+      "2": 11
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - running setup after repairing a previously writable configuration directory containing a malicious symlink.\n`_load_existing` calls `exists()` on both the directory and configuration file before checking for reparse points. [Python's documentation](https://docs.python.org/3.11/library/pathlib.html#pathlib.Path.exists) confirms this follows the symlink. A link targeting a remote SMB share can therefore initiate [outbound authentication](https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-ntlm-blocking) before setup refuses it. The same ordering occurs in `_write_validated`, `ensure_private_dir`, `exclusive_lock` and `is_lock_held`. Use a non-following `lstat` check first, treating only a missing path as absent.",
+        "file": "src/forge/slack_setup.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 100,
+        "priority": "P1",
+        "title": "Windows setup follows symlinks before rejecting them",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - configuring two repositories whose names differ only by case in a case-sensitive Windows directory.\n`normalize_checkout` unconditionally lowercases resolved paths. Windows supports [per-directory case sensitivity](https://learn.microsoft.com/en-us/windows/wsl/case-sensitivity), so `C:\\work\\API` and `C:\\work\\api` can be different repositories. `find_project` treats them as identical, and `slack_setup.py:558,651` consequently replaces the first project's channel and sessions when configuring the second. Use filesystem identity for existing paths, with normalized spelling as a fallback when identity is unavailable. Apply the same comparison to project lookup and peer exclusion.",
+        "file": "src/forge/slack_platform.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 87,
+        "priority": "P1",
+        "title": "Windows checkout matching can overwrite a distinct project's Slack configuration",
+        "work": 2
+      }
+    ],
+    "id": "95ba9ab6-fd45-4bee-90b5-8c9e341cb97f",
+    "last_finding_number": 11,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cited": "b6343f0a847981ed25b4e05570319e1369fa2a9531229321947c211cd49d05fd",
       "product": "af79c979c6012ed8e08fcf426be7b7dfe22da5a3ed301cf59cb430b34a6a6b5b",
-      "proof": "66a8ffc0040e12f6cb6c62a4a580b6f2bdc11ea13779f5425ee2d07ce046ca81",
+      "proof": "e6bc7a97a293b26d58454567bcfb4f4baac07e053c25e4700b76e1e753a13b84",
       "requirements": "fae6ce5d3dda2a464c103f2a014a27c2858e13d72d522c3a0ed383340e2b2620",
       "review_level": "P1",
       "tests_workflows": "3e41cb0bf3cc1d0bcb07931b292d40922a53c28b53e221f24944b283ce170d7e"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T09:47:47.576944+00:00",
@@ -192,16 +242,21 @@
       "at": "2026-12-17T10:23:23.454984+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T10:28:32.399994+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T10:28:32.401470+00:00",
+      "round": 4,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-17T10:11:42.224927+00:00",
-    "by": "owner",
-    "choice": "more",
-    "file": "src/forge/slack_platform.py",
-    "reason": "Owner chose one more round to use the trusted system icacls path in printed repair commands",
-    "wait_id": "340aba67-75be-4309-9a9f-8ee6692cc863",
-    "worker_round": 2
+    "at": "2026-12-17T10:28:32.401470+00:00",
+    "file": "src/forge/slack_setup.py",
+    "wait_id": "08dbeeb2-b091-48cf-9f8c-9fe99632f3e6"
   },
   "stuck": {
     "close": "361a1646-f3a4-4262-ae35-945f0865e9bd",
