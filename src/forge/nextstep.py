@@ -19,7 +19,7 @@ from typing import Any
 
 from forge import (agychat, approval, board, board_facts, close, codex, contextsize, gaps, ideas, machine, migration_warnings,
                    intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
-from forge import dependency_time, recovery
+from forge import dependency_time, recovery, work_queue
 from forge.board_facts import queue_listing as _prs
 from forge.read_notes import read_loop as _read_loop
 from forge.task import developer, github_login, owner, sections, start_base, unbuilt_fix
@@ -592,7 +592,7 @@ def _stories(top: Path, history: dict[str, Any] | None = None) -> dict[str, tupl
             continue
         state, doc = repo.read_state(key, path), path / "plans" / f"{key}.md"
         if state is not None and found.get(key, (None, {}, ""))[1].get("status") != "done":
-            found[key] = (path, state, doc.read_text(encoding="utf-8") if doc.is_file() else "")
+            found[key] = (path, state, work_queue.read_doc(doc, history, key))
     for branch in [ref.removeprefix("refs/remotes/origin/") for ref in branch_tips(top)
                    if ref.startswith("refs/remotes/origin/story/")]:
         key = branch.removeprefix("story/")
@@ -607,7 +607,7 @@ def _stories(top: Path, history: dict[str, Any] | None = None) -> dict[str, tupl
             full = f"refs/heads/{ref}" if ref.startswith("story/") else f"refs/remotes/{ref}" if ref.startswith("origin/story/") else ref
             state = history["ref_states"].get(full, {}).get(repo.state_path(key), {})
         if state:
-            found[key] = (story.stories_here(top).get(key), state, story._plan(top, key, history=history))
+            found[key] = (story.stories_here(top).get(key), state, work_queue.read_plan(top, key, history)[0])
     return {key: item for key, item in found.items() if item[1].get("status") != "dropped"}
 
 

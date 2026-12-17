@@ -1,0 +1,132 @@
+{
+  "accounting_since": "2026-12-17T07:49:55.050274+00:00",
+  "base": "41a0d37186a9c59c05c4909c37ed73dbd671e70a",
+  "branch": "fix/isolate-conflicted-story-in-workqueue",
+  "done_when": "A single story whose plan cannot be read or merged (such as local vs published plan conflict raising Refused) is isolated as its own blocker in workqueue.start_eligibility so unrelated approved stories still auto-start in the runner and appear in forge next --queue, with command-level tests covering both new and upgraded repos",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "read_doc() in src/forge/work_queue.py",
+      "file": "src/forge/work_queue.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 39,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: An inaccessible story plan can still abort workqueue.start_eligibility",
+      "work": 2
+    },
+    {
+      "area": "_start_eligibility() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 665,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Unreadable stories awaiting approval lose their individual blocker",
+      "work": 2
+    },
+    {
+      "area": "test_1_conflicted_or_unreadable_story_plan_is_isolated_from_unrelated_approved_stories() in tests/test_conflicted_plan_isolation.py",
+      "file": "tests/test_conflicted_plan_isolation.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 132,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The command proof does not establish that start_eligibility returns the story blocker",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "18b40d2da4adea7106416ca83d3d90cc19672401e7da09e0fe55b4440def917c",
+    "changed": "3af5f49178ef629b1b964eee950829e9caf5a54d47f9508a8d13c408a956302a",
+    "commit": "fb38d612260516bb1c757705a2236af78c3dc9ae",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d8740cd1-3687-4a88-aa12-1e8eac3dcb81",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "717678b0f0c90ddc8ca98db219ee507a1f6079eaad2c392811200d8ff104912a",
+      "proof": "2f3931c045e51dc567a7bd084a9523c9582b4d99f45ea170f544c9a4875e94c4",
+      "requirements": "b51df27ee267f12249bbe7f14e89b0492552e8d2fb04e7f06dd89c15f0be830b",
+      "review_level": "P1",
+      "tests_workflows": "87fa172f3dbd73791c2225ac06dd2ef9f7cf7e83330941c7be2def6f6ba18591"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T07:49:55.033737+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T07:50:15.024982+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T08:04:06.661918+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T08:04:06.675702+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-17T08:10:01.660060+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-17T08:10:22.125224+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T08:21:26.408287+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-17T08:04:06.675702+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/work_queue.py",
+    "reason": "Owner chose one more round to guard path.is_file permission errors, emit unreadable-story blockers before approval filtering, and prove start_eligibility blocker through CLI",
+    "wait_id": "9fe71f75-798b-44d3-9e42-a5662661f36f",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": "19850047-12f4-4686-83aa-e1a94a488b1d",
+    "head": "64e0da434236cb55532621a787141ae4a05cd1a0",
+    "keys": {},
+    "round": 1
+  },
+  "touch_ids": [
+    "b6cef824aaab3563372affaf"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "One conflicted or unreadable story plan raises Refused inside workqueue and stops the background runner from auto-starting every other approved story in the repo",
+  "worker": "antigravity"
+}
