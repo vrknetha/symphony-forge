@@ -625,7 +625,10 @@ Keep `.git/forge` until the upgrade finishes.
 ## Keeping work moving
 
 Use `forge land <item>` for build, close, fix rounds and merge where agent merges are allowed;
-otherwise it hands the ready pull request to the human. It replaces private landing and CI-wait
+otherwise it hands the ready pull request to the human. For a manually stopped story,
+`forge land <STORY>` clears the manual stop and wakes the background runner so planning or cold
+read continues; new and upgraded repos get this without changing existing `runner.json` stop
+records. It replaces private landing and CI-wait
 loops, with check waits and bounded fix rounds. In the Forge source repo, a named local item runs
 with the Forge code in its own checkout, including before the release is published. Sync gives
 the source repo's approval and Git hooks the checkout's Forge code too.
