@@ -33,56 +33,57 @@
       "security": false,
       "title": "Follow-up: Exercise the secondary listener's main=false routing guard",
       "work": 1
+    },
+    {
+      "area": "test_1_flattened_and_multiline_bot_envelopes_deliver_reliably() in tests/test_slack_flattened_envelopes_and_default_fyi.py",
+      "file": "tests/test_slack_flattened_envelopes_and_default_fyi.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 136,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Test: Verify that flattened and multi-line bot envelopes deliver the complete message body",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f99700c2f03d2d3c008dd059fce501378d5f1e86cde2fd238708ccd6e6378f24",
-    "changed": "566498e343780afbb7699a889a48bc3f4a53b200671c24fbfb8ed079b0ceed8a",
-    "commit": "89698e956b7979626f74abee8fdef94875724073",
+    "branch_diff": "be46ac77c1bbdcd8ca5a01c6b79c099c7a1dae775b0868f019611f032678bf36",
+    "changed": "7fd39875063508c761dfc6e5c831963aad3e72bc2335672c0171ed154e1eb14b",
+    "commit": "0d8da3b79857f289dc97a21912c98b8c5916d162",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 3
     },
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - A coordinator sends an addressed question without specifying its intent.\nThe command now defaults to `fyi`, but the branch updates only the run-reference guides. The repository explicitly requires a matching update in `src/forge/templates/skill.md` or `src/forge/templates/brief.md` when a coordinator or builder option changes. This matters because the guidance checked in `tests/test_slack_ux.py:967` tells agents never to reply to `fyi` receipts. Update the applicable template to tell agents to use `--kind ask` or `[ask]` when they expect an answer.",
-        "file": "src/forge/slack.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 846,
-        "priority": "P1",
-        "title": "Gate: Update the coordinator or builder template for the new --kind default",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe secondary listener is configured with `U1` and `UBOT2` at lines 224\u2013225, but the event sent to both listeners mentions only `U2` and `UBOT1`. The secondary therefore never reaches the new main-session eligibility check. Its barrier would still pass if a matching later mention incorrectly woke a `main=false` project. Send the secondary a leading-other message containing its own user or bot ID before the barrier.",
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - A receiving coordinator needs the instructions contained in a bot message.\nThe delivery test checks event IDs, sender metadata and intent kinds, but never checks the delivered message text. The new parser could truncate a flattened body after its first word while preserving the kind, and every assertion would still pass. Assert the complete message content in the bare-mention, named-session, broadcast and multi-line receipts so the test proves that the receiving session gets the message intact.",
         "file": "tests/test_slack_flattened_envelopes_and_default_fyi.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 264,
-        "priority": "P2",
-        "title": "Follow-up: Exercise the secondary listener's main=false routing guard",
+        "gain": 3,
+        "harm": 3,
+        "line": 136,
+        "priority": "P1",
+        "title": "Test: Verify that flattened and multi-line bot envelopes deliver the complete message body",
         "work": 1
       }
     ],
-    "id": "b49a7931-dd2a-4c28-90fd-e9a52576d30b",
-    "last_finding_number": 2,
+    "id": "9f8030db-25e3-4606-9b3b-841b0dfb76cc",
+    "last_finding_number": 3,
     "review_inputs": {
-      "cited": "6b0aea995c7ef259927ae3894ad24ae4f25f303edf132b569436d2d955ebbc0f",
+      "cited": "ba58469f7099c07995d9cffe87868245b694719e1b1470bd6680cc5dd88008fb",
       "product": "a783dfa333bfe3e947f50352f9d39eb5ab3f0e19abb34b4584fd1a672df2e497",
       "proof": "32148db22ca398f1be9924f71d19b17c7bbe2a8bae187b8523bf2e618c53a586",
       "requirements": "fd81dd8f2c7cf79f4be604b93a5a34b0ad97fae31af46654b6f8917d6dfb760d",
       "review_level": "P1",
-      "tests_workflows": "0955719d781397ab88d09a96b68ff10dbb4b6074381f0bea577d1cb9d2736f70"
+      "tests_workflows": "6b7d134c1068883cb712fb1d2ad6e03440494766fd3b7b66071d9a6a5f994aaa"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T08:52:25.645862+00:00",
@@ -101,8 +102,22 @@
       "at": "2026-12-17T09:17:43.133993+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T09:25:10.941149+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T09:25:10.958731+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-17T09:25:10.958731+00:00",
+    "file": "tests/test_slack_flattened_envelopes_and_default_fyi.py",
+    "wait_id": "b8868ede-ad92-4be5-91fa-88f02d8b391a"
+  },
   "stuck": {
     "close": "07097559-3cb3-4025-adfa-d29bbc0cb832",
     "head": "176532e4199ff9af205039ff6559c19c3b7c1678",
