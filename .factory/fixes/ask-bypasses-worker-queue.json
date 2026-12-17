@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-17T07:32:48.260031+00:00",
+  "base": "e702cc53a7198e212be5520c1a594ef0f79a997e",
+  "branch": "fix/ask-bypasses-worker-queue",
+  "done_when": "forge ask runs immediately on demand without joining the worker queue or waiting on worker slots or local CPU/memory load, keeps per-checkout ask locking, updates docs/commands.md and synced coordinator guides (skill.md, settings-reference.md), and proves both new and upgraded repos get it",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T07:32:48.246772+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "forge ask should skip the worker queue completely because it is used on demand during planning"
+}
