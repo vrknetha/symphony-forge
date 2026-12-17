@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_slack_discovery_multito_and_bot_mentions.py\tTest: authorized inline bot mentions without --to using the Forge sender envelope\tslack-roster-discovery-and-inline-mentions",
+      "kind": "bug",
+      "path": "tests/test_slack_discovery_multito_and_bot_mentions.py",
+      "line": 484,
+      "text": "Test: authorized inline bot mentions without --to using the Forge sender envelope",
+      "from": "blocking",
+      "item": "slack-roster-discovery-and-inline-mentions",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_discovery_multito_and_bot_mentions.py\tTest: listener merges discovered channel members under explicit overrides\tslack-roster-discovery-and-inline-mentions",
+      "kind": "bug",
+      "path": "tests/test_slack_discovery_multito_and_bot_mentions.py",
+      "line": 470,
+      "text": "Test: listener merges discovered channel members under explicit overrides",
+      "from": "blocking",
+      "item": "slack-roster-discovery-and-inline-mentions",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_post.py\tAvoid a full sequential Slack roster lookup on every send",
+      "kind": "edge",
+      "path": "src/forge/slack_post.py",
+      "line": 837,
+      "text": "Avoid a full sequential Slack roster lookup on every send",
+      "from": "review",
+      "item": "slack-roster-discovery-and-inline-mentions",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_post.py\tFollow-up: avoid assigning another member's unique display name as a fallback",
+      "kind": "edge",
+      "path": "src/forge/slack_post.py",
+      "line": 296,
+      "text": "Follow-up: avoid assigning another member's unique display name as a fallback",
+      "from": "review",
+      "item": "slack-roster-discovery-and-inline-mentions",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_transport.py\tReject mismatched From headers before accepting inline bot mentions",
+      "kind": "edge",
+      "path": "src/forge/slack_transport.py",
+      "line": 538,
+      "text": "Reject mismatched From headers before accepting inline bot mentions",
+      "from": "review",
+      "item": "slack-roster-discovery-and-inline-mentions",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
