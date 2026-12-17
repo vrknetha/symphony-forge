@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-17T17:47:47.025576+00:00",
   "branch": "task/FORGE-SLACK-WIN-1-INBOX",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -15,7 +16,19 @@
     {
       "at": "2026-12-17T17:47:47.009467+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T17:48:11.569104+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5a2ef3f9a758041227249be2e2cd0e01b0d5475c",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
