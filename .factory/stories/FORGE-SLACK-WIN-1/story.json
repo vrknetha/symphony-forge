@@ -2,11 +2,19 @@
   "accounting_since": "2026-12-17T09:26:57.430847+00:00",
   "doc": "plans/FORGE-SLACK-WIN-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-17T09:26:57.417050+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T09:39:58.845203+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-17T09:44:57.701265+00:00",
+      "step": "read"
     }
   ],
   "title": "Support forge-slack natively on Windows",

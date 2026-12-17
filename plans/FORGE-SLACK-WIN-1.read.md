@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-17T09:39:58.829772+00:00
-seconds: 198.683
-read_hash: 859417a23823492ddf8733b5a4241fa0cf5e9cfd
-round: 1
-passed: no
-doc_seen: 859417a23823492ddf8733b5a4241fa0cf5e9cfd
+read_at: 2026-12-17T09:44:57.682714+00:00
+seconds: 104.445
+read_hash: 64a5e17e6436afc6c39adef3a7434c9d63b114ca
+round: 2
+passed: yes
+doc_seen: 64a5e17e6436afc6c39adef3a7434c9d63b114ca
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 4dff19a5315dacc4db4b83874a89fe6f704e8f85
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a2835c-6b13-7981-b060-2b0b6ed54c7b
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-17T09:36:40.015768+00:00
-run_ended_at: 2026-12-17T09:39:58.699930+00:00
+run_started_at: 2026-12-17T09:43:13.107476+00:00
+run_ended_at: 2026-12-17T09:44:57.440641+00:00
 ---
 # Cold read notes
 
@@ -126,3 +126,44 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Plan gap
     `plans/FORGE-SLACK-WIN-1.md:63` specifies a new Windows process creation-time and liveness implementation. `src/forge/adapters/process_control.py:22-59,81-90` already provides those checks, including process ID reuse and uncertain identity. Reuse that implementation for liveness and keep only the Slack-specific ownership and command verification that the existing helper lacks.
     Gain 2, Work 2, Harm 2
+
+## Round 2
+
+14. Disputed keep 4: Filtering `PATH` still selects the checkout-local Codex executable.
+    Raise: Security
+    Case: normal use - receiving a bound Slack message while the listener runs from a checkout containing `codex.cmd`.
+    `plans/FORGE-SLACK-WIN-1.md:56` prescribes passing a filtered `path=` to `shutil.which`. Python 3.11's `shutil.py:1522-1528` inserts the current directory even with an explicit search path. I reproduced this with simulated Windows paths and a filtered search containing only the installed directory. The lookup returned `.\codex.CMD`. At `src/forge/slack_inbox.py:199-213`, search absolute executable candidates in the permitted directories directly.
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+15. Disputed keep 5: The request-size limit leaves unauthenticated thread creation unbounded.
+    Raise: Security
+    Case: normal use - another local account opens multiple connections without authenticating.
+    `plans/FORGE-SLACK-WIN-1.md:54` limits each request to 64 KiB. `src/forge/slack_inbox.py:609-626` creates a thread for every accepted connection before reading any request. If thread creation fails, the serving loop exits and closes active subscriptions. The proposed oversized-message test cannot detect this. Bound concurrent unauthenticated connections and verify existing sessions remain available when that limit is reached.
+    Adds work: bound concurrent authentication attempts; F 1 x H 3 = 3; 2 x C = 2
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+16. Disputed keep 6: A new Codex binding can still reject an equivalent Windows checkout.
+    Raise: Functional
+    Case: normal use - binding from a linked worktree after setup preserved a differently spelled checkout key.
+    `plans/FORGE-SLACK-WIN-1.md:57` covers saved bindings, reload and wait/channel registrations. `src/forge/slack.py:942-944` sends the current checkout spelling to bind. `src/forge/slack_inbox.py:704` independently compares that spelling using exact string equality inside `_handle_bind`, after the shared registration check at line 826. Apply `same_checkout` to both checks and prove initial binding with different casing or slashes. The planned restart proof can pass without exercising this path.
+    Gain 3, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+17. Disputed keep 7: The second upgrade configuration still points Windows at the legacy file.
+    Raise: Test
+    Case: normal use - checking repository Slack defaults and refusing repository secrets after upgrade.
+    `plans/FORGE-SLACK-WIN-1.md:85` removes the earlier instruction to select `APPDATA` on Windows. `tests/conftest.py:629-630` sets `APPDATA` to the legacy configuration root. `tests/test_upgrade_to_installed_release.py:383-403` creates a separate configuration but overrides only `XDG_CONFIG_HOME`. Windows therefore reads the legacy project instead of the upgraded project. Set the platform-specific environment variable for this second configuration and give it private Windows permissions before running both status checks.
+    Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+18. Advisory: The planned process-liveness function does not exist.
+    Raise: Plan gap
+    `plans/FORGE-SLACK-WIN-1.md:67,72` specifies `process_control.alive`. `src/forge/adapters/process_control.py:22,81-90` exposes `identity(pid)` and `_alive(recorded)`. The latter accepts the complete identity record and returns `None` when liveness is uncertain. Pin the existing function and preserve that uncertainty during shutdown polling so an unreadable process is not reported as stopped.
+    Gain 3, Work 1, Harm 3
+
+19. Advisory: Cut or defer: the second Windows upgrade run in `forge-next.yml`.
+    Raise: Plan gap
+    `plans/FORGE-SLACK-WIN-1.md:86` already assigns the installed Slack upgrade test to the dedicated workflow on pull requests, release tags and nightly runs. The additional `forge-next.yml` step selects `test_1_upgrade_to_installed_release_continues_during_runs` at `tests/test_upgrade_to_installed_release.py:449`, while the installed Slack command and configuration checks belong to `test_2` at lines 132 and 330-430. Keep the dedicated workflow responsible for the Slack upgrade proof and remove the additional step and scope entry.
+    Gain 2, Work 1, Harm 2
