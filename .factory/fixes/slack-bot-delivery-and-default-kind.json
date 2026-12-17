@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T08:52:25.645862+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T08:52:43.060177+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "8969bcb5785258031f8a8d2ed04397509edaf8b4",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Live Slack flattens newlines in Block Kit fallback text dropping bot-to-bot messages, human messages mentioning another user first drop mid-message mentions of our bot, and normal addressed messages without --kind are labeled Question instead of Heads up"
+  "why": "Live Slack flattens newlines in Block Kit fallback text dropping bot-to-bot messages, human messages mentioning another user first drop mid-message mentions of our bot, and normal addressed messages without --kind are labeled Question instead of Heads up",
+  "worker": "antigravity"
 }
