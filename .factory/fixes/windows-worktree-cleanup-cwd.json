@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-17T07:49:55.050289+00:00",
+  "base": "41a0d37186a9c59c05c4909c37ed73dbd671e70a",
+  "branch": "fix/windows-worktree-cleanup-cwd",
+  "done_when": "merge.py and worktree_recovery.cleanup_merged_worktree (when own_merge=True) move the current process out of the merged worktree whenever resolved cwd is equal to or inside resolved worktree (handling Windows drive-letter casing, symlinks, subdirectories, and 8.3 short paths) before running git worktree move, with tests proving cleanup succeeds when cwd is inside the worktree and new/upgraded repos get the fix",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T07:49:55.034223+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "On Windows, forge merge and runner land leave the process cwd inside the merged worktree when top != worktree due to path normalization or subdirectory cwd, causing git worktree move to fail with Permission denied"
+}
