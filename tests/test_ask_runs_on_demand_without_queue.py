@@ -45,7 +45,6 @@ def test_1_ask_runs_on_demand_without_worker_queue_or_load_wait(
     repo = env.repo
     monkeypatch.delenv("FORGE_WORKER", raising=False)
     _codex_repo(repo, monkeypatch, sdk_data, start_task=False)
-    _install_agy_with_autoreview(repo, monkeypatch)
     monkeypatch.setenv("STUB_CLAUDE_RESULT", "Claude on-demand answer\n")
     monkeypatch.setenv("STUB_AGY_REVIEW", "Gemini on-demand answer")
     machine_cores(repo, 2)  # one agent place
@@ -64,6 +63,8 @@ def test_1_ask_runs_on_demand_without_worker_queue_or_load_wait(
     ), "utf-8")
 
     hold_agents(env)
+    # Point AUTOREVIEW at the fixture only after hold_agents wraps env's own temp helper.
+    _install_agy_with_autoreview(repo, monkeypatch)
     # Release only the main checkout so asks run immediately while the worktree worker stays held.
     (repo.bin / f"go-{repo.path.name}").touch()
     item, _ = make_work(repo, "Hold the only worker slot")
@@ -130,8 +131,7 @@ def test_1_ask_runs_on_demand_without_worker_queue_or_load_wait(
         if gemini_proc is not None and gemini_proc.poll() is None:
             gemini_proc.kill()
             gemini_proc.wait(timeout=30)
-        (repo.bin / "go-all").touch()
-        finish(worker)
+        finish(repo, [worker])
 
     # docs/commands.md and a newly initialized repo's synced guides describe on-demand ask.
     commands_page = (ROOT / "docs/commands.md").read_text("utf-8")
