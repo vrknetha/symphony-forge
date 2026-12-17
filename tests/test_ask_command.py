@@ -6,12 +6,10 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import signal
 import subprocess
 import sys
-import time
 
-from conftest import ROOT, machine_cores
+from conftest import ROOT
 from test_antigravity_build import install_agy
 from test_codex_worker import QUIET, _codex_repo, _sent, _stub
 from test_codex_worker import sdk_data  # noqa: F401  (a fixture)
@@ -20,10 +18,6 @@ from test_worker import calls as claude_calls, install_claude
 import pytest
 
 STORY = "FIX-FORGE-ASK"
-
-
-def _lanes(repo) -> list[dict]:
-    return json.loads(repo.forge("lanes", "--json").stdout)["agents"]["entries"]
 
 
 def _forge(repo, *args, stall=False):
@@ -68,34 +62,6 @@ def test_1_ask_runs_one_read_only_codex_turn(repo, monkeypatch, sdk_data):
     assert "Next: run forge ask again with the same question and --new\n" in failed.stderr
     assert _ask_record(repo)["conversation"] == first_conversation
     monkeypatch.delenv("STUB_CODEX_STATUS")
-
-    # With every place taken, a second ask waits its turn; both show in the lane views as asks.
-    if os.name != "nt":
-        machine_cores(repo, 2)  # one agent place
-        first = _forge(repo, "ask", "Q", stall=True)
-        try:
-            for _ in range(100):
-                if any(run["kind"] == "ask" and run["started_at"] for run in _lanes(repo)):
-                    break
-                time.sleep(0.2)
-            second = _forge(repo, "ask", "Q2")
-            for _ in range(100):
-                runs = [run for run in _lanes(repo) if run["kind"] == "ask"]
-                if len(runs) == 2:
-                    break
-                time.sleep(0.2)
-            assert sorted(bool(run["started_at"]) for run in runs) == [False, True]
-            assert {run["title"] for run in runs} == {"A question"} and runs[0]["model"] == "gpt-6.2-sol"
-            # The waiting ask must not have invoked Codex before acquiring the agent place.
-            assert not any("Q2" in turn["input"][0]["text"] for turn in _sent(stub, "turn/start"))
-            first.send_signal(signal.SIGINT)
-            first.wait(timeout=30)
-            out, _ = second.communicate(timeout=60)
-            assert second.returncode == 0 and "stub codex" in out
-            assert any("Q2" in turn["input"][0]["text"] for turn in _sent(stub, "turn/start"))
-        finally:
-            for process in (first, second):
-                process.kill()
 
     repo.write("forge.toml", default_config)
     asked = repo.forge("ask", "What changed?", "--model", "gpt-6.2-sol")
@@ -157,43 +123,6 @@ def _install_agy_with_autoreview(repo, monkeypatch):
     log = install_agy(repo, monkeypatch)
     monkeypatch.setenv("AUTOREVIEW", str(ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"))
     return log
-
-
-def _wait_in_line(repo, model: str, expected_text: str, count_calls) -> None:
-    """Hold the single agent place with a stalled Codex ask and verify `model` runs only after acquiring it."""
-    before_calls = count_calls()
-    before_expected_logs = sum(expected_text in text for text in _ask_logs(repo))
-    first = _forge(repo, "ask", "Hold", "--model", "gpt-6.2-sol", stall=True)
-    second = None
-    try:
-        for _ in range(100):
-            if any(run["kind"] == "ask" and run["started_at"] for run in _lanes(repo)):
-                break
-            time.sleep(0.2)
-        second = _forge(repo, "ask", "Waiting question", "--model", model)
-        runs = []
-        for _ in range(100):
-            runs = [run for run in _lanes(repo) if run["kind"] == "ask"]
-            if len(runs) == 2:
-                break
-            time.sleep(0.2)
-        assert sorted(bool(run["started_at"]) for run in runs) == [False, True]
-        assert any(run["model"] == model and not run["started_at"] for run in runs)
-        # While queued in agent_slot, neither the provider nor its work log has been written yet.
-        assert second.poll() is None
-        assert count_calls() == before_calls
-        assert sum(expected_text in text for text in _ask_logs(repo)) == before_expected_logs
-        first.send_signal(signal.SIGINT)
-        first.wait(timeout=30)
-        out, err = second.communicate(timeout=60)
-        assert second.returncode == 0, out + err
-        assert expected_text in out
-        assert count_calls() == before_calls + 1
-        assert sum(expected_text in text for text in _ask_logs(repo)) == before_expected_logs + 1
-    finally:
-        for process in (first, second):
-            if process is not None:
-                process.kill()
 
 
 @pytest.mark.platform
@@ -269,11 +198,6 @@ def test_3_ask_routes_claude_and_gemini_and_records_answers(repo, monkeypatch, s
     followup = repo.forge("ask", "Continue the replacement", "--model", "gemini-4-neon")
     assert followup.returncode == 0, followup.stdout + followup.stderr
     assert _sent(agy_log, "session/resume")[-1]["sessionId"] == replacement
-
-    if os.name != "nt":
-        machine_cores(repo, 2)  # one agent place
-        _wait_in_line(repo, "claude-haiku-5-5", "Claude final answer", lambda: len(claude_calls(claude_log)))
-        _wait_in_line(repo, "gemini-4-neon", "Gemini final answer", agy_prompts)
 
 
 @pytest.mark.platform

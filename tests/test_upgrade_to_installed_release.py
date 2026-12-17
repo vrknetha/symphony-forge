@@ -56,6 +56,14 @@ Escaped regressions board summary audit:
 3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
    upgrade journey while `tests/test_escapes.py` owns fresh-repo setup and board metric cases.
 4. No production seam is needed; use the real installed `forge fix start` and `forge board --json`.
+
+On-demand ask guide upgrade audit:
+1. Protect syncing the updated `forge ask` on-demand wording into `SKILL.md` and `settings-reference.md`
+   when upgrading an existing repo from an earlier release.
+2. An upgrade could leave stale "in an agent place" guide text in existing repos.
+3. Extend `test_1_upgrade_to_installed_release_continues_during_runs`; it owns the earlier-to-installed
+   upgrade journey while `tests/test_ask_runs_on_demand_without_queue.py` owns fresh-repo and runtime proofs.
+4. No production seam is needed; inspect the synced guides produced by the real upgrade command.
 """
 
 import hashlib
@@ -766,6 +774,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "New and adopted repos get runner recovery from setup." in guide
             assert "(excluding upgrade's fix)." in guide
             assert "demonstrable substantial over-engineering" in " ".join(guide.split())
+            assert "runs immediately on demand without joining the worker queue" in " ".join(guide.split())
             close_ref = " ".join(upgrade.repo.git("show", f"{folder}/close-reference.md").split())
             assert "starts with `Test:` or `Simpler:` waits for the same choice at the review limit" in close_ref
             assert "or with `F x H < 2 x C`, becomes a follow-up in Known issues" in close_ref
@@ -773,6 +782,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
             assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref
             assert "Initial migration" not in settings_ref
+            assert "runs immediately on demand without joining the worker queue" in settings_ref
+            assert "in an agent place" not in settings_ref
             deployment = upgrade.repo.git("show", f"{folder}/prototype-reference.md")
             assert "## Mainline Deploy\n" in deployment
             assert "Deploy dev, and wait until dev reports healthy" in deployment
