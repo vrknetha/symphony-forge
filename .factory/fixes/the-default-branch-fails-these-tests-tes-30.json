@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T11:51:32.025571+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T11:52:13.713783+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "bb9b1f165a938e9e165293adbd518142288fd7de",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_mixed_review_attempt_history.py::test_23_timing_only_review_and_modern_result_in_one_worker_turn_keep_both_attempts"
+  "why": "The default branch fails these tests: tests/test_mixed_review_attempt_history.py::test_23_timing_only_review_and_modern_result_in_one_worker_turn_keep_both_attempts",
+  "worker": "codex"
 }
