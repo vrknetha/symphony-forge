@@ -200,16 +200,16 @@ machine.leave(run)
 @pytest.mark.platform
 @pytest.mark.timeout(600)
 def test_4_setup_ships_the_work_queue(repo, gh, tmp_path, monkeypatch, installed_target_release, runner_cleanup):
-    """Fresh init and adoption let the packaged runner start approved work.
+    """Fresh init and adoption dispatch saved queue order with installed hooks active.
 
     Test-audit:
-    1. Protect queue and runner delivery through both setup paths.
-    2. A wheel could ship the queue command and guides but lack working automatic dispatch.
-    3. Extend this setup test. Its earlier assertions exercised queue display and moves only.
+    1. Both setup paths start eligible parts in saved order and skip a held part with hooks active.
+    2. Starting in plan order, ignoring the hold, or an installed hook blocking checkout fails.
+    3. Extend this setup test. It only observed one start and had disabled Git hooks for dispatch.
     4. Use the packaged command and real runner with the existing GitHub and Claude stubs.
     """
     from test_live_adopt import ANSWERS, _live_app
-    from test_setup import _fresh_client
+    from test_setup import _fresh_client, _hooks_folder
 
     home = tmp_path / "home"
     home.mkdir()
@@ -221,6 +221,12 @@ def test_4_setup_ships_the_work_queue(repo, gh, tmp_path, monkeypatch, installed
     _install(repo.bin, "forge", FORGE_SHIM.format(
         python=sys.executable, src=installed_target_release["site"].as_posix()))
     _install_process_tracker(Forge(repo, gh, tmp_path), tmp_path, installed_target_release["site"])
+    plan = STORY_DOC.replace("| T1 | yes |", "| — | yes |").replace(
+        "\n\nNew moving parts: none",
+        "\n| HELD | Keep a basket note | Notes stay with the basket | 1 | `note.py` | none | — | no |"
+        "\n\nNew moving parts: none",
+    )
+    first, held, last = "SHOP/T2", "SHOP/HELD", "SHOP/T1"
 
     def exercise(root: Path) -> None:
         for slug in ("setup-first", "setup-second"):
@@ -246,18 +252,34 @@ def test_4_setup_ships_the_work_queue(repo, gh, tmp_path, monkeypatch, installed
 
         checkout = repo.at(root)
         # Seed the signed-off client and approved story without committing through main's guard.
-        checkout.git("config", "core.hooksPath", (tmp_path / "no-hooks").as_posix())
-        approve_story(checkout, STORY_DOC)
+        with monkeypatch.context() as seed:
+            seed.setenv("GIT_CONFIG_COUNT", "1")
+            seed.setenv("GIT_CONFIG_KEY_0", "core.hooksPath")
+            seed.setenv("GIT_CONFIG_VALUE_0", (tmp_path / "no-hooks").as_posix())
+            approve_story(checkout, plan)
+        hooks = _hooks_folder(root)
+        assert (hooks / "pre-commit").is_file() and (hooks / "pre-push").is_file(), hooks
+
+        for item, other in ((held, last), (first, held)):
+            moved = checkout.forge("next", "--move", item, "--before", other)
+            assert moved.returncode == 0, moved.stdout + moved.stderr
+        checkout.write(".git/forge/runner.json", json.dumps({"stopped": [held], "told": {}}))
         install_claude(checkout)
         log = root / ".git/forge/runner.log"
+
+        def report():
+            return log.read_text("utf-8") if log.exists() else ""
+
         with monkeypatch.context() as run:
             run.delenv("FORGE_NO_RUNNER")
             started = checkout.forge("lanes")
             assert started.returncode == 0, started.stdout + started.stderr
-            _wait_for(lambda: log.exists() and "Started SHOP/T1 on " in log.read_text("utf-8"),
-                      timeout=90, detail=lambda: log.read_text("utf-8") if log.exists() else "")
-            _wait_for(lambda: _runner_exited(tmp_path), timeout=90,
-                      detail=lambda: log.read_text("utf-8"))
+            _wait_for(lambda: all(f"Started {item} on " in report() for item in (first, last)),
+                      timeout=90, detail=report)
+            _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=report)
+        dispatched = report()
+        assert dispatched.index(f"Started {first} on ") < dispatched.index(f"Started {last} on "), dispatched
+        assert checkout.git("branch", "--list", "task/SHOP-HELD") == "", dispatched
 
     fresh_home = tmp_path / "fresh"
     fresh_home.mkdir()
