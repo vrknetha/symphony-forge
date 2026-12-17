@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-LEANINSTR-1-COMPARE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T14:26:09.261002+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T06:04:17.388781+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "993d49d054fbae05d959dff42f8b0b862f70d28a",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
 }
