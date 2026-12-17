@@ -1,8 +1,20 @@
 {
   "accounting_since": "2026-12-17T09:26:57.430847+00:00",
+  "approval": {
+    "at": "2026-12-17T09:46:44.475453+00:00",
+    "by": "human-via-Antigravity",
+    "event": "6535",
+    "hash": "b4889f8331071654e50e317408fb9a6146c24d726365ab2511c489555c0a568e",
+    "login": "vrknetha",
+    "plan_hash": "64a5e17e6436afc6c39adef3a7434c9d63b114ca",
+    "read_at": "2026-12-17T09:44:57.682714+00:00",
+    "round": 2,
+    "runtime": "antigravity",
+    "session": "101fa4cc-3c05-40e4-9b3a-5c2ea19cf071"
+  },
   "doc": "plans/FORGE-SLACK-WIN-1.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-17T09:26:57.417050+00:00",
@@ -15,9 +27,16 @@
     {
       "at": "2026-12-17T09:44:57.701265+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-17T09:46:46.387737+00:00",
+      "step": "approved"
     }
   ],
   "title": "Support forge-slack natively on Windows",
+  "touch_ids": [
+    "2526ba96ec289a7b06521fe2"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
