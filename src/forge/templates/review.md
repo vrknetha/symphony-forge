@@ -51,7 +51,9 @@ Done when: $done_when
 Recorded allowance: $allowance
 
 Check the change against both lines. If the branch does not meet the Done-when line, report a P1
-finding titled `Not done: $done_when`.
+finding titled `Not done: $done_when`. Extra defensive edge cases not promised by the Done-when
+line are added work: mark them with
+`Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>` rather than `Not done:`.
 
 Forge records the "Prototype before sign-off" allowance. It covers any size and interface
 changes. Do not check this allowance against the diff.
@@ -217,7 +219,8 @@ Four principles govern every change.
    for Forge to work.
 
 Mark each finding that asks for added work beyond the Done-when items (another check, retry, guard
-or flag) with a body line `Adds work: <what>; F <f> x H <h> = <p>; 2 x C = <c>`. When p is less
+or flag) with a body line `Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>`
+(for example, `Adds work: retry transient lookup; F 1 x H 2 = 2; 2 x C 2 = 4`). When p is less
 than 2 x C, score its Gain 2 or less: it is a known limit and does not hold the work. A review
 keeps it in Known issues; a cold read keeps it with its disposition in the read notes. A finding
 under Security or Data loss keeps its Harm floor and still holds the work. A finding that
@@ -244,7 +247,8 @@ whether it can be cut: Is it needed at all? Deleting beats fixing. Report it as 
 ## What blocks the merge
 Include `Case: normal use - <the scenario>` or `Case: rare - <the scenario>` in each finding
 that would block. A rare case is a follow-up unless you rate it P0 or a required rule applies.
-A security hole or data loss that any user can reach is normal use.
+A security hole or data loss that any user can reach is normal use. Extra defensive edge cases not
+promised by a fix's `Done when` line must be marked `Adds work: ...` rather than `Not done:`.
 Do not raise a finding that this repo's Review rules or a recorded owner decision
 (a decision in `docs/decisions/`, a `Decided:` line or a `Ruling:` line) already settles.
 
@@ -529,8 +533,10 @@ missing, the changed line nearest the gap).
 ## Added work
 This repo sets a minimum Gain of $minimum for findings that ask for added work, such as another
 check, retry, guard or flag for a rarer case. Mark each such finding with a body line
-`Adds work: <what>`. Score it as usual. Forge keeps an unfloored fix-now finding below this
-minimum as a follow-up. Harm 4 or more, Gain 5 and every score floor still hold the work.
+`Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>` (for example,
+`Adds work: retry transient lookup; F 1 x H 2 = 2; 2 x C 2 = 4`). Score it as usual. Forge keeps
+an unfloored fix-now finding below this minimum or with F x H < 2 x C as a follow-up. Harm 4 or
+more, Gain 5 and every score floor still hold the work.
 
 <!-- always-block -->
 ## Kinds a change must not miss

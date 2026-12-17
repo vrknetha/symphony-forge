@@ -1,8 +1,10 @@
 """Enforce simplicity in code reviews, repair rounds, round limits and worker briefs."""
 from __future__ import annotations
 
+import json
+
 from test_close import CLEAN, STORY_DOC, blocked, body, env, finding  # noqa: F401 -- pytest fixture
-from test_two_round_limit import client
+from test_two_round_limit import client, known
 from test_worker import calls, install_claude
 
 STORY = "FORGE-SIMPLICITY-1"
@@ -128,3 +130,145 @@ def test_3_fresh_and_resumed_worker_briefs_include_smallest_fix_guidance(env):
     assert "The earlier brief in this conversation still applies." in resumed_brief
     assert smallest_fix in resumed_brief
     assert repair_simpler in resumed_brief
+
+
+def _added_work_finding(title: str, math_line: str, *, gain: int = 4, work: int = 2,
+                        harm: int = 1, extra: str = "") -> dict:
+    """Build a P1 Adds work: finding with explicit scores and optional extra body lines."""
+    note = finding("P1", title)
+    lines = [f"Gain {gain}, Work {work}, Harm {harm}"]
+    if extra:
+        lines.append(extra)
+    lines.append(f"Adds work: {math_line}")
+    note["body"] = "\n".join(lines)
+    return note
+
+
+def test_4_added_work_value_demotes_below_bar_and_reblocks_on_correction(env):
+    _setup_client(env)
+    # New client setup delivers the F x H < 2 x C rule in both host close-reference guides.
+    for host in (".claude", ".codex"):
+        ref = " ".join((env.repo.path / host / "skills/forge/close-reference.md").read_text("utf-8").split())
+        assert "or with `F x H < 2 x C`, becomes a follow-up in Known issues" in ref, host
+
+    # Initial story review: wrong reported total (6) is ignored when real 1 * 2 = 2 < 4,
+    # while a passing Adds work: finding (2 * 2 = 4 >= 4) still blocks close.
+    below = _added_work_finding("Retry transient lookup", "retry lookup; F 1 x H 2 = 6; 2 x C 2 = 4")
+    passing = _added_work_finding("Validate payment amount", "validate amount; F 2 x H 2 = 4; 2 x C 2 = 4")
+    corrected = _added_work_finding("Retry transient lookup", "retry lookup; F 2 x H 2 = 4; 2 x C 2 = 4")
+    task_item, where = env.start_task()
+    env.reviews(blocked(below, passing), blocked(corrected))
+    closed = env.close(task_item)
+    assert closed.returncode == 1, closed.stdout + closed.stderr
+    assert "Does not block: Adds work below F x H >= 2 x C bar." in closed.stdout
+    assert "Validate payment amount" in closed.stderr
+    published = body(env.gh_calls("pr", "create")[-1])
+    assert "Validate payment amount (app.py:1): blocks the merge" in published
+    assert "Retry transient lookup (app.py:1): Adds work below F x H >= 2 x C bar." in published
+    assert known(env, where)["Retry transient lookup"]["reason"] == "Adds work below F x H >= 2 x C bar."
+    env.open_pr(published, draft=True)
+
+    # Round 2 (default task_review_rounds = 2): round-1 blocker is fixed and the earlier
+    # Adds work: finding repeats with passing figures (F 2 x H 2 = 4 >= 2 x C 2 = 4).
+    # bound_review clears the carried known dismissal, and the round-2 limit records
+    # Named follow-up at the round limit in Known issues.
+    env.commit(where, "app.py", "print('validated')\n", "Validate payment amount")
+    second = env.close(task_item)
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert "Named follow-up at the round limit" in second.stdout
+    assert "Adds work below F x H >= 2 x C bar." not in second.stdout
+    assert known(env, where)["Retry transient lookup"]["reason"] == "Named follow-up at the round limit"
+
+
+def test_5_floored_rare_and_migration_findings_block_and_clear_reused_rare_followup(env):
+    _setup_client(env)
+    # 1. P1 Raise: Data loss + Case: rare + below-bar Adds work: blocks close.
+    data_loss = _added_work_finding(
+        "Flush writes before close", "fsync on close; F 1 x H 2 = 2; 2 x C 2 = 4",
+        gain=4, work=2, harm=4, extra="Raise: Data loss\nCase: rare - crash during shutdown",
+    )
+    fix_item, fix_where = env.start_fix()
+    env.reviews(blocked(data_loss))
+    refused = env.close(fix_item)
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert data_loss["title"] in refused.stderr
+    assert "Rare case outside normal use" not in refused.stdout
+    assert "Adds work below F x H >= 2 x C bar." not in refused.stdout
+    fix_prompt = " ".join(env.prompt().split())
+    assert "Extra defensive edge cases not promised by the Done-when line are added work" in fix_prompt
+
+    # 2. P1 migration finding already scored Harm 4 + Case: rare on a migration branch blocks close.
+    mig_item, _ = env.start_task("T1", changes={"db/migrations/001_init.sql": "CREATE TABLE items (id INT);\n"})
+    mig_finding = finding("P1", "Migration drops existing rows", file="db/migrations/001_init.sql")
+    mig_finding["body"] = "Gain 4, Work 1, Harm 4\nCase: rare - legacy rows exist during migration"
+    env.reviews(blocked(mig_finding))
+    mig_refused = env.close(mig_item)
+    assert mig_refused.returncode == 1, mig_refused.stdout + mig_refused.stderr
+    assert mig_finding["title"] in mig_refused.stderr
+    assert "Rare case outside normal use" not in mig_refused.stdout
+
+    # 3. Reused saved review clears old automatic "Rare case outside normal use" on a floored
+    # finding, refreshes its legacy Known issues entry to open, and blocks close, while preserving
+    # direct and carried owner splits and owner acceptances.
+    split_note = finding("P1", "Split rare data loss")
+    split_note["body"] = "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - split by owner"
+    accepted_note = finding("P1", "Accepted rare data loss")
+    accepted_note["body"] = "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - accepted by owner"
+    carried_split = finding("P1", "Carried split rare data loss")
+    carried_split["body"] = "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - carried split"
+    carried_accepted = finding("P1", "Carried accepted rare data loss")
+    carried_accepted["body"] = "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: rare - carried accept"
+    escalated_split = finding("P0", "Escalated split data loss")
+    escalated_split["body"] = "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - escalated P0"
+    state_file = fix_where / f".factory/fixes/{fix_item}.json"
+    saved = json.loads(state_file.read_text("utf-8"))
+    saved["known"] = [
+        {"title": data_loss["title"], "file": "app.py", "line": 1, "gain": 4, "work": 2, "harm": 4,
+         "outcome": "follow-up", "reason": "Rare case outside normal use", "round": 1,
+         "area": "app.py", "security": False},
+    ]
+    saved["review"]["findings"] = [
+        {**saved["review"]["findings"][0], "follow_up": "Rare case outside normal use"},
+        {"priority": "P1", "title": split_note["title"], "body": split_note["body"],
+         "gain": 4, "work": 2, "harm": 4, "file": "app.py", "line": 1,
+         "follow_up": "Split into follow-up fix"},
+        {"priority": "P1", "title": accepted_note["title"], "body": accepted_note["body"],
+         "gain": 4, "work": 2, "harm": 4, "file": "app.py", "line": 1},
+        {"priority": "P1", "title": carried_split["title"], "body": carried_split["body"],
+         "gain": 4, "work": 2, "harm": 4, "file": "app.py", "line": 1},
+        {"priority": "P1", "title": carried_accepted["title"], "body": carried_accepted["body"],
+         "gain": 4, "work": 2, "harm": 4, "file": "app.py", "line": 1},
+        {"priority": "P0", "title": escalated_split["title"], "body": escalated_split["body"],
+         "gain": 5, "work": 2, "harm": 5, "file": "app.py", "line": 1},
+    ]
+    saved["review"]["dismissals"] = [
+        {"finding": 3, "because": "accepted by the owner: tracked elsewhere", "accepted": True},
+        {"finding": 4, "because": "known: Split into follow-up fix", "carried": True},
+        {"finding": 5, "because": "accepted by the owner: tracked elsewhere", "carried": True},
+        {"finding": 6, "because": "known: Split into follow-up fix", "carried": True},
+    ]
+    saved["review"]["status"] = "clean"
+    state_file.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
+    calls_before = len(env.review_calls())
+    reused = env.close(fix_item)
+    assert len(env.review_calls()) == calls_before, "expected reused saved review without a new model call"
+    assert reused.returncode == 1, reused.stdout + reused.stderr
+    assert f"blocks the merge. {data_loss['title']}" in reused.stdout
+    assert f"blocks the merge. {escalated_split['title']}" in reused.stdout
+    for kept_note in (split_note, accepted_note, carried_split, carried_accepted):
+        assert f"blocks the merge. {kept_note['title']}" not in reused.stdout
+    assert "Does not block: Split into follow-up fix." in reused.stdout
+    for dismissed_note in (accepted_note, carried_split, carried_accepted):
+        assert dismissed_note["title"] not in reused.stderr
+    reloaded = json.loads(state_file.read_text("utf-8"))
+    assert "follow_up" not in reloaded["review"]["findings"][0]
+    assert reloaded["review"]["findings"][1]["follow_up"] == "Split into follow-up fix"
+    assert reloaded["review"]["dismissals"] == [
+        {"finding": 3, "because": "accepted by the owner: tracked elsewhere", "accepted": True},
+        {"finding": 4, "because": "known: Split into follow-up fix", "carried": True},
+        {"finding": 5, "because": "accepted by the owner: tracked elsewhere", "carried": True},
+    ]
+    refreshed = next(entry for entry in reloaded["known"] if entry["title"] == data_loss["title"])
+    assert refreshed["outcome"] == "open"
+    assert refreshed["reason"] == ""
+    assert data_loss["title"] not in known(env, fix_where)

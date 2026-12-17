@@ -17,10 +17,25 @@ FLOORS = ((re.compile(r"^[ \t]*Raise:[ \t]*Security\b", re.I | re.M), "security"
 ADVISORY = re.compile(r"^[ \t]*Advisory:[ \t]*\S", re.I)
 RARE = re.compile(r"^[ \t]*Case:[ \t]*rare\b", re.I | re.M)
 ADDS_WORK = re.compile(r"^[ \t]*Adds work:[ \t]*\S", re.I | re.M)
+ADDED_WORK_EXPLICIT = re.compile(
+    r"^[ \t]*Adds work:[ \t]*(?:[^\r\n]*;[ \t]*)?"
+    r"F[ \t]+([1-3])[ \t]*[x×][ \t]*H[ \t]+([1-3])[ \t]*=[ \t]*\d+(?!\.\d)\b[ \t]*;[ \t]*"
+    r"2[ \t]*[x×][ \t]*C[ \t]+([1-3])[ \t]*=[ \t]*\d+(?!\.\d)\b",
+    re.I | re.M,
+)
+ADDED_WORK_LEGACY = re.compile(
+    r"^[ \t]*Adds work:[ \t]*(?:[^\r\n]*;[ \t]*)?"
+    r"F[ \t]+([1-3])[ \t]*[x×][ \t]*H[ \t]+([1-3])[ \t]*=[ \t]*\d+(?!\.\d)\b[ \t]*;[ \t]*"
+    r"2[ \t]*[x×][ \t]*C[ \t]*=[ \t]*(2|4|6)(?!\.\d)\b",
+    re.I | re.M,
+)
 RARE_WORK = re.compile(r"^[ \t]*Adds work:[ \t]*(?:[^\r\n]*;[ \t]*)?F 1 x\b", re.I | re.M)
 READ_REPEAT = re.compile(r"^[ \t]*(?:Blocking:[ \t]*)?(?:Not fixed|Disputed keep) \d+:", re.I)
 MUST = re.compile(r"^Must:[ \t]*([^:]+):[ \t]*\S", re.I)
+RARE_REASON = "Rare case outside normal use"
 ADDED_WORK_REASON = "Adds work below this repo's minimum Gain "
+ADDED_WORK_VALUE_REASON = "Adds work below F x H >= 2 x C bar."
+ADDED_WORK_REASONS = (ADDED_WORK_REASON, ADDED_WORK_VALUE_REASON)
 DECLINED = "Declined as not worth the code: "
 PENDING = "Pending after merge"
 HOLD = ("block", "fix now")
@@ -101,12 +116,78 @@ def bar(scores: Scores | None) -> str | None:
     return "live with"
 
 
+def added_work_value(body: str) -> tuple[int, int] | None:
+    """Parsed (F * H, 2 * C) from an Adds work line, recomputed from parsed integers."""
+    if explicit := ADDED_WORK_EXPLICIT.search(body):
+        return int(explicit[1]) * int(explicit[2]), 2 * int(explicit[3])
+    if legacy := ADDED_WORK_LEGACY.search(body):
+        return int(legacy[1]) * int(legacy[2]), int(legacy[3])
+    return None
+
+
+def floored(finding: dict[str, Any], *, migration: bool = False) -> bool:
+    """Whether a finding carries a Security, Data loss, Migration or score-line floor."""
+    title = finding.get("title", "")
+    body = finding.get("body", "")
+    line = LINE.search(body)
+    return bool(
+        any(pattern.search(body) for pattern, _ in FLOORS[:2])
+        or finding.get("migration_floor")
+        or (line and "(floor:" in line[0])
+        or (migration and FLOORS[2][0].search(f"{title}\n{body}"))
+    )
+
+
 def below_added_work_minimum(finding: dict[str, Any], minimum: int) -> bool:
     """Only an unfloored fix-now finding marked as added work can use the repo's minimum."""
     scores, body = normalise(finding["title"], finding["body"], migration=False)
     line = LINE.search(body)
     return bool(scores and scores[0] < minimum and bar(scores) == "fix now"
                 and ADDS_WORK.search(body) and line and "(floor:" not in line[0])
+
+
+def below_added_work_value(finding: dict[str, Any], *, migration: bool = False) -> bool:
+    """Only an unfloored fix-now Adds work finding with F x H < 2 x C becomes a follow-up."""
+    scores, body = normalise(finding.get("title", ""), finding.get("body", ""), migration=migration)
+    if not scores or bar(scores) != "fix now" or holds(finding, "P0"):
+        return False
+    if floored({**finding, "body": body}, migration=migration):
+        return False
+    value = added_work_value(body)
+    return bool(value and value[0] < value[1])
+
+
+def follow_up_reason(finding: dict[str, Any], *, missed: bool, approved_missed: bool, minimum: int) -> str:
+    """Automatic follow-up reason for an unrequired, non-P0 finding, or empty when it holds."""
+    if RARE.search(finding["body"]) and not floored(finding):
+        return RARE_REASON
+    if missed and not approved_missed:
+        return "Not done names no owner-approved Done-when item; builder details are guidance."
+    if below_added_work_minimum(finding, minimum):
+        return f"{ADDED_WORK_REASON}{minimum}."
+    if below_added_work_value(finding):
+        return ADDED_WORK_VALUE_REASON
+    return ""
+
+
+def clear_dismissal(dismissal: dict[str, Any], finding: dict[str, Any]) -> bool:
+    """Whether bound_review should clear an earlier carried or known dismissal for a finding."""
+    because = dismissal["because"]
+    if (dismissal.get("accepted")
+            or (because.startswith(("known: Split into", "accepted by the owner:"))
+                and finding.get("priority") != "P0")):
+        return False
+    if dismissal.get("carried") and holds(finding, "P0") and because.startswith((
+            "known:", "fixed:", "accepted by the owner:")):
+        return True
+    if not because.startswith("known:") or because.startswith("known: Split into"):
+        return False
+    return bool(
+        finding.get("required_done_when")
+        or (because == f"known: {RARE_REASON}" and floored(finding))
+        or (because.startswith(tuple(f"known: {prefix}" for prefix in ADDED_WORK_REASONS))
+            and not finding.get("follow_up"))
+    )
 
 
 def who(_rows: list[tuple[int, str, Scores | None]], ask: str) -> str:
@@ -143,7 +224,7 @@ def holds(finding: dict[str, Any], level: str | None = "P1") -> bool:
         return False
     if finding.get("priority") == "P0":
         return True
-    if finding.get("follow_up") or RARE.search(finding.get("body", "")):
+    if finding.get("follow_up") or (RARE.search(finding.get("body", "")) and not floored(finding)):
         return False
     outcome = bar(of(finding))
     if outcome is None:
@@ -221,7 +302,8 @@ def remember(known: list[dict[str, Any]], result: dict[str, Any], round_number: 
                 "title": f["title"], "file": f["file"], "line": f["line"], "gain": f.get("gain"),
                 "work": f.get("work"), "harm": f.get("harm"), "outcome": outcome, "reason": reason,
                 "round": round_number, "area": areas.get(key, f["file"]), "security": bool(FLOORS[0][0].search(f["body"]))}))
-        elif (by[key]["outcome"] == "open" or by[key]["reason"].startswith(ADDED_WORK_REASON)
+        elif (by[key]["outcome"] == "open" or by[key]["reason"].startswith(ADDED_WORK_REASONS)
+              or (by[key]["reason"] in (RARE_REASON, f"known: {RARE_REASON}") and floored(f))
               or any(d.get("accepted") and d["finding"] == n for d in result["dismissals"])):
             by[key].update(outcome=outcome, reason=reason)
     # A repair review rechecks its previous open findings. Other known entries

@@ -1129,6 +1129,9 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             if finding.pop("required_done_when", False):
                 changed = True
             continue
+        if finding.get("follow_up") == score.RARE_REASON and score.floored(finding):
+            finding.pop("follow_up")
+            changed = True
         if score.holds(finding, "P0"):
             if finding.pop("follow_up", None):
                 changed = True
@@ -1157,26 +1160,15 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             changed = True
         if finding.get("follow_up") == autoreview.REPAIR_FOLLOWUP:
             continue
-        reason = ""
-        if score.RARE.search(finding["body"]):
-            reason = "Rare case outside normal use"
-        elif missed and not approved_missed:
-            reason = "Not done names no owner-approved Done-when item; builder details are guidance."
-        elif score.below_added_work_minimum(finding, minimum):
-            reason = f"{score.ADDED_WORK_REASON}{minimum}."
-        if not reason and finding.get("follow_up", "").startswith(score.ADDED_WORK_REASON):
+        reason = score.follow_up_reason(finding, missed=bool(missed), approved_missed=bool(approved_missed),
+                                        minimum=minimum)
+        if not reason and finding.get("follow_up", "").startswith(score.ADDED_WORK_REASONS):
             finding.pop("follow_up")
             changed = True
         if reason and finding.get("follow_up") != reason:
             finding["follow_up"] = reason
             changed = True
-    kept = [d for d in result.get("dismissals", []) if not (
-        d.get("carried") and score.holds(findings[d["finding"] - 1], "P0")
-        and d["because"].startswith(("known:", "fixed:", "accepted by the owner:")) or
-        not d.get("accepted") and d["because"].startswith("known:") and not d["because"].startswith("known: Split into")
-        and (findings[d["finding"] - 1].get("required_done_when")
-             or (d["because"].startswith("known: " + score.ADDED_WORK_REASON)
-                 and not findings[d["finding"] - 1].get("follow_up"))))]
+    kept = [d for d in result.get("dismissals", []) if not score.clear_dismissal(d, findings[d["finding"] - 1])]
     if kept != result.get("dismissals", []):
         result["dismissals"] = kept
         changed = True
