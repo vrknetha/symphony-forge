@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/githooks.py\tPre-commit refuses a version-pin-only forge.toml update from a worker even though close permits version-pin-only differences.",
+      "kind": "bug",
+      "path": "src/forge/githooks.py",
+      "line": 247,
+      "text": "Pre-commit refuses a version-pin-only forge.toml update from a worker even though close permits version-pin-only differences.",
+      "from": "worker",
+      "item": "cut-forge-v1-2-66-with-release-notes-cov",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/release-notes/v1.2.66.md\tNot done: src/forge/release-notes/v1.2.66.md covers all client-visible changes since v1.2.65 without internal work, tests, or client names\tcut-forge-v1-2-66-with-release-notes-cov",
+      "kind": "bug",
+      "path": "src/forge/release-notes/v1.2.66.md",
+      "line": 22,
+      "text": "Not done: src/forge/release-notes/v1.2.66.md covers all client-visible changes since v1.2.65 without internal work, tests, or client names",
+      "from": "blocking",
+      "item": "cut-forge-v1-2-66-with-release-notes-cov",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
