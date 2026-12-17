@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 1088,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 3,
       "harm": 3,
       "line": 355,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 3,
       "harm": 3,
       "line": 872,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -45,62 +45,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8d9f7c354cfa0f89ca52f613bd7cd2cd86685dd7fa7e9a6082d36edc33c979b4",
-    "changed": "95a94608be5e373f1b4d7f80840d9e7fc532810378717cffa1e14d7d9adad249",
-    "commit": "0cf5835222933337fd1c017e5d323560b99139b7",
+    "branch_diff": "9b1f2686c594190491adcb7051b275ce2992c7dae627ffeaed4e9e06e939e168",
+    "changed": "ccb0f2b0094d71a633f6c21b21bee154b3fcf6eb127e754bb97b65fd256b26bf",
+    "commit": "02863caee220204f7a2b2e70a8dcd5ecde63ff4c",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Autoreview returns a failure reason during a normal close. The previous event writer recorded outcome=\"failed\" and findings=None. The replacement at review.py:1088 only handles that outcome for sign-off reviews. The deferred writer in score.py can emit only blocked or clean, so a failed normal review reaching this path loses its failure record. Retain direct failure recording and defer only successful reviews.",
-        "file": "src/forge/review.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 1088,
-        "priority": "P1",
-        "title": "Preserve failed review events for normal closes",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A worker declines a finding on a saved review. The new test exercises an explicit --dismiss at line 355, which makes the dismissals condition true independently of the refreshed flag in close.py:501. It would pass if worker declines stopped producing disposition updates. Exercise the worker-decline path through close and assert the final disposition, scores, original review ID and unchanged review-result count.",
-        "file": "tests/test_simplicity_enforcement.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 355,
-        "priority": "P1",
-        "title": "Test: Review events record each finding's scores and final disposition after declines",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A client receives stale reviewer or builder instructions while the installed scoring code is current. Item 4's only listed proof supplies the findings directly at line 872 and checks coordinator guides and close results. Those assertions would still pass with stale review or builder prompts. The proof list also omits the setup and adoption coverage identified in the plan. Include the existing new-client proofs and verify delivery of the updated reviewer and builder instructions on upgrade.",
-        "file": "tests/test_upgrade_to_installed_release.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 872,
-        "priority": "P1",
-        "title": "Test: New client repositories get the updated review rules, coordinator and builder guides, and event recording at setup/adoption",
-        "work": 2
-      }
-    ],
-    "id": "2b10118d-fdec-41b4-a4b7-adb491aad70e",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ab1f4424-f0ce-453d-bd14-633a51f6e13e",
     "last_finding_number": 3,
     "review_inputs": {
-      "cited": "fd44566775b095492bd26c20fecfe7de275e27d2ebaca8b41f884c5b01904630",
-      "product": "289b385f9c0b20542a1ebc218f541ba5f79242c1e9e12381b7e7a63d89b7fdd4",
-      "proof": "adb9524662d6072fb064c4265f74b864c4acb24639adc93f7b6f60c90205c9b0",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "fb4060131e32ec59251911408864acc5f4f0568f7a0c32653ffe480c2f5a95ec",
+      "proof": "832d55cc8192db6d147d420706733b8b167c69f09d5d05a1ca3cade4445cda6a",
       "requirements": "e7df41bcfad71680927d27c2dae37c04883b45a8b680bd92c67c179ddb60d201",
       "review_level": "P1",
-      "tests_workflows": "6df2b9546da9415c234636ed9dc5079dc5a14ceae5ba2da74b20aa6d903828d4"
+      "tests_workflows": "e7bb97441c819c98746fe53bbb53cb2018e433783014b191f1ff0f2aa557b4e4"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-16T17:58:08.750853+00:00",
@@ -127,6 +92,10 @@
       "at": "2026-12-17T00:29:22.330420+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T00:38:51.760531+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
