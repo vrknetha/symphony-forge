@@ -812,6 +812,8 @@ def fix_start(args: argparse.Namespace) -> None:
     )
     state = owner_touches.begin({"kind": "fix", "why": why, "done_when": done, "base": git("rev-parse", base),
                                  "fix_kind": fix_kind or "mechanical", "fix_kind_explicit": fix_kind is not None})
+    if getattr(args, "split_fix", False):
+        state["split_fix"] = True
     if regression:
         state["regression"] = regression
     if parent:

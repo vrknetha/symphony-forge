@@ -1078,10 +1078,10 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
         if "question" in stop:
             return [f"Forge stopped {label}. Ask the human:", stop["question"],
                     f'Next: cd {repo.quote(str(path or top))} && forge fix allow-large "<reason>"' if stop.get("predicted_files")
-                    else "Next: " + close.REFUSALS["stuck"][1].format(item=item)]
+                    else "Next: " + close.REFUSALS["stuck"][1].format(item=item, choices=owner_choices.review_choices(state, stuck=True))]
         return [f"Close stopped {label}: its review reached the round limit with open findings.",
                 review.stop_question(path or top, item, state),
-                "Next: " + close.REFUSALS["hotspot"][1].format(item=item, **stop)]
+                "Next: " + close.REFUSALS["hotspot"][1].format(item=item, choices=owner_choices.review_choices(state))]
     if question := owner_choices.worker_question(top, item, pr):
         return [f"The worker on {label} asked a question. Ask the human:", question,
                 "Next: " + close.REFUSALS["question"][1].format(item=item)]
@@ -1157,10 +1157,13 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
                        f"Next: {step.format(**values)}{built}"]
 
 
-def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool) -> tuple[str, str]:
+def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool, choice: str | None = None) -> tuple[str, str]:
     """The refusal of --resolve on an item with no open stop; its next step is the one forge next gives."""
     stop = state.get("stop")
     if stop and not stop.get("choice"):
+        if choice == "split" and owner_choices.split_fix(state):
+            return ("This fix already came from a split.",
+                    close.REFUSALS["stuck" if stuck else "hotspot"][1])
         return (close.REFUSALS["bad_choice"][0], close.REFUSALS["stuck"][1]) if stuck else close.REFUSALS["bad_choice"]
     lines = _item(item, item, state, top, top, {}, {})
     step = (lines[-1].removeprefix("Next: ").split("  # ")[0]) if lines else "forge next"

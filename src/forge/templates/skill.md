@@ -305,6 +305,7 @@ Ask one question at a time, recommendation first. Save each answer before the ne
 
 - Put a choice about an item in its plan's Notes or the recorded choice:
   `forge close <item> --resolve <more|split|accept> --reason "<human's choice>"`.
+  For a fix created by splitting review or sign-off findings, use `more` or `accept`.
 - Save a standing rule or direction with `forge decision new <slug>`. Batch decision
   docs into the next fix; do not open one pull request per decision.
   For a large decision, run `forge read <decision-slug>` before acceptance. Amend the decision

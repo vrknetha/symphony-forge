@@ -46,13 +46,13 @@ REFUSALS = {
                 'forge work {item}, or forge close {item} --dismiss <n> --because '
                 '"<file:line> <reason>"'),
     "hotspot": ("Review round {round} of {item} reached the round limit with open findings, so Forge stopped. {question}",
-                'forge close {item} --resolve <more|split|accept> --reason "<human\'s choice>"'),
+                'forge close {item} --resolve <{choices}> --reason "<human\'s choice>"'),
     "bad_choice": ("Record the human's choice only on a stopped review loop, with a non-empty "
                    "--reason and no finding dismissals.",
-                   'forge close {item} --resolve <more|split|accept> --reason "<human\'s choice>"'),
+                   'forge close {item} --resolve <{choices}> --reason "<human\'s choice>"'),
     "stuck": ("The worker can't get past the same problem, so Forge stopped sending it back. "
               "Ask the human:\n{question}",
-              'forge close {item} --resolve <switch|same|narrow|split> --reason "<human\'s choice>"'),
+              'forge close {item} --resolve <{choices}> --reason "<human\'s choice>"'),
     "chosen": ("The owner's choice is recorded; the worker's next round follows it.", "forge work {item}"),
     "unsynced": ("This {kind} changes Forge's version, but {files} {verb} what forge sync writes "
                  "for it.", "{sync_cmd} in {path}, commit what it wrote, then forge close {item}"),
@@ -77,7 +77,7 @@ WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default
 def close(args: argparse.Namespace) -> int:
     from forge import box_rounds, land
     if (tool := getattr(args, "tool", None)) and args.resolve != "switch":
-        repo.refuse(REFUSALS["bad_choice"], item=args.item)
+        repo.refuse(REFUSALS["bad_choice"], item=args.item, choices="more|split|accept")
     with land.using_worktree(repo.root(), args.item):
         top = _worktree(args.item, tool=tool)
         with checks.track_close(top, args.item) as finish:
@@ -118,9 +118,9 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         if (not choice or not reason or not reason.strip() or
                 not state.get("stop") or (state["stop"].get("choice") and not continued
                                           and state["stop"].get("by") != "default") or
-                args.dismiss or args.because or
+                args.dismiss or args.because or choice == "split" and owner_choices.split_fix(state) or
                 (choice in ("accept", "more") if stuck else choice in ("switch", "same", "narrow"))):
-            repo.refuse(nextstep.resolve_refusal(item, state, top, stuck), item=item)
+            repo.refuse(nextstep.resolve_refusal(item, state, top, stuck, choice), item=item, choices=owner_choices.review_choices(state, stuck=stuck))
         if not continued:
             plan_updated, follow_up_task = False, ""
             if choice in ("narrow", "split") and "/" in item:
@@ -216,7 +216,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             != repo.git("rev-parse", "HEAD", cwd=top)):
         share_wait(top, item, state, push=True)
     if question:
-        repo.refuse(REFUSALS["question"], item=item, question=question)
+        repo.refuse(REFUSALS["question"], item=item, question=question, choices=owner_choices.review_choices(state, stuck=True))
     if cfg["test_place"] == "ci" and not cfg["checks"]:
         repo.refuse(REFUSALS["no_checks"])
     branch, default = state["branch"], repo.default_branch(top)
@@ -570,7 +570,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     if serious:
         if stopped:
             repo.refuse(REFUSALS["hotspot"], item=item, round=round_number,
-                        question=review.stop_question(top, item, state), **stopped)
+                        question=review.stop_question(top, item, state), choices=owner_choices.review_choices(state), **stopped)
         repo.refuse(REFUSALS["blocked"], item=item, findings="; ".join(
             f"finding {review.display_number(result, n)} ({f['title'].rstrip('.')})" for n, f in serious))
     # forge-pr-check runs from the base branch, which gets Forge when adoption merges.
@@ -678,7 +678,7 @@ def _start_follow_up(top: Path, state: dict[str, Any], why: str, done: str) -> s
         os.chdir(top)
         with contextlib.redirect_stdout(out):
             task.fix_start(argparse.Namespace(why=why, done=done, slug=None, parent=repo.current_branch(top),
-                                              kind=state.get("fix_kind") or "mechanical"))
+                                              kind=state.get("fix_kind") or "mechanical", split_fix=True))
     finally:
         os.chdir(here)
     return re.search(r"Started fix (\S+)", out.getvalue())[1]
@@ -688,13 +688,13 @@ def check_stop(item: str, state: dict[str, Any], top: Path | None = None) -> Non
     """A recorded choice releases a stop; a clean review does not."""
     if state.get("stop") and "question" in state["stop"]:
         if not state["stop"].get("choice"):
-            repo.refuse(REFUSALS["stuck"], item=item, question=state["stop"]["question"])
+            repo.refuse(REFUSALS["stuck"], item=item, question=state["stop"]["question"], choices=owner_choices.review_choices(state, stuck=True))
         return
     if state.get("stop") and not state["stop"].get("choice"):
         repo.refuse(REFUSALS["hotspot"], item=item,
                     question=review.stop_question(top or _worktree(item), item, state),
                     **{"round": sum(step["step"] == "review" for step in state.get("steps", [])),
-                       **state["stop"]})
+                       **state["stop"]}, choices=owner_choices.review_choices(state))
 
 
 def stuck_round(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any]) -> None:
@@ -736,7 +736,7 @@ def stuck_stop(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                      "--", ".", ":(exclude).factory", cwd=top).splitlines()
     other = SWITCH_WORKER.get(tool, "claude")
     choices = [f"switch this item to {other.title()}", f"keep {tool.title()} for one more round",
-               "or narrow or split it"]
+               "or narrow it" if owner_choices.split_fix(state) else "or narrow or split it"]
     question = (f"{title} is stuck. It should deliver: {delivers}\n{what}\n"
                 f"The worker tried: {'; '.join(dict.fromkeys(tried)) or 'no new commits'}.\n"
                 f"Choose one: {'; '.join(choices)}.")
@@ -745,7 +745,7 @@ def stuck_stop(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     state["stop"]["wait_id"] = repo.record_event(top, item, "owner wait start", reason="stuck")
     _save(top, item, state, f"{item} is stuck; Forge asks the owner")
     share_wait(top, item, state, push=True)
-    repo.refuse(REFUSALS["stuck"], item=item, question=question)
+    repo.refuse(REFUSALS["stuck"], item=item, question=question, choices=owner_choices.review_choices(state, stuck=True))
 
 
 def branch_pr(top: Path, state: dict[str, Any]) -> dict[str, Any] | None:

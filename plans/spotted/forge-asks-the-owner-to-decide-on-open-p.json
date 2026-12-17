@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_fix_review_repair_and_split_cap.py\tTest: Verify the split cap on fixes created from sign-off findings\tforge-asks-the-owner-to-decide-on-open-p",
+      "kind": "bug",
+      "path": "tests/test_fix_review_repair_and_split_cap.py",
+      "line": 43,
+      "text": "Test: Verify the split cap on fixes created from sign-off findings",
+      "from": "blocking",
+      "item": "forge-asks-the-owner-to-decide-on-open-p",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_mixed_review_attempt_history.py\tThe test expects a finding without the scores and disposition that the board JSON includes.",
+      "kind": "bug",
+      "path": "tests/test_mixed_review_attempt_history.py",
+      "line": 52,
+      "text": "The test expects a finding without the scores and disposition that the board JSON includes.",
+      "from": "worker",
+      "item": "forge-asks-the-owner-to-decide-on-open-p",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/nextstep.py\tFollow-up: Give a valid next step when a split fix has no unanswered stop",
+      "kind": "edge",
+      "path": "src/forge/nextstep.py",
+      "line": 1163,
+      "text": "Follow-up: Give a valid next step when a split fix has no unanswered stop",
+      "from": "review",
+      "item": "forge-asks-the-owner-to-decide-on-open-p",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
