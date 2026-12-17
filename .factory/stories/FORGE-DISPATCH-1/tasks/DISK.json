@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-17T02:22:07.433385+00:00",
   "branch": "task/FORGE-DISPATCH-1-DISK",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-16T14:59:42.251586+00:00",
@@ -39,7 +40,19 @@
     {
       "at": "2026-12-17T02:22:07.414188+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-17T02:22:29.967057+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5c06a0f650182ef3191c9850cee5e6151fdaa228",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
