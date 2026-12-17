@@ -22,7 +22,7 @@
       "gain": 3,
       "harm": 2,
       "line": 22,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -32,41 +32,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a3083c0ee8c19bca833b9d58438158047298fa37a5c0ebb76f2f69023000511c",
-    "changed": "805a1081609d7027be1d1a100b86f43bc342b269784bafd7f1832c798fb1e86d",
-    "commit": "9405d4027ee30f4185739cab1db0ad39154d99dc",
+    "branch_diff": "550d74c237d5bcdead0c2da3fd896e794984825e395c5d22223b2a7be68cf711",
+    "changed": "62bd3b3ac66afe1addd30cb7f56ae82fbb0a2849cfcdfb86037f8287a5ad9678",
+    "commit": "65236d230efe7ffd5d542b5cfd0c29d1d5812f85",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 1, Harm 2\nRaise: Not done\nCase: normal use - clients reading the v1.2.66 release notes.\nLine 22 describes how Markdown edits under Forge's own `src/forge/templates/` affect full-suite CI runs. This is internal repository testing work, which the Done-when explicitly excludes. Remove that sentence while retaining the client-facing `forge ask` and Antigravity changes.",
-        "file": "src/forge/release-notes/v1.2.66.md",
-        "gain": 3,
-        "harm": 2,
-        "line": 22,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: src/forge/release-notes/v1.2.66.md covers all client-visible changes since v1.2.65 without internal work, tests, or client names",
-        "work": 1
-      }
-    ],
-    "id": "1cef44cd-388d-4683-befb-a362fb509c15",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1515323e-8181-4c28-92e8-6c879d37afc6",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "d940f31261d618ade466905c2999582fa7f58b3d7632742545584bc8fe0f07b3",
-      "product": "ac36d784d7dc137ae73e3bb6a07d8c5437cd56ab53103bf2e0fe096a7b20bc67",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "f93e3fecc6d4b5f3c7f24f9f8ee30b7c0607ea401f799949bd650a161c4c40d5",
       "proof": "94e5c1698373ab2cf654d016b35b00bd4c22949db616e89b261f5468f0b48c4b",
       "requirements": "cb983cf4f567ef19ec69562a3808ec7b176b207c837ab6e1227c885e13a702e7",
       "review_level": "P1",
       "tests_workflows": "37ee06cfaff6dcd25f184614a288c470b69877aa0d4eb3cea6d57a63c3399af7"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 1,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T18:14:45.702061+00:00",
@@ -79,6 +65,10 @@
     },
     {
       "at": "2026-12-17T19:43:29.270386+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T19:44:11.116803+00:00",
       "step": "review"
     }
   ],
