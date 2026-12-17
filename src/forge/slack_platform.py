@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import ctypes
+import errno
+import hmac
 import json
 import ntpath
 import os
@@ -66,6 +68,21 @@ INBOX_MAX_AUTH_LINE = 64 * 1024
 INBOX_PREAUTH_LIMIT = 16
 _INBOX_TOKENS: dict[int, str] = {}
 _INBOX_TOKENS_LOCK = Lock()
+_TRANSIENT_ACCEPT_ERRNOS = frozenset(
+    code for code in (
+        getattr(errno, "ECONNABORTED", None),
+        getattr(errno, "ECONNRESET", None),
+        getattr(errno, "EINTR", None),
+        getattr(errno, "EAGAIN", None),
+        getattr(errno, "EWOULDBLOCK", None),
+        getattr(errno, "EPROTO", None),
+        10004,  # WSAEINTR
+        10035,  # WSAEWOULDBLOCK
+        10053,  # WSAECONNABORTED
+        10054,  # WSAECONNRESET
+    )
+    if code is not None
+)
 
 
 def config_dir() -> Path:
@@ -728,13 +745,17 @@ def unlink_retry(path: Path) -> None:
     if os.name != "nt":
         path.unlink(missing_ok=True)
         return
+    last_error: PermissionError | None = None
     for attempt in range(_REPLACE_RETRIES):
         try:
             path.unlink(missing_ok=True)
             return
-        except PermissionError:
+        except PermissionError as error:
+            last_error = error
             if attempt + 1 < _REPLACE_RETRIES:
                 time.sleep(_REPLACE_BASE_DELAY * (attempt + 1))
+    assert last_error is not None
+    raise last_error
 
 
 def inbox_suffix() -> str:
@@ -778,6 +799,42 @@ def read_bounded_line(
         buf.extend(chunk)
         if len(buf) > max_bytes:
             return None
+
+
+def is_transient_accept_error(error: OSError) -> bool:
+    """Return True when accept() failed due to a client disconnect rather than listener failure."""
+    return (
+        error.errno in _TRANSIENT_ACCEPT_ERRNOS
+        or getattr(error, "winerror", None) in _TRANSIENT_ACCEPT_ERRNOS
+    )
+
+
+def read_inbox_request(
+    connection: socket.socket,
+    *,
+    expected_token: str | None = None,
+    max_bytes: int = INBOX_MAX_AUTH_LINE,
+    timeout: float = 2.0,
+) -> dict[str, Any] | None:
+    """Read, parse, and authenticate one bounded inbox request line, returning None on rejection."""
+    line = read_bounded_line(connection, max_bytes=max_bytes, timeout=timeout)
+    if not line:
+        return None
+    try:
+        request = json.loads(line)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(request, dict):
+        return None
+    if expected_token is not None:
+        supplied = request.get("token")
+        if (
+            not isinstance(supplied, str)
+            or not supplied.isascii()
+            or not hmac.compare_digest(supplied, expected_token)
+        ):
+            return None
+    return request
 
 
 @contextmanager
@@ -897,6 +954,30 @@ def _is_windows_abs_dir(entry: str) -> bool:
     return bool(drive) and ntpath.isabs(entry)
 
 
+def _windows_is_same_or_descendant(candidate: str | Path, root: str | Path) -> bool:
+    if _windows_same_checkout(candidate, root):
+        return True
+    starts: list[Path] = [Path(candidate)]
+    if os.name == "nt":
+        try:
+            resolved = Path(candidate).resolve()
+        except OSError:
+            resolved = None
+        if resolved is not None and str(resolved) != str(starts[0]):
+            starts.append(resolved)
+    for start in starts:
+        for ancestor in (start, *start.parents):
+            if _windows_same_checkout(ancestor, root):
+                return True
+    state_c, _ = _windows_path_identity(candidate)
+    state_r, _ = _windows_path_identity(root)
+    if state_c == "id" and state_r == "id":
+        return False
+    root_norm = _normalize_windows_spelling(root).rstrip("\\")
+    cand_norm = _normalize_windows_spelling(candidate).rstrip("\\")
+    return cand_norm == root_norm or cand_norm.startswith(root_norm + "\\")
+
+
 def _find_windows_executable(
     name: str,
     *,
@@ -904,7 +985,7 @@ def _find_windows_executable(
     path_env: str | None = None,
     pathext_env: str | None = None,
 ) -> str | None:
-    """Find an executable on Windows PATH without searching CWD or exclude_dir."""
+    """Find an executable on Windows PATH without searching CWD or checkout descendants."""
     raw_path = os.environ.get("PATH", "") if path_env is None else path_env
     raw_pathext = os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD") if pathext_env is None else pathext_env
     exts = [
@@ -912,21 +993,35 @@ def _find_windows_executable(
         for part in raw_pathext.split(";")
         if (ext := part.strip())
     ] or [".COM", ".EXE", ".BAT", ".CMD"]
+    try:
+        cwd: str | None = os.getcwd()
+    except OSError:
+        cwd = None
+
+    def _excluded(directory: str | Path) -> bool:
+        if cwd is not None and _windows_same_checkout(directory, cwd):
+            return True
+        if exclude_dir is not None and _windows_is_same_or_descendant(directory, exclude_dir):
+            return True
+        return False
+
     for raw_entry in raw_path.split(";"):
         entry = raw_entry.strip().strip('"')
-        if not _is_windows_abs_dir(entry):
-            continue
-        if exclude_dir is not None and _windows_same_checkout(entry, exclude_dir):
+        if not _is_windows_abs_dir(entry) or _excluded(entry):
             continue
         base = Path(entry)
         for ext in exts:
             for suffix in (ext, ext.lower()) if ext != ext.lower() else (ext,):
                 candidate = base / f"{name}{suffix}"
                 try:
-                    if candidate.is_file():
-                        return str(candidate)
+                    if not candidate.is_file():
+                        continue
+                    resolved_parent = candidate.resolve().parent
                 except OSError:
                     continue
+                if _excluded(resolved_parent):
+                    continue
+                return str(candidate)
     return None
 
 

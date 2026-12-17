@@ -2,7 +2,6 @@
 from collections import OrderedDict, deque
 from contextlib import contextmanager
 import hashlib
-import hmac
 import json
 import logging
 import os
@@ -546,9 +545,11 @@ class LocalInbox:
             while not stop.is_set():
                 try:
                     connection, _ = server.accept()
-                except TimeoutError:
+                except (TimeoutError, ConnectionAbortedError, ConnectionResetError, InterruptedError):
                     continue
-                except OSError:
+                except OSError as error:
+                    if not stop.is_set() and server.fileno() != -1 and slack_platform.is_transient_accept_error(error):
+                        continue
                     break
                 if not self._preauth.acquire(blocking=False):
                     try:
@@ -739,20 +740,13 @@ class LocalInbox:
                 self._preauth.release()
 
         try:
-            line = slack_platform.read_bounded_line(
+            request = slack_platform.read_inbox_request(
                 connection,
-                max_bytes=slack_platform.INBOX_MAX_AUTH_LINE,
+                expected_token=expected_token,
                 timeout=WRITE_TIMEOUT,
             )
-            if not line:
+            if request is None:
                 return
-            request = json.loads(line)
-            if not isinstance(request, dict):
-                return
-            if expected_token is not None:
-                supplied = request.get("token")
-                if not isinstance(supplied, str) or not hmac.compare_digest(supplied, expected_token):
-                    return
             _release_preauth()
             if self._on_before_request is not None:
                 self._on_before_request()
