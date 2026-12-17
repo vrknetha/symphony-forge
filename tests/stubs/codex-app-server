@@ -256,7 +256,7 @@ def main():
             reply(message, {})
         elif method == "turn/start":
             turns += 1
-            log(turn_started=time.time())
+            log(turn_started=time.time(), cwd=cwd)
             reply(message, {"turn": {"id": TURN, "items": [], "status": "inProgress"}})
             notify("turn/started", threadId=THREAD, turn={"id": TURN, "items": [],
                                                           "status": "inProgress"})

@@ -98,6 +98,16 @@ def saved_pr(branch):
     return json.loads(path.read_text("utf-8")) if path.exists() else None
 
 
+def record_poll(branch):
+    clock_path = pathlib.Path({clock_file!r})
+    log_path = pathlib.Path({runner_log!r})
+    item = branch.removeprefix("fix/").removeprefix("task/")
+    if (clock_path.exists() and log_path.exists()
+            and f"{{item}} is ready; a human merges" in log_path.read_text("utf-8").replace("/", "-")):
+        with open(here / "poll-reads.jsonl", "a", encoding="utf-8") as log:
+            log.write(json.dumps({{"branch": branch, "elapsed": float(clock_path.read_text("utf-8").strip())}}) + "\\n")
+
+
 if args[:2] == ["api", "graphql"] and "query=@-" in args:
     query = sys.stdin.read()
     if "FinishedFolders" in query:
@@ -117,6 +127,25 @@ if args[:2] == ["api", "graphql"] and "query=@-" in args:
         answer(json.dumps({{"data": {{"repository": pages}}}}))
     sys.exit(1)
 
+if args[:2] == ["api", "graphql"] and any(
+        arg.startswith("query=") and re.search(r"pullRequest\\(number:\\d+\\)", arg) for arg in args):
+    query = next(arg.removeprefix("query=") for arg in args if arg.startswith("query="))
+    repo_heads = heads()
+    found = {{}}
+    for number in re.findall(r"pullRequest\\(number:(\\d+)\\)", query):
+        data = next((row for path in (*here.glob("pr-*.json"), *here.glob("extra-prs-*.json"))
+                     for row in (json.loads(path.read_text("utf-8")) if path.name.startswith("extra-")
+                                 else [json.loads(path.read_text("utf-8"))])
+                     if row.get("number") == int(number)), None)
+        if data:
+            branch = data["headRefName"]
+            mf = merged_file(branch)
+            state = "MERGED" if mf.exists() else data.get("state", "OPEN")
+            oid = mf.read_text("utf-8") if mf.exists() else repo_heads.get("refs/heads/" + branch, "")
+            record_poll(branch)
+            found["p" + number] = {{**data, "state": state, "headRefOid": oid, "mergeable": "MERGEABLE"}}
+    answer(json.dumps({{"data": {{"repository": found}}}}))
+
 fail_view = here / "gh-fail-pr-view"
 if fail_view.exists() and args[:2] == ["pr", "view"] and len(args) > 2 and args[2] == "fix/retry-fix":
     raw = fail_view.read_text("utf-8").strip().split("|", 1)
@@ -127,14 +156,7 @@ if fail_view.exists() and args[:2] == ["pr", "view"] and len(args) > 2 and args[
         answer("", 1, msg + "\\n")
 
 if args[:2] == ["pr", "list"] and "--head" in args:
-    branch = args[args.index("--head") + 1]
-    clock_path = pathlib.Path({clock_file!r})
-    log_path = pathlib.Path({runner_log!r})
-    item = branch.removeprefix("fix/").removeprefix("task/")
-    if (clock_path.exists() and log_path.exists()
-            and f"{{item}} is ready; a human merges" in log_path.read_text("utf-8").replace("/", "-")):
-        with open(here / "poll-reads.jsonl", "a", encoding="utf-8") as log:
-            log.write(json.dumps({{"branch": branch, "elapsed": float(clock_path.read_text("utf-8").strip())}}) + "\\n")
+    record_poll(args[args.index("--head") + 1])
 
 fail_list = here / "gh-fail-pr-list"
 if fail_list.exists() and args[:2] == ["pr", "list"] and "--head" in args and args[args.index("--head") + 1] == "fix/retry-fix":
@@ -181,30 +203,49 @@ if args[:2] == ["pr", "close"] and len(args) > 2 and args[2].isdigit():
 
 if args[:2] == ["pr", "list"] and "--head" in args:
     branch = args[args.index("--head") + 1]
+    extra_path = here / ("extra-prs-" + branch.replace("/", "-") + ".json")
+    extras = json.loads(extra_path.read_text("utf-8")) if extra_path.exists() else []
     data = saved_pr(branch)
+    rows = list(extras)
     if data:
-        state = "MERGED" if merged_file(branch).exists() else data.get("state", "OPEN")
-        answer(json.dumps([{{**data, "state": state, "isDraft": False}}]))
+        mf = merged_file(branch)
+        state = "MERGED" if mf.exists() else data.get("state", "OPEN")
+        oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
+        rows.append({{**data, "state": state, "headRefOid": oid, "mergeable": "MERGEABLE", "isDraft": False}})
+    if rows:
+        answer(json.dumps(rows))
 if args[:2] == ["pr", "view"]:
     ref = args[2]
     if ref.isdigit():
-        data = next((json.loads(path.read_text("utf-8")) for path in here.glob("pr-*.json")
-                     if json.loads(path.read_text("utf-8")).get("number") == int(ref)), None)
+        data = next((row for path in (*here.glob("pr-*.json"), *here.glob("extra-prs-*.json"))
+                     for row in (json.loads(path.read_text("utf-8")) if path.name.startswith("extra-")
+                                 else [json.loads(path.read_text("utf-8"))])
+                     if row.get("number") == int(ref)), None)
         if data:
-            state = data.get("state", "OPEN")
+            branch = data["headRefName"]
+            mf = merged_file(branch)
+            state = "MERGED" if mf.exists() else data.get("state", "OPEN")
+            oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
+            pr_url = {url!r}.rsplit("/", 1)[0] + "/" + str(data.get("number", 7))
+            if "--json" in args and "state" in args[args.index("--json") + 1]:
+                record_poll(branch)
             if "--jq" in args:
                 answer(state + "\\n")
-            answer(json.dumps({{**data, "title": ref, "isDraft": False, "url": {url!r}}}))
+            answer(json.dumps({{**data, "state": state, "headRefOid": oid,
+                               "title": ref, "isDraft": False, "url": pr_url}}))
     branch = ref
     mf = merged_file(branch)
-    state = "MERGED" if mf.exists() else "OPEN"
-    oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
     data = saved_pr(branch) or {{}}
+    state = "MERGED" if mf.exists() else data.get("state", "OPEN")
+    oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
+    pr_url = {url!r}.rsplit("/", 1)[0] + "/" + str(data.get("number", 7))
+    if "--json" in args and "state" in args[args.index("--json") + 1]:
+        record_poll(branch)
     if "--jq" in args:
         answer(state + "\\n")
     answer(json.dumps({{**data, "number": data.get("number", 7), "state": state,
                        "baseRefName": "main", "headRefName": branch, "headRefOid": oid,
-                       "title": branch, "isDraft": False, "url": {url!r}}}))
+                       "title": branch, "isDraft": False, "url": pr_url}}))
 if args[:2] == ["pr", "merge"] and (here / "gh-fail-pr-merge").exists():
     answer("", 1, "error connecting to api.github.com\\n")
 if args[:2] == ["pr", "merge"]:
@@ -751,12 +792,21 @@ def test_9_trace_two_ready_pull_requests_through_the_runner(queued, custom, land
         admitted = _queue_admissions(land)
         assert sorted((row["number"], row["head"]) for row in admitted) == sorted(ready.items()), log
         assert repo.git("rev-parse", "main", cwd=tmp_path / "remote.git") == base
+        # Wait for one batched shared-watcher read covering both queued PRs before simulating merges.
+        def batched_pull_read():
+            return [call for call in land.gh_calls()[start:]
+                    if call[:2] == ["api", "graphql"]
+                    and all(f"pullRequest(number:{number})" in " ".join(call) for number in ready)]
+
+        _wait_for(batched_pull_read, timeout=30, detail=lambda: _runner_log(land))
         # Simulate GitHub's squashes only after inspecting Forge's own calls.
         for row in admitted:
             _confirm_github_merge(land, row["number"], row["head"])
         _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
         assert _queue_admissions(land) == admitted
         assert len(land.gh_calls("pr", "merge")) == len(admitted)  # Only the simulated squashes.
+        assert batched_pull_read(), land.gh_calls()[start:]
+        assert not list((repo.path / ".git" / "forge").glob("github-watch-*.sub"))
         for slug in slugs:
             assert repo.git("show", f"origin/main:{slug}/conftest.py") == f"# {slug}"
     else:

@@ -1,5 +1,8 @@
 import json
 import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -21,10 +24,11 @@ pytestmark = pytest.mark.platform
 @pytest.mark.parametrize("case", [
     "wait", "owner", "merged", "cleanup", "dirty_cleanup", "missing",
     "open_merge", "git_network", "git_refusal", "stopped_dependency", "dropped_dependency", "cleanup_refused",
+    "worker_busy",
 ])
 def test_1_runner_uses_land_outcomes_with_different_command_output(case, land, tmp_path, monkeypatch):
     _install_multi_gh(land, tmp_path)
-    policy = "agent" if case in {"merged", "cleanup_refused"} else "human"
+    policy = "agent" if case in {"merged", "cleanup_refused", "worker_busy"} else "human"
     _agent(land, f'merge = "{policy}"\n')
     notice_log = _install_notifier(land)
     waits_for_base = case in {"stopped_dependency", "dropped_dependency"}
@@ -69,6 +73,42 @@ def test_1_runner_uses_land_outcomes_with_different_command_output(case, land, t
     if case in {"owner", "missing"}:
         monkeypatch.setenv("STUB_CLAUDE_EXIT", "3")
 
+    worker_trigger = tmp_path / "worker-trigger"
+    worker_held = tmp_path / "worker-held"
+    worker_release = tmp_path / "worker-release"
+    worker_launches = tmp_path / "worker-launches"
+    probe_item = "other-work"
+    probe_merged = land.repo.bin / f"merged-fix-{probe_item}"
+    probe_tree = tmp_path / f"repo-fix-{probe_item}"
+    holder: subprocess.Popen[bytes] | None = None
+    if case == "worker_busy":
+        holder_code = f"""
+import sys, time
+from pathlib import Path
+sys.path.insert(0, {json.dumps((Path(__file__).resolve().parents[1] / "src").as_posix())})
+from forge import round_notes
+trigger = Path({json.dumps(worker_trigger.as_posix())})
+held = Path({json.dumps(worker_held.as_posix())})
+release = Path({json.dumps(worker_release.as_posix())})
+deadline = time.monotonic() + 180
+while not trigger.exists() and time.monotonic() < deadline:
+    time.sleep(0.02)
+if not trigger.exists():
+    raise SystemExit(2)
+with round_notes.hold(Path.cwd(), {ITEM!r}, "Fix"):
+    held.touch()
+    while not release.exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+"""
+        holder = subprocess.Popen(
+            [sys.executable, "-c", holder_code],
+            cwd=land.repo.path,
+            env={**os.environ, "FORGE_NO_RUNNER": "1"},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
     git_error = {
         "git_network": "fatal: The requested URL returned error: 503",
         "git_refusal": "fatal: access to the remote repository was denied",
@@ -76,9 +116,19 @@ def test_1_runner_uses_land_outcomes_with_different_command_output(case, land, t
     }.get(case, "")
     with (land.repo.bin / "sitecustomize.py").open("a", encoding="utf-8") as startup:
         startup.write(f"""
-import atexit, builtins, json, os, sys
+import atexit, builtins, json, os, sys, time
 from pathlib import Path
 if sys.argv[1:] == ['land', {ITEM!r}] and os.environ.get('FORGE_RUNNER'):
+    if {case == "worker_busy"!r}:
+        with Path({json.dumps(worker_launches.as_posix())}).open("a", encoding="utf-8") as launches:
+            launches.write(f"{{os.getpid()}}\\n")
+        trigger = Path({json.dumps(worker_trigger.as_posix())})
+        held = Path({json.dumps(worker_held.as_posix())})
+        if not trigger.exists():
+            trigger.touch()
+            deadline = time.monotonic() + 30
+            while not held.exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
     print('Child output was replaced.', flush=True)
     builtins.print = lambda *args, **kwargs: None
     if {git_error!r}:
@@ -106,38 +156,70 @@ if sys.argv[1:] == ['land', {ITEM!r}] and os.environ.get('FORGE_RUNNER'):
             atexit.register(lose_result)
 """)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
-    monkeypatch.setenv("FORGE_RUNNER_PASS", "0.5")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "3600" if case == "worker_busy" else "0.5")
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0.1")
     monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
-    assert land.repo.forge("lanes").returncode == 0
+    try:
+        assert land.repo.forge("lanes").returncode == 0
 
-    def notices():
-        return "\n".join(" ".join(notice) for notice in _notices(notice_log))
+        def notices():
+            return "\n".join(" ".join(notice) for notice in _notices(notice_log))
 
-    if case == "wait":
-        _wait_for(lambda: "https://github.com/" in notices(), timeout=45)
-        assert not merged_marker.exists()
-        _human_merge(land, tmp_path, BRANCH)
-    if waits_for_base:
-        pr = land.repo.bin / f"pr-fix-{ITEM}.json"
-        _wait_for(pr.is_file, timeout=90, detail=lambda: _runner_log(land))
-    if case == "dropped_dependency":
-        with monkeypatch.context() as without_runner:
-            without_runner.setenv("FORGE_NO_RUNNER", "1")
-            dropped = land.repo.forge("fix", "drop", BASE, "--because", "The base is no longer needed",
-                                      cwd=teammate)
-        assert dropped.returncode == 0, dropped.stdout + dropped.stderr
-    _wait_for(lambda: _runner_exited(tmp_path),
-              timeout=30 if waits_for_base else 90,
-              detail=lambda: _runner_log(land))
+        if case == "wait":
+            _wait_for(lambda: "https://github.com/" in notices(), timeout=45)
+            assert not merged_marker.exists()
+            _human_merge(land, tmp_path, BRANCH)
+        if case == "worker_busy":
+            _wait_for(lambda: worker_held.exists() and "Child output was replaced." in _runner_log(land),
+                      timeout=45, detail=lambda: _runner_log(land))
+            # Force fresh runner passes while the holder still keeps ITEM's worker lock.
+            probe = land.repo.forge("fix", "start", "Other work", "--done", "Other work merges",
+                                    "--slug", probe_item)
+            assert probe.returncode == 0, probe.stdout + probe.stderr
+            _wait_for(lambda: probe_merged.exists() and not probe_tree.exists(),
+                      timeout=90, detail=lambda: _runner_log(land))
+            assert holder is not None and holder.poll() is None
+            assert len(worker_launches.read_text(encoding="utf-8").splitlines()) == 1, _runner_log(land)
+            assert not _runner_exited(tmp_path), _runner_log(land)
+            assert not notices(), notices()
+            worker_release.touch()
+            assert holder.wait(timeout=15) == 0
+        if waits_for_base:
+            pr = land.repo.bin / f"pr-fix-{ITEM}.json"
+            _wait_for(pr.is_file, timeout=90, detail=lambda: _runner_log(land))
+        if case == "dropped_dependency":
+            with monkeypatch.context() as without_runner:
+                without_runner.setenv("FORGE_NO_RUNNER", "1")
+                dropped = land.repo.forge("fix", "drop", BASE, "--because", "The base is no longer needed",
+                                          cwd=teammate)
+            assert dropped.returncode == 0, dropped.stdout + dropped.stderr
+        _wait_for(lambda: _runner_exited(tmp_path),
+                  timeout=30 if waits_for_base else 90,
+                  detail=lambda: _runner_log(land))
+    finally:
+        if holder is not None:
+            worker_trigger.touch()
+            worker_release.touch()
+            if holder.poll() is None:
+                try:
+                    holder.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    holder.terminate()
+                    holder.wait(timeout=10)
+            assert holder.poll() is not None
     log = _runner_log(land)
     assert "Child output was replaced." in log
-    assert merged_marker.exists() == (case in {"wait", "merged", "cleanup", "dirty_cleanup", "cleanup_refused"})
-    assert tree.exists() == (case not in {"wait", "merged", "cleanup", "dirty_cleanup"})
+    assert merged_marker.exists() == (case in {"wait", "merged", "cleanup", "dirty_cleanup", "cleanup_refused", "worker_busy"})
+    assert tree.exists() == (case not in {"wait", "merged", "cleanup", "dirty_cleanup", "worker_busy"})
     summary = [notice for notice in _notices(notice_log) if "Forge runner done" in " ".join(notice)]
-    count = 1 if case in {"wait", "merged"} else 0
+    count = 2 if case == "worker_busy" else 1 if case in {"wait", "merged"} else 0
     if os.name != "nt":  # Windows has item notices only.
         assert any(f"{count} merged." in " ".join(notice) for notice in summary), log
+    if case == "worker_busy":
+        assert "needs you" not in notices().lower(), notices()
+        assert "already running" not in notices().lower(), notices()
+        assert len(worker_launches.read_text(encoding="utf-8").splitlines()) == 2, log
+        assert log.count("Child output was replaced.") == 2, log
     if case == "owner":
         assert "The worker stopped with exit code 3" in notices()
         assert log.count("Child output was replaced.") == 1

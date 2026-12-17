@@ -31,6 +31,7 @@ Report once when every open item needs the owner or no work is left.
 If it says `No work is left.`, wait for new work. Check with `forge board` or `forge next`.
 
 In a prototype repo, `forge fix start` requires `--kind ui`, `--kind backend`, or `--kind mechanical`.
+Link confirmed regressions on fixes with `--regression-of <origin>` and `--escape-kind` ([details](run-reference.md#confirmed-regressions)).
 
 `forge next` shows the next command and five rows.
 Use `forge next --offline` for local runner status and saved owner stops.
@@ -114,11 +115,11 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
-| "Connect on Slack" | Run `forge-slack` (`setup`, `listen --background`, `status`, `stop`): [Slack setup, shared channels, threads, item cards & anti-noise](run-reference.md#slack-coordinator-setup) |
+| "Connect on Slack" | Run `forge-slack` (`setup`, `listen --background`, `status`, `stop`): [Slack setup, repo `[slack]`, hot-reload, item cards & anti-noise](run-reference.md#slack-coordinator-setup) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
-Use `--new` or switch model families to start fresh. Each turn is read-only.
+Use `--new` or switch model families to start fresh. Each turn is read-only. It runs immediately on demand without joining the worker queue.
 [Read-only access](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
 [Fix branch and size rules](close-reference.md#preparing-work-and-proof).
 
@@ -304,6 +305,7 @@ Ask one question at a time, recommendation first. Save each answer before the ne
 
 - Put a choice about an item in its plan's Notes or the recorded choice:
   `forge close <item> --resolve <more|split|accept> --reason "<human's choice>"`.
+  For a fix created by splitting review or sign-off findings, use `more` or `accept`.
 - Save a standing rule or direction with `forge decision new <slug>`. Batch decision
   docs into the next fix; do not open one pull request per decision.
   For a large decision, run `forge read <decision-slug>` before acceptance. Amend the decision
@@ -683,10 +685,8 @@ If the upgrade's fix name belongs to a dropped or restored fix with no other wor
 reuses it; otherwise the refusal names the restore, close, stash or work command. Keep active
 or uncommitted work and finish the named step first.
 
-Before starting another upgrade, it removes an earlier upgrade's leftover worktree and local
-branch when its pull request has merged and the checkout has no unpushed or uncommitted work.
-An open upgrade or local work still refuses and stays in place. Ignored configuration and data
-also stay in place; only recognized cache directories may be discarded.
+Before a new upgrade, it removes a merged earlier upgrade's clean worktree and local branch,
+keeping ignored data and non-cache files; open or dirty checkouts stay and refuse.
 
 1. Ask which release to move to, recommending the newest.
 2. Follow the upgrade's `Next:` line for any steps required before installation.
@@ -704,18 +704,7 @@ also stay in place; only recognized cache directories may be discarded.
 
 Close runs the time-story backfill as part of the upgrade, with nothing extra to type: it rebuilds open items and up to 20 recently merged items from the last six weeks from git and GitHub (marked "rebuilt from history", unknown spans left unknown). If GitHub is unreachable, the next close retries the same batch; the agent then opens the board and reports what is still missing. Start-time repairs and fresh checkouts share this bound, keeping unaffected items untouched and older text intact.
 
-A repo pinned to a release unavailable from PyPI can install a newer release and then upgrade.
-Use a published release that includes the switch to PyPI. Run
-`uv tool install --force symphony-forge==X.Y.Z`, then `forge upgrade vX.Y.Z`.
-If the default branch's workflow still installs from the
-retired GitHub repository, Forge opens the upgrade pull request and the owner follows the
-[upgrade recovery steps](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#recovering-upgrades-from-the-retired-github-repository).
-Until the upgrade merges, the default branch keeps working with the new release installed.
-After it merges, older branches keep their pinned release and its rules. When Forge says the
-default branch already pins the installed release, merge `origin/<default>` into your branch to
-use that release and its rules.
-If close stops because the branch pins an older release than the default branch, run
-`forge work <item>` to merge the default branch. Then run `forge close <item>` again.
+If a repo pins a release missing from PyPI, install a published PyPI release with `uv tool install --force symphony-forge==X.Y.Z`, then run `forge upgrade vX.Y.Z`. If the default branch still installs from the retired GitHub repo, follow [upgrade recovery steps](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#recovering-upgrades-from-the-retired-github-repository). Until the upgrade merges, the default branch keeps working; afterward, older branches keep their pin until you merge `origin/<default>` into your branch (if close stops for an older pin, run `forge work <item>` then `forge close <item>`).
 
 ## Refresh dependencies
 
@@ -812,9 +801,10 @@ The first worker brief points to the standards and release notes. It includes th
 design notes for screen work and for a fix started without a kind. For work marked as non-screen,
 it points to the design files.
 
-**Finding forms.** `Simpler: <cut> → <replacement>` is P2, or P1 when a new moving part isn't
-named in the story. Untraced work: `Cut or defer: <item>`. An unmet Done-when item:
-`Not done: <item>` (P1). A missing rule-11 basic is its own P1, never `Simpler:`.
+**Finding forms.** `Simpler: <cut> → <replacement>` is P2 advice, or P1 (including on repair
+rounds) for an unnamed moving part or demonstrable substantial over-engineering. Untraced work:
+`Cut or defer: <item>`. Unmet Done-when: `Not done: <item>` (P1). A missing rule-11 basic is
+its own P1, never `Simpler:`.
 Every `Not done:` finding blocks a fix, including one about builder details.
 For a story task, a `Not done` finding blocks only when it names a covered Done-when item
 the change misses as written. A case the Done-when does not name, such as another language, platform, shell,
@@ -824,20 +814,7 @@ on the changed code still blocks under its own Raise line.
 
 ## Dropping a fix
 
-Run `forge fix drop <fix> --because "<reason>"` only if the owner agrees. Forge pushes the fix,
-records who dropped it, when and why on its branch, and closes its pull request with the reason.
-The fix leaves the board, `forge next` and the merge queue. Its name and remote branch stay.
-
-Commit all changes first. Wait for local Forge runs and finish or drop any open fixes stacked
-on this one. Forge keeps the checkout if ignored files outside rebuildable folders remain and
-lists those paths. Otherwise it removes the clean worktree and local branch.
-
-You cannot drop a merged fix. Close suggests drop only after it checks that the default branch
-has the fix's changes. Land saves local commits before replaying a fix.
-
-Run `forge fix drop <fix> --undo` to restore it. Forge restores or fast-forwards the worktree,
-records the restore and reopens any pull request it closed. Run `forge close` again if the fix was ready.
-Teammates see the change after they fetch.
+With owner agreement, run `forge fix drop <fix> --because "<reason>"` (commit changes, wait for local runs, and finish or drop stacked fixes first; merged fixes cannot be dropped). Forge pushes, records the drop, closes its PR, removes it from board/next/queue, and removes the clean worktree unless non-rebuildable ignored files remain. Land saves local commits before replay. Restore with `forge fix drop <fix> --undo` (re-run `forge close` if ready; teammates fetch to see it).
 
 ## Closing
 
@@ -859,6 +836,10 @@ See [setup for TypeScript 7, Oxlint and the testing rules](slow-ci-reference.md#
 Let the runner work. Run `forge land <item>` when told. Ask the owner when prompted.
 See [wait and recovery](run-reference.md#keeping-work-moving) and [merge conflicts](run-reference.md#keep-ci-fast).
 In Forge, fix guide conflicts in `src/forge/templates/skill.md`. For stale or conflicting entries, run `uv run --frozen forge sync`.
+
+### Run the coordinator on a VM
+
+On an authorized VM clone (Forge installed, Git/GitHub auth, approver or assignee identity), run `git fetch origin` (or `git pull --ff-only`) then plain `forge next`. Plain `forge next` wakes the detached runner as it returns so you can close the VM chat and laptop. A blocking `forge next --wait` alone cannot start the runner. From another clone, run `git fetch origin` and keep one outstanding `forge next --wait` until `No work is left.`. Reconnect to the VM to answer (`forge work <item> --note "<answer>"` or `forge close <item> --resolve ...`) under the repo's approval and merge rules; run `forge next --offline` on the VM for local notices and failures.
 
 ### Keep CI fast
 

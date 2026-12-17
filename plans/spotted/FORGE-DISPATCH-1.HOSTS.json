@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/box_ssh_rounds.py\tRefresh the SSH wait reason when the limiting resource changes\tFORGE-DISPATCH-1/HOSTS",
+      "kind": "bug",
+      "path": "src/forge/box_ssh_rounds.py",
+      "line": 325,
+      "text": "Refresh the SSH wait reason when the limiting resource changes",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/HOSTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_dispatch.py\tTest: Shared SSH capacity while the first clone is preparing its round\tFORGE-DISPATCH-1/HOSTS",
+      "kind": "bug",
+      "path": "tests/test_dispatch.py",
+      "line": 230,
+      "text": "Test: Shared SSH capacity while the first clone is preparing its round",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/HOSTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/box_ssh_rounds.py\tNot done: Each configured cloud box and remote CI destination applies its own capacity limits",
+      "kind": "edge",
+      "path": "src/forge/box_ssh_rounds.py",
+      "line": 284,
+      "text": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
+      "from": "review",
+      "item": "FORGE-DISPATCH-1/HOSTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

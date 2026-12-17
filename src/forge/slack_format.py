@@ -22,9 +22,9 @@ _KIND_PREFIX = re.compile(r"^\s*\[([A-Za-z]+)\](?:[ \t]+|(?=\r?\n|$))")
 _USER_TARGET = re.compile(r"^<@([UW][A-Za-z0-9]+)>(?:[ \t]+([^\s:]+):)?$")
 
 
-def normalize_kind(kind: str | None, *, addressed: bool) -> str:
+def normalize_kind(kind: str | None, *, addressed: bool = False) -> str:
     if kind is None:
-        return "ask" if addressed else "fyi"
+        return "fyi"
     cleaned = kind.strip().lower() if isinstance(kind, str) else ""
     if cleaned not in INTENT_LABELS:
         raise ValueError(f"Choose --kind from {', '.join(INTENT_KINDS)}.")

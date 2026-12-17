@@ -129,6 +129,10 @@ def test_5_delivered_working_style_and_mechanical_brief(repo, client_guides):
         ):
             assert rule in style
         assert not warnings.search(text)
+        assert "--regression-of" in text and "--escape-kind" in text
+        ref_text = (guide.parent / "run-reference.md").read_text("utf-8")
+        assert "## Confirmed regressions" in ref_text
+        assert "--regression-of" in ref_text and "--escape-kind" in ref_text
 
     log = install_claude(repo)
     started = repo.forge("fix", "start", "Check the mechanical brief", "--slug", "mechanical-brief",
@@ -140,6 +144,7 @@ def test_5_delivered_working_style_and_mechanical_brief(repo, client_guides):
     assert worked.returncode == 0, worked.stdout + worked.stderr
     brief = calls(log)[-1]["brief"]
     assert "You are the worker." in brief
+    assert "--regression-of" in brief and "--escape-kind" in brief
     assert not warnings.search(brief)
 
 

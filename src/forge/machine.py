@@ -159,7 +159,7 @@ def remember(top: Path) -> None:
 
 def _unblocks(top: Path, item: str) -> bool:
     """Read current plans and merge state locally; admission needs no board or GitHub history."""
-    from forge import board, plan_scope, story, task
+    from forge import board, plan_scope, story, task, work_queue
 
     landed = story.landed_ref(top)
     paths = set(repo.git("ls-tree", "-r", "--name-only", landed, "--", ".factory/stories", cwd=top).splitlines())
@@ -173,7 +173,7 @@ def _unblocks(top: Path, item: str) -> bool:
                 if story.json_of(text).get("status") == "done"}
     busy = task._started(landed, top)
     for key in keys - finished:
-        parts = task.rows(task.sections(story._plan(top, key)))
+        parts = task.rows(task.sections(work_queue.read_plan(top, key)[0]))
         for tid, part in parts.items():
             dependent = f"{key}/{tid.strip('` ')}"
             if repo.state_path(dependent) in paths:
@@ -307,10 +307,10 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
         entry["processes"] = 0
         # A test run's output goes here once it starts; the pane's Open output reads it.
         entry["output_path"] = (repository.forge_dir(repo) / f"test-{entry['id']}.log").as_posix()
-    if remote:
-        entry.update({key: remote[key] for key in ("provider", "host", "round_id")})
-        entry.update(free=True, admitted=True, remote_reserved=kind == "work")
+    from forge import box_rounds
+
     with _queue() as runs:
+        admitted_remote = bool(remote and box_rounds.admit_remote(runs, entry, remote, _admitted))
         runs.append(entry)
         if kind == "test":
             for run in runs:
@@ -319,7 +319,7 @@ def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str
                     run["suspended_by"] = entry["id"]
     _lane_event(entry, "lane joined", at=entry["joined_at"],
                 process={key: me[key] for key in ("pid", "started") if key in me})
-    if remote:
+    if admitted_remote:
         _lane_event(entry, "lane admitted", at=entry["joined_at"])
         return entry
     return _wait(entry, remote_wait=remote_wait)
@@ -379,13 +379,14 @@ def _wait(entry: dict[str, Any], *, remote_wait: Any = None) -> dict[str, Any]:
                     if kind == "test":
                         mine["processes"] = entry["processes"] = min(
                             int(os.environ.get("FORGE_TEST_CPUS") or size), size - occupied)
-                    mine.pop("remote_host", None)
-                    entry.pop("remote_host", None)
                     mine["admitted"] = entry["admitted"] = True
                 elif remote_admit is not None:
-                    entry.pop("remote_host", None)
                     mine.update(remote_admit)
                     entry.update(mine)
+                from forge import box_rounds
+                box_rounds.update_wait_state(mine, entry, kind=kind, admitted=local_ready or remote_admit is not None,
+                                             low_memory=low_memory, high_load=busy is not None, backlog=backlog,
+                                             remote_wait=remote_wait)
             if local_ready or remote_admit is not None:
                 _lane_event(entry, "lane admitted")
                 if notified:

@@ -947,11 +947,13 @@ def cleanup_merged_worktree(
     common = repo._common_path(top)
     main = common.parent
     resolved_worktree = worktree.resolve()
-    protected = {main.resolve(), top.resolve()}
+    protected = {main.resolve()} if own_merge else {main.resolve(), top.resolve()}
     if not resolved_worktree.exists():
         return CleanupResult(removed=True, message=f"Worktree at {resolved_worktree} was already removed.")
     if resolved_worktree in protected:
         return CleanupResult(removed=False, message=f"Forge kept the active checkout at {resolved_worktree}.")
+    if own_merge:
+        repo.leave_folder(resolved_worktree, main)
     if (resolved_worktree / ".gitmodules").exists():
         return CleanupResult(removed=False, message=f"Forge kept {resolved_worktree} because it has submodules.")
     if reason := _unsafe_tree_reason(resolved_worktree, check_git=False):

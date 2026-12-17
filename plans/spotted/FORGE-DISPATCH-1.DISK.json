@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner.py\tA disk error collecting child output loses the completed child's result\tFORGE-DISPATCH-1/DISK",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 541,
+      "text": "A disk error collecting child output loses the completed child's result",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/DISK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tA refused start after disk recovery leaves a stale disk blocker\tFORGE-DISPATCH-1/DISK",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 1010,
+      "text": "A refused start after disk recovery leaves a stale disk blocker",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/DISK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workqueue.py\tA commit subject alone lets recovery adopt an already-used task branch\tFORGE-DISPATCH-1/DISK",
+      "kind": "bug",
+      "path": "src/forge/workqueue.py",
+      "line": 958,
+      "text": "A commit subject alone lets recovery adopt an already-used task branch",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/DISK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workqueue.py\tFailed runner-state writes can hide a continuing disk wait from the queue\tFORGE-DISPATCH-1/DISK",
+      "kind": "bug",
+      "path": "src/forge/workqueue.py",
+      "line": 795,
+      "text": "Failed runner-state writes can hide a continuing disk wait from the queue",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/DISK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workqueue.py\tNot done: Plan check 4: A full disk leaves a partly created task checkout\tFORGE-DISPATCH-1/DISK",
+      "kind": "bug",
+      "path": "src/forge/workqueue.py",
+      "line": 978,
+      "text": "Not done: Plan check 4: A full disk leaves a partly created task checkout",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/DISK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workqueue.py\tRecovery can discard local edits to the roadmap and carried plan files\tFORGE-DISPATCH-1/DISK",
+      "kind": "bug",
+      "path": "src/forge/workqueue.py",
+      "line": 985,
+      "text": "Recovery can discard local edits to the roadmap and carried plan files",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/DISK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tGate: functional check\tFORGE-DISPATCH-1/DISK",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 405,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/DISK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tTest: Item 3 automatic SSH dispatch at laptop capacity and local dispatch at SSH capacity\tFORGE-DISPATCH-1/DISK",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 407,
+      "text": "Test: Item 3 automatic SSH dispatch at laptop capacity and local dispatch at SSH capacity",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/DISK",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
