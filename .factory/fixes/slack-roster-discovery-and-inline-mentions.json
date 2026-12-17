@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-17T09:36:34.209571+00:00",
+  "base": "3f8bcea0755f1e84db83c9a5511372848cc2faf8",
+  "branch": "fix/slack-roster-discovery-and-inline-mentions",
+  "done_when": "1) forge-slack manifest adds channels:read and users:read (and documents groups:read alongside groups:history for private channels); 2) forge-slack setup and runtime send/listen auto-discover channel human members ([people] name->U...) via conversations.members and users.info merged under explicit overrides (degrading cleanly on missing_scope for older apps with a one-line scope tip) and setup prints discovered channel bot B0... IDs for explicit [bots]/[slack.bots] approval; 3) slack_transport wakes our primary session when an authorized [bots] app mentions our user or bot ID inline even without --to or when another recipient is listed first (ignoring self-posts unless addressed to another local session) and tests assert full delivered body text; 4) forge-slack send supports multiple --to recipients (repeated --to or comma-separated) resolving names to <@USER_ID> tags; 5) synced coordinator guides (run-reference.md, skill.md) instruct coordinators to always tag people or bots with <@USER_ID> or --to <name> instead of plain names when expecting a reply, verified for new and upgraded repos",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T09:36:34.194116+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Coordinators have to hunt manually for channel U... people IDs and B0... bot IDs, authorized bot messages tagging multiple people inline without --to are dropped, --to only accepts one recipient, and guides do not warn against plain names"
+}
