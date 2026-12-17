@@ -14,6 +14,17 @@ def policy_pending(state: dict, result: dict | None = None) -> bool:
         "review": (result or state.get("review") or {}).get("id"), "round": state.get("round", 0)}
 
 
+def split_fix(state: dict) -> bool:
+    return bool(state.get("split_fix") or (state.get("stacked_on") and
+                state.get("why", "").startswith(("Review findings split from ", "Sign-off findings: "))))
+
+
+def review_choices(state: dict, *, stuck: bool = False) -> str:
+    if stuck:
+        return "switch|same|narrow" if split_fix(state) else "switch|same|narrow|split"
+    return "more|accept" if split_fix(state) else "more|split|accept"
+
+
 def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
                  base: str, rounds: int, *, fresh: bool) -> tuple[list[tuple[int, dict]], dict | None, bool]:
     """Name ordinary follow-ups and stop only for findings that still need a choice."""
@@ -26,16 +37,21 @@ def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
     fix = "/" not in item
     if fix:
         rounds = sum(bool(review.blocking(old)) for old in _history(top, item, base, result, state=state))
+    at_limit = rounds >= (1 if fix else cfg["task_review_rounds"])
+    preserved = {n for n, f in serious if score.severity(f) == "P1"
+                 and score.identity("", f["title"])[1].startswith(("test:", "simpler:"))}
+    limit_stop = at_limit and bool(preserved) and (not fix or rounds >= 2)
     changed = False
-    if rounds >= (1 if fix else cfg["task_review_rounds"]):
-        for _, finding in serious:
-            if not finding.get("required_done_when") and not score.holds(finding, "P0"):
+    if at_limit:
+        for number, finding in serious:
+            if (number not in preserved and not finding.get("required_done_when")
+                    and not score.holds(finding, "P0")):
                 finding["follow_up"] = score.ROUND_LIMIT_FOLLOW_UP
                 changed = True
         serious = review.blocking(result)
-    if rounds < 2 or not serious:
+    if not serious or (rounds < 2 and not limit_stop):
         return serious, None, changed
-    if cfg["auto_more_round"] and all(not score.holds(f, "P0") and score.priority(f) == "P1" and
+    if not limit_stop and cfg["auto_more_round"] and all(not score.holds(f, "P0") and score.priority(f) == "P1" and
                          re.search(r"^[ \t]*Raise:[ \t]*Functional\b", f["body"], re.I | re.M)
                          for _, f in serious):
         if not state.get("auto_more_round"):
@@ -65,7 +81,8 @@ def size_choice(top: Path, item: str, state: dict, files: list[str]) -> None:
     if state.get("allow_large"):
         return
     patterns = [pattern.removeprefix(":(glob)") for pattern in repo.TEST_PATHS]
-    generated = repo.generated_files(top, files) | set(sync.files(top, repo.config(top), check_syntax=False))
+    generated = repo.generated_files(top, files) | set(sync.files(
+        top, repo.config(top), check_syntax=False, ui_paths=files))
     lockfiles = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
                  "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"}
     code = sorted(path for path in files if not (
@@ -102,7 +119,7 @@ def worker_question(top: Path, item: str, pr: dict | None) -> str | None:
 
 def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     """End only the Question blocks answered by this command, here or on another machine."""
-    from forge import close, codex, nextstep, task
+    from forge import close, codex, nextstep, owner_touches, task
 
     pr = close.branch_pr(top, state) or {}
     question = worker_question(top, item, pr)
@@ -112,9 +129,13 @@ def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     remaining = [block for block in blocks if not re.search(r"\b" + re.escape(command) + r"\b", block)]
     if len(remaining) == len(blocks):
         return False
-    for wait in nextstep.wait_records(top, item, pr.get("body") or ""):
-        if wait["open"] and wait.get("event") == "worker question" and wait.get("question") == question:
-            repo.record_event(top, item, "owner wait end", wait_id=wait["id"])
+    question_id = codex.record(top, item).get("question_id")
+    waits = [wait for wait in nextstep.wait_records(top, item, pr.get("body") or "")
+             if wait["open"] and wait.get("event") == "worker question" and wait.get("question") == question]
+    for wait in waits:
+        repo.record_event(top, item, "owner wait end", wait_id=wait["id"])
+    source = waits[-1]["id"] if waits else question_id or question
+    owner_touches.capture(top, item, state, f"worker-answer:{item}:{source}")
     unanswered = "\n\n".join(remaining) or None
     identity = repo.record_event(top, item, "worker question", question=unanswered) if unanswered else None
     codex._record(codex._item_file(top, item, ".json", "Build"), question=unanswered, question_id=identity)

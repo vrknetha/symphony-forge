@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_setup.py\tFour doctor and host hook cases fail on the default branch on this machine as well.",
+      "kind": "bug",
+      "path": "tests/test_setup.py",
+      "line": 284,
+      "text": "Four doctor and host hook cases fail on the default branch on this machine as well.",
+      "from": "worker",
+      "item": "FORGE-GUIDECUT-2/PLAN",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

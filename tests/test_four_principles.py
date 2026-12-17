@@ -64,7 +64,7 @@ def test_1_the_principles_reach_the_guide_and_the_worker(repo, gh, tmp_path, pre
     worked = repo.forge("work", item, cwd=client)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     for host in (".claude", ".codex"):
-        guide = flat((client / host / "skills/forge/SKILL.md").read_text("utf-8"))
+        guide = flat((client / host / "skills/forge/plan-reference.md").read_text("utf-8"))
         for phrase in ("## Principles", "Add work only when F x H >= 2 x C. F, for the first 1,000 users",
                        "Copy `## Principles` into every app's constitution word for word",
                        "Do not add it to an approved constitution"):
@@ -118,9 +118,11 @@ def test_2_added_work_is_weighed_against_its_cost(env, adopted):
                                "Adds work: a retry; F 1 x H 1 = 1; 2 x C = 4")))
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
-    for prompt in (cold_read, flat(env.prompt())):
+    review_prompt = flat(env.prompt())
+    assert "Adds work: <what>; F <f> x H <h> = <p>; 2 x C = <c>" in cold_read
+    assert "Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>" in review_prompt
+    for prompt in (cold_read, review_prompt):
         for phrase in ("Four principles govern every change.",
-                       "Adds work: <what>; F <f> x H <h> = <p>; 2 x C = <c>",
                        "When p is less than 2 x C, score its Gain 2 or less",
                        "a cold read keeps it with its disposition in the read notes",
                        "A check that a Done-when item promises is not added work",

@@ -1,4 +1,6 @@
 """Init, sync and work deliver the after-demo instructions."""
+from guide_text import guide_with_references
+
 import re
 import shutil
 from pathlib import Path
@@ -48,8 +50,9 @@ def delivered(repo, gh, tmp_path, request):
         repo.git("add", "-A", cwd=client)
         repo.git("commit", "--allow-empty", "-q", "-m", "Upgrade the earlier client", cwd=client)
         repo.git("push", "-q", "origin", "main", cwd=client)
+    # Notification instructions are conditional on database work, so this fixture names notifications.
     started = repo.forge("fix", "start", "Check after demo guidance", "--done",
-                         "The after demo guidance is delivered", "--kind", "mechanical", cwd=client)
+                         "The notification guidance is delivered", "--kind", "mechanical", cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     client = client.parent / f"{client.name}-fix-check-after-demo-guidance"
     if request.param == "previous release":
@@ -58,7 +61,7 @@ def delivered(repo, gh, tmp_path, request):
         changed = {line.split(None, 1)[1] for line in repo.git(
             "status", "--porcelain", "-uall", cwd=client).splitlines()}
         assert changed <= LISTED  # No app file is written or removed.
-    guides = [_collapsed(client / host / "skills/forge/SKILL.md")
+    guides = [" ".join(guide_with_references(client / host / "skills/forge/SKILL.md").split())
               for host in (".claude", ".codex")]
     config = client / "forge.toml"
     config.write_text(config.read_text("utf-8").replace(
@@ -83,10 +86,10 @@ def test_2_the_guide_says_how_a_record_waits_for_a_person(delivered):
         assert guide.count(BUILT_IN) == 2
         for text in (
             "`NotificationsApi`", "`NOTIFICATIONS_API`", "`NotificationsPrincipal = { id, organisationId }`",
-            "`notify(principal, recipientAccountId, subjectId, subjectName, message, tx?)`",
-            "`resolve(principal, subjectId, tx?)`", "`NotificationsService`",
-            "`notify(account, recipient_account_id, subject_id, subject_name, message)`",
-            "`resolve(account, subject_id)`", "`GET /api/v1/notifications`", "`data: { count, items }`",
+            # The guide names both services and their transaction rules without repeating signatures.
+            "`NotificationsService`", "`app.notifications.service`", "transaction as `tx`",
+            "caller's session", "never commits", "all open entries for the subject",
+            "in the caller's organisation", "`GET /api/v1/notifications`", "`data: { count, items }`",
             "Build the list and the count in the client's design, as FORGE-NOSCREENS-1 requires.",
             "No email until the SNS story.",
             "An app without the `notifications` module gets it by hand, from these names, when a feature first needs it.",

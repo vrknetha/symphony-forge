@@ -7,6 +7,7 @@ import subprocess
 import sys
 import textwrap
 import threading
+from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
@@ -32,7 +33,11 @@ def github():
     class Handler(BaseHTTPRequestHandler):
         def respond(self, body=b""):
             calls.append((self.command, self.path, self.headers.get("Authorization"), body))
-            reply = json.dumps(answers.get(self.path.split("?")[0], {})).encode()
+            answer = answers.get(self.path.split("?")[0], {})
+            if isinstance(answer, HTTPStatus):
+                self.send_error(answer)
+                return
+            reply = json.dumps(answer).encode()
             self.send_response(200)
             self.send_header("Content-Length", str(len(reply)))
             self.end_headers()

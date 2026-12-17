@@ -35,4 +35,12 @@ def test_1_merge_finishes_cleanup_when_codex_refuses_an_archive(
     assert env.repo.git("ls-remote", "--heads", "origin", "fix/tidy-readme") == ""
     assert not where.exists()
     assert "fix/tidy-readme" not in env.repo.git("branch", "--list", "fix/tidy-readme")
-    assert not (env.repo.path / ".git" / "forge" / "ready" / f"{item}.json").exists()
+    # Cleanup used to discard the receipt even for a refused archive. Keep the
+    # outstanding conversation after the checkout goes away and cleanup runs again.
+    again = env.repo.forge("next", "--offline")
+    assert again.returncode == 0, again.stderr
+    folder = env.repo.path / ".git" / "forge"
+    receipt = json.loads((folder / "ready" / f"{item}.json").read_text("utf-8"))
+    assert receipt["tidied"] and receipt["pending_archives"] == ["thr-one"]
+    assert "thr-one" in record.read_text("utf-8")
+    assert not (folder / f"pr-body-{item}.md").exists()

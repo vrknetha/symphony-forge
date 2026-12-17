@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/machine.py\tExisting tests across 4 files still call forge stop on idle items to seed saved owner stops\tFORGE-PARTWITHDRAW-1/STOPNOTICE",
+      "kind": "bug",
+      "path": "src/forge/machine.py",
+      "line": 801,
+      "text": "Existing tests across 4 files still call forge stop on idle items to seed saved owner stops",
+      "from": "blocking",
+      "item": "FORGE-PARTWITHDRAW-1/STOPNOTICE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/machine.py\tforge stop no longer stops background runner polls for human merge, repair or full-suite waits\tFORGE-PARTWITHDRAW-1/STOPNOTICE",
+      "kind": "bug",
+      "path": "src/forge/machine.py",
+      "line": 800,
+      "text": "forge stop no longer stops background runner polls for human merge, repair or full-suite waits",
+      "from": "blocking",
+      "item": "FORGE-PARTWITHDRAW-1/STOPNOTICE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

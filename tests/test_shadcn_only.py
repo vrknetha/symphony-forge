@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from test_ci_review_screens import screen_checks
 from test_close import CLEAN, GREEN, blocked, env, finding
 from test_close import STORY_DOC
 from test_score_notes import _client_repo as setup_client
@@ -92,6 +93,7 @@ def test_4_close_refuses_a_second_ui_library(env, tmp_path, adopted):
     repo.git("commit", "-q", "-m", "Use shadcn/ui components", cwd=where)
 
     env.reviews(CLEAN)
+    screen_checks(env, where)
     allowed = env.close(item)
     assert allowed.returncode == 0, allowed.stdout + allowed.stderr
     assert len(env.review_calls()) == 1
@@ -165,6 +167,7 @@ def test_5_review_holds_a_hand_built_component(env, tmp_path, monkeypatch, adopt
     review_finding = {**finding("P1", "shadcn: DatePicker"),
                       "body": "Gain 2, Work 3, Harm 1\nA new date picker duplicates shadcn/ui."}
     env.reviews(blocked(review_finding))
+    screen_checks(env, where)
     closed = env.close(item)
     output = closed.stdout + closed.stderr
     assert closed.returncode == 1, output

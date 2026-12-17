@@ -24,6 +24,7 @@ class ClaudeAgentOptions:
     resume: str | None = None
     cwd: str | None = None
     cli_path: str | None = None
+    max_buffer_size: int | None = None
     permission_mode: str | None = None
     add_dirs: list = dataclasses.field(default_factory=list)
     env: dict = dataclasses.field(default_factory=dict)
@@ -139,6 +140,14 @@ async def query(*, prompt, options):
         subprocess.run(["git", "add", "remote-proof.json"], check=True)
         subprocess.run(["git", "commit", "-qm", "Build with Claude"], check=True)
         yield AssistantMessage([TextBlock("Claude ran Forge test")], options.model)
+        if marker := os.environ.get("STUB_CLAUDE_BUILD_WAITING"):
+            Path(marker).touch()
+        async with asyncio.timeout(75):
+            while not Path(gate).exists():
+                await asyncio.sleep(0.05)
+    if gate := os.environ.get("STUB_CLAUDE_ROUNDNOTE_GATE"):
+        if marker := os.environ.get("STUB_CLAUDE_ROUNDNOTE_WAITING"):
+            Path(marker).touch()
         async with asyncio.timeout(75):
             while not Path(gate).exists():
                 await asyncio.sleep(0.05)

@@ -1,0 +1,164 @@
+{
+  "accounting_since": "2026-12-17T10:38:47.478374+00:00",
+  "allow_large": "Owner approved fixing both the round-1 stop for Test/Simpler findings and the recursive split-fix cap together in one fix (#650).",
+  "base": "3f8bcea0755f1e84db83c9a5511372848cc2faf8",
+  "branch": "fix/forge-asks-the-owner-to-decide-on-open-p",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2839f-d915-7482-95bb-e32f2c8fa768",
+    "head": null,
+    "start": "0f925b6cfb5363c186eeca4584b43c2e512587ee"
+  },
+  "done_when": "A standalone fix gets one repair round for open P1 Test or Simpler findings before Forge stops on the second blocked review, and a fix created by splitting review or sign-off findings offers only more or accept at that stop and refuses another split, with matching guides in new and upgraded repos.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_2_split_fix_cannot_split_again() in tests/test_fix_review_repair_and_split_cap.py",
+      "file": "tests/test_fix_review_repair_and_split_cap.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 43,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify the split cap on fixes created from sign-off findings",
+      "work": 2
+    },
+    {
+      "area": "resolve_refusal() in src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 1163,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Give a valid next step when a split fix has no unanswered stop",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "342993664eede882f3fc902807fdbfc0cfffd000dbb91a2be5402c5b96d9cb60",
+    "changed": "f556e3ea079f0075c9025b9ce5a3d74050ddca8c1e3cff8461f020120a18459a",
+    "commit": "f03d449e02cb241cbb4e069efb7286a2d9bb9381",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "92152b84-22c8-46ef-a591-c408a372393a",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "0f2e4b210a44b26e038490dca2c8484782a4bae330615c0957ef5e94a9fbcd73",
+      "proof": "016780b60b4d9b5cf098d5dc5d32fc5b41fa31e85539644f2ef36a6ccb67c6d5",
+      "requirements": "e9b1e5395e8105fa8df11466570692d3958abadbdb5ca2bb70c12da6c50eb923",
+      "review_level": "P1",
+      "tests_workflows": "b1dcd618adf83d4f75bc91ec2f42ab3d8db85a9af3ad7f90f775875ec467b821"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/escapes.py",
+    "src/forge/nextstep.py",
+    "src/forge/owner_choices.py",
+    "src/forge/review.py",
+    "src/forge/stops.py",
+    "src/forge/task.py",
+    "src/forge/worker.py",
+    "tests/test_prototype_signoff_bar.py",
+    "tests/test_review_limit_and_test_skips.py",
+    "tests/test_simplicity_enforcement.py",
+    "tests/test_split_keeps_review_findings.py",
+    "tests/test_upgrade_to_installed_release.py",
+    "tests/test_worker_brief_answers_common_questions.py",
+    "tests/test_workers_fix_findings_until_close_holds.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T10:38:47.468181+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T10:50:18.392954+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T11:02:41.158154+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T11:02:41.168258+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-17T11:05:33.244685+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-17T11:05:54.203513+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T11:12:16.848000+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T11:30:30.324404+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T11:35:14.176618+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T11:51:39.486909+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-30",
+      "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-17T12:01:27.724886+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-30",
+      "step": "default branch release"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-17T11:02:41.168258+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_fix_review_repair_and_split_cap.py",
+    "reason": "Owner chose one more round to add the sign-off split test and fix the stop-check order.",
+    "wait_id": "458ef2ae-178e-4813-a9f1-f65694a0eba4",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": "4369bc8d-098d-40c3-b20c-ad3839e24202",
+    "head": "83948e2acd6f32c23821ddcec52102c03cc8937b",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "13a59e0f0561113635cd2e28",
+    "696205a4a05337019b3c9d38"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Forge asks the owner to decide on open P1 Test or Simpler findings before a worker gets a repair round, and splitting a follow-up fix can repeat the same cycle.",
+  "worker": "codex"
+}

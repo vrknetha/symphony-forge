@@ -163,7 +163,12 @@ def test_1_merge_and_land_refresh_behind_base_or_preserve_conflict(
             "Next: forge work tidy-readme to merge the default branch and continue this work, then forge close tidy-readme")
         assert len(attempts) == 1
         assert len(env.review_calls()) == before_reviews
-        assert env.repo.git("rev-parse", "HEAD", cwd=where) == first_head
+        if command == "land":
+            env.repo.git("merge-base", "--is-ancestor", first_head, "HEAD", cwd=where)
+            env.repo.git("diff", "--exit-code", first_head, "HEAD", "--",
+                         ".", f":(exclude).factory/fixes/{item}.json", cwd=where)
+        else:
+            assert env.repo.git("rev-parse", "HEAD", cwd=where) == first_head
         assert env.repo.git("status", "--porcelain", cwd=where) == ""
         assert (where / "README.md").read_text("utf-8") == (
             "Branch greeting\n\nKeep this paragraph.\n\nOld closing\n")
@@ -204,7 +209,7 @@ def test_2_behind_recovery_finishes_close_under_the_upgraded_pin_before_retrying
     # as the parent. Only the selected future release gets a different version.
     _earlier_release(env)
     selected = env.tmp / "earlier-source"
-    for name in ("repo.py", "review.py", "__init__.py"):
+    for name in ("state/settings.py", "review.py", "__init__.py"):
         shutil.copy2(ROOT / "src/forge" / name, selected / "forge" / name)
     version = selected / "forge" / "__init__.py"
     version.write_text(version.read_text("utf-8").replace(

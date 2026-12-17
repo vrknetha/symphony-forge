@@ -1,0 +1,77 @@
+{
+  "branch": "task/FORGE-ASKCONTEXT-1-GUIDE",
+  "chat": {
+    "approval": "c1eeac38102bfee0672124b3cd65d878b5a81476a077c2221d21db27287f352e",
+    "claude": null,
+    "conversation": "01a25dbc-d68b-7d61-a84c-b0786142427f",
+    "head": null,
+    "start": "3089ce351274e5fcb82569ca51847722be5e1a94"
+  },
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4ddb6648b16fca81c0886f9f78caf842fcea20af8fb46c708381bb8a96f791c8",
+    "changed": "b3aea64284bc44f27c2008f108f576fdc4fc7c3b6af23d38dcac034b1985c405",
+    "commit": "65a8a4f652de7d9eee480745871c8e8710a2ef10",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "76de5a27-2d28-4960-9ac9-d5280c289a21",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T02:14:59.333398+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T02:16:23.861792+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T02:23:15.558354+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T03:34:31.951025+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T03:39:58.027709+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T07:17:28.305814+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:26:15.969453+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T10:38:17.658141+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T10:43:33.457585+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "97a31741-25fd-41f2-8d93-794651a351b9",
+    "head": "2d63f58426e5e1c1eb014813f7eea27e98edb255",
+    "keys": {},
+    "round": 3
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

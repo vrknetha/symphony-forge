@@ -77,6 +77,9 @@ def test_1_close_and_land_wait_for_the_human_choice(env, tmp_path, monkeypatch, 
 
 @pytest.mark.parametrize("choice", ["more", "split", "accept"])
 def test_2_recorded_choice_unlocks_the_item(env, choice):
+    if choice == "more":
+        # This case reads the follow-ups on a blocked draft.
+        env.use_local_tests()
     item, where = stopped(env)
     before = len(env.review_calls())
     no_reason = env.close(item, "--resolve", choice)
@@ -231,6 +234,6 @@ def test_4_clients_receive_the_human_choice_instructions(repo, gh, tmp_path, pre
         client, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stderr
     for host in (".codex", ".claude"):
-        text = (client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
+        text = (client / host / "skills/forge/run-reference.md").read_text(encoding="utf-8")
         assert GUIDANCE in " ".join(text.split())
         assert '--resolve <more|split|accept> --reason "<human\'s choice>"' in text

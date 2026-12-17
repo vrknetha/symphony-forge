@@ -60,7 +60,9 @@ def test_3_reviews_and_reads_hold_a_query_on_another_modules_tables(env, tmp_pat
 
     with monkeypatch.context() as patch:
         patch.setattr(repo, "git", fixture_git)
-        item, where = env.start_approved_task(STORY_DOC)
+        module_doc = STORY_DOC.replace("Shoppers can save their basket with one click",
+                                       "The basket module saves a shopper's basket")
+        item, where = env.start_approved_task(module_doc)
     log = install_claude(repo)
     worked = repo.forge("work", item)
     assert worked.returncode == 0, worked.stdout + worked.stderr

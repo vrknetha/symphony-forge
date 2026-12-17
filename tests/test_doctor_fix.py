@@ -54,6 +54,7 @@ sys.exit(3)
 
 
 def _client(repo, version: str = "", workers: str = "claude") -> None:
+    repo.enable_claude_sdk()
     repo.write("forge.toml", f'version = "{version or _version(repo)}"\nworkers = "{workers}"\n'
                              f'tools = "{"both" if workers == "split" else workers}"\n'
                              'test = "true"\nchecks = ["tests"]\n')
@@ -193,6 +194,7 @@ def _a_hook_with_its_pre_forge_copy_is_a_row_not_a_traceback(repo, gh, tmp_path,
 
 
 def _sdk(repo, tmp_path, monkeypatch, workers: str) -> Path:
+    repo.enable_codex_sdk()
     _client(repo, workers=workers)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))  # never the real SDK environment
     (tmp_path / "data/forge/codex-sdk" / f"openai-codex-{SDK_PIN}" / "forge-sdk-ready").unlink()
@@ -222,6 +224,7 @@ def _the_codex_sdk_is_installed_only_where_codex_is_used(repo, gh, tmp_path, mon
 
 
 def _a_failing_sdk_install_is_a_row(repo, gh, tmp_path, monkeypatch, _):
+    repo.enable_codex_sdk()
     _client(repo, workers="codex")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     (tmp_path / "data/forge/codex-sdk" / f"openai-codex-{SDK_PIN}" / "forge-sdk-ready").unlink()
@@ -256,7 +259,11 @@ def _pr_page(*prs: tuple[str, str, str], more: str | None = None) -> str:
     for branch, head, state in prs:
         page = pages.setdefault("head_" + branch.encode().hex(), {"nodes": [], "pageInfo": {
             "hasNextPage": more is not None, "endCursor": more}})
-        page["nodes"].append({"headRefOid": head, "state": state, "a_new_field": 1})
+        page["nodes"].append({
+            "headRefOid": head, "state": state, "number": 7, "body": "",
+            "mergedAt": "2026-10-04T09:00:30Z" if state == "MERGED" else None,
+            "a_new_field": 1,
+        })
     return json.dumps({"data": {"repository": pages}})
 
 
@@ -282,15 +289,23 @@ def _a_finished_folder_with_a_lockfile_change_goes(repo, gh, tmp_path, monkeypat
     if state == "CLOSED":
         repo.git("push", "-q", "origin", "fix/done")
     _prs(gh, ("fix/done", head, state))
-    # Without --fix: only the row, and nothing removed.
+    # Without --fix: only the row, and nothing removed or saved.
     listed = repo.forge("doctor")
     assert (f"- 1 folders hold finished work: {folder}.\n  Fix: forge doctor --fix\n"
             in listed.stdout), listed.stdout
     assert _kept(repo, folder, "fix/done")
+    assert not (repo.path / ".git" / "forge" / "recovery" / "done").exists()
 
     done = repo.forge("doctor", "--fix")
     assert f"- Fixed: removed {folder}, whose pull request is {state.lower()}.\n" in done.stdout
     assert _gone(repo, folder, "fix/done")
+    copies = list((repo.path / ".git" / "forge" / "recovery" / "done").glob("saved-*"))
+    if state == "MERGED":
+        assert len(copies) == 1 and f"Saved local work to {copies[0]}." in done.stdout, done.stdout
+        repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+        assert repo.git("show", "FETCH_HEAD:uv.lock") == "version = 2"
+    else:
+        assert not copies, done.stdout
 
 
 def _clean_and_cache_only_folders_are_removed(repo, gh, tmp_path, monkeypatch, _):
@@ -345,8 +360,20 @@ def _a_folder_holding_anything_else_is_kept(repo, gh, tmp_path, monkeypatch, lef
     else:
         prs.append(("0" * 40, "OPEN"))
     _prs(gh, *(("fix/done", tip, state) for tip, state in prs))
+    if leftover in ("submodules", "open pull request"):
+        done = repo.forge("doctor", "--fix")
+        assert _kept(repo, folder, "fix/done") and "folders hold finished work" not in done.stdout
+        return
+    # Plain doctor reports dirty or locally advanced merged checkouts without saving, moving or removing them.
+    listed = repo.forge("doctor")
+    assert f"- 1 folders hold finished work: {folder}.\n  Fix: forge doctor --fix\n" in listed.stdout, listed.stdout
+    assert _kept(repo, folder, "fix/done")
+    assert not (repo.path / ".git" / "forge" / "recovery" / "done").exists()
+
     done = repo.forge("doctor", "--fix")
-    assert _kept(repo, folder, "fix/done") and "folders hold finished work" not in done.stdout
+    assert _gone(repo, folder, "fix/done"), done.stdout
+    copies = list((repo.path / ".git" / "forge" / "recovery" / "done").glob("saved-*"))
+    assert len(copies) == 1 and f"Saved local work to {copies[0]}." in done.stdout, done.stdout
 
 
 def _an_unusable_github_answer_removes_nothing(repo, gh, tmp_path, monkeypatch, answer):

@@ -261,8 +261,10 @@ def test_4_unclear_ideas_start_discovery_and_only_ideas_put_off_go_to_the_list(i
     offered = _offer(intake, "Make it wonderful")
     # Lane replies fake the model edge; the delivered instructions own the policy.
     prompt = " ".join(offered["prompt"].split())
-    for policy in ("If you can guess the problem, use your guess and state it in the reason.",
-                   "Ask one question through discovery only when you cannot guess the problem.",
+    # Only safe assumptions can replace discovery, even when a guess is possible.
+    for policy in ("State any safe assumption in the reason.",
+                   "unknown if a guess changes the outcome, authority, risk or a one-way step",
+                   "For an unknown problem, reply with Lane: discovery and a question",
                    'Use the idea list only when the owner says "later".',
                    "Never park an idea because of its size or importance."):
         assert policy in prompt
@@ -470,15 +472,17 @@ def test_6_the_shipped_guide_sends_every_idea_through_start(intake):
     repo, top, _, _, age, _ = intake
     for host in (".claude", ".codex"):
         guide = " ".join((top / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        recipes = (top / host / "skills/forge/settings-reference.md").read_text("utf-8")
         assert 'forge start "<' in guide
         assert "Never ask the human whether it is a story or a fix" in guide
         for instruction in ("Make it a story", "Make it a fix", "Do it later", "Do it now"):
-            assert instruction in guide
+            assert instruction in recipes
         assert "Plan a new story" not in guide
         assert "Fix this small thing" not in guide
-        assert "start an independent fix from any work folder" in guide
-        assert "freshly fetched remote default branch" in guide
-        assert "forge fix start --parent <branch>" in guide
+        closing = (top / host / "skills/forge/close-reference.md").read_text("utf-8")
+        assert "start an independent fix from any work folder" in closing
+        assert "freshly fetched remote default branch" in closing
+        assert "forge fix start --parent <branch>" in closing
     agents = " ".join((top / "AGENTS.md").read_text("utf-8").split())
     assert 'forge start "<' in agents
     # The short block assigns the decision to Forge. The guide still forbids asking.

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/time_records.py\tRunner-stop refresh and board usage still stop at inline Forge end markers",
+      "kind": "edge",
+      "path": "src/forge/time_records.py",
+      "line": 20,
+      "text": "Runner-stop refresh and board usage still stop at inline Forge end markers",
+      "from": "review",
+      "item": "a-review-finding-that-quotes-the-forge-e",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

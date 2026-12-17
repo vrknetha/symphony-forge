@@ -20,11 +20,11 @@ def test_1_default_runner_is_pinned_and_explicit_runner_is_preserved(repo, histo
     current = repo.forge("--version").stdout.split()[-1]
     config = config.replace('version = "v1.2.2"', f'version = "{current}"')
     # Generate the existing workflow with the earlier runner before the sync
-    # under test. Both histories start with all five jobs on ubuntu-latest.
+    # under test. Both histories start with all six jobs on ubuntu-latest.
     repo.write("forge.toml", 'runner = "ubuntu-latest"\n' + config)
     prepared = repo.forge("sync")
     assert prepared.returncode == 0, prepared.stdout + prepared.stderr
-    assert _runners(client) == ["ubuntu-latest"] * 5
+    assert _runners(client) == ["ubuntu-latest"] * 6
     if history == "explicit":
         config = 'runner = "ubuntu-latest"\n' + config
     repo.write("forge.toml", config)
@@ -32,4 +32,4 @@ def test_1_default_runner_is_pinned_and_explicit_runner_is_preserved(repo, histo
     assert (client / "forge.toml").read_text("utf-8") == config
     assert result.returncode == 0, result.stdout + result.stderr
     expected = "ubuntu-latest" if history == "explicit" else "ubuntu-24.04"
-    assert _runners(client) == [expected] * 5
+    assert _runners(client) == [expected] * 6

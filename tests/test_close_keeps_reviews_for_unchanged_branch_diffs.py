@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from conftest import FORGE_SHIM, ROOT
-from test_close import CLEAN, GREEN, STORY_DOC, blocked, body, env, finding  # noqa: F401
+from test_close import CLEAN, GREEN, STORY_DOC, blocked, body, env, finding, with_legacy_autoreview  # noqa: F401
 from test_setup import _fresh_client
 from test_story import DESIGN_IMAGE
 
@@ -82,6 +82,7 @@ def client(env, previous):
 @pytest.mark.parametrize("dismiss_before_merge", [False, True], ids=["same-command", "saved"])
 def test_1_close_keeps_review_and_dismissals_when_main_moves(env, previous, dismiss_before_merge):
     client(env, previous)
+    env.use_local_tests()
     env.commit(env.repo.path, "NEWS.md", "Old news\n")
     env.repo.git("push", "-q", "origin", "main")
     item, where = env.start_task()
@@ -149,7 +150,8 @@ def test_3_default_branch_checker_accepts_new_and_reused_reviews(env, review_bef
     # This earlier close commits the shared list, so it also needs its earlier writer.
     shutil.copy(ROOT / "tests/fixtures/spotted-before-per-change.txt", source / "forge/spotted.py")
     command = env.tmp / "base-forge"
-    command.write_text(FORGE_SHIM.format(python=sys.executable, src=str(source)), encoding="utf-8")
+    launcher = FORGE_SHIM.format(python=sys.executable, src=str(source))
+    command.write_text(with_legacy_autoreview(launcher, source), encoding="utf-8")
 
     def base_forge(*args):
         return subprocess.run([sys.executable, str(command), *args], cwd=env.repo.path,
@@ -179,6 +181,7 @@ def test_3_default_branch_checker_accepts_new_and_reused_reviews(env, review_bef
 
 
 def test_4_diff_order_preferences_do_not_invalidate_same_command_dismissals(env):
+    env.use_local_tests()
     item, where = env.start_task(changes={"app.py": "print('hello')\n", "other.py": "pass\n"})
     env.reviews(blocked(finding("P1", "Greeting is missing")))
     assert env.close(item).returncode == 1

@@ -3,14 +3,12 @@
 import shutil
 from pathlib import Path
 
+from assistant_copy import assistant_template, replace_once
+
 
 def copy_assistant_python(app: Path) -> None:
     """Apply the Python README steps to an app created by ``forge init``."""
-    skill = app / ".codex" / "skills" / "agents" / "assistant-module" / "python"
-    if not skill.exists():
-        skill = app / ".claude" / "skills" / "agents" / "assistant-module" / "python"
-    if not skill.is_dir():
-        raise AssertionError(f"the assistant template is missing from {skill}")
+    skill = assistant_template(app, "python")
 
     api = app / "apps" / "api"
     shutil.copytree(
@@ -24,7 +22,7 @@ def copy_assistant_python(app: Path) -> None:
         skill / "apps" / "api" / "tests" / "test_assistant_chats.py",
         api / "tests" / "test_assistant_chats.py",
     )
-    _replace_once(
+    replace_once(
         api / "tests" / "test_module_schemas.py",
         "EXPECTED_TABLE_SCHEMAS = (\n",
         "EXPECTED_TABLE_SCHEMAS = (\n"
@@ -36,12 +34,12 @@ def copy_assistant_python(app: Path) -> None:
     )
 
     pyproject = api / "pyproject.toml"
-    _replace_once(
+    replace_once(
         pyproject,
         '    "mcp==2.3.0",',
         '    "mcp==2.3.0",\n    "langgraph-checkpoint-postgres==3.2.0",',
     )
-    _replace_once(
+    replace_once(
         pyproject,
         "[tool.mypy]\n",
         "[[tool.importlinter.contracts]]\n"
@@ -54,18 +52,18 @@ def copy_assistant_python(app: Path) -> None:
     )
 
     migration_env = api / "migrations" / "env.py"
-    _replace_once(
+    replace_once(
         migration_env,
         "from alembic import context\n",
         "from alembic import context\n"
         "from alembic.runtime.environment import NameFilterParentNames, NameFilterType\n",
     )
-    _replace_once(
+    replace_once(
         migration_env,
         "import app.auth\n",
         "import app.assistant\nimport app.auth\n",
     )
-    _replace_once(
+    replace_once(
         migration_env,
         "def run_migrations_offline() -> None:\n",
         "def include_name(\n"
@@ -86,25 +84,25 @@ def copy_assistant_python(app: Path) -> None:
         "    )\n\n\n"
         "def run_migrations_offline() -> None:\n",
     )
-    _replace_once(
+    replace_once(
         migration_env,
         "\n        include_schemas=True,\n",
         "\n        include_schemas=True,\n        include_name=include_name,\n",
     )
-    _replace_once(
+    replace_once(
         migration_env,
         "\n            include_schemas=True,\n",
         "\n            include_schemas=True,\n            include_name=include_name,\n",
     )
 
     main = api / "app" / "main.py"
-    _replace_once(
+    replace_once(
         main,
         "from app.auth import router as auth_router\n",
         "from app.assistant import assistant_lifespan\n"
         "from app.auth import router as auth_router\n",
     )
-    _replace_once(
+    replace_once(
         main,
         "        async with manager.run():\n            yield\n",
         "        async with assistant_lifespan(\n"
@@ -114,10 +112,3 @@ def copy_assistant_python(app: Path) -> None:
         "            async with manager.run():\n"
         "                yield\n",
     )
-
-
-def _replace_once(path: Path, old: str, new: str) -> None:
-    text = path.read_text(encoding="utf-8")
-    if text.count(old) != 1:
-        raise AssertionError(f"copy step did not match one location in {path}")
-    path.write_text(text.replace(old, new), encoding="utf-8")

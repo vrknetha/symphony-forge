@@ -3,6 +3,8 @@
 Test-audit: real commands own creation and spec preservation, which the old tests
 never exercise without a roadmap entry. Only the external reader is faked.
 """
+from guide_text import guide_with_references
+
 import hashlib
 import json
 import sys
@@ -115,7 +117,7 @@ def test_1_story_without_a_spec_adds_its_roadmap_and_needs_only_its_read_loop_an
     assert "plans/roadmap.json" in repo.git("show", "--name-only", "--format=", "story/BASKET")
     assert repo.git("branch", "--list", "fix/*") == branches
     for host in (".codex", ".claude"):
-        skill = (story / host / "skills/forge/SKILL.md").read_text("utf-8")
+        skill = guide_with_references(story / host / "skills/forge/SKILL.md")
         assert "A spec is optional" in skill
 
     plan = DOC.replace("People lose their basket when they leave.",
@@ -286,5 +288,5 @@ def test_5_promotion_keeps_its_existing_roadmap_route(client, roadmap_location):
         assert repo.git("show", "task/BASKET-SPEC:basket.py") == "SAVED = True"
     assert repo.git("rev-parse", "main") == default
     for host in (".codex", ".claude"):
-        guide = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = guide_with_references(repo.path / host / "skills/forge/SKILL.md")
         assert "Promotion keeps the fix's existing roadmap entry" in " ".join(guide.split())

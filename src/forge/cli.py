@@ -12,7 +12,9 @@ import sys
 from pathlib import Path
 from typing import Any, NoReturn
 
-from forge import __version__, repo
+from forge import __version__
+from forge.git import transport as repo
+from forge.state import Refused, refuse
 import forge
 
 REFUSALS = {
@@ -25,9 +27,9 @@ REFUSALS = {
 # descriptions and handlers still belong to their owners.
 ROUTES = {
     "init": "init", "sync": "sync", "doctor": "doctor", "test": "fasttest",
-    "migrate": "migrate", "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
-    "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
-    "task start": "task", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
+    "upgrade": "upgrade", "next": "nextstep", "board": "board", "lanes": "machine", "stop": "machine",
+    "note": "live_note", "start": "intake", "ask": "ask", "story drop": "intake", "story new": "story", "story done": "story", "read": "story", "assign": "task",
+    "story approve": "approval", "task start": "task", "task withdraw": "withdraw", "task feature": "feature", "task feature-check": "feature_remove", "fix start": "task", "fix drop": "task", "fix allow-large": "task", "fix amend": "task",
     "work": "worker", "handback": "native", "close": "close", "merge": "merge", "land": "land", "release": "release",
     "spec save": "records", "spec confirm": "records", "spec measure": "records",
     "spec payback": "payback", "decision new": "records", "decision accept": "records",
@@ -39,6 +41,8 @@ ROUTES = {
 }
 GROUP_OWNERS = {"story": "story", "task": "task", "fix": "task", "spec": "records",
                 "decision": "records", "roadmap": "records", "hook": "nextstep"}
+EVERYDAY = ("start", "next", "board", "lanes", "ask", "work", "test", "close", "land", "merge")
+INTERNAL = {"hook", "handback"}
 
 
 class _Commands(argparse._SubParsersAction):
@@ -68,6 +72,15 @@ class _Commands(argparse._SubParsersAction):
         return [self._ChoicesPseudoAction(name, [], self._description(self.prefix + name))
                 for name in self._name_parser_map]
 
+    def format_root_help(self, formatter: argparse.HelpFormatter) -> str:
+        advanced = [name for name in self.choices if name not in INTERNAL and name not in EVERYDAY]
+        for title, names in (("Everyday", EVERYDAY), ("Advanced", advanced)):
+            formatter.start_section(title)
+            for name in names:
+                formatter.add_argument(self._ChoicesPseudoAction(name, [], self._description(name)))
+            formatter.end_section()
+        return formatter.format_help()
+
     def __call__(self, parser: Any, namespace: Any, values: Any, option_string: Any = None) -> None:
         name = values[0]
         if name in self._name_parser_map and self._name_parser_map[name] is None:
@@ -90,13 +103,20 @@ class _Commands(argparse._SubParsersAction):
 
 class _Parser(argparse.ArgumentParser):
     def error(self, message: str) -> NoReturn:
-        repo.refuse(REFUSALS["usage"], problem=f"{self.prog}: {message}", prog=self.prog)
+        refuse(REFUSALS["usage"], problem=f"{self.prog}: {message}", prog=self.prog)
+
+
+class _RootParser(_Parser):
+    commands: _Commands
+
+    def format_help(self) -> str:
+        return super().format_help() + "\n" + self.commands.format_root_help(self._get_formatter())
 
 
 @functools.cache
 def _parser() -> _Parser:
-    parser = _Parser(prog="forge",
-                     description="Forge takes a story from approval to a merged pull request.")
+    parser = _RootParser(prog="forge", usage="%(prog)s [-h] [--version] command ...",
+                         description="Forge takes a story from approval to a merged pull request.")
     parser.add_argument("--version", action="version", version=f"forge v{__version__}")
     declarations: dict[str, dict[str, Any]] = {}
 
@@ -111,7 +131,8 @@ def _parser() -> _Parser:
                 if isinstance(target, ast.Name) and target.id in ("COMMANDS", "GROUP_HELP")}
         return declarations[owner]
 
-    parser.add_subparsers(action=_Commands, required=True, title="commands", prefix="", load=load)
+    parser.commands = parser.add_subparsers(action=_Commands, prog=parser.prog, required=True,
+                                            help=argparse.SUPPRESS, prefix="", load=load)
     return parser
 
 
@@ -123,7 +144,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         version = repo.git("--version").removeprefix("git version ")
         match = re.match(r"(\d+)\.(\d+)", version)
         if match and tuple(map(int, match.groups())) < (2, 38):
-            raise repo.Refused(
+            raise Refused(
                 f"Found Git {version}. Forge needs Git 2.38 or newer. Install a newer Git on this runner. "
                 "On Ubuntu, run sudo add-apt-repository -y ppa:git-core/ppa, "
                 "then sudo apt-get update and sudo apt-get install -y git.", "")
@@ -147,13 +168,41 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                                        "FORGE_GIT_CHECKED": str(int(git_checked))}).returncode
     args, extra = _parser().parse_known_args(argv)
     if extra and not args.words.startswith("hook "):
-        repo.refuse(REFUSALS["usage"],
-                    problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
-                    prog=f"forge {args.words}")
+        refuse(REFUSALS["usage"],
+               problem=f"forge {args.words}: unrecognized arguments: {' '.join(extra)}",
+               prog=f"forge {args.words}")
     args.args = extra
+    waiting = args.words == "next" and args.wait and not args.watch
+    if args.words == "next" and (args.move or args.before or args.after):
+        if (len(args.move or []) != 1 or len(args.before or []) + len(args.after or []) != 1
+                or args.wait or args.offline or args.queue or args.watch):
+            refuse(REFUSALS["usage"], prog="forge next",
+                   problem="Use --move ITEM with either --before OTHER or --after OTHER and no other options")
+        args.queue = True
+    if (top and not waiting and args.words != "note" and not args.words.startswith("hook ")
+            and not getattr(args, "dry_run", False)
+            and not (args.words == "next" and args.move)
+            and Path(top, "forge.toml").is_file()):
+        from forge import event_log
+
+        event_log.retain_local(Path(top), share_history=args.words in ("board", "next"))
+    if args.words == "next" and args.watch:
+        from forge import runner_view
+
+        return runner_view.watch(args, top)
+    if args.words == "next" and args.queue and (args.wait or args.offline):
+        refuse(REFUSALS["usage"], prog="forge next",
+               problem="Use --queue on its own. Remove --wait or --offline")
+    if args.words == "next" and args.offline:
+        if args.wait:
+            refuse(REFUSALS["usage"], prog="forge next",
+                   problem="Use --offline or --wait. Remove one of these options")
+        from forge import stops
+
+        return stops.offline_report(repo.root())
     if args.words == "close" and args.reviewer and (args.show or args.no_review or args.resolve):
-        repo.refuse(REFUSALS["usage"], prog="forge close",
-                    problem="--reviewer cannot be used with --show, --no-review or --resolve")
+        refuse(REFUSALS["usage"], prog="forge close",
+               problem="--reviewer cannot be used with --show, --no-review or --resolve")
     if args.words == "work":
         from forge.worker import stop_signals
         holding.enter_context(stop_signals(args))
@@ -164,10 +213,19 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
     if args.words == "close" and getattr(args, "show", False):  # reads the saved review only, so no pin check
         from forge import review_skip
         return review_skip.show(args)
+    if args.words in ("work", "land") and getattr(args, "note", None) is not None:
+        from forge import round_notes
+
+        item = args.item if args.words == "work" else (
+            args.item[0] if len(args.item) == 1 and not args.all else None)
+        if item is not None and round_notes.route(item, args.note, holding):
+            return 0
     if args.changes and not args.words.startswith("hook ") and args.words != "release":
+        from forge.repo import check_pin
+
         named = getattr(args, "item", None) or ""
-        repo.check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
-                       words=args.words, tool=getattr(args, "tool", None))
+        check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
+                  words=args.words, tool=getattr(args, "tool", None))
     module, name = args.handler.split(":")
     try:
         function = getattr(importlib.import_module(f"forge.{module}"), name, None)
@@ -176,8 +234,8 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             raise
         function = None
     if function is None:
-        repo.refuse(REFUSALS["not_built"], command=args.words)
-    wake_runner = args.words not in ("test", "release") and (
+        refuse(REFUSALS["not_built"], command=args.words)
+    wake_runner = not waiting and args.words not in ("test", "release", "task withdraw", "note") and (
         not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
     try:
         with contextlib.ExitStack() as command:
@@ -193,13 +251,13 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             stops.lift(Path.cwd(), args.item, keep_stop=True)
         # Give the command first use of its checkout. These commands and hooks own their cleanup.
         if (result == 0 and top and not args.words.startswith("hook ") and not getattr(args, "dry_run", False)
-                and args.words not in ("doctor", "land", "next", "start", "release")):
+                and args.words not in ("doctor", "land", "next", "start", "release", "note")):
             from forge import doctor
 
             requested = (args.item,) if args.words in ("close", "merge") else ()
             if removed := doctor.tidy_finished(Path(top), requested=requested, all_prs=False):
                 print(f"Removed {removed} finished folders.", file=sys.stderr)
-        if result == 0 and args.words in ("init", "migrate", "sync", "next") and not getattr(args, "dry_run", False):
+        if result == 0 and not waiting and args.words in ("init", "sync", "next"):
             from forge import machine
 
             machine.remember(Path.cwd())
@@ -207,7 +265,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             from forge import runner
             runner.wake(Path.cwd())
         return result
-    except repo.Refused as refusal:
+    except Refused as refusal:
         # A held part: start the runner, which waits for a passing full run and carries the part on.
         if args.words in ("land", "merge"):
             from forge import merge, runner, stops
@@ -219,10 +277,6 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
                         stops.lift(Path.cwd(), item, keep_stop=True)
                 runner.wake(Path.cwd())
         raise
-    except subprocess.CalledProcessError as exc:
-        # A git (or gh) failure the command didn't expect: show what the tool said.
-        repo.refuse(REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
-                    problem=(exc.stderr or exc.stdout or f"exit code {exc.returncode}").strip())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -233,7 +287,20 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with repo.command_cache(), contextlib.ExitStack() as holding:
             return _run(argv, holding)
-    except repo.Refused as refusal:
+    except (Refused, subprocess.CalledProcessError) as error:
+        if isinstance(error, Refused):
+            refusal = error
+        else:
+            # Keep the Git or GitHub diagnostic even when pin selection fails before dispatch.
+            problem, step = REFUSALS["failed"]
+            command = " ".join(map(str, error.cmd[:2]))
+            detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
+            refusal = Refused(problem.format(command=command, problem=detail), step)
+        words = sys.argv[1:] if argv is None else argv
+        if len(words) == 2 and words[0] == "land":
+            from forge import land_outcome
+
+            land_outcome.refused(words[1], refusal)
         print(refusal, file=sys.stderr)
         return refusal.code
     except KeyboardInterrupt:  # Ctrl-C: the human stopped it on purpose, so no traceback

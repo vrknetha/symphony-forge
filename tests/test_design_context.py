@@ -121,8 +121,8 @@ def run_design_flow(env, monkeypatch, sdk_data, family, adopted, starter, none):
         prompt = (_sent(codex_log, "turn/start")[-1]["input"][0]["text"] if family == "codex"
                   else calls(claude_log)[-1]["brief"])
         briefs.append(prompt)
-        # The first backend brief now names the files. Review and continued context stay inline.
-        context(prompt, folder, inline=not none or round_index > 0)
+        # Unchanged documents used to repeat on every turn. Only the first UI brief needs them.
+        context(prompt, folder, inline=not none and round_index == 0)
         assert f"{folder}{'canvas' if none else 'screen'}.svg" in prompt
         if not none:
             # Both briefs now scope fields to Build now / named Done-when screens.
@@ -133,6 +133,19 @@ def run_design_flow(env, monkeypatch, sdk_data, family, adopted, starter, none):
                          "theme tokens, type and colours", "app's theme file"):
                 assert text in prompt, text
             assert ("apps/web/src/index.css" in prompt) == starter
+            if not adopted and round_index == 0:
+                first = " ".join(prompt.split())
+                for trigger in (
+                    "Build motion with `animate`", "moving elements with `choreograph`",
+                    "gestures with `gestures`", "useful motion with `find-animation-opportunities`",
+                    "existing motion with `review-animations`", "motion fixes with `improve-animations`",
+                    "needless motion with `remove-animations`", "dropped frames with `animation-performance`",
+                    "content that jumps with `fix-layout-shift`", "phone browser behavior with `mobile-native`",
+                    "difficult data using `break-ui`", "UI library with `pick-ui-library`",
+                    "`animate-expo` for React Native and Expo motion", "`write-swift` for Swift code",
+                ):
+                    assert trigger in first, trigger
+                assert f".{family}/skills/forge/prototype-reference.md" in prompt
         else:
             assert "context only" in prompt.lower()
     if not none:

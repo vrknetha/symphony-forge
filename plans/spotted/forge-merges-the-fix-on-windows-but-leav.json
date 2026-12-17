@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: The unchanged worker-and-size-questions test passes in the installed-forge job on windows-latest, merged fix's worktree gone\tforge-merges-the-fix-on-windows-but-leav",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 175,
+      "text": "Not done: The unchanged worker-and-size-questions test passes in the installed-forge job on windows-latest, merged fix's worktree gone",
+      "from": "blocking",
+      "item": "forge-merges-the-fix-on-windows-but-leav",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

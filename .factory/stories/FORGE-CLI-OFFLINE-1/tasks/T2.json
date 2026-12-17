@@ -1,0 +1,48 @@
+{
+  "branch": "task/FORGE-CLI-OFFLINE-1-T2",
+  "chat": {
+    "approval": "63d4cc5e3e84a4d14d0c9b039df8c8ea122281a07f6d515a28e6313d3bd20e91",
+    "claude": null,
+    "conversation": "01a24d46-b893-7142-a101-5c9c58a5f2ef",
+    "head": null,
+    "start": "3e2031e1a9fe5ea5f4ac3ffe68e11eb99b7e521a"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "705a07c19dfa35941fc1656c89fa4eae0014e0e9e201764aaae7122ed318ef77",
+    "changed": "0e3d455439a81e0dbde870bb0d32e9c8f28fca5e0d7c4d87d13b65ea19369b7a",
+    "commit": "9e000b4957ea73463335e4a1b7397427b66c1a59",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c987d8ee-a464-49e8-a250-f829a35fc75e",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T21:32:53.987336+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T21:33:28.186455+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T21:41:25.466034+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "525beeeecc89c9df8da547e257e784f696d4a7eb",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

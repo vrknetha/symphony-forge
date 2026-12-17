@@ -55,6 +55,6 @@ def test_7_signoff_uses_repository_tool_and_its_review_defaults(
     options = dict(zip(call["args"][::2], call["args"][1::2]))
     assert options["--engine"] == family
     if family == "claude":
-        assert (options["--model"], options["--thinking"]) == ("claude=claude-opus-5-5", "claude=high")
+        assert (options["--model"], options["--thinking"]) == ("claude=claude-sonnet-5-5", "claude=high")
     else:
         assert "--model" not in options and "--thinking" not in options

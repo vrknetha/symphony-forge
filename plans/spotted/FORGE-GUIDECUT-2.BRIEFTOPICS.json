@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/brief.md\tGate: test_module_tables_review::test_3 now fails because the module-boundary rule moved into the database block\tFORGE-GUIDECUT-2/BRIEFTOPICS",
+      "kind": "bug",
+      "path": "src/forge/templates/brief.md",
+      "line": 710,
+      "text": "Gate: test_module_tables_review::test_3 now fails because the module-boundary rule moved into the database block",
+      "from": "blocking",
+      "item": "FORGE-GUIDECUT-2/BRIEFTOPICS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worker.py\tFollow-up: `--kind backend` fixes with plain wording lose the database, module-boundary and notification rules",
+      "kind": "edge",
+      "path": "src/forge/worker.py",
+      "line": 856,
+      "text": "Follow-up: `--kind backend` fixes with plain wording lose the database, module-boundary and notification rules",
+      "from": "review",
+      "item": "FORGE-GUIDECUT-2/BRIEFTOPICS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -21,8 +21,8 @@ def test_5_setup_asks_growth_questions_only_where_the_notes_leave_them_open(clie
         "A later story reads these notes before it plans modules, jobs or links."
     )
     for host in (".claude", ".codex"):
-        guide = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
-        constitution = guide.split("\n## App constitution\n")[1].split("\n## Upgrade Forge\n")[0]
+        guide = (client / host / "skills/forge/plan-reference.md").read_text("utf-8")
+        constitution = guide.split("\n## App constitution\n", 1)[1]
         assert paragraph in " ".join(constitution.split())
         outline = constitution.split("```markdown\n")[1].split("```", 1)[0]
         assert "\n## Growth notes\n" in outline

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_doctor_fix_files.py\tThe first doctor call in the repair review test can time out and leave a Codex SDK install running.",
+      "kind": "bug",
+      "path": "tests/test_doctor_fix_files.py",
+      "line": 45,
+      "text": "The first doctor call in the repair review test can time out and leave a Codex SDK install running.",
+      "from": "worker",
+      "item": "a-conflict-in-an-old-forge-part-drop-rec",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

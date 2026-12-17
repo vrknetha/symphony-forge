@@ -63,9 +63,16 @@ def test_1_review_and_cold_read_weigh_likelihood(env, adopted):
                  "contradicts itself or a recorded decision.")
     review_done = ("- Not done: an unmet owner-approved Done-when item, quoted as written "
                    "in the finding's title.")
+    review_simplicity = ("- Simplicity: demonstrable, substantial over-engineering in the diff "
+                         "(duplicate helper, custom parser/cache/state machine where an existing "
+                         "path works, dead wrapper/layer, or speculative persistence/recovery not "
+                         "required by Done-when), naming the removable code, simpler replacement "
+                         "or existing helper, preserved behavior, and meaningful cost avoided.")
     assert cold_done in boundary[0]
     assert review_done in boundary[1]
-    assert boundary[0].replace(cold_done, "") == boundary[1].replace(review_done, "")
+    assert review_simplicity in boundary[1]
+    assert " ".join(boundary[0].replace(cold_done, "").split()) == " ".join(
+        boundary[1].replace(review_done, "").replace(review_simplicity, "").split())
     for rule in ("Report exactly what falls inside this boundary: nothing outside it, and nothing "
                  "inside it left out.",
                  "- Functional: a defect on a path people or agents normally hit",
@@ -110,7 +117,7 @@ def test_1_review_and_cold_read_weigh_likelihood(env, adopted):
     assert "A finding inside What counts is cut or deferred." in notes
 
     # The coordinator guide synced into the repo holds the orchestrator to the same boundary.
-    for guide in (where / ".claude/skills/forge/SKILL.md", where / ".codex/skills/forge/SKILL.md"):
+    for guide in (where / ".claude/skills/forge/close-reference.md", where / ".codex/skills/forge/close-reference.md"):
         text = flat(guide.read_text("utf-8"))
         assert ("every finding at the bar (Proposed \"fix now\" or \"fix this round\") gets a fix round "
                 "with `forge work <item>`, whatever its priority") in text, guide

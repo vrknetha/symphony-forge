@@ -1,0 +1,50 @@
+{
+  "accounting_since": "2026-12-16T04:46:24.419106+00:00",
+  "base": "de5d0a94ce085b4a38f2bd5fd95bdc842d1fc2e0",
+  "branch": "fix/fix-lanes-honest-waiting-state",
+  "done_when": "When a queued run has place 0 but is not yet admitted (waiting for memory or machine load), forge lanes reports it as waiting (naming memory or machine load) rather than running, keeping machine.py within the 1,200-line ceiling and preserving existing forge lanes --json keys.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ddad7060ba28d1a73ecc433547216f93bca83c727cbde92beb5d22b548d17128",
+    "changed": "0fa391a797fd6ee11863cb804fc657341542d935b168dee78f8f0e75b28974c5",
+    "commit": "17bcf2758a945259437bed226440be9c5b491f8f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "6ef166e5-4f80-4b5a-98d6-23184a3a16f3",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T04:46:24.400748+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T04:46:52.300831+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T04:54:38.942114+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "5cc9bf2ca5fe59be97fb97c070a6ee578c530b3d",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Make forge lanes report waiting on memory or machine load instead of running when a front-of-line entry is not yet admitted",
+  "worker": "antigravity"
+}

@@ -12,11 +12,11 @@ describe('format helpers', () => {
 
   it("formats exact decimal money with each currency's own fraction digits", () => {
     for (const [amount, currency, expected] of [
-      ['1234.5600', 'USD', 'USD 1,234.56'],
-      ['-0.0500', 'USD', 'USD -0.05'],
-      ['1234', 'JPY', 'JPY 1,234'],
-      ['12345678901234.5650', 'USD', 'USD 12,345,678,901,234.57'],
-      ['1.2345', 'KWD', 'KWD 1.235'],
+      ['1234.5600', 'USD', 'USD\u00A01,234.56'],
+      ['-0.0500', 'USD', 'USD\u00A0-0.05'],
+      ['1234', 'JPY', 'JPY\u00A01,234'],
+      ['12345678901234.5650', 'USD', 'USD\u00A012,345,678,901,234.57'],
+      ['1.2345', 'KWD', 'KWD\u00A01.235'],
     ]) {
       expect(formatMoney(amount, currency)).toBe(expected);
     }

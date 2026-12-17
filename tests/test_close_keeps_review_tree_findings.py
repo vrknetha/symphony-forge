@@ -34,7 +34,7 @@ def test_1_close_keeps_a_finding_through_the_temporary_review_tree(env, monkeypa
     for name in ("TMPDIR", "TMP", "TEMP"):
         monkeypatch.setenv(name, alias.as_posix())
     tool = Path(os.environ["AUTOREVIEW"])
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
+    fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
     assert (fixture / ".upstream-sha").read_text("utf-8").strip() == PIN
     shutil.copyfile(fixture / "scripts/autoreview", tool)
     calls = env.tmp / "model-calls.jsonl"

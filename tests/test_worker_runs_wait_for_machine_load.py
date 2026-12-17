@@ -88,6 +88,7 @@ def test_probe(n):
     (False, "claude"), (False, "codex")],
     indirect=["lane_adapter"], ids=["claude-new-repo", "codex-new-repo"])
 def test_2_a_worker_s_test_runs_use_at_most_two_processes(env, tmp_path, person, lane_adapter, adopted):
+    env.repo.enable_claude_sdk()
     repo = env.repo
     _release(env, adopted, lane_adapter)
     machine_cores(repo, 8)

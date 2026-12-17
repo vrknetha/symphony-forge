@@ -21,9 +21,59 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
             ("slow-ci-reference.md", "Upgrade to the record-commit rerun fix"),
             ("prototype-reference.md", "the plan's demo steps come from the newest"),
             ("adopt-reference.md", "A script that runs only the changed test files must not be"),
+            ("run-reference.md", "## Slack coordinator setup"),
         ):
-            assert f"]({name})" in actions, name
-            assert rule in (folder / name).read_text(encoding="utf-8"), name
+            assert f"]({name}" in actions, name
+            text = (folder / name).read_text(encoding="utf-8")
+            assert rule in text, name
+            if name == "run-reference.md":
+                for expected in (
+                    "forge-slack manifest",
+                    "forge-slack setup",
+                    "forge-slack status",
+                    "forge-slack stop",
+                    "listen --background",
+                    "[people]",
+                    "Shared-channel multi-project routing",
+                    "Active thread-follow replies",
+                    '"via": "thread_follow"',
+                    "Enriched item cards",
+                    "Unblocks:",
+                    "message.channels",
+                    "channels:history",
+                    "reactions:write",
+                    "reinstall the app to the workspace",
+                    "message.groups",
+                    "groups:history",
+                    "0600",
+                    "xapp-",
+                    "xoxb-",
+                    "coordinator_name",
+                    "separate Slack app",
+                    "main = false",
+                    "Antigravity",
+                    "T3 Code · Codex",
+                    "forge-slack listen",
+                    "forge-slack wait",
+                    "forge-slack bind",
+                    "codex resume",
+                    "--replace",
+                    "--session <session> --thread <thread_ts> --ack-ts <ts> --kind <kind>",
+                    "`fyi` (default for `forge-slack send`, including addressed `--to` messages), `ask` (pass explicit `--kind ask` or start the message with `[ask]`), `handoff`, `blocked`, `decision`, `claimed`, or `shipped`",
+                    "Slack-flattened single-line Block Kit fallback envelopes",
+                    "even when a human message begins with another user or bot mention",
+                    "dry developer wit",
+                    "zero puns",
+                    "starting work",
+                    "still running",
+                    "retrying CI",
+                    "thanks / got it",
+                    "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
+                    "3 turns",
+                    "--kind decision",
+                    "approval or merge gates",
+                ):
+                    assert expected in text, expected
 
         for rule in (
             "| Topic | Question | Options (default first) | Ask by |",
@@ -32,11 +82,13 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
             "Forge commands remove finished work folders",
             "### Keep CI fast",
             "`forge land <item> <item> ...`",
-            "merge train",
+            "Forge checks each direct merge against the current default branch.",
             "`forge land --all`",
             "Queued checks keep their place",
             "conflict",
             "claim",
             "`forge assign <KEY/TASK> <login>`",
+            "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)",
+            "item cards & anti-noise",
         ):
             assert rule in guide

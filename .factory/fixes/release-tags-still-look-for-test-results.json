@@ -1,0 +1,100 @@
+{
+  "base": "85ff27931798047eb19c41ee3debe04ec384e1b8",
+  "branch": "fix/release-tags-still-look-for-test-results",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c32-88c4-7283-ab13-e5a4efe82d8c",
+    "head": null,
+    "start": "18e52c0855b8e4f2eaa64368c588b0d1f155f1c8"
+  },
+  "done_when": "After confirming both findings with a repository search and Git history, remove the proof-reuse script, its workflow step and all six guards, and the obsolete Codex smoke concurrency block while preserving workflow triggers, test commands, and independent manual runs.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_own_workflow_cancels_only_superseded_runs_of_the_same_pr_and_event() in tests/test_ci_cancels_superseded_pull_request_runs.py",
+      "file": "tests/test_ci_cancels_superseded_pull_request_runs.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 44,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Remove 38 obsolete test entries from .test_durations",
+      "work": 1
+    },
+    {
+      "area": ".github/workflows/forge-next.yml",
+      "file": ".github/workflows/forge-next.yml",
+      "gain": 1,
+      "harm": 1,
+      "line": 35,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler (existing): unused proof-reuse permissions and full checkout depth in forge-next.yml",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "cb1a51cc6aaa746e9a80e8f6af68d65583fee5a5da560ad89d3dc5c4f126f7e7",
+    "changed": "94f505ff040c3eaf408629aeb9c0871d62462b0fb8937ec085b1d33c6e50e540",
+    "commit": "100654dd131083f7fa8d5f9f19cceccba988c9da",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "718738ef-5d81-4997-bd77-449a1d257346",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    ".github/reuse-test-proof.py",
+    ".github/workflows/codex-smoke.yml",
+    ".github/workflows/forge-next.yml",
+    "tests/test_ci_cancels_superseded_pull_request_runs.py",
+    "tests/test_ci_reuses_proof_without_pr_snapshots.py",
+    "tests/test_ci_reuses_tested_trees.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T16:23:52.010074+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T16:31:48.164272+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T16:37:33.273902+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T17:10:17.138062+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T17:12:56.656860+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "6e2676a0-69f1-4454-a098-75a3019a01d4",
+    "head": "b7682f6317e4ecddd8e71ccbe558f1dad431ccfa",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Release tags still look for test results from main pushes that forge-next no longer runs, and Codex smoke still has pull request cancellation rules even though it runs only by hand.",
+  "worker": "codex"
+}

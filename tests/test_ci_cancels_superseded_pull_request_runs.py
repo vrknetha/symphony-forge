@@ -41,9 +41,8 @@ def assert_pr_concurrency(workflow):
 
 
 # forge-next's concurrency contract: test_ci_limits_pull_requests_to_linux.py.
-@pytest.mark.parametrize("name", ["forge", "codex-smoke"])
-def test_1_own_workflows_cancel_only_superseded_runs_of_the_same_pr_and_event(name):
-    assert_pr_concurrency((ROOT / f".github/workflows/{name}.yml").read_text("utf-8"))
+def test_1_own_workflow_cancels_only_superseded_runs_of_the_same_pr_and_event():
+    assert_pr_concurrency((ROOT / ".github/workflows/forge.yml").read_text("utf-8"))
 
 
 @pytest.mark.parametrize("adoption", ["new"])
@@ -63,6 +62,7 @@ def test_2_init_and_previous_release_sync_ship_pr_concurrency(repo, gh, tmp_path
         (old / "src/forge/cli-py.txt").rename(old / "src/forge/cli.py")
         _install(repo.bin, "old-forge", FORGE_SHIM.format(
             python=sys.executable, src=str(old / "src")))
+        repo.enable_sdks()
         previous = subprocess.run([sys.executable, str(repo.bin / "old-forge"), "sync"],
                                   cwd=repo.path, capture_output=True, text=True, timeout=60)
         assert previous.returncode == 0, previous.stdout + previous.stderr

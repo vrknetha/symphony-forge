@@ -67,7 +67,7 @@ def test_1_merge_waits_for_combined_ci_without_laptop_tests(env, tmp_path, previ
     (env.repo.bin / "default-moved").write_text(advanced, encoding="utf-8")
     waiting = (run(check, None, "queued") if configuration == "rename" else run(check, "failure"))
     env.checks([waiting, run("forge-pr-check")])
-    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]",
+    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", "--include",
                    f"repos/{{owner}}/{{repo}}/commits/{original}/check-runs?per_page=100",
                    stdout="".join(json.dumps(check) + "\n" for check in
                                   [run(check), run("forge-pr-check")]))

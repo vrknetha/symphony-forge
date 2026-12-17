@@ -1,0 +1,48 @@
+{
+  "branch": "task/FORGE-GUIDECUT-2-PLAN",
+  "chat": {
+    "approval": "69371c1268f3826eee161cb08d43a440888fb56076de338ab70d6b142738604a",
+    "claude": null,
+    "conversation": "01a2453d-7db9-7b91-a9ca-d10b0d92b9fb",
+    "head": null,
+    "start": "e779d8259ca3a9ae87ccd02eb3ff0bd363758e0a"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a5e63cf321376aa183b58be7d58c8e7f095f8bebdf5a4fae587971036e628ea7",
+    "changed": "e46c646e00a1967f4ea71aa09752bf3d647a23a0fdfb21cdcf6d9472ed009884",
+    "commit": "82496dd39c14028b5c5945833427a058cfa3ea4b",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2d248a34-70f8-46ea-b58c-bc36d19aa9a0",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-05T08:05:46.316080+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T08:06:25.201003+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T08:40:30.250525+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "a093ff6426e23a3266ef26e4b2c8ba3e26e2f55b",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

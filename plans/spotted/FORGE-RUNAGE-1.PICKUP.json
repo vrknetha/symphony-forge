@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/installed_release.py\tSix other companion/upgrade tests still set UV_NO_INDEX=1, which uv ignores and can reach PyPI when the current version is published.",
+      "kind": "bug",
+      "path": "tests/installed_release.py",
+      "line": 31,
+      "text": "Six other companion/upgrade tests still set UV_NO_INDEX=1, which uv ignores and can reach PyPI when the current version is published.",
+      "from": "worker",
+      "item": "FORGE-RUNAGE-1/PICKUP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tStandard: Keep internal record formats out of tests\tFORGE-RUNAGE-1/PICKUP",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 996,
+      "text": "Standard: Keep internal record formats out of tests",
+      "from": "blocking",
+      "item": "FORGE-RUNAGE-1/PICKUP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tTest: An eligible approved part and an eligible started fix both move forward after eight idle days without an owner reminder.\tFORGE-RUNAGE-1/PICKUP",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 995,
+      "text": "Test: An eligible approved part and an eligible started fix both move forward after eight idle days without an owner reminder.",
+      "from": "blocking",
+      "item": "FORGE-RUNAGE-1/PICKUP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tFollow-up: Refresh both checked-in Forge guides",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 149,
+      "text": "Follow-up: Refresh both checked-in Forge guides",
+      "from": "review",
+      "item": "FORGE-RUNAGE-1/PICKUP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

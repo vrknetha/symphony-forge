@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import ROOT
+from conftest import ROOT, prepared_pnpm_environment
 from test_app_constitution import _fixture_git
 from test_setup import _fresh_client
 from test_starter_tree import (
@@ -125,8 +125,11 @@ def lint_starter(tmp_path_factory):
         STARTER, copy, dirs_exist_ok=True,
         ignore=shutil.ignore_patterns("node_modules", "dist", ".nx", "coverage"),
     )
+    offline = prepared_pnpm_environment("npm_config_store_dir")
+    env.update(offline)
+    options = ["--offline"] if offline else []
     installed = subprocess.run(
-        [corepack, "pnpm", "install", "--frozen-lockfile"], cwd=copy, env=env,
+        [corepack, "pnpm", "install", "--frozen-lockfile", *options], cwd=copy, env=env,
         capture_output=True, text=True, timeout=1800, shell=sys.platform == "win32",
     )
     assert installed.returncode == 0, installed.stdout + installed.stderr

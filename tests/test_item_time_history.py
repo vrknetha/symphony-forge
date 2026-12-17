@@ -424,14 +424,26 @@ def test_10_adopted_item_time_before_its_first_new_log_is_not_invented_as_idle(e
         {"id": "build", "item": item, "round": 1, "event": "run start", "kind": "worker", "at": at(30)},
         {"id": "end", "item": item, "round": 1, "event": "run end", "kind": "worker",
          "run_id": "build", "at": at(40), "outcome": "completed"},
+        {"id": "resume", "item": item, "round": 1, "event": "run start", "kind": "worker", "at": at(50)},
+        {"id": "resume-end", "item": item, "round": 1, "event": "run end", "kind": "worker",
+         "run_id": "resume", "at": at(55), "outcome": "completed"},
     ]
     (top / "events.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events), "utf-8")
     current = row(env.repo, item)
     assert current["total_seconds"] >= 60
-    assert current["time_breakdown"]["building"] == 10
-    # Gaps on either side of a recorded run stay unmeasured.
+    assert current["time_breakdown"]["building"] == 15
+    # The ten seconds between these older runs have no recorded cause.
     assert current["time_breakdown"]["nothing_running"] is None
-    assert current["unknown_seconds"] == pytest.approx(current["total_seconds"] - 10, abs=1)
+    assert current["unknown_seconds"] == pytest.approx(current["total_seconds"] - 15, abs=1)
+    accounting = current["item_time"]
+    assert accounting["total_seconds"] >= 60
+    assert accounting["seconds"] == {
+        "own_tests": 0, "waiting_in_line": 0, "waiting_for_ci": 0, "reviewing": 0,
+        "cold_read": 0, "building": 15, "waiting_for_answer": 0, "waiting_for_approval": 0,
+        "waiting_for_merge": 0, "waiting_for_default_branch": 0,
+        "waiting_for_dependency": 0, "between_steps": 0,
+        "unmeasured": accounting["total_seconds"] - 15,
+    }
 
 
 @pytest.mark.parametrize("step,outcome,category", [
@@ -454,3 +466,67 @@ def test_11_merged_item_with_unknown_end_keeps_observed_step_time(env, step, out
         # Earlier releases recorded both red tests and wait exhaustion as failed.
         assert "CI unknown" in current["rounds"][0]["line"]
         assert "CI failed" not in current["rounds"][0]["line"]
+
+
+def test_29_board_item_time_counts_overlaps_once_and_keeps_finished_totals_stable(env, monkeypatch):
+    part, part_tree = env.start_task()
+    second_part, second_tree = env.start_task("T2")
+    fix, fix_tree = env.start_fix()
+    top = env.repo.path / ".git/forge"
+    top.mkdir(exist_ok=True)
+    began = datetime(2026, 10, 4, 10, 0, tzinfo=timezone.utc)
+    finished = began + timedelta(seconds=30)
+    monkeypatch.setenv("FORGE_NOW", finished.isoformat())
+    def at(seconds):
+        return (began + timedelta(seconds=seconds)).isoformat()
+
+    events, timings = [], []
+    for item, tree in ((part, part_tree), (second_part, second_tree), (fix, fix_tree)):
+        if "/" in item:
+            key, task = item.split("/")
+            state_path = f".factory/stories/{key}/tasks/{task}.json"
+        else:
+            state_path = f".factory/fixes/{item}.json"
+        state = json.loads((tree / state_path).read_text("utf-8"))
+        state.update(status="done", finished=at(30), accounting_since=at(0), steps=[{"step": "start", "at": at(0)}])
+        env.commit(tree, state_path, json.dumps(state), "Record completion")
+        is_staggered_part = item == second_part
+        worker_start, worker_end = (10, 30) if is_staggered_part else (0, 20)
+        test_start, test_end = (10, 20) if is_staggered_part else (5, 15)
+        events.extend([
+            {"id": item + "-phase", "item": item, "round": 1, "event": "work phase",
+             "phase": "building", "at": at(worker_start)},
+            {"id": item + "-start", "item": item, "round": 1, "event": "run start",
+             "kind": "worker", "at": at(worker_start)},
+            {"id": item + "-end", "item": item, "round": 1, "event": "run end",
+             "run_id": item + "-start", "kind": "worker", "at": at(worker_end), "outcome": "completed"},
+            {"id": item + "-finished", "item": item, "event": "item finished", "at": at(30)},
+        ])
+        timings.extend([
+            {"item": item, "round": 1, "step": "worker round", "start": at(worker_start),
+             "seconds": worker_end - worker_start, "outcome": "completed"},
+            {"item": item, "round": 1, "step": "test run", "start": at(test_start),
+             "seconds": test_end - test_start, "outcome": "passed"},
+        ])
+        if not is_staggered_part:
+            timings.append({"item": item, "round": 1, "step": "review", "start": at(25),
+                            "seconds": 5, "outcome": "clean"})
+    (top / "timings.jsonl").write_text("".join(json.dumps(record) + "\n" for record in timings), "utf-8")
+    (top / "events.jsonl").write_text("".join(json.dumps(record) + "\n" for record in events), "utf-8")
+
+    expected = {
+        "own_tests": 10, "waiting_in_line": 0, "waiting_for_ci": 0, "reviewing": 5,
+        "cold_read": 0, "building": 10, "waiting_for_answer": 0, "waiting_for_approval": 0,
+        "waiting_for_merge": 0, "waiting_for_default_branch": 0, "waiting_for_dependency": 0,
+        "between_steps": 5, "unmeasured": 0,
+    }
+    staggered = {**expected, "own_tests": 10, "reviewing": 0, "building": 10,
+                 "between_steps": 0, "unmeasured": 10}
+    assert row(env.repo, part)["item_time"] == {"total_seconds": 30, "seconds": expected}
+    assert row(env.repo, second_part)["item_time"] == {"total_seconds": 30, "seconds": staggered}
+    assert row(env.repo, fix)["item_time"] == {"total_seconds": 30, "seconds": expected}
+    story = {**expected, "own_tests": 15, "building": 10, "between_steps": 0}
+    assert row(env.repo, "SHOP")["item_time"] == {"total_seconds": 30, "seconds": story}
+
+    monkeypatch.setenv("FORGE_NOW", (finished + timedelta(minutes=5)).isoformat())
+    assert row(env.repo, fix)["item_time"] == {"total_seconds": 30, "seconds": expected}

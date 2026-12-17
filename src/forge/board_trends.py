@@ -10,7 +10,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
-from forge import repo, time_records
+from forge import board_merge_usage, repo, time_records
 
 Item = dict[str, Any]
 WEEK = timedelta(weeks=1)
@@ -102,4 +102,5 @@ def facts(top: Path, history: Item, counts: Item, items: list[Item],
                              if not _through(pr) and (at := time_records.when(pr.get("mergedAt")))
                              and at >= now - WEEK),
                             key=lambda pr: time_records.when(pr["merged_at"]), reverse=True)
-    return {"pace": pace, "go_live": go_live, "trends": trends, "around_forge": around}, clause + "."
+    return {"pace": pace, "go_live": go_live, "trends": trends, "around_forge": around,
+            "heaviest_merges": board_merge_usage.facts(github, now)}, clause + "."

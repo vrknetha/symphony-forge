@@ -1,0 +1,138 @@
+{
+  "base": "3898e7be19b63e73666e2f78e647e69e6d092b7c",
+  "branch": "fix/when-staged-or-unstaged-edits-block-the",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25b84-8833-74d2-a000-e939a43730f3",
+    "head": null,
+    "start": "6c84c21f54b15e16e5e8badbdd05fb4d49318d99"
+  },
+  "done_when": "When local edits block the merge, both forge work and forge land leave the edits intact and print the item, the uncommitted files, and a Next line that says to commit the changes or hand back the round, then rerun the same command, with no traceback.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "refuse_blocked_merge() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 160,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "refuse_blocked_merge drops the first character of unstaged filenames",
+      "work": 1
+    },
+    {
+      "area": "test_1_blocked_default_merge_preserves_edits_and_names_the_retry() in tests/test_default_merge_blocked_by_local_edits.py",
+      "file": "tests/test_default_merge_blocked_by_local_edits.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 17,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: blocked merge test hides unstaged-first filename truncation",
+      "work": 1
+    },
+    {
+      "area": "_merge_default() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 763,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: direct forge close still escapes blocked default merge",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "962572dc0bfdb98762e59f3540178704829ff93539b68d861fc04ac0016db5b0",
+    "changed": "722387fd290dbb5c5940c63b3c8ec825ceff5fd04296026f5d059f73f9032704",
+    "commit": "ecff13359eba12160dc6aa82e254b608fa26f42a",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a developer or worker has an unstaged edit (alone, or alphabetically before any staged file) that blocks the default-branch merge in forge work or forge land.\n`src/forge/worker.py:160` formats uncommitted files with `line[3:]` on `_git_status(top, \"-uno\").splitlines()`. `_git_status` (`src/forge/worker.py:621-623`) calls `repo.git(\"status\", \"--porcelain\", ...)`, and `repo.git` (`src/forge/repo.py:378`) returns `done.stdout.strip()`. When the first dirty tracked entry has only an unstaged status (such as `\" M unstaged.txt\\n\"` or `\" D app.py\\n\"`), `.strip()` removes the leading space from line 1, turning `\" M unstaged.txt\"` into `\"M unstaged.txt\"`, so `line[3:]` outputs `\"nstaged.txt\"` (or `\"\"` for a one-character filename). This violates the Done-when requirement to print the uncommitted files accurately for both `forge work` and `forge land`. Reading `repo.run(\"git\", \"status\", \"--porcelain\", \"-z\", \"--no-renames\", \"-uno\", ...)` without `.strip()` (as `src/forge/close.py:875` and `src/forge/merge.py:221` do) preserves the 3-character prefix and avoids C-quoting paths.",
+        "file": "src/forge/worker.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 160,
+        "priority": "P1",
+        "title": "refuse_blocked_merge drops the first character of unstaged filenames",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - unstaged-only local edits block the default-branch merge.\n`tests/test_default_merge_blocked_by_local_edits.py:17,30` always stages `staged.txt` and leaves `unstaged.txt` unstaged in the same run. Because `staged.txt` sorts alphabetically before `unstaged.txt`, `git status --porcelain -uno` begins with `M  staged.txt` instead of a leading space, so `repo.git`'s `.strip()` does not shift line 1 and the test passes even though `src/forge/worker.py:160` truncates the first character of any unstaged-only file (or any unstaged file that sorts first). Covering an unstaged-only case (or naming an unstaged file before the staged file) fails on the current code and guards the fix.",
+        "file": "tests/test_default_merge_blocked_by_local_edits.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 17,
+        "priority": "P1",
+        "title": "Test: blocked merge test hides unstaged-first filename truncation",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nAdds work: handle blocked default-branch merges in direct `forge close <item>` runs; F 1 x H 2 = 2; 2 x C = 2.\n`src/forge/close.py:762-763` now runs `git merge` with `LC_ALL=C`, and `src/forge/close.py:767-769` still raises `subprocess.CalledProcessError` when no unmerged files exist. Only `src/forge/land.py:344-347` catches that error and translates it via `worker.refuse_blocked_merge`; invoking `forge close <item>` directly when local edits block `_merge_default` still falls through to `src/forge/cli.py:262-265` (`git merge failed: ...` / `Next: forge doctor`) without naming the item or resume steps. Done-when names only `forge work` and `forge land` (and `src/forge/close.py` is currently at 1,199 lines), so this is recorded as a non-blocking follow-up.",
+        "file": "src/forge/close.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 763,
+        "priority": "P2",
+        "title": "Follow-up: direct forge close still escapes blocked default merge",
+        "work": 1
+      }
+    ],
+    "id": "f0d792b8-7a0b-4d00-8ef1-81b5172b632b",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/land.py",
+    "src/forge/worker.py",
+    "tests/test_work_requires_a_finished_merge.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T15:54:49.552835+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T15:55:39.882202+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:08:54.682927+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "b09b8b7dbc6320cf86f0bd3735d955664cb6fc4b",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "When staged or unstaged edits block the merge from the default branch, Forge lets the Git error escape without naming the item, listing the uncommitted files, or explaining how to resume.",
+  "worker": "codex"
+}

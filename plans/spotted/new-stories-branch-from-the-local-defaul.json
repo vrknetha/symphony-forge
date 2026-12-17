@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/story.py\tNot done: With a dirty, outdated local default checkout and a newly published Forge setting, new stories and fixes fail to start\tnew-stories-branch-from-the-local-defaul",
+      "kind": "bug",
+      "path": "src/forge/story.py",
+      "line": 147,
+      "text": "Not done: With a dirty, outdated local default checkout and a newly published Forge setting, new stories and fixes fail to start",
+      "from": "blocking",
+      "item": "new-stories-branch-from-the-local-defaul",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tOlder runner still parses published settings directly and spawns task start and answer children without item code",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 869,
+      "text": "Older runner still parses published settings directly and spawns task start and answer children without item code",
+      "from": "review",
+      "item": "new-stories-branch-from-the-local-defaul",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_new_work_uses_published_default.py\tTest: Done when tests pass even when starting with old Forge, running fixes, or client release pins break",
+      "kind": "edge",
+      "path": "tests/test_new_work_uses_published_default.py",
+      "line": 81,
+      "text": "Test: Done when tests pass even when starting with old Forge, running fixes, or client release pins break",
+      "from": "review",
+      "item": "new-stories-branch-from-the-local-defaul",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "base": "d8061a3c2c1651e16315fa5585e5be610861de5b",
+  "branch": "fix/forge-turns-open-p1-test-findings-into-f",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26538-fade-71e0-afbc-28190f0d6eff",
+    "head": null,
+    "start": "be56f4bbed57c7271ce87c6b418d9e21b82c178a"
+  },
+  "done_when": "On new and upgraded client repos, an open P1 Test: finding at the review limit pauses the merge until the owner chooses one more round, split or accept, and pre-commit refuses a new skip, skipIf, xfail, test.skip or an environment-gated skip without a reason. Both rules are documented in close-reference.md and brief.md.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/testlint.py",
+      "file": "src/forge/testlint.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 32,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Pre-commit skip check misses Playwright test.describe.skip, uncalled pytestmark/param markers, and commented or multiline JS env gates",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7280fd094ce220d4d63c6d50ec07440cfb508ec1aad22c090ee68e393e0599a0",
+    "changed": "9963f47280d53e6936d4a07c9d984d64f9c3446e3924c510e11c08228a1b9568",
+    "commit": "777848c0910c8603e29f58e502a59bfcbc7c4548",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1d50b857-cb2b-4b7a-bba6-c8dddfaae518",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/owner_choices.py",
+    "src/forge/testlint.py",
+    "tests/test_commits_refuse_always_true_checks.py",
+    "tests/test_owner_decides_at_the_round_limit.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T13:07:51.925897+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T13:09:21.016491+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T13:27:51.677794+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T14:06:52.466994+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T14:14:34.451909+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "57a32d84-fc2b-4a6b-b2c3-696fec898e9d",
+    "head": "4c70ab20153fcf4e140418bb191fbd00d6fac36a",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Forge turns open P1 test findings into follow-ups at the review limit, and its pre-commit check lets new test skips through.",
+  "worker": "codex"
+}

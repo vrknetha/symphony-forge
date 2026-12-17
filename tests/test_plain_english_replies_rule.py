@@ -5,16 +5,13 @@ import pytest
 from test_board_dependency_timelines import _client
 
 STORY = "plain-english-replies-rule"
-# The short block keeps the reader, terminology, progress and accuracy rules.
+# Reply length now depends on the next action. Test 14 covers that rule.
 RULES = (
     "Write replies, summaries and questions in plain English a non-native speaker "
     "understands on first read.",
     "Use everyday words like merge.",
     "Explain technical terms on first use.",
     "Agent notes and prompts are exempt.",
-    "Say what changed, what failed and what comes next.",
-    "Start with three lines in plain sentences.",
-    "Add detail only if it changes the next action.",
     "Keep numbers, uncertainty and status exact.",
     "A correlation stays a correlation, and a plan stays a plan.",
 )

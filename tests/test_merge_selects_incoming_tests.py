@@ -4,7 +4,6 @@ import sys
 
 import pytest
 
-from conftest import _install
 from test_close import env  # noqa: F401
 from test_merge_refreshes_behind_base import _client, _github_moves_default
 
@@ -58,20 +57,13 @@ def test_1_merge_runs_only_tests_related_to_incoming_default_changes(env, tmp_pa
     env.repo.git("push", "-q", "origin", "main", cwd=other)
     advanced = env.repo.git("rev-parse", "main", cwd=remote)
     _github_moves_default(env, False, "CLEAN")
-    stub = (env.repo.bin / "gh").read_text("utf-8")
-    stub = stub.replace('    subprocess.run(["git", "merge-base", "--is-ancestor", marker.read_text(), "FETCH_HEAD"],\n'
-                        '                   cwd=checkout, check=True)\n', '')
-    _install(env.repo.bin, "gh", stub)
     (env.repo.bin / "default-moved").write_text(advanced, encoding="utf-8")
-    # This fixture allows an older head after the disjoint incoming test run.
-    env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout=json.dumps([
-        {"type": "required_status_checks",
-         "parameters": {"strict_required_status_checks_policy": False}}
-    ]))
 
     merged = env.repo.forge("merge", item)
 
     assert merged.returncode == 0, merged.stdout + merged.stderr
     assert log.read_text("utf-8").splitlines() == ["incoming"]
     attempts = env.gh_calls("pr", "merge")
-    assert attempts[0][attempts[0].index("--match-head-commit") + 1] == original
+    published = attempts[0][attempts[0].index("--match-head-commit") + 1]
+    assert published != original
+    env.repo.git("merge-base", "--is-ancestor", advanced, published, cwd=remote)

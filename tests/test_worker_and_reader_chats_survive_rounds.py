@@ -107,7 +107,8 @@ def _previous_release(repo, tmp_path):
     shutil.copytree(ROOT / "tests/fixtures/forge-v1.2.2", old)
     (old / "src/forge/cli-py.txt").rename(old / "src/forge/cli.py")
     # The text fixture omits transport and prompts; the old command owners are unchanged.
-    for rel in ("codex_turn.py", "templates/cold-read.md", "templates/brief.md"):
+    shutil.copy2(ROOT / "src/forge/adapters/codex_turn.py", old / "src/forge/codex_turn.py")
+    for rel in ("templates/cold-read.md", "templates/brief.md"):
         shutil.copy2(ROOT / "src/forge" / rel, old / "src/forge" / rel)
     # The copied transport uses the test harness's SDK; retain the historical
     # command and chat owners while updating their transport dependency together.
@@ -367,7 +368,7 @@ def test_5_coordinator_guide_explains_chat_continuity(repo, gh, tmp_path, adopte
     folder, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stdout + result.stderr
     for host in (".codex", ".claude"):
-        guide = (folder / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (folder / host / "skills/forge/run-reference.md").read_text("utf-8")
         for sentence in (
                 "Each task and fix keeps the same worker chat for each tool until merge.",
                 "Later rounds resume it after model or effort changes, restarts, missing local records or a fresh worktree.",
@@ -575,7 +576,7 @@ def test_11_split_design_falls_back_after_clean_failure_without_hiding_worker_ed
         assert done.returncode == 0, done.stdout + done.stderr
         assert "fell back to Codex" in done.stdout and "exit code 3" in done.stdout
         assert len(codex) == 1
-        assert "## Tests first" in codex[0]["input"][0]["text"]
+        assert "## Test instructions" in codex[0]["input"][0]["text"]
         assert (calls(claude)[-1]["options"]["model"], calls(claude)[-1]["options"]["effort"]) == ("opus", "medium")
 
 

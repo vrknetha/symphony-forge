@@ -1,0 +1,86 @@
+{
+  "base": "1787ee0b0fe6c1e8ac4f80b4f0978dac83866455",
+  "branch": "fix/a-large-design-image-can-exceed-claude-s",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25545-acdd-7943-9d8c-b414465e70d8",
+    "head": null,
+    "start": "96811a72dc37ba536f2d05994fb18e83403c1399"
+  },
+  "done_when": "A runner-started Claude round completes after reading a design image whose message exceeds the old limit, and a message above the new limit produces a stop that names the buffer limit and leaves the item immediately retryable.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "tests/test_runner_claude_image_buffer.py",
+      "file": "tests/test_runner_claude_image_buffer.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 50,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: tests/test_runner_claude_image_buffer.py::test_1_runner_claude_image_buffer skips in pull request CI",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7fb68db0a72812e26a10ccf1cf7b891d48157593ae45daffb5ea1cd19084c6d1",
+    "changed": "daa6bc25e8597fcfb43ca9a6d6789e130b702818152a017fac1abd193dd2df62",
+    "commit": "d9814da2c91a1a6b4019c40f0dd6ba7db6f7a8b1",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "406e0653-aa1c-41f8-af75-153537a26a11",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/claude_turn.py",
+    "src/forge/worker.py",
+    "tests/stubs/claude_agent_sdk.py",
+    "tests/test_claude_agent_sdk_smoke.py",
+    "tests/test_land.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T10:48:12.346887+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T10:49:17.536713+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T11:12:25.015656+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T11:41:49.159740+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T11:52:24.089900+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "34761b08-3676-4e7d-a115-c4186ebf7d1b",
+    "head": "5b38e5a3f01c78d50db18e20ba415048102a0a61",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "A large design image can exceed Claude\u2019s 1 MiB message limit and end a runner-started round with a generic exit message, leaving the owner unsure whether the item can be retried.",
+  "worker": "codex"
+}

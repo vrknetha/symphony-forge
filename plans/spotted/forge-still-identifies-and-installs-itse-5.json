@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_stops_one_item_and_tells_the_owner.py\tThe Windows installed check found that the runner exited with a merged fix worktree still present.",
+      "kind": "bug",
+      "path": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "line": 171,
+      "text": "The Windows installed check found that the runner exited with a merged fix worktree still present.",
+      "from": "worker",
+      "item": "forge-still-identifies-and-installs-itse-5",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_stops_one_item_and_tells_the_owner.py\tThe Windows runner stop check failed again because the merged fix worktree still existed after the runner exited.",
+      "kind": "bug",
+      "path": "tests/test_runner_stops_one_item_and_tells_the_owner.py",
+      "line": 171,
+      "text": "The Windows runner stop check failed again because the merged fix worktree still existed after the runner exited.",
+      "from": "worker",
+      "item": "forge-still-identifies-and-installs-itse-5",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\t.github/workflows/forge-review.yml\tAll seven fetch attempts returned an older pull request revision, so the review step never ran.",
+      "kind": "edge",
+      "path": ".github/workflows/forge-review.yml",
+      "line": 84,
+      "text": "All seven fetch attempts returned an older pull request revision, so the review step never ran.",
+      "from": "worker",
+      "item": "forge-still-identifies-and-installs-itse-5",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.60.md\tFollow-up: v1.2.60 forge ask note names [models.lite] as the default that --model/--effort override, but [models.ask] comes first",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.60.md",
+      "line": 16,
+      "text": "Follow-up: v1.2.60 forge ask note names [models.lite] as the default that --model/--effort override, but [models.ask] comes first",
+      "from": "review",
+      "item": "forge-still-identifies-and-installs-itse-5",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

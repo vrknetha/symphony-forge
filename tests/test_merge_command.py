@@ -16,6 +16,7 @@ from test_close import GREEN, body, env, run
 from test_codex_reader import GRILL
 from test_codex_worker import ROOT, _toml
 from test_codex_worker import sdk_data  # noqa: F401
+from test_doctor_fix import _pr_page, _prs
 from test_story import DOC, new_story, setup
 
 pytestmark = pytest.mark.platform
@@ -181,10 +182,10 @@ def test_4_merge_refuses_a_changed_head_and_checks_the_recorded_head(env):
     statuses = env.gh_calls("api", path=statuses_path)
     assert len(check_runs) == before_check_runs + 1
     assert len(statuses) == before_statuses + 1
-    assert ["api", "--paginate", "--jq", ".check_runs[]",
-            check_runs_path] in check_runs
-    assert ["api", "--paginate", "--jq", ".statuses[]",
-            statuses_path] in statuses
+    # The fresh reads must cover all pages on the recorded head. The watcher
+    # can also request HTTP headers for its next conditional read.
+    assert "--paginate" in check_runs[-1] and ".check_runs[]" in check_runs[-1]
+    assert "--paginate" in statuses[-1] and ".statuses[]" in statuses[-1]
     assert not env.gh_calls("pr", "merge")
     env.checks(GREEN)
     env.gh.respond("pr", "merge", stderr="merge queue refused the request\n", exit=1)
@@ -211,10 +212,19 @@ def _check_dirty_merge(
         env, sdk_data, tmp_path, monkeypatch):
     item, where = _ready(env)
     stub = _archiving_codex(env.repo, sdk_data, tmp_path, monkeypatch)
-    record = env.repo.path / ".git" / "forge" / "threads" / "fix" / f"{item}.log"
+    folder = env.repo.path / ".git" / "forge"
+    body_log = env.repo.bin / "gh-bodies.jsonl"
+    bodies_before = len(body_log.read_text("utf-8").splitlines()) if body_log.exists() else 0
+    record = folder / "threads" / "fix" / f"{item}.log"
     record.parent.mkdir(parents=True, exist_ok=True)
     record.write_text(''.join(json.dumps({"conversation": thread, "turn": "turn-1"}) + "\n"
                               for thread in ("thr-one", "thr-two")), encoding="utf-8")
+    timing = {"item": item, "round": 1, "step": "worker round",
+              "start": env.repo.git("show", "-s", "--format=%cI", f"fix/{item}", cwd=where),
+              "seconds": 15, "outcome": "passed"}
+    timings = folder / "timings.jsonl"
+    with timings.open("a", encoding="utf-8") as history:
+        history.write(json.dumps(timing) + "\n")
     head = env.repo.git("rev-parse", "HEAD", cwd=where)
     env.gh.respond("pr", "view", stdout=json.dumps({
         "number": 7, "state": "OPEN", "baseRefName": "main", "headRefOid": head,
@@ -228,37 +238,72 @@ def _check_dirty_merge(
                     "--match-head-commit", head], cwd=env.repo.path, check=True)
     env.gh.respond("pr", "list", "--state", "merged", stdout=json.dumps(
         [{"headRefName": "fix/tidy-readme"}]))
+    env.gh.respond("pr", "list", "--head", "fix/tidy-readme", stdout=json.dumps([{
+        "state": "MERGED", "number": 7, "body": "<!-- forge:begin -->\n<!-- forge:end -->", "headRefOid": head,
+        "mergedAt": env.repo.git("show", "-s", "--format=%cI", "main", cwd=env.tmp / "remote.git")}]))
+    page = _pr_page(("fix/tidy-readme", head, "MERGED"))
+    _prs(env.gh, stdout=page.replace('""', json.dumps("<!-- forge:begin -->\n<!-- forge:end -->")))
     assert f"Next: forge merge {item}" in env.repo.forge("next").stdout
     merge_calls = len(env.gh_calls("pr", "merge"))
     (where / "unsaved.txt").write_text("keep me\n", encoding="utf-8")
     remote = env.tmp / "remote.git"
     subprocess.run(["git", "-C", str(remote), "config", "receive.denyDeletes", "true"], check=True)
+    monkeypatch.setenv("STUB_ARCHIVE_FAIL_THREAD", "thr-one")
     blocked = env.repo.forge("merge", item)
     assert blocked.returncode != 0
     assert blocked.stderr == (f"Forge could not delete the remote branch for {item}.\n"
                               f"Next: check the branch on GitHub, then forge merge {item}\n")
     assert env.repo.git("ls-remote", "--heads", "origin", "fix/tidy-readme")
-    assert (env.repo.path / ".git" / "forge" / "ready" / f"{item}.json").is_file()
+    ready = folder / "ready" / f"{item}.json"
+    assert ready.is_file()
+    assert json.loads(ready.read_text("utf-8"))["pending_archives"] == ["thr-one"]
+    assert record.is_file() and "thr-one" in record.read_text("utf-8")
+    draft = folder / f"pr-body-{item.replace('/', '-')}.md"
+    worktree_guard = folder / f"worktree-{item.replace('/', '-').casefold()}.guard"
+    draft.write_text("old pull request draft\n", encoding="utf-8")
+    worktree_guard.write_text("idle guard\n", encoding="utf-8")
     assert f"Next: forge merge {item}" in env.repo.forge("next").stdout
+    assert ready.is_file() and json.loads(ready.read_text("utf-8"))["pending_archives"] == ["thr-one"]
+    assert record.is_file() and "thr-one" in record.read_text("utf-8")
+    assert not draft.exists()
+    assert not worktree_guard.exists()
     subprocess.run(["git", "-C", str(remote), "config", "receive.denyDeletes", "false"], check=True)
+    monkeypatch.delenv("STUB_ARCHIVE_FAIL_THREAD")
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stderr
     assert len(env.gh_calls("pr", "merge")) == merge_calls
-    assert where.is_dir() and (where / "unsaved.txt").read_text("utf-8") == "keep me\n"
-    assert "uncommitted" in merged.stdout.lower()
+    # Confirmed merges save verified local files under .git/forge/recovery/ before removing the worktree.
+    assert not where.exists(), merged.stdout
+    copies = list((folder / "recovery" / item).glob("saved-*"))
+    assert len(copies) == 1 and str(copies[0]) in merged.stdout, merged.stdout
+    env.repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+    assert env.repo.git("show", "FETCH_HEAD:unsaved.txt") == "keep me"
     assert all("--delete-branch" not in call for call in env.gh_calls("pr", "merge"))
     assert env.repo.git("ls-remote", "--heads", "origin", "fix/tidy-readme") == ""
     calls = [json.loads(line) for line in stub.read_text("utf-8").splitlines()]
-    assert {call["params"]["threadId"] for call in calls
-            if call.get("method") == "thread/archive"} == {"thr-one", "thr-two"}
+    archived = [call["params"]["threadId"] for call in calls
+                if call.get("method") == "thread/archive"]
+    assert set(archived) == {"thr-one", "thr-two"}
+    assert archived.count("thr-one") == 2 and archived.count("thr-two") == 1
+    assert not ready.exists()
+    assert not record.exists() and not draft.exists() and not worktree_guard.exists()
+    events = [json.loads(line) for line in (folder / "events.jsonl").read_text("utf-8").splitlines()]
+    assert any(event.get("item") == item and event.get("event") == "item finished"
+               for event in events)
+    saved_timings = [json.loads(line) for line in timings.read_text("utf-8").splitlines()]
+    assert timing in saved_timings
+    published_bodies = [json.loads(line) for line in body_log.read_text("utf-8").splitlines()[bodies_before:]]
+    published = next((text for text in reversed(published_bodies)
+                      if "<!-- forge:time-record " in text), None)
+    assert published is not None
+    marker = re.search(r"<!-- forge:time-record (\{.*?\}) -->", published, re.S)
+    assert marker is not None
+    assert timing in json.loads(marker.group(1))["timings"]
+    assert "Start to merge:" in published
+    assert "start to merge; biggest wait:" in merged.stdout
     next_step = env.repo.forge("next")
     assert next_step.returncode == 0, next_step.stderr
-    assert item not in next_step.stdout
-    (env.repo.path / ".git" / "forge" / "ready" / f"{item}.json").unlink()
-    legacy = env.repo.forge("next")
-    safe = re.fullmatch(r"[a-zA-Z0-9_@%+=:,./-]+", str(where))
-    quoted = str(where) if safe else f'"{where}"' if os.name == "nt" else shlex.quote(str(where))
-    assert f"Next: git worktree remove {quoted}" in legacy.stdout.splitlines()
+    assert item not in next_step.stdout, next_step.stdout
 
 
 def _check_later_local_commit(env):
@@ -270,10 +315,12 @@ def _check_later_local_commit(env):
     _merge_at_github(env, local_commit=where)
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stderr
-    assert where.is_dir()
-    assert env.repo.git("status", "--porcelain", cwd=where) == ""
-    assert env.repo.git("log", "-1", "--format=%s", "fix/tidy-readme") == "Keep this local work"
-    assert "local commits" in merged.stdout.lower()
+    # Locally advanced commits past the merged head are saved to a verified bundle before removal.
+    assert not where.exists(), merged.stdout
+    copies = list((env.repo.path / ".git" / "forge" / "recovery" / item).glob("saved-*"))
+    assert len(copies) == 1 and str(copies[0]) in merged.stdout, merged.stdout
+    env.repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/head")
+    assert env.repo.git("log", "-1", "--format=%s", "FETCH_HEAD") == "Keep this local work"
     assert env.repo.git("show", "origin/main:app.py") == "print('hello')"
 
 
@@ -319,8 +366,8 @@ def _check_locked_worktree(env):
     env.repo.git("worktree", "lock", str(where))
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stdout + merged.stderr
-    assert f"Merged {item}. Forge could not fully remove its worktree at " in merged.stdout
-    assert "; close any program using that folder, then delete the folder " in merged.stdout
+    assert f"Merged {item}. Forge couldn't remove " in merged.stdout
+    assert "Next: unlock it or close programs using it, then forge doctor --fix" in merged.stdout
     assert where.is_dir()
     assert env.repo.git("rev-parse", "--verify", "fix/tidy-readme")
     assert f"forge merge {item}" not in env.repo.forge("next").stdout

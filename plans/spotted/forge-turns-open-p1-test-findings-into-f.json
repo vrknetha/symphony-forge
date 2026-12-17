@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/testlint.py\tPre-commit skip check misses Playwright test.describe.skip, uncalled pytestmark/param markers, and commented or multiline JS env gates",
+      "kind": "edge",
+      "path": "src/forge/testlint.py",
+      "line": 32,
+      "text": "Pre-commit skip check misses Playwright test.describe.skip, uncalled pytestmark/param markers, and commented or multiline JS env gates",
+      "from": "review",
+      "item": "forge-turns-open-p1-test-findings-into-f",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

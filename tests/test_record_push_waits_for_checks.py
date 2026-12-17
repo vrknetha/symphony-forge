@@ -1,10 +1,10 @@
-"""Blocked close records wait for published code checks (issue 1723)."""
+"""Close records wait for published code checks (issue 1723)."""
 import json
 import os
 import sys
 import pytest
 
-from test_close import CLEAN, GREEN, blocked, finding, env, run  # noqa: F401
+from test_close import CLEAN, GREEN, env, run  # noqa: F401  # pytest discovers env here
 from test_checks_finish_after_long_runner_queues import _watch_progress
 from test_close_pushes_record_after_code_ci import HOOK
 
@@ -14,6 +14,7 @@ STORY = "FIX-RECORDS-CANCEL-CI"
 @pytest.mark.parametrize("fake_clock,polls,override,conclusion", [
     (150, 3, None, "success"), (150, 3, None, "failure"), (150, 3, "0", "success"),
     (150, 3, None, "code"),
+    pytest.param(60, 2, "120", "deadline-final", id="refresh-at-deadline"),
     (150, 3, None, "queued"), (150, 3, None, "net-empty"),
     (150, 3, None, "earlier-running"), (150, 3, None, "earlier-queued"),
     pytest.param(150, 3, None, "interrupt", marks=pytest.mark.skipif(
@@ -65,10 +66,8 @@ def test_1_record_push_waits_until_the_running_code_ci_run_ends(env, tmp_path, m
     monkeypatch.delenv("FORGE_CHECKS_WAIT", raising=False)
     if override is not None:
         monkeypatch.setenv("FORGE_CHECKS_WAIT", override)
-    # The remote observes actual pushes. Existing coverage covers clean reviews,
-    # but misses blocked reviews bypassing the wait. No test-only seam is needed.
-    env.reviews(CLEAN if conclusion == "net-empty" else
-                blocked(finding("P0", "The main action fails")))
+    # The remote observes actual pushes after a clean review. No test-only seam is needed.
+    env.reviews(CLEAN)
     # The record push must not cancel the code's queued or running tests.
     # This lifecycle boundary needs the remote push hook, which ordinary wait tests lack.
     lines = lambda rows: "".join(json.dumps(row) + "\n" for row in rows)  # noqa: E731
@@ -79,7 +78,11 @@ def test_1_record_push_waits_until_the_running_code_ci_run_ends(env, tmp_path, m
     env.checks(GREEN)
     env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", stdout="")
     rules = json.loads(env.gh.responses.read_text("utf-8"))
-    rules[-1]["then"] = [running] * 2 + [lines(GREEN)] if override is None else [lines(GREEN)]
+    final = [run("tests", "failure"), run("forge-pr-check")] if conclusion == "failure" else GREEN
+    if conclusion == "deadline-final":
+        rules[-1]["then"] = [running] * polls + [lines(GREEN)]
+    else:
+        rules[-1]["then"] = [running] * 2 + [lines(final)] if override is None else [lines(GREEN)]
     env.gh.responses.write_text(json.dumps(rules), "utf-8")
     if conclusion in ("queued", "net-empty"):
         env.gh.respond("api", "--jq", ".workflow_runs[]", stdout="")
@@ -89,7 +92,7 @@ def test_1_record_push_waits_until_the_running_code_ci_run_ends(env, tmp_path, m
             {**workflow, "status": "completed", "conclusion": "success"}])]
         env.gh.responses.write_text(json.dumps(rules), "utf-8")
     endpoint = f"repos/{{owner}}/{{repo}}/commits/{parent}/check-runs?per_page=100"
-    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", endpoint, stdout="")
+    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", "--include", endpoint, stdout="")
     rules = json.loads(env.gh.responses.read_text("utf-8"))
     rules[-1]["then"] = [running] * polls + [finished]
     env.gh.responses.write_text(json.dumps(rules), "utf-8")
@@ -121,7 +124,7 @@ def test_1_record_push_waits_until_the_running_code_ci_run_ends(env, tmp_path, m
 
     pushes = [json.loads(line) for line in log.read_text("utf-8").splitlines()] if log.exists() else []
     if conclusion == "code":
-        assert closed.returncode == 1, closed.stdout + closed.stderr
+        assert closed.returncode == 0, closed.stdout + closed.stderr
         [pushed] = [push for push in pushes if push[1] == parent]
         assert pushed[3] == 0, pushes
         files = env.repo.git("diff", "--name-only", parent, pushed[2], cwd=where).splitlines()
@@ -132,16 +135,24 @@ def test_1_record_push_waits_until_the_running_code_ci_run_ends(env, tmp_path, m
         assert closed.returncode != 0, closed.stdout + closed.stderr
         assert [push for push in pushes if push[1] == parent], pushes
         return
+    if conclusion == "deadline-final":
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        assert "no check progress" not in closed.stderr
+        [record] = [push for push in pushes if push[1] == parent]
+        reads = [call for call in env.gh_calls("api", path="/check-runs?")
+                 if f"/commits/{parent}/check-runs?" in " ".join(call)]
+        assert len(reads) >= 3, reads
+        assert record[3] >= 3, "Close pushed the record before the deadline refresh returned green."
+        return
     if override is not None:
         assert closed.returncode == 1, closed.stdout + closed.stderr
         assert "no check progress for 0 minutes" in closed.stderr
         assert [push for push in pushes if push[1] == parent], pushes
         return
-    assert closed.returncode == (0 if conclusion == "net-empty" or earlier else 1), closed.stdout + closed.stderr
+    assert closed.returncode == (1 if conclusion == "failure" else 0), closed.stdout + closed.stderr
     if conclusion == "failure":
-        assert "The main action fails" in closed.stdout, closed.stdout + closed.stderr
-        bodies = env.repo.bin / "gh-bodies.jsonl"
-        assert "The main action fails" in bodies.read_text("utf-8")
+        assert "Checks failed on the pull request: tests." in closed.stderr, closed.stdout + closed.stderr
+        assert f"forge work {item}" in closed.stderr
     assert "Waiting: the code's checks are still queued or running." in closed.stdout
     [record] = [push for push in pushes if push[1] == parent]
     assert record[3] >= polls + 1, "close pushed its review record while the code's CI run was still going"

@@ -76,9 +76,14 @@ def test_4_failed_checks_override_next_only_for_the_current_pull_request_head(re
     failed["headRefOid"] = repo.git("rev-parse", "fix/page")
     failed["commits"]["nodes"][0]["commit"]["oid"] = failed["headRefOid"]
     github(gh, [failed])
+    first_call = len(gh.calls())
     matching = repo.forge("next")
+    assert matching.returncode == 0, matching.stderr
     assert "The fix page's checks failed." in matching.stdout
     assert "Next: forge work page" in matching.stdout
+    calls = gh.calls()[first_call:]
+    assert any(call[:4] == ["pr", "list", "--state", "open"] for call in calls)
+    assert any(call[:2] == ["api", "graphql"] for call in calls)
     board, _, full = _board(repo, tmp_path)
     assert _row(board, "page")["stage"] == "checks failed"
     assert _row(full, "page")["status"] == "Checks failed"
@@ -145,6 +150,7 @@ def test_4_failed_checks_override_next_only_for_the_current_pull_request_head(re
         assert plain.returncode == 0, plain.stderr
         assert any(phrase in plain.stdout for phrase in (
             "is ready to merge", "ready and waiting for someone to merge"))
+    assert passing["url"] in plain.stdout
 
 
 @pytest.mark.parametrize("adopted", [False], ids=["new-client"])

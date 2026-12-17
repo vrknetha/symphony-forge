@@ -4,7 +4,7 @@ import subprocess
 import pytest
 
 from conftest import ROOT
-from test_ask_command import _install_agy_with_autoreview
+from test_ask_command import _ask_record, _install_agy_with_autoreview
 from test_codex_worker import _codex_repo, _sent
 from test_worker import calls as claude_calls, install_claude
 
@@ -33,23 +33,33 @@ def test_1_effort_overrides_the_setting_for_one_question(repo, monkeypatch, sdk_
     repo.write("forge.toml", base + '\n[models.ask]\nmodel = "gpt-6.2-sol"\neffort = "medium"\n')
     before = [path.read_bytes() for path in settings]
     _ask(repo, "--effort", "xhigh")
+    codex_first = _ask_record(repo)["conversation"]
     _ask(repo)
-    assert [call["config"]["model_reasoning_effort"] for call in _sent(stub, "thread/start")] == ["xhigh", "medium"]
+    starts, resumes = _sent(stub, "thread/start"), _sent(stub, "thread/resume")
+    assert len(starts) == len(resumes) == 1
+    assert starts[0]["config"]["model_reasoning_effort"] == "xhigh"
+    assert resumes[0]["threadId"] == codex_first
+    turns = _sent(stub, "turn/start")
+    assert turns[-1]["effort"] == "medium"
     assert [path.read_bytes() for path in settings] == before
 
     repo.write("forge.toml", base + '\n[models.ask.claude]\nmodel = "claude-sonnet-5-5"\neffort = "high"\n'
                '\n[models.ask.antigravity]\nmodel = "gemini-4-neon"\neffort = "medium"\n')
     before = [path.read_bytes() for path in settings]
     _ask(repo, "--model", "claude-haiku-5-5", "--effort", "max")
+    claude_first = _ask_record(repo)["conversation"]
     _ask(repo)
     assert [(call["options"]["model"], call["options"]["effort"]) for call in claude_calls(claude_log)] == [
         ("claude-haiku-5-5", "max"), ("claude-sonnet-5-5", "high"),
     ]
+    assert claude_calls(claude_log)[1]["options"]["resume"] == claude_first
 
     _ask(repo, "--model", "gemini-4-neon", "--effort", "xhigh")
+    gemini_first = _ask_record(repo)["conversation"]
     assert _thought_levels(agy_log) == ["xhigh"]
     _ask(repo, "--model", "gemini-4-neon")
     assert _thought_levels(agy_log) == ["xhigh", "medium"]
+    assert _sent(agy_log, "session/resume")[-1]["sessionId"] == gemini_first
     assert [path.read_bytes() for path in settings] == before
 
     repo.write("forge.toml", base)
@@ -58,18 +68,19 @@ def test_1_effort_overrides_the_setting_for_one_question(repo, monkeypatch, sdk_
     assert options["effort"] == "high" and options.get("model") is None
 
     monkeypatch.setenv("STUB_CODEX_STATUS", "failed")
-    failed = repo.forge("ask", "Q", "--model", "gpt-6.2-sol", "--effort", "high")
+    failed = repo.forge("ask", "Q", "--model", "gpt-6.2-sol", "--effort", "high", "--new")
     assert failed.returncode == 1
-    assert "Next: run forge ask again with the same question and --model gpt-6.2-sol and --effort high" in failed.stderr
+    assert "Next: run forge ask again with the same question and --model gpt-6.2-sol and --effort high and --new" in failed.stderr
 
 
 def test_2_a_level_the_family_does_not_offer_is_refused(repo, monkeypatch, sdk_data):
     _, stub = _codex_repo(repo, monkeypatch, sdk_data, start_task=False)
     agy_log = _install_agy_with_autoreview(repo, monkeypatch)
-    result = repo.forge("ask", "Q", "--model", "gemini-4-neon", "--effort", "max")
+    result = repo.forge("ask", "Q", "--model", "gemini-4-neon", "--effort", "max", "--new")
     assert result.returncode == 1
     assert "low, medium, high, xhigh" in result.stderr
-    assert "--effort" in result.stderr
+    assert "Next: run forge ask again with the same question and --model gemini-4-neon and --new." in result.stderr
+    assert "Use an available --effort level" in result.stderr
     assert not _sent(agy_log, "session/prompt")
     _ask(repo, "--model", "gemini-4-neon", "--effort", "xhigh")
     assert len(_sent(agy_log, "session/prompt")) == 1
@@ -102,12 +113,17 @@ def test_4_guide_and_listing_show_effort_and_old_settings_still_work(repo, gh, t
     gh.respond("api", stdout="{}")
     result = repo.forge("init", "--actions", "yes", cwd=client)
     assert result.returncode == 0, result.stdout + result.stderr
-    usage = 'forge ask "<question>" [--model <model>] [--effort <level>]'
-    for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
+    usage = 'forge ask "<question>" [--model <model>] [--effort <level>] [--new]'
+    for rel in (".claude/skills/forge/settings-reference.md", ".codex/skills/forge/settings-reference.md"):
         guide = " ".join((client / rel).read_text("utf-8").split())
         assert usage in guide and "for that question only" in guide, rel
     assert "--effort" in repo.forge("ask", "--help", cwd=client).stdout
-    assert f"| `{usage}` |" in (ROOT / "docs/commands.md").read_text("utf-8")
+    assert "--new" in repo.forge("ask", "--help", cwd=client).stdout
+    listing = (ROOT / "docs/commands.md").read_text("utf-8")
+    ask_row = next((row for row in listing.splitlines() if row.startswith(f"| `{usage}` |")), "")
+    assert "same checkout and model family" in ask_row
+    assert "`--new` or switch families to start fresh" in ask_row
+    assert "Every turn is read-only" in ask_row
 
     settings = (repo.path / "forge.toml").read_text("utf-8")
     repo.write("forge.toml", settings + '\n[models.ask]\nmodel = "gpt-6.2-sol"\neffort = "high"\n')

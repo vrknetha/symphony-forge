@@ -51,6 +51,7 @@ def test_1_github_uses_all_cores_and_laptop_keeps_agent_share(repo, gh, monkeypa
 def test_2_github_worker_passes_all_cores_to_its_test_command(env, monkeypatch):
     # A real work turn adds a child-process budget which direct picker cases
     # cannot reach. Fake only the provider; its child runs Forge and real pytest.
+    env.repo.enable_claude_sdk()
     repo = env.repo
     machine_cores(repo, 4)
     monkeypatch.setenv("GITHUB_ACTIONS", "true")

@@ -1,0 +1,59 @@
+{
+  "base": "70bcf206045c341fa798d7a95c4d18ae797a8fe5",
+  "branch": "fix/the-runner-fetches-from-origin-which-the",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a264b6-efde-7ce2-a1b2-53e63886c35a",
+    "head": null,
+    "start": "86eaa7862ece2979131d72e64eaf817760cbcad0"
+  },
+  "done_when": "The test passes with Git restricted to the fixture\u2019s local origin and all existing recovery and manual-stop assertions intact.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "45abb445f2338962ae809a03fb8c03138b987e4c4de3d78eed51144e0e699f8f",
+    "changed": "1d1a8d2b43d3ee358acb9e76bb70e7c57da3a0fae9e21f05d9b220ba6bdf44eb",
+    "commit": "6bad46d9463fb785ea8468376fd64e1a4172e337",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "911401c0-b935-471f-828b-7f4730a859b5",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "tests/test_runner_recovers_by_itself.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T10:46:59.628862+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T10:47:18.524991+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T10:53:46.102999+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "a4343a0c519b01431ef596acfeeecd0bc44b6475",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The runner fetches from origin, which the fixture sets to its temporary remote.git, and the test injects the first two 503 errors itself. The CI timeout remains unexplained. First, restrict the test\u2019s Git subprocesses to local file transport and check where recovery stalls.",
+  "worker": "codex"
+}

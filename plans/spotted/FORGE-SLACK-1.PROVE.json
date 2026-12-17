@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tdocs/slack-pilot.md\tNot done: 1. First, prove with two people, two Slack apps and two laptops direct delivery and delivery with one disconnected\tFORGE-SLACK-1/PROVE",
+      "kind": "bug",
+      "path": "docs/slack-pilot.md",
+      "line": 62,
+      "text": "Not done: 1. First, prove with two people, two Slack apps and two laptops direct delivery and delivery with one disconnected",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/PROVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack.py\tforge-slack listen requires a configured Git checkout in cwd and crashes outside a Git repo\tFORGE-SLACK-1/PROVE",
+      "kind": "bug",
+      "path": "src/forge/slack.py",
+      "line": 135,
+      "text": "forge-slack listen requires a configured Git checkout in cwd and crashes outside a Git repo",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/PROVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_queue_land_all.py\tThe land queue overlap assertion failed in the suite and passed when run alone.",
+      "kind": "bug",
+      "path": "tests/test_queue_land_all.py",
+      "line": 429,
+      "text": "The land queue overlap assertion failed in the suite and passed when run alone.",
+      "from": "worker",
+      "item": "FORGE-SLACK-1/PROVE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

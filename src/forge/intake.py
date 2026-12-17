@@ -4,11 +4,14 @@ import hashlib
 import io
 import json
 import re
-from contextlib import chdir, redirect_stdout
+import shutil
+import subprocess
+import tempfile
+from contextlib import chdir, contextmanager, redirect_stdout
 from pathlib import Path
 from typing import Any
 
-from forge import codex, machine, native, repo
+from forge import agent_tools, codex, machine, native, repo
 
 COMMANDS = [{"words": "start", "run": "start", "changes_state": True, "position": 9,
              "help": "Choose how an idea starts",
@@ -16,8 +19,9 @@ COMMANDS = [{"words": "start", "run": "start", "changes_state": True, "position"
              "listing": '| `forge start "<idea>"` | Choose a fix, a plan, discovery or the idea list |'},
             {"words": "story drop", "run": "story_drop", "changes_state": True, "position": 75,
              "help": "Drop or hold a story and keep its branches",
-             "args": [(("key",), {}), (("--because",), {}), (("--later",), {"action": "store_true"}),
-                      (("--undo",), {"action": "store_true"})],
+             "args": [(("key",), {}), (("--because",), {}),
+                      (("--later",), {"action": "store_true", "help": "Hold the story and pause its remaining parts."}),
+                      (("--undo",), {"action": "store_true", "help": "Resume a held story or restore a dropped story."})],
              "listing": '| `forge story drop <KEY> --because "<reason>"` | Drops a story, keeps its merged work and remote branches, and closes open pull requests for remaining parts |\n'
                         '| `forge story drop <KEY> --later` | Holds a story and its parts |\n'
                         '| `forge story drop <KEY> --undo` | Restores a held or dropped story |'}]
@@ -37,6 +41,8 @@ def start(args: Any) -> int:
     top = repo.root()
     if removed := doctor.tidy_finished(top):
         print(f"Removed {removed} finished folders.", file=sys.stderr)
+    if missing := missing_plan_lines(top):
+        raise repo.Refused("\n".join(missing), "")
     here = repo.coordinator()
     if here != "antigravity":
         here = native.session()["id"].split(":", 1)[0]
@@ -49,11 +55,12 @@ def start(args: Any) -> int:
         repo.refuse(("Another chat is sorting this idea.", "return to the chat that started it"))
     if here != "antigravity" and (family == here or native.pending_offer(top, args.idea)):
         models = repo.worker_models(cfg, "explore", family)
-        return native.offer(top, target, {"intake": args.idea, "prototype": prototype,
-                                         "reader": family, "round": 1}, prompt, prompt,
-                            "sort this idea", models)
+        return agent_tools.tool(family, native=True).read_only(
+            top, target, prompt,
+            result={"intake": args.idea, "prototype": prototype, "reader": family, "round": 1},
+            fresh_prompt=prompt, why="sort this idea", models=models)
 
-    from forge import antigravity, init, story, worker
+    from forge import init, worker
 
     again = f"forge start {repo.quote(args.idea)}"
     candidates = (family, "codex", "claude") if family == "antigravity" else (family,)
@@ -64,11 +71,7 @@ def start(args: Any) -> int:
                               or not init.signed_in(candidate, top)):
                 continue
             try:
-                flags = []
-                if candidate == "antigravity":
-                    antigravity.ready(cfg, "explore", False)
-                else:
-                    flags = worker.ready(top, cfg, "Explore", candidate == "codex")
+                flags = worker._ready(top, cfg, "Explore", candidate, False, False)
             except repo.Refused:
                 if alternate:
                     continue
@@ -88,12 +91,13 @@ def start(args: Any) -> int:
 
 def _explore(top: Path, target: str, family: str, models: dict[str, str], flags: list[str],
              prompt: str, again: str, prototype: bool, attempts: int) -> dict[str, list[str]] | None:
-    from forge import antigravity, doctor, story
+    from forge import doctor
 
+    driver = agent_tools.tool(family)
     for attempt in range(1, attempts + 1):
-        if family == "codex":
-            turn = codex.run(top, target, "Grill", "Sort this idea", prompt, "read-only",
-                             model=models["model"], effort=models["effort"], echo=False)
+        if driver.family == "codex":
+            turn = driver.read_only(top, target, prompt, kind="Grill", name="Sort this idea",
+                                    model=models["model"], effort=models["effort"], echo=False)
             if turn["status"] != "completed":
                 log = repo.work_log(top, target)
                 ended = ([line for line in log.read_text("utf-8", errors="replace").splitlines()
@@ -102,15 +106,16 @@ def _explore(top: Path, target: str, family: str, models: dict[str, str], flags:
                 repo.refuse(("{detail} See {log} for details.", "{again}"),
                             detail=detail, log=log, again=again)
             said = turn["text"]
-        elif family == "claude":
-            done = story._sdk_read(top, target, flags, prompt, prompt, None, "", attempt,
-                                   lambda _: None)
+        elif driver.family == "claude":
+            done = driver.read_only(top, target, prompt, models=flags, fresh_prompt=prompt,
+                                    resume=None, why="", round_number=attempt,
+                                    on_thread=lambda _: None)
             if done.returncode:
                 repo.refuse(("Claude could not sort the idea. {detail}", "{again}"),
                             detail=doctor._last(done), again=again)
             said = done.stdout
         else:
-            said = antigravity.read(top, target, models, prompt, prompt,
+            said = driver.read_only(top, target, prompt, models=models, fresh=prompt,
                                     kind="explore", again=again).stdout
         if fields := _reply(said or "", prototype):
             return fields
@@ -229,39 +234,27 @@ def act(top: Path, fields: dict[str, list[str]], idea: str) -> None:
     elif lane == "plan":
         key = fields["Key"][0]
         branch = f"story/{key}"
-        joining = bool(repo.git("branch", "--list", branch, cwd=top))
+        has_local = bool(repo.git("branch", "--list", branch, cwd=top))
+        joining = False
+        if has_local:
+            if _missing_plan(top, key, before.get(branch)):
+                raise repo.Refused(*_missing_plan_message(key))
+            joining = not _story_closed_to_ideas(top, key, before.get(branch))
         output = io.StringIO()
         if joining:
             checkout = before.get(branch) or story.add_worktree(top, branch, branch)
+            doc = checkout / f"plans/{key}.md"
+            doc.write_text(_draft(doc.read_text(encoding="utf-8"), fields, joining), encoding="utf-8", newline="\n")
+            repo.commit_state("Add the idea to the plan", f"plans/{key}.md", top=checkout)
             output.write(f"Added the idea to the story {key} in {checkout}.\n"
                          f"Next: update plans/{key}.md there, then forge read {key}\n")
         else:
+            chosen_key = _next_story_key(key, _taken_story_keys(top))
+            if chosen_key != key:
+                output.write(f"Story key {key} is already taken; using {chosen_key}.\n")
             with redirect_stdout(output):
-                story.new(argparse.Namespace(key=key, title=fields["Title"][0], from_fix=None))
-            checkout = story.story_checkout(key, top)
-        doc = checkout / f"plans/{key}.md"
-        text = doc.read_text(encoding="utf-8")
-        done_count = 0
-        if joining:
-            done_text = story.sections(text)["Done when"]
-            done_count = len(re.findall(r"(?m)^\d+\. ", done_text))
-        sections = [("What changes for you", "\n".join("- " + line for line in fields["Change"])),
-                    ("Why", fields["Problem"][0]),
-                    ("Done when", "\n".join(f"{n}. **{line}**" for n, line in enumerate(fields["Done"], done_count + 1)))]
-        for heading, body in sections:
-            if joining and heading == "Done when":
-                body += "\n\n<!-- Update the tasks and evidence for the added idea. -->"
-            def extend(match: re.Match) -> str:
-                existing = match[0].rstrip() if joining else f"## {heading}"
-                design = ""
-                if heading == "What changes for you" and existing.splitlines()[-1].startswith("Design:"):
-                    existing, _, design = existing.rpartition("\n")
-                    design = "\n\n" + design
-                return existing.rstrip() + "\n\n" + body + design + "\n\n"
-            text = re.sub(rf"(?ms)^## {heading}\n.*?(?=^## |\Z)", extend, text)
-        doc.write_text(text, encoding="utf-8", newline="\n")
-        repo.commit_state("Add the idea to the plan" if joining else "Draft the first plan from the idea",
-                          f"plans/{key}.md", top=checkout)
+                story.new(argparse.Namespace(key=chosen_key, title=fields["Title"][0], from_fix=None),
+                          render=lambda text: _draft(text, fields, joining))
         print(output.getvalue(), end="")
     idea_lines = idea_list.idea_lines(top)
     idea_text = _single_line(idea)
@@ -307,7 +300,7 @@ def _single_line(value: str) -> str:
 
 
 def story_drop(args: Any) -> None:
-    from forge import close, story, task
+    from forge import antigravity, close, story, task
 
     top, key = repo.root(), args.key
     if not story.KEY.fullmatch(key):
@@ -323,6 +316,18 @@ def story_drop(args: Any) -> None:
     branch, rel = f"story/{key}", repo.state_path(key)
     repo.git("fetch", "-q", "origin", cwd=top)  # a teammate's new or merged part counts
     main = story.landed_ref(top)
+    trees = story.worktrees(top)
+    path = trees.get(branch)
+    if (not args.undo and not args.later and repo.git("branch", "--list", branch, cwd=top)
+            and _missing_plan(top, key, path)):
+        if repo.run("git", "merge-base", "--is-ancestor", branch, main, cwd=top).returncode:
+            raise repo.Refused(f"Kept {key} because its branch has commits outside the default branch.",
+                               "recover the plan or save those commits first")
+        root = machine.main_checkout(top)
+        _remove_plan_checkout(top, key, path or story.missing_worktree(top, branch))
+        antigravity.clean_item(root, key, path)
+        print(f"Removed the local branch for {key}. It had no plan.")
+        return
     ref = story.plan_ref(top, key)
     state = story.json_of(story.show(top, ref, rel))
     if not state:
@@ -342,9 +347,7 @@ def story_drop(args: Any) -> None:
     if previous not in ("planning", "read", "approved", "dropped"):
         raise repo.Refused(f"{key} is no longer an unstarted plan, so it cannot be dropped.", "forge next")
     root = machine.main_checkout(top)
-    trees = story.worktrees(top)
     restore = (_restore_parts(top, key, ref, main, records, merged, trees) if args.undo else [])
-    path = trees.get(branch)
     if path is None:
         path = root.parent / f"{root.name}-story-{key}"
         if repo.git("branch", "--list", branch, cwd=top):
@@ -390,6 +393,10 @@ def story_drop(args: Any) -> None:
     if args.later:
         print(f"Held story {key}. Its branches keep the work.")
     else:
+        antigravity.clean_item(top, key, path)
+        for record in records:
+            part = Path(record).stem
+            antigravity.clean_item(top, f"{key}/{part}", trees.get(f"task/{key}-{part}"))
         print(f"Dropped plan {key}. Its remote branch keeps the work.")
         if previous == "approved":
             print(f"The approval is dropped too. Use forge story drop {key} --undo to bring it back, "
@@ -401,6 +408,213 @@ def story_drop(args: Any) -> None:
             repo.git("worktree", "remove", str(path), cwd=root)
             repo.git("branch", "-d", branch, cwd=root)
     (repo.forge_dir(root) / "prs-cache.json").unlink(missing_ok=True)
+
+
+def _draft(text: str, fields: dict[str, list[str]], joining: bool) -> str:
+    from forge import story
+
+    done_text = story.sections(text)["Done when"] if joining else ""
+    done_count = len(re.findall(r"(?m)^\d+\. ", done_text))
+    sections = [("What changes for you", "\n".join("- " + line for line in fields["Change"])),
+                ("Why", fields["Problem"][0]),
+                ("Done when", "\n".join(f"{n}. **{line}**" for n, line in enumerate(fields["Done"], done_count + 1)))]
+    for heading, body in sections:
+        if joining and heading == "Done when":
+            body += "\n\n<!-- Update the tasks and evidence for the added idea. -->"
+        def extend(match: re.Match) -> str:
+            existing = match[0].rstrip() if joining else f"## {heading}"
+            design = ""
+            if heading == "What changes for you" and existing.splitlines()[-1].startswith("Design:"):
+                existing, _, design = existing.rpartition("\n")
+                design = "\n\n" + design
+            return existing.rstrip() + "\n\n" + body + design + "\n\n"
+        text = re.sub(rf"(?ms)^## {heading}\n.*?(?=^## |\Z)", extend, text)
+    return text
+
+
+def _missing_plan(top: Path, key: str, path: Path | None, history: dict[str, Any] | None = None) -> bool:
+    rel = f"plans/{key}.md"
+    if path is not None:
+        return not (path / rel).is_file()
+    blob = f"refs/heads/story/{key}:{rel}"
+    return blob not in history["docs"] if history is not None else repo.read_blob(top, blob) is None
+
+
+def _missing_plan_message(key: str) -> tuple[str, str]:
+    return f"Story {key} has no plan.", f'forge story drop {key} --because "The plan is missing"'
+
+
+def missing_plan_lines(top: Path, history: dict[str, Any] | None = None) -> list[str]:
+    from forge import story
+
+    prefix = "refs/heads/story/"
+    trees = history["worktrees"] if history is not None else story.worktrees(top)
+    refs = (history["tips"] if history is not None else
+            repo.git("for-each-ref", "--format=%(refname)", prefix, cwd=top).splitlines())
+    lines = []
+    for ref in refs:
+        if not ref.startswith(prefix):
+            continue
+        key = ref.removeprefix(prefix)
+        if story.KEY.fullmatch(key) and _missing_plan(top, key, trees.get(f"story/{key}"), history):
+            problem, command = _missing_plan_message(key)
+            lines.extend((problem, f"Next: {command}"))
+    return lines
+
+
+def _remove_plan_checkout(top: Path, key: str, path: Path | None) -> None:
+    root = machine.main_checkout(top)
+    if path is not None:
+        if path.resolve() == root or (path.is_dir() and repo.git(
+                "ls-files", "--others", "--ignored", "--exclude-standard", cwd=path)):
+            raise repo.Refused(f"Kept the worktree for {key}. It is the main checkout or has ignored files.", "")
+        repo.git("worktree", "remove", str(path), cwd=root)
+    repo.git("branch", "-d", f"story/{key}", cwd=root)
+
+
+def _ls_remote_refs(top: Path, *patterns: str, label: str = "remote story keys") -> dict[str, str]:
+    if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode != 0:
+        return {}
+    try:
+        remote = repo.run("git", "ls-remote", "--refs", "origin", *patterns, cwd=top, timeout=10)
+    except subprocess.TimeoutExpired:
+        raise repo.Refused(
+            f"Forge could not check {label} on origin because the request timed out.",
+            "check your connection to origin, then run forge start again",
+        )
+    if remote.returncode != 0:
+        detail = remote.stderr.strip() or "git ls-remote failed."
+        raise repo.Refused(
+            f"Forge could not check {label} on origin. {detail}",
+            "check your connection to origin, then run forge start again",
+        )
+    return {pair[1]: pair[0] for line in remote.stdout.splitlines() if len(pair := line.split()) == 2}
+
+
+def _taken_story_keys(top: Path) -> set[str]:
+    from forge import story
+
+    prefixes = ("refs/heads/story/", "refs/remotes/origin/story/", "refs/tags/forge-start/story/")
+    refs = repo.git("for-each-ref", "--format=%(refname)", *prefixes, cwd=top).splitlines()
+    refs.extend(_ls_remote_refs(top, "refs/heads/story/*", "refs/tags/forge-start/story/*"))
+    taken = {ref.removeprefix(prefix) for ref in refs for prefix in prefixes if ref.startswith(prefix)}
+    landed = story.landed_ref(top)
+    if landed:
+        for rel in repo.git("ls-tree", "--name-only", landed, "--", ".factory/stories", cwd=top).splitlines():
+            taken.add(Path(rel).name)
+    return taken
+
+
+def _next_story_key(key: str, taken: set[str]) -> str:
+    if key not in taken:
+        return key
+    match = re.fullmatch(r"(.+)-(\d+)", key)
+    prefix, number = (match[1], int(match[2]) + 1) if match else (key, 2)
+    while f"{prefix}-{number}" in taken:
+        number += 1
+    return f"{prefix}-{number}"
+
+
+def _story_closed_to_ideas(top: Path, key: str, path: Path | None) -> bool:
+    from forge import story
+
+    def closed(state: dict[str, Any]) -> bool:
+        return bool(state.get("approval") or state.get("status") in ("approved", "done", "dropped"))
+
+    rel = repo.state_path(key)
+    local_states = [repo.read_state(key, path) or {}] if path is not None else []
+    local_states.append(story.json_of(story.show(top, f"refs/heads/story/{key}", rel)))
+    if any(closed(state) for state in local_states):
+        return True
+    default = repo.default_branch(top)
+    wanted = (f"refs/heads/story/{key}", f"refs/heads/{default}")
+    remote_refs = _ls_remote_refs(top, *wanted, label=f"story {key}")
+    refspecs = [f"+{ref}:refs/remotes/origin/{ref.removeprefix('refs/heads/')}"
+                for ref in wanted if ref in remote_refs]
+    if refspecs:
+        try:
+            fetched = repo.run("git", "fetch", "-q", "--no-tags", "origin", *refspecs, cwd=top, timeout=10)
+        except subprocess.TimeoutExpired:
+            raise repo.Refused(
+                f"Forge could not check story {key} on origin because the request timed out.",
+                "check your connection to origin, then run forge start again",
+            )
+        if fetched.returncode != 0:
+            detail = fetched.stderr.strip() or "git fetch failed."
+            raise repo.Refused(
+                f"Forge could not check story {key} on origin. {detail}",
+                "check your connection to origin, then run forge start again",
+            )
+    remote_states = [story.json_of(story.show(top, oid, rel)) for oid in remote_refs.values()]
+    for ref in (f"refs/remotes/origin/story/{key}", story.landed_ref(top)):
+        if ref:
+            remote_states.append(story.json_of(story.show(top, ref, rel)))
+    return any(closed(state) for state in remote_states)
+
+
+def _cleanup_new_story(
+    top: Path, key: str, path: Path, *,
+    remove_worktree: bool = True, remove_branch: bool = True, remove_tag: bool = False,
+) -> None:
+    """Remove only the story worktree, branch and start tag created by a failed attempt."""
+    from forge import story
+
+    root = machine.main_checkout(top)
+    branch = f"story/{key}"
+    if remove_worktree and path.resolve() != root:
+        if path.exists():
+            repo.run("git", "worktree", "remove", "--force", str(path), cwd=root)
+        if story.missing_worktree(root, branch) is not None or path.exists():
+            repo.run("git", "worktree", "prune", cwd=root)
+        if path.exists():
+            shutil.rmtree(path, ignore_errors=True)
+    if remove_branch and repo.git("branch", "--list", branch, cwd=root):
+        repo.run("git", "branch", "-D", branch, cwd=root)
+    tag = f"refs/tags/forge-start/{branch}"
+    if remove_tag and repo.git("for-each-ref", tag, cwd=root):
+        repo.run("git", "update-ref", "-d", tag, cwd=root)
+
+
+@contextmanager
+def new_story_worktree(top: Path, key: str, base: str):
+    """Create a story worktree and clean it up if acquisition or story creation fails mid-way."""
+    from forge import story
+
+    branch = f"story/{key}"
+    tag = f"refs/tags/forge-start/{branch}"
+    root = machine.main_checkout(top)
+    expected = root.parent / f"{root.name}-{branch.replace('/', '-')}"
+    had_branch = bool(repo.git("branch", "--list", branch, cwd=root))
+    had_worktree = expected.exists() or branch in story.worktrees(root)
+    had_tag = bool(repo.git("for-each-ref", tag, cwd=root))
+    path = expected
+    try:
+        path = story.add_worktree(top, branch, base)
+        yield path
+    except BaseException:
+        _cleanup_new_story(
+            top, key, path,
+            remove_worktree=not had_worktree,
+            remove_branch=not had_branch,
+            remove_tag=not had_tag,
+        )
+        raise
+
+
+def save_first_plan(top: Path, key: str, path: Path, text: str) -> None:
+    doc = path / f"plans/{key}.md"
+    try:
+        doc.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=doc.parent, delete=False) as temporary:
+            staged = Path(temporary.name)
+        try:
+            staged.write_bytes(text.encode("utf-8"))
+            staged.replace(doc)
+        finally:
+            staged.unlink(missing_ok=True)
+    except OSError as exc:
+        _remove_plan_checkout(top, key, path)
+        raise repo.Refused(f"Forge could not save the plan for {key}. {exc}", "retry after you fix the write error")
 
 
 def board_story_states(top: Path, history: dict) -> dict:

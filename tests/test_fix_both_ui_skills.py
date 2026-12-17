@@ -27,8 +27,8 @@ def test_1_sync_delivers_both_ui_skills_and_motion_resolutions(env):
     assert synced.returncode == 0, synced.stderr
     for host in (".claude", ".codex"):
         standard = flat((repo.path / host / "skills/forge/standards.md").read_text("utf-8"))
-        assert "impeccable and emil-design-eng are required for every UI" in standard
-        assert "prototypes included" in standard
+        assert "App screens and prototypes use impeccable's Operate mode" in standard
+        assert "use emil-design-eng's Before/After/Why review table" in standard
         assert "one batched inspection" in standard
         assert "under 300 ms" in standard
         assert "@starting-style" in standard
@@ -48,21 +48,21 @@ def test_2_worker_and_review_get_both_ui_skills_and_blocking_checks(env):
     item, _ = env.start_fix()
     worked = repo.forge("work", item)
     assert worked.returncode == 0, worked.stderr
-    # The worker opens the standards page from the brief. The review still includes its text.
+    # Both hosts' prompts deliver the narrower skill rules through the standards page.
     standards = flat(referenced_standards(calls(log)[-1]["brief"]).read_text("utf-8"))
-    assert "impeccable and emil-design-eng are required for every UI" in standards
-    assert "prototypes included" in standards
+    assert "impeccable owns visual design" in standards
+    assert "use emil-design-eng's Before/After/Why review table" in standards
     assert "one batched inspection" in standards
-    assert "Invoke emil-design-eng with a specific task" in standards
+    assert "Use the rest when it helps with a specific interaction task" in standards
 
     closed = env.close(item)
     assert closed.returncode == 0, closed.stderr
     review = flat(env.prompt())
-    assert "impeccable and emil-design-eng are required for every UI" in review
-    assert "prototypes included" in review
+    assert "impeccable owns visual design" in review
+    assert "App screens and prototypes use impeccable's Operate mode" in review
     assert "one batched inspection" in review
     assert "P1 `Not done`" in review
-    assert "failed emil-design-eng checklist item" in review
+    assert '"Should this animate at all?" table as P1 `Gate: UI check`' in review
     assert "not a `Simpler:` finding" in review
 
 

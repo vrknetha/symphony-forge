@@ -77,7 +77,7 @@ def test_1_repo_required_rules_join_unrelated_selection(repo, monkeypatch, _hist
         assert classified.returncode == 0, classified.stdout + classified.stderr
         decisions = dict(line.split("=", 1) for line in output.read_text("utf-8").splitlines())
         assert decisions.get("docs-only") != "true", decisions
-        assert decisions["test-only"] == "true", decisions
+        assert decisions["docs-tests"] == "true", decisions
         assert decisions["reuse"] == "false", decisions
     ran = repo.forge("test", selection, *([base] if selection == "--pytest" else []))
     assert ran.returncode == 0, ran.stdout + ran.stderr

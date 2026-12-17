@@ -15,9 +15,9 @@ REVIEW_REFRESH_REFUSAL = ("Forge could not check the latest reader settings.",
                           "check origin, then forge read {target}")
 
 
-def _tried(read, top: Path):
+def _default_config(top: Path, default_ref: str | None):
     try:
-        return read(top)
+        return repo.default_config(top, default_ref)
     except (repo.Refused, subprocess.CalledProcessError):
         return None
 
@@ -32,8 +32,8 @@ def _fork_config(top: Path, ref: str) -> dict[str, Any] | None:
         return None
 
 
-def _review_selector(top: Path) -> dict[str, Any]:
-    """Read the landed review setting without rejecting keys this installed Forge does not know."""
+def _review_selector(top: Path, keys: tuple[str, ...]) -> dict[str, Any]:
+    """Read landed review settings without rejecting unrelated keys."""
     from forge import story
 
     text = story.show(top, story.landed_ref(top), "forge.toml")
@@ -43,18 +43,20 @@ def _review_selector(top: Path) -> dict[str, Any]:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         repo.refuse(repo.REFUSALS["bad_config"], problem=exc)
-    selected = {key: data[key] for key in ("version", "reviews") if key in data}
+    selected = {key: data[key] for key in ("version", *keys) if key in data}
     if problem := repo._config_problem(selected):
         repo.refuse(repo.REFUSALS["bad_config"], problem=problem)
     return selected
 
 
-def routed(top: Path, cfg: dict[str, Any], ref: str = "HEAD") -> dict[str, Any]:
+def routed(top: Path, cfg: dict[str, Any], ref: str = "HEAD", *,
+           default_ref: str | None = None) -> dict[str, Any]:
     """cfg with each of tools, workers and models taken from the default branch's forge.toml, then
     this clone's forge.local.toml, unless the branch at ref changed that key itself since it left
     the default branch. So a change on main reaches open stories and tasks before they merge main."""
     # Fetched once per command, even when it fails, whatever the worktree.
-    main = repo.command_fact("routing main", top, lambda: _tried(repo.default_config, top))
+    main = repo.command_fact(("routing main", default_ref), top,
+                             lambda: _default_config(top, default_ref))
     shared = cfg.get("shared", cfg)
     if main is None or all(shared[key] == main[key] for key in ROUTING):
         return cfg  # nothing to take from main, so no fork lookup
@@ -69,22 +71,27 @@ def routed(top: Path, cfg: dict[str, Any], ref: str = "HEAD") -> dict[str, Any]:
     return repo._with_local(base, top)
 
 
-def routed_reviews(top: Path, cfg: dict[str, Any]) -> dict[str, Any]:
-    """Use the last-fetched default review family unless this branch changed it since its fork."""
+def routed_reviews(top: Path, cfg: dict[str, Any], *, backup: bool = False) -> dict[str, Any]:
+    """Use last-fetched reviewer settings unless this branch changed them since its fork."""
     local, shared = cfg.get("local", {}), cfg.get("shared", cfg)
-    if "reviews" in local:
+    keys = ("reviews", "review_backup") if backup else ("reviews",)
+    keys = tuple(key for key in keys if key not in local)
+    if not keys:
         return cfg
-    main = repo.command_fact("review routing main", top, lambda: _review_selector(top))
-    if shared.get("reviews") == main.get("reviews"):
+    main = repo.command_fact(("review routing main", keys), top, lambda: _review_selector(top, keys))
+    changed = [key for key in keys if shared.get(key) != main.get(key)]
+    if not changed:
         return cfg
     fork = repo.command_fact(("review routing fork", str(top)), top, lambda: _fork_config(top, "HEAD"))
-    if fork is None or shared.get("reviews") != fork.get("reviews"):
+    if fork is None:
         return cfg
     updated = dict(cfg)
-    if "reviews" in main:
-        updated["reviews"] = main["reviews"]
-    else:
-        updated.pop("reviews", None)
+    for key in changed:
+        if shared.get(key) == fork.get(key):
+            if key in main:
+                updated[key] = main[key]
+            else:
+                updated.pop(key, None)
     return updated
 
 

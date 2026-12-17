@@ -22,9 +22,9 @@ from conftest import REAL_CODEX_HOME
 pytestmark = pytest.mark.platform
 
 STORY = "FORGE-WARM-1"
-PIN = "0.171.0"
+PIN = "0.177.1"
 ROOT = Path(__file__).resolve().parents[1]
-TURN = ROOT / "src" / "forge" / "codex_turn.py"
+TURN = ROOT / "src" / "forge" / "adapters" / "codex_turn.py"
 # Where forge doctor --fix installs the SDK, marked ready once the install finished.
 ENV = (Path(os.environ.get("XDG_DATA_HOME") or os.environ.get("LOCALAPPDATA")
             or Path.home() / ".local" / "share") / "forge" / "codex-sdk" / f"openai-codex-{PIN}")

@@ -6,7 +6,6 @@ import sys
 
 import pytest
 
-from test_close import PIN
 from test_codex_worker import sdk_data  # noqa: F401
 from test_runner_moves_approved_work_to_merge import _wait_for
 from test_ssh_build_round import _stub, _task
@@ -68,7 +67,6 @@ def test_6_the_host_reads_the_current_plan_without_writing_it(repo, monkeypatch,
         'profile=str(profile))\nmodel = "gemini-4-argon"', 1).replace(
         '    elif method == "session/prompt":\n',
         '    elif method == "session/prompt":\n' + READ_EDGE, 1), "utf-8")
-    host.install_pinned_autoreview(PIN)
     monkeypatch.setenv("AGY_BIN", str(repo.bin / "unavailable-agy"))
     with monkeypatch.context() as build:
         build.setenv("STUB_AGY_BUILD", "1")

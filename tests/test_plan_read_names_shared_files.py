@@ -92,10 +92,10 @@ def test_1_the_plan_read_names_a_file_that_three_parts_share(repo, claude_payloa
     # The planner rule, both halves, in the plan template and in every guide that carries it.
     made = new_story(repo, "WISH")
     places = {"plan template": (made / "plans/WISH.md").read_text("utf-8"),
-              "guide source": (ROOT / "src/forge/templates/skill.md").read_text("utf-8"),
+              "guide source": (ROOT / "src/forge/templates/plan-reference.md").read_text("utf-8"),
               "docs guide": (ROOT / "docs/guide.md").read_text("utf-8")}
     for host in (".claude", ".codex"):
-        places[f"synced {host} guide"] = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        places[f"synced {host} guide"] = (repo.path / host / "skills/forge/plan-reference.md").read_text("utf-8")
     for name, text in places.items():
         text = " ".join(text.split())
         assert KEEP_OUT.search(text), f"{name} does not say to keep a generated file out of the repo and Scopes"

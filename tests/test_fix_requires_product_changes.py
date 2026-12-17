@@ -37,7 +37,9 @@ def test_1_records_only_fixes_refuse_but_code_and_docs_merge(land, tmp_path, his
         "plans/spotted/tidy-readme.json": '{"items": []}\n',
     })
     if change:
-        env.commit(where, change, "# Repair\n")
+        message = ("Describe the repair\n\nProof list:\n- Done when: check: I found the Repair heading."
+                   if change == "docs/repair.md" else "More work")
+        env.commit(where, change, "# Repair\n", message)
     elif history == "new":
         (where / "unfinished-test.py").write_text("# Uncommitted work\n", encoding="utf-8")
 

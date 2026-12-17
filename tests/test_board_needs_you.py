@@ -68,6 +68,9 @@ def test_2_needs_you_lists_every_wait_oldest_first_on_every_machine(env, monkeyp
     client(env, previous)
     conftest._install(env.repo.bin, "claude", READER.format(python=sys.executable))
     configure(env, "human")
+    if case == "waits":
+        # This case shares a blocked review across machines through its pull request.
+        env.use_local_tests()
     if case == "blocking-problems":
         blocking_problems(env)
         return

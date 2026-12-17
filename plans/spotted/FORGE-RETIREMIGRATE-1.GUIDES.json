@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tGate: functional check\tFORGE-RETIREMIGRATE-1/GUIDES",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 422,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-RETIREMIGRATE-1/GUIDES",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

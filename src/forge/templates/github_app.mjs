@@ -5,11 +5,11 @@ import { pathToFileURL } from 'node:url';
 const api = 'https://api.github.com';
 const permissions = { administration: 'write', actions: 'read' };
 
-async function github(path, token, data) {
+async function github(path, token, data, method = data === undefined ? 'GET' : 'POST') {
   const url = new URL(path, api);
   if (url.origin !== api) throw Error('GitHub sent an invalid pagination link.');
   const response = await fetch(url, {
-    method: data === undefined ? 'GET' : 'POST',
+    method,
     headers: {
       Accept: 'application/vnd.github+json',
       ...(data === undefined ? {} : { 'Content-Type': 'application/json' }),
@@ -20,8 +20,9 @@ async function github(path, token, data) {
     redirect: 'error',
     signal: AbortSignal.timeout(15000),
   });
-  if (!response.ok) throw Error(`GitHub returned HTTP ${response.status}.`);
-  return [await response.json(), response.headers.get('link')];
+  if (!response.ok) throw Object.assign(Error(`GitHub returned HTTP ${response.status}.`), { status: response.status });
+  const body = response.status === 204 ? null : await response.json();
+  return [body, response.headers.get('link')];
 }
 
 async function pages(path, token, key) {
@@ -45,6 +46,48 @@ export async function installationToken(app, installationId, repoId) {
   const [body] = await github(`/app/installations/${installationId}/access_tokens`, appToken(app),
     repoId === undefined ? {} : { repository_ids: [Number(repoId)], permissions });
   return body.token;
+}
+
+export async function readRepo(repoId, token) {
+  const [repo] = await github(`/repositories/${Number(repoId)}`, token);
+  if (repo?.id !== Number(repoId) || typeof repo.full_name !== 'string' ||
+      !/^[\w.-]+\/[\w.-]+$/.test(repo.full_name)) {
+    throw Error('GitHub returned an unexpected repository.');
+  }
+  return { id: repo.id, private: repo.private === true, fullName: repo.full_name };
+}
+
+export async function readJob(fullName, jobId, token) {
+  const [job] = await github(`/repos/${fullName}/actions/jobs/${Number(jobId)}`, token);
+  return { id: job?.id, status: job?.status, branch: job?.head_branch };
+}
+
+export async function generateJitConfig(fullName, token, { name, label = 'forge-aws', runnerGroupId = 1 }) {
+  const [body] = await github(`/repos/${fullName}/actions/runners/generate-jitconfig`, token, {
+    name, runner_group_id: runnerGroupId, labels: [label],
+  });
+  if (!Number.isSafeInteger(body?.runner?.id) || body.runner.id <= 0 ||
+      typeof body?.encoded_jit_config !== 'string' || !body.encoded_jit_config) {
+    throw Error('GitHub did not return a one-job runner configuration.');
+  }
+  return { runnerId: body.runner.id, encodedJitConfig: body.encoded_jit_config };
+}
+
+export async function deleteRunner(fullName, runnerId, token) {
+  try {
+    await github(`/repos/${fullName}/actions/runners/${Number(runnerId)}`, token, undefined, 'DELETE');
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+}
+
+export async function deleteRunnerByName(fullName, name, token) {
+  const runners = await pages(`/repos/${fullName}/actions/runners?per_page=100`, token, 'runners');
+  for (const runner of runners) {
+    if (runner?.name === name && Number.isSafeInteger(runner.id) && runner.id > 0) {
+      await deleteRunner(fullName, runner.id, token);
+    }
+  }
 }
 
 export async function verifyInstallation(app, repoId) {

@@ -85,6 +85,7 @@ def assert_rewritten_published_task_start(history, item, started_at):
 
 
 def test_4_fix_activity_survives_real_promotion_and_task_publication(env, monkeypatch):
+    env.repo.enable_claude_sdk()
     repo = env.repo
     began = datetime(2026, 11, 18, tzinfo=timezone.utc)
     at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()

@@ -17,8 +17,8 @@ SPLIT_BY_FILES = ("split tasks so each owns its files; shared lines (command tab
 def test_1_the_skill_says_to_split_by_files_and_start_ready_work_together(repo, gh, tmp_path):
     client = _client(repo, gh, tmp_path)
     for host in HOSTS:
-        skill = _flat((client / host / "skills/forge/SKILL.md").read_text("utf-8"))
-        planning = skill.split("## Planning a story")[1].split(" ## ")[0]
+        skill = _flat((client / host / "skills/forge/plan-reference.md").read_text("utf-8"))
+        planning = skill.split("## Planning a story")[1].split(" ## Cold read findings ")[0]
         for rule in ("split tasks so each owns its files", "a command-table row, a guide list or a "
                      "registry", "goes to one task, or to a small last wiring task",
                      "Use After only when a task needs another task's code"):

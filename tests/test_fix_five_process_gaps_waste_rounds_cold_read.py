@@ -1,4 +1,6 @@
 """Command-level regressions for the five process gaps fix."""
+from guide_text import guide_with_references
+
 import hashlib
 import json
 
@@ -88,8 +90,10 @@ def test_3_fix_work_brief_states_limit_interfaces_and_allowance(repo):
 def test_5_init_skill_names_input_exclusions_and_amendment(repo, gh, tmp_path):
     client, result = _fresh_client(repo, gh, tmp_path)
     assert result.returncode == 0, result.stderr
-    skill = (client / ".codex/skills/forge/SKILL.md").read_text("utf-8")
+    folder = client / ".codex/skills/forge"
+    skill = guide_with_references(folder / "SKILL.md")
     assert "Done-when or Notes names supported inputs and exclusions" in skill
     assert "A dismissal that narrows those" in skill
     assert "inputs needs an amendment to the story doc" in skill
-    assert "Before building a fix, check its brief for the five-code-file limit" in skill
+    close = (folder / "close-reference.md").read_text("utf-8")
+    assert "Before building a fix, check its brief for the five-code-file limit" in close

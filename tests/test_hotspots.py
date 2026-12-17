@@ -206,11 +206,14 @@ def test_6_new_and_previously_adopted_clients_get_hotspot_guidance(repo, gh, pre
     else:
         client, synced = _fresh_client(repo, gh, tmp_path)
     assert synced.returncode == 0, synced.stderr
-    template = (Path(__file__).parents[1] / "src/forge/templates/skill.md").read_text(encoding="utf-8")
-    for text in [template, *[(client / host / "skills/forge/SKILL.md").read_text(encoding="utf-8")
-                            for host in (".claude", ".codex")]]:
+    folders = [Path(__file__).parents[1] / "src/forge/templates",
+               *(client / host / "skills/forge" for host in (".claude", ".codex"))]
+    for folder in folders:
+        guide = "skill.md" if folder.name == "templates" else "SKILL.md"
+        text = (folder / guide).read_text(encoding="utf-8")
         assert text.index("## Closing") < text.index("## Hotspots") < text.index("## Check-back")
-        flat = " ".join(text.split())
+        run = (folder / "run-reference.md").read_text(encoding="utf-8")
+        flat = " ".join(run.split("## Hotspots\n", 1)[1].split())
         for sentence in (
             "A worker or review notes problems outside its change as spotted items, which Forge keeps in spotted records and nobody edits by hand.",
             "A spotted item never widens the change in hand, except a bug that blocks it.",
@@ -225,6 +228,11 @@ def test_6_new_and_previously_adopted_clients_get_hotspot_guidance(repo, gh, pre
             "A mergeable pull request keeps its current head when the default branch has not moved.",
             "When GitHub refuses a branch that fell behind during the merge, `forge merge` and `forge land` say so in one line, run close again to merge the default branch and run the tests, review and checks as close decides, then retry the merge.",
             "A real conflict stops with close's existing resolution steps.",
-            "Other GitHub refusals keep their next action.",
-            "Count the story's items' entries per file in the spotted records on the default branch, open or done; each file with three or more, or one a task was stopped on (its state's `stop`), gets one trap line naming the file and the kind of problem that kept coming back."):
+            "Other GitHub refusals keep their next action."):
             assert sentence in flat
+        planning = (folder / "plan-reference.md").read_text(encoding="utf-8")
+        assert (
+            "Count the story's items' entries per file in the spotted records on the default branch, "
+            "open or done; each file with three or more, or one a task was stopped on (its state's "
+            "`stop`), gets one trap line naming the file and the kind of problem that kept coming back."
+        ) in " ".join(planning.split())

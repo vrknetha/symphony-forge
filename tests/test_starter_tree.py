@@ -329,6 +329,9 @@ def _run_live_starter(tmp_path_factory, sources, required_output=(), after=None)
                          ("config", "user.email", "forge-starter@example.test"), ("add", "-A"),
                          ("commit", "-q", "-m", "Starter smoke baseline")):
                 _git(copy, env, *args)
+            # Web-only checks replace this report, but later smoke tests need the full run.
+            formats_report = copy / "test-results" / "formats.xml"
+            full_formats_report = formats_report.read_bytes()
             for name, comment in (("apps/web/src/index.css", "/* affected selection live check */"),
                                   ("apps/web/index.html", "<!-- affected selection live check -->")):
                 base = _git(copy, env, "rev-parse", "HEAD").strip()
@@ -345,6 +348,7 @@ def _run_live_starter(tmp_path_factory, sources, required_output=(), after=None)
                 assert "docker compose -f compose.test.yml up" in selected, selected
                 for command in ("playwright", "web:e2e", "apps/api/vitest.config.ts", "test:api"):
                     assert command not in selected, selected
+            formats_report.write_bytes(full_formats_report)
         result = {
             "folder": copy,
             "api": _junit_cases(copy / "test-results" / "api.xml"),

@@ -19,6 +19,7 @@ export interface ScreenPage {
   setViewportSize(size: { width: number; height: number }): Promise<void>;
   emulateMedia(options: { colorScheme: 'light' | 'dark' }): Promise<void>;
   evaluate(pageFunction: () => unknown): Promise<unknown>;
+  screenshot(options: { path: string; fullPage?: boolean }): Promise<unknown>;
 }
 
 /** Opens the screen, writes each problem on its own `Rendered problem:` line and throws if there is one. */

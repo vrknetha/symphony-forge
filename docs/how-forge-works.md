@@ -87,7 +87,7 @@ Details: [Merging a ready item](guide.md#merging-a-ready-item)
 - **What happens:** A **release tag** names a version in Git. A merged change waits for a tag that includes it.
 - **Who does it and on which model:** The maintainer pushes the tag. Forge uses Git history to list what ships. Forge's own maintainers also publish the release notes from the tagged commit.
 - **What you do:** When releasing, check both lists printed at tag push: the changes in this version and the ideas still open.
-- **What can stop it and what then:** The latest default-branch commit needs a passing full suite. Start a missing run, repair a failing one, or reuse a passing run on that exact commit.
+- **What can stop it and what then:** The tag must point to a commit in the default branch's first-parent history. Use a cut commit with its own passing full suite and checked release notes.
 - **Where to look:** Open **Releases** on the board for the next release's contents and readiness, plus earlier tagged releases.
 
 Details: [Releasing Forge](guide.md#releasing-forge)

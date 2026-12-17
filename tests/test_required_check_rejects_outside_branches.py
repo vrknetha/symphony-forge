@@ -51,7 +51,7 @@ def test_1_required_check_rejects_outside_branch_with_fix_flow(env, tmp_path, _a
     assert checked.stderr == MESSAGE + "\n"
     assert checked.stdout == ""
     for host in (".claude", ".codex"):
-        guide = repo.git("show", f"{base}:{host}/skills/forge/SKILL.md")
+        guide = repo.git("show", f"{base}:{host}/skills/forge/close-reference.md")
         assert 'forge fix start "<why>" --done "<done when>"' in guide
         assert "fails a pull request from a branch Forge did not start" in guide
 

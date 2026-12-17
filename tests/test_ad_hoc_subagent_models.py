@@ -12,9 +12,9 @@ def test_1_the_coordinator_guide_requires_ad_hoc_subagent_models(repo, gh, tmp_p
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
 
     # The file-relative path also selects this test when the template changes.
-    template = Path(__file__).resolve().parents[1] / "src/forge/templates/skill.md"
+    template = Path(__file__).resolve().parents[1] / "src/forge/templates/settings-reference.md"
     for host in (".claude", ".codex"):
-        path = client / host / "skills/forge/SKILL.md"
+        path = client / host / "skills/forge/settings-reference.md"
         guide = " ".join(path.read_text(encoding="utf-8").split())
         missing = f"Missing model guidance in {path.relative_to(client)}, shipped from {template}"
         assert (

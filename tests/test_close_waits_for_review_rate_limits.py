@@ -22,7 +22,9 @@ STORY = "review-retries-rate-limit"
 
 @pytest.mark.platform
 @pytest.mark.parametrize("adopted", [False], ids=["new"])
-def test_1_close_waits_and_retries_rate_limits_before_counting_failures(env, adopted):
+def test_1_close_waits_and_retries_rate_limits_before_counting_failures(env, adopted, monkeypatch):
+    # A signed-in Antigravity on the host would switch reviewers instead of waiting.
+    monkeypatch.setenv("AGY_BIN", str(env.repo.bin / "missing-agy"))
     config = (env.repo.path / "forge.toml").read_text("utf-8")
     client(env, adopted)
     env.commit(env.repo.path, "forge.toml", config, "Use the test checks")

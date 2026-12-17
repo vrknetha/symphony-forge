@@ -17,4 +17,4 @@ def test_1_client_tests_allow_sixty_minutes_on_init_and_sync(repo, gh, tmp_path,
               _new_client(repo, gh, tmp_path, "hour-client"))
     jobs = _jobs((client / ".github/workflows/forge.yml").read_text(encoding="utf-8"))
     assert "    timeout-minutes: 60\n" in jobs["tests"]
-    assert "    timeout-minutes: 60\n" in jobs["full-suite"]
+    assert "timeout-minutes:" not in jobs["full-suite"]

@@ -7,6 +7,7 @@ import pytest
 
 from test_close import env  # noqa: F401
 from test_setup import _fresh_client
+from workflow_expression import expression
 
 STORY = "FIX-FORGE-CLOSE-REVIEWS-FIRST-AND-ONLY-THEN"
 
@@ -18,16 +19,18 @@ def suite_runs(workflow, reuse):
     steps = re.split(r"^      - ", tests_job, flags=re.M)[1:]
     [suite] = [step for step in steps if step.startswith("run:")
                and ("forge test --change" in step or "--splits " in step)]
-    condition = re.search(r"^        if: steps\.parent-tests\.outputs\.reuse != '([^']+)'$",
-                          suite, re.M)
+    condition = re.search(r"^        if: (.+)$", suite, re.M)
     assert condition, "The suite step must use the parent-tests output"
-    return reuse != condition[1]
+    # The same step now excludes batch pushes. Evaluate its pull request guard.
+    guard = condition[1].replace("steps.parent-tests.outputs.reuse", repr(reuse))
+    return expression("${{ " + guard + " }}", event_name="pull_request")
 
 
 def merge_checkout(workflow):
     tests_job = workflow.split("\n  tests:\n", 1)[1].split("\n  net-lines:", 1)[0]
     checkout = tests_job.split("- uses: actions/checkout@", 1)[1].split("\n      - ", 1)[0]
-    assert "ref:" not in checkout, "Full tests must keep GitHub's merge-result checkout"
+    assert "ref: ${{ github.event.merge_group.head_sha || github.sha }}" in checkout
+    assert "persist-credentials: ${{ github.event_name == 'pull_request' }}" in checkout
     assert "HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}" in tests_job
     assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in tests_job
 

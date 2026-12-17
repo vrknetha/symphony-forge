@@ -1,0 +1,50 @@
+{
+  "branch": "task/FORGE-LAYERS-1-RUN-STATE",
+  "chat": {
+    "approval": "0c365b24d5bd895a39633b0d961749e866fa8703739725683efca4dfe1912f5d",
+    "claude": null,
+    "conversation": "01a263e5-4603-7d93-8bb4-85787baddd22",
+    "head": null,
+    "start": "d2a4bed5270f196737040e2c2ce3380686729e67"
+  },
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f0df87a928748ab0e1ae24ded2741799ec5a00aba0f83fbcd06328408a6a27ad",
+    "changed": "4ab1ba7c85e12b73d2530ebd62de78888a9f035396a57cf439eda8a01114d057",
+    "commit": "2133c746217f2e9f0decfcc331d8eb6e00047231",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "bf739eca-369e-4c6b-b547-c2dfb9314198",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T06:27:26.957911+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T06:58:14.905672+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T07:13:18.410772+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "0a1d64e5bf3ca8ebd85253687bef934eb6547639",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

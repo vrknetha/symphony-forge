@@ -77,6 +77,7 @@ def test_1_sync_ships_precompact_handoff_and_hook_preserves_decisions(repo, monk
             "Add a log path when the job starts",
             "If the note does not exist, run `forge hook handoff` first",
             "Tell the owner the note is ready",
-            "In Claude, use `/clear`. In Codex, start a new chat.",
+            # Antigravity now gets the same handoff step as Codex.
+            "In Claude, use `/clear`. In Codex or Antigravity, start a new chat.",
         ):
             assert phrase in fresh_chat, (path, phrase)

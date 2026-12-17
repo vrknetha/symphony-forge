@@ -75,7 +75,7 @@ def walk(env, claude_payload, monkeypatch) -> dict:
     conftest._install(repo.bin, "claude", READER.format(python=sys.executable))
     seen: dict = {}
     heads: dict[str, str] = {}
-    merged: dict[str, str] = {}  # branch -> when the human merged its pull request
+    listing: list[dict] = []
 
     def step(when: str, *args: str, **options):
         monkeypatch.setenv("FORGE_NOW", f"2026-09-{when}:00+00:00")
@@ -94,11 +94,15 @@ def walk(env, claude_payload, monkeypatch) -> dict:
         repo.git("push", "-q", "origin", "main")
         for name in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
             monkeypatch.delenv(name)
-        merged[branch] = stamp.replace("+00:00", "Z")
+        # Capture the published body before the next command removes the draft.
+        call = next(c for c in env.gh_calls("pr", "create") if c[c.index("--head") + 1] == branch)
+        listing.append({"headRefName": branch, "state": "MERGED", "title": call[call.index("--title") + 1],
+                        "body": body(call), "mergedAt": stamp.replace("+00:00", "Z"),
+                        "files": [], "statusCheckRollup": []})
         gh.respond("pr", "list", "--head", branch,
                    stdout=json.dumps([{"number": 7, "state": "MERGED", "body": ""}]))
         gh.respond("pr", "list", "--state", "merged",
-                   stdout=json.dumps([{"headRefName": name} for name in merged]))
+                   stdout=json.dumps([{"headRefName": pr["headRefName"]} for pr in listing]))
 
     step("21T09:00", "story", "new", "CART", "Shoppers can share a cart")
     plan = worktree(repo, "story/CART")
@@ -130,17 +134,14 @@ def walk(env, claude_payload, monkeypatch) -> dict:
     # fix real documentation work so close does not reject a records-only result.
     # The command-wide tests still check default-branch isolation and state ownership.
     env.commit(worktree(repo, "fix/cart-done"), "docs/cart-outcome.md",
-               f"# Cart outcome\n\n{OUTCOME}\n", "Describe the cart outcome")
+               f"# Cart outcome\n\n{OUTCOME}\n", "Describe the cart outcome\n\nProof list:\n"
+               "- Done when: check: I read the cart outcome page and found the recorded outcome.")
     seen["done"] = step("23T11:00", "story", "done", "CART", OUTCOME,
                         cwd=worktree(repo, "fix/cart-done"))
     step("23T11:10", "close", "cart-done")
     merge("fix/cart-done", "23T12:00")
 
     # The board, with every pull request as gh lists it: close's title and summary, merge dates.
-    listing = [{"headRefName": call[call.index("--head") + 1], "state": "MERGED",
-                "title": call[call.index("--title") + 1], "body": body(call),
-                "mergedAt": merged[call[call.index("--head") + 1]], "files": [],
-                "statusCheckRollup": []} for call in env.gh_calls("pr", "create")]
     gh.respond("pr", "list", "--state", "merged", stdout=json.dumps(listing))
     page = env.tmp / "board.json"
     step("24T09:00", "board", "--out", str(page))

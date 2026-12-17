@@ -60,7 +60,7 @@ def test_3_in_flight_plans_are_checked_again_before_approval(
     repo.git("config", "core.hooksPath", str(tmp_path / "fixture-no-hooks"))
     setup(repo, kind="client")
     for host in (".codex", ".claude"):
-        guide = (repo.path / host / "skills/forge/SKILL.md").read_text("utf-8")
+        guide = (repo.path / host / "skills/forge/plan-reference.md").read_text("utf-8")
         assert "before writing each task's Scope, search the code" in " ".join(guide.split())
     top = new_story(repo, "SHOP")
     doc = top / "plans/SHOP.md"

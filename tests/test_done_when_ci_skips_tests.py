@@ -115,7 +115,7 @@ def test_3_ci_skips_do_not_hide_named_pytest_proof(env, monkeypatch, case):
             env, {"README.md": "Hello, readers.\n"},
         )
         if case == "docs-missing-proof":
-            expected = "Done-when proof: The fix's Done-when line names no test in the Proof list."
+            expected = "- Done when: check: <what you checked and found>"
         elif case in {"docs-name-only", "docs-name-missing"}:
             name = "tests/test_missing.py::test_1_greets" if case == "docs-name-missing" else "tests/test_greeting.py::test_1_greets"
             _proof(env, where, _new_test_line(name))

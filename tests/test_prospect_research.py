@@ -36,7 +36,7 @@ def _pages(repo, gh, tmp_path):
         pages[name] = " ".join(copies.pop().split())
     skill = pages["SKILL.md"]
     return {
-        "discovery": skill.split(" ## Discovery ")[1].split(" ## ")[0],
+        "discovery": pages["fde.md"].split(" ## Discovery ")[1].split(" ## ")[0],
         "prototype": pages["prototype-reference.md"].removeprefix("## Prototype "),
         "step 1": skill.split("1. **Ideas and client notes.**")[1].split(" 2. **Brief.**")[0],
         "sales": skill.split("For a sales demo, save transcripts")[1].split("When the customer converts")[0],

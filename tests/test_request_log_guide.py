@@ -91,7 +91,7 @@ def test_4_the_guides_state_the_log_rules(repo, gh, tmp_path, setup):
     assert started.returncode == 0, started.stdout + started.stderr
     client = client.parent / f"{client.name}-fix-check-logging-guidance"
     for host in (".claude", ".codex"):
-        guide = " ".join((client / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((client / host / "skills/forge/plan-reference.md").read_text("utf-8").split())
         assert CONDITIONAL in guide, host
         assert guide.count(BUILT_IN) == 1, host  # Never in the unconditional outlines.
         standards = " ".join((client / host / "skills/forge/standards.md")

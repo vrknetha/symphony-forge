@@ -1,0 +1,148 @@
+{
+  "accounting_since": "2026-12-15T06:29:36.213546+00:00",
+  "branch": "task/FORGE-SLACK-UX-1-REACT-ROUTE",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "listen() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 39,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Slack listeners add one consistent reaction per bot per addressed message",
+      "work": 2
+    },
+    {
+      "area": "LocalInbox._handle_bind() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 338,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: warning only when every matched local session fails or is unarmed",
+      "work": 2
+    },
+    {
+      "area": "LocalInbox._handle() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 470,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Buffered channel messages receive eyes before the channel writer delivers them",
+      "work": 2
+    },
+    {
+      "area": "send() in src/forge/slack_post.py",
+      "file": "src/forge/slack_post.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 249,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Reaction network failures can delay or fail an already successful send",
+      "work": 2
+    },
+    {
+      "area": "test_2_reactions_intent_and_multi_machine_routing() in tests/test_slack_ux.py",
+      "file": "tests/test_slack_ux.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 694,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: One consistent reaction across immediate and buffered broadcast deliveries",
+      "work": 2
+    },
+    {
+      "area": "test_2_reactions_intent_and_multi_machine_routing() in tests/test_slack_ux.py",
+      "file": "tests/test_slack_ux.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 403,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Isolate host-side configuration during the new Slack test's Git setup",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1f7ba05d8a95a981a28470aa31586aa655762cb61d08f3df17dc33994b986acb",
+    "changed": "8ec549fa311410a5681d147680638969086609977ce4695fe4f7b3947504e5fe",
+    "commit": "f19c9f30e55342d29a72fd4723a48728db45f09e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "7c1d2c64-1ba6-48d7-8f02-3ec7d0c8964c",
+    "last_finding_number": 6,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T12:24:02.469831+00:00",
+      "dependency": "FORGE-SLACK-UX-1/FORMAT",
+      "ended_at": "2026-12-15T06:26:10.098101+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "adc25899-3484-44bd-923e-94a8e2898ea7"
+    },
+    {
+      "at": "2026-12-15T01:13:04.437382+00:00",
+      "dependency": "FORGE-SLACK-1/SEND-CLAIM",
+      "ended_at": "2026-12-15T04:48:04Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "df9d1359-cd63-4150-a9d6-2bde5f6e0681"
+    },
+    {
+      "at": "2026-12-15T06:29:36.193530+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T06:31:57.114520+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T06:44:58.418750+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T06:45:37.609953+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T06:55:30.221581+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "525bc006-6148-43db-9cfb-afb2e4357925",
+    "head": "94698103eebd1aaac8f4a17268b971b6ed1cdd59",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

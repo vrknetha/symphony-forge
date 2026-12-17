@@ -1,0 +1,45 @@
+{
+  "approval": {
+    "at": "2026-12-09T08:47:56.649047+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01Q4VxoPbzRYbWHvvNTLVV9X",
+    "hash": "62eb0fc109b2bcfe84f2e307d1888cfdb94ff167f7b62d06365c42d0e7d326a5",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25975-b7ba-7942-88fa-74e77c64f522",
+    "head": null,
+    "start": "8ac83ffc036a6f5366a6cb1acb354b0d4f8c4117"
+  },
+  "doc": "plans/FORGE-CIONLY-1.md",
+  "human_touches": 1,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-08T16:53:19.412526+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T05:59:35.574981+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-09T06:54:35.392644+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-09T08:48:01.831648+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Run client change tests once in CI",
+  "touch_ids": [
+    "8b955f51220218b2b98f1cfc"
+  ],
+  "touch_tracking": true,
+  "touches": 1
+}

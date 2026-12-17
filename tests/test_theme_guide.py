@@ -145,6 +145,15 @@ def test_2_the_guide_tells_the_agent_to_build_the_design_system_and_copy_the_the
         section = guide.split("**Canvas and app design.**")[1].split("**Sign-off.**")[0]
         for sentence in GUIDE_SENTENCES:
             assert sentence in section, (host, sentence)
+        canvas = section.split("**The client's design system.**")[0]
+        for rule in (
+            "same screen job, app rules and content", "two or three named versions",
+            "distinct design axis", "one full version at a time", "real-looking content", "interactions work",
+            "Walk each version and the switcher", "record a clean browser console",
+            "name, axis, when it fits and what it costs", "Let the owner choose without naming a favourite",
+            "reuse the preview", "around their preferred direction",
+        ):
+            assert rule in canvas, (host, rule)
         assert "designed with the client's design system in Claude" in guide  # journey step 3
         baseline = _text(client / host / "skills/app-baseline/SKILL.md")
         assert "## Pick the starting theme" in baseline

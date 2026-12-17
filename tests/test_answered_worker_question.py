@@ -89,6 +89,8 @@ def test_1_answered_question_no_longer_blocks_close_or_next(env, monkeypatch, sd
     closed = repo.forge("close", item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert "The worker is waiting for an answer" not in closed.stderr
+    bodies = (repo.bin / "gh-bodies.jsonl").read_text("utf-8").splitlines()
+    assert "Human touches: 1\n" in json.loads(bodies[-1])
 
 
 def _publish_snapshot(env, folder, item):

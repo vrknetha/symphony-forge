@@ -80,15 +80,17 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
         "full-suite": '"ubuntu-24.04"',
         "full-suite-result": '"ubuntu-24.04"',
         "launch-full-suite": '"ubuntu-24.04"',
+        "review-merge-group": '"ubuntu-24.04"',
     }
     assert aws_calls(repo.bin) == []
     assert len(gh.calls()) == gh_after_init
     # Guide in both host skills documents the runner settings, the commands and the retired setting.
-    for rel in (".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md"):
+    for rel in (".claude/skills/forge/settings-reference.md", ".codex/skills/forge/settings-reference.md"):
         guide = (client / rel).read_text(encoding="utf-8")
         for words in ('runners = "aws"', "aws_account", 'test_runner = "forge-aws"', "forge lanes --runners setup",
                       "forge lanes --runners status", "forge lanes --runners off", "aws_runners"):
             assert words in guide, (rel, words)
+        assert "symphony_forge_aws/templates/aws/forge-setup-policy.json" in guide
     # Help and the command reference name the new command, not the retired flag.
     help_text = repo.forge("lanes", "--help", cwd=client).stdout
     assert "--runners" in help_text and "--aws" not in help_text
@@ -297,6 +299,7 @@ def test_1_aws_runners_are_off_by_default(repo, gh, tmp_path, monkeypatch):
             "full-suite": '"forge-aws"',
             "full-suite-result": '"ubuntu-24.04"',
             "launch-full-suite": '"ubuntu-24.04"',
+            "review-merge-group": '"ubuntu-24.04"',
         }
         if groups == 2:
             assert "group: [1, 2]" in wf

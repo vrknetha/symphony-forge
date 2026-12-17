@@ -52,7 +52,7 @@ def has_app_code(top: Path, ref: str, base: str = "") -> bool:
     scaffold.update(path.relative_to(skeleton).as_posix()
                     for path in skeleton.rglob("*") if path.is_file())
     managed = repo.command_fact(("prototype managed paths",), top,
-        lambda: {*scaffold, *sync.files(top, repo.config(top), check_syntax=False)})
+        lambda: {*scaffold, *sync.files(top, repo.config(top), check_syntax=False, ui_paths=())})
     folders = ("docs/", "plans/", ".factory/", ".forge/", ".github/", ".claude/", ".codex/")
     # Folder exclusions already cover shipped skills; do not repeat every file on Windows argv.
     excluded = [f":(exclude,literal){name}" for name in managed if not name.startswith(folders)]
@@ -124,6 +124,23 @@ def kept_plan(top: Path, key: str) -> str:
     return new
 
 
+def _design_none_ok(line: str) -> bool:
+    prefix = "Design: none ("
+    if not line.startswith(prefix):
+        return False
+    depth = 1
+    for index in range(len(prefix), len(line)):
+        char = line[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                reason = line[len(prefix):index]
+                return bool(reason) and reason == reason.strip() and line[index + 1:] in ("", ".")
+    return False
+
+
 def check(top: Path, text: str, ref: str | None = None, *, required: bool = True) -> str | None:
     from forge import story
 
@@ -134,8 +151,7 @@ def check(top: Path, text: str, ref: str | None = None, *, required: bool = True
         return None
     line = body.splitlines()[-1] if body else ""
     if line.startswith("Design: none"):
-        if (re.fullmatch(r"Design: none \(\S(?:[^\n]*\S)?\)", line)
-                and len(re.findall(r"^Design:", body, re.M)) == 1):
+        if _design_none_ok(line) and len(re.findall(r"^Design:", body, re.M)) == 1:
             return None
         repo.refuse(("A story with no canvas needs a reason for its small screen changes.",
                      "end What changes for you with Design: none (<why>), then forge read <KEY>"))

@@ -106,7 +106,9 @@ def test_21_close_warns_about_a_kind_mismatch_without_blocking(env, kind, path, 
                          "--kind", kind)
     assert started.returncode == 0, started.stdout + started.stderr
     folder = repo.path.parent / "repo-fix-repair-the-app"
-    env.commit(folder, path, "# app\n")
+    message = ("Document the app\n\nProof list:\n- Done when: check: I found the app heading in the README."
+               if path == "docs/readme.md" else "More work")
+    env.commit(folder, path, "# app\n", message)
     closed = env.close("repair-the-app")
     assert closed.returncode == 0, closed.stdout + closed.stderr
     assert ("Warning: The changed files do not match this fix's worker kind" in closed.stdout) == warns
@@ -200,6 +202,7 @@ def test_23_prototype_next_fix_commands_run_as_printed(repo, gh, tmp_path, monke
                    if line.startswith(prefix) and match in line)
     words = shlex.split(command.removeprefix("Next: forge "))
     if words[0] == "start":
+        repo.enable_claude_sdk()
         monkeypatch.setenv("STUB_CLAUDE_RESULT",
                            "Lane: fix\nReason: The repair is small.\n"
                            "Why: Prepare the next change\nDone: The change is ready.\n"

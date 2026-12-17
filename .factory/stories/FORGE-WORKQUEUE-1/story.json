@@ -1,0 +1,44 @@
+{
+  "approval": {
+    "at": "2026-12-08T04:28:47.488781+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_0131ErewL2wzaAN75KA6Uu6R",
+    "hash": "0afd06a5da40ecd9032b8f7e2e0a2c9bfe728b0dafe76d93b55a55b521c48270",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2524c-bc3e-79a2-8bee-2a1959aa7d11",
+    "head": null,
+    "start": "3b9fc760120a7fddf338aaeca75bce0d6c0cd1bf"
+  },
+  "doc": "plans/FORGE-WORKQUEUE-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-07T08:14:16.167550+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-07T20:31:39.292309+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-07T21:19:47.927608+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-08T04:28:55.148310+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "One work queue with an order the owner can change",
+  "touch_ids": [
+    "01df048984ded1ef93ee059c",
+    "b3ffbdcec90e717387efe456"
+  ],
+  "touches": 2
+}

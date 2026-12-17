@@ -18,24 +18,55 @@ pytestmark = pytest.mark.platform
 STORY = "FIX-STALE-WORKER-RUNNING"
 
 
-def live_identity():
-    """Observe the test process independently of Forge's identity reader."""
+def live_identity(pid=None):
+    """Observe a process independently of Forge's identity reader."""
+    pid = os.getpid() if pid is None else pid
     if os.name == "nt":
         import ctypes
         from ctypes import wintypes
 
         kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
         kernel.GetProcessTimes.argtypes = (wintypes.HANDLE, *([ctypes.POINTER(wintypes.FILETIME)] * 4))
-        times = [wintypes.FILETIME() for _ in range(4)]
-        assert kernel.GetProcessTimes(kernel.GetCurrentProcess(), *(ctypes.byref(t) for t in times))
-        started = str((times[0].dwHighDateTime << 32) | times[0].dwLowDateTime)
+        handle = kernel.OpenProcess(0x1000, False, pid)
+        assert handle
+        try:
+            times = [wintypes.FILETIME() for _ in range(4)]
+            assert kernel.GetProcessTimes(handle, *(ctypes.byref(t) for t in times))
+            started = str((times[0].dwHighDateTime << 32) | times[0].dwLowDateTime)
+        finally:
+            kernel.CloseHandle(handle)
     else:
-        result = subprocess.run(["ps", "-o", "lstart=", "-p", str(os.getpid())],
+        result = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)],
             env={**os.environ, "TZ": "UTC", "LC_ALL": "C", "LANG": "C"},
             check=True, capture_output=True, text=True)
         started = "UTC " + " ".join(result.stdout.split())
-    return {"pid": os.getpid(), "started": started, "command": sys.executable}
+    return {"pid": pid, "started": started, "command": sys.executable}
+
+
+def record_live_lane(repo, item, kind, process, forge_process, *, round_number, started_at):
+    """Put an observed process in the machine queue for a real board command to read."""
+    root = repo.path.resolve().as_posix()
+    entry = {"id": f"live-{kind}-{item}", "kind": kind,
+             "repo_root": root,
+             "checkout_root": root, "repo_name": repo.path.name,
+             "item": item, "title": item, "model": None, "effort": None,
+             "joined_at": started_at, "started_at": started_at, "process": process,
+             "forge": forge_process, "agent": process, "round": round_number,
+             "output_path": None, "progress": None, "free": kind == "read",
+             "admitted": True}
+    if kind == "test":
+        entry["processes"] = 1
+    queue = Path(os.environ["APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME"]) / "forge/agent-runs.json"
+    queue.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        runs = json.loads(queue.read_text("utf-8"))
+    except FileNotFoundError:
+        runs = []
+    runs.append(entry)
+    queue.write_text(json.dumps(runs), encoding="utf-8")
 
 
 @pytest.mark.parametrize("client,evidence", [

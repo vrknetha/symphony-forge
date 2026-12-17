@@ -159,6 +159,8 @@ def test_6_new_and_existing_repos_pick_a_test_place(repo, gh, tmp_path, actions,
     """Init asks once about Actions and writes that choice for new and adopted repos."""
     client, initialized = _fresh_client(repo, gh, tmp_path, "--actions", actions)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    fallback = ".github/workflows/forge-nightly-fallback.yml"
+    assert (client / fallback).is_file() == (actions == "yes")
     new_config = tomllib.loads((client / "forge.toml").read_text("utf-8"))
     assert new_config["test_place"] == place
     assert new_config["checks"] == checks
@@ -172,6 +174,7 @@ def test_6_new_and_existing_repos_pick_a_test_place(repo, gh, tmp_path, actions,
     worktree = next(Path(block.splitlines()[0].removeprefix("worktree "))
                     for block in repo.git("worktree", "list", "--porcelain").split("\n\n")
                     if "branch refs/heads/fix/adopt-forge" in block.splitlines())
+    assert (worktree / fallback).is_file() == (actions == "yes")
     adopted_config = tomllib.loads((worktree / "forge.toml").read_text("utf-8"))
     assert adopted_config["test_place"] == place
     assert adopted_config["checks"] == checks

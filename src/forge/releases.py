@@ -27,6 +27,15 @@ def dates(top: Path) -> dict[str, str]:
     return repo.command_fact("release dates", top, lambda: board_facts._cached(top, "release-dates-cache", published) or {})
 
 
+def latest_date(top: Path, tags: list[dict[str, Any]]) -> str | None:
+    """The board already orders reachable versions by ancestry."""
+    latest = tags[-1]
+    if time_records.when(latest["date"]):
+        return latest["date"]
+    commit = repo.run("git", "log", "-1", "--format=%cI", f"refs/tags/{latest['tag']}", cwd=top)
+    return commit.stdout.strip() if not commit.returncode else None
+
+
 def collect(top: Path, history: dict[str, Any], maps: list[dict[str, Any]],
             items: dict[str, Any], tag_refs: list[tuple[str, str, str]]) -> dict[str, Any]:
     from forge.board import STATE

@@ -1,0 +1,69 @@
+{
+  "base": "61198827ef93ea822c6f76940e2be6a696416ab3",
+  "branch": "fix/forge-skips-the-rerun-when-a-merged-fix",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2619c-fa47-7c81-a4ee-9ddacf08e9f5",
+    "head": null,
+    "start": "89bae80a01335182ea1ed8cfd9250e8eefa7cda6"
+  },
+  "done_when": "When any Forge fix merges while the latest full run on the default branch is red, Forge automatically starts a new full run on that branch.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "77177bb414f6e7c622dc80b7feebe63b9d6a91d05603838c3e8731dee7a80bf8",
+    "changed": "c0569f9f6950c821c8fae293a7ca2a56210cd5db14a1e66554c93a37eed67eaa",
+    "commit": "6264f74e038a5308d0a9817cc37e8e4a6cf54389",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4bbf6b39-1045-4fb4-89fb-df81d8e681eb",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/prcheck.py",
+    "tests/test_full_suite_after_repair.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T20:18:36.772877+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T20:19:56.590894+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T20:32:53.629908+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T21:38:37.508440+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T21:43:20.340357+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "8a024098-d7fa-4d90-bac4-a94396736bc2",
+    "head": "97d5574ceee453c881a43fa742ec2814c5dc3eba",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Forge skips the rerun when a merged fix uses its own wording and omits a link to the failed run, leaving story merges blocked until someone starts the suite.",
+  "worker": "codex"
+}

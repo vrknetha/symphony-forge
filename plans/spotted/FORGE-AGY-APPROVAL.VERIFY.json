@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/agy_approval.py\tTap approval silently drops ask_question calls that omit optional is_multi_select or receive Other\tFORGE-AGY-APPROVAL/VERIFY",
+      "kind": "bug",
+      "path": "src/forge/agy_approval.py",
+      "line": 115,
+      "text": "Tap approval silently drops ask_question calls that omit optional is_multi_select or receive Other",
+      "from": "blocking",
+      "item": "FORGE-AGY-APPROVAL/VERIFY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/agy_approval.py\tTurn-wide heading count silently drops a second or revised plan tap in the same turn\tFORGE-AGY-APPROVAL/VERIFY",
+      "kind": "bug",
+      "path": "src/forge/agy_approval.py",
+      "line": 126,
+      "text": "Turn-wide heading count silently drops a second or revised plan tap in the same turn",
+      "from": "blocking",
+      "item": "FORGE-AGY-APPROVAL/VERIFY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/approval.py\tTyped Antigravity approval rejects whitespace and case variations that Codex accepts\tFORGE-AGY-APPROVAL/VERIFY",
+      "kind": "bug",
+      "path": "src/forge/approval.py",
+      "line": 308,
+      "text": "Typed Antigravity approval rejects whitespace and case variations that Codex accepts",
+      "from": "blocking",
+      "item": "FORGE-AGY-APPROVAL/VERIFY",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

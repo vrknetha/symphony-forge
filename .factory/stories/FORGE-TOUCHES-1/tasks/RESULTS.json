@@ -1,0 +1,48 @@
+{
+  "branch": "task/FORGE-TOUCHES-1-RESULTS",
+  "chat": {
+    "approval": "73710feb5a47b31d7724dfd32afbba44870720def5f59ba9fc07f5ef281dd63e",
+    "claude": null,
+    "conversation": "01a249a3-fbff-71b1-8900-b19994f1c766",
+    "head": null,
+    "start": "ca92b991b757b94e148ab96f06380f68c5d5800f"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d862eb481e1b8e1c17afcc92f19d0410fcae9bf51eff7b3e5da68b9a33620be8",
+    "changed": "53de207d3ea4eb94a28622e642c2d5610f86d1fd348d97ba442589df3a0c309b",
+    "commit": "421ff648d4ecec4ec601e0caf0b89591250ac59c",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "00963da4-030a-437a-957c-923ce4a49e78",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T04:35:48.885700+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T04:36:50.729503+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T04:45:34.436855+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "f84b3c9704a388913c39e61e797d43e5bd89996e",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

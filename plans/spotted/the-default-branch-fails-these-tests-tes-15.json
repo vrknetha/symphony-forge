@@ -1,0 +1,114 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_host_setup.py\tGate: test_1_setup_checks_the_machine_and_says_what_is_missing\tREMOTE-1/HOST",
+      "kind": "bug",
+      "path": "tests/test_host_setup.py",
+      "line": 38,
+      "text": "Gate: test_1_setup_checks_the_machine_and_says_what_is_missing",
+      "from": "blocking",
+      "item": "REMOTE-1/HOST",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-15"
+    },
+    {
+      "key": "bug\ttests/test_host_setup.py\tGate: test_5_rounds_on_a_machine_are_off_until_turned_on_and_off_deletes_forges_folder\tREMOTE-1/HOST",
+      "kind": "bug",
+      "path": "tests/test_host_setup.py",
+      "line": 90,
+      "text": "Gate: test_5_rounds_on_a_machine_are_off_until_turned_on_and_off_deletes_forges_folder",
+      "from": "blocking",
+      "item": "REMOTE-1/HOST",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-15"
+    },
+    {
+      "key": "bug\ttests/test_proto_signoff.py\tGate: update the remaining sign-off fixture consumers\tFORGE-PACE-1/SIGNOFF",
+      "kind": "bug",
+      "path": "tests/test_proto_signoff.py",
+      "line": 102,
+      "text": "Gate: update the remaining sign-off fixture consumers",
+      "from": "blocking",
+      "item": "FORGE-PACE-1/SIGNOFF",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-15"
+    },
+    {
+      "key": "bug\ttests/test_repo_full_suite_workflow.py\tGate: test_1_repo_workflow_replaces_only_the_optional_full_suite\texternal-full-suite",
+      "kind": "bug",
+      "path": "tests/test_repo_full_suite_workflow.py",
+      "line": 29,
+      "text": "Gate: test_1_repo_workflow_replaces_only_the_optional_full_suite",
+      "from": "blocking",
+      "item": "external-full-suite",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-15"
+    },
+    {
+      "key": "bug\ttests/test_score_notes.py\tNot done: test the data-loss Harm floor\tFORGE-SCORE-1/SCORES",
+      "kind": "bug",
+      "path": "tests/test_score_notes.py",
+      "line": 99,
+      "text": "Not done: test the data-loss Harm floor",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/SCORES",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-15"
+    },
+    {
+      "key": "bug\ttests/test_signoff_hides_generated_files.py\tCover generated-file sign-off in new and earlier-adopted client repos\tsignoff-hide-generated",
+      "kind": "bug",
+      "path": "tests/test_signoff_hides_generated_files.py",
+      "line": 26,
+      "text": "Cover generated-file sign-off in new and earlier-adopted client repos",
+      "from": "blocking",
+      "item": "signoff-hide-generated",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-15"
+    },
+    {
+      "key": "bug\ttests/test_signoff_hides_generated_files.py\tNot done: The sign-off review leaves linguist-generated files out of its snapshot and names them, like normal reviews do, and test proves it\tsignoff-hide-generated",
+      "kind": "bug",
+      "path": "tests/test_signoff_hides_generated_files.py",
+      "line": 42,
+      "text": "Not done: The sign-off review leaves linguist-generated files out of its snapshot and names them, like normal reviews do, and test proves it",
+      "from": "blocking",
+      "item": "signoff-hide-generated",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-15"
+    },
+    {
+      "key": "bug\ttests/test_signoff_review_rounds.py\tGate: sign-off Known issues proof\tclient-sign-off-never-finishes-every-att",
+      "kind": "bug",
+      "path": "tests/test_signoff_review_rounds.py",
+      "line": 80,
+      "text": "Gate: sign-off Known issues proof",
+      "from": "blocking",
+      "item": "client-sign-off-never-finishes-every-att",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-15"
+    },
+    {
+      "key": "bug\ttests/test_standards.py\tThe page already had 325 lines before this task, above this test's 320-line limit; adding the required bullets leaves this assertion unresolved.",
+      "kind": "bug",
+      "path": "tests/test_standards.py",
+      "line": 34,
+      "text": "The page already had 325 lines before this task, above this test's 320-line limit; adding the required bullets leaves this assertion unresolved.",
+      "from": "worker",
+      "item": "FORGE-REQLOG-1/GUIDE",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-15"
+    },
+    {
+      "key": "simplify\ttests/test_proto_signoff.py\tSimpler: unrelated --version branch in test_proto_signoff.py \u2192 revert",
+      "kind": "simplify",
+      "path": "tests/test_proto_signoff.py",
+      "line": 72,
+      "text": "Simpler: unrelated --version branch in test_proto_signoff.py \u2192 revert",
+      "from": "review",
+      "item": "codex-build-rounds-send-the-host-s-memor",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-15"
+    }
+  ]
+}

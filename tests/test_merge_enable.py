@@ -291,10 +291,12 @@ def _synced_skill(env, _):
         skill = " ".join((env.repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
         assert "The `merge` setting is the owner's" in skill
         assert 'never change it to `"agent"` or run `forge merge enable`' in skill
-        assert "tell them to run `forge merge enable` in a terminal outside Claude Code or Codex" in skill
+        # The owner's terminal must be outside all three hosts.
+        assert "tell them to run `forge merge enable` in a terminal outside Claude Code, Codex or Antigravity" in skill
         # FORGE-RUNNER-1 starts settings fixes with --done naming forge.toml (still never its merge setting).
-        assert "naming `forge.toml` (never its `merge` setting)" in skill
-        assert '| "Let the agent merge" | The owner runs `forge merge enable`' in skill
+        recipes = (env.repo.path / host / "skills/forge/settings-reference.md").read_text("utf-8")
+        assert "naming `forge.toml` (never its `merge` setting)" in recipes
+        assert '| "Let the agent merge" | The owner runs `forge merge enable`' in recipes
 
 
 def _merge_item(env, _):

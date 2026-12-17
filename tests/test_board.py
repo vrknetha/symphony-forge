@@ -178,6 +178,25 @@ def test_26_board(repo, gh, claude_payload, monkeypatch):
     gh.respond("pr", "list", stdout=listing)
     shown = repo.forge("next")
     assert shown.returncode == 0, shown.stderr
-    assert ("How the factory is doing: a part usually takes 1 hour 50 minutes from its start to ready "
+    numbers = ("How the factory is doing: a part usually takes 1 hour 50 minutes from its start to ready "
+               "(target: under 2 hours); a story usually needs a person 3 times (target: 3 times or fewer); "
+               "1 of the last 5 finished changes fixed Forge itself (target: under 10%).")
+    assert numbers in shown.stdout.splitlines()
+
+    # A successful board export keeps the measurements available during a brief GitHub search failure.
+    assert repo.forge("board", "--out", str(page)).returncode == 0
+    current_week = gh.calls("pr", "list", "--state", "merged", query="merged:2026-11-16..2026-11-22")
+    for request in current_week:
+        gh.respond(*request, exit=1)
+    monkeypatch.setenv("FORGE_NOW", "2026-11-16T09:00:30+00:00")
+    during = repo.forge("next")
+    assert during.returncode == 0, during.stderr
+    assert numbers in during.stdout.splitlines()
+
+    monkeypatch.setenv("FORGE_NOW", "2026-11-16T09:01:01+00:00")
+    expired = repo.forge("next")
+    assert expired.returncode == 0, expired.stderr
+    assert ("How the factory is doing: the usual time from a part's start to ready isn't measured yet "
             "(target: under 2 hours); a story usually needs a person 3 times (target: 3 times or fewer); "
-            "1 of the last 5 finished changes fixed Forge itself (target: under 10%).") in shown.stdout.splitlines()
+            "the share of finished changes that fixed Forge itself isn't measured yet "
+            "(target: under 10%).") in expired.stdout.splitlines()
