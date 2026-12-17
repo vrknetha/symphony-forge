@@ -173,6 +173,40 @@ def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = 
             _write(path, data)
 
 
+def resume_story(item: str, *, tool: str | None = None, note: str | None = None) -> int:
+    """Clear a manual stop on a story and wake the background runner to continue it."""
+    from forge import machine, runner
+
+    if tool:
+        repo.refuse(("Story planning does not take --tool.", f"forge land {item}"))
+    if note is not None:
+        repo.refuse(("Story planning does not take --note.", f"forge land {item}"))
+    top = repo.root()
+    main_root = machine.main_checkout(top)
+    landed = story.landed_ref(main_root)
+    tree = story.stories_here(main_root).get(item)
+    ref = story.plan_ref(main_root, item)
+    state = (repo.read_state(item, tree) if tree is not None else None) or story.state_of(main_root, item, ref)
+    if not state and tree is None:
+        state = repo.read_state(item, top) or {}
+    landed_state = story.state_of(main_root, item, landed)
+    roadmap_status = next((entry.get("status") for entry in repo.roadmap(main_root) if entry.get("key") == item), "")
+    if (state.get("status") == "dropped" or landed_state.get("status") == "dropped"
+            or roadmap_status in ("dropped", "superseded")):
+        repo.refuse((f"Story {item} is dropped. Bring it back before resuming it.",
+                     f"forge story drop {item} --undo"))
+    if not state and not landed_state and tree is None:
+        repo.refuse(story.REFUSALS["no_story"], key=item)
+    if (state.get("status") in ("done", "merged")
+            or landed_state.get("status") in ("done", "merged")
+            or story.completed(main_root, item, landed).get("status") == "done"):
+        repo.refuse((f"Story {item} is already finished.", "forge next"))
+    lift(main_root, item)
+    runner.wake(main_root)
+    print(f"Resumed story {item}; the background runner will continue it.")
+    return 0
+
+
 def held_batches(top: Path) -> list[dict]:
     return _read(_path(top)).get("batches", [])
 
