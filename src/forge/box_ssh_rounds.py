@@ -226,7 +226,24 @@ def _branch(saved: dict[str, Any]) -> str:
     return f"forge-round/{saved['round_id']}/{saved['branch']}"
 
 
-def ready(saved: dict[str, Any], version: str, family: str, operation: str = "work") -> None:
+def _remote_pressure(info: Any) -> str | None:
+    if not isinstance(info, dict):
+        return None
+    from forge import machine
+
+    reading = info.get("memory")
+    if isinstance(reading, dict):
+        free = reading.get("available_bytes")
+        if free is not None and free < machine.memory_floor(reading):
+            return "memory is low"
+    load_avg = info.get("load")
+    cores = info.get("cores") or 2
+    if isinstance(load_avg, list) and load_avg and load_avg[0] / cores >= machine.LOAD_LIMIT:
+        return "machine load is high"
+    return None
+
+
+def ready(saved: dict[str, Any], version: str, family: str, operation: str = "work") -> dict[str, Any]:
     host = saved["host"]
     codex_check = f'''codex login status >/dev/null 2>&1 || exit 2
 probe=$({box_ssh.KIT}/bin/python -c {shlex.quote(box_ssh.codex.PROBE)} 2>/dev/null) || exit 3
@@ -251,10 +268,30 @@ forge lanes --json || exit 5''')
     try:
         status = json.loads(lanes)
         agents = status["agents"]
-        occupied = sum(not run["free"] and not run["waiting"] for run in agents["entries"])
-        busy = status["busy"] or occupied >= agents["size"]
+        entries = agents["entries"]
+        size = int(agents["size"])
+        occupied = sum(not run["free"] and not run["waiting"] for run in entries)
+        active = sorted({
+            Path(run["checkout_root"]).parent.name
+            for run in entries
+            if not run["free"] and not run["waiting"]
+            and run.get("checkout_root") and Path(run["checkout_root"]).name == "worktree"
+        })
+        busy = bool(status["busy"]) or occupied >= size
+        pressure = _remote_pressure(status.get("machine"))
     except (ValueError, KeyError, TypeError) as error:
         raise box.ProviderError("readiness", f"{host} could not check its capacity") from error
+    if not busy and operation == "work":
+        from forge import machine
+
+        outstanding = sum(
+            1 for run in machine.entries(read_only=True)
+            if machine._admitted(run) and run.get("provider") == "ssh"
+            and run.get("host") == host and run.get("remote_reserved")
+            and run.get("round_id") not in active
+        )
+        if occupied + outstanding >= size:
+            busy = True
     if family != "codex":
         problem, fix = tool_problem(host, saved["clone"], family, cold_read=operation == "read")
         if problem:
@@ -275,13 +312,18 @@ except (repo.Refused, OSError) as error:
             hint = "; ".join(done.stdout.splitlines()) or "run forge doctor"
             raise box.ProviderError("readiness", f"{host} needs the pinned Autoreview helper. On {host}, {hint}")
     if busy:
-        raise box.ProviderError("busy", f"{host} is busy")
+        error = box.ProviderError("busy", f"{host} is busy")
+        error.wait_reason = pressure or "all worker places are in use"  # type: ignore[attr-defined] -- carries busy reason to queue wait metadata
+        raise error
+    return {"remote_size": size, "remote_occupied": occupied, "remote_active": active}
 
 
 def capacity_watcher(saved: dict[str, Any]) -> box_ssh.CapacityWatch:
     script = f'{PYTHON}\nexec "$python" -I -c {shlex.quote(CAPACITY)}'
     admission = {key: saved[key] for key in ("provider", "host", "round_id")}
-    return box_ssh.CapacityWatch(saved["host"], script, admission)
+    watcher = box_ssh.CapacityWatch(saved["host"], script, admission)
+    watcher.wait_reason = saved.get("wait_reason") or "all worker places are in use"  # type: ignore[attr-defined] -- exposes remote busy reason while waiting
+    return watcher
 
 
 def prepare_review(tree: Path, saved: dict[str, Any], start: str) -> tuple[str, str]:

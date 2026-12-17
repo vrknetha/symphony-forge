@@ -25,9 +25,11 @@ def test_4_remote_run_names_the_host_keeps_a_laptop_slot_free_and_stops(
         encoding="utf-8")
     item = "BOARD/PAGE"
     local = "local-build"
-    start = repo.forge("fix", "start", "Local build", "--done", "Write the local proof")
-    assert start.returncode == 0, start.stdout + start.stderr
-    gates = [host.home / "release", repo.path.parent / "release-local"]
+    queued = "queued-build"
+    for slug, title in ((local, "Local build"), (queued, "Queued build")):
+        start = repo.forge("fix", "start", title, "--done", f"Write proof for {slug}")
+        assert start.returncode == 0, start.stdout + start.stderr
+    gates = [host.home / "release", repo.path.parent / "release-local", host.home / "release-queued"]
     processes = []
 
     def work(target, gate, log):
@@ -63,6 +65,30 @@ def test_4_remote_run_names_the_host_keeps_a_laptop_slot_free_and_stops(
         until(laptop, laptop_log)
         entries = json.loads(repo.forge("lanes", "--json").stdout)["agents"]["entries"]
         assert [entry["item"] for entry in entries if not entry["free"] and not entry["waiting"]] == [local]
+
+        # With both laptop and devbox full, a waiting build names both destinations and reasons in the queue.
+        queued_log = repo.path.parent / "queued.log"
+        queued_proc = work(queued, gates[2], queued_log)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            cur = json.loads(repo.forge("lanes", "--json").stdout)["agents"]["entries"]
+            if any(entry["item"] == queued and entry["waiting"] and entry.get("wait_destination") for entry in cur):
+                break
+            time.sleep(0.05)
+        gh.respond("pr", "list", stdout="[]")
+        gh.respond("pr", "list", stdout="[]")
+        q_text = repo.forge("next", "--queue")
+        assert q_text.returncode == 0, q_text.stderr
+        assert "Wait for this laptop and devbox (this laptop: all worker places are in use; devbox: machine load is high)." in q_text.stdout, q_text.stdout
+        gh.respond("pr", "list", stdout="[]")
+        gh.respond("pr", "list", stdout="[]")
+        board_q = json.loads(repo.forge("board", "--json").stdout)["queue"]
+        q_row, = [entry for entry in board_q if entry["key"] == queued]
+        assert q_row["state"] == "Waiting"
+        assert q_row["wait_destination"] == "this laptop and devbox"
+        assert q_row["wait_reason"] == "this laptop: all worker places are in use; devbox: machine load is high"
+        assert repo.forge("stop", queued).returncode == 0
+        queued_proc.wait(timeout=20)
 
         marker = clone.parent / "runs" / row["round_id"] / "process.json"
         original = marker.read_text(encoding="utf-8")

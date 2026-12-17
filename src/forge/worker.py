@@ -325,9 +325,9 @@ def _work(args: argparse.Namespace) -> bool:
             holding.enter_context(codex.hold(top, item, kind, notes=True))
             if not remote and not on_codex:
                 print(building, flush=True)
-            was_busy = bool(remote and remote.get("busy"))
+            had_remote = bool(remote)
             admission, remote = box_rounds.enter_work_slot(holding, top, item, chosen, remote)
-            if was_busy and not remote:
+            if had_remote and not remote:
                 switch_local(False)
         box_rounds.require_recovered(top, item)
         if on_codex and not is_native and not remote:
