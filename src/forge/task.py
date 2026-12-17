@@ -668,10 +668,10 @@ def _dropped(key: str, top: Path | None, history: dict[str, Any] | None) -> bool
 
 def part_removed(top: Path, item: str, history: dict[str, Any] | None = None) -> bool:
     """A current story plan exists and no longer lists this part."""
-    from forge import story
+    from forge import work_queue
 
     key, part = item.split("/", 1)
-    plan = story._plan(top, key, history=history)
+    plan = work_queue.read_plan(top, key, history)[0]
     return bool(plan) and part not in rows(sections(plan))
 
 
