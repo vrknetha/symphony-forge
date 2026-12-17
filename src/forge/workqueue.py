@@ -15,7 +15,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
-from forge import approval, board, board_facts, codex, dependency_time, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task
+from forge import approval, board, board_facts, codex, dependency_time, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task, work_queue
 from forge.git import github as gh, transport
 
 Item = dict[str, Any]
@@ -273,19 +273,15 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
                 and where == trees.get(branch := f"task/{match['key']}-{part}")
                 and (rel in history["states"] or branch in merged or state.get("status") in ("merged", "done"))):
             retained.setdefault(match["key"], {})[part] = where
-    plans = nextstep._stories(top, history)
+    plans = work_queue.story_plans(top, history)
     for key in retained.keys() & history["stories"].keys():
         state = history["stories"][key]
         if state.get("status") == "done":
             plans[key] = None, state, history["docs"].get(f"{history['landed']}:plans/{key}.md", "")
-    for ref in history["ref_states"]:
-        if ref.startswith("refs/heads/story/") and (key := ref.removeprefix("refs/heads/story/")) not in plans:
-            state = story.state_of(top, key, story.plan_ref(top, key, history), history)
-            if state.get("status") != "dropped":
-                plans[key] = None, state, ""
     main_checkout = Path(board.repo_root(top))
     roadmap = {entry["key"]: entry.get("status") for entry in repo.roadmap(main_checkout)}
     planned = {}
+    plan_errors: dict[str, tuple[Item, Exception]] = {}
     names = {}
     for key in plans:
         if roadmap.get(key) in ("dropped", "superseded"):
@@ -297,7 +293,10 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         if not (done or state.get("approval") or state.get("status") == "approved"):
             continue
         if not done:
-            plan = story._plan(top, key, history=history)
+            plan, err = work_queue.read_plan(top, key, history)
+            if err is not None:
+                plan_errors[key] = (state, err)
+                continue
         parts = {name: spec for name, spec in task.rows(task.sections(plan)).items()
                  if repo.ITEM.fullmatch(f"{key}/{name}")}
         for name, where in retained.get(key, {}).items():
@@ -398,6 +397,8 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             else:
                 continue
             add(item, "Story part", title(item), status, action, wait)
+    for key, (record, err) in plan_errors.items():
+        add(key, "Story", record.get("title") or key, *work_queue.plan_blocker(err))
 
     promoted = {state["from_fix"] for _, state, _ in history["copies"] if state.get("from_fix")}
     landed_fixes = history.get("landed_fixes", history["states"])
@@ -645,13 +646,7 @@ def _start_eligibility(
             raise
         return EligibilityPlan((), waiting_elsewhere=True)
     trees = history["worktrees"] if history is not None and "worktrees" in history else story.worktrees(top)
-    plans = nextstep._stories(top, history)
-    story_refs = history["ref_states"] if history is not None else nextstep.branch_tips(top)
-    for ref in story_refs:
-        if ref.startswith("refs/heads/story/") and (key := ref.removeprefix("refs/heads/story/")) not in plans:
-            state = story.state_of(top, key, story.plan_ref(top, key, history), history)
-            if state.get("status") != "dropped":
-                plans[key] = None, state, ""
+    plans = work_queue.story_plans(top, history)
     main_checkout = Path(board.repo_root(top))
     roadmap = {entry["key"]: entry.get("status") for entry in repo.roadmap(main_checkout)}
     owner_stops = {
@@ -667,7 +662,11 @@ def _start_eligibility(
             continue
         if not (record.get("approval") or record.get("status") == "approved"):
             continue
-        plan = story._plan(top, key, history=history)
+        plan, err = work_queue.read_plan(top, key, history)
+        if err is not None:
+            if allowed is None or key in allowed or any(i.startswith(f"{key}/") for i in allowed):
+                by_item[key] = work_queue.blocked_story(key, err)
+            continue
         if not _approval_current(key, record, plan, path):
             continue
         story_title = record.get("title") or key
