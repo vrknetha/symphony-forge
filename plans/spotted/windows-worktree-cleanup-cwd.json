@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_merge_leaves_worktree_cwd.py\tTest: Exercise a real worktree directory move in the symlink case\twindows-worktree-cleanup-cwd",
+      "kind": "bug",
+      "path": "tests/test_merge_leaves_worktree_cwd.py",
+      "line": 95,
+      "text": "Test: Exercise a real worktree directory move in the symlink case",
+      "from": "blocking",
+      "item": "windows-worktree-cleanup-cwd",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_merge_leaves_worktree_cwd.py\tTest: Exercise owned cleanup when the active checkout is the merged worktree\twindows-worktree-cleanup-cwd",
+      "kind": "bug",
+      "path": "tests/test_merge_leaves_worktree_cwd.py",
+      "line": 154,
+      "text": "Test: Exercise owned cleanup when the active checkout is the merged worktree",
+      "from": "blocking",
+      "item": "windows-worktree-cleanup-cwd",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

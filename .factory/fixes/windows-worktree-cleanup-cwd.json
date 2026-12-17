@@ -1,0 +1,119 @@
+{
+  "accounting_since": "2026-12-17T07:49:55.050289+00:00",
+  "base": "41a0d37186a9c59c05c4909c37ed73dbd671e70a",
+  "branch": "fix/windows-worktree-cleanup-cwd",
+  "done_when": "merge.py and worktree_recovery.cleanup_merged_worktree (when own_merge=True) move the current process out of the merged worktree whenever resolved cwd is equal to or inside resolved worktree (handling Windows drive-letter casing, symlinks, subdirectories, and 8.3 short paths) before running git worktree move, with tests proving cleanup succeeds when cwd is inside the worktree and new/upgraded repos get the fix",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_2_cleanup_merged_worktree_leaves_cwd_when_own_merge() in tests/test_merge_leaves_worktree_cwd.py",
+      "file": "tests/test_merge_leaves_worktree_cwd.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 154,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Exercise owned cleanup when the active checkout is the merged worktree",
+      "work": 2
+    },
+    {
+      "area": "test_1_merge_leaves_worktree_cwd_before_move() in tests/test_merge_leaves_worktree_cwd.py",
+      "file": "tests/test_merge_leaves_worktree_cwd.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 95,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Exercise a real worktree directory move in the symlink case",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8088f4c02dbf107f3d3a0599fa82c6bc74c41b33a3d4d7c11d4a8e6f2bea034d",
+    "changed": "6d12a38ee10159dd8878bd04656e51f92baf40a8629ebeadb65018077edb1e68",
+    "commit": "6b5569cd39ad438282c90737a7fa37fdea2d9d46",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d57dc8d9-3832-4a9a-a942-9686103cb2a1",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "41d43bbaa11c78f7b16a14eb467b47c67aabde2f7e2b27b64304990ed6fe56ed",
+      "proof": "12f116a015f0fe843096fbf1e0c85bcc13e2b5addfd24cd3d2259ed9d78a9bff",
+      "requirements": "d4fe37b7a8b0086e49b1d193c4901857d90bff1c5f7b8dd21460776a1e8b78d0",
+      "review_level": "P1",
+      "tests_workflows": "f65800bdcb1cb5c632138b17b79f1448ed5cb7c9efa2b8b91654ab1ba28e3d9c"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T07:49:55.034223+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T07:50:14.815293+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T08:04:07.122457+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T08:04:07.135450+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-17T08:10:03.924580+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-17T08:10:26.598409+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T08:15:02.310169+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-17T08:04:07.135450+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_merge_leaves_worktree_cwd.py",
+    "reason": "Owner chose one more round to pass top=worktree in the positive owned-cleanup test and symlink the parent directory so Git moves the real checkout",
+    "wait_id": "6081bf50-077b-4b53-89cb-b8f1a5a62c1f",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": "407f3eb6-f1b0-49e1-bebc-030819450173",
+    "head": "0c208aefff96cee1bbd0bbb12a4aaefe07fdfda3",
+    "keys": {},
+    "round": 1
+  },
+  "touch_ids": [
+    "1525cba405c25446a0a755f7"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "On Windows, forge merge and runner land leave the process cwd inside the merged worktree when top != worktree due to path normalization or subdirectory cwd, causing git worktree move to fail with Permission denied",
+  "worker": "antigravity"
+}
