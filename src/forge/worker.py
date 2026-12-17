@@ -24,10 +24,10 @@ HERE = Path(__file__).parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
 TEST_PATHS = repo.TEST_PATHS
 REVIEW_LOOP = (
-    "A fix gets one full review. A story part gets up to two. "
-    "Ordinary open findings become named follow-ups at the limit. "
-    "Repair an open P0 or required finding in the first round. If either remains open "
-    "after the second review, wait for the owner's choice of one more round, split or accept. "
+    "A fix gets one full review. A story part gets up to two. Ordinary open findings become named follow-ups at the limit. "
+    "Repair an open P0 or required finding in the first round. If either remains open after the second review, wait for the owner's choice of one more round, split or accept. "
+    "From round two, new blocking P1 `Simpler:` findings also stay open and wait for the owner's choice at the review limit. "
+    "When repairing a finding, choose the smallest sufficient fix and reuse any existing helper named in the finding (or explain in the commit why the existing path cannot cover the case) rather than building a larger custom subsystem. "
     "If close applied the owner's policy for a lower required finding, complete that repair round. "
     "At the cold-read limit, open story notes become checks the builders must prove. "
     "A spec or decision keeps them as accepted risks.")
@@ -132,17 +132,14 @@ def work(args: argparse.Namespace) -> None:
 
 
 def refuse_blocked_merge(top: Path, item: str, command: str, stderr: str) -> None:
-    if "Your local changes to the following files would be overwritten by merge:" not in stderr:
-        return
-    files = "\n".join(f"  {line[3:]}" for line in _git_status(top, "-uno").splitlines())
-    raise repo.Refused(
-        f"Uncommitted files block the merge from the default branch for {item}:\n{files}",
-        f"Commit the changes or hand back the round, then run forge {command} {repo.quote(item)}",
-    )
+    from forge import land_repair
+    if error := land_repair.blocked_merge_refusal(top, item, command, stderr):
+        raise error
 
 
 def prepare(item: str, tool: str | None = None, *,
-            command: str = "work") -> tuple[re.Match[str], Path, tuple[str, str], box_rounds.Result | None]:
+            command: str = "work", allow_blocked_merge: bool = False) -> tuple[
+                re.Match[str], Path, tuple[str, str], box_rounds.Result | None]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
     from forge import stops
 
@@ -160,19 +157,9 @@ def prepare(item: str, tool: str | None = None, *,
             if recovered and (question := questions(recovered.output, recovered.nudged)):
                 identity = repo.record_event(top, item, "worker question", question=question)
                 box_rounds.record(top, item, question=question, question_id=identity)
-            merged = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
-                              env={**os.environ, "LC_ALL": "C"})
-            if merged.returncode and not merge_timings.resolve(top):
-                if not repo.merge_open(top):
-                    refuse_blocked_merge(top, item, command, merged.stderr)
-                    merged.check_returncode()
-                # Round records cannot commit during an unfinished merge. The full brief retries it.
-                files = git("diff", "--name-only", "--diff-filter=U", "-z", cwd=top).rstrip("\0").split("\0")
-                incoming = git("rev-parse", "MERGE_HEAD", cwd=top)
-                git("merge", "--abort", cwd=top)
-                first = (f"First, finish the merge of origin/{default}: run git merge {incoming}, "
-                         "resolve conflicts, and commit it before other work.\n"
-                         f"Conflicting files: {', '.join(files)}\n\n")
+            from forge import land_repair
+            first, incoming = land_repair.prepare_merge(
+                top, item, default, command, allow_blocked_merge=allow_blocked_merge)
         pending[item] = match, top, (first, incoming), recovered
     return pending[item]
 
@@ -194,7 +181,9 @@ def _work(args: argparse.Namespace) -> bool:
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
     selected = getattr(args, "tool", None)
-    match, top, (merge_first, incoming), recovered = prepare(item, selected, command=getattr(args, "words", "work"))
+    match, top, (merge_first, incoming), recovered = prepare(
+        item, selected, command=getattr(args, "words", "work"),
+        allow_blocked_merge=bool(getattr(args, "repair_note", "")))
     conflict_base = getattr(args, "conflict_base", None)
     repo.command_fact("prepared work", top, dict).pop(item)
     stop_reason = repo.command_fact("worker stop reason", top, dict).pop(item, "").partition("\nNext: ")[0]
@@ -211,6 +200,10 @@ def _work(args: argparse.Namespace) -> bool:
         if previous:
             repo.require_finished_merge(top, item)
         elif not conflict_base and completed and _dirty_after_restore(top, item, state):
+            if getattr(args, "repair_note", "") and not repo.merge_open(top):
+                from forge import land_repair
+                if not land_repair.check_uncommitted(top, item, state):
+                    return ""
             print(NUDGING, flush=True)
             return commit_nudge(top, base, incoming)
         return ""
@@ -244,7 +237,7 @@ def _work(args: argparse.Namespace) -> bool:
     family = repo.worker(config, "build", design, tool)[0]
     on_codex = family == "codex"
     on_agy = family == "antigravity"
-    remote = box_rounds.candidate(top, config, family, merge_first)
+    remote = box_rounds.candidate(top, config, family, merge_first, allow_busy=True)
 
     def local_native() -> bool:
         # Native Codex children inherit the coordinator's tier. The SDK can request normal speed.
@@ -287,24 +280,44 @@ def _work(args: argparse.Namespace) -> bool:
     if claude:
         claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
     answered = note is not None and answer_id
+    cleared_branch = False
     if answered:
         from forge import owner_touches, stops
 
         if not auto_answer_id:
             owner_touches.capture(top, item, state, f"worker-answer:{item}:{answered}")
+            if (state.get("worker_question") or {}).get("wait_id") == answered:
+                state.pop("worker_question", None)
+                cleared_branch = True
             repo.commit_state(f"Record the owner's answer for {item}", repo.write_state(item, state, top), top=top)
         repo.record_event(top, item, "owner wait end", wait_id=answered)
         stops.lift(top, item, keep_stop=True)
     pending_merge = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")
     if pending_merge:
         repo.record_event(top, item, "owner wait end", wait_id=pending_merge["id"])
-    if pr and (answered or pending_merge):
+    if answered:
+        close.share_wait(top, item, state, push=cleared_branch, clear_question=answered)
+    elif pr and pending_merge:
         close._refresh_record(top, item, state, pr)
     # Every worker takes the item's lock, so one round at a time reads and updates its record. Codex
     # workers also stop a leftover Codex process and read back a turn it left before the status
     # commit, and leave none running when this ends, whether it succeeds, fails or is interrupted.
     # The round then waits for one of the machine's agent slots.
     with contextlib.ExitStack() as holding:
+        def switch_local(reacquire: bool) -> None:
+            nonlocal is_native, kind, chosen, building, claude, owner, admission, thread, fresh
+            is_native = local_native()
+            if is_native:
+                kind = kind if claude_frontend else native_kind
+                chosen, building = build_choice(kind, is_native)
+            claude = (["--model", chosen["model"], "--effort", chosen["effort"]]
+                      if _ready(top, config, kind, family, design, is_native) else [])
+            owner, admission = box_rounds.fallback_work_slot(
+                holding, top, item, kind, chosen, admission,
+                is_native=is_native, on_codex=on_codex, building=building, reacquire=reacquire)
+            if is_native and reacquire:
+                thread, fresh = None, "the Linux machine did not accept the build"
+
         if is_native:
             owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
             print(building, flush=True)
@@ -312,8 +325,10 @@ def _work(args: argparse.Namespace) -> bool:
             holding.enter_context(codex.hold(top, item, kind, notes=True))
             if not remote and not on_codex:
                 print(building, flush=True)
-            admission = holding.enter_context(machine.agent_slot(
-                top, "work", item, chosen.get("model"), chosen.get("effort"), remote=remote))
+            had_remote = bool(remote)
+            admission, remote = box_rounds.enter_work_slot(holding, top, item, chosen, remote)
+            if had_remote and not remote:
+                switch_local(False)
         box_rounds.require_recovered(top, item)
         if on_codex and not is_native and not remote:
             codex.recover(top, item)
@@ -376,7 +391,9 @@ def _work(args: argparse.Namespace) -> bool:
         if thread:
             fresh_brief, _ = _brief(match, top, state, findings, failing, note, question,
                                    round_number)
-        prefix = merge_first + (f"## Why Forge stopped\n\n{stop_reason}\n\n" if stop_reason else "")
+        repair_note = getattr(args, "repair_note", "")
+        prefix = (merge_first + (f"{repair_note}\n" if repair_note else "")
+                  + (f"## Why Forge stopped\n\n{stop_reason}\n\n" if stop_reason else ""))
         if conflict_base and merge_first:
             prefix += ("Use this round only to repair the merge. If the repair needs a product decision, "
                        "leave the conflict for the owner and ask a Question.\n\n")
@@ -399,27 +416,7 @@ def _work(args: argparse.Namespace) -> bool:
         if remote:
             remote = box_rounds.prepare(top, remote)
             if not remote:
-                is_native = local_native()
-                if is_native:
-                    if not claude_frontend:
-                        kind = native_kind
-                    chosen, building = build_choice(kind, is_native)
-                claude = _ready(top, config, kind, family, design, is_native)
-                if claude:
-                    claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
-                holding.close()
-                if is_native:
-                    print(building, flush=True)
-                    owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
-                    thread, fresh = None, "the Linux machine did not accept the build"
-                else:
-                    holding.enter_context(codex.hold(top, item, kind, notes=True))
-                    admission = holding.enter_context(machine.agent_slot(
-                        top, "work", item, chosen["model"], chosen["effort"]))
-                    if on_codex:
-                        codex.recover(top, item)
-                    else:
-                        print(building, flush=True)
+                switch_local(True)
                 box_rounds.require_recovered(top, item)
                 admission["round"] = round_number
         place = "sample" if repo.sample_data(top, config) else _test_place(top)
@@ -593,7 +590,7 @@ def _work(args: argparse.Namespace) -> bool:
             repo.record_timing(top, item, "worker round", start, clock, outcome, chosen)
             repo.require_finished_merge(top, item)
             if asked:
-                close.share_wait(top, item, state)
+                close.share_wait(top, item, state, question=(asked, identity) if identity else None)
             elif pr and (note is not None or pending_merge):
                 close._refresh_record(top, item, state)
             if left := _git_status(top, "-uall").splitlines():

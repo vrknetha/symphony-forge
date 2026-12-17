@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/close-reference.md\tClarify that blocking Simpler findings are exempt from repair follow-ups",
+      "kind": "edge",
+      "path": "src/forge/templates/close-reference.md",
+      "line": 37,
+      "text": "Clarify that blocking Simpler findings are exempt from repair follow-ups",
+      "from": "review",
+      "item": "FORGE-SIMPLICITY-1/SIMPLER",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -81,6 +81,7 @@ def refused(item: str, error: Refused) -> None:
 
     for entry, reason in (
         (land.REFUSALS["item_locked"], "lock"),
+        (codex.REFUSALS["busy"], "lock"),
         (merge.REFUSALS["red_default"], "full_run"),
         (merge.REFUSALS["pending"], "queue"),
         (checks.REFUSALS["evidence_pending"], "evidence"),

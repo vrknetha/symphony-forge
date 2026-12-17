@@ -35,7 +35,9 @@ def repair_findings(findings: list[dict[str, Any]], previous: dict[str, Any],
             continue
         if not score.holds(finding, "P0") and (key in followups or (repair and key not in earlier
                 and not score.MUST.match(title)
-                and not re.match(r"Gate\s*:", title, re.I))):
+                and not re.match(r"Gate\s*:", title, re.I)
+                and not (re.match(r"Simpler\s*:", title, re.I)
+                         and score.severity(finding) == "P1" and score.holds(finding)))):
             finding["follow_up"] = REPAIR_FOLLOWUP
 
 
@@ -201,7 +203,8 @@ def _changes_migration(top: Path, base: str, head: str) -> bool:
 
 def stale_migration_floor(result: dict[str, Any], top: Path, base: str, head: str) -> bool:
     """Earlier reviews stored the floored score in place of the reviewer's score."""
-    return any((line := score.LINE.search(f["body"])) and "(floor: migration)" in line[0]
+    return any(f.get("migration_floor")
+               or ((line := score.LINE.search(f["body"])) and "(floor: migration)" in line[0])
                for f in score.open_findings(result)) and not _changes_migration(top, base, head)
 
 
@@ -210,6 +213,9 @@ def migration_floor(findings: list[dict[str, Any]], top: Path, base: str, head: 
     if not findings or not _changes_migration(top, base, head):
         return
     for finding in findings:
+        if not finding["title"].startswith("Later:") and score.FLOORS[2][0].search(
+                f"{finding['title']}\n{finding['body']}"):
+            finding["migration_floor"] = True
         # Findings already at Harm 4 or above may carry a security or data-loss floor label.
         if (current := score.of(finding)) and current[2] < 4:
             scores, body = score.normalise(finding["title"], finding["body"])
@@ -229,7 +235,9 @@ def _finding(raw: Any, *, strict: bool) -> dict[str, Any] | None:
     if category in ("security", "data loss") and not any(
             name == category and pattern.search(body) for pattern, name in score.FLOORS[:2]):
         body += f"\nRaise: {category.capitalize()}"
+    migration = strict and not title.startswith("Later:") and bool(score.FLOORS[2][0].search(f"{title}\n{body}"))
     scores, body = score.normalise(title, body, migration=strict)
     return {"priority": raw["priority"], "title": title, "body": body,
             **(dict(zip(("gain", "work", "harm"), scores)) if scores else {}),
+            **({"migration_floor": True} if migration else {}),
             "file": str(where.get("file_path", "")), "line": where.get("line", 0)}

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/aws/admit.mjs\tStandard: Never swallow unexpected errors or return success for them\tFORGE-PROVIDER-1/ADMIT",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/admit.mjs",
+      "line": 182,
+      "text": "Standard: Never swallow unexpected errors or return success for them",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/ADMIT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_capacity.py\tGate: Secret isolation test evaluates a fabricated IAM policy\tFORGE-PROVIDER-1/ADMIT",
+      "kind": "bug",
+      "path": "tests/test_aws_capacity.py",
+      "line": 172,
+      "text": "Gate: Secret isolation test evaluates a fabricated IAM policy",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/ADMIT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_capacity.py\tStandard: Each bug fix adds a test that fails without the fix\tFORGE-PROVIDER-1/ADMIT",
+      "kind": "bug",
+      "path": "tests/test_aws_capacity.py",
+      "line": 252,
+      "text": "Standard: Each bug fix adds a test that fails without the fix",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/ADMIT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

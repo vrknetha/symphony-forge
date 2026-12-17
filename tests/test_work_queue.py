@@ -37,9 +37,23 @@ STORY = "FORGE-WORKQUEUE-1"
 @pytest.mark.platform
 @pytest.mark.timeout(600)
 def test_3_restart_picks_eligible_work_in_saved_order(land, tmp_path, monkeypatch, claude_payload, runner_cleanup):
-    """Launching in order alone would let the prerequisite jump ahead when the slot opens."""
+    """Launching in order alone would let the prerequisite jump ahead when the slot opens.
+
+    Test-audit:
+    1. Protect shared eligibility across `forge next`, `forge next --queue`, `board --json` and
+       the background runner under one identity: saved order, same-story and cross-story
+       dependencies, overlapping scope with remote work, holds, teammate assignments, changed
+       approval, and pending reread.
+    2. Reintroducing separate eligibility logic or report parsing in the runner or `nextstep`
+       would let blocked, held, teammate-assigned, or unapproved parts start or diverge from
+       `forge next` and the queue.
+    3. Extend `test_3_restart_picks_eligible_work_in_saved_order` with mixed blockers and
+       `forge next` comparison; it already owns the real runner saved-order restart boundary.
+    4. No test-only production seam; uses real CLI commands and the existing `gh`/agent fakes.
+    """
     repo = land.repo
     _install_multi_gh(land, tmp_path)
+    land.gh.respond("api", "user", stdout="alice\n")
     machine_cores(repo, 2)
     _agent(land)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
@@ -49,22 +63,101 @@ def test_3_restart_picks_eligible_work_in_saved_order(land, tmp_path, monkeypatc
         assert repo.forge("lanes").returncode == 0
         _wait_for(lambda: _runner_exited(tmp_path))
 
-    folder = _setup_two_part_story(land, fresh=True)
-    _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
+    # Another story has a part already started on another machine (remote branch only, no local worktree).
+    other_plan = (
+        TWO_PART_PLAN
+        .replace("# Two-part story", "# Remote story")
+        .replace("| ONE | First part | First change | 1 | `one.txt` | none | | no | |",
+                 "| REMOTE | Remote work | Started elsewhere | 1 | `shared.txt` | none | | no | |")
+        .replace("| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no |\n", "")
+        .replace("| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no | |\n", "")
+    )
+    other_folder = _setup_two_part_story(land, key="OTHER-1", plan=other_plan, fresh=True)
+    _approve(land, other_folder, other_plan, claude_payload, monkeypatch)
+    remote_tree = tmp_path / "remote-other"
+    repo.git("worktree", "add", "-q", "-b", "task/OTHER-1-REMOTE", str(remote_tree), "origin/story/OTHER-1")
+    remote_state = remote_tree / ".factory/stories/OTHER-1/tasks/REMOTE.json"
+    remote_state.parent.mkdir(parents=True, exist_ok=True)
+    remote_state.write_text(json.dumps({
+        "branch": "task/OTHER-1-REMOTE", "status": "working", "round": 1,
+    }), encoding="utf-8")
+    repo.git("add", "-A", cwd=remote_tree)
+    repo.git("commit", "-qm", "Start OTHER-1/REMOTE elsewhere", cwd=remote_tree)
+    repo.git("push", "-q", "-u", "origin", "task/OTHER-1-REMOTE", cwd=remote_tree)
+    repo.git("worktree", "remove", "--force", str(remote_tree))
+    repo.git("branch", "-D", "task/OTHER-1-REMOTE")
+
+    # One approved story has a changed approval, and another has a pending cold-read round.
+    changed_plan = TWO_PART_PLAN.replace("# Two-part story", "# Changed approval story")
+    changed_folder = _setup_two_part_story(land, key="CHANGED-1", plan=changed_plan, fresh=False)
+    _approve(land, changed_folder, changed_plan, claude_payload, monkeypatch)
+    (changed_folder / "plans/CHANGED-1.md").write_text(
+        changed_plan.replace("First part lands", "Changed scope lands"), encoding="utf-8")
+    repo.git("add", "plans/CHANGED-1.md", cwd=changed_folder)
+    repo.git("commit", "-qm", "Edit approved section", cwd=changed_folder)
+    repo.git("push", "-q", "origin", "story/CHANGED-1", cwd=changed_folder)
+    repo.git("worktree", "remove", "--force", str(changed_folder))
+    repo.git("branch", "-D", "story/CHANGED-1")
+
+    reread_plan = TWO_PART_PLAN.replace("# Two-part story", "# Pending reread story")
+    reread_folder = _setup_two_part_story(land, key="REREAD-1", plan=reread_plan, fresh=False)
+    _approve(land, reread_folder, reread_plan, claude_payload, monkeypatch)
+    (reread_folder / "plans/REREAD-1.read.md").write_text(
+        "---\nround: 1\nread_hash: 0\n---\n\n"
+        "## Round 1\n\n1. **P1** Blocking finding without disposition.\n",
+        encoding="utf-8",
+    )
+    repo.git("add", "plans/REREAD-1.read.md", cwd=reread_folder)
+    repo.git("commit", "-qm", "Add open cold-read finding", cwd=reread_folder)
+    repo.git("push", "-q", "origin", "story/REREAD-1", cwd=reread_folder)
+    repo.git("worktree", "remove", "--force", str(reread_folder))
+    repo.git("branch", "-D", "story/REREAD-1")
+
+    two_row = "| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no | |"
+    mixed_plan = TWO_PART_PLAN.replace(
+        two_row,
+        "\n".join([
+            two_row,
+            "| CROSS | Cross-story wait | Waits on remote story | 2 | `cross.txt` | none | OTHER-1/REMOTE | no | |",
+            "| OVERLAP | Overlapping files | Touches shared file | 2 | `shared.txt` | none | | no | |",
+            "| HELD | Held part | Paused by owner | 2 | `held.txt` | none | | no | |",
+            "| OTHERDEV | Teammate part | Owned by teammate | 2 | `dev.txt` | none | | no | teammate |",
+        ]),
+    )
+    folder = _setup_two_part_story(land, plan=mixed_plan, fresh=False)
+    _approve(land, folder, mixed_plan, claude_payload, monkeypatch)
     fix, first, blocked = "queue-fix", "SHOP-1/ONE", "SHOP-1/TWO"
+    non_startable = (
+        "SHOP-1/CROSS", "SHOP-1/OVERLAP", "SHOP-1/HELD", "SHOP-1/OTHERDEV",
+        "CHANGED-1/ONE", "REREAD-1/ONE",
+    )
+    repo.write(".git/forge/runner.json", json.dumps({"stopped": ["OTHER-1/REMOTE", "SHOP-1/HELD"], "told": {}}))
     started = repo.forge("fix", "start", "Check the basket", "--done", "The basket works", "--slug", fix)
     assert started.returncode == 0, started.stderr
     with live(repo) as url:
-        assert [row["key"] for row in snapshot(url)["queue"]] == [first, blocked, fix]
+        rows = snapshot(url)["queue"]
+        keys = [row["key"] for row in rows]
+        assert keys.index(first) < keys.index(blocked) < keys.index(fix)
         moved = repo.forge("next", "--move", first, "--after", fix)
         assert moved.returncode == 0, moved.stderr
     with live(repo) as url:
         rows = snapshot(url)["queue"]
-        assert [row["key"] for row in rows] == [blocked, fix, first]
-        assert rows[0]["state"] == "Waiting" and "First part" in rows[0]["action"]
+        by_key = {row["key"]: row for row in rows}
+        keys = [row["key"] for row in rows]
+        assert keys.index(blocked) < keys.index(fix) < keys.index(first)
+        assert by_key[blocked]["state"] == "Waiting" and "First part" in by_key[blocked]["action"]
+        assert by_key["SHOP-1/CROSS"]["state"] == "Waiting" and "Remote work" in by_key["SHOP-1/CROSS"]["action"]
+        assert by_key["SHOP-1/OVERLAP"]["state"] == "Waiting" and "shared.txt" in by_key["SHOP-1/OVERLAP"]["action"]
+        assert by_key["SHOP-1/HELD"]["state"] == "Held"
+        assert by_key["REREAD-1/ONE"]["state"] == "Waiting"
+        assert "CHANGED-1/ONE" not in by_key
         shown = repo.forge("next", "--queue")
         assert shown.stdout.splitlines() == _terminal_rows(rows), shown.stdout + shown.stderr
         preview = repo.forge("next")
+        assert preview.returncode == 0, preview.stdout + preview.stderr
+        assert f"Next: forge task start {first}" in preview.stdout, preview.stdout
+        for item in (blocked, *non_startable):
+            assert f"Next: forge task start {item}" not in preview.stdout, preview.stdout
         assert f"Runner's next action: build {fix}." in preview.stdout, preview.stdout + preview.stderr
 
     # Keep the only place busy until both workers are queued. A real lane holder
@@ -99,6 +192,8 @@ machine.leave(run)
     assert folders.index("repo-fix-queue-fix") < folders.index("repo-SHOP-1-ONE")
     report = _runner_log(land)
     assert report.index(f"Merged {first}") < report.index(f"Started {blocked}"), report
+    for item in non_startable:
+        assert f"Started {item}" not in report, report
 
 
 @pytest.mark.timeout(600)
@@ -205,8 +300,12 @@ The team needs one ordered view of its work.
     ) + "\n\nNew moving parts: none\n\n## Risks\n\nRisks: none\n"
 
     client.write(f"plans/{STORY}.md", doc)
-    client.write(f".factory/stories/{STORY}/story.json",
-                 json.dumps({"doc": f"plans/{STORY}.md", "title": "One work queue", "status": "approved"}))
+    # Record the current viewer as approver so the unassigned PICK part stays Can start now
+    # under the queue's approver visibility guard.
+    client.write(f".factory/stories/{STORY}/story.json", json.dumps({
+        "doc": f"plans/{STORY}.md", "title": "One work queue", "status": "approved",
+        "approval": {"login": "queue-user"},
+    }))
     client.write("plans/roadmap.json", json.dumps({"items": [
         {"key": STORY, "title": "One work queue"},
         {"key": "QUEUE-DONE", "title": "Completed story"},
@@ -427,6 +526,9 @@ def test_1_views_share_the_work_queue(client, mixed_queue):
     assert machine.returncode == 0, machine.stdout + machine.stderr
     assert json.loads(machine.stdout)["queue"] == expected
 
+    # Lock the merged worktree so preview keeps it in the queue until cleanup is unlocked.
+    folder = worktrees[merged_branch]
+    client.git("worktree", "lock", str(folder))
     preview = client.forge("next")
     assert preview.returncode == 0, preview.stdout + preview.stderr
     assert any(line.startswith(f"Next: forge task start {STORY}/DEPENDENT ") and f"on top of {STORY}/PARENT" in line
@@ -443,10 +545,9 @@ def test_1_views_share_the_work_queue(client, mixed_queue):
         assert board["viewer"] == "queue-user"
         _browser(_BROWSER, url, json.dumps(expected), fallback_key)
 
-        # The queue leaves even a now-clean merged worktree for the ordinary cleanup path.
-        folder = worktrees[merged_branch]
+        # The queue leaves even an unlocked merged worktree for the ordinary cleanup path.
         assert (folder / "keep-until-cleanup.txt").exists()
-        (folder / "keep-until-cleanup.txt").unlink()
+        client.git("worktree", "unlock", str(folder))
         retained = client.forge("next", "--queue")
         assert retained.returncode == 0, retained.stdout + retained.stderr
         assert merged_key in retained.stdout

@@ -98,6 +98,16 @@ def saved_pr(branch):
     return json.loads(path.read_text("utf-8")) if path.exists() else None
 
 
+def record_poll(branch):
+    clock_path = pathlib.Path({clock_file!r})
+    log_path = pathlib.Path({runner_log!r})
+    item = branch.removeprefix("fix/").removeprefix("task/")
+    if (clock_path.exists() and log_path.exists()
+            and f"{{item}} is ready; a human merges" in log_path.read_text("utf-8").replace("/", "-")):
+        with open(here / "poll-reads.jsonl", "a", encoding="utf-8") as log:
+            log.write(json.dumps({{"branch": branch, "elapsed": float(clock_path.read_text("utf-8").strip())}}) + "\\n")
+
+
 if args[:2] == ["api", "graphql"] and "query=@-" in args:
     query = sys.stdin.read()
     if "FinishedFolders" in query:
@@ -117,6 +127,25 @@ if args[:2] == ["api", "graphql"] and "query=@-" in args:
         answer(json.dumps({{"data": {{"repository": pages}}}}))
     sys.exit(1)
 
+if args[:2] == ["api", "graphql"] and any(
+        arg.startswith("query=") and re.search(r"pullRequest\\(number:\\d+\\)", arg) for arg in args):
+    query = next(arg.removeprefix("query=") for arg in args if arg.startswith("query="))
+    repo_heads = heads()
+    found = {{}}
+    for number in re.findall(r"pullRequest\\(number:(\\d+)\\)", query):
+        data = next((row for path in (*here.glob("pr-*.json"), *here.glob("extra-prs-*.json"))
+                     for row in (json.loads(path.read_text("utf-8")) if path.name.startswith("extra-")
+                                 else [json.loads(path.read_text("utf-8"))])
+                     if row.get("number") == int(number)), None)
+        if data:
+            branch = data["headRefName"]
+            mf = merged_file(branch)
+            state = "MERGED" if mf.exists() else data.get("state", "OPEN")
+            oid = mf.read_text("utf-8") if mf.exists() else repo_heads.get("refs/heads/" + branch, "")
+            record_poll(branch)
+            found["p" + number] = {{**data, "state": state, "headRefOid": oid, "mergeable": "MERGEABLE"}}
+    answer(json.dumps({{"data": {{"repository": found}}}}))
+
 fail_view = here / "gh-fail-pr-view"
 if fail_view.exists() and args[:2] == ["pr", "view"] and len(args) > 2 and args[2] == "fix/retry-fix":
     raw = fail_view.read_text("utf-8").strip().split("|", 1)
@@ -127,14 +156,7 @@ if fail_view.exists() and args[:2] == ["pr", "view"] and len(args) > 2 and args[
         answer("", 1, msg + "\\n")
 
 if args[:2] == ["pr", "list"] and "--head" in args:
-    branch = args[args.index("--head") + 1]
-    clock_path = pathlib.Path({clock_file!r})
-    log_path = pathlib.Path({runner_log!r})
-    item = branch.removeprefix("fix/").removeprefix("task/")
-    if (clock_path.exists() and log_path.exists()
-            and f"{{item}} is ready; a human merges" in log_path.read_text("utf-8").replace("/", "-")):
-        with open(here / "poll-reads.jsonl", "a", encoding="utf-8") as log:
-            log.write(json.dumps({{"branch": branch, "elapsed": float(clock_path.read_text("utf-8").strip())}}) + "\\n")
+    record_poll(args[args.index("--head") + 1])
 
 fail_list = here / "gh-fail-pr-list"
 if fail_list.exists() and args[:2] == ["pr", "list"] and "--head" in args and args[args.index("--head") + 1] == "fix/retry-fix":
@@ -171,32 +193,59 @@ if args[:2] == ["pr", "edit"] and "--body-file" in args and len(args) > 2 and ar
             path.write_text(json.dumps(data), "utf-8")
             answer("")
 
+if args[:2] == ["pr", "close"] and len(args) > 2 and args[2].isdigit():
+    for path in here.glob("pr-*.json"):
+        data = json.loads(path.read_text("utf-8"))
+        if data.get("number") == int(args[2]):
+            data["state"] = "CLOSED"
+            path.write_text(json.dumps(data), "utf-8")
+            answer("")
+
 if args[:2] == ["pr", "list"] and "--head" in args:
     branch = args[args.index("--head") + 1]
+    extra_path = here / ("extra-prs-" + branch.replace("/", "-") + ".json")
+    extras = json.loads(extra_path.read_text("utf-8")) if extra_path.exists() else []
     data = saved_pr(branch)
+    rows = list(extras)
     if data:
-        state = "MERGED" if merged_file(branch).exists() else data.get("state", "OPEN")
-        answer(json.dumps([{{**data, "state": state, "isDraft": False}}]))
+        mf = merged_file(branch)
+        state = "MERGED" if mf.exists() else data.get("state", "OPEN")
+        oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
+        rows.append({{**data, "state": state, "headRefOid": oid, "mergeable": "MERGEABLE", "isDraft": False}})
+    if rows:
+        answer(json.dumps(rows))
 if args[:2] == ["pr", "view"]:
     ref = args[2]
     if ref.isdigit():
-        data = next((json.loads(path.read_text("utf-8")) for path in here.glob("pr-*.json")
-                     if json.loads(path.read_text("utf-8")).get("number") == int(ref)), None)
+        data = next((row for path in (*here.glob("pr-*.json"), *here.glob("extra-prs-*.json"))
+                     for row in (json.loads(path.read_text("utf-8")) if path.name.startswith("extra-")
+                                 else [json.loads(path.read_text("utf-8"))])
+                     if row.get("number") == int(ref)), None)
         if data:
-            state = data.get("state", "OPEN")
+            branch = data["headRefName"]
+            mf = merged_file(branch)
+            state = "MERGED" if mf.exists() else data.get("state", "OPEN")
+            oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
+            pr_url = {url!r}.rsplit("/", 1)[0] + "/" + str(data.get("number", 7))
+            if "--json" in args and "state" in args[args.index("--json") + 1]:
+                record_poll(branch)
             if "--jq" in args:
                 answer(state + "\\n")
-            answer(json.dumps({{**data, "title": ref, "isDraft": False, "url": {url!r}}}))
+            answer(json.dumps({{**data, "state": state, "headRefOid": oid,
+                               "title": ref, "isDraft": False, "url": pr_url}}))
     branch = ref
     mf = merged_file(branch)
-    state = "MERGED" if mf.exists() else "OPEN"
-    oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
     data = saved_pr(branch) or {{}}
+    state = "MERGED" if mf.exists() else data.get("state", "OPEN")
+    oid = mf.read_text("utf-8") if mf.exists() else heads().get("refs/heads/" + branch, "")
+    pr_url = {url!r}.rsplit("/", 1)[0] + "/" + str(data.get("number", 7))
+    if "--json" in args and "state" in args[args.index("--json") + 1]:
+        record_poll(branch)
     if "--jq" in args:
         answer(state + "\\n")
     answer(json.dumps({{**data, "number": data.get("number", 7), "state": state,
                        "baseRefName": "main", "headRefName": branch, "headRefOid": oid,
-                       "title": branch, "isDraft": False, "url": {url!r}}}))
+                       "title": branch, "isDraft": False, "url": pr_url}}))
 if args[:2] == ["pr", "merge"] and (here / "gh-fail-pr-merge").exists():
     answer("", 1, "error connecting to api.github.com\\n")
 if args[:2] == ["pr", "merge"]:
@@ -503,15 +552,16 @@ if any(ref in {refs!r} and new.strip('0') and not includes_main(old) and include
     with (env.repo.bin / "sitecustomize.py").open("a", encoding="utf-8") as startup:
         startup.write(f'''
 if any('from forge.runner import main' in arg for arg in _s.orig_argv):
+    import threading as _th
     gate = _p.Path(__file__).parent
-    real_sleep = _t.sleep
-    tick = float(_o.environ['FORGE_RUNNER_TICK'])
+    real_wait = _th.Condition.wait
 
-    def report_pass(seconds):
-        if seconds == tick and (gate / 'catch-up-paused').exists():
+    def report_pass(self, timeout=None):
+        frame = _s._getframe(1)
+        if frame.f_code.co_filename.endswith('runner_events.py') and (gate / 'catch-up-paused').exists():
             with (gate / 'catch-up-passes').open('a', encoding='utf-8') as passes:
                 passes.write('pass\\n')
-        real_sleep(seconds)
+        return real_wait(self, timeout)
 
     class ObserveLand(_TrackedPopen):
         def __init__(self, args, *a, **kw):
@@ -524,7 +574,7 @@ if any('from forge.runner import main' in arg for arg in _s.orig_argv):
                 return
             super().__init__(args, *a, **kw)
 
-    _t.sleep = report_pass
+    _th.Condition.wait = report_pass
     _sp.Popen = ObserveLand
 ''')
 
@@ -742,12 +792,21 @@ def test_9_trace_two_ready_pull_requests_through_the_runner(queued, custom, land
         admitted = _queue_admissions(land)
         assert sorted((row["number"], row["head"]) for row in admitted) == sorted(ready.items()), log
         assert repo.git("rev-parse", "main", cwd=tmp_path / "remote.git") == base
+        # Wait for one batched shared-watcher read covering both queued PRs before simulating merges.
+        def batched_pull_read():
+            return [call for call in land.gh_calls()[start:]
+                    if call[:2] == ["api", "graphql"]
+                    and all(f"pullRequest(number:{number})" in " ".join(call) for number in ready)]
+
+        _wait_for(batched_pull_read, timeout=30, detail=lambda: _runner_log(land))
         # Simulate GitHub's squashes only after inspecting Forge's own calls.
         for row in admitted:
             _confirm_github_merge(land, row["number"], row["head"])
         _wait_for(lambda: _runner_exited(tmp_path), timeout=90, detail=lambda: _runner_log(land))
         assert _queue_admissions(land) == admitted
         assert len(land.gh_calls("pr", "merge")) == len(admitted)  # Only the simulated squashes.
+        assert batched_pull_read(), land.gh_calls()[start:]
+        assert not list((repo.path / ".git" / "forge").glob("github-watch-*.sub"))
         for slug in slugs:
             assert repo.git("show", f"origin/main:{slug}/conftest.py") == f"# {slug}"
     else:
@@ -1034,11 +1093,12 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
             passes = repo.bin / "catch-up-passes"
             try:
                 _wait_for((repo.bin / "catch-up-paused").exists, timeout=90, detail=log)
-                assert repo.forge("lanes").returncode == 0
-                # Allow an in-flight pass to finish and the wake to trigger a scan.
-                completed = len(passes.read_text("utf-8").splitlines()) if passes.exists() else 0
-                _wait_for(lambda: passes.exists() and len(passes.read_text("utf-8").splitlines()) >= completed + 2,
-                          timeout=90, detail=log)
+                # Allow any in-flight pass to finish, then wake and wait for a full pass while paused.
+                for _ in range(2):
+                    completed = len(passes.read_text("utf-8").splitlines()) if passes.exists() else 0
+                    assert repo.forge("lanes").returncode == 0
+                    _wait_for(lambda: passes.exists() and len(passes.read_text("utf-8").splitlines()) >= completed + 1,
+                              timeout=90, detail=log)
             finally:
                 (repo.bin / "resume-catch-up").touch()
         # The lock file can exist before the runner acquires the lock.
@@ -1067,7 +1127,8 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
 @pytest.mark.parametrize("case", [
     "two_part_agent_merge",
     "two_part_human_merge",
-    "human_merge_stops_after_24h",
+    "human_merge_after_24h_resumes_dependent_work",
+    "local_branch_without_worktree_resumes",
     "overlapping_scope",
     "coordinator_task_start",
     "one_tool_no_session",
@@ -1081,13 +1142,13 @@ def test_8_ready_changes_keep_their_place_in_the_runner(case, land, tmp_path, mo
     "failed_land_no_restart_loop",
 ])
 def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch, claude_payload, request):
-    if case in ("two_part_human_merge", "human_merge_stops_after_24h"):
+    if case in ("two_part_human_merge", "human_merge_after_24h_resumes_dependent_work"):
         request.getfixturevalue("fake_clock")
         # Keep the runner's fake_clock tick advances from timing out checks.wait inside a child land run.
         monkeypatch.setenv("FORGE_CHECKS_WAIT", "999999999")
     _install_multi_gh(land, tmp_path)
     monkeypatch.setenv("FORGE_RUNNER_TICK", "30" if case == "two_part_human_merge"
-                       else "1800" if case == "human_merge_stops_after_24h" else "0.05")
+                       else "7200" if case == "human_merge_after_24h_resumes_dependent_work" else "0.05")
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
 
     if case == "never_acts_outside_temp_folder":
@@ -1291,30 +1352,62 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
         assert log.index(f"Merged {first}") < log.index(f"Started {second}"), log
         return
 
-    if case == "human_merge_stops_after_24h":
-        # Default merge = "human": even after recovering from a transient 503 failure, an unmerged PR
-        # stops polling after 24h, clears its retry entry, never re-lands, and exits cleanly.
-        (land.repo.bin / "gh-fail-pr-list").write_text("1|The requested URL returned error: 503", "utf-8")
+    if case == "local_branch_without_worktree_resumes":
+        # Already 8-day-old local-only started branch with no worktree: runner reopens via task.pick_up and merges.
+        _agent(land)
+        monkeypatch.setenv("FORGE_NOW", (datetime.now(timezone.utc) - timedelta(days=8)).isoformat())
+        assert land.repo.forge("fix", "start", "Local branch", "--done", "Resumes without worktree",
+                               "--slug", "local-only").returncode == 0
+        monkeypatch.delenv("FORGE_NOW", raising=False)
+        branch = "fix/local-only"
+        land.repo.git("worktree", "remove", str(tmp_path / "repo-fix-local-only"))
+        # Remove the remote ref so the branch exists only locally.
+        land.repo.git("push", "-q", "origin", "--delete", branch)
+        assert not (tmp_path / "repo-fix-local-only").exists()
+        assert land.repo.git("branch", "--list", branch)
         monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
-        done = land.repo.forge("fix", "start", "Stale PR", "--done", "Stops after 24h", "--slug", "retry-fix")
-        assert done.returncode == 0, done.stderr
-        _wait_for(lambda: _runner_exited(tmp_path), timeout=60.0, detail=lambda: _runner_log(land))
+        assert land.repo.forge("lanes").returncode == 0
+        _wait_for(lambda: (land.repo.bin / "merged-fix-local-only").exists() and _runner_exited(tmp_path),
+                  timeout=60.0, detail=lambda: _runner_log(land))
+        assert not (tmp_path / "repo-fix-local-only").exists()
+        return
+
+    if case == "human_merge_after_24h_resumes_dependent_work":
+        # Default merge = "human": polling continues past 24 hours with no age cutoff; a merge after
+        # 24 hours still removes ONE's folder and resumes dependent part TWO, and closing TWO's PR ends
+        # the poll with a concrete stop and next step for the remaining branch.
+        _agent(land, 'merge = "human"\n')
+        folder = _setup_two_part_story(land)
+        monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
+        _approve(land, folder, TWO_PART_PLAN, claude_payload, monkeypatch)
         poll_file = land.repo.bin / "poll-reads.jsonl"
-        assert poll_file.exists(), _runner_log(land)
-        poll_times = [json.loads(line)["elapsed"] for line in poll_file.read_text("utf-8").splitlines()
-                      if json.loads(line)["branch"] == "fix/retry-fix"]
-        tick = 1800.0
-        assert 46 <= len(poll_times) <= 48, len(poll_times)
-        exit_elapsed = float((tmp_path / "clock" / "elapsed").read_text("utf-8").strip())
-        # Polling begins one tick before the first poll read and stops at the 24h (86400s) deadline.
-        polling_elapsed = exit_elapsed - (poll_times[0] - tick)
-        assert 86400.0 <= polling_elapsed <= 86400.0 + tick, polling_elapsed
-        assert 86400.0 - 2 * tick <= poll_times[-1] - poll_times[0] <= 86400.0, (poll_times[0], poll_times[-1])
-        log = _runner_log(land)
-        assert "The requested URL returned error: 503" in log, log
-        # Count finished land runs. The chat notice quotes the same message.
-        assert sum(line.startswith("[retry-fix] retry-fix is ready; a human merges")
-                   for line in log.splitlines()) == 1, log
+        def polled_past_24h():
+            if not poll_file.exists():
+                return False
+            times = [json.loads(line)["elapsed"] for line in poll_file.read_text("utf-8").splitlines()
+                     if json.loads(line)["branch"] == "task/SHOP-1-ONE"]
+            return len(times) >= 2 and times[-1] - times[0] >= 86400.0 + 1800.0
+
+        _wait_for(polled_past_24h, timeout=60.0, detail=lambda: _runner_log(land))
+        assert not _runner_exited(tmp_path), _runner_log(land)
+        assert not (tmp_path / "repo-SHOP-1-TWO").exists()
+        _human_merge(land, tmp_path, "task/SHOP-1-ONE")
+        _wait_for(lambda: "SHOP-1/TWO is ready; a human merges" in _runner_log(land),
+                  timeout=60.0, detail=lambda: _runner_log(land))
+        assert not (tmp_path / "repo-SHOP-1-ONE").exists()
+        # Closing TWO's PR confirms closure, ends the poll, and records a stop with a concrete next step.
+        pr_path = land.repo.bin / "pr-task-SHOP-1-TWO.json"
+        pr_data = json.loads(pr_path.read_text("utf-8"))
+        pr_data["state"] = "CLOSED"
+        pr_path.write_text(json.dumps(pr_data), "utf-8")
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=60.0, detail=lambda: _runner_log(land))
+        saved = json.loads((land.repo.path / ".git/forge/runner.json").read_text("utf-8"))
+        stop = saved.get("runner_stops", {}).get("SHOP-1/TWO", {})
+        assert "closed without merging" in stop.get("reason", ""), saved
+        assert "forge land SHOP-1/TWO" in stop.get("next_step", ""), saved
+        offline = land.repo.forge("next", "--offline")
+        assert offline.returncode == 0 and "closed without merging" in offline.stdout, offline.stdout
+        assert "Next: forge land SHOP-1/TWO" in offline.stdout, offline.stdout
         return
 
     if case == "two_part_human_merge":

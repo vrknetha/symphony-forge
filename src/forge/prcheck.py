@@ -236,6 +236,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - if: steps.pull.outputs.number != ''
+        run: git remote set-head origin --auto
       - uses: astral-sh/setup-uv@v6
         if: steps.pull.outputs.number != ''
         with:
@@ -320,6 +322,7 @@ QUEUE_REVIEW = """\
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+      - run: git remote set-head origin --auto
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
@@ -582,7 +585,7 @@ CHOOSE = r"""          pin() {
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge import board_facts, quicktest, sync
+    from forge import board_facts, pr_database, quicktest, sync
 
     if repo.sample_data(top, cfg):
         return {}
@@ -652,6 +655,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         fixed = re.search(r"(?:^|\s)--splits(?:=|\s+)([1-9]\d*)\b", full_command)
     shared_groups = int(fixed[1]) if fixed else full_groups if cfg["test"] else groups
     ci_tests = repo.test_place(cfg) == "ci" and "tests" in cfg.get("checks", [])
+    db_tests = ci_tests and not source and (top / pr_database.CONFIG_PATH).is_file()
     browser_ci = not source and (
         any(name in package.get(field, {}) for field in ("dependencies", "devDependencies")
             for name in ("@playwright/test", "playwright"))
@@ -815,7 +819,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     if full_warning and not warning:
         full_suite = full_suite.replace("    steps:\n", "    steps:\n      - run: " + json.dumps(
             'echo "::warning::' + full_warning + '"') + "\n", 1)
-    template = WORKFLOW
+    template = pr_database.apply_workflow(WORKFLOW) if db_tests else WORKFLOW
     if (("{groups}" not in change_command and not repo.pytest_split(top, change_command))
             or re.search(r"(?:\{group\}|--shard=\d+)/\d+", change_command)):
         # A fixed shard count must keep every shard, even for a small change.
@@ -831,7 +835,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             "      - run: echo 'The trusted Forge review follows this run.'\n"
             "<full-suite-job>"
         )
-    elif groups == shared_groups == 1 and test_runner == regular_runner:
+    elif groups == shared_groups == 1 and test_runner == regular_runner and not db_tests:
         start = template.index("  docs-check:\n")
         tests = template.index("  tests:\n", start)
         runner = template.index("    runs-on:", tests)
@@ -888,6 +892,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<browser-packages>", test_setup + browser_packages.replace(
                     "<reuse-condition>", " && steps.parent-tests.outputs.reuse != 'true'"))
                 .replace("<full-browser-packages>", setup + browser_packages.replace("<reuse-condition>", ""))
+                .replace("<database-setup>", setup)
+                .replace("<database-runner>", json.dumps(test_runner))
                 .replace("      - uses: astral-sh/setup-uv@v6\n",
                          "      - uses: astral-sh/setup-uv@v6\n"
                          "        id: setup-uv\n"
@@ -955,11 +961,14 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                .replace("<install>", "uv tool install ." if source else sync.install_line("${FORGE_RELEASE#v}"))
                .replace("<runner>", json.dumps(regular_runner))
                .replace("<dispatch-workflow>", quote(dispatch_workflow or "", safe="")))
-    return {WORKFLOW_PATH: workflow,
-            REVIEW_WORKFLOW_PATH: trusted,
-            ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
-            ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
-                .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
+    shipped = {WORKFLOW_PATH: workflow,
+               REVIEW_WORKFLOW_PATH: trusted,
+               ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
+               ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
+                   .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
+    if db_tests:
+        shipped[pr_database.SCRIPT_PATH] = Path(pr_database.__file__).read_text(encoding="utf-8")
+    return shipped
 
 
 def workflow_entries(text: str) -> dict:
@@ -1007,6 +1016,7 @@ def pr_check(args: argparse.Namespace) -> int:
         default = (json.loads(Path(event).read_text(encoding="utf-8"))["repository"]["default_branch"]
                    if event else repo.default_branch(top))
         if not task._merged(f"origin/{default}", parent, top):
+            _mark_review_pending()
             repo.refuse(REFUSALS["stacked"], item=item, parent=parent, default=default)
     changed = repo.git("diff", "--name-only", f"{base}...{head}", cwd=top).splitlines()
     proof_base = base
@@ -1044,15 +1054,16 @@ def pr_check(args: argparse.Namespace) -> int:
                     and not docskip.names_plan_test(review.commit_paragraph(
                         top, proof_base, "Proof list:", head))):
                 print(f"Done-when proof: {proof.CI_DOCS_ONLY}", flush=True)
+    from forge import review_skip
+
     result = state.get("review")
     if isinstance(result, dict) and isinstance(result.get("findings"), list):
         review.bound_review(top, item, state, result, head)
     if not (isinstance(result, dict) and isinstance(result.get("findings"), list)
             and isinstance(result.get("dismissals"), list)):
         # Keep the command's refusal, but let the trusted workflow distinguish the first push.
-        if result is None and os.environ.get("GITHUB_OUTPUT"):
-            with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
-                output.write("review-pending=true\n")
+        if result is None:
+            _mark_review_pending()
         problem = "missing"
     elif not _on_branch(top, str(result.get("commit", "")), head):
         problem = "for a commit that isn't part of this branch"
@@ -1061,12 +1072,20 @@ def pr_check(args: argparse.Namespace) -> int:
         problem = "out of date: the product files or what the change must do changed after it"
     elif review.blocking(result):
         problem = "blocked by serious findings no one fixed or dismissed"
+    elif mech_problem := review_skip.mechanical_problem(top, item, state, cfg, base, head, result):
+        problem = mech_problem
     elif state.get("tests"):  # upgrade PRs run the previous release's check; CI's tests check covers them
         problem = "blocked by local tests that failed"
     else:
         print(f"forge-pr-check passed for {branch}.")
         return 0
     repo.refuse(REFUSALS["not_reviewed"], branch=branch, problem=problem, item=item)
+
+
+def _mark_review_pending() -> None:
+    if path := os.environ.get("GITHUB_OUTPUT"):
+        with Path(path).open("a", encoding="utf-8") as output:
+            output.write("review-pending=true\n")
 
 
 def pull_request_test_base(top: Path, remote: str) -> str:

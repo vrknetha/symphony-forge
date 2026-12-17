@@ -493,8 +493,8 @@ def _worktree_not_removed_still_finishes(env):
     env.repo.git("worktree", "lock", str(where))
     done = _land(env)
     assert done.returncode == 0, done.stdout + done.stderr
-    assert f"Merged {ITEM}. Forge could not fully remove its worktree at " in done.stdout
-    assert "; close any program using that folder, then delete the folder " in done.stdout
+    assert f"Merged {ITEM}. Forge couldn't remove " in done.stdout
+    assert "Next: unlock it or close programs using it, then forge doctor --fix" in done.stdout
     assert env.repo.git("rev-parse", "--verify", BRANCH)
 
 

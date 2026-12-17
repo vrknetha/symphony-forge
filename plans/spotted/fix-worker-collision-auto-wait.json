@@ -1,0 +1,301 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner.py\t30-second passes run uncached GitHub API calls even when no part can start\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 497,
+      "text": "30-second passes run uncached GitHub API calls even when no part can start",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tClosing a human-merge pull request leaves its unfinished branch without a next action\tFORGE-NOMISS-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 697,
+      "text": "Closing a human-merge pull request leaves its unfinished branch without a next action",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/QUEUE",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tDependency wait keeps the runner polling forever when the base item stops or drops\tFORGE-LANDOUTCOME-1/RESULT",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 804,
+      "text": "Dependency wait keeps the runner polling forever when the base item stops or drops",
+      "from": "blocking",
+      "item": "FORGE-LANDOUTCOME-1/RESULT",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tExhausted repo retries emit duplicate failure notices on every pass cycle\tFORGE-CHATWAKE-1/WAKE",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 505,
+      "text": "Exhausted repo retries emit duplicate failure notices on every pass cycle",
+      "from": "blocking",
+      "item": "FORGE-CHATWAKE-1/WAKE",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tFunctional: Recover from transient network failures in runner operations\tFORGE-RUNNER-1/RUNNER",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 248,
+      "text": "Functional: Recover from transient network failures in runner operations",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-1/RUNNER",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tFunctional: Restore polling for parked pull requests after a restart\tFORGE-RUNNER-1/STOPS",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 513,
+      "text": "Functional: Restore polling for parked pull requests after a restart",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-1/STOPS",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tFunctional: Stop polling a human merge after 24 hours\tFORGE-RUNNER-1/RUNNER",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 272,
+      "text": "Functional: Stop polling a human merge after 24 hours",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-1/RUNNER",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tGate: functional check\tFORGE-ORPHAN-1/RESUME",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 825,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/RESUME",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tKeep an active full-run wait when the story ages out of discovery\tFORGE-REPAIRRUN-1/HOLD",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 604,
+      "text": "Keep an active full-run wait when the story ages out of discovery",
+      "from": "blocking",
+      "item": "FORGE-REPAIRRUN-1/HOLD",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tKeep the hold when GitHub cannot read the previous attempt of a rerun\tFORGE-REPAIRRUN-1/HOLD",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 388,
+      "text": "Keep the hold when GitHub cannot read the previous attempt of a rerun",
+      "from": "blocking",
+      "item": "FORGE-REPAIRRUN-1/HOLD",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tKeep the hold when GitHub cannot return an earlier run attempt\tFORGE-REPAIRRUN-1/HOLD",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 388,
+      "text": "Keep the hold when GitHub cannot return an earlier run attempt",
+      "from": "blocking",
+      "item": "FORGE-REPAIRRUN-1/HOLD",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tNot done: 5. Owner decisions stay with the original owner.\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 646,
+      "text": "Not done: 5. Owner decisions stay with the original owner.",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tNot done: Plan check 1: preserve the repair advice when a queued part\u2019s local checkout is behind\tFORGE-REPAIRRUN-1/HOLD",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 836,
+      "text": "Not done: Plan check 1: preserve the repair advice when a queued part\u2019s local checkout is behind",
+      "from": "blocking",
+      "item": "FORGE-REPAIRRUN-1/HOLD",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tNot done: When the work is done, the runner ends and makes no recurring GitHub calls.\tFORGE-RUNNER-1/RUNNER",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 341,
+      "text": "Not done: When the work is done, the runner ends and makes no recurring GitHub calls.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-1/RUNNER",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tPaused runner stays alive inside the replaced Forge tool environment\tforge-refuses-to-install-while-rounds-ar",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 456,
+      "text": "Paused runner stays alive inside the replaced Forge tool environment",
+      "from": "blocking",
+      "item": "forge-refuses-to-install-while-rounds-ar",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tRestored >7-day stories and started tasks with recent story activity are skipped\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 175,
+      "text": "Restored >7-day stories and started tasks with recent story activity are skipped",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tScale: Avoid querying GitHub on every runner tick\tFORGE-RUNNER-1/RUNNER",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 296,
+      "text": "Scale: Avoid querying GitHub on every runner tick",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-1/RUNNER",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tUnstarted parts blocked by owner stops keep the runner spinning instead of exiting\tFORGE-RUNNER-2/STAY",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 527,
+      "text": "Unstarted parts blocked by owner stops keep the runner spinning instead of exiting",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\ttests/test_runner_uses_land_outcomes.py\tFlaky push rejection on fix/base-result in dropped_dependency failed in CI group 1 while passing locally alone.",
+      "kind": "bug",
+      "path": "tests/test_runner_uses_land_outcomes.py",
+      "line": 129,
+      "text": "Flaky push rejection on fix/base-result in dropped_dependency failed in CI group 1 while passing locally alone.",
+      "from": "worker",
+      "item": "fix-guide-template-ci-selection",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "bug\ttests/test_runner_uses_land_outcomes.py\tTest: a live worker collision waits and resumes automatically without creating a 'Needs you' stop\tfix-worker-collision-auto-wait",
+      "kind": "bug",
+      "path": "tests/test_runner_uses_land_outcomes.py",
+      "line": 167,
+      "text": "Test: a live worker collision waits and resumes automatically without creating a 'Needs you' stop",
+      "from": "blocking",
+      "item": "fix-worker-collision-auto-wait",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tA completed repository pass can suppress another process\u2019s stop-file change",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 1155,
+      "text": "A completed repository pass can suppress another process\u2019s stop-file change",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tFollow-up: Clean merged worktrees in repos with submodules",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 296,
+      "text": "Follow-up: Clean merged worktrees in repos with submodules",
+      "from": "review",
+      "item": "FORGE-RUNNER-1/RUNNER",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tGate: regression test for ready-work scan fetch failure",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 857,
+      "text": "Gate: regression test for ready-work scan fetch failure",
+      "from": "review",
+      "item": "the-default-branch-fails-these-tests-tes-22",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tKeep an active full-run wait when the story ages out of discovery",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 793,
+      "text": "Keep an active full-run wait when the story ages out of discovery",
+      "from": "review",
+      "item": "FORGE-REPAIRRUN-1/HOLD",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tOlder runner still parses published settings directly and spawns task start and answer children without item code",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 869,
+      "text": "Older runner still parses published settings directly and spawns task start and answer children without item code",
+      "from": "review",
+      "item": "new-stories-branch-from-the-local-defaul",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tRemote-only recovery work loses its retry when another runner holds the claim",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 1125,
+      "text": "Remote-only recovery work loses its retry when another runner holds the claim",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tSibling _ready_for_human calls still crash the runner on a git fetch failure",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 857,
+      "text": "Sibling _ready_for_human calls still crash the runner on a git fetch failure",
+      "from": "review",
+      "item": "the-default-branch-fails-these-tests-tes-22",
+      "status": "done",
+      "closed_by": "fix-worker-collision-auto-wait"
+    }
+  ]
+}

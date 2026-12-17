@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from collections import defaultdict, deque
 from fnmatch import fnmatch
 from pathlib import Path
@@ -28,7 +29,8 @@ from typing import Any
 from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, review_retry, score, spotted
 from forge.review_history import (
     _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
-    _previous as _previous, _reworded_dismissal, _rulings as _rulings, _settled as _settled,
+    _open_blocking, _previous as _previous, _reworded_dismissal, _rulings as _rulings,
+    _settled as _settled, _with_declines,
 )
 from forge.task import branch_item, sections
 
@@ -161,8 +163,9 @@ def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: 
                if path and (path in named or path not in omit and not path.startswith(BOOKKEEPING))}
     if findings is None:
         findings = (state.get("review") or {}).get("findings", [])
-    changed |= {str(f["file"]) for f in findings if isinstance(f, dict) and f.get("file")
-                and not f.get("plan_pending")}
+    changed |= {path for f in findings if isinstance(f, dict) and (path := str(f.get("file") or ""))
+                and not f.get("plan_pending")
+                and not path.replace("\\", "/").removeprefix("./").startswith(".factory/")}
     # Close writes the spotted list after the review, so it never makes that review stale.
     changed = {path for path in changed if path != spotted.PATH
                and not path.startswith("plans/spotted/")}
@@ -441,7 +444,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     blocks = {parts[i]: string.Template(parts[i + 1].strip()) for i in range(1, len(parts), 2)}
     changed = repo.git("diff", "--name-only", f"{base}...HEAD", cwd=top).splitlines()
     changed = [path for path in changed if not path.startswith(BOOKKEEPING)]
-    history = _history(top, item, base, previous, state=state)
+    history = _with_declines(top, base, _history(top, item, base, previous, state=state))
     settled = _settled(history)
     values = {"why": state.get("why", ""), "done_when": state.get("done_when", ""),
               "screenshots": ", ".join(f"forge-screens/{path.name}" for path in screenshots) or "none",
@@ -525,9 +528,10 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
         prompt += "\n\n" + blocks["always-block"].substitute(kinds=_bullets(settings["always_block"]))
     if previous.get("commit"):
         from forge import merge_review
-        mode = "conflict-review" if merge_review.base(top, item, state, base, previous) else "repair-review"
-        prompt += "\n\n" + blocks[mode].substitute(
-            reviewed=previous["commit"], findings=_previous(previous))
+        conflict = merge_review.base(top, item, state, base, previous)
+        prompt += "\n\n" + blocks["conflict-review" if conflict else "repair-review"].substitute(
+            reviewed=previous["commit"],
+            findings=_previous(previous) if conflict else _open_blocking(_with_declines(top, base, [previous])[0]))
     return prompt
 
 
@@ -577,9 +581,6 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
     timing_item = timing_item or item
     note_head = "HEAD" if os.environ.get("GITHUB_ACTIONS") == "true" else None
     js_note_proof = closing and proof.js_note_tests(top, item, note_head)
-    # Group 1 runs the complete selected JavaScript tests when a plan check names one.
-    sharded = bool(js_note_proof and int(os.environ.get("FORGE_GROUPS", "1")) > 1
-                   and os.environ.get("FORGE_GROUP", "1") != "1")
     proof_base = base
     if closing:
         _, recorded_base = proof._proof(top, item, "HEAD")
@@ -628,7 +629,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
             results.write_text(passed.read_text("utf-8"), "utf-8")
             if closing:
                 valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
-                                           head=note_head, sharded=sharded)
+                                           head=note_head)
                 if valid:
                     valid, lines = proof.replay(top, item, proof_base)
                 if not valid:
@@ -643,7 +644,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 results.write_text(passed.read_text("utf-8"), "utf-8")
                 if closing:
                     valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
-                                               head=note_head, sharded=sharded)
+                                               head=note_head)
                     if valid:
                         machine.leave(entry)  # the old-code run asks for a place of its own
                         valid, lines = proof.replay(top, item, proof_base)
@@ -721,7 +722,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 if closing:
                     valid, lines = proof.check(top, item, proof_base,
                                               results.read_text("utf-8") if results.is_file() else "",
-                                              head=note_head, sharded=sharded)
+                                              head=note_head)
                     done = subprocess.CompletedProcess(command, done.returncode or int(not valid),
                                                        done.stdout + "\n" + "\n".join(lines))
                 outcome = ran["outcome"] = "passed" if done.returncode == 0 else "failed"
@@ -872,7 +873,8 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         base: str, selected: dict[str, str], previous: dict[str, Any],
         signoff_prompt: str = "", light: bool = False, tested: str = "",
         images: set[str] | None = None, only: set[str] | None = None,
-        screen_run: tuple[int, str, dict[str, Any]] | None = None) -> dict[str, Any]:
+        screen_run: tuple[int, str, dict[str, Any]] | None = None,
+        cause: str = "", after_clean: bool = False) -> dict[str, Any]:
     """Review the branch head and recover from an unfinished review when possible."""
     engine, remote = review_retry.placement(top,
         {**cfg, "reviews": ""} if signoff_prompt and cfg.get("reviews") == "antigravity" else cfg,
@@ -1083,12 +1085,13 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                         finding.pop("follow_up")
                 bound_review(top, item, state, result)
         serious = blocking(result)
-        identity = repo.record_event(top, item, "review result", commit=head,
-            review_round=round_number(top, item, state),
-            outcome="failed" if reason else "blocked" if serious else "clean",
-            findings=None if reason else [{"title": finding["title"],
-                                          "priority": finding["priority"],
-                                          "file": finding["file"]} for finding in findings])
+        if signoff_prompt or reason:
+            identity = repo.record_event(top, item, "review result", commit=head, review_round=round_number(top, item, state),
+                outcome="failed" if reason else "blocked" if serious else "clean",
+                findings=None if reason else score.event_findings(result, {n for n, _ in serious}),
+                **({"signoff": True} if signoff_prompt else {"cause": cause, "after_clean": after_clean, "mechanical": False}))
+        else:
+            identity = str(uuid.uuid4())
         if signoff_prompt:
             if reason:
                 problem, action = "The sign-off review did not finish: " + reason + ".", "check Autoreview"
@@ -1103,9 +1106,16 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 return {"commit": head, **result}
             repo.refuse((problem, f'{action}, then forge decision accept client-signoff --by "<name>"'))
     base = repo.resolve_commit(top, base)
-    return {"id": identity, "commit": head, "family": engine, **result,
+    return {"id": identity, "commit": head, "family": engine, **result, **({"event_recorded": True} if reason else {}),
             **{key: fingerprint(head, item, top, state, base, "P0" if light else "P1", findings,
                                 branch_diff=key == "branch_diff") for key in ("changed", "branch_diff")}}
+
+
+def record_event(top: Path, item: str, result: dict[str, Any], serious: list[tuple[int, dict[str, Any]]],
+                 *, deferred: tuple[int | None, dict[str, Any]] | None = None) -> None:
+    """Record a finalized review result or a disposition update on a reused review."""
+    kind, fields = score.review_event(result, {n for n, _ in serious}, deferred=deferred)
+    repo.record_event(top, item, kind, **fields)
 
 
 def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, Any],
@@ -1127,6 +1137,9 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             if finding.pop("required_done_when", False):
                 changed = True
             continue
+        if finding.get("follow_up") == score.RARE_REASON and score.floored(finding):
+            finding.pop("follow_up")
+            changed = True
         if score.holds(finding, "P0"):
             if finding.pop("follow_up", None):
                 changed = True
@@ -1155,26 +1168,15 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             changed = True
         if finding.get("follow_up") == autoreview.REPAIR_FOLLOWUP:
             continue
-        reason = ""
-        if score.RARE.search(finding["body"]):
-            reason = "Rare case outside normal use"
-        elif missed and not approved_missed:
-            reason = "Not done names no owner-approved Done-when item; builder details are guidance."
-        elif score.below_added_work_minimum(finding, minimum):
-            reason = f"{score.ADDED_WORK_REASON}{minimum}."
-        if not reason and finding.get("follow_up", "").startswith(score.ADDED_WORK_REASON):
+        reason = score.follow_up_reason(finding, missed=bool(missed), approved_missed=bool(approved_missed),
+                                        minimum=minimum)
+        if not reason and finding.get("follow_up", "").startswith(score.ADDED_WORK_REASONS):
             finding.pop("follow_up")
             changed = True
         if reason and finding.get("follow_up") != reason:
             finding["follow_up"] = reason
             changed = True
-    kept = [d for d in result.get("dismissals", []) if not (
-        d.get("carried") and score.holds(findings[d["finding"] - 1], "P0")
-        and d["because"].startswith(("known:", "fixed:", "accepted by the owner:")) or
-        not d.get("accepted") and d["because"].startswith("known:") and not d["because"].startswith("known: Split into")
-        and (findings[d["finding"] - 1].get("required_done_when")
-             or (d["because"].startswith("known: " + score.ADDED_WORK_REASON)
-                 and not findings[d["finding"] - 1].get("follow_up"))))]
+    kept = [d for d in result.get("dismissals", []) if not score.clear_dismissal(d, findings[d["finding"] - 1])]
     if kept != result.get("dismissals", []):
         result["dismissals"] = kept
         changed = True

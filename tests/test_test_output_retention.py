@@ -145,7 +145,12 @@ def test_2_finished_item_loses_its_test_logs_and_results(env, gh, monkeypatch, f
     if kept_results is not None:
         assert kept_results.is_file()
     if finish == "confirmed merge":
-        assert (checkout / "notes.md").is_file()
+        # Confirmed merges save verified local files under .git/forge/recovery/ and remove the worktree.
+        assert not checkout.exists()
+        copies = list((folder / "recovery" / item).glob("saved-*"))
+        assert len(copies) == 1
+        repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+        assert repo.git("show", "FETCH_HEAD:notes.md") == "Keep these notes"
         assert env.gh_calls("pr", "edit", "7", "--body-file")
         assert not draft.exists()
         assert not worktree_guard.exists()

@@ -196,7 +196,7 @@ def next_step(args: Any) -> int:
         return 0
     offered: dict[str, str] = {}
     lines = warnings + stops.full_report(top, _report(top, history, schedules=True, numbers=True, facts=facts,
-                                                     offered=offered), github.get("open", []))
+                                                     offered=offered), github.get("open", []), history=history)
     lines += intake.missing_plan_lines(top, history) + machine.removed_part_lines(top, history)
     step = ([journey.step_line(top, _report_config(top, {}), history, idle=_idle(top)[0] in lines)]
             if (top / "forge.toml").is_file() else [])
@@ -210,12 +210,6 @@ def next_step(args: Any) -> int:
     for line in workqueue.lines(facts["queue"], preview=True):
         print(line)
     return 0
-
-
-def startable(top: Path) -> list[str]:
-    """Parts the background runner can start."""
-    return [line.split()[4] for line in _report(top, automatic=True)
-            if line.startswith("Next: forge task start ")]
 
 
 @agychat.context
@@ -277,7 +271,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
             schedules: bool = False, numbers: bool = False,
             facts: dict[str, Any] | None = None,
             story_lines_by_key: dict[str, list[str]] | None = None,
-            offered: dict[str, str] | None = None, *, automatic: bool = False) -> list[str]:
+            offered: dict[str, str] | None = None) -> list[str]:
     """The lines `forge next` prints."""
     lines: list[str] = []
     fixes: list[tuple[dict[str, Any], list[str]]] = []
@@ -300,7 +294,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     # Bulk Git history is independent of the machine view's minute-long GitHub cache.
     github = (facts["github"] if facts is not None else board_facts.prs(top)) if history is not None else None
     if github is None and history is not None:  # the board's one try failed: unknown, no live call per item
-        merged_prs, opened = set(), []
+        merged_prs, opened = set(), board_facts.cached_open_prs(top)
     elif github is None:
         merged_prs = board_facts.same_repo_branches(_prs(
             top, "merged", "headRefName,isCrossRepository")) if trees else set()
@@ -333,8 +327,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     for key, (path, state, text) in sorted(stories.items()):
         entry = inventory.get(key)
         # Stopping a local read releases its session. A person can request the next read.
-        manual_read = (entry and entry.reason == recovery.PAUSED and path and not automatic
-                       and approval.waiting_digest(key, path))
+        manual_read = entry and entry.reason == recovery.PAUSED and path and approval.waiting_digest(key, path)
         if entry and not manual_read and (entry.action in ("cleanup", "wait") or entry.waiting_plan):
             continue
         if state.get("status") == "done":
@@ -345,7 +338,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         title = state.get("title") or key
         readiness: dict[str, Any] = {}
         found, tasks = _story(top, key, path, text, title, trees, merged_prs, prs, refusals,
-                              history, readiness, offered, automatic=automatic, inventory=inventory, shown=shown)
+                              history, readiness, offered, inventory=inventory, shown=shown)
         shown.add(key)
         if story_lines_by_key is not None:
             story_lines_by_key[key] = found
@@ -401,7 +394,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
     lines += [f"{path}: {reason}" for path, reason in refusals.items()]
     build = []
     if ((top / "forge.toml").is_file() and cfg["repo"] == "client"
-            and not any(line.startswith("Next: git worktree remove ") for line in lines)
+            and not any(line.startswith("Next: git worktree remove ") or line.endswith("Its cleanup is still pending.") for line in lines)
             and not repo.is_prototype(top, cfg) and not records.constitution(top)):
         ongoing = next((found for state, found in fixes
                         if found and state.get("status") not in ("merged", "done")
@@ -630,7 +623,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
            title: str, trees: dict[str, Path], merged_prs: set[str], prs: dict[str, dict[str, Any]],
            refusals: dict[Path, str], history: dict[str, Any] | None = None,
            readiness: dict[str, Any] | None = None, offered: dict[str, str] | None = None,
-           *, automatic: bool = False, inventory: dict[str, recovery.Entry] | None = None,
+           *, inventory: dict[str, recovery.Entry] | None = None,
            shown: set[str] | None = None,
            ) -> tuple[list[str], list[dict[str, Any]]]:
     """A story's lines, and its tasks' states."""
@@ -744,20 +737,20 @@ def _story(top: Path, key: str, path: Path | None, text: str,
             readiness["stage"] = "planning"
         return lines + [behind], list(states.values())
     main = story.landed_ref(top)
-    waits, admission = dependency_time.admissions(top, key, doc["tasks"], states, main, history)
-    stacked = {name: base for name, (base, error) in admission.items() if base and not error}
-    ready = [name for name, (_, error) in admission.items() if not error]
-    waiting = [line for _, error in admission.values() if error for line in str(error).splitlines()
+    unstarted = {row["id"]: row for row in doc["tasks"] if not states[row["id"]]}
+    eligibility = workqueue.story_eligibility(
+        top, key, text, story.json_of(saved), path, unstarted, unstarted, main, history,
+        check_approval=False, plan_wait=None,
+    )
+    waits = {name: list(entry.blockers) for name, entry in eligibility.items()}
+    admission = {name: (entry.stacked_base, entry.manual_error) for name, entry in eligibility.items()}
+    stacked = {name: entry.stacked_base for name, entry in eligibility.items()
+               if entry.stacked_base and not entry.manual_error}
+    ready = [name for name, entry in eligibility.items() if entry.can_start_manually]
+    ready.sort(key=lambda name: not eligibility[name].assignee)
+    waiting = [line for entry in eligibility.values() if entry.manual_error
+               for line in str(entry.manual_error).splitlines()
                if not line.startswith("Next: forge task start ")]
-    assignments = {row["id"]: developer(row) or owner(text) for row in doc["tasks"]}
-    if automatic and any(not assignments[name] for name in ready):
-        if not approval.runner_is_approver(top, key, story.json_of(saved).get("approval") or {}):
-            ready = [name for name in ready if assignments[name]]
-    login = github_login(top) if any(assignments[name] for name in ready) else None
-    if login or automatic:
-        ready = [name for name in ready
-                 if not assignments[name] or assignments[name].casefold() == (login or "").casefold()]
-        ready.sort(key=lambda name: not assignments[name])
     reread = _next_round(key, notes, doc_hash, title, required, text, path or top)
     if readiness is not None:
         readiness["waits"] = waits
@@ -768,7 +761,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
     if readiness is not None:
         readiness.setdefault("dependency_events", {}).update(dependency_time.observe(
             top, key, text, story.json_of(saved), doc["tasks"], main, waits, admission,
-            board._event_history(top)[1], record=offered is not None or automatic))
+            board._event_history(top)[1], record=offered is not None))
         readiness["parts"].update({name: "Can start now" if not admission[name][1] else "Waiting"
                                    for name, deps in waits.items()})
         remaining = [f"{key}/{name}" for name in states if name not in merged]
@@ -877,7 +870,7 @@ def _task(top: Path, key: str, task: str, trees: dict[str, Path], merged_prs: se
 
 def _item_readiness(item: str, state: dict[str, Any], top: Path,
                     checks: str = "unknown", runs: list[dict[str, Any]] | None = None,
-                    pr: dict[str, Any] | None = None
+                    pr: dict[str, Any] | None = None, *, fetch: bool = True
                     ) -> tuple[str | None, dict[str, Any]]:
     """Report current blockers before honoring a matching close receipt."""
     try:
@@ -885,7 +878,7 @@ def _item_readiness(item: str, state: dict[str, Any], top: Path,
     except (OSError, UnicodeDecodeError):
         receipt = {}
     status, branch = state.get("status"), state.get("branch")
-    ref = review_ref(top, branch, pr) if branch and status not in ("merged", "done", "hotspot") else ""
+    ref = review_ref(top, branch, pr, fetch=fetch) if branch and status not in ("merged", "done", "hotspot") else ""
     record = time_records.from_body((pr or {}).get("body") or "") if ref else {}
     evidence = {}
     if ref and receipt.get("review") == "clean" and receipt.get("commit") == ref:
@@ -947,18 +940,18 @@ def _commit(top: Path, ref: str) -> str:
         "git", "rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=top).stdout.strip())
 
 
-def review_ref(top: Path, branch: str, pr: dict[str, Any] | None = None) -> str:
+def review_ref(top: Path, branch: str, pr: dict[str, Any] | None = None, *, fetch: bool = True) -> str:
     """The commit an item's review history and readiness are read at: the pull request's head
     (GitHub's head, else origin's branch), unless the local branch contains it. Read once per
     command, like the commit log: a fetch, merge, switch or checkout forgets it."""
-    return repo.command_fact(("commits", "review ref", branch, (pr or {}).get("headRefOid")), top,
-                             lambda: _review_ref(top, branch, pr))
+    return repo.command_fact(("commits", "review ref", branch, (pr or {}).get("headRefOid"), fetch), top,
+                             lambda: _review_ref(top, branch, pr, fetch=fetch))
 
 
-def _review_ref(top: Path, branch: str, pr: dict[str, Any] | None) -> str:
+def _review_ref(top: Path, branch: str, pr: dict[str, Any] | None, *, fetch: bool = True) -> str:
     local = _commit(top, f"refs/heads/{branch}")
     head = (pr or {}).get("headRefOid") or _commit(top, f"refs/remotes/origin/{branch}")
-    if re.fullmatch(r"[0-9a-f]{40}", head) and not _commit(top, head):  # pushed since the last fetch: fetch just it
+    if fetch and re.fullmatch(r"[0-9a-f]{40}", head) and not _commit(top, head):  # pushed since the last fetch: fetch just it
         repo.run("git", "fetch", "-q", "origin", head, cwd=top)
     remote = _commit(top, f"refs/remotes/origin/{branch}") if branch.startswith(("fix/", "task/")) else ""
     # A cached pull request can precede a choice or other state already fetched from its branch.
@@ -1034,10 +1027,11 @@ def person_waits(top: Path, item: str, state: dict[str, Any], stage: str, pr: di
         waits.append({"reason": "review loop",  # a review loop or stuck worker's choice
                       "since": stop.get("at") or since("stuck" if "question" in stop else "review loop"),
                       "detail": stop.get("question")})
-    # The newest open question wins over an older one this machine still remembers.
     asked = [e for e in opened if e.get("event") == "worker question"]
-    if asked:
-        waits.append({"reason": "worker question", "since": asked[-1].get("at"), "detail": asked[-1].get("question")})
+    branch_q = state.get("worker_question") or {}
+    if asked or (branch_q.get("question") and branch_q.get("wait_id") not in ended):
+        src = asked[-1] if asked else branch_q
+        waits.append({"reason": "worker question", "since": src.get("at"), "detail": src.get("question")})
     if conflict := since("merge conflict"):
         waits.append({"reason": "conflict", "since": conflict, "detail": None})
     # An older open pull request, ready before merge waits were recorded, still waits on its human

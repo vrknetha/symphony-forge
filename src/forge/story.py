@@ -27,7 +27,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import claude_sdk, codex, design, machine, native, plan_scope, read_notes, repo, review, review_process, score, task, worker
+from forge import agent_tools, claude_sdk, codex, design, machine, plan_scope, read_notes, repo, review, review_process, score, task, worker
 from forge.git.transport import landed_ref as landed_ref
 from forge.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
@@ -98,9 +98,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         **{f"{host}/skills/forge/standards.md":
            (TEMPLATES.parent / "standards.md").read_text(encoding="utf-8")
            for host in (".claude", ".codex")},
-        **{f"{host}/skills/forge/migrate-skill.md":
-           (TEMPLATES / "migrate-skill.md").read_text(encoding="utf-8")
-           for host in (".claude", ".codex")},
+        **{rel: "" for host in (".claude", ".codex")
+           if (path := top / (rel := f"{host}/skills/forge/migrate-skill.md")).is_file() or path.is_symlink()},
         **{f"{host}/skills/forge/{name}-reference.md":
            (TEMPLATES / f"{name}-reference.md").read_text(encoding="utf-8")
            for host in (".claude", ".codex")
@@ -147,22 +146,22 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
     repo.roadmap(top)  # Validate local input before starting from the default branch.
     base = (repo.start_base(top) if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0
             else repo.default_branch(top))
-    path = add_worktree(top, f"story/{key}", base)
+    from forge import owner_touches
+    from forge.intake import new_story_worktree, save_first_plan
+
     doc = f"plans/{key}.md"
     text = Template((TEMPLATES / "story.md").read_text(encoding="utf-8"))
-    from forge.intake import save_first_plan
-
-    save_first_plan(top, key, path, render(text.safe_substitute(
-        title=title, why=why if fix else title, done=done, tasks=row, **design.handoff(path))))
-    changed = [doc]
-    if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
-        changed += add_to_roadmap(path, [{"key": key, "title": title}])
-    from forge import owner_touches
-    state = owner_touches.begin(
-        repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start"))
-    changed.append(repo.write_state(key, state, path))
-    repo.commit_state(f"Start the story: {title}", *changed, top=path)
-    task.publish_start(path, f"story/{key}")
+    with new_story_worktree(top, key, base) as path:
+        save_first_plan(top, key, path, render(text.safe_substitute(
+            title=title, why=why if fix else title, done=done, tasks=row, **design.handoff(path))))
+        changed = [doc]
+        if not fix and key not in {item["key"] for item in repo.roadmap(path)}:
+            changed += add_to_roadmap(path, [{"key": key, "title": title}])
+        state = owner_touches.begin(
+            repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start"))
+        changed.append(repo.write_state(key, state, path))
+        repo.commit_state(f"Start the story: {title}", *changed, top=path)
+        task.publish_start(path, f"story/{key}")
     print(f"Started the story {key} in {path}.")
     if fix_top:
         print(_promote(fix_top, fix, key, fix_state))
@@ -171,16 +170,8 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
 
 
 def read(args: Any) -> int:
-    from forge import planrun, routing
-    top, doc, notes, is_story = _paths(args.target)
-    repo._work_branch(top)  # pyright: ignore[reportPrivateUsage]
-    if not (args.resolve or args.reason):
-        if is_story and (status := planrun.collect(args.target, top)):
-            return status
-        routing.refresh_reviews(top, args.target)
-    config = routing.routed_reviews(top, repo.config(top), backup=is_story)
-    with ExitStack() as stack:
-        return _read(args, top, doc, notes, is_story, config, stack)
+    from forge import planrun
+    return planrun.run_read(args)
 
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
@@ -287,9 +278,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     left = (saved.get("conversation") if recorded == "codex" else (saved.get("claude") or {}).get("id")) if gone else None
     is_native = not remote and repo.route(config, reader, command="read", item=target) == "native"
     chosen = (repo.worker_models if reader == "antigravity" else repo.models)(config, "grill", reader)
-    models = None if remote else (
-        antigravity.ready(config, "grill", False) if reader == "antigravity" else
-        worker.ready(top, config, "Grill", reader == "codex", native=is_native))
+    models = None if remote else worker._ready(top, config, "Grill", reader, False, is_native)
     if gone:
         codex._record(codex._item_file(top, target, ".json", "Grill"),
                       **{"conversation" if recorded == "codex" else "claude": None})
@@ -361,8 +350,9 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     if is_story and later and changed_since_read(record["read_hash"], read_hash, fill["doc"], top):
         print(f"{rel} changed. It needs another cold read.", file=sys.stderr if is_native else None, flush=True)
     if is_native:
-        return native.offer(top, target, result, prompt, fresh_prompt, why,
-                            repo.models(config, "grill", reader))
+        return agent_tools.tool(reader, native=True).read_only(
+            top, target, prompt, result=result, fresh_prompt=fresh_prompt,
+            why=why, models=repo.models(config, "grill", reader))
     if remote:
         with codex.hold(top, target, "Grill"):
             clock = time.monotonic()
@@ -377,18 +367,21 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
             result["seconds"] = round(time.monotonic() - clock, 3)
             return read_result(top, target, result, said.strip())
     ran = {}
-    if reader in ("claude", "antigravity"):
+    driver = agent_tools.tool(reader)
+    if driver.family in ("claude", "antigravity"):
         if later and not why and not session:
             why = "Forge has no record of its Claude session on this machine"
         with codex.hold(top, target, "Grill"), machine.agent_slot(
                 top, "read", target, read_round=round_number, **repo.models(config, "grill", reader)):
             clock = time.monotonic()
-            if reader == "antigravity":
-                done = antigravity.read(top, target, models, prompt, fresh_prompt, read_result=result)
-                result["model"] = models["model"]
+            if driver.route == "cli":
+                done = driver.read_only(top, target, prompt, models=chosen, fresh=fresh_prompt,
+                                        read_result=result)
             else:
-                done = _sdk_read(top, target, models, prompt, fresh_prompt, session and session["id"],
-                                 why, round_number, remember_reader, read_result=result)
+                done = driver.read_only(top, target, prompt, models=models, fresh_prompt=fresh_prompt,
+                                        resume=session and session["id"], why=why,
+                                        round_number=round_number, on_thread=remember_reader,
+                                        read_result=result)
             read_seconds = time.monotonic() - clock
         said, failed = done.stdout.strip(), done.returncode
         problem = (done.stderr.strip().splitlines() or [f"it wrote nothing (exit code {done.returncode})"])[-1]
@@ -400,9 +393,9 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         with codex.hold(top, target, "Grill"), machine.agent_slot(top, "read", target,
                 read_round=round_number, **repo.models(config, "grill", reader)):
             clock = time.monotonic()
-            ran = codex.run(top, target, "Grill", codex.read_name(target), prompt, "read-only", thread,
-                            fresh=why or "first turn", fresh_prompt=fresh_prompt, read_result=result,
-                            on_thread=remember_reader)
+            ran = driver.read_only(top, target, prompt, kind="Grill", name=codex.read_name(target),
+                                   thread=thread, fresh=why or "first turn", fresh_prompt=fresh_prompt,
+                                   read_result=result, on_thread=remember_reader)
             read_seconds = time.monotonic() - clock
         said, failed = (ran["text"] or "").strip(), ran["status"] != "completed"
         problem = (f"Codex reported the turn {ran['status']}." if failed and ran["status"] else
@@ -896,6 +889,12 @@ def story_checkout(key: str, top: Path | None = None) -> Path:
         if path is not None and repo.read_state(key, path) is not None:
             return path
     repo.refuse(REFUSALS["no_story"], key=key)
+
+
+def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
+    """Reuse a usable story checkout or create one from its verified source."""
+    from forge import recovery
+    return recovery.pick_up_plan(top, key, source)
 
 
 def add_worktree(top: Path, branch: str, start: str) -> Path:

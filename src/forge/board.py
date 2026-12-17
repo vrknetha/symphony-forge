@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, approval, board_facts, board_graph, codex, item_time, machine, native, plan_scope, repo, review_skip, story, task
+from forge import __version__, approval, board_facts, board_graph, codex, item_time, machine, native, plan_scope, repo, review_cause, story, task
 
 COMMANDS = [{
     "words": "board", "run": "board", "changes_state": False,
@@ -203,7 +203,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
-    from forge import backfill, intake, known_issues, nextstep, releases, time_records, workqueue
+    from forge import backfill, escapes, intake, known_issues, nextstep, releases, time_records, workqueue
     snapshot = _when(repo.now())
     lanes = item_time.live_lanes(top)
     repo.forge_dir(top)
@@ -255,7 +255,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         actors = time_records.view_body(pr.get("body") or "")
         for field in ("started_by", "approved_by"):
             board_facts.person(actors, field=field, names=names)
-    for pr in (github or {}).get("open", []):
+    for pr in github.get("open", []) if github is not None else board_facts.cached_open_prs(top):
         if isinstance(pr.get("headRefName"), str):
             by_branch[pr["headRefName"]] = {**by_branch.get(pr["headRefName"], {}), **pr}
     finished_prs = board_facts.merged_prs(github)
@@ -824,13 +824,9 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     if fixes:
         maps.insert(0, {"id": "fixes", "kind": "fixes", "title": "Fixes", "parts": fixes, "planned": True})
     board_graph.place(maps)
-    event_lines = {"run start": "started", "run end": "finished", "review result": "Review "}
-    recent = [{"time": e.get("at"), "item": e.get("item"), "line":
-               " ".join((e.get("question") or "Worker asked a question").split()) if e.get("event") == "worker question" else
-               "Review " + review_skip.label(e) if e.get("event") == "review result" else
-               {"work": "Worker", "worker": "Worker", "ci": "Checks", "read": "Plan read",
-                "test": "Tests", "review": "Review"}.get(e.get("kind"), "Run") + " " + event_lines[e["event"]]}
-              for e in recorded if e.get("kind") != "forge" and e.get("event") in (*event_lines, "worker question")][-20:]
+    recent = [{"time": e.get("at"), "item": e.get("item"), "line": review_cause.event_line(e)}
+              for e in recorded if e.get("kind") != "forge"
+              and e.get("event") in ("run start", "run end", "review result", "worker question")][-20:]
     time_records.save_body_validation(top)
     return {"version": __version__, "repo_root": repo_root(top),
             **({} if summary else {"daily_start_to_merge": time_records.daily_median(list(items.values()), viewer=viewer)}),
@@ -846,6 +842,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             "queue": workqueue.rows(top, history, github, prs,
                                     any(entry["reason"] == "failed run" for entry in team["needs_you"])),
             "dependency_maps": maps, "team": team, "events": recent,
+            "review_repeats": review_cause.summary(recorded, timings),
+            "escapes": escapes.collect(top, history),
             "lanes": machine.view(read_only=True), "machine": machine.load()}
 
 
@@ -907,14 +905,13 @@ def _blob_texts(top: Path, specs: list[str], *, follow_notes: bool = False) -> d
 
 def _machine_history(top: Path, *, queue: bool = False) -> Item:
     """A fresh bulk read: omit old completions before any per-item command work."""
+    from forge import workqueue
+
     landed = story.landed_ref(top)
     cutoff = (_when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
-    newest, first = board_facts.merge_dates(top, landed)
+    newest, first, dates, messages = workqueue.landed_history_facts(top, landed)
     history: Item = {"landed": landed, **(board_facts.queue_history(top, landed, newest, first, cutoff) if queue else {})}
     copies = _copies(top, landed, history)
-    dates = {rel: at.isoformat() for rel, (_, date) in newest.items()
-             if STATE.fullmatch(rel) and (at := _when(date)) is not None}
-    messages = board_facts.task_outcomes(top, landed, newest)
     landed_states = {rel: state for rel, state, where in copies if where == landed}
     states = {STATE.fullmatch(rel)["key"]: state for rel, state in landed_states.items()
               if STATE.fullmatch(rel)["key"] and not STATE.fullmatch(rel)["task"]}
@@ -951,62 +948,39 @@ def _machine_history(top: Path, *, queue: bool = False) -> Item:
 def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[str, Item, Path | str]]:
     """Every copy of every state file as (path, state, where): local worktrees first (the freshest,
     so they win a tie), then Forge's branches on the remote, then the default branch."""
+    from forge import workqueue
+
     found: list[tuple[str, Item, Path | str]] = []
     omitted = history.get("omitted_fixes", set()) if history is not None else set()
-    trees = story.worktrees(top)
-    parsed: dict[str, Item] = {}  # most copies match; a shared state is never changed in place
-    landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
-    listing = repo.git("for-each-ref", "--format=%(refname) %(tree) %(objectname)",
-                       *(f"refs/remotes/origin/{prefix}" for prefix in PREFIXES),
-                       *(("refs/heads/story/", "refs/heads/task/") if history is not None else ()),
-                       *(f"refs/heads/{branch}" for branch in trees if branch.startswith(PREFIXES)), landed_ref, cwd=top)
-    refs = {line.split()[0]: line.split()[1] for line in listing.splitlines()}
-    if history is not None:
-        history["tips"] = {line.split()[0]: line.split()[2] for line in listing.splitlines()}
-    refs[landed] = refs.pop(landed_ref)
-    empty = repo.run("git", "hash-object", "-t", "tree", "--stdin", cwd=top)
-    empty.check_returncode()
-    # Apply each branch's differences to the default snapshot; retained branches share most blobs.
-    snapshots: dict[str, dict[str, str]] = {tree: {} for tree in refs.values()}
-    base_tree = refs[landed]
-    # Git requires LF pairs; text-mode stdin adds CR on Windows and Git silently lists nothing.
-    done = subprocess.run([shutil.which("git") or "git", "diff-tree", "--stdin", "-r", "--raw",
-                           "-z", "--no-abbrev", "--no-renames", "--", ".factory/stories",
-                           ".factory/fixes", "plans", "forge.toml"], cwd=top,
-                          input=(f"{empty.stdout.strip()} {base_tree}\n" + "".join(
-                              f"{base_tree} {tree}\n" for tree in snapshots if tree != base_tree)).encode("utf-8"),
-                          capture_output=True, check=True, env={**os.environ, "FORGE_WORKER": "1"})
-    fields = iter(done.stdout.decode("utf-8", errors="replace").split("\0"))
-    for field in fields:
-        for line in field.splitlines():
-            if line.startswith(":"):
-                rel = next(fields)
-                if rel not in omitted and (STATE.fullmatch(rel) or rel == "forge.toml"
-                        or re.fullmatch(r"plans/[A-Z0-9][A-Z0-9-]*(\.read)?\.md", rel)):
-                    blob = line.split()[3]
-                    if blob == "0" * len(blob):
-                        snapshots[tree].pop(rel, None)
-                    else:
-                        snapshots[tree][rel] = blob
-            elif line:
-                tree = line.split()[1]
-                if tree != base_tree:
-                    snapshots[tree] = dict(snapshots[base_tree])
-    texts = _blob_texts(top, list(dict.fromkeys(blob for files in snapshots.values() for blob in files.values())))
-    blobs = {blob: repo.without_size_stop(story.json_of(text)) for blob, text in texts.items()}
-    state_files = {tree: {rel: blob for rel, blob in sorted(files.items()) if STATE.fullmatch(rel)}
-                   for tree, files in snapshots.items()}
+    try:
+        trees = story.worktrees(top)
+        parsed: dict[str, Item] = {}  # most copies match; a shared state is never changed in place
+        landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
+        head_patterns = (tuple(f"refs/heads/{prefix}" for prefix in PREFIXES) if history is not None
+                         else tuple(f"refs/heads/{branch}" for branch in trees if branch.startswith(PREFIXES)))
+        listing = repo.git("for-each-ref", "--format=%(refname) %(tree) %(objectname)",
+                           *(f"refs/remotes/origin/{prefix}" for prefix in PREFIXES),
+                           *head_patterns, landed_ref, cwd=top)
+        refs = {line.split()[0]: line.split()[1] for line in listing.splitlines()}
+        tips = {line.split()[0]: line.split()[2] for line in listing.splitlines()}
+        refs[landed] = refs.pop(landed_ref)
+        snap = workqueue.read_ref_snapshot(top, landed, refs, tips, omitted)
+    except Exception:
+        workqueue.invalidate_git_cache(top)
+        raise
+    blobs, state_files = snap["blobs"], snap["state_files"]
     # Bulk Git supplies clean state; changed and untracked state still needs fresh disk reads.
-    def changed_files(path: Path) -> set[str]:
-        return set(repo.git("diff", "HEAD", "--name-only", "--no-renames", "-z",
-                            "--", ".factory", cwd=path).split("\0"))
-
     work = [(branch, path) for branch, path in trees.items() if branch.startswith(PREFIXES)]
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        changes = dict(zip((path for _, path in work), pool.map(changed_files, (path for _, path in work))))
+    if work:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            changes = dict(zip((path for _, path in work), pool.map(board_facts.worktree_changed_files, (path for _, path in work))))
+    else:
+        changes = {}
     for branch, path in work:
         saved = state_files.get(refs.get(f"refs/heads/{branch}"), {})
         changed = changes[path]
+        if changed is None:
+            continue
         paths = (f"{prefix}/{name}"
                  for kind in ("stories", "fixes")
                  for folder, _, names in os.walk(path / ".factory" / kind)
@@ -1017,32 +991,25 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
                 if rel in saved and rel not in changed:
                     state = blobs[saved[rel]]
                 else:
-                    text = (path / rel).read_text(encoding="utf-8")
+                    try: text = (path / rel).read_text(encoding="utf-8")
+                    except FileNotFoundError: continue
                     if text not in parsed:
                         parsed[text] = repo.without_size_stop(story.json_of(text))
                     state = parsed[text]
                 found.append((rel, state, path))
-    seen_states = set()
-    for ref, tree in refs.items():
-        if ref == landed or ref.startswith("refs/remotes/"):
-            for rel, blob in state_files[tree].items():
-                if ref == landed or (rel, blob) not in seen_states:
-                    seen_states.add((rel, blob))
-                    found.append((rel, blobs[blob], ref))
+    found.extend(snap["ref_copies"])
     if history is not None:
-        history["worktrees"] = trees
-        history["ref_states"] = {ref: {rel: blobs[blob] for rel, blob in state_files[tree].items()}
-                                 for ref, tree in refs.items()}
-        history["docs"] = {f"{alias}:{rel}": texts[blob] for ref, tree in refs.items()
-                           for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))
-                           for rel, blob in snapshots[tree].items() if rel not in state_files[tree]}
-        # The doc each plan read saw, for "changed since the read": one git process for all of them.
-        seen = list(dict.fromkeys(h for text in dict.fromkeys(history["docs"].values())
-                                  for h in map(story._record(text)[0].get,  # pyright: ignore[reportPrivateUsage]
-                                               ("read_hash", "notes_seen")) if h))
-        history["past notes"] = _blob_texts(top, seen, follow_notes=True)
-        for blob, text in history["past notes"].items():
-            repo.command_fact(("read blob", blob), top, lambda text=text: text)
+        history["tips"] = snap["tips"]
+        history["worktrees"] = {b: p for b, p in trees.items() if changes.get(p, set()) is not None}
+        history["ref_states"] = snap["ref_states"]
+        history["docs"] = snap["docs"]
+        history["doc_refs"] = snap["doc_refs"]
+        history["texts"] = snap["texts"]
+        history["state_files"] = snap["state_files"]
+        history["ref_trees"] = snap["ref_trees"]
+        history["tip_trees"] = snap["tip_trees"]
+        history["past notes"] = snap["past_notes"]
+        repo.transport.seed_history(top, history)
     return found
 
 

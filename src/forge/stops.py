@@ -12,9 +12,12 @@ import time
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from forge import codex, repo, runner_log, story, task
+
+if TYPE_CHECKING:
+    from forge.runner_events import EventWaiter
 
 
 def _path(top: Path) -> Path:
@@ -162,6 +165,7 @@ def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = 
         if item in data["told"]:
             data["told"].pop(item, None)
             data.get("stop_messages", {}).pop(item, None)
+            data.get("stop_recipients", {}).pop(item, None)
             changed = True
         if item not in data["stopped"] and data.get("reported", {}).pop(item, None):
             changed = True
@@ -206,7 +210,7 @@ def recovery(top: Path, item: str) -> dict[str, Any]:
 
 
 def _record(top: Path, item: str, branch: str, tree: Path, kind: str, now: float | None,
-            *, reason: str = "") -> dict[str, Any]:
+            *, reason: str = "", next_step: str = "", recipient_login: str | None = None) -> dict[str, Any]:
     from forge import board_facts, time_records
 
     key, _, part = item.partition("/")
@@ -221,8 +225,8 @@ def _record(top: Path, item: str, branch: str, tree: Path, kind: str, now: float
         "owner": ("Forge needs a decision or a check from you.", "Run forge next for the next step."),
     }[kind]
     return {"branch": branch, "head": repo.git("rev-parse", "HEAD", cwd=tree), "kind": kind,
-            "reason": reason or default_reason, "next_step": step, "retry_at": now,
-            "recipient_login": assigned or board_facts.person({"events": events}, field="started_by")["login"]}
+            "reason": reason or default_reason, "next_step": next_step or step, "retry_at": now,
+            "recipient_login": recipient_login or assigned or board_facts.person({"events": events}, field="started_by")["login"]}
 
 
 def retry(top: Path, item: str, branch: str, tree: Path, due: float, count: int) -> None:
@@ -260,6 +264,7 @@ def maintain(top: Path, now: float, *, wake: bool) -> float | None:
             current = records.get(item)
             signature = data["told"].get(item)
             source = None
+            custom_reason, custom_step = "", ""
             if item in data["stopped"]:
                 kind = "manual"
             elif signature and signature == _sig(top, item, tree):
@@ -271,16 +276,22 @@ def maintain(top: Path, now: float, *, wake: bool) -> float | None:
                 kind = "owner" if source else runner_recovery.classify(message, tree)
                 if current and kind == "routine" and current["kind"] == "owner":
                     kind = "owner"  # The runner has already used its retry budget.
+                if kind == "owner" and not source and message.startswith("The pull request for "):
+                    body, _, step = message.partition("\nNext: ")
+                    custom_reason, custom_step = body.strip(), step.strip()
             elif current and current["kind"] == "routine" and current["head"] == repo.git(
                     "rev-parse", "HEAD", cwd=tree):
                 continue
             else:
                 records.pop(item, None)
                 continue
-            if current and current["kind"] == kind and current["head"] == repo.git("rev-parse", "HEAD", cwd=tree):
+            if (current and current["kind"] == kind and current["head"] == repo.git("rev-parse", "HEAD", cwd=tree)
+                    and (not custom_reason or current.get("reason") == custom_reason)):
                 record = current.copy()
             else:
-                record = _record(top, item, branch, tree, kind, now if kind == "routine" else None)
+                record = _record(top, item, branch, tree, kind, now if kind == "routine" else None,
+                                 reason=custom_reason, next_step=custom_step,
+                                 recipient_login=data.get("stop_recipients", {}).get(item))
             if source:
                 runner_questions.attach(record, current or {}, *source, now)
             elif record.get("question"):
@@ -411,8 +422,27 @@ def offline_report(top: Path) -> int:
             lines.extend([f"{item} needs you:", reason, step])
     else:
         lines.append("No open stops.")
+    if failures := _read(_path(top)).get("failures"):
+        lines.extend(failures)
     print("\n".join(lines))
     return 0
+
+
+def share_wait_failed(top: Path, item: str, branch: str, what: str, exc: Exception) -> None:
+    """Record a failed pre-PR wait push so the VM surfaces a checked recovery step."""
+    problem = (exc.problem if isinstance(exc, repo.Refused) else
+               (getattr(exc, "stderr", "") or str(exc))).strip().splitlines()[0]
+    retry = f"forge close {item}"
+    step = (f"{exc.step}, then {retry}" if isinstance(exc, repo.Refused) and exc.step and retry not in exc.step
+            else exc.step if isinstance(exc, repo.Refused) and exc.step else retry)
+    msg = f"Could not publish the {what} for {item} ({branch}): {problem}\nNext: {step}"
+    head = repo.run("git", "rev-parse", "HEAD", cwd=top).stdout.strip()
+    failure(top, msg, source=f"share-wait:{item}", identity=f"{branch}:{head}")
+    print(f"Warning: {msg}", file=sys.stderr, flush=True)
+
+
+def pending_failure(top: Path, source: str) -> bool:
+    return source in _read(_path(top)).get("last_failure", {})
 
 
 def failure(top: Path, message: str, *, source: str = "", identity: str = "") -> None:
@@ -429,18 +459,24 @@ def failure(top: Path, message: str, *, source: str = "", identity: str = "") ->
         _write(path, data)
 
 
-def clear_failure(top: Path, source: str) -> None:
-    """Allow a new failure report after recovery, preserving unread notices."""
+def clear_failure(top: Path, source: str, *, remove_matching: str = "") -> None:
+    """Allow a new failure report after recovery, optionally removing recovered failure lines."""
     path = _path(top)
-    if source not in _read(path).get("last_failure", {}):
+    if source not in _read(path).get("last_failure", {}) and not remove_matching:
         return
     with codex._one_at_a_time(path):
         data = _read(path)
-        if data.get("last_failure", {}).pop(source, None) is not None:
+        changed = data.get("last_failure", {}).pop(source, None) is not None
+        if remove_matching and data.get("failures"):
+            kept = [msg for msg in data["failures"] if remove_matching not in msg]
+            if len(kept) != len(data["failures"]):
+                data["failures"], changed = kept, True
+        if changed:
             _write(path, data)
 
 
-def full_report(top: Path, lines: list[str], prs: list[dict] | None = None) -> list[str]:
+def full_report(top: Path, lines: list[str], prs: list[dict] | None = None,
+                history: dict[str, Any] | None = None) -> list[str]:
     """Include runner stops that the regular item report does not already show."""
     from forge import runner_questions
 
@@ -458,14 +494,27 @@ def full_report(top: Path, lines: list[str], prs: list[dict] | None = None) -> l
         question = data.get("runner_stops", {}).get(item, {}).get("question")
         if question and question["first_accepted_at"] is None:
             lines.append(f"{item}: {runner_questions.PENDING}")
-    local = {record["branch"] for record in data.get("runner_stops", {}).values()}
+    shown = {item for item, _, _ in rows}
+    local = {record["branch"] for item, record in data.get("runner_stops", {}).items() if item in shown}
+    from forge import work_queue
+
     for pr in prs or []:
-        if pr.get("headRefName") in local or not (shared := runner_questions.published(pr)):
+        if pr.get("headRefName") in local or not (shared := work_queue.published_stop(pr)):
             continue
-        if shared["text"] not in report:
-            lines.extend([pr.get("url", ""), shared["text"]])
-        if not shared["accepted"]:
+        question = shared.get("question")
+        text = question["text"] if question else shared["reason"]
+        step = work_queue._next_line(shared["next_step"])
+        if text not in report or step not in lines:
+            lines.extend([pr.get("url", ""), text, step])
+        if question and not question["accepted"]:
             lines.append(f"{pr.get('url', '')} {runner_questions.PENDING}")
+    items, _ = work_queue.unfinished(top, prs=prs, history=history)
+    for item, entry in items.items():
+        if not entry.stop or entry.stop.get("kind") != "remote":
+            continue
+        step = work_queue._next_line(entry.stop["next_step"])
+        if step not in lines and entry.stop["reason"] not in report:
+            lines.extend([f"{item} needs you:", entry.stop["reason"], step])
     return lines
 
 
@@ -497,6 +546,7 @@ def _merges(top: Path, data: dict[str, Any]) -> list[str]:
 
 def _claim(top: Path, path: Path, *, outcomes: bool,
            receipt: Path | None = None,
+           events: EventWaiter | None = None,
            remote: list[tuple[str, str, str]] | None = None) -> tuple[int, list[tuple[str, str, str]], list[str]]:
     from forge import approval
 
@@ -552,6 +602,8 @@ def _claim(top: Path, path: Path, *, outcomes: bool,
         if changed:
             if receipt is None:
                 _write(path, data)
+                if events is not None:
+                    events.note_self_write(path)
             else:
                 _write(receipt, {"reported": reported, "landed_commit": data.get("landed_commit"),
                                  "failures": failures,
@@ -602,84 +654,202 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
     return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
-def _published_parts(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
+def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
+                      remote_checkout: bool = False) -> tuple[str, str, str] | None:
+    """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
     from forge import close, nextstep, review
 
-    repo.run("git", "fetch", "-q", "--prune", "--no-write-fetch-head", "origin", cwd=top, timeout=15)
-    trees, tips = story.worktrees(top), nextstep.branch_tips(top)
-    parts = {item: branch for item in task._started(story.landed_ref(top), top)
-             if (branch := f"task/{item.replace('/', '-')}") not in trees
-             and f"refs/remotes/origin/{branch}" in tips}
-    if not parts:
-        return False, []
-    prs = {pr["headRefName"]: pr for pr in nextstep._prs(top, "open", "headRefName,headRefOid,body")}
-    active, rows = False, []
-    for item, branch in parts.items():
-        pr = prs.get(branch)
-        state = nextstep.remote_state(top, item, branch, pr)
-        if not state or state.get("status") == "dropped":
-            continue
-        active = True
-        for wait in nextstep.person_waits(top, item, state, "started", pr):
-            reason = wait["detail"]
-            if wait["reason"] == "review loop":
-                reason = reason or review.stop_question(top, item, state)
-                step = close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1]
-            elif wait["reason"] == "worker question":
-                step = close.REFUSALS["question"][1]
+    branch = state.get("branch") or (pr or {}).get("headRefName") or ""
+    readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
+    stage, _ = nextstep._item_readiness(item, readiness_state, top, runs=[], pr=pr, fetch=False)
+
+    def on_owner(cmd: str) -> str:
+        return f"on the owning checkout, run {cmd}" if remote_checkout else cmd
+
+    for wait in nextstep.person_waits(top, item, readiness_state, stage or "started", pr):
+        reason = wait["detail"]
+        if wait["reason"] == "review loop":
+            reason = reason or review.stop_question(top, item, readiness_state)
+            step = on_owner(close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(item=item))
+        elif wait["reason"] == "worker question":
+            step = on_owner(close.REFUSALS["question"][1].format(item=item))
+        elif wait["reason"] == "merge":
+            url = (pr or {}).get("url") or ""
+            merge_mode = ("human" if readiness_state.get("kind") == "adopt" or readiness_state.get("why") == close.WHY
+                          else repo.config(top)["merge"])
+            if merge_mode == "agent":
+                reason, step = f"{item} is ready to merge.", on_owner(f"forge merge {item}")
+            elif url:
+                reason = f"{item} is ready; a human merges its pull request: {url}"
+                step = f"merge {url}, then forge next --wait"
             else:
-                reason, step = "Resolve the merge conflict.", "forge close {item}"
-            rows.append((item, reason, "Next: " + step.format(item=item)))
-            break
-    return active or bool(rows), rows
+                reason = f"{item} is ready; a human merges its pull request."
+                step = "merge its pull request on GitHub, then forge next --wait"
+        else:
+            reason, step = "Resolve the merge conflict.", on_owner(f"forge close {item}")
+        return item, reason, f"Next: {step}"
+    return None
+
+
+def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tuple[bool, list[tuple[str, str, str]]]:
+    """Surface open PR stops cached by the shared GitHub watcher without calling gh."""
+    from forge import github_watch, work_queue
+
+    watched = github_watch.cached_open_pulls(top)
+    if not watched:
+        return False, existing
+    landed = story.landed_ref(top)
+    items, _ = work_queue.unfinished(top)
+    by_branch = {entry.branch: entry.item for entry in items.values()}
+    seen = {item for item, _, _ in existing}
+    merged = list(existing)
+    has_relevant = False
+    for pr in watched:
+        if pr.get("isCrossRepository") is True:
+            continue
+        branch = pr.get("headRefName", "")
+        if not branch.startswith(work_queue._PREFIXES):
+            continue
+        item = by_branch.get(branch)
+        if not item:
+            candidates = work_queue._branch_items(branch)
+            if len(candidates) != 1:
+                continue
+            item = candidates[0]
+        if story.KEY.fullmatch(item):
+            if story.completed(top, item, landed).get("status") == "done":
+                continue
+            if (story.state_of(top, item, story.plan_ref(top, item)) or {}).get("status") in ("done", "dropped"):
+                continue
+        elif task._merged(landed, item, top):
+            continue
+        elif "/" in item and (task._dropped(item.split("/", 1)[0], top, None) or task.part_removed(top, item)):
+            continue
+        has_relevant = True
+        if item in seen:
+            continue
+        if (shared := work_queue.published_stop(pr)) is not None:
+            question = shared.get("question")
+            reason = question["text"] if question else shared["reason"]
+            merged.append((item, reason, work_queue._next_line(shared["next_step"])))
+            seen.add(item)
+            continue
+        if row := _remote_wait_stop(top, item, {"branch": branch}, pr,
+                                    remote_checkout=item not in items or items[item].tree is None):
+            merged.append(row)
+            seen.add(item)
+    return has_relevant, merged
+
+
+def _confirmed_merged_remote_items(top: Path, items: dict[str, Any]) -> set[str]:
+    from forge import github_watch
+
+    merged: set[str] = set()
+    for item, entry in items.items():
+        if entry.tree is not None or entry.local_ref or entry.pr is not None or not entry.remote_ref:
+            continue
+        tip = repo.run("git", "rev-parse", "--verify", f"origin/{entry.branch}", cwd=top)
+        if tip.returncode == 0 and github_watch.is_merged_tip(top, entry.branch, tip.stdout.strip()):
+            merged.add(item)
+    return merged
+
+
+def _wait_snapshot(top: Path) -> tuple[bool, bool, tuple[str, ...], list[tuple[str, str, str]]]:
+    from forge import work_queue
+
+    items, _ = work_queue.unfinished(top)
+    confirmed = _confirmed_merged_remote_items(top, items)
+    has_work, remote = work_queue.wait_state(top)
+    if confirmed:
+        remote = [row for row in remote if row[0] not in confirmed]
+        remaining = {item: entry for item, entry in items.items() if item not in confirmed}
+        has_work = bool(remaining)
+    else:
+        remaining = items
+    has_watched, remote = _watched_remote_stops(top, remote)
+    has_work = has_work or has_watched
+    has_remote = has_watched or any(entry.tree is None or entry.pr is not None for entry in remaining.values())
+    remote_branches = tuple(sorted(
+        entry.branch for entry in remaining.values()
+        if entry.tree is None and not entry.local_ref and entry.pr is None and entry.remote_ref
+    ))
+    return has_work, has_remote, remote_branches, remote
 
 
 def wait_for_stop(top: Path) -> int:
-    """Wait for a change in local runner records or published parts."""
-    from forge import planrun, runner
+    """Wait for a change in local runner records, refs and the shared open PR watcher."""
+    from forge import github_watch
+    from forge.runner_events import EventWaiter
 
-    path = repo._common_path(top) / "forge" / "runner.json"
+    common = repo._common_path(top)
+    path = common / "forge" / "runner.json"
+    prs_cache = path.with_name("prs-cache.json")
+    local_receipt = top / ".forge" / "wait" / "runner.json"
     receipt = None
-    tick = float(os.environ.get("FORGE_RUNNER_TICK", "2"))
-    refresh_interval = float(os.environ.get("FORGE_RUNNER_PASS", "30"))
-    refresh_at, published_work = 0.0, False
-    while True:
-        # Other processes can change the worktrees and Git refs between polls.
-        with repo.command_cache():
-            remote = None
-            if time.monotonic() >= refresh_at:
-                published_work, remote = _published_parts(top)
-                refresh_at = time.monotonic() + refresh_interval
-            try:
-                if receipt is None:
-                    path.parent.mkdir(exist_ok=True)
-                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
-            except PermissionError:
-                if receipt is not None:
-                    raise
-                directory = top / ".forge" / "wait"
-                directory.mkdir(parents=True, exist_ok=True)
-                receipt = directory / "runner.json"
-                count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
-            if rows or notices:
-                for item, reason, step in rows:
-                    print(f"{item} needs you:\n{reason}\n{step}")
-                for notice in notices:
-                    print(notice)
-                return 0
-            landed = story.landed_ref(top)
-            current, pending = runner._current_parts(top)
-            if not (count or published_work or pending or any(
-                not task._merged(landed, item, top)
-                and ("/" not in item or item.split("/", 1)[0] in current)
-                for item, _, _, state in runner._local_started(top)
-            ) or any(
-                planrun.eligible(key, tree, path.parent / f"plan-{key}.lock")
-                for key, tree in story.stories_here(top).items()
-            )):
-                print("No work is left.")
-                return 0
-        time.sleep(tick)
+    try:
+        path.parent.mkdir(exist_ok=True)
+    except PermissionError:
+        local_receipt.parent.mkdir(parents=True, exist_ok=True)
+        receipt = local_receipt
+    remote_env = os.environ.get("FORGE_RUNNER_PASS")
+    remote_interval = float(remote_env or "30")
+    open_poll = min(60.0, remote_interval) if remote_env is not None else 60.0
+    open_cap = min(1800.0, max(open_poll * 4, remote_interval)) if remote_env is not None else 1800.0
+    can_watch_remote = receipt is None and path.parent.is_dir()
+    with EventWaiter() as events, (
+            github_watch.watch_waiter(top) if can_watch_remote else contextlib.nullcontext()):
+        watcher = (
+            github_watch.WaitWatcher(top, events, prs_cache, poll=open_poll, max_poll=open_cap)
+            if can_watch_remote else None
+        )
+        try:
+            # Subscribe before reading or claiming anything. Watch the parent of each
+            # record so changes made by atomic replacement are visible, too.
+            for changed in (common / "HEAD", common / "packed-refs"):
+                events.watch_path(changed)
+            if path.parent.is_dir():
+                events.watch_path(path)
+                events.watch_path(prs_cache)
+            refs = common / "refs"
+            events.watch_path(refs, is_dir=True, recursive=True,
+                              match=lambda ref: not ref.name.endswith(".lock"))
+            while True:
+                events.begin_pass()
+                with repo.command_cache():
+                    has_work, has_remote, remote_branches, remote = _wait_snapshot(top)
+                    try:
+                        count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt,
+                                                      remote=remote, events=events)
+                    except PermissionError:
+                        if receipt is not None:
+                            raise
+                        local_receipt.parent.mkdir(parents=True, exist_ok=True)
+                        receipt = local_receipt
+                        count, rows, notices = _claim(top, path, outcomes=True, receipt=receipt, remote=remote)
+                if rows or notices:
+                    for item, reason, step in rows:
+                        print(f"{item} needs you:\n{reason}\n{step}")
+                    for notice in notices:
+                        print(notice)
+                    return 0
+                if not (count or has_work or events.has_pending()):
+                    print("No work is left.")
+                    return 0
+                while not events.has_pending():
+                    deadline = (
+                        watcher.next_due(time.monotonic(), remote_branches)
+                        if watcher is not None and has_remote else None
+                    )
+                    events.wait(deadline)
+                    if events.has_pending():
+                        break
+                    if watcher is not None and has_remote:
+                        changed, _ = watcher.poll_if_due(time.monotonic(), remote_branches)
+                        if changed:
+                            break
+        finally:
+            if watcher is not None:
+                watcher.close()
 
 
 def _stop_log(path: Path, data: dict[str, Any]) -> dict[str, str]:
@@ -861,7 +1031,7 @@ def _answer(top: Path, item: str) -> bool:
 
 
 def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool = False,
-          message: str = "", next_step: str = "") -> None:
+          message: str = "", next_step: str = "", recipient_login: str | None = None) -> None:
     """Record that an item stopped and needs the owner, sending one desktop notice per state."""
     tree = _worktree(top, item)
     sig = _sig(top, item, tree)
@@ -879,6 +1049,8 @@ def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool 
             runner_log.append(path.parent, f"[stop {item} {sig}] {json.dumps(chat)}\n")
         data["told"][item] = sig
         data.setdefault("stop_messages", {})[item] = [sig, chat]
+        if recipient_login is not None:
+            data.setdefault("stop_recipients", {})[item] = recipient_login
         if exhausted and (saved := data.get("runner_stops", {}).get(item)):
             saved.update(kind="owner", reason="Forge could not connect after retrying.",
                          next_step=f"Check the connection, then run forge land {item}.", retry_at=None)
@@ -888,7 +1060,8 @@ def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool 
     from forge import runner_questions
 
     if not runner_questions.source(top, item, tree, chat, sig):
-        notify_stop(top, item, tree, body, chat)
+        if not recipient_login or (task.github_login(top, warn=False) or "").casefold() == recipient_login.lstrip("@").casefold():
+            notify_stop(top, item, tree, body, chat)
 
 
 def notify_stop(top: Path, item: str, tree: Path, body: str, chat: str, *, first: bool = True) -> bool | None:

@@ -11,7 +11,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import repo, slack_post
 from forge.git.item_records import branch_item as branch_item, merged as _merged, show as show
 from forge.repo import git, refuse, run
 from forge.state.item_records import rows as rows, sections as sections
@@ -66,6 +66,11 @@ REFUSALS = {
                       "The branch keeps its change.",
                       "In this task checkout, name forge.toml in the plan's covered Done-when details "
                       "and commit the plan, then forge close {item}"),
+    "empty_fix_unverified": ("After merging the default branch, this fix has no change left. "
+                             "Forge could not verify the changes on the default branch.{detail}",
+                             "forge work {item}"),
+    "records_only_fix": ("The build round did not finish. This fix changes only Forge's records.{detail}",
+                         "forge work {item}"),
 }
 
 
@@ -258,54 +263,25 @@ def check_tool(top: Path, item: str, family: str, *, ref: str = "HEAD",
 
 def pick_up(item: str, branches: list[str], *, allow_size: bool = False,
             tool: str | None = None) -> Path | None:
-    """Find the item's checkout, or make one from its published state."""
-    from forge import owner_choices, story
+    """Find the item's checkout, or make one from its verified Git or pull-request source."""
+    from forge import recovery
 
-    top = repo.root()
-    for branch, tree in story.worktrees(top).items():
-        state = repo.read_state(item, tree)
-        if state and state.get("branch") == branch:
-            if tool:
-                check_tool(tree, item, tool)
-            if not allow_size:
-                owner_choices.require_size(tree, state)
-            return tree
-    for branch in branches:
-        if run("git", "fetch", "-q", "origin", branch, repo.replayed_tags(branch), cwd=top).returncode:
-            continue
-        remote = f"origin/{branch}"
-        state = story.json_of(show(remote, repo.state_path(item), top))
-        if state.get("branch") != branch:
-            continue
-        if "/" not in item and state.get("status") == "dropped":
-            raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
-        if tool:
-            check_tool(top, item, tool, ref=remote)
-        path = _folder(item.replace("/", "-") if "/" in item else f"fix-{item}")
-        if git("branch", "--list", branch, cwd=top):
-            git("worktree", "add", "-q", str(path), branch, cwd=top)
-            if run("git", "merge", "--ff-only", "--no-overwrite-ignore", remote, cwd=path).returncode:
-                raise repo.Refused(f"Local and remote work for {item} differ. Reconcile the branch first.",
-                                   f"forge work {item}")
-        else:
-            git("worktree", "add", "-q", "--track", "-b", branch, str(path), remote, cwd=top)
-        if not allow_size:
-            owner_choices.require_size(path, state)
-        return path
-    return None
+    return recovery.pick_up_work(item, branches, allow_size=allow_size, tool=tool)
 
 
 def _new_checkout(item: str, branch: str, folder: str, base: str, state: dict[str, Any],
                   message: str, carry: tuple[str, list[str]] | None = None) -> Path:
     """Make the branch in its own worktree and commit the item's state there, after a first
     commit of the files `carry` names from its branch."""
+    from forge import workqueue
+
     path = _folder(folder)
-    git("worktree", "add", "-q", "--no-track", "-b", branch, str(path), base)
+    resuming, carry_done = workqueue.prepare_checkout(item, branch, path, base, carry)
     rel = repo.write_state(item, repo.add_step({**state, "status": "started", "branch": branch},
                                                "start"), path)
-    if carry:  # after the state, so the git hooks know the branch
+    if carry and not carry_done:  # after the state, so the git hooks know the branch
         # Copying files alone would lose the story's starter and approval after cleanup.
-        git("update-ref", f"refs/tags/forge-plan/{branch}", carry[0], "", cwd=path)
+        git("update-ref", f"refs/tags/forge-plan/{branch}", carry[0], *(("",) if not resuming else ()), cwd=path)
         git("checkout", carry[0], "--", *carry[1], cwd=path)
         key = item.split("/")[0]
         entries = json.loads(show(carry[0], "plans/roadmap.json") or "{}").get("items", [])
@@ -343,12 +319,14 @@ def publish_start(top: Path, branch: str) -> None:
     # Keep the original commit reachable after squash merges and branch cleanup.
     tag = f"refs/tags/forge-start/{branch}"
     git("update-ref", tag, "HEAD", "", cwd=top)
-    pushed = run("git", "push", "-q", "--atomic", "--set-upstream",
+    pushed = run("git", "push", "--no-progress", "--porcelain", "--atomic", "--set-upstream",
                  f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
                  "origin", branch, tag, cwd=top)
     if pushed.returncode:
-        print(f"Could not push {branch} to GitHub; the work stays local.\n{pushed.stderr.strip()}",
-              file=sys.stderr)
+        detail = "\n".join(part for part in (pushed.stdout.strip(), pushed.stderr.strip()) if part)
+        print(f"Could not push {branch} to GitHub; the work stays local.\n{detail}", file=sys.stderr)
+    else:
+        slack_post.announce_if_created(top, branch, pushed.stdout)
 
 
 def starters(top: Path, ref: str = "--all") -> dict[str, str]:
@@ -559,8 +537,11 @@ def start(args: argparse.Namespace) -> None:
     source = story.plan_ref(top, key)
 
     assigned = developer(spec) or owner(text)
-    if assigned and (login := github_login(top)) and assigned.casefold() != login.casefold():
-        print(f"This part was assigned to {assigned}; starting it anyway.", file=sys.stderr)
+    if assigned and not (login := github_login(top, warn=False)):
+        raise repo.Refused(f"{item} is assigned to {assigned}, and Forge could not read your GitHub login.",
+                           f"gh auth login, then forge task start {item}")
+    if assigned and assigned.casefold() != login.casefold():
+        raise repo.Refused(f"{item} is assigned to {assigned}, not {login}.", f"forge assign {item} {login}")
     base = stacked or start_base(main, key, spec)
     carry = (source, [rel for rel in (doc_rel, notes_rel, state_rel, design_folder) if rel and show(source, rel) is not None]
              ) if source != base else None
@@ -790,7 +771,7 @@ def _one_line(text: str) -> bool:
 
 
 def fix_start(args: argparse.Namespace) -> None:
-    from forge import design, owner_choices, owner_touches, story
+    from forge import design, escapes, owner_choices, owner_touches, story
 
     if not (_one_line(args.why) and _one_line(args.done)):
         refuse(REFUSALS["fix_lines"])
@@ -825,8 +806,14 @@ def fix_start(args: argparse.Namespace) -> None:
         refuse(REFUSALS["fix_kind"])
     if prototype and fix_kind == "ui":
         design.require_prototype(top, base)
+    regression = escapes.resolve_regression(
+        top, main, getattr(args, "regression_of", None), getattr(args, "escape_kind", None),
+        current_item=name,
+    )
     state = owner_touches.begin({"kind": "fix", "why": why, "done_when": done, "base": git("rev-parse", base),
                                  "fix_kind": fix_kind or "mechanical", "fix_kind_explicit": fix_kind is not None})
+    if regression:
+        state["regression"] = regression
     if parent:
         state["stacked_on"] = parent[0]
     if tool := getattr(args, "tool", None):
@@ -881,26 +868,22 @@ def allow_large(args: argparse.Namespace) -> None:
 def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
                         decisions: set[str]) -> None:
     """Close and land cannot publish an interrupted fix's bookkeeping as its result."""
-    def record(path: str) -> bool:
-        return path == IDEAS or path.startswith((".factory/", "plans/spotted"))
-
-    if state.get("kind") != "fix" or decisions or any(path and not record(path) for path in files):
+    from forge import land_repair
+    if state.get("kind") != "fix" or decisions or any(path and not land_repair.fix_record(path) for path in files):
         return
     untracked = repo.git("ls-files", "--others", "--exclude-standard", cwd=top)
     detail = f"\nUntracked files in the worktree: {untracked}" if untracked else ""
     from forge.close_remote import fix_change_sources
     default = f"origin/{repo.default_branch(top)}"
-    sources = fix_change_sources(top, state, default, record)
+    sources = fix_change_sources(top, state, default, land_repair.fix_record)
     if sources:
         empty = "After merging the default branch, this fix has no change left. "
         if not any(repo.run("git", "--literal-pathspecs", "diff", "--quiet", commit, default,
                             "--", path, cwd=top).returncode for path, commit in sources.items()):
             raise repo.Refused(empty + f"Forge verified its changes on the default branch.{detail}",
                                f'forge fix drop {item} --because "<why>"')
-        raise repo.Refused(empty + f"Forge could not verify the changes on the default branch.{detail}",
-                           f"forge work {item}")
-    raise repo.Refused(f"The build round did not finish. This fix changes only Forge's records.{detail}",
-                       f"forge work {item}")
+        refuse(REFUSALS["empty_fix_unverified"], detail=detail, item=item)
+    refuse(REFUSALS["records_only_fix"], detail=detail, item=item)
 
 
 def unbuilt_fix(item: str, state: dict, top: Path) -> bool:
@@ -921,43 +904,68 @@ def unbuilt_fix(item: str, state: dict, top: Path) -> bool:
 
 
 def amend(args: argparse.Namespace) -> None:
-    from forge import close, owner_choices, owner_touches, stops
-    if (args.done is None) == (args.append is None):
+    from forge import close, escapes, owner_choices, owner_touches, stops
+    has_done = args.done is not None or args.append is not None
+    has_reg = (getattr(args, "regression_of", None) is not None
+               or getattr(args, "escape_kind", None) is not None)
+    if (args.done is not None and args.append is not None) or (not has_done and not has_reg):
         refuse(REFUSALS["amend_choice"], fix=args.item)
     text = args.done if args.done is not None else args.append
-    if not (_one_line(text) and _one_line(args.because)):
+    if (has_done and not _one_line(text)) or not _one_line(args.because):
         refuse(REFUSALS["amend_lines"], fix=args.item)
     require_active(args.item, allow_size=True)
     top = pick_up(args.item, [f"fix/{args.item}", f"forge/{args.item}"], allow_size=True)
     if top is None:
         repo.refuse(close.REFUSALS["not_started"], item=args.item)
     state = repo.read_state(args.item, top) or {}
-    old = state.get("done_when", "")
-    new = text.strip() if args.done is not None else f"{old} {text.strip()}"
-    print(f"Old Done-when:\n{old}\nNew Done-when:\n{new}", flush=True)
-    # The old text and the reason stay in the record; the next review reads only done_when.
-    state.setdefault("amendments", []).append(
-        {"done_when": old, "because": args.because.strip(), "at": repo.now()})
-    state["done_when"] = new
-    size_stop = state.get("stop") or {}
-    if size_stop.get("predicted_files"):
-        repo.record_event(top, args.item, "owner wait end", wait_id=state["stop"].get("wait_id"))
-        del state["stop"]  # The first plan checks the narrower result's files again.
-    # The review reads Ruling: lines from the branch's commits, so it drops findings on the old text.
-    ruling = (f'Ruling: Done-when changed from "{old}" to '
-              f'"{new}" because {args.because.strip()}; judge the new text.')
-    answered = owner_choices.answer_command(top, args.item, state, "forge fix amend")
-    if size_stop.get("predicted_files") and not answered:
-        owner_touches.capture(top, args.item, state,
-                              f"fix-size:{args.item}:{size_stop.get('wait_id') or 'legacy'}")
-    repo.commit_state(f"Change the fix's done-when\n\n{ruling}",
+    base = escapes.default_ref(top) if has_reg else ""
+    if has_reg and _merged(base, args.item, top):
+        raise repo.Refused(f"Fix {args.item} is already merged. Start a new fix instead.",
+                           'forge fix start "<why>" --done "<done when>"')
+    regression = escapes.resolve_regression(
+        top, base, getattr(args, "regression_of", None), getattr(args, "escape_kind", None),
+        current_item=args.item, existing=state.get("regression"), fix=args.item,
+    ) if has_reg else None
+    entry: dict[str, Any] = {"because": args.because.strip(), "at": repo.now()}
+    rulings: list[str] = []
+    if has_done:
+        old = state.get("done_when", "")
+        new = text.strip() if args.done is not None else f"{old} {text.strip()}"
+        print(f"Old Done-when:\n{old}\nNew Done-when:\n{new}", flush=True)
+        entry["done_when"] = old
+        state["done_when"] = new
+        rulings.append(f'Ruling: Done-when changed from "{old}" to '
+                       f'"{new}" because {args.because.strip()}; judge the new text.')
+    if regression is not None:
+        if "regression" in state:
+            entry["regression"] = state["regression"]
+        state["regression"] = regression
+        rulings.append(f'Ruling: Linked regression of {regression["origin"]} '
+                       f'({regression["kind"]}) because {args.because.strip()}.')
+    state.setdefault("amendments", []).append(entry)
+    answered = False
+    if has_done:
+        size_stop = state.get("stop") or {}
+        if size_stop.get("predicted_files"):
+            repo.record_event(top, args.item, "owner wait end", wait_id=state["stop"].get("wait_id"))
+            del state["stop"]  # The first plan checks the narrower result's files again.
+        answered = owner_choices.answer_command(top, args.item, state, "forge fix amend")
+        if size_stop.get("predicted_files") and not answered:
+            owner_touches.capture(top, args.item, state,
+                                  f"fix-size:{args.item}:{size_stop.get('wait_id') or 'legacy'}")
+    subject = "Change the fix's done-when" if has_done else f"Link regression on fix {args.item}"
+    repo.commit_state(f"{subject}\n\n" + "\n".join(rulings),
                       repo.write_state(args.item, state, top), top=top)
-    stops.lift(top, args.item, keep_stop=True)
-    if answered:
-        close.share_wait(top, args.item, state)
-    print(f"Fix {args.item} is now done when: {state['done_when']}")
-    command = "work" if unbuilt_fix(args.item, state, top) else "close"
-    print(f"Next: forge {command} {args.item}")
+    if has_done:
+        stops.lift(top, args.item, keep_stop=True)
+        if answered:
+            close.share_wait(top, args.item, state)
+        print(f"Fix {args.item} is now done when: {state['done_when']}")
+    if regression is not None:
+        print(f"Fix {args.item} is linked as a {regression['kind']} regression of "
+              f"{regression['origin']} ({regression['commit'][:12]}).")
+    for line in escapes.amend_next(top, args.item, state, unbuilt=unbuilt_fix(args.item, state, top)):
+        print(line)
 
 
 def require_active(item: str, top: Path | None = None, *, allow_size: bool = False,
@@ -1130,9 +1138,13 @@ COMMANDS = [
               (('--slug',), {"metavar": "NAME", "help": "the fix's name, instead of one cut from the why"}),
               (('--parent',), {"metavar": "BRANCH", "help": "start from this local Forge work branch"}),
               (("--tool",), {"choices": ["claude", "codex", "antigravity"], "metavar": "FAMILY",
-                             "help": "build this item with this tool, now and in later rounds"})],
+                             "help": "build this item with this tool, now and in later rounds"}),
+              (("--regression-of",), {"metavar": "ORIGIN",
+                                      "help": "merged item, pull request, or commit this fix repairs"}),
+              (("--escape-kind",), {"choices": ["fix-forward", "revert", "release-failure"],
+                                    "help": "confirmed escape kind (defaults to fix-forward with --regression-of)"})],
      "position": 110,
-     "listing": '| `forge fix start "<why>" --done "<done when>"` | Starts a fix from the freshly fetched remote default branch. `--parent <branch>` uses a local Forge work branch, `--slug <name>` names the fix, and `--tool <family>` chooses its builder |'},
+     "listing": '| `forge fix start "<why>" --done "<done when>"` | Starts a fix from the freshly fetched remote default branch. `--parent <branch>` uses a local Forge work branch, `--slug <name>` names the fix, `--tool <family>` chooses its builder, and `--regression-of <origin>` (`--escape-kind`) links a confirmed regression |'},
     {"words": "fix drop", "run": "fix_drop", "changes_state": True,
      "help": "Drop a fix with a reason, or restore it with --undo",
      "args": [(("item",), {"metavar": "FIX"}), (("--because",), {"metavar": "REASON"}),
@@ -1146,8 +1158,12 @@ COMMANDS = [
      "help": "Show the old and new Done-when, then replace it with --done or add text with --append",
      "args": [(('item',), {"metavar": "FIX"}), (('--done',), {"metavar": "DONE_WHEN"}),
               (('--append',), {"metavar": "TEXT"}),
-              (('--because',), {"required": True, "metavar": "WHY"})], "position": 125,
-     "listing": '| `forge fix amend <fix> --done "<done when>" --because "<why>"` | Shows the old and new Done-when before it writes. Use --append "<text>" instead of --done to add text. The old text and reason stay in its record |'},
+              (('--because',), {"required": True, "metavar": "WHY"}),
+              (('--regression-of',), {"metavar": "ORIGIN",
+                                      "help": "merged item, pull request, or commit this fix repairs"}),
+              (('--escape-kind',), {"choices": ["fix-forward", "revert", "release-failure"],
+                                    "help": "confirmed escape kind (defaults to fix-forward or keeps existing kind)"})], "position": 125,
+     "listing": '| `forge fix amend <fix> --done "<done when>" --because "<why>"` | Shows the old and new Done-when before it writes, or links a confirmed regression with `--regression-of <origin>` (`--escape-kind`). Use --append "<text>" instead of --done to add text. The old text and reason stay in its record |'},
 ]
 
 GROUP_HELP = {

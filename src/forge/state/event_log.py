@@ -171,12 +171,20 @@ def compact(folder: Path, preserve: set[str], output_ids: set[str]) -> None:
 
 
 def record_timing(folder: Path, item: str, step: str, start: str, clock: float,
-                  outcome: str, model: dict[str, str] | None = None, *, worker_round: int) -> None:
+                  outcome: str, model: dict[str, str] | None = None, *,
+                  worker_round: int, cause: str | None = None,
+                  after_clean: bool | None = None, mechanical: bool | None = None) -> None:
     """Append a best-effort timing in the shared, uncommitted Git directory."""
-    line = {"item": item, "round": worker_round, "step": step, "start": start,
-            "seconds": round(time.monotonic() - clock, 3), "outcome": outcome}
+    line: dict[str, Any] = {"item": item, "round": worker_round, "step": step, "start": start,
+                            "seconds": round(time.monotonic() - clock, 3), "outcome": outcome}
     if model:
         line.update({key: model[key] for key in ("model", "effort") if key in model})
+    if cause is not None:
+        line["cause"] = cause
+    if after_clean is not None:
+        line["after_clean"] = after_clean
+    if mechanical is not None:
+        line["mechanical"] = mechanical
     with (folder / "timings.jsonl").open("a", encoding="utf-8") as out:
         out.write(json.dumps(line) + "\n")
 

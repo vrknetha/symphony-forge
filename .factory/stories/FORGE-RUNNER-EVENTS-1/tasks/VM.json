@@ -1,0 +1,389 @@
+{
+  "accounting_since": "2026-12-16T11:49:01.067728+00:00",
+  "branch": "task/FORGE-RUNNER-EVENTS-1-VM",
+  "human_touches": 2,
+  "known": [
+    {
+      "area": "share_wait() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 780,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
+      "work": 2
+    },
+    {
+      "area": "_remote_wait_stop() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 657,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Remote stop instructions can start a competing runner in the listening checkout",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 2,
+      "line": 865,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    },
+    {
+      "area": "test_4_vm_publishes_and_resumes() in tests/test_vm_runner.py",
+      "file": "tests/test_vm_runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 273,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: a VM publishes stops the owner can see and act on under the existing approval and merge settings",
+      "work": 2
+    },
+    {
+      "area": "test_28_sync() in tests/test_setup.py",
+      "file": "tests/test_setup.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 174,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: New repos get this behavior at setup and existing repos get it on upgrade, with guidance for starting the VM coordinator and receiving",
+      "work": 2
+    },
+    {
+      "area": "_stop_runner() in tests/test_vm_runner.py",
+      "file": "tests/test_vm_runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 130,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests own and clean up every process they start",
+      "work": 2
+    },
+    {
+      "area": "test_4_vm_publishes_and_resumes() in tests/test_vm_runner.py",
+      "file": "tests/test_vm_runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 278,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches",
+      "work": 2
+    },
+    {
+      "area": "test_4_vm_publishes_and_resumes() in tests/test_vm_runner.py",
+      "file": "tests/test_vm_runner.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 228,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Exercise a pre-PR question published after the listener starts waiting",
+      "work": 2
+    },
+    {
+      "area": "_close() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 220,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Follow-up: Preserve the failed answer-clearance operation on retry",
+      "work": 2
+    },
+    {
+      "area": "_watched_remote_stops() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 737,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Preserve human-only merge rules for pull requests discovered by the watcher",
+      "work": 2
+    },
+    {
+      "area": "test_4_vm_publishes_and_resumes() in tests/test_vm_runner.py",
+      "file": "tests/test_vm_runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 251,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the remaining test-only finding as a Known issue follow-up so VM can finish CI and unblock the 11 waiting story parts.",
+      "round": 5,
+      "security": false,
+      "title": "Test: Prove the disconnected VM publishes its first question without manual recovery",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "327e5efc1022d9f12f5d16cee38f4eeb3f4e60ad7cf1d31a6427123e6a6bb21e",
+    "changed": "da461c205aaf6d02b2e77db765a891a71c568714ea735fad549314b043886fc7",
+    "commit": "403be7403273e23fb5f2b248e0d14f6e6a3c29e4",
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the remaining test-only finding as a Known issue follow-up so VM can finish CI and unblock the 11 waiting story parts.",
+        "finding": 2
+      }
+    ],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 10,
+      "2": 11
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a listener discovers a human-only pull request through the GitHub watcher in a repository configured for agent merges.\nThe watcher passes only the branch name to `_remote_wait_stop`. The merge decision at lines 678\u2013681 explicitly requires `kind` or `why` to recognize human-only exceptions. Neither field can survive this call, so the watcher can direct the owner to `forge merge` for a pull request that requires a human. Preserve the item's published state when constructing the notice and apply the same merge rules on both remote-stop paths.",
+        "file": "src/forge/stops.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 737,
+        "priority": "P1",
+        "title": "Preserve human-only merge rules for pull requests discovered by the watcher",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - the VM has working connectivity and the owner is disconnected when the first worker question arises.\nThe only pre-PR publication in this test deliberately fails, and the test invokes `forge close` on the VM before the listening clone checks for the question. It would pass if automatic publication always failed in the worker and every question required manual recovery. That would defeat the disconnected workflow. Exercise a successful automatic publication through the detached runner before any manual VM command, while retaining coverage of checked recovery from a rejected push.",
+        "file": "tests/test_vm_runner.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 251,
+        "priority": "P1",
+        "title": "Test: Prove the disconnected VM publishes its first question without manual recovery",
+        "work": 2
+      }
+    ],
+    "id": "9343bf73-6e02-4c8d-bc0a-049a260eea35",
+    "last_finding_number": 11,
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "ended_at": "2026-12-16T11:40:40.758154+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0d500271-6c7b-4a00-b8c9-d65045500643"
+    },
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/SSH",
+      "ended_at": "2026-12-15T20:09:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "84e73991-f899-43a9-adbd-804294cd984a"
+    },
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-NOTES-1/CMD",
+      "ended_at": "2026-12-14T03:19:44+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "12f5c484-c312-4c3b-b0be-c54f6db758e5"
+    },
+    {
+      "at": "2026-12-14T02:53:28.313522+00:00",
+      "dependency": "FORGE-RUNAGE-1/PICKUP",
+      "ended_at": "2026-12-14T11:03:58Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b89e5c7f-bc2d-49fb-97fa-060b358cbeba"
+    },
+    {
+      "at": "2026-12-14T03:25:02.544667+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T12:53:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8124586d-967f-475d-803f-177b457f7ebd"
+    },
+    {
+      "at": "2026-12-14T11:05:48.295879+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d876f6c0-9206-4baf-a33b-c59b141dab7b"
+    },
+    {
+      "at": "2026-12-14T16:50:47.818160+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b9bb6615-3b1a-43c7-a48e-d192be224de7"
+    },
+    {
+      "at": "2026-12-15T01:13:04.387792+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T16:12:07Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "878a391c-832c-49a7-9a7b-1a2ca8d1c676"
+    },
+    {
+      "at": "2026-12-15T01:13:04.387800+00:00",
+      "dependency": "FORGE-SLACK-1/SEND-CLAIM",
+      "ended_at": "2026-12-15T04:48:04Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "da5f6ebf-2a8b-4dcc-a285-5656d808daf7"
+    },
+    {
+      "at": "2026-12-15T07:05:50.199703+00:00",
+      "dependency": "FORGE-LANDOUTCOME-1/REPAIR",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c07579e0-4380-4c78-a8b4-f4fff4d5e001"
+    },
+    {
+      "at": "2026-12-15T16:18:06.506115+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/WAIT",
+      "ended_at": "2026-12-16T02:34:20Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f9afc69a-9a6b-4d24-b0b0-bdd41baa10d0"
+    },
+    {
+      "at": "2026-12-16T02:11:22.250310+00:00",
+      "dependency": "FORGE-ORPHAN-1/RESUME",
+      "ended_at": "2026-12-16T08:09:25Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c19ba89e-7f28-476c-b850-1bd31e70df14"
+    },
+    {
+      "at": "2026-12-16T11:49:01.054229+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T11:49:23.265141+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T12:20:48.024143+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T12:20:52.919679+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T12:41:51.970083+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T12:41:51.971218+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-16T12:51:25.958422+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T12:51:50.099121+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T12:59:36.007333+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T13:46:35.167048+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T14:04:12.174212+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T14:40:29.790586+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T14:47:21.508882+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T14:47:21.510246+00:00",
+      "round": 5,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-16T14:51:58.279046+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 5,
+      "step": "owner decision"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-16T14:47:21.510246+00:00",
+    "by": "owner",
+    "choice": "accept",
+    "file": "tests/test_vm_runner.py",
+    "reason": "Owner accepted the remaining test-only finding as a Known issue follow-up so VM can finish CI and unblock the 11 waiting story parts.",
+    "wait_id": "7c67075d-258f-4850-9193-d2131d03b977",
+    "worker_round": 5
+  },
+  "stuck": {
+    "close": "9dad9aba-203c-42e4-9ca6-13e0e8bda135",
+    "head": "adee0f536c2fb0e63a6b6430ba0f3a8398660d28",
+    "keys": {},
+    "round": 4
+  },
+  "touch_ids": [
+    "9589c31f2ddf816fce7fd415",
+    "fe94ba7ca84bfc3861ab3a6e"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "worker": "antigravity"
+}
