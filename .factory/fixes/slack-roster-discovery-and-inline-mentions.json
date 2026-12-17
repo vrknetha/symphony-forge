@@ -87,6 +87,19 @@
       "work": 2
     }
   ],
+  "land": {
+    "conflict": "a61efa8be8979b0e5c9e5255b9bb2425e0602f63",
+    "rounds": 0,
+    "stop": {
+      "at": "2026-12-17T09:58:08.967658+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "tests/test_slack_discovery_multito_and_bot_mentions.py",
+      "reason": "Owner chose one more round to add both test cases (unaddressed From-envelope inline mention and listener explicit-override merge)",
+      "wait_id": "6993537f-53d0-471b-8325-8b5d00b92630",
+      "worker_round": 1
+    }
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "f1f62604261c53b20897454f79f7651174621297467fe255d4780c8615853dda",
@@ -108,8 +121,8 @@
     },
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T09:36:34.194116+00:00",
@@ -149,6 +162,11 @@
       "at": "2026-12-17T10:35:41.649657+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T17:21:00.249344+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -161,10 +179,10 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": "438fb033-1acd-4dc7-a7ba-20946aec5493",
-    "head": "ae341312ec60668501cbe84f459f46ec498d21de",
+    "close": "bcdea420-387f-4f94-aaea-c1c712f04804",
+    "head": "e39e5aee2056439c0b486448448615b3d028620d",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "44a0afaf9012032de15f6f05"
