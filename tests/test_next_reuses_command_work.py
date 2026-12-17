@@ -249,11 +249,36 @@ def _seed_queue_repo(land, tmp_path: Path, count: int, *, with_blocker: bool = T
         land.repo.git("fetch", "-q", "origin")
 
 
+def _wake_runner(tmp_path: Path) -> None:
+    wake = tmp_path / "config" / "forge" / "runner.wake"
+    wake.parent.mkdir(parents=True, exist_ok=True)
+    if wake.exists():
+        stamp = max(time.time(), wake.stat().st_mtime + 1.0)
+        os.utime(wake, (stamp, stamp))
+    else:
+        wake.touch()
+
+
+def _assert_not_started(land, tmp_path: Path, log: Path, item: str) -> None:
+    """Wait through a full pass AND the following pass while the restriction holds, then verify no start or merge."""
+    for _ in range(2):
+        mark = len(_read_trace(log))
+        _wake_runner(tmp_path)
+        _wait_pass(log, mark, lambda: _runner_log(land))
+    slug = item.replace("/", "-")
+    runner_log = _runner_log(land)
+    assert not (tmp_path / f"repo-task-{slug}").exists(), runner_log
+    assert not (land.repo.bin / f"merged-task-{slug}").exists(), runner_log
+    assert not land.repo.git("branch", "--list", f"task/{slug}"), runner_log
+    assert f"[task start {item}]" not in runner_log, runner_log
+    assert not land.repo.git("ls-remote", "origin", f"refs/tags/forge-start/task/{slug}"), runner_log
+
+
 def _stop_runner(tmp_path: Path) -> None:
     repos_file = tmp_path / "config" / "forge" / "repos"
     if repos_file.exists():
         repos_file.write_text("", encoding="utf-8")
-    (tmp_path / "config" / "forge" / "runner.wake").touch()
+    _wake_runner(tmp_path)
     _wait_for(lambda: _runner_exited(tmp_path), timeout=30)
 
 
@@ -332,18 +357,15 @@ def test_3_runner_refreshes_on_ref_worktree_and_hold_changes(land, tmp_path, mon
     edited = inv2_plan.replace("`inv2_a.txt` | none |  | no | teammate |", "`inv2_a.txt` | none |  | no | alice |"
                                ).replace("`inv2_b.txt` | none | A | no | alice |", "`inv2_b.txt` | none | A | no | teammate |")
     (story_tree / "plans" / "INV-2.md").write_text(edited, encoding="utf-8")
-    (tmp_path / "config" / "forge" / "runner.wake").touch()
+    _wake_runner(tmp_path)
     _wait_for(lambda: (land.repo.bin / "merged-task-INV-2-A").exists(), timeout=60, detail=lambda: _runner_log(land))
     _wait_for(lambda: not (tmp_path / "repo-task-INV-2-A").exists(), timeout=30, detail=lambda: _runner_log(land))
-    mark = len(_read_trace(log))
-    (tmp_path / "config" / "forge" / "runner.wake").touch()
-    _wait_pass(log, mark, lambda: _runner_log(land))
-    assert not (tmp_path / "repo-task-INV-2-B").exists(), _runner_log(land)
+    _assert_not_started(land, tmp_path, log, "INV-2/B")
 
     # 2. Remove the worktree (no hold or ref change): committed story/INV-2 assigns INV-2/B to alice, so it starts.
     subprocess.run(["git", "worktree", "remove", "--force", str(story_tree)],
                    cwd=land.repo.path, check=True, capture_output=True)
-    (tmp_path / "config" / "forge" / "runner.wake").touch()
+    _wake_runner(tmp_path)
     _wait_for(lambda: (land.repo.bin / "merged-task-INV-2-B").exists(), timeout=60, detail=lambda: _runner_log(land))
     _wait_for(lambda: not (tmp_path / "repo-task-INV-2-B").exists(), timeout=30, detail=lambda: _runner_log(land))
 
@@ -352,19 +374,16 @@ def test_3_runner_refreshes_on_ref_worktree_and_hold_changes(land, tmp_path, mon
                         _story_files("INV-1", inv1_plan.replace("`inv1_one.txt` | none |  | no | teammate |",
                                                                 "`inv1_one.txt` | none |  | no | alice |")),
                         "Reassign INV-1/ONE to alice")
-    (tmp_path / "config" / "forge" / "runner.wake").touch()
+    _wake_runner(tmp_path)
     _wait_for(lambda: (land.repo.bin / "merged-task-INV-1-ONE").exists(), timeout=60, detail=lambda: _runner_log(land))
     _wait_for(lambda: not (tmp_path / "repo-task-INV-1-ONE").exists(), timeout=30, detail=lambda: _runner_log(land))
-    mark = len(_read_trace(log))
-    (tmp_path / "config" / "forge" / "runner.wake").touch()
-    _wait_pass(log, mark, lambda: _runner_log(land))
-    assert not (tmp_path / "repo-task-INV-1-TWO").exists(), _runner_log(land)
+    _assert_not_started(land, tmp_path, log, "INV-1/TWO")
 
     # 4. Hold-only release with unchanged Git and worktree records: INV-1/TWO starts without needing a ref change.
     saved = json.loads(runner_state.read_text(encoding="utf-8"))
     saved["stopped"] = [item for item in saved.get("stopped", []) if item != "INV-1/TWO"]
     runner_state.write_text(json.dumps(saved), encoding="utf-8")
-    (tmp_path / "config" / "forge" / "runner.wake").touch()
+    _wake_runner(tmp_path)
     _wait_for(lambda: (land.repo.bin / "merged-task-INV-1-TWO").exists(), timeout=60, detail=lambda: _runner_log(land))
     _stop_runner(tmp_path)
 
