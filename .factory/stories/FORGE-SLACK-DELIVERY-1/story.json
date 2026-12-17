@@ -1,8 +1,20 @@
 {
   "accounting_since": "2026-12-17T11:00:57.216846+00:00",
+  "approval": {
+    "at": "2026-12-17T16:06:21.166298+00:00",
+    "by": "human-via-Terminal",
+    "event": "567258353e424cdf808c5305c50cf7f1",
+    "hash": "b99221c8e61fc9cad9728cb44b765931cda106c07fec49efdb37dbd7d0439be1",
+    "login": "vrknetha",
+    "plan_hash": "d556bccf1b9580ffb1d903d50afebc10d21955cd",
+    "read_at": "2026-12-17T11:49:42.929449+00:00",
+    "round": 2,
+    "runtime": "terminal",
+    "session": "567258353e424cdf808c5305c50cf7f1"
+  },
   "doc": "plans/FORGE-SLACK-DELIVERY-1.md",
-  "human_touches": 0,
-  "status": "read",
+  "human_touches": 1,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-17T11:00:57.190881+00:00",
@@ -15,9 +27,16 @@
     {
       "at": "2026-12-17T11:49:42.945199+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-17T16:06:22.297785+00:00",
+      "step": "approved"
     }
   ],
   "title": "Deliver Slack broadcasts and tracked replies",
+  "touch_ids": [
+    "5eddeda12fc0da5f5c86a421"
+  ],
   "touch_tracking": true,
-  "touches": 0
+  "touches": 1
 }
