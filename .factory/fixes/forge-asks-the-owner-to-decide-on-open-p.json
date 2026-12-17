@@ -22,7 +22,7 @@
       "gain": 4,
       "harm": 3,
       "line": 43,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -45,48 +45,24 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7afed8eba2c57507644053b1898a93d3912a471ed2594d2232e3cc7ec492b8a4",
-    "changed": "f7dacdec63513df0ccb098614eb32af1c68c9abb4a94e2fd17470019e7b81eef",
-    "commit": "86213fb8f47a15d7413a529edd5c0b2f41927c91",
+    "branch_diff": "11b7c2af155035f72c64abacceb20ba8e77e1a4a006d51ed405ebab9dd9aae7a",
+    "changed": "f8459b47046cbcb317ea8c5115d95f2284b25ca09d526d5dcb293c1be11d6a17",
+    "commit": "c9b831f37b496709d320ee7b1cf4dbd6fd63fdc4",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - The owner splits sign-off findings into a follow-up fix.\nThe second test creates its child exclusively through a blocked code review. It would still pass if sign-off splitting created a fix that allowed another split. The guide assertion checks the wording only. Exercise the sign-off split through its command and verify the resulting fix offers only more or accept and refuses another split. Amending the child's wording before reviewing it would also verify that the saved origin survives independently of the title-prefix fallback.",
-        "file": "tests/test_fix_review_repair_and_split_cap.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 43,
-        "priority": "P1",
-        "title": "Test: Verify the split cap on fixes created from sign-off findings",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe new split refusal runs before checking whether an unanswered stop exists. If someone attempts to split a follow-up after its first blocked review, the refusal directs them to --resolve <more|accept>, although neither choice is available yet. Both commands will be refused. Restrict the special refusal to an unanswered stop so the existing _item fallback directs the worker to the repair round otherwise.",
-        "file": "src/forge/nextstep.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 1163,
-        "priority": "P2",
-        "title": "Follow-up: Give a valid next step when a split fix has no unanswered stop",
-        "work": 1
-      }
-    ],
-    "id": "bf51c965-d852-4416-8564-62acb12e6f75",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "919ba438-f4fd-4150-8191-f3ece732602a",
     "last_finding_number": 2,
     "review_inputs": {
-      "cited": "c05e845aa4f423add6909d518798839cec44597c7e1cf395ab9d702f6fa1b956",
-      "product": "c0643752d277ad419df317987c9f8a000a14faa9e7d874d39db250468ad0355d",
-      "proof": "097183fd223ab16d4a23df0188208e106b105d03edac728f8373ed97b91f3e95",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "618cfd563ca6cab4d4c0d25bafc0c70acffa010a357a4bf3721661ddbd0b79d0",
+      "proof": "acaa50e1c5840d7d5637ac603edb4a32b8f3719186609d5f1893b7e38b645715",
       "requirements": "e9b1e5395e8105fa8df11466570692d3958abadbdb5ca2bb70c12da6c50eb923",
       "review_level": "P1",
-      "tests_workflows": "3aca36e8ffca27d61c48d23cdcc22f5e4534a53e57003a6bb29bf3e2d8f24354"
+      "tests_workflows": "b1dcd618adf83d4f75bc91ec2f42ab3d8db85a9af3ad7f90f775875ec467b821"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "scope": [
@@ -106,7 +82,7 @@
     "tests/test_worker_brief_answers_common_questions.py",
     "tests/test_workers_fix_findings_until_close_holds.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T10:38:47.468181+00:00",
@@ -137,6 +113,10 @@
       "at": "2026-12-17T11:05:54.203513+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-17T11:12:16.848000+00:00",
+      "step": "review"
     }
   ],
   "stop": {
