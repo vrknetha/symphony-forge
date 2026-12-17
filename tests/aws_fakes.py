@@ -168,7 +168,9 @@ if command == ("ssm", "get-parameter"):
     reply({"Parameter": {"Name": opt("--name"), "Value": state.get("ami", "ami-0123456789abcdef0"), **extra}})
 
 if command == ("ec2", "describe-images"):
-    reply({"Images": [{"ImageId": opt("--image-ids"), "OwnerId": state.get("ami_owner", "099720109477"), **extra}]})
+    reply({"Images": [{"ImageId": opt("--image-ids"), "OwnerId": state.get("ami_owner", "099720109477"),
+                       "Name": state.get("ami_name", "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-20261201"),
+                       **extra}]})
 
 if command == ("cloudformation", "describe-stacks"):
     if name not in stacks:

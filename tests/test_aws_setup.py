@@ -330,6 +330,11 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     clear_aws_calls(repo.bin)
     refused(setup("--max-machines", "3"), "ami-aaaaaaaaaaaaaaaaa belongs to 123456789012, not Canonical")
     assert updates() == []
+    # Canonical also publishes images for machines with a different processor.
+    set_aws_state(repo.bin, {**changed_image,
+                            "ami_name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-arm64-server-20261201"})
+    refused(setup("--max-machines", "3"), "ami-aaaaaaaaaaaaaaaaa is not Canonical's Ubuntu 24.04 x86-64 server image")
+    assert updates() == []
     set_aws_state(repo.bin, saved)
 
     # A role that AWS shows with another boundary, or none, is not verified.
