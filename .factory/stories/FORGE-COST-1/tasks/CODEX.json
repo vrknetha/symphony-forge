@@ -1,0 +1,13 @@
+{
+  "accounting_since": "2026-12-17T16:06:30.811587+00:00",
+  "branch": "task/FORGE-COST-1-CODEX",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T16:06:30.794077+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
