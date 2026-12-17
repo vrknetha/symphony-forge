@@ -21,15 +21,16 @@ from pathlib import Path
 
 import pytest
 
-from conftest import REAL_UV, machine_cores
+from conftest import FORGE_SHIM, REAL_UV, _install, machine_cores
 from test_board_server import client, live, snapshot
-from test_close import env  # noqa: F401  # required by the land fixture
+from installed_release import installed_target_release, uv_no_index_config  # noqa: F401 -- pytest fixture import
+from test_close import Forge, STORY_DOC, approve_story, env  # noqa: F401  # required by the land fixture
 from test_land import _agent, land
 from test_runner_moves_approved_work_to_merge import (
-    TWO_PART_PLAN, _approve, _install_multi_gh, _runner_exited, _runner_log,
+    TWO_PART_PLAN, _approve, _install_multi_gh, _install_process_tracker, _runner_exited, _runner_log,
     _setup_two_part_story, _wait_for, runner_cleanup,
 )
-from test_worker import calls
+from test_worker import calls, install_claude
 
 STORY = "FORGE-WORKQUEUE-1"
 
@@ -196,21 +197,30 @@ machine.leave(run)
         assert f"Started {item}" not in report, report
 
 
+@pytest.mark.platform
 @pytest.mark.timeout(600)
-def test_4_setup_ships_the_work_queue(repo, gh, tmp_path):
-    """New and adopted repos can read and move queued fixes with both host guides installed.
+def test_4_setup_ships_the_work_queue(repo, gh, tmp_path, monkeypatch, installed_target_release, runner_cleanup):
+    """Fresh init and adoption let the packaged runner start approved work.
 
     Test-audit:
-    1. Protect setup delivery: after fresh init and live-app adoption, people can read and move
-       queue items and both host guides explain the command.
-    2. Setup could omit queue CLI support or leave one host guide without move instructions.
-    3. New; closest `tests/test_live_adopt.py::test_4_a_repo_with_history_adopts_forge` and
-       `tests/test_setup.py::test_29_doctor`; they check adoption and init, but not queue use or
-       the queue instructions in both guides.
-    4. No test-only production seam; this calls Forge's command entry point.
+    1. Protect queue and runner delivery through both setup paths.
+    2. A wheel could ship the queue command and guides but lack working automatic dispatch.
+    3. Extend this setup test. Its earlier assertions exercised queue display and moves only.
+    4. Use the packaged command and real runner with the existing GitHub and Claude stubs.
     """
     from test_live_adopt import ANSWERS, _live_app
     from test_setup import _fresh_client
+
+    home = tmp_path / "home"
+    home.mkdir()
+    for name in ("HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "CODEX_HOME"):
+        monkeypatch.setenv(name, str(home))
+    monkeypatch.setenv("UV_CONFIG_FILE", uv_no_index_config(tmp_path))
+    monkeypatch.setenv("UV_FIND_LINKS", str(installed_target_release["feed"]))
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    _install(repo.bin, "forge", FORGE_SHIM.format(
+        python=sys.executable, src=installed_target_release["site"].as_posix()))
+    _install_process_tracker(Forge(repo, gh, tmp_path), tmp_path, installed_target_release["site"])
 
     def exercise(root: Path) -> None:
         for slug in ("setup-first", "setup-second"):
@@ -233,6 +243,21 @@ def test_4_setup_ships_the_work_queue(repo, gh, tmp_path):
             assert "forge next --queue" in guide
             assert "forge next --move ITEM --before OTHER" in guide
             assert "forge next --move ITEM --after OTHER" in guide
+
+        checkout = repo.at(root)
+        # Seed the signed-off client and approved story without committing through main's guard.
+        checkout.git("config", "core.hooksPath", (tmp_path / "no-hooks").as_posix())
+        approve_story(checkout, STORY_DOC)
+        install_claude(checkout)
+        log = root / ".git/forge/runner.log"
+        with monkeypatch.context() as run:
+            run.delenv("FORGE_NO_RUNNER")
+            started = checkout.forge("lanes")
+            assert started.returncode == 0, started.stdout + started.stderr
+            _wait_for(lambda: log.exists() and "Started SHOP/T1 on " in log.read_text("utf-8"),
+                      timeout=90, detail=lambda: log.read_text("utf-8") if log.exists() else "")
+            _wait_for(lambda: _runner_exited(tmp_path), timeout=90,
+                      detail=lambda: log.read_text("utf-8"))
 
     fresh_home = tmp_path / "fresh"
     fresh_home.mkdir()
