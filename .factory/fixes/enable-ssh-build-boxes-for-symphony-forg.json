@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T16:44:28.410880+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T16:45:06.943086+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "bacf3738827a1e4741c98cd00b7e725dabf5274e",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Enable SSH build boxes for symphony-forge"
+  "why": "Enable SSH build boxes for symphony-forge",
+  "worker": "antigravity"
 }
