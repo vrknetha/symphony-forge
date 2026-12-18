@@ -194,8 +194,8 @@
     },
     "status": "clean"
   },
-  "round": 5,
-  "status": "waiting for checks",
+  "round": 6,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -277,6 +277,11 @@
     {
       "at": "2026-12-18T12:28:41.780930+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T12:30:22.124015+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -289,13 +294,10 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "c64aa896-e9fb-4e49-a431-8c5de2dafc79",
-    "head": "f9115c6b26426ae92b7d9be8c20a6f4f1d4c6502",
-    "keys": {
-      "the open P0 disputed keep windows codex discovery: another project's nested tools remain eligible in src/forge/slack_platform.py": 1,
-      "the open P0 installed codex command shims can still execute checkout-local programs in src/forge/slack_inbox.py": 1
-    },
-    "round": 4
+    "close": "da92af61-6954-4e5c-be8d-10ae6f03728d",
+    "head": "a51f81c1f29644effb274c8bcc1a81795ad5d79f",
+    "keys": {},
+    "round": 5
   },
   "touch_ids": [
     "00a0aedd0fa94f55b1e9c7e3",
