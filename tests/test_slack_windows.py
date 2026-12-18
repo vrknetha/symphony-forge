@@ -1028,7 +1028,11 @@ print("ok")
     assert res_other.stdout.strip() == "ok"
 
     # 2. Running from inside the checkout itself also excludes checkout root and nested checkout PATH entries.
-    res_repo = _run_python(code, env=env, cwd=checkout)
+    repo_env = {
+        **env,
+        "PATH": f".;{checkout};{nested_bin};{bin_dir};{os.environ.get('PATH', '')}",
+    }
+    res_repo = _run_python(code, env=repo_env, cwd=checkout)
     assert res_repo.returncode == 0, res_repo.stderr
     assert res_repo.stdout.strip() == "ok"
 
