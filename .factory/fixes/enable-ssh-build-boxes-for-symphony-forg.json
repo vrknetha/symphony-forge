@@ -29,8 +29,8 @@
     },
     "status": "clean"
   },
-  "round": 2,
-  "status": "waiting for checks",
+  "round": 3,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-18T16:44:28.410880+00:00",
@@ -53,13 +53,18 @@
     {
       "at": "2026-12-18T17:38:32.385065+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T18:21:26.919432+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "4faac68c-ae62-4b91-b513-0f55e1970504",
-    "head": "d7a0f12eed53580b7e0977dbd658e3ec858cf666",
+    "close": "6aefe912-e4de-468c-9ab2-772b0cfd0edb",
+    "head": "5166e8932027266d4446ac7e2546fa07978c30b6",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "why": "Enable SSH build boxes for symphony-forge",
