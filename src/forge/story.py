@@ -329,12 +329,11 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         prompt = fresh_prompt
     if gone and (session if reader == "claude" else saved.get("conversation")):
         prompt, why = fresh_prompt, ""
-    context = "\n\nEarlier rounds' notes and answers:\n" + (findings or "None.")
-    context += "\n\nThe doc's Notes and decisions:\n" + sections(text.decode("utf-8")).get("Notes", "None.")
+    context = ""
     if constitution := records.constitution(top):
-        context += ("\n\nThis app's approved constitution, from the default branch, follows. In any round, "
-                    "report a plan that goes against it as a note titled "
-                    "`Constitution: <the line it breaks>` and apply this round's bar.\n\n" + constitution)
+        context = ("\n\nThis app's approved constitution, from the default branch, follows. In any round, "
+                   "report a plan that goes against it as a note titled "
+                   "`Constitution: <the line it breaks>` and apply this round's bar.\n\n" + constitution)
     prompt += context
     fresh_prompt += context
     result = {"before": before, "read_hash": read_hash, "round": round_number,
