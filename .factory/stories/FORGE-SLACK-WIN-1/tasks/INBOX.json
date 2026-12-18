@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-17T17:47:47.025576+00:00",
   "branch": "task/FORGE-SLACK-WIN-1-INBOX",
-  "human_touches": 2,
+  "human_touches": 3,
   "known": [
     {
       "area": "_find_windows_executable() in src/forge/slack_platform.py",
@@ -178,8 +178,8 @@
       "gain": 5,
       "harm": 4,
       "line": 920,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Split into follow-up task FORGE-SLACK-WIN-1/INBOX-FOLLOWUP",
       "round": 6,
       "security": true,
       "title": "A stale loopback endpoint lets another local process impersonate the listener",
@@ -214,6 +214,7 @@
       {
         "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a Windows listener terminates unexpectedly and a coordinator reconnects before it restarts.\nThe endpoint is removed only during context-manager cleanup. [Windows process termination](https://learn.microsoft.com/en-us/windows/win32/procthread/terminating-a-process) releases the listener's socket and lock, but can leave its endpoint file behind. The client at line 920 sends the token and request to whoever subsequently owns that port and accepts their replies without verifying listener ownership. Another local account can consequently impersonate the listener and supply fabricated channel messages. Reject stale endpoints by verifying that the listener lock remains held and that the endpoint still identifies the same listener before sending the request. Cover this with a stale-endpoint regression test.\nAdds work: verify listener ownership before transmitting requests; F 1 x H 3 = 3; 2 x C 1 = 2",
         "file": "src/forge/slack_platform.py",
+        "follow_up": "Split into follow-up task FORGE-SLACK-WIN-1/INBOX-FOLLOWUP",
         "gain": 5,
         "harm": 4,
         "line": 920,
@@ -243,10 +244,10 @@
       "review_level": "P1",
       "tests_workflows": "9dac9e5ad0bd96a5583b8df2ad3029561dc3374f04d96e3e217c433de6410d8e"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 6,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -342,12 +343,24 @@
       "at": "2026-12-18T12:35:41.933241+00:00",
       "round": 6,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-18T12:40:00.817400+00:00",
+      "by": "owner",
+      "choice": "split",
+      "round": 6,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-18T12:35:41.933241+00:00",
+    "by": "owner",
+    "choice": "split",
     "file": "src/forge/slack_platform.py",
-    "wait_id": "7675a778-f0de-492e-a427-0a16a5320d73"
+    "follow_up_task": "FORGE-SLACK-WIN-1/INBOX-FOLLOWUP",
+    "reason": "Split stale Windows loopback endpoint ownership check into a follow-up fix so INBOX merges on green CI and unblocks FORGE-SLACK-FILES-1",
+    "wait_id": "7675a778-f0de-492e-a427-0a16a5320d73",
+    "worker_round": 6
   },
   "stuck": {
     "close": "da92af61-6954-4e5c-be8d-10ae6f03728d",
@@ -357,9 +370,10 @@
   },
   "touch_ids": [
     "00a0aedd0fa94f55b1e9c7e3",
-    "3998dfde72764a092ccf1c35"
+    "3998dfde72764a092ccf1c35",
+    "a469da591161b0eaefc16df3"
   ],
   "touch_tracking": true,
-  "touches": 2,
+  "touches": 3,
   "worker": "antigravity"
 }
