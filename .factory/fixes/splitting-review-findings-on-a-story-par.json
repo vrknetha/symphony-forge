@@ -207,7 +207,7 @@
     },
     "status": "blocked"
   },
-  "round": 11,
+  "round": 12,
   "scope": [
     "src/forge/close.py",
     "src/forge/task.py",
@@ -379,6 +379,11 @@
       "choice": "more",
       "round": 11,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-18T19:13:50.288576+00:00",
+      "round": 12,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -391,12 +396,10 @@
     "worker_round": 11
   },
   "stuck": {
-    "close": "0bddb4fd-b974-4fd0-af94-e2288f31076f",
-    "head": "158fa3499ee9a975d522dd733a8c25c439f48503",
-    "keys": {
-      "the open P0 not done: establish story identity before excluding stories without task rows in src/forge/plan_scope.py": 1
-    },
-    "round": 10
+    "close": "536a7dc6-01d7-49a0-b78e-e62514b09072",
+    "head": "0e6b63d5ecbf31b4b21c798b9b115f0b86436015",
+    "keys": {},
+    "round": 11
   },
   "touch_ids": [
     "27a01913d2d6ecffe2639a73",
