@@ -405,12 +405,14 @@ def test_3_deliver_all_receives_ordinary_traffic_and_default_keeps_addressed():
         (repo_a / "forge.toml").write_text(
             'version = "v0.0.0"\n'
             '[slack]\nchannel = "C1"\nalias = "alpha"\ndeliver = "bogus"\n\n'
-            '[slack.bots]\nB1 = "U1"\nB2 = "U2"\n',
+            '[slack.bots]\nB1 = "U1"\nB2 = "U2"\n\n'
+            '[slack.people]\nalice = "U3"\n',
             encoding="utf-8",
         )
         (repo_b / "forge.toml").write_text(
             '[slack]\nchannel = "C1"\nalias = "beta"\n\n'
-            '[slack.bots]\nB1 = "U1"\nB2 = "U2"\n',
+            '[slack.bots]\nB1 = "U1"\nB2 = "U2"\n\n'
+            '[slack.people]\nalice = "U3"\n',
             encoding="utf-8",
         )
         harness = _ListenerHarness(root, user_id="U1", bot_user_id="UBOT1", bot_id="B1")
@@ -449,7 +451,8 @@ def test_3_deliver_all_receives_ordinary_traffic_and_default_keeps_addressed():
         # Fix repo_a to deliver = "all"; verify private slack.toml invalid value refused.
         (repo_a / "forge.toml").write_text(
             '[slack]\nchannel = "C1"\nalias = "alpha"\ndeliver = "all"\n\n'
-            '[slack.bots]\nB1 = "U1"\nB2 = "U2"\n',
+            '[slack.bots]\nB1 = "U1"\nB2 = "U2"\n\n'
+            '[slack.people]\nalice = "U3"\n',
             encoding="utf-8",
         )
         harness.write_config(base_cfg.replace('alias = "alpha"\n', 'alias = "alpha"\ndeliver = "nope"\n'))
@@ -491,6 +494,33 @@ def test_3_deliver_all_receives_ordinary_traffic_and_default_keeps_addressed():
             assert rec_top_h["via"] == "channel_all"
             assert rec_top_h["sender"] == "U1"
             assert harness.reactions_for(ts_top_h) == []
+            assert w_au.poll() is None
+            assert w_bm.poll() is None
+
+            # Separately listed teammate ([slack.people] alice = "U3") reaches alpha-main via
+            # channel_all on both top-level messages and untracked thread replies without reactions.
+            w_am = harness.start_wait("alpha-main", cwd=repo_a)
+            ts_top_mate = "1700003001.000200"
+            harness.push_event("ev-all-top-mate", _human_payload("ev-all-top-mate", "U3", "teammate status", ts_top_mate))
+            rec_top_mate = harness.finish_wait(w_am)
+            assert rec_top_mate["event_id"] == "ev-all-top-mate"
+            assert rec_top_mate["via"] == "channel_all"
+            assert rec_top_mate["sender"] == "U3"
+            assert harness.reactions_for(ts_top_mate) == []
+            assert w_au.poll() is None
+            assert w_bm.poll() is None
+
+            w_am = harness.start_wait("alpha-main", cwd=repo_a)
+            ts_thr_mate = "1700003001.000300"
+            harness.push_event(
+                "ev-all-thr-mate",
+                _human_payload("ev-all-thr-mate", "U3", "teammate thread note", ts_thr_mate, thread_ts="1700003001.000250"),
+            )
+            rec_thr_mate = harness.finish_wait(w_am)
+            assert rec_thr_mate["event_id"] == "ev-all-thr-mate"
+            assert rec_thr_mate["via"] == "channel_all"
+            assert rec_thr_mate["sender"] == "U3"
+            assert harness.reactions_for(ts_thr_mate) == []
             assert w_au.poll() is None
             assert w_bm.poll() is None
 
@@ -574,6 +604,21 @@ def test_3_deliver_all_receives_ordinary_traffic_and_default_keeps_addressed():
             assert [r["name"] for r in harness.reactions_for(ts_shared)] == ["eyes"]
             assert w_au.poll() is None
 
+            # With mixed delivery modes active (alpha=all, beta=default), a trusted broadcast
+            # from the listed teammate still reaches every session including beta-main.
+            w_am = harness.start_wait("alpha-main", cwd=repo_a)
+            w_bm = harness.start_wait("beta-main", cwd=repo_b)
+            ts_bcast = "1700003004.000300"
+            harness.push_event("ev-all-mixed-bcast", _human_payload("ev-all-mixed-bcast", "U3", "<!here> mixed broadcast", ts_bcast))
+            rec_bcast_am = harness.finish_wait(w_am)
+            rec_bcast_au = harness.finish_wait(w_au)
+            rec_bcast_bm = harness.finish_wait(w_bm)
+            for rec_bcast in (rec_bcast_am, rec_bcast_au, rec_bcast_bm):
+                assert rec_bcast["event_id"] == "ev-all-mixed-bcast"
+                assert rec_bcast["sender"] == "U3"
+                assert "via" not in rec_bcast
+            assert [r["name"] for r in harness.reactions_for(ts_bcast)] == ["eyes"]
+
             # 5. channel_all receipt persisted while re-arming drains after restart with NO reaction.
             w_am = harness.start_wait("alpha-main", cwd=repo_a)
             harness.push_event("ev-all-arm-pop", _human_payload("ev-all-arm-pop", "U1", "trigger rearm", "1700003005.000100"))
@@ -602,7 +647,8 @@ def test_3_deliver_all_receives_ordinary_traffic_and_default_keeps_addressed():
             w_am = harness.start_wait("alpha-main", cwd=repo_a)
             (repo_a / "forge.toml").write_text(
                 '[slack]\nchannel = "C1"\nalias = "alpha"\ndeliver = "addressed"\n\n'
-                '[slack.bots]\nB1 = "U1"\nB2 = "U2"\n',
+                '[slack.bots]\nB1 = "U1"\nB2 = "U2"\n\n'
+                '[slack.people]\nalice = "U3"\n',
                 encoding="utf-8",
             )
             harness.push_event("ev-all-off", _human_payload("ev-all-off", "U1", "should be ignored now", "1700003006.000100"))
@@ -610,7 +656,8 @@ def test_3_deliver_all_receives_ordinary_traffic_and_default_keeps_addressed():
 
             (repo_a / "forge.toml").write_text(
                 '[slack]\nchannel = "C1"\nalias = "alpha"\ndeliver = "all"\n\n'
-                '[slack.bots]\nB1 = "U1"\nB2 = "U2"\n',
+                '[slack.bots]\nB1 = "U1"\nB2 = "U2"\n\n'
+                '[slack.people]\nalice = "U3"\n',
                 encoding="utf-8",
             )
             harness.push_event("ev-all-on", _human_payload("ev-all-on", "U1", "should wake again", "1700003006.000200"))
