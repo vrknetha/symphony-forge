@@ -99,69 +99,82 @@
       "gain": 3,
       "harm": 3,
       "line": 231,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 2,
       "security": false,
       "title": "Not done: Check overlapping test and documentation files when clubbing small fixes",
       "work": 2
+    },
+    {
+      "area": "_scope_match() in src/forge/plan_scope.py",
+      "file": "src/forge/plan_scope.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 233,
+      "outcome": "open",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Not done: Club fixes only into tasks that overlap their files or scope",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7b8737421c733543a8eb2c7cc1daae07c6890bcc5e88f528803de73953510724",
-    "changed": "45fb014f8ed7c9f006242f4a7ab8b31f98cf142aeaf4a5523ff2c76b3bbaec99",
-    "commit": "e2a261dc0f7fc73a522382329f0fac61b598c8dd",
+    "branch_diff": "828216c2936039208c4c9d0a8a456c0a7da11cd2ae74cebd7cebdbfca5c92e30",
+    "changed": "b69601d4e8eb0b0ae6e6cb27ef68e1726eaf69bbb49a0f1f873776a4d4742cc8",
+    "commit": "a18f7bff1a8f899afd1a1ff0bcf9b2693a5b3710",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 5,
       "2": 6,
-      "3": 7
+      "3": 8
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - Two active stories have unstarted tasks touching app.py.\nThe selector scans every story in sorted key order and accepts the first overlapping task. Intake supplies no story identity, and the selector uses Why and Done only after choosing the recipient. A fix for SHOP can therefore be committed and pushed into an unrelated earlier story, leaving SHOP without the requested work. Establish the intended story before selecting a task and restrict the search to that story.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - SHOP and ALPHA both touch app.py, but SHOP's matching task has started and ALPHA's has not.\nWithout the optional Story header or a recognized key, line 276 searches every story. Lines 293\u2013307 discard started tasks before checking ambiguity, so a SHOP fix can still be committed and pushed into ALPHA. The new ambiguity test covers only two eligible recipients. Establish story identity independently of task eligibility and fall back to a separate fix when the intended story cannot be determined.",
         "file": "src/forge/plan_scope.py",
         "gain": 5,
         "harm": 4,
-        "line": 242,
+        "line": 276,
         "priority": "P1",
         "title": "Not done: Restrict small-fix clubbing to unstarted tasks in the intended story",
         "work": 3
       },
       {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - Two small fixes arrive before the receiving task starts.\nThe size calculation reads the original Scope cell, while lines 280\u2013286 publish additional files only in the builder details. After the new test's five-file task receives three additional files, another fix touching app.py and i.py is counted as six files even though the task now requires nine. A fix overlapping only a previously added file is also missed. Keep the receiving task's effective scope current and exercise successive additions through intake.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A client uses route-group paths such as app/(shop)/page.tsx.\nThe new effective-scope regex stops at the first closing parenthesis and requires it to end the line. A previously clubbed fix containing that path therefore loses its entire file list on the next intake. A five-file task that received three more files can accept a ninth, and subsequent fixes overlapping only those additions are missed. Parse the final files annotation without rejecting parentheses inside paths and exercise successive intake with a route-group filename.",
         "file": "src/forge/plan_scope.py",
         "gain": 4,
         "harm": 3,
-        "line": 260,
+        "line": 242,
         "priority": "P1",
         "required_done_when": true,
         "title": "Not done: Include previously clubbed files when checking the combined part size",
-        "work": 3
+        "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A small fix updates the same test file as an unstarted story task.\nThe selector returns immediately when code_files filters out every file, and line 258 also checks overlap against only the filtered code paths. Consequently, a test-only or documentation-only fix creates a separate branch even when its exact files already belong to an unstarted task and it adds zero counted code files. Use the supplied scope for overlap and apply the code-file filter to the size calculation.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - One task owns tests/fixtures/config.js and another owns tests/fixtures/config.json.\nThe new matcher treats either literal filename being a character prefix of the other as overlap. A fix for config.json consequently matches config.js and can be assigned to the earlier task even when the intended task owns the exact file. The same problem affects .ts and .tsx paths. Match literal files exactly and reserve prefix matching for directory or wildcard scopes.",
         "file": "src/forge/plan_scope.py",
-        "gain": 3,
+        "gain": 4,
         "harm": 3,
-        "line": 231,
+        "line": 233,
         "priority": "P1",
         "required_done_when": true,
-        "title": "Not done: Check overlapping test and documentation files when clubbing small fixes",
+        "title": "Not done: Club fixes only into tasks that overlap their files or scope",
         "work": 2
       }
     ],
-    "id": "281c432d-9192-42b7-8597-84fc6fc81928",
-    "last_finding_number": 7,
+    "id": "b2c876c2-3bf1-46fb-ac2a-f757332881de",
+    "last_finding_number": 8,
     "review_inputs": {
-      "cited": "d4d06821c94469e52b029ba55452e3a650b451a9afce1191d8eb4a96b753bd2d",
-      "product": "7418c71215ec05db1596b0b64afb49afe8fe74b1245f195ed799485311cb796e",
-      "proof": "1210f181428a79d952428232b167ee1815a728c49c006c8ee29181f1332b56f5",
+      "cited": "55cbebcc681e12efa595af0578314dd12520f5e1af2ee20542e767c272c28e59",
+      "product": "3d684b45e66f0863c71900184f79be73de864694fc2f0e1b64db079cec45b266",
+      "proof": "cf05a81a1708dc1aae85e5e1cfada10373664f76e12d2b24eacd75b693aa9376",
       "requirements": "5a1a42d96dc49f332395a1f9db12b850840bea1dd3d5c291846e7e1499d9d4bf",
       "review_level": "P1",
-      "tests_workflows": "973ee1f4a0264f8040ab6639254a9f3a9650084d158932a7878e74233bbb5ab7"
+      "tests_workflows": "d31f56d003ed2aecbbd5505b99c6b2750d725994b5361358972d514abddfb7f5"
     },
     "status": "blocked"
   },
@@ -173,7 +186,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -223,16 +236,21 @@
       "at": "2026-12-18T18:10:55.386748+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T18:19:12.616149+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T18:19:12.639200+00:00",
+      "round": 5,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-18T18:10:24.398367+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-18T18:19:12.639200+00:00",
     "file": "src/forge/plan_scope.py",
-    "reason": "Owner authorized recommended choice overnight: fix intended-story restriction, effective scope tracking across successive clubbed fixes, and test/doc file overlap detection",
-    "wait_id": "94e535b9-69ec-4931-8584-5ba94d4c81d2",
-    "worker_round": 4
+    "wait_id": "f0004302-66da-4f29-86b1-2848b0ebd10f"
   },
   "stuck": {
     "close": "2f063c28-42c4-4689-a643-07304c373888",

@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Club fixes only into tasks that overlap their files or scope\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 233,
+      "text": "Not done: Club fixes only into tasks that overlap their files or scope",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/plan_scope.py\tNot done: Include previously clubbed files when checking the combined part size\tsplitting-review-findings-on-a-story-par",
       "kind": "bug",
       "path": "src/forge/plan_scope.py",
