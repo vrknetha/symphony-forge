@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/plan-run.md\tNot done: Club new tasks and small fixes with overlapping unstarted story tasks\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/templates/plan-run.md",
+      "line": 36,
+      "text": "Not done: Club new tasks and small fixes with overlapping unstarted story tasks",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_split_folds_into_downstream_task.py\tTest: Verify the split findings reach the receiving task's own builder details\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "tests/test_split_folds_into_downstream_task.py",
+      "line": 52,
+      "text": "Test: Verify the split findings reach the receiving task's own builder details",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/plan_scope.py\tFollow-up: Prefer a downstream task whose scope contains the finding's file",
+      "kind": "edge",
+      "path": "src/forge/plan_scope.py",
+      "line": 219,
+      "text": "Follow-up: Prefer a downstream task whose scope contains the finding's file",
+      "from": "review",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/run-reference.md\tGate: Update the primary coordinator or builder template for the new planning step",
+      "kind": "edge",
+      "path": "src/forge/templates/run-reference.md",
+      "line": 509,
+      "text": "Gate: Update the primary coordinator or builder template for the new planning step",
+      "from": "review",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

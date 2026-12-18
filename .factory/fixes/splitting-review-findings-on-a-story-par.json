@@ -14,6 +14,129 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/plan-run.md",
+      "file": "src/forge/templates/plan-run.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 36,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Club new tasks and small fixes with overlapping unstarted story tasks",
+      "work": 3
+    },
+    {
+      "area": "test_1_split_folds_into_eligible_downstream_task_without_new_read_or_approval() in tests/test_split_folds_into_downstream_task.py",
+      "file": "tests/test_split_folds_into_downstream_task.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 52,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify the split findings reach the receiving task's own builder details",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/run-reference.md",
+      "file": "src/forge/templates/run-reference.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 509,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Update the primary coordinator or builder template for the new planning step",
+      "work": 1
+    },
+    {
+      "area": "split_target() in src/forge/plan_scope.py",
+      "file": "src/forge/plan_scope.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 219,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Prefer a downstream task whose scope contains the finding's file",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "dec14e617c0208c6e07d70f5eb6ec019d69835d08b9115a9e6a074954a22125b",
+    "changed": "9a5ccb86d4901b578bdc92a8800142bcfa45da257fe930943afb9d27491ec2b0",
+    "commit": "9a7fa6a4b8261fe92b630a5dc012273c0709231b",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - A new small fix touches the same files as an unstarted task in the story, and their combined scope fits one part.\nThe amended Done-when explicitly requires checking existing tasks and combining this work. The only new executable selection logic runs inside `choice == \"split\"` in task.py. For ordinary additions, the change adds instructions to the planner, and test_3 only checks that those sentences were copied. It never demonstrates that an existing task receives the new work without another task being created. Implement and exercise the ordinary addition or planning path against an existing overlapping task, including the combined-size condition.",
+        "file": "src/forge/templates/plan-run.md",
+        "gain": 4,
+        "harm": 3,
+        "line": 36,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Club new tasks and small fixes with overlapping unstarted story tasks",
+        "work": 3
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - T1 and T2 cover different Done-when items.\nThe test searches the entire builder section for the folded finding and separately checks that T2's original text still exists. Changing task.py to attach the folded finding to T1's Covers instead would satisfy every assertion while leaving T2's own details unchanged. Check the finding within T2's numbered detail or through T2's worker brief. Also capture the review count before resolving the split, since the current baseline at line 63 excludes any additional review triggered during resolution itself.",
+        "file": "tests/test_split_folds_into_downstream_task.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 52,
+        "priority": "P1",
+        "title": "Test: Verify the split findings reach the receiving task's own builder details",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - A coordinator adds a small fix to an existing story.\nThe change introduces a coordinator step requiring a search for overlapping unstarted tasks before creating separate work. The repository's review rules require changed coordinator or builder steps to have a matching update in `src/forge/templates/skill.md` or `src/forge/templates/brief.md`. Neither is changed. Add the instruction or a direct reference to this decision in the applicable primary template.",
+        "file": "src/forge/templates/run-reference.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 509,
+        "priority": "P1",
+        "title": "Gate: Update the primary coordinator or builder template for the new planning step",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nRaise: Functional\nCase: normal use - T1 edits app.py and show.py, T2 depends on T1 and edits show.py, and T3 depends on T1 and edits app.py. The finding concerns app.py.\nThe selector compares each candidate with the whole source scope and breaks ties by table order. It consequently assigns the app.py finding to T2 even though T3 already owns that file. Prefer candidates covering the actual finding paths when multiple eligible tasks exist, retaining the existing eligibility rules.\nAdds work: rank eligible tasks by finding-path overlap; F 2 x H 2 = 4; 2 x C 2 = 4",
+        "file": "src/forge/plan_scope.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 219,
+        "priority": "P2",
+        "title": "Follow-up: Prefer a downstream task whose scope contains the finding's file",
+        "work": 2
+      }
+    ],
+    "id": "d1be9a8a-8eaf-4ba5-bebf-ec23df0ceb79",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "99eb85df38138f6388ff61cbddedcecf2c34d87ed587aa36913295e22aab7a42",
+      "product": "5fea384c48f08ce5e20d51900cc6bbe43df662d14e7f1294f7551d20e1da9b62",
+      "proof": "e54dbd22db4ed0bbd7f780055702a00154ff82b3c1a5dd5b2c31f2d97ed38e8e",
+      "requirements": "5a1a42d96dc49f332395a1f9db12b850840bea1dd3d5c291846e7e1499d9d4bf",
+      "review_level": "P1",
+      "tests_workflows": "f3482afc2f3e8c3fe3c2db6487c2db62cac1b75f130bc020c0f0b9ee3df2165e"
+    },
+    "status": "blocked"
+  },
   "round": 3,
   "scope": [
     "src/forge/close.py",
@@ -22,7 +145,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -42,6 +165,10 @@
       "at": "2026-12-18T17:53:44.649892+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T18:01:54.930654+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
