@@ -12,7 +12,7 @@
   "done_when": "Running split resolution on a story part folds findings into an eligible unstarted downstream task below For the builders without triggering a new cold read or re-approval, falls back to creating a follow-up row only when none is eligible, and ships updated planner guidance to new and upgraded client repos with tests. Also, when adding or planning a new task (or small fix) for a story, check already-available unstarted tasks in that story that touch the same files/scope and club them together below For the builders when combined size stays within part limits, avoiding unnecessary separate PRs and CI runs.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -173,7 +173,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -211,12 +211,23 @@
       "at": "2026-12-18T18:10:24.398367+00:00",
       "round": 4,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-18T18:10:44.953168+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-18T18:10:24.398367+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/plan_scope.py",
-    "wait_id": "94e535b9-69ec-4931-8584-5ba94d4c81d2"
+    "reason": "Owner authorized recommended choice overnight: fix intended-story restriction, effective scope tracking across successive clubbed fixes, and test/doc file overlap detection",
+    "wait_id": "94e535b9-69ec-4931-8584-5ba94d4c81d2",
+    "worker_round": 4
   },
   "stuck": {
     "close": "68bf23d5-ea1b-4a94-a03e-f3b660a04917",
@@ -224,7 +235,11 @@
     "keys": {},
     "round": 3
   },
+  "touch_ids": [
+    "735386afbd70ad5c38130846"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Splitting review findings on a story part always creates a separate follow-up task and PR even when an eligible unstarted downstream task already depends on it and overlaps in scope, and planner guidance does not steer small overlapping edits into one part, causing unnecessary extra PRs and CI runs.",
   "worker": "antigravity"
 }
