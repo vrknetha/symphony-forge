@@ -219,7 +219,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -242,13 +242,21 @@
     {
       "at": "2026-12-18T13:06:43.192904+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T13:06:48.454801+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "e94f3f9ef42c825762d180bad7aa5cb8d1dfff76",
-    "keys": {},
-    "round": null
+    "close": "5f62b439-0fe1-4f81-9e5b-bae9dd6f9c61",
+    "head": "b91394554654da1dee8e2e32fe45a091e816ddf2",
+    "keys": {
+      "the open P0 gate: prove failed codex deliveries cannot restore attachments under a replacement checkout in tests/test_slack_files.py": 1,
+      "the open P0 reject truncated http downloads before reporting them as successfully saved in src/forge/slack_files.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
