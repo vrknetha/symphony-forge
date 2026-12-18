@@ -3,6 +3,12 @@
   "base": "9db4fa12842225e918d5a2194d11cf9e6ac78256",
   "branch": "fix/stacked-child-pr-whose-own-parent-was-me",
   "done_when": "When a stacked part's own stacked_on parent merged into main (clean_update for a merged stacked parent), forge close still merges origin/main so origin/main is an ancestor of the child head and test_stack_close.py::test_4_parts_follow_their_merged_parent passes, while unrelated commits on main still leave CLEAN PRs ready without merging main",
+  "drop": {
+    "at": "2026-12-18T17:39:30.686752+00:00",
+    "because": "Duplicate of Forge-created the-default-branch-fails-these-tests-tes-31",
+    "by": "vrknetha <vrknetha@gmail.com> 1797615570 +0530",
+    "status": "working"
+  },
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
   "human_touches": 0,
@@ -15,7 +21,7 @@
     "pr": null
   },
   "round": 1,
-  "status": "working",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-18T17:37:27.945436+00:00",
@@ -25,6 +31,10 @@
       "at": "2026-12-18T17:38:35.175539+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T17:39:30.686980+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
