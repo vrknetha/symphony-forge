@@ -1152,7 +1152,9 @@ def spawn_background_listener(log_path: Path) -> tuple[subprocess.Popen[Any], in
             restrict_private_path(log_path, is_dir=False)
         info = os.fstat(log_fd)
         private(log_path, info, stat.S_IFREG, 0o600)
-        log_offset = info.st_size
+        # Position the underlying OS handle at EOF so Windows Popen's duplicated
+        # handle appends after existing diagnostics instead of overwriting from 0.
+        log_offset = os.lseek(log_fd, 0, os.SEEK_END)
         spawn_kwargs: dict[str, Any] = (
             {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
             if os.name == "nt"

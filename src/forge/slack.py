@@ -111,9 +111,17 @@ def find_project(projects: dict, checkout: Path | str) -> tuple[str, dict] | Non
 
 
 def config(directory: Path) -> dict:
+    path = directory / "slack.toml"
+    if slack_platform.lstat_if_exists(directory) is None:
+        raise ValueError(
+            f"Slack configuration not found at {path}. Run `forge-slack setup` to configure it."
+        )
     if os.name == "nt":
         slack_platform.verify_windows_dir(directory)
-    path = directory / "slack.toml"
+    if slack_platform.lstat_if_exists(path) is None:
+        raise ValueError(
+            f"Slack configuration not found at {path}. Run `forge-slack setup` to configure it."
+        )
     with slack_platform.open_private_read(path, binary=True) as stream:
         try:
             data = tomllib.load(stream)
