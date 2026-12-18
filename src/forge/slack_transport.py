@@ -16,7 +16,7 @@ from slack_sdk import WebClient
 from slack_sdk.socket_mode import SocketModeClient
 from slack_sdk.socket_mode.response import SocketModeResponse
 
-from forge import slack, slack_format, slack_inbox, slack_post
+from forge import slack, slack_files, slack_format, slack_inbox, slack_post
 
 HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
 HUMAN_MENTION = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>")
@@ -753,6 +753,7 @@ def listen(directory: Path, config: dict) -> None:
             prev_session = local.tracked_thread_session(channel, thread)
             if prev_session is not None and prev_session != sessions[0]:
                 local.untrack_thread(channel, thread, session=prev_session)
+        expected_checkouts = {name: session_checkouts.get((channel, name)) for name in sessions}
         kind, _ = slack_format.parse_kind(body, default="ask")
         receipt = {
             "text": text, "channel": channel, "event_id": event_id,
@@ -763,9 +764,36 @@ def listen(directory: Path, config: dict) -> None:
             receipt["sender_session"] = sender_session
         if via is not None:
             receipt["via"] = via
+        if message.get("files") or message.get("subtype") == "file_share":
+            try:
+                attachments, attachment_tip, saw_missing_scope = slack_files.process_message_files(
+                    message,
+                    directory=directory,
+                    bot_token=config["bot_token"],
+                    web_client=web_client,
+                    logger=logger,
+                )
+            except Exception:
+                attachments, attachment_tip, saw_missing_scope = None, None, False
+                logger.warning("Could not process Slack file attachments for a message.")
+            if saw_missing_scope or attachment_tip:
+                should_log_tip = False
+                with lock:
+                    if "__files_read__" not in scope_tip_logged:
+                        scope_tip_logged.add("__files_read__")
+                        should_log_tip = True
+                if should_log_tip:
+                    logger.warning("%s", slack_files.MISSING_SCOPE_TIP)
+            if attachments is not None:
+                receipt["attachments"] = attachments
+            elif attachment_tip is not None:
+                receipt["attachment_tip"] = attachment_tip
+            _maybe_reload_config()
         for name in sessions:
             status, codex_thread = local.deliver(
-                channel, name, receipt, buffer_unarmed=not is_broadcast,
+                channel, name, receipt,
+                buffer_unarmed=not is_broadcast,
+                expected_checkout=expected_checkouts.get(name),
             )
             if track_explicit and len(sessions) == 1 and status in (
                 "delivered", "buffered", "overflow",
@@ -774,6 +802,13 @@ def listen(directory: Path, config: dict) -> None:
                 local.track_thread(channel, thread, name, explicit=True)
             if status == "delivered":
                 _resolve_delivery(channel, timestamp, delivered=True)
+            elif status == "checkout_changed":
+                logger.warning(
+                    "Skipped Slack message delivery for session %s because its configured "
+                    "project checkout changed during processing.",
+                    name,
+                )
+                _resolve_delivery(channel, timestamp, delivered=False)
             elif status == "overflow":
                 logger.warning(
                     "Slack re-arm queue overflowed for session %s; oldest undelivered message "

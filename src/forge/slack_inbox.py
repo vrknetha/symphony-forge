@@ -983,12 +983,8 @@ class LocalInbox:
                 pass
 
     def deliver(
-        self,
-        channel: str,
-        session: str,
-        message: dict,
-        *,
-        buffer_unarmed: bool = False,
+        self, channel: str, session: str, message: dict,
+        *, buffer_unarmed: bool = False, expected_checkout: str | None = None,
     ) -> tuple[str, str | None]:
         key = (channel, session)
         wait_target = None
@@ -997,6 +993,10 @@ class LocalInbox:
         dropped_overflow = None
         unarmed_overflow = False
         with self._lock:
+            if expected_checkout is not None:
+                current = self._session_checkouts.get(key)
+                if current is None or not slack_platform.same_checkout(expected_checkout, current):
+                    return "checkout_changed", None
             waiter = self._waiters.get(key)
             if waiter is not None:
                 if waiter["mode"] == "wait":
