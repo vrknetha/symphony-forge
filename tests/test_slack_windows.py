@@ -1630,3 +1630,295 @@ print("cleaned")
 """
             cleaned = _run_python(cleanup_code, env=env, cwd=short_root)
             assert cleaned.returncode == 0 and cleaned.stdout.strip() == "cleaned", cleaned.stderr
+
+
+def test_10_windows_send_thread_follow_ack_and_claim_notice(slack_env):
+    """CLI send proves UTF-8, thread-follow, --ack-ts swap, and linked-worktree Git claim notices."""
+    import tempfile
+
+    # macOS limits AF_UNIX socket paths to 104 bytes; use a short temp dir under /tmp on POSIX.
+    temp_dir_root = "/tmp" if os.name != "nt" else None
+    with tempfile.TemporaryDirectory(prefix="fsw10-", dir=temp_dir_root) as short_dir:
+        short_root = Path(short_dir)
+        active_root = slack_env["tmp"] / "appdata_deliv" if os.name == "nt" else short_root / "xdg_deliv"
+        other_root = slack_env["tmp"] / "xdg_deliv" if os.name == "nt" else short_root / "appdata_deliv"
+        active_root.mkdir(parents=True, exist_ok=True)
+        other_root.mkdir(parents=True, exist_ok=True)
+        forge_dir = active_root / "forge"
+        other_forge_dir = other_root / "forge"
+
+        stub_dir = short_root / "stub"
+        stub_dir.mkdir()
+        posts_file = short_root / "posts.jsonl"
+        reactions_file = short_root / "reactions.jsonl"
+        events_file = short_root / "events.jsonl"
+        spawned_pids_file = short_root / "spawned_pids.jsonl"
+        delivery_hook = '''
+_post_seq = [0]
+def _stub_chat_postMessage(self, *, channel, text, thread_ts=None, blocks=None, **kwargs):
+    _post_seq[0] += 1
+    ts = f"1700000300.{_post_seq[0]:06d}"
+    rec = {
+        "channel": channel,
+        "text": text,
+        "thread_ts": thread_ts,
+        "blocks": blocks,
+        "ts": ts,
+    }
+    posts_path = _os.environ.get("FORGE_TEST_POSTS")
+    if posts_path:
+        with _Path(posts_path).open("a", encoding="utf-8") as fh:
+            fh.write(_json.dumps(rec, ensure_ascii=False) + "\\n")
+    return {"ok": True, "ts": ts, "channel": channel}
+
+def _stub_reactions_add(self, *, channel, timestamp, name, **kwargs):
+    rpath = _os.environ.get("FORGE_TEST_REACTIONS")
+    if rpath:
+        with _Path(rpath).open("a", encoding="utf-8") as fh:
+            fh.write(_json.dumps({"op": "add", "channel": channel, "ts": timestamp, "name": name}) + "\\n")
+    return {"ok": True}
+
+def _stub_reactions_remove(self, *, channel, timestamp, name, **kwargs):
+    rpath = _os.environ.get("FORGE_TEST_REACTIONS")
+    if rpath:
+        with _Path(rpath).open("a", encoding="utf-8") as fh:
+            fh.write(_json.dumps({"op": "remove", "channel": channel, "ts": timestamp, "name": name}) + "\\n")
+    if name == "warning":
+        return {"ok": False, "error": "no_reaction"}
+    return {"ok": True}
+
+_StubWebClient.chat_postMessage = _stub_chat_postMessage
+_StubWebClient.reactions_add = _stub_reactions_add
+_StubWebClient.reactions_remove = _stub_reactions_remove
+
+_orig_fake_init = FakeLifecycleSocketModeClient.__init__
+def _tracked_fake_init(self, *args, **kwargs):
+    _orig_fake_init(self, *args, **kwargs)
+    _track = _os.environ.get("FORGE_TEST_SPAWNED_PIDS")
+    if _track:
+        from forge.adapters import process_control as _pc
+        _rec = _pc.identity(_os.getpid()) or {"pid": _os.getpid()}
+        with _Path(_track).open("a", encoding="utf-8") as _fh:
+            _fh.write(_json.dumps(_rec) + "\\n")
+FakeLifecycleSocketModeClient.__init__ = _tracked_fake_init
+'''
+        (stub_dir / "sitecustomize.py").write_text(FAKE_LIFECYCLE_CLIENT + delivery_hook, encoding="utf-8")
+
+        # Initialize main repo with a UTF-8 git user.name and create a linked worktree on a task branch.
+        repo_dir = slack_env["repo"]
+        utf8_author = "Ravi — Dev ✓"
+        git_env = {**slack_env["env"], "GIT_CONFIG_NOSYSTEM": "1"}
+        for git_cmd in (
+            ["git", "config", "user.name", utf8_author],
+            ["git", "config", "user.email", "ravi@example.com"],
+        ):
+            subprocess.run(git_cmd, cwd=repo_dir, env=git_env, check=True)
+        (repo_dir / "README.md").write_text("hello\n", encoding="utf-8")
+        subprocess.run(["git", "add", "README.md"], cwd=repo_dir, env=git_env, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "Initial"], cwd=repo_dir, env=git_env, check=True)
+
+        branch = "task/WIN-1-DELIVERY"
+        worktree_dir = slack_env["tmp"] / "LinkedWorktree"
+        subprocess.run(
+            ["git", "worktree", "add", "-q", "-b", branch, str(worktree_dir)],
+            cwd=repo_dir, env=git_env, check=True,
+        )
+        state_rel = ".factory/stories/WIN-1/tasks/DELIVERY.json"
+        state_file = worktree_dir / state_rel
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        state_file.write_text(json.dumps({"branch": branch, "status": "working"}) + "\n", encoding="utf-8")
+        subprocess.run(["git", "add", state_rel], cwd=worktree_dir, env=git_env, check=True)
+        subprocess.run(
+            ["git", "commit", "-q", "-m", "Start WIN-1/DELIVERY"],
+            cwd=worktree_dir, env=git_env, check=True,
+        )
+
+        # On Windows, store the main checkout key with mismatched casing and forward slashes.
+        stored_repo_key = repo_dir.as_posix().lower() if os.name == "nt" else str(repo_dir)
+        if os.name == "nt":
+            assert stored_repo_key != str(repo_dir)
+
+        env = {
+            **{
+                k: v for k, v in slack_env["env"].items()
+                if k not in ("CODEX_THREAD_ID", "CLAUDECODE")
+            },
+            "APPDATA": str(active_root if os.name == "nt" else other_root),
+            "XDG_CONFIG_HOME": str(other_root if os.name == "nt" else active_root),
+            "PYTHONPATH": os.pathsep.join([str(stub_dir), str(SOURCE)]),
+            "FORGE_TEST_EVENTS": str(events_file),
+            "FORGE_TEST_POSTS": str(posts_file),
+            "FORGE_TEST_REACTIONS": str(reactions_file),
+            "FORGE_TEST_SPAWNED_PIDS": str(spawned_pids_file),
+        }
+
+        prep_code = f"""
+import json
+from pathlib import Path
+from forge import slack_platform
+
+fdir = slack_platform.ensure_private_dir(Path({json.dumps(str(forge_dir))}))
+repo_key = json.dumps({json.dumps(stored_repo_key)})
+cfg_text = (
+    'app_token = "{_APP_TOKEN}"\\n'
+    'bot_token = "{_BOT_TOKEN}"\\n'
+    'team_id = "T1"\\n'
+    'user_id = "U1"\\n\\n'
+    '[bots]\\n'
+    'B1 = "U1"\\n\\n'
+    '[people]\\n'
+    'alice = "U2"\\n\\n'
+    f'[projects.{{repo_key}}]\\n'
+    'channel = "C1"\\n'
+    'sessions = ["main", "ui"]\\n'
+)
+slack_platform.write_private_text(fdir / "slack.toml", ".slack-toml", cfg_text)
+print("ok")
+"""
+        prep = _run_python(prep_code, env=env, cwd=repo_dir)
+        assert prep.returncode == 0 and prep.stdout.strip() == "ok", prep.stderr
+
+        def run_slack(*args: str, cwd: Path = worktree_dir) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [sys.executable, "-P", "-m", "forge.slack", *args],
+                cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", timeout=25,
+            )
+
+        def read_jsonl(path: Path) -> list[dict]:
+            if not path.exists():
+                return []
+            return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+        pid_path = forge_dir / "slack" / "listener-U1.pid"
+        wait_proc: subprocess.Popen | None = None
+        try:
+            started = run_slack("listen", "--background")
+            assert started.returncode == 0, started.stderr
+
+            wait_proc = subprocess.Popen(
+                [sys.executable, "-P", "-m", "forge.slack", "wait", "ui"],
+                cwd=worktree_dir, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, encoding="utf-8",
+            )
+            _wait_until(
+                lambda: any(
+                    s["session"] == "ui" and s["mode"] == "wait"
+                    for s in json.loads(run_slack("status", "--json", cwd=short_root).stdout)["sessions"]
+                ),
+                message="wait session ui did not arm",
+            )
+
+            # 1. forge-slack send from the linked worktree with UTF-8 emoji/arrows and --ack-ts.
+            ack_ts = "1700000200.000100"
+            utf8_msg = "Shipped 🚀 → check ✓"
+            sent = run_slack("send", "--session", "ui", "--ack-ts", ack_ts, utf8_msg)
+            assert sent.returncode == 0, sent.stderr
+            assert _APP_TOKEN not in sent.stdout and _BOT_TOKEN not in sent.stdout
+            assert _APP_TOKEN not in sent.stderr and _BOT_TOKEN not in sent.stderr
+            sent_data = json.loads(sent.stdout)
+            assert sent_data["ok"] is True
+            assert sent_data["ack_ts"] == ack_ts
+            root_ts = sent_data["thread_ts"]
+
+            posts = read_jsonl(posts_file)
+            assert len(posts) == 1
+            assert utf8_msg in posts[0]["text"]
+            assert utf8_author in json.dumps(posts[0]["blocks"], ensure_ascii=False)
+
+            reactions = [r for r in read_jsonl(reactions_file) if r["ts"] == ack_ts]
+            assert any(r["op"] == "remove" and r["name"] == "eyes" for r in reactions), reactions
+            assert any(r["op"] == "add" and r["name"] == "white_check_mark" for r in reactions), reactions
+            remove_idx = next(i for i, r in enumerate(reactions) if r["op"] == "remove" and r["name"] == "eyes")
+            add_idx = next(i for i, r in enumerate(reactions) if r["op"] == "add" and r["name"] == "white_check_mark")
+            assert remove_idx < add_idx
+
+            # 2. Unaddressed thread reply from U2 routes to ui via thread_follow tracked by send.
+            follow_text = "Follow-up → looks good ✓"
+            follow_event = {
+                "type": "event",
+                "envelope_id": "env-win-follow-1",
+                "payload": {
+                    "team_id": "T1",
+                    "event_id": "win-follow-1",
+                    "event": {
+                        "type": "message",
+                        "channel": "C1",
+                        "user": "U2",
+                        "text": follow_text,
+                        "ts": "1700000301.000100",
+                        "thread_ts": root_ts,
+                    },
+                },
+            }
+            with events_file.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(follow_event, ensure_ascii=False) + "\n")
+
+            wait_out, wait_err = wait_proc.communicate(timeout=10)
+            assert wait_proc.returncode == 0, wait_err
+            followed = json.loads(wait_out)
+            assert followed["via"] == "thread_follow"
+            assert followed["thread_ts"] == root_ts
+            assert followed["text"] == follow_text
+
+            # 3. Automatic Git claim notice from the linked worktree resolves mismatched project key.
+            porcelain = f"*\trefs/heads/{branch}:refs/heads/{branch}\t[new branch]\n"
+            claim_code = (
+                "from pathlib import Path\n"
+                "from forge import slack_post\n"
+                f"slack_post.announce_if_created(Path({json.dumps(str(worktree_dir))}), "
+                f"{json.dumps(branch)}, {json.dumps(porcelain)})\n"
+                "print('claimed')\n"
+            )
+            claim_res = _run_python(claim_code, env=env, cwd=worktree_dir)
+            assert claim_res.returncode == 0, claim_res.stderr
+            assert claim_res.stderr == "", claim_res.stderr
+            assert claim_res.stdout.strip() == "claimed"
+
+            posts_after = read_jsonl(posts_file)
+            assert len(posts_after) == 2
+            claim_post = posts_after[1]
+            assert "WIN-1/DELIVERY" in claim_post["text"]
+            assert branch in claim_post["text"]
+            assert utf8_author in json.dumps(claim_post["blocks"], ensure_ascii=False)
+            assert not other_forge_dir.exists()
+
+            stop_res = run_slack("stop")
+            assert stop_res.returncode == 0, stop_res.stderr
+        finally:
+            if wait_proc is not None and wait_proc.poll() is None:
+                wait_proc.terminate()
+                try:
+                    wait_proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    wait_proc.kill()
+                    wait_proc.wait(timeout=3)
+            run_slack("stop")
+            cleanup_code = f"""
+import json
+from pathlib import Path
+from forge.adapters import process_control
+
+records = []
+track_file = Path({json.dumps(str(spawned_pids_file))})
+if track_file.exists():
+    for line in track_file.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            records.append(json.loads(line))
+pid_file = Path({json.dumps(str(pid_path))})
+if pid_file.exists():
+    try:
+        raw_pid = int(pid_file.read_text(encoding="utf-8").strip())
+    except ValueError:
+        raw_pid = None
+    if raw_pid and all(r.get("pid") != raw_pid for r in records):
+        rec = process_control.identity(raw_pid)
+        if rec:
+            records.append(rec)
+for rec in records:
+    if process_control._alive(rec) is not False:
+        assert process_control._stop(rec, group=True), f"failed to stop {{rec}}"
+    assert process_control._alive(rec) is False, f"process still alive: {{rec}}"
+print("cleaned")
+"""
+            cleaned = _run_python(cleanup_code, env=env, cwd=short_root)
+            assert cleaned.returncode == 0 and cleaned.stdout.strip() == "cleaned", cleaned.stderr
