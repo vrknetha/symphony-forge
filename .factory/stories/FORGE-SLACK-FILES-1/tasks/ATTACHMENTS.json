@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-18T12:51:29.151277+00:00",
+  "branch": "task/FORGE-SLACK-FILES-1-ATTACHMENTS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T12:03:16.080911+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX",
+      "ended_at": "2026-12-18T12:50:58+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "85391b3d-c5ef-4d5e-a3ec-63f34c65a902"
+    },
+    {
+      "at": "2026-12-18T12:51:29.137925+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
