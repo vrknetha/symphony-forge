@@ -181,7 +181,8 @@ Check:
    - Estimate distinct files people will edit. Use about 4–8 hand-edited production files
      and about 400 changed lines as sizing signals. Exclude generated migrations, snapshots and
      Forge records from the file estimate. Smaller parts are fine. For a part with one outcome,
-     weigh the work and give advice when size alone is the concern.
+     weigh the work and give advice when size alone is the concern. Do not suggest splitting small
+     edits that touch the same files or depend directly on each other into extra parts and pull requests.
    - A task that covers more than three story "Done when" items gets
      `Split: <task> → <two tasks>`.
    - Flag any one-way step (deleting data, a destructive migration, a new vendor) that isn't

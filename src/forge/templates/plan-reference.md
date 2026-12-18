@@ -155,6 +155,8 @@ recording succeeds; if the repo pins a newer release, install that pinned releas
   These sizing signals are guidance. Forge still prints a reminder at part start and close warns
   when a part is larger than about 400 changed lines, counting additions and removals outside
   tests, Markdown files, docs/, plans/ and .factory/.
+  When edits are small and touch the same files or depend directly on each other, keep them in one
+  part instead of splitting into extra pull requests and CI runs.
 - Keep each part's builder notes to its goal, files and one test per rule.
 - When a plan adds a new feature to a TypeScript or Python starter app, name its plural,
   singular and fields in the builder notes, and give the worker's first-step command:

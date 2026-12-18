@@ -180,3 +180,64 @@ def _no_cycle(tasks: dict[str, dict[str, Any]], key: str | None) -> None:
 
     for task in tasks:
         visit(task, [])
+
+
+def split_target(top: Path, key: str, name: str, existing: dict[str, dict[str, str]]) -> str:
+    """First unstarted downstream task that depends on `name` and overlaps its Scope."""
+    from forge import machine, story, task
+
+    source_scope = task.cell_list(existing[name].get("Scope", ""))
+    if not source_scope:
+        return ""
+    local = {
+        tid: [dep.removeprefix(f"{key}/") for dep in after_ids(tid, entry.get("After", ""))
+              if dep.removeprefix(f"{key}/") in existing]
+        for tid, entry in existing.items()
+    }
+
+    def depends_on(tid: str, seen: set[str] | None = None) -> bool:
+        visited = set() if seen is None else seen
+        if tid in visited:
+            return False
+        visited.add(tid)
+        return any(dep == name or depends_on(dep, visited) for dep in local.get(tid, ()))
+
+    main = story.landed_ref(top)
+    started = machine.started_parts(top, main, None)
+    candidates: list[tuple[int, int, str]] = []
+    for index, (tid, entry) in enumerate(existing.items()):
+        if tid == name or tid == f"{name}-FOLLOWUP" or tid.startswith(f"{name}-FOLLOWUP-"):
+            continue
+        if not depends_on(tid):
+            continue
+        item = f"{key}/{tid}"
+        if item in started or task._merged(main, item, top):
+            continue
+        scope = task.cell_list(entry.get("Scope", ""))
+        if not any(task._overlap(a, b) for a in source_scope for b in scope):
+            continue
+        candidates.append((0 if name in local.get(tid, ()) else 1, index, tid))
+    return min(candidates)[2] if candidates else ""
+
+
+def add_details(text: str, entries: list[tuple[str, str]]) -> tuple[str, bool]:
+    """Append builder-only lines to Done-when details below For the builders."""
+    from forge import story
+
+    more = story.details(text)
+    changed = False
+    for covers, line in entries:
+        if line in text:
+            continue
+        for covered in (int(n) for n in re.findall(r"\d+", covers)):
+            more[covered] = (more.get(covered, "") + "\n   " + line).strip()
+            changed = True
+    if not changed:
+        return text, False
+    body = "\n".join(f"{n}. {entry}" for n, entry in sorted(more.items())) + "\n\n"
+    found = story.DETAILS.search(text)
+    if found:
+        return text[:found.start(1)] + body + text[found.end(1):], True
+    if not story.BUILDERS.search(text):
+        text = text.rstrip() + "\n\n## For the builders\n"
+    return text.rstrip() + "\n\n### Done-when details\n\n" + body, True
