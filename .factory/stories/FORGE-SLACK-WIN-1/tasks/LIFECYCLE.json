@@ -2,8 +2,153 @@
   "accounting_since": "2026-12-18T13:38:52.620901+00:00",
   "branch": "task/FORGE-SLACK-WIN-1-LIFECYCLE",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "spawn_background_listener() in src/forge/slack_platform.py",
+      "file": "src/forge/slack_platform.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 1155,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Windows listener restarts overwrite existing logs and can hide shutdown failures",
+      "work": 2
+    },
+    {
+      "area": "test_9_listener_lifecycle_cli_redirecting_launcher_and_clean_stop() in tests/test_slack_windows.py",
+      "file": "tests/test_slack_windows.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 1374,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Windows listener lifecycle cannot run under Python 3.11",
+      "work": 1
+    },
+    {
+      "area": "main() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1025,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    },
+    {
+      "area": "test_9_listener_lifecycle_cli_redirecting_launcher_and_clean_stop() in tests/test_slack_windows.py",
+      "file": "tests/test_slack_windows.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1576,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests own and clean up every process they start",
+      "work": 2
+    },
+    {
+      "area": "test_9_listener_lifecycle_cli_redirecting_launcher_and_clean_stop() in tests/test_slack_windows.py",
+      "file": "tests/test_slack_windows.py",
+      "gain": 2,
+      "harm": 3,
+      "line": 1270,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: DELIVERY owns Windows thread-follow sending and automatic Git claim notices",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b07d0315d73947b73488a2c5ef3c5a65290249a18511e106236fa24e345f84a9",
+    "changed": "f70a213fa0e9658fc7c4f08459c9a5247273750c83231afde00699e74d89168c",
+    "commit": "d88179801e0ba8c886f0d2fd66c2b10fac67aaca",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - restarting a Windows listener with an existing listener.log.\nThe launcher records the existing file size without positioning the handle at EOF. Windows implements append mode through a [CRT flag checked during writes](https://github.com/huangqinjin/ucrt/blob/master/lowio/write.cpp#L654-L659), while [Popen duplicates the underlying Windows handle](https://github.com/python/cpython/blob/3.11/Lib/subprocess.py#L1258-L1265). The child can therefore overwrite earlier diagnostics from offset zero. Startup and shutdown error readers seek past the old file size, so a close failure can also be reported as a successful stop. Seek to EOF before spawning and verify that restarting preserves prior log contents and surfaces new errors.",
+        "file": "src/forge/slack_platform.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 1155,
+        "priority": "P1",
+        "title": "Windows listener restarts overwrite existing logs and can hide shutdown failures",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 1, Harm 3\nRaise: Test\nCase: normal use - running the required lifecycle proof on Windows with Python 3.11.\nThe generated helper embeds json.dumps(str(repo_dir)) inside another f-string's replacement expression. A native Windows path puts escaped backslashes inside that expression, which [Python 3.11 rejects](https://docs.python.org/3.11/reference/lexical_analysis.html#f-strings) with SyntaxError. The preparation subprocess fails before any listener lifecycle assertion runs. Assign the path to a variable in the generated helper before formatting the TOML project key.",
+        "file": "tests/test_slack_windows.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 1374,
+        "priority": "P1",
+        "title": "Test: Windows listener lifecycle cannot run under Python 3.11",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - starting, checking and stopping the listener on Windows.\nThe recorded functional check exercises help and a missing configuration under XDG_CONFIG_HOME. It never starts a listener, observes connected status, receives a message or requests shutdown on Windows. Both reported outcomes could still occur with the Windows lifecycle completely broken. The recorded missing-file error also gives no next action. Exercise the covered lifecycle through the CLI with the offline Slack fake, record the observed results and direct users with missing configuration to forge-slack setup.",
+        "file": "src/forge/slack.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 1025,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - the lifecycle test encounters a regression in listener shutdown.\nThe rule requires that \u201cTests own and clean up every process they start, even after a crash\u201d. The cleanup tracks only wait and channel processes. For both detached listeners, it repeats the stop command under test and ignores its result. If shutdown fails, the test can leave the listener and redirecting launcher running while removing their temporary configuration. Track the spawned listener and launcher independently and ensure cleanup terminates any surviving test-owned processes when graceful shutdown fails.",
+        "file": "tests/test_slack_windows.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 1576,
+        "priority": "P1",
+        "title": "Standard: Tests own and clean up every process they start",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 3, Harm 3\nThe lifecycle proof covers incoming messages, channel streaming and Codex binding. It does not exercise forge-slack send with thread-follow or automatic Git claim notices. The approved task split explicitly assigns those remaining parts of item 3 and their CLI proof to DELIVERY. Keep that verification with DELIVERY before treating the full item as complete.",
+        "file": "tests/test_slack_windows.py",
+        "gain": 2,
+        "harm": 3,
+        "line": 1270,
+        "priority": "P2",
+        "title": "Later: DELIVERY owns Windows thread-follow sending and automatic Git claim notices",
+        "work": 3
+      }
+    ],
+    "id": "02c4f272-368a-497f-a801-f74cc309625c",
+    "last_finding_number": 5,
+    "review_inputs": {
+      "cited": "352e85eebea8dfbd2498f2d1634ca871dc5b28aff247084b717c5a42f4381371",
+      "product": "2bb62f5ce7c731ffe9a2100a8829c18fb59baae5de2780569dd0e0b7c5c5b142",
+      "proof": "12d4ed4ad7f26a0e465b118844178d8d3754613bcf92e7c189da857aa74af6f5",
+      "requirements": "1f5ac0d187a4e18888059ffa2ac221a88ed0f4b86706a6d39c744bb7e210e9f3",
+      "review_level": "P1",
+      "tests_workflows": "a80e038ae1ad8feb271c259dd6e1d3bd7eafdd51dbdf1fa284544858449dda84"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -77,6 +222,10 @@
       "at": "2026-12-18T13:39:19.041537+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:54:51.140165+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
