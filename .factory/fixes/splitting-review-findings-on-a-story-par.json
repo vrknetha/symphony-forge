@@ -14,7 +14,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/close.py",
     "src/forge/task.py",
@@ -36,6 +36,11 @@
     {
       "at": "2026-12-18T17:53:18.976729+00:00",
       "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T17:53:44.649892+00:00",
+      "round": 3,
       "step": "resume"
     }
   ],
