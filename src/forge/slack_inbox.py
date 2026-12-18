@@ -182,6 +182,7 @@ class LocalInbox:
         self._pending_path = pending_file(directory, user)
         self._allowed_sessions = {ch: list(names) for ch, names in allowed_sessions.items()}
         self._session_checkouts = dict(session_checkouts or {})
+        self._checkouts_enforced = session_checkouts is not None
         self._pid = os.getpid() if pid is None else pid
         self._connected = False
         self._is_connected = is_connected
@@ -210,6 +211,18 @@ class LocalInbox:
         with self._lock:
             self._is_connected = probe
 
+    def _checkout_mismatch_error(self, checkout: str | None, key: tuple[str, str]) -> str:
+        return (
+            f"Checkout {checkout} no longer owns Slack session {key[1]} on "
+            f"channel {key[0]}. Re-run from the configured project checkout."
+        )
+
+    def _owns_checkout_locked(self, key: tuple[str, str], checkout: str | None) -> bool:
+        if checkout is None or not self._checkouts_enforced:
+            return True
+        current = self._session_checkouts.get(key)
+        return current is not None and slack_platform.same_checkout(checkout, current)
+
     def _close_waiter(self, waiter: dict) -> None:
         waiter["closed"].set()
         outbox = waiter.get("outbox")
@@ -235,6 +248,8 @@ class LocalInbox:
             old_checkouts = self._session_checkouts
             self._allowed_sessions = new_allowed
             self._session_checkouts = new_checkouts
+            if session_checkouts is not None:
+                self._checkouts_enforced = True
 
             def _stale(key: tuple[str, str], owner: str | None) -> bool:
                 if key[1] not in new_allowed.get(key[0], ()):
@@ -661,10 +676,7 @@ class LocalInbox:
             if self._session_checkouts and (
                 expected_checkout is None or not slack_platform.same_checkout(checkout, expected_checkout)
             ):
-                error = (
-                    f"Checkout {checkout} no longer owns Slack session {key[1]} on "
-                    f"channel {key[0]}. Re-run from the configured project checkout."
-                )
+                error = self._checkout_mismatch_error(checkout, key)
             elif key in self._waiters:
                 error = "That Slack session is already waiting in Claude. Close it before binding Codex."
             elif key in self._rearming and not replace:
@@ -695,10 +707,14 @@ class LocalInbox:
             return
         delivered_pending = 0
         queued_unresumed = 0
-        with self._lock:
-            extra = tuple(self._session_checkouts.values())
         for index, item in enumerate(pending):
-            status = deliver_codex(self._directory, key[1], canonical, item, checkout, extra_checkouts=extra)
+            with self._lock:
+                owned = self._owns_checkout_locked(key, checkout)
+                extra = tuple(self._session_checkouts.values())
+            status = (
+                deliver_codex(self._directory, key[1], canonical, item, checkout, extra_checkouts=extra)
+                if owned else "checkout_changed"
+            )
             if status == "delivered":
                 delivered_pending += 1
                 self._notify_delivered(item)
@@ -707,19 +723,22 @@ class LocalInbox:
                 self._notify_failed(item)
             else:
                 with self._lock:
-                    restored = deque(pending[index:])
-                    if key in self._queues:
-                        restored.extend(self._queues[key])
-                    self._queues[key] = restored
-                    self._save_pending_locked()
-                self._notify_failed(item)
-                _send_bounded(connection, {
-                    "ok": False,
-                    "error": (
-                        f"Bound Codex thread {canonical}, but delivering a pending message failed. "
-                        "Pending messages were kept; check Codex and retry."
-                    ),
-                })
+                    still_owned = self._owns_checkout_locked(key, checkout)
+                    if still_owned:
+                        restored = deque(pending[index:])
+                        if key in self._queues:
+                            restored.extend(self._queues[key])
+                        self._queues[key] = restored
+                        self._save_pending_locked()
+                for failed_item in (item,) if still_owned else pending[index:]:
+                    self._notify_failed(failed_item)
+                msg = (
+                    f"Bound Codex thread {canonical}, but delivering a pending message failed. "
+                    "Pending messages were kept; check Codex and retry."
+                    if still_owned
+                    else self._checkout_mismatch_error(checkout, key)
+                )
+                _send_bounded(connection, {"ok": False, "error": msg})
                 return
         _send_bounded(connection, {
             "ok": True,
@@ -841,10 +860,7 @@ class LocalInbox:
                         "omitted its checkout path. Restart this session from the configured "
                         "project checkout."
                         if not has_checkout
-                        else (
-                            f"Checkout {req_checkout} no longer owns Slack session {session} on "
-                            f"channel {channel}. Re-run from the configured project checkout."
-                        )
+                        else self._checkout_mismatch_error(req_checkout, key)
                     )
                     _send_bounded(connection, {
                         "ok": False,
@@ -869,10 +885,7 @@ class LocalInbox:
                     or not slack_platform.same_checkout(reg_checkout, expected_checkout)
                 ):
                     error_code = "checkout_mismatch"
-                    error = (
-                        f"Checkout {reg_checkout} no longer owns Slack session {session} on "
-                        f"channel {channel}. Re-run from the configured project checkout."
-                    )
+                    error = self._checkout_mismatch_error(reg_checkout, key)
                 elif key in self._waiters:
                     error = "That Slack session is already waiting."
                 elif key in self._codex and not replace:
@@ -933,10 +946,11 @@ class LocalInbox:
                     _send_bounded(connection, {"message": immediate_message})
                 except (OSError, TimeoutError):
                     with self._lock:
-                        self._queues.setdefault(key, deque()).appendleft(immediate_message)
-                        if dropped:
-                            self._dropped[key] = self._dropped.get(key, 0) + dropped
-                        self._save_pending_locked()
+                        if self._owns_checkout_locked(key, reg_checkout):
+                            self._queues.setdefault(key, deque()).appendleft(immediate_message)
+                            if dropped:
+                                self._dropped[key] = self._dropped.get(key, 0) + dropped
+                            self._save_pending_locked()
                     return
                 self._notify_delivered(immediate_message)
                 try:
@@ -993,10 +1007,8 @@ class LocalInbox:
         dropped_overflow = None
         unarmed_overflow = False
         with self._lock:
-            if expected_checkout is not None:
-                current = self._session_checkouts.get(key)
-                if current is None or not slack_platform.same_checkout(expected_checkout, current):
-                    return "checkout_changed", None
+            if expected_checkout is not None and not self._owns_checkout_locked(key, expected_checkout):
+                return "checkout_changed", None
             waiter = self._waiters.get(key)
             if waiter is not None:
                 if waiter["mode"] == "wait":
@@ -1042,8 +1054,9 @@ class LocalInbox:
                 _send_bounded(conn, {"message": message})
             except (OSError, TimeoutError):
                 with self._lock:
-                    self._queues.setdefault(key, deque()).appendleft(message)
-                    self._save_pending_locked()
+                    if self._owns_checkout_locked(key, expected_checkout or wait_target.get("checkout")):
+                        self._queues.setdefault(key, deque()).appendleft(message)
+                        self._save_pending_locked()
                 try:
                     conn.close()
                 except OSError:

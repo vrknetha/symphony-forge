@@ -372,6 +372,29 @@ def _hydrate_file(entry: dict[str, Any], web_client: Any) -> tuple[dict[str, Any
     return entry, None
 
 
+_SLACK_LOGIN_HTML_RE = re.compile(
+    r"(?:"
+    r"sign\s*in\s+to\s+slack"
+    r"|sign\s*in\s*\|\s*slack"
+    r"|sign\s*in\s+to\s+your\s+workspace"
+    r"|slack\.com/(?:signin|ssb/signin_redirect)"
+    r"|/ssb/signin_redirect"
+    r"|id=[\"']signin_form[\"']"
+    r"|name=[\"']signin_form[\"']"
+    r"|data-qa=[\"']signin"
+    r"|<form[^>]+action=[\"'][^\"']*/signin"
+    r"|<title>[^<]*(?:sign\s*in|log\s*in)[^<]*slack[^<]*</title>"
+    r"|<title>[^<]*slack[^<]*(?:sign\s*in|log\s*in)[^<]*</title>"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_slack_login_html(data: bytes) -> bool:
+    sample = data[:32_768].decode("utf-8", errors="ignore")
+    return bool(_SLACK_LOGIN_HTML_RE.search(sample))
+
+
 def _download_bytes(
     url: str,
     *,
@@ -380,14 +403,14 @@ def _download_bytes(
     remaining_bytes: int,
     is_html: bool,
     is_json: bool,
-) -> tuple[bytes | None, str | None, str | None]:
+) -> tuple[bytes | None, str | None, str | None, int]:
     """Download URL with manual redirects and strict cross-host token isolation.
 
-    Returns (data, status, reason) where status is None on success.
+    Returns (data, status, reason, bytes_read) where status is None on success.
     """
     initial_origin = _parse_https_origin(url, require_slack_host=True)
     if initial_origin is None:
-        return None, "skipped", "unsafe_url"
+        return None, "skipped", "unsafe_url", 0
 
     current_url = url
     crossed_host = False
@@ -396,7 +419,7 @@ def _download_bytes(
     for hop in range(MAX_REDIRECTS + 1):
         current_origin = _parse_https_origin(current_url, require_slack_host=False)
         if current_origin is None:
-            return None, "skipped", "unsafe_url"
+            return None, "skipped", "unsafe_url", 0
         req = urllib.request.Request(current_url, method="GET")
         req.add_header("Accept-Encoding", "identity")
         if not crossed_host and current_origin == initial_origin:
@@ -407,17 +430,17 @@ def _download_bytes(
         except urllib.error.HTTPError as exc:
             try:
                 if _headers_missing_files_read(exc.headers):
-                    return None, "missing_scope", "missing_scope"
+                    return None, "missing_scope", "missing_scope", 0
                 if exc.code in (301, 302, 303, 307, 308):
                     if hop >= MAX_REDIRECTS:
-                        return None, "error", "redirect_limit"
+                        return None, "error", "redirect_limit", 0
                     location = exc.headers.get("Location") if exc.headers else None
                     if not isinstance(location, str) or not location.strip():
-                        return None, "error", "invalid_redirect"
+                        return None, "error", "invalid_redirect", 0
                     next_url = urljoin(current_url, location.strip())
                     next_origin = _parse_https_origin(next_url, require_slack_host=False)
                     if next_origin is None:
-                        return None, "skipped", "unsafe_url"
+                        return None, "skipped", "unsafe_url", 0
                     if _is_slack_signin_url(next_url):
                         saw_signin_redirect = True
                     if next_origin != initial_origin:
@@ -430,62 +453,72 @@ def _download_bytes(
                 except OSError:
                     pass
                 if _json_missing_scope(snippet, require_ok_false=False):
-                    return None, "missing_scope", "missing_scope"
+                    return None, "missing_scope", "missing_scope", len(snippet)
                 if exc.code in (401, 403) and not crossed_host:
-                    return None, "missing_scope", "missing_scope"
-                return None, "error", f"http_{exc.code}"
+                    return None, "missing_scope", "missing_scope", len(snippet)
+                return None, "error", f"http_{exc.code}", len(snippet)
             finally:
                 try:
                     exc.close()
                 except Exception:
                     pass
         except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException):
-            return None, "error", "download_failed"
+            return None, "error", "download_failed", 0
 
+        buf = bytearray()
+        ct = ""
+        content_disposition = ""
         try:
             if _headers_missing_files_read(resp.headers):
-                return None, "missing_scope", "missing_scope"
+                return None, "missing_scope", "missing_scope", 0
             ct = _base_mime(resp.headers.get("Content-Type") if resp.headers else None)
+            raw_disp = resp.headers.get("Content-Disposition") if resp.headers else None
+            content_disposition = raw_disp.strip().lower() if isinstance(raw_disp, str) else ""
             if ct == "text/html" and (not is_html or saw_signin_redirect or _is_slack_signin_url(current_url)):
-                return None, "missing_scope", "missing_scope"
+                return None, "missing_scope", "missing_scope", 0
             raw_len = resp.headers.get("Content-Length") if resp.headers else None
+            declared_len: int | None = None
             if isinstance(raw_len, str) and raw_len.strip().isdigit():
-                declared = int(raw_len.strip())
-                if declared > max_bytes:
-                    return None, "skipped", "too_large"
-                if declared > remaining_bytes:
-                    return None, "skipped", "message_size_limit"
+                declared_len = int(raw_len.strip())
+                if declared_len > max_bytes:
+                    return None, "skipped", "too_large", 0
+                if declared_len > remaining_bytes:
+                    return None, "skipped", "message_size_limit", 0
             cap = min(max_bytes, remaining_bytes)
-            buf = bytearray()
             while True:
                 chunk = resp.read(min(_CHUNK_SIZE, cap + 1 - len(buf)))
                 if not chunk:
                     break
                 buf.extend(chunk)
                 if len(buf) > max_bytes:
-                    return None, "skipped", "too_large"
+                    return None, "skipped", "too_large", len(buf)
                 if len(buf) > remaining_bytes:
-                    return None, "skipped", "message_size_limit"
+                    return None, "skipped", "message_size_limit", len(buf)
+            if declared_len is not None and len(buf) != declared_len:
+                return None, "error", "download_failed", len(buf)
             data = bytes(buf)
         except (TimeoutError, OSError, http.client.HTTPException):
-            return None, "error", "download_failed"
+            return None, "error", "download_failed", len(buf)
         finally:
             try:
                 resp.close()
             except Exception:
                 pass
 
+        read_count = len(data)
+        if ct == "text/html" and not content_disposition.startswith("attachment") and _looks_like_slack_login_html(data):
+            return None, "missing_scope", "missing_scope", read_count
         if _json_missing_scope(data, require_ok_false=is_json):
-            return None, "missing_scope", "missing_scope"
+            return None, "missing_scope", "missing_scope", read_count
         if b"\x00" in data:
-            return None, "skipped", "not_utf8"
+            return None, "skipped", "not_utf8", read_count
         try:
             data.decode("utf-8")
         except UnicodeDecodeError:
-            return None, "skipped", "not_utf8"
-        return data, None, None
+            return None, "skipped", "not_utf8", read_count
+        return data, None, None, read_count
 
-    return None, "error", "redirect_limit"
+    return None, "error", "redirect_limit", 0
 
 
 def process_message_files(
@@ -558,13 +591,13 @@ def process_message_files(
             meta["reason"] = "too_large"
             results.append(meta)
             continue
-        if declared_size > remaining_bytes:
+        if remaining_bytes <= 0 or declared_size > remaining_bytes:
             meta["status"] = "skipped"
             meta["reason"] = "message_size_limit"
             results.append(meta)
             continue
 
-        data, status, reason = _download_bytes(
+        data, status, reason, bytes_read = _download_bytes(
             url,
             bot_token=bot_token,
             max_bytes=MAX_FILE_BYTES,
@@ -572,6 +605,7 @@ def process_message_files(
             is_html=_is_html_attachment(entry),
             is_json=_is_json_attachment(entry),
         )
+        remaining_bytes = max(0, remaining_bytes - bytes_read)
         if status == "missing_scope":
             saw_missing_scope = True
             meta["status"] = "missing_scope"
@@ -598,7 +632,6 @@ def process_message_files(
             results.append(meta)
             continue
 
-        remaining_bytes -= len(data)
         saved_any = True
         meta["size"] = len(data)
         meta["status"] = "downloaded"

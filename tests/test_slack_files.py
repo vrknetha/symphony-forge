@@ -75,6 +75,7 @@ def _slack_harness(
     *,
     files_info_map: dict[str, dict] | None = None,
     sessions: list[str] | None = None,
+    codex_script: str | None = None,
 ):
     """Run an offline forge-slack listener with a local HTTP server routed via sitecustomize."""
     recorded_requests: list[dict] = []
@@ -94,14 +95,27 @@ def _slack_harness(
                 self.end_headers()
                 return
             status, headers, body = entry
+            omit_length = "Content-Length" in headers and headers["Content-Length"] is None
+            explicit_length = (
+                headers.get("Content-Length")
+                if isinstance(headers.get("Content-Length"), str)
+                else None
+            )
             self.send_response(status)
             for key, value in headers.items():
-                self.send_header(key, value)
-            if "Content-Length" not in headers and body is not None:
+                if value is not None:
+                    self.send_header(key, value)
+            if not omit_length and explicit_length is None and body is not None:
                 self.send_header("Content-Length", str(len(body)))
+            if omit_length or (explicit_length is not None and body is not None and int(explicit_length) != len(body)):
+                self.close_connection = True
             self.end_headers()
             if body:
-                self.wfile.write(body)
+                try:
+                    self.wfile.write(body)
+                    self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    return
 
         def log_message(self, format, *args):  # noqa: A002 -- BaseHTTPRequestHandler signature
             return
@@ -125,7 +139,9 @@ def _slack_harness(
         codex_log = root / "codex_calls.jsonl"
         fake_codex = fake_bin / "codex"
         fake_codex.write_text(
-            f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {json.dumps(str(codex_log))}\nexit 0\n",
+            codex_script
+            if codex_script is not None
+            else f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {json.dumps(str(codex_log))}\nexit 0\n",
             encoding="utf-8",
         )
         fake_codex.chmod(0o755)
@@ -367,6 +383,7 @@ def test_1_missing_scope_degrades_cleanly_without_saving_login_pages(monkeypatch
         ("files.slack.com", "/json_err.txt"): (200, {"Content-Type": "application/json"}, b'{"ok":false,"error":"missing_scope"}'),
         ("files.slack.com", "/hdr_err.txt"): (200, {"Content-Type": "text/plain", "X-OAuth-Scopes": "channels:history,chat:write"}, b"ignored"),
         ("files.slack.com", "/login.md"): (200, {"Content-Type": "text/html; charset=utf-8"}, b"<html>Sign in to Slack</html>"),
+        ("files.slack.com", "/direct_login.html"): (200, {"Content-Type": "text/html; charset=utf-8"}, b"<html><title>Sign in | Slack</title>Sign in to Slack</html>"),
         ("files.slack.com", "/html_redir.html"): (302, {"Location": "https://myteam.slack.com/signin?redir=/files"}, b""),
         ("myteam.slack.com", "/signin?redir=/files"): (200, {"Content-Type": "text/html"}, b"<html>Sign in</html>"),
     }
@@ -383,13 +400,14 @@ def test_1_missing_scope_degrades_cleanly_without_saving_login_pages(monkeypatch
                 {"id": "FJSON", "name": "b.txt", "mimetype": "text/plain", "url_private_download": "https://files.slack.com/json_err.txt"},
                 {"id": "FHDR", "name": "c.txt", "mimetype": "text/plain", "url_private_download": "https://files.slack.com/hdr_err.txt"},
                 {"id": "FLOGIN", "name": "d.md", "mimetype": "text/markdown", "url_private_download": "https://files.slack.com/login.md"},
+                {"id": "FHTML_DIRECT", "name": "index.html", "mimetype": "text/html", "url_private_download": "https://files.slack.com/direct_login.html"},
                 {"id": "FHTML", "name": "e.html", "mimetype": "text/html", "url_private_download": "https://files.slack.com/html_redir.html"},
                 {"id": "F_INFO_SCOPE", "file_access": "check_file_info"},
             ],
         })
         note1 = ch_q.get(timeout=5)
         atts = json.loads(note1["params"]["meta"]["attachments"])
-        assert len(atts) == 6
+        assert len(atts) == 7
         for item in atts:
             assert item["status"] == "missing_scope"
             assert item["reason"] == "missing_scope"
@@ -437,14 +455,17 @@ def test_1_missing_scope_degrades_cleanly_without_saving_login_pages(monkeypatch
 @pytest.mark.skipif(os.name != "posix", reason="The local inbox uses owner-only Unix sockets")
 def test_2_supported_utf8_attachments_and_channel_codex_receipts(monkeypatch):
     crlf_csv = b"col1,col2\r\nval1,val2\r\n"
+    utf8_md = "# Résumé — 日本語 & café\nAll good ✓\n".encode("utf-8")
+    legit_html = b"<!doctype html><html><body><h1>Build Report</h1></body></html>"
     routes = {
-        ("files.slack.com", "/notes.md"): (200, {"Content-Type": "text/markdown"}, b"# Heading\nhello\n"),
+        ("files.slack.com", "/notes.md"): (200, {"Content-Type": "text/markdown; charset=utf-8"}, utf8_md),
         ("files.slack.com", "/readme.txt"): (200, {"Content-Type": "text/plain"}, b"plain text"),
         ("files.slack.com", "/data.json"): (200, {"Content-Type": "application/json"}, b'{"k":"v"}'),
         ("files.slack.com", "/cfg.yaml"): (200, {"Content-Type": "application/yaml"}, b"a: 1\n"),
         ("files.slack.com", "/table.csv"): (200, {"Content-Type": "text/csv"}, crlf_csv),
         ("files.slack.com", "/app.log"): (200, {"Content-Type": "text/plain"}, b"INFO ok\n"),
         ("files.slack.com", "/mod.py"): (200, {"Content-Type": "text/x-python"}, b"print(1)\n"),
+        ("files.slack.com", "/report.html"): (200, {"Content-Type": "text/html; charset=utf-8"}, legit_html),
         ("files.slack.com", "/connect.md"): (200, {"Content-Type": "text/markdown"}, b"hydrated connect"),
     }
     files_info_map = {
@@ -464,19 +485,20 @@ def test_2_supported_utf8_attachments_and_channel_codex_receipts(monkeypatch):
     with _slack_harness(
         monkeypatch, routes, files_info_map=files_info_map, sessions=["main", "chan", "codex"],
     ) as h:
-        # 1. forge-slack wait receives structured attachments array + exact CRLF bytes + hydrated Slack Connect file
+        # 1. forge-slack wait receives structured attachments array + non-ASCII UTF-8 + CRLF + legitimate HTML + hydrated Slack Connect
         wait_proc = h["start_wait"]("main")
         h["send_event"]("ev_wait", {
             "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
             "text": "<@U1> main: review files", "ts": "1700000010.000100",
             "files": [
-                {"id": "F1", "name": "notes.md", "mimetype": "text/markdown", "filetype": "markdown", "size": 16, "url_private_download": "https://files.slack.com/notes.md"},
+                {"id": "F1", "name": "notes.md", "mimetype": "text/markdown", "filetype": "markdown", "size": len(utf8_md), "url_private_download": "https://files.slack.com/notes.md"},
                 {"id": "F2", "name": "readme.txt", "mimetype": "text/plain", "filetype": "text", "size": 10, "url_private_download": "https://files.slack.com/readme.txt"},
                 {"id": "F3", "name": "data.json", "mimetype": "application/json", "filetype": "json", "size": 9, "url_private_download": "https://files.slack.com/data.json"},
                 {"id": "F4", "name": "cfg.yaml", "mimetype": "application/yaml", "filetype": "yaml", "size": 5, "url_private_download": "https://files.slack.com/cfg.yaml"},
                 {"id": "F5", "name": "table.csv", "mimetype": "text/csv", "filetype": "csv", "size": len(crlf_csv), "url_private_download": "https://files.slack.com/table.csv"},
                 {"id": "F6", "name": "app.log", "mimetype": "text/plain", "filetype": "text", "size": 8, "url_private_download": "https://files.slack.com/app.log"},
                 {"id": "F7", "name": "mod.py", "mimetype": "text/x-python", "filetype": "python", "size": 9, "url_private_download": "https://files.slack.com/mod.py"},
+                {"id": "F8", "name": "report.html", "mimetype": "text/html", "filetype": "html", "size": len(legit_html), "url_private_download": "https://files.slack.com/report.html"},
                 {"id": "F_CONNECT", "file_access": "check_file_info"},
             ],
         })
@@ -484,16 +506,18 @@ def test_2_supported_utf8_attachments_and_channel_codex_receipts(monkeypatch):
         assert wait_proc.returncode == 0
         receipt = json.loads(out)
         atts = receipt["attachments"]
-        assert isinstance(atts, list) and len(atts) == 8
+        assert isinstance(atts, list) and len(atts) == 9
         assert stat.S_IMODE(h["attachments_dir"].stat().st_mode) == 0o700
         by_id = {item["id"]: item for item in atts}
-        for fid in ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F_CONNECT"):
+        for fid in ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F_CONNECT"):
             entry = by_id[fid]
             assert entry["status"] == "downloaded"
             saved_path = Path(entry["path"])
             assert saved_path.parent == h["attachments_dir"]
             assert stat.S_IMODE(saved_path.stat().st_mode) == 0o600
+        assert Path(by_id["F1"]["path"]).read_bytes() == utf8_md
         assert Path(by_id["F5"]["path"]).read_bytes() == crlf_csv
+        assert Path(by_id["F8"]["path"]).read_bytes() == legit_html
         assert Path(by_id["F_CONNECT"]["path"]).read_bytes() == b"hydrated connect"
         assert by_id["F_CONNECT"]["title"] == "Shared spec"
 
@@ -503,7 +527,7 @@ def test_2_supported_utf8_attachments_and_channel_codex_receipts(monkeypatch):
             "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
             "text": "<@U1> chan: see attached", "ts": "1700000011.000100",
             "files": [
-                {"id": "FC1", "name": "notes.md", "mimetype": "text/markdown", "filetype": "markdown", "size": 16, "url_private_download": "https://files.slack.com/notes.md"},
+                {"id": "FC1", "name": "notes.md", "mimetype": "text/markdown", "filetype": "markdown", "size": len(utf8_md), "url_private_download": "https://files.slack.com/notes.md"},
             ],
         })
         chan_note = ch_q.get(timeout=5)
@@ -512,7 +536,7 @@ def test_2_supported_utf8_attachments_and_channel_codex_receipts(monkeypatch):
         decoded_atts = json.loads(meta["attachments"])
         assert isinstance(decoded_atts, list) and len(decoded_atts) == 1
         assert decoded_atts[0]["status"] == "downloaded"
-        assert Path(decoded_atts[0]["path"]).read_bytes() == b"# Heading\nhello\n"
+        assert Path(decoded_atts[0]["path"]).read_bytes() == utf8_md
         chan_proc.terminate()
 
         # 3. Codex bound session writes structured JSON array in receipt file
@@ -542,14 +566,17 @@ def test_2_supported_utf8_attachments_and_channel_codex_receipts(monkeypatch):
 @pytest.mark.skipif(os.name != "posix", reason="The local inbox uses owner-only Unix sockets")
 def test_3_unsupported_invalid_oversized_traversal_and_unauth_dedup_guards(monkeypatch):
     big_chunk = b"x" * 950_000
+    utf16_chunk = (b"a\x00" * 475_000)  # 950,000 bytes containing NUL bytes
     oversized_stream = b"a" * (1_048_576 + 128)
     routes = {
         ("files.slack.com", "/bad_utf8.txt"): (200, {"Content-Type": "text/plain"}, b"\xff\xfe\xfd"),
         ("files.slack.com", "/nul.txt"): (200, {"Content-Type": "text/plain"}, b"abc\x00def"),
-        ("files.slack.com", "/stream_big.txt"): (200, {"Content-Type": "text/plain"}, oversized_stream),
+        ("files.slack.com", "/stream_big.txt"): (200, {"Content-Type": "text/plain", "Content-Length": None}, oversized_stream),
+        ("files.slack.com", "/truncated.csv"): (200, {"Content-Type": "text/csv", "Content-Length": "100"}, b"col1,col2\r\n1,2\r\n"),
         ("files.slack.com", "/evil.md"): (200, {"Content-Type": "text/markdown"}, b"safe content"),
         ("files.slack.com", "/ok.txt"): (200, {"Content-Type": "text/plain"}, b"small"),
-        ("files.slack.com", "/chunk.txt"): (200, {"Content-Type": "text/plain"}, big_chunk),
+        ("files.slack.com", "/chunk.txt"): (200, {"Content-Type": "text/plain", "Content-Length": None}, big_chunk),
+        ("files.slack.com", "/utf16_chunk.csv"): (200, {"Content-Type": "text/csv", "Content-Length": None}, utf16_chunk),
     }
     with _slack_harness(monkeypatch, routes) as h:
         proc, ch_q = h["start_channel"]("main")
@@ -561,7 +588,7 @@ def test_3_unsupported_invalid_oversized_traversal_and_unauth_dedup_guards(monke
             "files": [{"id": "FU", "name": "ok.txt", "mimetype": "text/plain", "url_private_download": "https://files.slack.com/ok.txt"}],
         })
 
-        # Mixed rejections + traversal sanitization
+        # Mixed rejections + truncated download + streaming cap without Content-Length + traversal sanitization
         h["send_event"]("ev_mix", {
             "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
             "text": "<@U1> mixed", "ts": "1700000021.000100",
@@ -573,6 +600,7 @@ def test_3_unsupported_invalid_oversized_traversal_and_unauth_dedup_guards(monke
                 {"id": "FNUL", "name": "nul.txt", "mimetype": "text/plain", "url_private_download": "https://files.slack.com/nul.txt"},
                 {"id": "FDECL", "name": "huge.txt", "mimetype": "text/plain", "size": 2_000_000, "url_private_download": "https://files.slack.com/ok.txt"},
                 {"id": "FSTRM", "name": "stream.txt", "mimetype": "text/plain", "size": 10, "url_private_download": "https://files.slack.com/stream_big.txt"},
+                {"id": "FTRUNC", "name": "partial.csv", "mimetype": "text/csv", "url_private_download": "https://files.slack.com/truncated.csv"},
                 {"id": "FTRAV", "name": "../../evil.md", "mimetype": "text/markdown", "url_private_download": "https://files.slack.com/evil.md"},
             ],
         })
@@ -584,11 +612,14 @@ def test_3_unsupported_invalid_oversized_traversal_and_unauth_dedup_guards(monke
         assert mix_atts["FNUL"]["reason"] == "not_utf8" and "path" not in mix_atts["FNUL"]
         assert mix_atts["FDECL"]["reason"] == "too_large"
         assert mix_atts["FSTRM"]["reason"] == "too_large" and "path" not in mix_atts["FSTRM"]
+        assert mix_atts["FTRUNC"]["status"] == "error"
+        assert mix_atts["FTRUNC"]["reason"] == "download_failed" and "path" not in mix_atts["FTRUNC"]
         assert mix_atts["FTRAV"]["status"] == "downloaded"
         trav_path = Path(mix_atts["FTRAV"]["path"])
         assert trav_path.parent == h["attachments_dir"]
         assert ".." not in trav_path.name and "/" not in trav_path.name
         assert trav_path.read_bytes() == b"safe content"
+        assert len(list(h["attachments_dir"].glob("*"))) == 1
 
         # Duplicate event_id -> zero additional downloads
         with h["req_lock"]:
@@ -613,7 +644,7 @@ def test_3_unsupported_invalid_oversized_traversal_and_unauth_dedup_guards(monke
         assert all(a["status"] == "downloaded" for a in count_atts[:10])
         assert count_atts[10]["status"] == "skipped" and count_atts[10]["reason"] == "too_many_files"
 
-        # Per-message total byte cap (>4 MiB across 5 x 950 KB files)
+        # Per-message total byte cap without Content-Length (>4 MiB across 5 x 950 KB files)
         h["send_event"]("ev_bytes", {
             "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
             "text": "<@U1> bytes", "ts": "1700000023.000100",
@@ -626,12 +657,29 @@ def test_3_unsupported_invalid_oversized_traversal_and_unauth_dedup_guards(monke
         assert [a["status"] for a in byte_atts[:4]] == ["downloaded"] * 4
         assert byte_atts[4]["status"] == "skipped" and byte_atts[4]["reason"] == "message_size_limit"
 
-        # Verify unauthorized + declared-oversize + duplicate never hit /ok.txt (only the 10 in ev_count did)
+        # Rejected UTF-16 files still consume the 4 MiB message budget and stop further downloads
+        h["send_event"]("ev_utf16_budget", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
+            "text": "<@U1> utf16", "ts": "1700000024.000100",
+            "files": [
+                {"id": f"FU16_{i}", "name": f"u{i}.csv", "mimetype": "text/csv", "url_private_download": "https://files.slack.com/utf16_chunk.csv"}
+                for i in range(6)
+            ],
+        })
+        utf16_atts = json.loads(ch_q.get(timeout=5)["params"]["meta"]["attachments"])
+        assert [a["reason"] for a in utf16_atts[:4]] == ["not_utf8"] * 4
+        assert utf16_atts[4]["reason"] == "message_size_limit"
+        assert utf16_atts[5]["reason"] == "message_size_limit"
+
+        # Verify unauthorized + declared-oversize + duplicate never hit /ok.txt,
+        # and the 6th UTF-16 file never hit the network once the message budget reached 0
         with h["req_lock"]:
             ok_hits = [r for r in h["requests"] if r["path"] == "/ok.txt"]
+            utf16_hits = [r for r in h["requests"] if r["path"] == "/utf16_chunk.csv"]
             dup_hits = len(h["requests"]) - before_dup
         assert len(ok_hits) == 10
-        assert dup_hits == 15  # 10 from ev_count + 5 from ev_bytes, 0 from duplicate
+        assert len(utf16_hits) == 5
+        assert dup_hits == 20  # 10 from ev_count + 5 from ev_bytes + 5 from ev_utf16_budget, 0 from duplicate
         proc.terminate()
 
 
@@ -762,3 +810,82 @@ assert dest.exists()
         env=env, capture_output=True, text=True, timeout=10,
     )
     assert res.returncode == 0, res.stderr
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="The local inbox uses owner-only Unix sockets")
+def test_7_failed_codex_delivery_does_not_restore_receipt_to_replacement_checkout(monkeypatch, tmp_path):
+    started = tmp_path / "codex_started"
+    release = tmp_path / "codex_release"
+    blocking_fail_codex = (
+        f"#!/bin/sh\n"
+        f"touch {json.dumps(str(started))}\n"
+        f"i=0\n"
+        f"while [ ! -f {json.dumps(str(release))} ] && [ $i -lt 500 ]; do\n"
+        f"  sleep 0.02\n"
+        f"  i=$((i + 1))\n"
+        f"done\n"
+        f"exit 1\n"
+    )
+    routes = {
+        ("files.slack.com", "/secret.md"): (200, {"Content-Type": "text/markdown"}, b"# Confidential A\n"),
+    }
+    with _slack_harness(monkeypatch, routes, sessions=["main"], codex_script=blocking_fail_codex) as h:
+        repo_b = h["root"] / "repo_b"
+        _init_repo(repo_b)
+
+        # 1. Queue an attachment receipt for checkout A while unarmed
+        h["send_event"]("ev_secret_a", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
+            "text": "<@U1> secret for A", "ts": "1700000050.000100",
+            "files": [
+                {"id": "FSEC", "name": "secret.md", "mimetype": "text/markdown", "url_private_download": "https://files.slack.com/secret.md"},
+            ],
+        })
+        deadline = time.monotonic() + 5.0
+        slack_dir = h["config_root"] / "forge" / "slack"
+        while time.monotonic() < deadline:
+            pending_files = list(slack_dir.glob("pending-*.json"))
+            if pending_files and "ev_secret_a" in pending_files[0].read_text(encoding="utf-8"):
+                break
+            time.sleep(0.02)
+        else:
+            raise AssertionError("Timed out waiting for queued attachment receipt in pending file")
+
+        # 2. Bind Codex from checkout A; fake codex blocks before failing
+        bind_proc = subprocess.Popen(
+            [sys.executable, "-m", "forge.slack", "bind", "main", "--thread", str(uuid.uuid4())],
+            cwd=h["checkout"], env=h["base_env"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        try:
+            _wait_for_path(started)
+
+            # 3. While Codex delivery is blocked, reassign session "main" to repo_b and force reload
+            _write_slack_toml(h["config_root"], {repo_b: ["main"]})
+            status_res = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "status", "--json"],
+                cwd=repo_b, env=h["base_env"], capture_output=True, text=True, timeout=5,
+            )
+            assert status_res.returncode == 0
+
+            # 4. Release fake codex so delivery fails and hits the restoration path
+            release.touch()
+            bind_proc.communicate(timeout=5)
+            assert bind_proc.returncode != 0
+        finally:
+            if bind_proc.poll() is None:
+                bind_proc.kill()
+                bind_proc.wait(timeout=3)
+
+        # 5. Replacement checkout B must NOT receive checkout A's restored attachment receipt
+        wait_b = h["start_wait"]("main", cwd=repo_b)
+        h["send_event"]("ev_after_codex", {
+            "type": "message", "channel": "C1", "user": "U1",
+            "text": "<@U1> clean message for B", "ts": "1700000051.000100",
+        })
+        out, _ = wait_b.communicate(timeout=5)
+        assert wait_b.returncode == 0
+        got = json.loads(out)
+        assert got["event_id"] == "ev_after_codex"
+        assert "attachments" not in got
