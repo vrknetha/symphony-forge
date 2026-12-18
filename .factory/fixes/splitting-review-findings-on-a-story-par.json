@@ -168,7 +168,7 @@
     },
     "status": "blocked"
   },
-  "round": 7,
+  "round": 8,
   "scope": [
     "src/forge/close.py",
     "src/forge/task.py",
@@ -284,6 +284,11 @@
       "choice": "more",
       "round": 7,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-18T18:36:20.306988+00:00",
+      "round": 8,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -296,12 +301,10 @@
     "worker_round": 7
   },
   "stuck": {
-    "close": "7d503aca-6607-46a2-92b3-951ac1fba1a1",
-    "head": "0a910920e6e8c76f877ca1cec4d2e541bf41b4b7",
-    "keys": {
-      "the open P0 not done: restrict small-fix clubbing to unstarted tasks in the intended story in src/forge/plan_scope.py": 3
-    },
-    "round": 6
+    "close": "3ca30d71-b7e3-4b4b-9d49-42d4eef2bd40",
+    "head": "07e85a6fde27c37248ac5f91c0a82fa1405ea749",
+    "keys": {},
+    "round": 7
   },
   "touch_ids": [
     "39777d965a36745492b3a195",
