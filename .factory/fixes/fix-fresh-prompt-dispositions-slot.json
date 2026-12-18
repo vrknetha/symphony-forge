@@ -14,13 +14,26 @@
     "origin": "78d872aaa",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T21:04:44.946084+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T21:04:59.240587+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "b292ff7b339e4415b6780c33d500abf3eb7450b9",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Commit 78d872aaa passed all earlier finding blocks into the dispositions slot of fresh_prompt, leaking Advisory notes into the settled-dispositions section and breaking test_cold_read_blocking_notes.py::test_1_only_blocking_notes_need_another_round[unmarked-blocking-init]."
+  "why": "Commit 78d872aaa passed all earlier finding blocks into the dispositions slot of fresh_prompt, leaking Advisory notes into the settled-dispositions section and breaking test_cold_read_blocking_notes.py::test_1_only_blocking_notes_need_another_round[unmarked-blocking-init].",
+  "worker": "antigravity"
 }
