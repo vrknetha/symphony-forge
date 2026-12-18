@@ -42,41 +42,49 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Functional. `src/forge/workqueue.py:239-245` marks only the moved item. Moving A after B saves `B *A`. The starred-first rule in `plans/FORGE-THROUGHPUT-1.md:34` puts A before B again. Preserve the requested relative order and prove it through the actual move command.
    Case: normal use - The owner moves a ready pull request behind another ready pull request.
    Gain 5, Work 2, Harm 3
+   Disposition: keep Amended MERGES to preserve saved relative order in forge.queueOrder whenever any item is starred (so B *A keeps B before A) and prove it through workqueue.move without changing row["moved"].
 
 2. Blocking: Not done: item 1 orders worker launches without guaranteeing merge order.
    Raise: Functional. `src/forge/runner.py:972-1096` launches independent land processes for ready items outside a batch. `src/forge/merge.py:389-421` serializes direct merges only when each process reaches submission. GitHub queue submissions have no such lock. Replacing the sort at `runner.py:972` lets a lower-priority process finish its checks and submit first. Enforce priority at admission and test the observed submission order.
    Case: normal use - Two ready pull requests have different check durations in a repository without shared batch checks.
    Gain 5, Work 3, Harm 3
+   Disposition: keep Amended MERGES to admit only one non-batch merge_ready item at a time in priority order (deferring lower-priority ones via waiting) and prove observed submission order with different check durations.
 
 3. Blocking: Item 1 counts children that cannot start after their prerequisite merges.
    Raise: Plan gap. `plans/FORGE-THROUGHPUT-1.md:35` counts unstarted parts with one remaining prerequisite. `src/forge/workqueue.py:533-546` also excludes owner holds and plan waits. A parent with three paused children would outrank one that releases two runnable children. Reuse the eligibility information already obtained at `src/forge/runner.py:821-827` and exclude those waits.
    Case: normal use - The owner pauses an approved story while another story has work waiting on a merge.
    Gain 4, Work 2, Harm 3
+   Disposition: keep Amended MERGES to reuse the runner's existing eligibility.parts (lines 821/878) instead of re-reading plans, excluding children with hold or plan_wait.
 
 4. Blocking: Item 2 gives contradictory rules for documentation-only pull requests.
    Raise: Plan gap. `src/forge/templates/review-tests.py:334-351` emits `docs-only=true`, `reuse=true`, and an empty parent conclusion together. `plans/FORGE-THROUGHPUT-1.md:41-43` requires that combination to pass and to fail. Give documentation-only skips an explicit exception and require a successful parent conclusion for all other reuse. Test the actual selector outputs against the generated gate.
    Case: normal use - A documentation-only pull request has no required tests.
    Gain 5, Work 2, Harm 3
+   Disposition: keep Amended CI-REUSE to exempt docs-only=true with skipped tests from the parent-conclusion check while requiring parent-conclusion=success for all non-docs-only reuse, and test actual review-tests.py outputs against the gate.
 
 5. Blocking: Unproven: item 2 cannot promise that rerunning failed jobs executes the matrix.
    Raise: Plan gap. `src/forge/land.py:816` uses `gh run rerun --failed`. [GitHub reruns failed jobs and their dependents](https://docs.github.com/en/rest/actions/workflow-runs#re-run-failed-jobs-from-a-workflow-run). After a reused failure, only the result job failed. The successful selector and skipped matrix are upstream. The attempt check at `src/forge/templates/review-tests.py:206-208` therefore never executes. The proposed selector test would pass while this retry repeats the inherited failure. Distinguish full reruns from failed-job reruns and pin the recovery behavior.
    Case: normal use - A developer reruns failed jobs after a record-only commit inherits a failed result.
    Gain 4, Work 2, Harm 3
+   Disposition: keep Amended CI-REUSE to distinguish full reruns (GITHUB_RUN_ATTEMPT > 1 runs matrix) from failed-job reruns (repeats inherited failure), print a full-rerun message in tests-passed, pin land._interruption returning False, and keep tests skipped on reused failures.
 
 6. Blocking: Item 2 incorrectly defines when a single-group workflow can collapse.
    Raise: Plan gap. `plans/FORGE-THROUGHPUT-1.md:43` uses group counts alone. `src/forge/prcheck.py:838-859` also requires the same runner and no database tests. Removing those conditions would bypass database selection or allocate a separate test runner before documentation detection. Retain both exceptions.
    Case: normal use - A client configures one test group and a separate test machine or database tests.
    Gain 4, Work 1, Harm 3
+   Disposition: keep Amended CI-REUSE to retain the exact single-group collapse guard (groups == shared_groups == 1 and test_runner == regular_runner and not db_tests).
 
 7. Blocking: Trap: the proposed workflow change breaks existing verification: item 4.
    Raise: Gate. `tests/test_fix_gate_on_split_checks.py:124-129` compares the generated jobs with `.github/workflows/forge.yml:57-59,138-150`, which the task omits. Also, `tests/workflow_expression.py:11-18` cannot evaluate the new reuse output referenced by the condition exercised at `tests/test_pr_group_cancellation.py:25-28`. Include the synchronized workflow and expression helper in CI-REUSE, preserving both checks.
    Case: normal use - The builder changes the template and runs the existing workflow tests.
    Gain 4, Work 2, Harm 2
+   Disposition: keep Added .github/workflows/forge.yml to CI-REUSE Scope and tests/workflow_expression.py and tests/test_pr_group_cancellation.py to its Tests, preserving both checks.
 
 8. Blocking: Unproven: item 3 misses the common unchanged-base round with new task commits.
    Raise: Test. `src/forge/box_ssh_rounds.py:379` fetches both HEAD and the default-branch ref. When the remote already has the current base, the incremental bundle omits that ref. Resolving `base_tip` locally as specified at `plans/FORGE-THROUGHPUT-1.md:45` does not fix the remote fetch. Tests with an older remote base and an empty delta can both pass while every unchanged-base build retries with a full bundle. Prove a successful incremental-only transfer with an unchanged base and a newer task HEAD.
    Case: normal use - A second build round starts before another pull request merges.
    Gain 4, Work 2, Harm 2
+   Disposition: keep Amended SSH-BUNDLE to omit +{base}:{base} from the remote fetch when the incremental bundle omits base, and added a test proving single-transfer incremental bundle creation with an unchanged base and newer task HEAD.
 
 9. Advisory: A retried batch retains its old priority order.
    Raise: Functional. `src/forge/runner_batch.py:136-156` rebuilds held batches in saved member order, regardless of the new candidate sort. `src/forge/runner.py:967-968` submits the first saved member. Apply current priorities when preparing a fresh shared check while preserving the order of an already checked combination.
