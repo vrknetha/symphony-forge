@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-18T12:51:29.151277+00:00",
   "branch": "task/FORGE-SLACK-FILES-1-ATTACHMENTS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T12:03:16.080911+00:00",
@@ -15,7 +16,19 @@
     {
       "at": "2026-12-18T12:51:29.137925+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T12:52:06.982015+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "e94f3f9ef42c825762d180bad7aa5cb8d1dfff76",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
