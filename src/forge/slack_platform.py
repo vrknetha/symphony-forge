@@ -11,9 +11,11 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import signal
 import socket
 import stat
 import subprocess
+import sys
 from threading import Lock
 import time
 from typing import Any, Iterator
@@ -372,19 +374,13 @@ def windows_acl_remediation(
     return problem, " && ".join(cmds)
 
 
-def _windows_current_user_sid() -> str:
-    global _CACHED_WINDOWS_USER_SID
-    if _CACHED_WINDOWS_USER_SID is not None:
-        return _CACHED_WINDOWS_USER_SID
-
+def _windows_process_user_sid(process_handle: int) -> str:
     class _SID_AND_ATTRIBUTES(ctypes.Structure):
         _fields_ = [("Sid", ctypes.c_void_p), ("Attributes", ctypes.wintypes.DWORD)]
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
 
-    kernel32.GetCurrentProcess.argtypes = []
-    kernel32.GetCurrentProcess.restype = ctypes.wintypes.HANDLE
     kernel32.CloseHandle.argtypes = [ctypes.wintypes.HANDLE]
     kernel32.CloseHandle.restype = ctypes.wintypes.BOOL
     kernel32.LocalFree.argtypes = [ctypes.c_void_p]
@@ -411,7 +407,7 @@ def _windows_current_user_sid() -> str:
     advapi32.ConvertSidToStringSidW.restype = ctypes.wintypes.BOOL
 
     token = ctypes.wintypes.HANDLE()
-    if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), _TOKEN_QUERY, ctypes.byref(token)):
+    if not advapi32.OpenProcessToken(process_handle, _TOKEN_QUERY, ctypes.byref(token)):
         raise OSError(f"OpenProcessToken failed with error {ctypes.get_last_error()}")
     try:
         needed = ctypes.wintypes.DWORD(0)
@@ -426,14 +422,22 @@ def _windows_current_user_sid() -> str:
         if not advapi32.ConvertSidToStringSidW(user.Sid, ctypes.byref(str_ptr)):
             raise OSError(f"ConvertSidToStringSidW failed with error {ctypes.get_last_error()}")
         try:
-            sid = ctypes.wstring_at(str_ptr.value)
+            return ctypes.wstring_at(str_ptr.value)
         finally:
             kernel32.LocalFree(str_ptr)
     finally:
         kernel32.CloseHandle(token)
 
-    _CACHED_WINDOWS_USER_SID = sid
-    return sid
+
+def _windows_current_user_sid() -> str:
+    global _CACHED_WINDOWS_USER_SID
+    if _CACHED_WINDOWS_USER_SID is not None:
+        return _CACHED_WINDOWS_USER_SID
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetCurrentProcess.argtypes = []
+    kernel32.GetCurrentProcess.restype = ctypes.wintypes.HANDLE
+    _CACHED_WINDOWS_USER_SID = _windows_process_user_sid(kernel32.GetCurrentProcess())
+    return _CACHED_WINDOWS_USER_SID
 
 
 def _windows_is_admin() -> bool:
@@ -1120,3 +1124,61 @@ def codex_subprocess_kwargs(
     env["PATH"] = ";".join(safe_dirs)
     env["NoDefaultCurrentDirectoryInExePath"] = "1"
     return {"cwd": str(receipt_dir), "env": env}
+
+
+def configure_stdio() -> None:
+    """Reconfigure standard streams to UTF-8 (errors='replace') when supported."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8", errors="replace")
+
+
+def spawn_background_listener(log_path: Path) -> tuple[subprocess.Popen[Any], int]:
+    """Open private append log and spawn a detached background forge-slack listener."""
+    if os.name == "nt":
+        reject_reparse_point(log_path)
+    created = False
+    base_flags = os.O_WRONLY | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        log_fd = os.open(log_path, base_flags | os.O_CREAT | os.O_EXCL, 0o600)
+        created = True
+    except FileExistsError:
+        if os.name == "nt":
+            reject_reparse_point(log_path)
+        log_fd = os.open(log_path, base_flags, 0o600)
+    try:
+        if created and os.name == "nt":
+            restrict_private_path(log_path, is_dir=False)
+        info = os.fstat(log_fd)
+        private(log_path, info, stat.S_IFREG, 0o600)
+        log_offset = info.st_size
+        spawn_kwargs: dict[str, Any] = (
+            {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
+            if os.name == "nt"
+            else {"start_new_session": True}
+        )
+        proc = subprocess.Popen(
+            [sys.executable, "-P", "-m", "forge.slack", "listen"],
+            stdin=subprocess.DEVNULL,
+            stdout=log_fd,
+            stderr=log_fd,
+            close_fds=True,
+            **spawn_kwargs,
+        )
+    finally:
+        os.close(log_fd)
+    return proc, log_offset
+
+
+def stop_listener_process(pid: int, inbox_path: Path) -> bool:
+    """Ask the running listener to shut down cleanly (SIGTERM on POSIX, loopback RPC on Windows)."""
+    if os.name == "nt":
+        from forge import slack_inbox
+
+        return slack_inbox.request_shutdown(inbox_path)
+    try:
+        os.kill(pid, signal.SIGTERM)
+        return True
+    except ProcessLookupError:
+        return False

@@ -1,11 +1,12 @@
 """Run the Slack listener and local coordinator session inbox."""
 import argparse
+import ctypes
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
 import re
 import shlex
-import signal
 import stat
 import subprocess
 import sys
@@ -14,6 +15,7 @@ import time
 import tomllib
 
 from forge import machine, repo, slack_inbox, slack_platform
+from forge.adapters import process_control
 from forge.state import settings as forge_settings
 
 MANIFEST = Path(__file__).with_name("templates") / "slack-app-manifest.json"
@@ -312,10 +314,10 @@ def _sanitize_log_text(text: str, data: dict) -> str:
 
 
 def _log_size(log_path: Path) -> int:
-    if not log_path.exists():
+    info = slack_platform.lstat_if_exists(log_path)
+    if info is None:
         return 0
     try:
-        info = log_path.lstat()
         slack_inbox.private(log_path, info, stat.S_IFREG, 0o600)
         return info.st_size
     except (OSError, ValueError):
@@ -323,12 +325,10 @@ def _log_size(log_path: Path) -> int:
 
 
 def _read_log_lines(log_path: Path, offset: int, data: dict) -> list[str]:
-    if not log_path.exists():
+    if slack_platform.lstat_if_exists(log_path) is None:
         return []
     try:
-        fd = os.open(log_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as stream:
-            slack_inbox.private(log_path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+        with slack_platform.open_private_read(log_path, binary=True) as stream:
             stream.seek(offset)
             chunk = stream.read(4096).decode("utf-8", errors="replace")
     except (OSError, ValueError):
@@ -459,55 +459,83 @@ def _format_status(report: dict) -> str:
     return "\n".join(lines)
 
 
+def _process_started_after(recorded: dict | None, launch_epoch: float) -> bool:
+    if not recorded or "started" not in recorded:
+        return False
+    if os.name == "nt":
+        try:
+            started_ft = int(recorded["started"])
+        except (TypeError, ValueError):
+            return False
+        return (started_ft / 10_000_000) - 11644473600 >= launch_epoch - 2.0
+    try:
+        dt = datetime.strptime(str(recorded["started"]), "UTC %a %b %d %H:%M:%S %Y")
+    except ValueError:
+        return False
+    return dt.replace(tzinfo=timezone.utc).timestamp() >= launch_epoch - 2.0
+
+
 def _start_background_listener(directory: Path, data: dict) -> int:
     inbox_path = slack_inbox.inbox(directory, data["user_id"])
     if slack_inbox.is_lock_held(inbox_path) or slack_inbox.query_status(inbox_path) is not None:
         raise ValueError("That Slack listener is already running.")
     log_path = slack_inbox.log_file(directory)
-    log_fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
-    try:
-        info = os.fstat(log_fd)
-        slack_inbox.private(log_path, info, stat.S_IFREG, 0o600)
-        log_offset = info.st_size
-        proc = subprocess.Popen(
-            [sys.executable, "-P", "-m", "forge.slack", "listen"],
-            stdin=subprocess.DEVNULL,
-            stdout=log_fd,
-            stderr=log_fd,
-            start_new_session=True,
-            close_fds=True,
-        )
-    finally:
-        os.close(log_fd)
+    pid_path = slack_inbox.pid_file(directory, data["user_id"])
+    launch_epoch = time.time()
+    proc, log_offset = slack_platform.spawn_background_listener(log_path)
     deadline = time.monotonic() + BACKGROUND_START_TIMEOUT
+    launcher_exited_at: float | None = None
     while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            detail = _read_startup_error(log_path, log_offset, data)
-            if detail:
-                raise ValueError(f"Slack listener failed to start ({detail}). Check {log_path} for details.")
-            raise ValueError(f"Slack listener failed to start. Check {log_path} for details.")
         live = slack_inbox.query_status(inbox_path)
-        if live is not None and live.get("pid") == proc.pid and live.get("connected"):
-            print(f"Slack listener started in the background (pid {proc.pid}).")
-            return 0
+        if live is not None and live.get("connected"):
+            live_pid = live.get("pid")
+            if isinstance(live_pid, int) and (
+                live_pid == proc.pid
+                or (
+                    slack_inbox.read_pid_file(pid_path) == live_pid
+                    and _inspect_listener_pid(live_pid) is True
+                    and _process_started_after(process_control.identity(live_pid), launch_epoch)
+                )
+            ):
+                print(f"Slack listener started in the background (pid {live_pid}).")
+                return 0
+        rc = proc.poll()
+        if rc is not None:
+            if not slack_inbox.is_lock_held(inbox_path) and live is None:
+                detail = _read_startup_error(log_path, log_offset, data)
+                if rc != 0 or detail:
+                    if detail:
+                        raise ValueError(f"Slack listener failed to start ({detail}). Check {log_path} for details.")
+                    raise ValueError(f"Slack listener failed to start. Check {log_path} for details.")
+                if launcher_exited_at is None:
+                    launcher_exited_at = time.monotonic()
+                elif time.monotonic() - launcher_exited_at >= 2.0:
+                    raise ValueError(f"Slack listener failed to start. Check {log_path} for details.")
+            else:
+                launcher_exited_at = None
         time.sleep(0.05)
-    proc.terminate()
-    try:
-        proc.wait(timeout=2)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait(timeout=2)
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait(timeout=2)
     raise ValueError(
         f"Slack listener did not connect to Slack within {int(BACKGROUND_START_TIMEOUT)}s. "
         f"Check {log_path} for details."
     )
 
 
+def _is_forge_slack_exe(token: str) -> bool:
+    base = token.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    return base in ("forge-slack", "forge-slack.exe")
+
+
 def _is_listener_cmdline(tokens: list[str]) -> bool:
     if not tokens:
         return False
-    first = tokens[0]
-    if first == "forge-slack" or first.endswith("/forge-slack"):
+    if _is_forge_slack_exe(tokens[0]):
         return tokens[1:] == ["listen"]
     idx = 1
     while idx < len(tokens):
@@ -523,11 +551,117 @@ def _is_listener_cmdline(tokens: list[str]) -> bool:
         if tok.startswith("-"):
             idx += 2 if tok in ("-W", "-X") else 1
             continue
-        return (tok == "forge-slack" or tok.endswith("/forge-slack")) and tokens[idx + 1:] == ["listen"]
+        return _is_forge_slack_exe(tok) and tokens[idx + 1:] == ["listen"]
     return False
 
 
+def _windows_split_cmdline(cmdline: str) -> list[str]:
+    if not cmdline.strip():
+        return []
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
+    shell32.CommandLineToArgvW.argtypes = [ctypes.wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+    shell32.CommandLineToArgvW.restype = ctypes.POINTER(ctypes.wintypes.LPWSTR)
+    argc = ctypes.c_int(0)
+    argv_ptr = shell32.CommandLineToArgvW(cmdline, ctypes.byref(argc))
+    if not argv_ptr:
+        return []
+    try:
+        return [argv_ptr[i] for i in range(argc.value)]
+    finally:
+        kernel32.LocalFree(argv_ptr)
+
+
+def _windows_process_cmdline(handle: int, pid: int) -> str | None:
+    class _UNICODE_STRING(ctypes.Structure):
+        _fields_ = [
+            ("Length", ctypes.wintypes.USHORT),
+            ("MaximumLength", ctypes.wintypes.USHORT),
+            ("Buffer", ctypes.c_void_p),
+        ]
+
+    ntdll = ctypes.WinDLL("ntdll", use_last_error=True)
+    ntdll.NtQueryInformationProcess.argtypes = [
+        ctypes.wintypes.HANDLE,
+        ctypes.wintypes.ULONG,
+        ctypes.c_void_p,
+        ctypes.wintypes.ULONG,
+        ctypes.POINTER(ctypes.wintypes.ULONG),
+    ]
+    ntdll.NtQueryInformationProcess.restype = ctypes.wintypes.ULONG
+
+    needed = ctypes.wintypes.ULONG(0)
+    size = 1024
+    for _ in range(3):
+        buf = ctypes.create_string_buffer(size)
+        status = ntdll.NtQueryInformationProcess(handle, 60, buf, size, ctypes.byref(needed))
+        if status == 0:
+            us = _UNICODE_STRING.from_buffer_copy(buf.raw[:ctypes.sizeof(_UNICODE_STRING)])
+            if not us.Buffer or not us.Length:
+                return ""
+            return ctypes.wstring_at(us.Buffer, us.Length // 2)
+        if status in (0xC0000004, 0xC0000023, 0x80000005) and needed.value > size:
+            size = needed.value
+            continue
+        break
+
+    try:
+        ps_path = Path(slack_platform._windows_icacls_exe()).parent / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    except OSError:
+        return None
+    if not ps_path.is_file():
+        return None
+    clean_env = {k: v for k, v in os.environ.items() if k.upper() not in slack_platform._TOKEN_ENV_VARS}
+    try:
+        result = subprocess.run(
+            [str(ps_path), "-NoProfile", "-Command", f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine"],
+            env=clean_env,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or None
+
+
 def _inspect_listener_pid(pid: int) -> bool | None:
+    if os.name == "nt":
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.argtypes = (ctypes.wintypes.DWORD, ctypes.wintypes.BOOL, ctypes.wintypes.DWORD)
+        kernel32.OpenProcess.restype = ctypes.wintypes.HANDLE
+        kernel32.GetProcessTimes.argtypes = (
+            ctypes.wintypes.HANDLE, *([ctypes.POINTER(ctypes.wintypes.FILETIME)] * 4),
+        )
+        kernel32.GetProcessTimes.restype = ctypes.wintypes.BOOL
+        kernel32.CloseHandle.argtypes = (ctypes.wintypes.HANDLE,)
+        kernel32.CloseHandle.restype = ctypes.wintypes.BOOL
+        handle = kernel32.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return None if ctypes.get_last_error() == 87 else False
+        try:
+            created, exited, kernel, user = (ctypes.wintypes.FILETIME() for _ in range(4))
+            if not kernel32.GetProcessTimes(
+                handle, ctypes.byref(created), ctypes.byref(exited), ctypes.byref(kernel), ctypes.byref(user),
+            ):
+                return False
+            if exited.dwLowDateTime or exited.dwHighDateTime:
+                return None
+            try:
+                proc_sid = slack_platform._windows_process_user_sid(handle)
+                my_sid = slack_platform._windows_current_user_sid()
+            except OSError:
+                return False
+            if proc_sid.upper() != my_sid.upper():
+                return False
+            cmdline = _windows_process_cmdline(handle, pid)
+            if not cmdline:
+                return False
+            return _is_listener_cmdline(_windows_split_cmdline(cmdline))
+        finally:
+            kernel32.CloseHandle(handle)
     if Path("/proc").is_dir():
         proc_dir = Path(f"/proc/{pid}")
         try:
@@ -585,7 +719,7 @@ def _stop_listener(directory: Path, data: dict) -> int:
     inbox_path = slack_inbox.inbox(directory, data["user_id"])
     lock_held = slack_inbox.is_lock_held(inbox_path)
     live = slack_inbox.query_status(inbox_path)
-    if not pid_path.exists():
+    if slack_platform.lstat_if_exists(pid_path) is None:
         if lock_held:
             raise ValueError(
                 "A live Slack listener holds the inbox lock without a PID file (likely an older "
@@ -596,7 +730,7 @@ def _stop_listener(directory: Path, data: dict) -> int:
         return 0
     pid = slack_inbox.read_pid_file(pid_path)
     if not lock_held:
-        pid_path.unlink(missing_ok=True)
+        slack_platform.unlink_retry(pid_path)
         print("Slack listener is already stopped (removed stale PID file).")
         return 0
     if live is None:
@@ -616,16 +750,22 @@ def _stop_listener(directory: Path, data: dict) -> int:
         )
     log_path = slack_inbox.log_file(directory)
     log_offset = _log_size(log_path)
-    try:
-        os.kill(pid, signal.SIGTERM)
-    except ProcessLookupError:
-        pid_path.unlink(missing_ok=True)
+    recorded = process_control.identity(pid)
+    if recorded is None:
+        slack_platform.unlink_retry(pid_path)
         print("Slack listener is already stopped.")
         return 0
+    if not slack_platform.stop_listener_process(pid, inbox_path):
+        if process_control._alive(recorded) is False and not slack_inbox.is_lock_held(inbox_path):
+            slack_platform.unlink_retry(pid_path)
+            print("Slack listener is already stopped.")
+            return 0
+        raise ValueError(f"Could not request shutdown for Slack listener (pid {pid}).")
     deadline = time.monotonic() + STOP_TIMEOUT
     while time.monotonic() < deadline:
-        alive = _inspect_listener_pid(pid) is True
-        if (not alive and not pid_path.exists() and not inbox_path.exists()
+        if (process_control._alive(recorded) is False
+                and slack_platform.lstat_if_exists(pid_path) is None
+                and slack_platform.lstat_if_exists(inbox_path) is None
                 and not slack_inbox.is_lock_held(inbox_path)):
             close_detail = _read_shutdown_error(log_path, log_offset, data)
             if close_detail:
@@ -749,6 +889,7 @@ def channel_session(path: Path, channel: str, session: str, *, checkout: str | N
 
 
 def main(argv=None) -> int:
+    slack_platform.configure_stdio()
     raw_args = list(sys.argv[1:] if argv is None else argv)
     is_setup = any(arg == "setup" for arg in raw_args)
     parser = _SafeArgumentParser(
@@ -762,8 +903,9 @@ def main(argv=None) -> int:
   2. Install the app to your workspace and invite its bot to each project channel.
   3. Generate a Socket Mode app-level token (`xapp-`, scope `connections:write`)
      and copy the bot OAuth token (`xoxb-`).
-  4. Create ~/.config/forge/slack.toml (or $XDG_CONFIG_HOME/forge/slack.toml)
-     with mode 0600 before adding tokens:
+  4. Create ~/.config/forge/slack.toml (or $XDG_CONFIG_HOME/forge/slack.toml;
+     %APPDATA%\\forge\\slack.toml on Windows) with mode 0600 (owner-only
+     permissions on Windows) before adding tokens:
 
        app_token = "xapp-..."
        bot_token = "xoxb-..."
@@ -880,9 +1022,6 @@ def main(argv=None) -> int:
     if args.command == "manifest":
         print(MANIFEST.read_text(encoding="utf-8"), end="")
         return 0
-    if args.command != "setup" and os.name != "posix":
-        print("forge-slack requires a Unix system.", file=sys.stderr)
-        return 1
     directory = config_dir()
     try:
         if args.command == "setup":
