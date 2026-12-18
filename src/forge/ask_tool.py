@@ -45,6 +45,22 @@ _CODEX_TYPED = re.compile(
     r"(?:(?P<switch>switch)(?:\s+(?P<tool>claude|codex|antigravity))?|(?P<choice>more|split|accept|same|narrow))\s*$",
     re.I,
 )
+_SLACK_RESOLVE_PREFIX = re.compile(
+    r"^\s*(?:<@[UW][A-Za-z0-9]+(?:\|[^>\s]*)?>(?:[ \t]+[^\s:]+:)?[ \t]+)?"
+)
+_SLACK_TS = re.compile(r"^(\d+)(?:\.(\d+))?$")
+_BUILDERS = ("claude", "codex", "antigravity")
+_RESOLVE_OPTION_SETS: frozenset[frozenset[str]] = frozenset({
+    frozenset({"One more round", "Split", "Accept"}),
+    frozenset({"One more round", "Accept"}),
+    *(
+        frozenset({f"Switch to {other.title()}", f"Keep {current.title()} for one more round", "Narrow", *extra})
+        for current in _BUILDERS
+        for other in _BUILDERS
+        if other != current
+        for extra in ((), ("Split",))
+    ),
+})
 _BULLET = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+(.+?)\s*$")
 _INLINE_OPTIONS = re.compile(r"^\s*(?:options|choices)\s*:\s*(.+?)\s*$", re.I)
 
@@ -199,15 +215,34 @@ def parse_codex_typed_resolve(text: str) -> dict[str, str] | None:
     return {"target": match.group("target"), "choice": choice, "tool": tool}
 
 
-def is_resolve_exchange(tool_name: str, payload: dict[str, Any] | None = None) -> bool:
-    """Return True when a host question-tool call carries resolve-eligible options or id."""
-    if tool_name not in HOST_TOOLS.values():
+def parse_slack_resolve(text: object) -> dict[str, str] | None:
+    """Parse an owner Slack resolve reply with an optional single @mention prefix."""
+    if not isinstance(text, str):
+        return None
+    body = _SLACK_RESOLVE_PREFIX.sub("", text, count=1)
+    return parse_codex_typed_resolve(body)
+
+
+def is_resolve_question(question: object) -> bool:
+    """Return True when a single question offers a complete Forge resolve option set."""
+    if not isinstance(question, dict):
         return False
-    if not isinstance(payload, dict):
-        return True
-    known = set(REVIEW_OPTIONS) | set(STUCK_OPTIONS)
-    raw = str(payload)
-    return "resolve_" in raw or any(label in raw for label in known)
+    raw = question.get("options")
+    if not isinstance(raw, list):
+        return False
+    labels = _option_labels(raw)
+    return len(labels) == len(raw) == len(set(labels)) and frozenset(labels) in _RESOLVE_OPTION_SETS
+
+
+def is_resolve_exchange(tool_name: str, payload: dict[str, Any] | None = None) -> bool:
+    """Return True when a host question-tool call carries at least one complete resolve option set."""
+    if tool_name not in HOST_TOOLS.values() or not isinstance(payload, dict):
+        return False
+    if "options" in payload:
+        return is_resolve_question(payload)
+    tool_input = payload.get("tool_input")
+    questions = tool_input.get("questions") if isinstance(tool_input, dict) else None
+    return isinstance(questions, list) and any(is_resolve_question(q) for q in questions)
 
 
 # --- Bounded resolve-exchange store and CAPTURE recorders ------------------------------
@@ -265,6 +300,9 @@ def _prune_store(store: Path) -> None:
 
 
 def _write_exchange(top: Path, key: str, record: dict[str, Any]) -> Path | None:
+    now_ts = datetime.now(timezone.utc).timestamp()
+    if _parse_at(record.get("at"), now_ts) < now_ts - _MAX_AGE_SECONDS:
+        return None
     try:
         store = _store_dir(top)
         store.mkdir(parents=True, exist_ok=True)
@@ -314,17 +352,7 @@ def _option_labels(raw: object) -> list[str]:
     return labels
 
 
-def _single_answer(question: dict[str, Any], answers: dict[str, Any]) -> str:
-    qid = _clean_text(question.get("id"))
-    qtext = _clean_text(question.get("question"))
-    if qid and qid in answers:
-        raw = answers[qid]
-    elif qtext and qtext in answers:
-        raw = answers[qtext]
-    elif len(answers) == 1:
-        raw = next(iter(answers.values()))
-    else:
-        return ""
+def _answer_values(raw: object) -> list[Any] | None:
     if isinstance(raw, dict):
         values = raw.get("answers")
     elif isinstance(raw, list):
@@ -332,8 +360,18 @@ def _single_answer(question: dict[str, Any], answers: dict[str, Any]) -> str:
     elif isinstance(raw, str):
         values = [raw]
     else:
+        return None
+    return values if isinstance(values, list) else None
+
+
+def _single_answer(question: dict[str, Any], answers: dict[str, Any]) -> str:
+    qid = _clean_text(question.get("id"))
+    qtext = _clean_text(question.get("question"))
+    key = qid if qid else qtext
+    if not key or key not in answers:
         return ""
-    if not isinstance(values, list) or len(values) != 1:
+    values = _answer_values(answers[key])
+    if values is None or len(values) != 1:
         return ""
     answer = _clean_text(values[0])
     if not answer or answer == "User Skipped":
@@ -341,8 +379,32 @@ def _single_answer(question: dict[str, Any], answers: dict[str, Any]) -> str:
     return answer
 
 
+def has_ordinary_answer(payload: dict[str, Any]) -> bool:
+    """Return True when a Claude/Codex question call contains an answered non-resolve question."""
+    tool_input = payload.get("tool_input")
+    response = payload.get("tool_response")
+    if not isinstance(tool_input, dict) or not isinstance(response, dict):
+        return False
+    questions = tool_input.get("questions")
+    answers = response.get("answers")
+    if not isinstance(questions, list) or not isinstance(answers, dict):
+        return False
+    for question in questions:
+        if not isinstance(question, dict) or is_resolve_question(question):
+            continue
+        qid = _clean_text(question.get("id"))
+        qtext = _clean_text(question.get("question"))
+        key = qid if qid else qtext
+        if not key or key not in answers:
+            continue
+        values = _answer_values(answers[key])
+        if values and any((cleaned := _clean_text(v)) and cleaned != "User Skipped" for v in values):
+            return True
+    return False
+
+
 def record_hook_exchange(top: Path, payload: dict[str, Any], *, item: str = "") -> Path | None:
-    """Record a resolve-eligible Claude Code or Codex Plan Mode hook exchange."""
+    """Record resolve-eligible Claude Code or Codex Plan Mode hook exchanges."""
     if not isinstance(payload, dict) or _is_antigravity_payload(payload) or _is_non_owner_caller(payload):
         return None
     tool = payload.get("tool_name")
@@ -364,35 +426,45 @@ def record_hook_exchange(top: Path, payload: dict[str, Any], *, item: str = "") 
     response = payload.get("tool_response")
     if not isinstance(tool_input, dict) or not isinstance(response, dict):
         return None
-    if not _completed_payload(payload, response) or not is_resolve_exchange(tool, payload):
+    if not _completed_payload(payload, response):
         return None
     questions = tool_input.get("questions")
     answers = response.get("answers")
-    if (not isinstance(questions, list) or len(questions) != 1
-            or not isinstance(questions[0], dict) or not isinstance(answers, dict)):
+    if not isinstance(questions, list) or not questions or not isinstance(answers, dict):
         return None
-    question = questions[0]
-    multi = question.get("multiSelect")
-    is_multi = question.get("is_multi_select")
-    if (multi is not None and multi is not False) or (is_multi is not None and is_multi is not False):
+    single = len(questions) == 1
+    if single and len(answers) != 1:
         return None
-    answer = _single_answer(question, answers)
-    if not answer:
-        return None
-    record = {
-        "runtime": runtime,
-        "source": "tool",
-        "session": session,
-        "item": item,
-        "at": repo.now(),
-        "consumed": False,
-        "tool": tool,
-        "id": _clean_text(question.get("id")),
-        "question": _clean_text(question.get("question")),
-        "options": _option_labels(question.get("options")),
-        "answer": answer,
-    }
-    return _write_exchange(top, marker(runtime, session, event), record)
+    last: Path | None = None
+    for idx, question in enumerate(questions):
+        if not is_resolve_question(question):
+            continue
+        multi = question.get("multiSelect")
+        is_multi = question.get("is_multi_select")
+        if (multi is not None and multi is not False) or (is_multi is not None and is_multi is not False):
+            continue
+        options = _option_labels(question.get("options"))
+        answer = _single_answer(question, answers)
+        if not answer or answer not in options:
+            continue
+        record = {
+            "runtime": runtime,
+            "source": "tool",
+            "session": session,
+            "item": item,
+            "at": repo.now(),
+            "consumed": False,
+            "tool": tool,
+            "id": _clean_text(question.get("id")),
+            "question": _clean_text(question.get("question")),
+            "options": options,
+            "answer": answer,
+        }
+        ev = event if single else f"{event}:{idx}"
+        written = _write_exchange(top, marker(runtime, session, ev), record)
+        if written is not None:
+            last = written
+    return last
 
 
 def record_codex_typed_resolve(top: Path, payload: dict[str, Any], *, item: str = "") -> Path | None:
@@ -438,13 +510,14 @@ def record_antigravity_exchange(
     last: Path | None = None
     single = len(exchanges) == 1
     for idx, ex in enumerate(exchanges):
-        if not isinstance(ex, dict) or not is_resolve_exchange(ANTIGRAVITY_TOOL, ex):
+        if not is_resolve_question(ex):
             continue
         multi = ex.get("is_multi_select")
         if multi is not None and multi is not False:
             continue
+        options = _option_labels(ex.get("options"))
         answer = _clean_text(ex.get("answer"))
-        if not answer or answer == "User Skipped":
+        if not answer or answer == "User Skipped" or answer not in options:
             continue
         record = {
             "runtime": "antigravity",
@@ -456,7 +529,7 @@ def record_antigravity_exchange(
             "tool": ANTIGRAVITY_TOOL,
             "id": "",
             "question": _clean_text(ex.get("question")),
-            "options": _option_labels(ex.get("options")),
+            "options": options,
             "answer": answer,
         }
         ev = clean_event if single else f"{clean_event}:{idx}"
@@ -466,28 +539,51 @@ def record_antigravity_exchange(
     return last
 
 
+def _slack_ts_iso(value: object) -> str:
+    raw = _clean_text(value)
+    match = _SLACK_TS.fullmatch(raw)
+    if not match:
+        return ""
+    seconds = int(match.group(1))
+    if seconds <= 0:
+        return ""
+    micros = int((match.group(2) or "").ljust(6, "0")[:6])
+    try:
+        return datetime.fromtimestamp(seconds, tz=timezone.utc).replace(microsecond=micros).isoformat()
+    except (OverflowError, OSError, ValueError):
+        return ""
+
+
 def record_slack_message(top: Path, receipt: dict[str, Any]) -> Path | None:
     """Record an owner forge-slack resolve reply."""
     if not isinstance(receipt, dict):
         return None
+    parsed = parse_slack_resolve(receipt.get("text"))
+    if not parsed:
+        return None
+    ts_raw = _clean_text(receipt.get("ts"))
+    answer_at = _slack_ts_iso(ts_raw)
+    if not answer_at:
+        return None
     channel = _clean_text(receipt.get("channel"))
-    event_id = _clean_text(receipt.get("event_id")) or _clean_text(receipt.get("ts"))
+    event_id = _clean_text(receipt.get("event_id")) or ts_raw
     sender = _clean_text(receipt.get("sender"))
-    text = _clean_text(receipt.get("text"))
-    if not event_id or not sender or not text:
+    if not event_id or not sender:
         return None
     record = {
         "runtime": "slack",
         "source": "slack",
         "session": channel,
         "item": "",
-        "at": repo.now(),
+        "at": answer_at,
         "consumed": False,
-        "text": text,
+        "target": parsed["target"],
+        "choice": parsed["choice"],
+        "tool": parsed["tool"],
         "channel": channel,
         "event_id": event_id,
         "sender": sender,
-        "ts": _clean_text(receipt.get("ts")),
+        "ts": ts_raw,
         "thread_ts": _clean_text(receipt.get("thread_ts")),
     }
     return _write_exchange(top, marker("slack", channel or "slack", event_id), record)

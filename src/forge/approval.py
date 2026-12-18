@@ -205,8 +205,12 @@ def hook(args: Any) -> int:
             raise
         last_refusal(top).unlink(missing_ok=True)
     elif not _antigravity_input(payload):
-        if ask_tool.is_resolve_exchange(tool, payload):
+        tool_input = payload.get("tool_input")
+        questions = tool_input.get("questions") if isinstance(tool_input, dict) else None
+        if isinstance(questions, list) and any(ask_tool.is_resolve_question(q) for q in questions):
             ask_tool.record_hook_exchange(top, payload, item=_item_here(top))
+            if ask_tool.has_ordinary_answer(payload):
+                _touch(top, payload)
         else:
             _touch(top, payload)
     return 0
@@ -374,16 +378,17 @@ def _antigravity(payload: dict[str, Any]) -> int:
     except FileExistsError:
         return 0
     if action.ordinary:
-        recorded_resolve = False
-        if action.exchanges:
-            recorded_resolve = ask_tool.record_antigravity_exchange(
+        resolve_indices = {
+            number
+            for number, ex in zip(action.ordinary, action.exchanges)
+            if ask_tool.is_resolve_question(ex)
+        }
+        if resolve_indices:
+            ask_tool.record_antigravity_exchange(
                 top, action.session, action.event, action.exchanges, item=_item_here(top)
-            ) is not None
-        resolve_like = any(
-            ask_tool.is_resolve_exchange(ask_tool.ANTIGRAVITY_TOOL, ex) for ex in action.exchanges
-        )
-        if not recorded_resolve and not resolve_like:
-            for number in action.ordinary:
+            )
+        for number in action.ordinary:
+            if number not in resolve_indices:
                 _touch(top, {"session_id": action.session, "tool_use_id": f"{action.event}:{number}"})
         agy_diagnostic(top).unlink(missing_ok=True)
         return 0
