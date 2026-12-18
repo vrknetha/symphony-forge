@@ -5,7 +5,6 @@ from collections.abc import Mapping, Sequence
 import http.client
 import json
 import logging
-import os
 from pathlib import Path
 import re
 import subprocess
@@ -13,7 +12,7 @@ import sys
 from typing import Any
 from urllib.parse import urlsplit
 
-from forge import slack_format
+from forge import slack_format, slack_platform
 
 ADDRESS = re.compile(r"^(?:forge-all|<@[UW][A-Za-z0-9]+>(?:[ \t]+[^\s:]+:)?)$")
 _NAME_ADDRESS = re.compile(r"^@?([^\s:]+)(?: ([^\s:]+):)?$")
@@ -481,7 +480,7 @@ def _resolve_person(
     try:
         proc = subprocess.run(
             ["git", "config", "user.name"],
-            cwd=cwd, capture_output=True, text=True, check=False,
+            cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
         )
     except OSError:
         proc = None
@@ -542,9 +541,7 @@ def _sync_thread_tracking(
     clean_thread: str | None,
     thread_ts: str,
 ) -> None:
-    if os.name != "posix":
-        return
-    directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "forge"
+    directory = slack_platform.config_dir()
     if not (directory / "slack").exists():
         return
     from forge import slack_inbox
@@ -936,10 +933,10 @@ def claim_notice(top: Path, branch: str) -> tuple[str, str] | None:
 
 def announce_claim(top: Path, branch: str) -> None:
     details = _claim_details(top, branch)
-    if details is None or os.name != "posix":
+    if details is None:
         return
     item, notice, starter = details
-    directory = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "forge"
+    directory = slack_platform.config_dir()
     if not (directory / "slack.toml").exists():
         return
     from forge import machine, repo, slack
@@ -947,9 +944,10 @@ def announce_claim(top: Path, branch: str) -> None:
     try:
         data = slack.config(directory)
         checkout = machine.main_checkout(top)
-        project = data["projects"].get(str(checkout))
-        if project is None:
+        matched = slack_platform.find_project(data["projects"], checkout)
+        if matched is None:
             return
+        _key, project = matched
         send(data, project, notice, kind="claimed", item=item, person=starter, cwd=top)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         manual = f"forge-slack send --kind claimed --item {repo.quote(item)} {repo.quote(notice)}"
