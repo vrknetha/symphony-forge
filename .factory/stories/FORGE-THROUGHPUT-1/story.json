@@ -1,0 +1,15 @@
+{
+  "accounting_since": "2026-12-18T17:52:14.638032+00:00",
+  "doc": "plans/FORGE-THROUGHPUT-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-18T17:52:14.624370+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Faster client repo merges, CI runs, and build boxes",
+  "touch_tracking": true,
+  "touches": 0
+}
