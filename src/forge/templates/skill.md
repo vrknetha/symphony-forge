@@ -495,8 +495,9 @@ install Git hooks and keep those edits. `forge sync` can overwrite them.
 
 ## Waiting or stopped runs
 
-Keep one coordinator chat active; when the hook reports >50% context, suggest a handoff at a
-quiet moment (the owner may stay). Finish active `forge handback` rounds (native reads and
+Keep one coordinator chat active for the same work. When the hook reports more than half of the
+context window, suggest a handoff at a quiet moment after a merge or while CI runs. The owner
+may continue in the same chat. Finish active `forge handback` rounds (native reads and
 builds) in the same chat before switching, and give the next chat the item, running work and
 next step. In Claude Code, delete session timers before `/clear`.
 
@@ -512,8 +513,9 @@ Ask owner decisions with the host question tool (`ask_question` in Antigravity, 
 in Claude Code, `request_user_input` in Codex Plan Mode) or `resolve <target> <choice>` in Codex
 Default chat; `--resolve` verifies it (or terminal/`forge-slack`).
 
-`forge board` opens a live auto-refreshing page on 127.0.0.1 (`--out <path>` writes JSON;
-`forge board --json` prints JSON). It adds `team` for the team's summary.
+`forge board` opens a live page on 127.0.0.1 with a per-run token. The page refreshes by itself.
+`--out <path>` writes JSON to a file. Use `forge board --json` to print the JSON view.
+It adds `team` for the team's summary.
 
 ### Forge rounds on a machine you own
 
