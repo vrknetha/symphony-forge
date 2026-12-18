@@ -298,7 +298,7 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
     else:
         haystack = f"{idea} {why} {done}"
         named = [k for k in all_keys
-                 if re.search(rf"(?<![A-Z0-9-]){re.escape(k)}(?![A-Z0-9-])", haystack)]
+                 if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(k)}(?![A-Za-z0-9_-])", haystack)]
         if len(named) == 1:
             if named[0] not in open_stories:
                 return ""

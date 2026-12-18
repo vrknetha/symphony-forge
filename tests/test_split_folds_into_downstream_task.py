@@ -231,13 +231,14 @@ def _seed_unstarted_story(repo, top, doc, key="SHOP"):
     "ambiguous without story",
     "other story started",
     "completed story named",
+    "identifier contains completed key",
 ])
 def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intake, monkeypatch, tmp_path, case):
     repo, top, _, _, _, land_env = intake
     _signed_off(intake)
     repo.path = top
     repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
-    if case == "completed story named":
+    if case in ("completed story named", "identifier contains completed key"):
         _start_second_story(repo, top, "SHOP", "`app.py`", status="done", start_t1=False)
     else:
         shop_t2_scope = "`show.py`" if case == "other story started" else "`app.py`"
@@ -254,12 +255,16 @@ def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intak
     shop_before = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
     branches_before = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
 
-    idea = ("Tighten basket validation for SHOP"
-            if case in ("story key in idea", "completed story named")
-            else "Tighten basket validation")
-    reply = _fix("Tighten basket validation") + "\nFile: app.py"
-    if case == "named story header":
-        reply += "\nStory: SHOP"
+    if case == "identifier contains completed key":
+        idea = "Update ALPHA validation for SHOP_ID"
+        reply = _fix("Update ALPHA validation for SHOP_ID") + "\nFile: app.py"
+    else:
+        idea = ("Tighten basket validation for SHOP"
+                if case in ("story key in idea", "completed story named")
+                else "Tighten basket validation")
+        reply = _fix("Tighten basket validation") + "\nFile: app.py"
+        if case == "named story header":
+            reply += "\nStory: SHOP"
     result = _back(intake, _offer(intake, idea), reply)
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -268,11 +273,17 @@ def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intak
     branches_after = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
     new_fix_branches = [b for b in (branches_after - branches_before) if b.startswith("fix/")]
 
-    assert alpha_after == alpha_before
-    if case in ("ambiguous without story", "other story started", "completed story named"):
+    if case == "identifier contains completed key":
+        assert new_fix_branches == [], new_fix_branches
+        assert shop_after == shop_before
+        assert "Clubbed this small fix into unstarted task ALPHA/T2" in result.stdout
+        assert "Clubbed small fix for T2: Update ALPHA validation for SHOP_ID" in _detail_entries(alpha_after)[2]
+    elif case in ("ambiguous without story", "other story started", "completed story named"):
+        assert alpha_after == alpha_before
         assert len(new_fix_branches) == 1, new_fix_branches
         assert shop_after == shop_before
     else:
+        assert alpha_after == alpha_before
         assert new_fix_branches == [], new_fix_branches
         assert "Clubbed this small fix into unstarted task SHOP/T2" in result.stdout
         assert "Clubbed small fix for T2: Tighten basket validation" in _detail_entries(shop_after)[2]
