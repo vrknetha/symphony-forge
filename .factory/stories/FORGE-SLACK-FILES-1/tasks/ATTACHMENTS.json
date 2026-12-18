@@ -2,8 +2,225 @@
   "accounting_since": "2026-12-18T12:51:29.151277+00:00",
   "branch": "task/FORGE-SLACK-FILES-1-ATTACHMENTS",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "test_4_checkout_reassignment_during_download_refuses_delivery() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 664,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: prove failed Codex deliveries cannot restore attachments under a replacement checkout",
+      "work": 3
+    },
+    {
+      "area": "_download_bytes() in src/forge/slack_files.py",
+      "file": "src/forge/slack_files.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 462,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Reject truncated HTTP downloads before reporting them as successfully saved",
+      "work": 2
+    },
+    {
+      "area": "_download_bytes() in src/forge/slack_files.py",
+      "file": "src/forge/slack_files.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 449,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Direct Slack login responses can still be saved as HTML attachments",
+      "work": 2
+    },
+    {
+      "area": "process_message_files() in src/forge/slack_files.py",
+      "file": "src/forge/slack_files.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 601,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The message download budget excludes rejected files and failed writes",
+      "work": 2
+    },
+    {
+      "area": "_slack_harness._Handler.do_GET() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 100,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: exercise the streaming size limits without a Content-Length header",
+      "work": 2
+    },
+    {
+      "area": "test_2_supported_utf8_attachments_and_channel_codex_receipts() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 441,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: prove non-ASCII UTF-8 survives attachment delivery",
+      "work": 2
+    },
+    {
+      "area": "test_6_private_binary_write_preserves_crlf_and_prunes_retention() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 752,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: verify retention through attachment processing",
+      "work": 2
+    },
+    {
+      "area": "test_1_missing_scope_degrades_cleanly_without_saving_login_pages() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 364,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: MANIFEST-GUIDES owns the shipped files:read manifest and rollout proof",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "224441924326e76a527cbce9907e129e2363a407df3ad1b177585b28a5412cc2",
+    "changed": "4e3f690a45f9a9e89c63be13d65245b50dbc30cf688c7d107c10c1ac24d9cd95",
+    "commit": "9314e16891f2dd0a40a5e5e1955cda89ee841d34",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7,
+      "8": 8
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Test. The reassignment test exercises only a download followed by delivery to a waiter. The fake Codex command at line 128 always succeeds. Neither test exercises the failed-delivery restoration path identified in plan read note 11, which explicitly requires proof. The new ownership guard at slack_inbox.py:996 only demonstrates protection when entering deliver. Exercise a queued attachment, block and fail Codex delivery while reassigning the session, then verify that the replacement checkout cannot consume the restored receipt.\nCase: normal use - A shared session moves to another project while Codex delivery fails.",
+        "file": "tests/test_slack_files.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 664,
+        "priority": "P1",
+        "title": "Gate: prove failed Codex deliveries cannot restore attachments under a replacement checkout",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Data loss. The read loop accepts an empty read as successful completion without checking that the accumulated bytes match Content-Length. Python's [HTTPResponse.read implementation](https://github.com/python/cpython/blob/3.11/Lib/http/client.py#L440-L453) permits premature EOF without raising IncompleteRead when given a read size. A connection that closes halfway through a UTF-8 CSV can therefore produce a valid-looking partial file marked downloaded, with its original size overwritten. Reject incomplete responses before writing and cover a server that closes early.\nCase: normal use - A connection drops during a text attachment download.\nAdds work: validate the completed response length; F 1 x H 3 = 3; 2 x C 1 = 2",
+        "file": "src/forge/slack_files.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 462,
+        "priority": "P1",
+        "title": "Reject truncated HTTP downloads before reporting them as successfully saved",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. A direct 200 text/html response from the private download URL passes this condition whenever the requested file is HTML and no recognized sign-in redirect occurred. The direct login response already modeled by test_1 would consequently be saved as downloaded for an index.html attachment, without the scope tip. Distinguish Slack login responses from legitimate HTML downloads and exercise both outcomes.\nCase: normal use - An older Slack app receives a sign-in page while downloading an HTML source file.",
+        "file": "src/forge/slack_files.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 449,
+        "priority": "P1",
+        "title": "Direct Slack login responses can still be saved as HTML attachments",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Scale. The 4 MiB remaining budget is reduced only after a successful write. Ten 1 MiB UTF-16 CSV files can each be downloaded completely and rejected for containing NUL bytes, consuming 10 MiB for one message. Storage failures have the same effect. Account for bytes consumed during streaming even when subsequent validation or storage fails, and stop further downloads when the message budget is exhausted.\nCase: normal use - A user shares a batch of spreadsheet exports encoded as UTF-16.",
+        "file": "src/forge/slack_files.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 601,
+        "priority": "P1",
+        "title": "The message download budget excludes rejected files and failed writes",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. The HTTP fixture automatically adds Content-Length to every non-null body. Consequently the oversized stream at line 549 and the fifth file in the aggregate-size test are rejected using the header before the streaming checks run. Both tests would pass if the streaming guards were removed. Provide a response without Content-Length and verify that an oversized body is rejected without saving it.\nCase: normal use - A download endpoint streams an attachment without declaring its length.",
+        "file": "tests/test_slack_files.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 100,
+        "priority": "P1",
+        "title": "Test: exercise the streaming size limits without a Content-Length header",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. Every successful payload in test_2 is ASCII. Replacing strict UTF-8 validation with ASCII validation would leave this proof and the invalid-byte tests green while rejecting ordinary multilingual Markdown and source files. Include non-ASCII UTF-8 text in a successful fixture and assert exact saved bytes through the delivered path.\nCase: normal use - A coordinator receives Markdown containing accented characters or non-Latin text.",
+        "file": "tests/test_slack_files.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 441,
+        "priority": "P1",
+        "title": "Test: prove non-ASCII UTF-8 survives attachment delivery",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nThe retention test calls _prune_attachments directly and computes the stale timestamp from the production retention constant. It would pass if processing stopped pruning altogether or if the seven-day limit changed to a year. Exercise pruning through attachment processing with an independently specified age while preserving the cross-platform CRLF check.",
+        "file": "tests/test_slack_files.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 752,
+        "priority": "P2",
+        "title": "Follow-up: verify retention through attachment processing",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nThe current item 1 proof establishes degradation for older apps. The approved task split assigns the shipped manifest, coordinator guides, and new-repository and upgrade checks to MANIFEST-GUIDES. Verify the manifest scope and rollout there before closing the story.",
+        "file": "tests/test_slack_files.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 364,
+        "priority": "P2",
+        "title": "Later: MANIFEST-GUIDES owns the shipped files:read manifest and rollout proof",
+        "work": 2
+      }
+    ],
+    "id": "b945655c-0c95-451b-be3b-22751c342314",
+    "last_finding_number": 8,
+    "review_inputs": {
+      "cited": "ecda4bc666b243c73ea863ee9d205d192b4e21174da97b4a361a3934797ddcf0",
+      "product": "c8de332f20f798027e95a764461298ee5b16e9ef40805dbfc75367d443e29306",
+      "proof": "03867a0e6fbce1907b747781329cc7e36e3e942f9ee57e7f2a8b8b5b125bdd92",
+      "requirements": "fb7102813cd845140694a54045064c6eef479347dda0605fb19e7c940a2bea21",
+      "review_level": "P1",
+      "tests_workflows": "b94f91c2e888c425ba0f7e8762c3c976b7c57c49c0dcc84c746f32e08a036a58"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-18T12:03:16.080911+00:00",
@@ -21,6 +238,10 @@
       "at": "2026-12-18T12:52:06.982015+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:06:43.192904+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
