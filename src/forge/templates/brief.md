@@ -224,6 +224,8 @@ This round's test mode decides which tests to write and run. Before handback, $t
 Git refuses new always-true test checks and warns if a changed pytest test has no assertion.
 New `skip`, `skipIf`, `xfail`, `test.skip` and environment-gated skips need a reason in the call
 or a nearby `# reason: ...` or `// reason: ...` comment to pass pre-commit.
+Before committing, run each new or changed test against the pre-change code (or with your change
+reverted in a temporary copy) and confirm it fails for the intended reason, then passes with it.
 
 One command-level test per rule is enough.
 
