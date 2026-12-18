@@ -1,8 +1,20 @@
 {
   "accounting_since": "2026-12-18T12:25:09.971140+00:00",
+  "approval": {
+    "at": "2026-12-18T13:13:51.035209+00:00",
+    "by": "human-via-Antigravity",
+    "event": "974",
+    "hash": "8dbe7a6768285620925eca6099b92a9ab315ea109aab6171b42eb1a630c722ff",
+    "login": "vrknetha",
+    "plan_hash": "21089b5444ee05da2157a64569a80b062d6f2f1d",
+    "read_at": "2026-12-18T13:09:45.731061+00:00",
+    "round": 2,
+    "runtime": "antigravity",
+    "session": "d6c8e1ae-3d32-4c0b-8a8f-c071380feccd"
+  },
   "doc": "plans/FORGE-ASKTOOL-1.md",
-  "human_touches": 1,
-  "status": "read",
+  "human_touches": 2,
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-18T12:25:09.957922+00:00",
@@ -15,12 +27,17 @@
     {
       "at": "2026-12-18T13:09:45.749666+00:00",
       "step": "read"
+    },
+    {
+      "at": "2026-12-18T13:13:52.507176+00:00",
+      "step": "approved"
     }
   ],
   "title": "Ask owner decisions with the host question tool",
   "touch_ids": [
+    "6206d90a68ff7c1afe6fa69f",
     "f6b635be447a810fb2a64e0d"
   ],
   "touch_tracking": true,
-  "touches": 1
+  "touches": 2
 }
