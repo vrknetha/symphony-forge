@@ -142,8 +142,8 @@
     },
     "status": "clean"
   },
-  "round": 9,
-  "status": "waiting for checks",
+  "round": 10,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-18T13:14:11.362955+00:00",
@@ -247,6 +247,11 @@
     {
       "at": "2026-12-18T20:01:38.422199+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T20:03:23.212230+00:00",
+      "round": 10,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -259,10 +264,10 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "c1f9ea7e-5dba-4893-bb88-6896298d8347",
-    "head": "75d2953c233b001d267d3bdab43061e7506a1887",
+    "close": "3d6e3959-8cca-4d83-b792-142de9074c83",
+    "head": "2a6f524fc8c058ef773e21429f169299dddc9922",
     "keys": {},
-    "round": 7
+    "round": 9
   },
   "touch_ids": [
     "ed9d3ea13e2c0bb509df71af"
