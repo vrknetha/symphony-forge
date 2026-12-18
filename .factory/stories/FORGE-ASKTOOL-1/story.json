@@ -1,0 +1,15 @@
+{
+  "accounting_since": "2026-12-18T12:25:09.971140+00:00",
+  "doc": "plans/FORGE-ASKTOOL-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-18T12:25:09.957922+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Ask owner decisions with the host question tool",
+  "touch_tracking": true,
+  "touches": 0
+}
