@@ -14,13 +14,26 @@
     "origin": "client-repos-waste-tokens-and-first-revi",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T18:33:55.150938+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T18:34:36.246777+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "cb4147a409f53289a08021448cf706d3115428b6",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "tests/test_close_waits_for_review_loop_choice.py::test_5_later_review_instructions_keep_acceptance_and_evidence_dismissals fails on main after prompt deduplication"
+  "why": "tests/test_close_waits_for_review_loop_choice.py::test_5_later_review_instructions_keep_acceptance_and_evidence_dismissals fails on main after prompt deduplication",
+  "worker": "antigravity"
 }
