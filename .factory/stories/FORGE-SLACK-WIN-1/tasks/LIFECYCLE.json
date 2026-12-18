@@ -147,7 +147,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -226,13 +226,21 @@
     {
       "at": "2026-12-18T13:54:51.140165+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T13:54:56.781733+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "97da8bf79a19b8478b063f863e2398fbc62c4b45",
-    "keys": {},
-    "round": null
+    "close": "b751f85e-44ce-40c9-80c0-98f5d7dc9b18",
+    "head": "f34f4a35914cfa53108feb71893db623382150c9",
+    "keys": {
+      "the open P0 test: windows listener lifecycle cannot run under python 3.11 in tests/test_slack_windows.py": 1,
+      "the open P0 windows listener restarts overwrite existing logs and can hide shutdown failures in src/forge/slack_platform.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
