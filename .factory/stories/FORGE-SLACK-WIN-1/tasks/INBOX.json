@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-17T17:47:47.025576+00:00",
   "branch": "task/FORGE-SLACK-WIN-1-INBOX",
-  "human_touches": 1,
+  "human_touches": 2,
   "known": [
     {
       "area": "_find_windows_executable() in src/forge/slack_platform.py",
@@ -230,7 +230,7 @@
     "status": "blocked"
   },
   "round": 4,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -296,12 +296,23 @@
       "at": "2026-12-18T12:21:06.100251+00:00",
       "round": 4,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-18T12:22:09.057451+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-18T12:21:06.100251+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/slack_inbox.py",
-    "wait_id": "8ff526fd-e3e7-479b-be4a-fc0de7579e64"
+    "reason": "One more round: harden Windows Codex shim PATH/CWD isolation and cross-checkout descendant exclusion",
+    "wait_id": "8ff526fd-e3e7-479b-be4a-fc0de7579e64",
+    "worker_round": 4
   },
   "stuck": {
     "close": "6eb2fc82-6748-4fcb-89df-69272e9f1e15",
@@ -310,9 +321,10 @@
     "round": 3
   },
   "touch_ids": [
+    "00a0aedd0fa94f55b1e9c7e3",
     "3998dfde72764a092ccf1c35"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "worker": "antigravity"
 }
