@@ -474,7 +474,15 @@ def listen(directory: Path, config: dict) -> None:
         else:
             thread = raw_thread
             is_thread_reply = isinstance(raw_thread, str) and bool(raw_thread) and raw_thread != timestamp
-        if not all(isinstance(value, str) and value for value in (text, timestamp, event_id, thread)):
+        is_file_share = message.get("subtype") == "file_share"
+        has_files = isinstance(message.get("files"), list) and any(
+            isinstance(item, dict) for item in message["files"]
+        )
+        if text is None and (is_file_share or has_files):
+            text = ""
+        if not all(isinstance(value, str) and value for value in (timestamp, event_id, thread)):
+            return
+        if not isinstance(text, str) or (not text and not (is_file_share or has_files)):
             return
         is_bot = bool(message.get("bot_id") or message.get("subtype") == "bot_message")
         ts_key = (channel, timestamp)
@@ -528,18 +536,20 @@ def listen(directory: Path, config: dict) -> None:
             if not bot_owners:
                 return
             lines = text.splitlines()
-            if not lines:
+            if not lines and not (is_thread_reply and (is_file_share or has_files)):
                 return
-            envelope = _parse_bot_envelope(text)
+            envelope = _parse_bot_envelope(text) if lines else None
             if envelope is None:
-                first_line = lines[0].strip()
-                unaddr_origin = BOT_FROM_PREFIX.match(first_line)
+                first_line = lines[0].strip() if lines else ""
+                unaddr_origin = BOT_FROM_PREFIX.match(first_line) if lines else None
                 is_malformed_envelope = bool(
-                    _BOT_MALFORMED_ENVELOPE.match(first_line)
-                    or (
-                        len(lines) >= 2
-                        and first_line.startswith(("<@", "forge-all"))
-                        and BOT_FROM.match(lines[1].strip())
+                    lines and (
+                        _BOT_MALFORMED_ENVELOPE.match(first_line)
+                        or (
+                            len(lines) >= 2
+                            and first_line.startswith(("<@", "forge-all"))
+                            and BOT_FROM.match(lines[1].strip())
+                        )
                     )
                 )
                 if not is_malformed_envelope and any(
@@ -764,7 +774,7 @@ def listen(directory: Path, config: dict) -> None:
             receipt["sender_session"] = sender_session
         if via is not None:
             receipt["via"] = via
-        if message.get("files") or message.get("subtype") == "file_share":
+        if has_files or is_file_share:
             try:
                 attachments, attachment_tip, saw_missing_scope = slack_files.process_message_files(
                     message,
