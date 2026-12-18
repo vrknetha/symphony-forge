@@ -7,6 +7,7 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
   "regression": {
     "commit": "e49af346a127eea79dc688eb0db724a530f4e4f7",
     "item": "client-repos-waste-tokens-and-first-revi",
@@ -14,8 +15,29 @@
     "origin": "client-repos-waste-tokens-and-first-revi",
     "pr": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4b1b5cf471e56c8a2302aae7e91891467cc12b49c150052e6f21b7d49a93d34b",
+    "changed": "df44d42bbc41e14c7aa27e103f13cf1d0ebe892b703cfff33a9846fffc662470",
+    "commit": "1ffd872877c9259f09ced4fdd13de72a6bc484a2",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9b82fda1-d3cc-4a95-814b-7f9cb4f075a8",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "be7bb44a14418413d29d177e0c164789b87dc42772d5b5ff4d4c519c296901f5",
+      "requirements": "c21835bc7b647511c01b08926b8fbfd7935c61168ab24bf867ff5441299dab4f",
+      "review_level": "P1",
+      "tests_workflows": "c2b4d2a8fdcca1b03697eaff67448618af2c7bf4c1efaafc8e876ec466d17b89"
+    },
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-18T18:33:55.150938+00:00",
@@ -25,6 +47,10 @@
       "at": "2026-12-18T18:34:36.246777+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T18:39:31.369672+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
