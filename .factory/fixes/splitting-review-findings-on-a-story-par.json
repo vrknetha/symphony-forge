@@ -151,7 +151,7 @@
       "gain": 4,
       "harm": 3,
       "line": 323,
-      "outcome": "open",
+      "outcome": "fixed in round 9",
       "reason": "",
       "round": 7,
       "security": false,
@@ -174,38 +174,24 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "88bc96a55dea1c3d1fb06efe42e83f56c2f52b05612fb581ad92728868cdb54d",
-    "changed": "beab91ba2caab0360bf2276367fef23ec8a3d5efba8da2db9faa6d775b707919",
-    "commit": "b880c0bd66f0c5bad6c0468fb38e6ae228d41fb1",
+    "branch_diff": "58043abaf1028c44249d0f6576c385a655b30ade5c92183e1edad97777cf5bd7",
+    "changed": "7405b3571699df1f24448c90ca4d9cff0c30a43b7fe3c48c7835d3948fb4f135",
+    "commit": "24505e9eb436ca7578d3e999ce2f4c9235b8f0aa",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 11
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A localized application has seven ASCII-named production files and `\u00dcberblick.tsx` under `src/pages/`. An overlapping fix adds one production file.\nLine 330 reads newline-delimited Git output. By default, [Git quotes non-ASCII paths](https://git-scm.com/docs/git-config#Documentation/git-config.txt-corequotePath), so the quoted path fails the directory or wildcard match. The expansion silently counts seven existing files and accepts nine combined files as eight. Use [git ls-tree -z](https://git-scm.com/docs/git-ls-tree) and split on NUL to preserve filenames. The new wildcard test uses only ASCII paths and misses this undercount.",
-        "file": "src/forge/plan_scope.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 330,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Count distinct production files covered by directory and wildcard scopes",
-        "work": 2
-      }
-    ],
-    "id": "e001b6ff-00c3-4b04-8402-ec11810b18ca",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "96bcc891-304d-422a-b0b9-5b91cd550bf2",
     "last_finding_number": 12,
     "review_inputs": {
-      "cited": "003195120ade3db9d8a7605e231513fb647382d4e9037614d10297e4e4e83ed4",
-      "product": "cc2db2e2458a5f08d7402fd4e2c498d504f726ab8691f2d1ac91d892970530ca",
-      "proof": "1bcbbd8367292dfbf3d363677a7c875c229caa74606c4974905d4af9f162969f",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "a8e60382998582f4d5bb99815a40940e94efe1f6c613a71f7292198e5d8b7628",
+      "proof": "3da573a6112f923d688c62fa95cd785e403efeb537ffc4c0ce61265f3569a0e4",
       "requirements": "5a1a42d96dc49f332395a1f9db12b850840bea1dd3d5c291846e7e1499d9d4bf",
       "review_level": "P1",
-      "tests_workflows": "d903e98bfc38a6381abed865572896a24329fe391babece05a81ce1b9fc4fff3"
+      "tests_workflows": "3832bc59e8b916d8cb772e05b9581cd439ef0cb8b2b2b3c57c83e433e5273e94"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 12,
   "scope": [
@@ -215,7 +201,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -384,6 +370,10 @@
       "at": "2026-12-18T19:13:50.288576+00:00",
       "round": 12,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T19:17:23.124983+00:00",
+      "step": "review"
     }
   ],
   "stop": {
