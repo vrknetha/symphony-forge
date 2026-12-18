@@ -76,6 +76,17 @@
       "item": "FORGE-SLACK-FILES-1/ATTACHMENTS",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_files.py\tGate: test_7_failed_codex_delivery_does_not_restore_receipt_to_replacement_checkout",
+      "kind": "edge",
+      "path": "tests/test_slack_files.py",
+      "line": 848,
+      "text": "Gate: test_7_failed_codex_delivery_does_not_restore_receipt_to_replacement_checkout",
+      "from": "review",
+      "item": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
