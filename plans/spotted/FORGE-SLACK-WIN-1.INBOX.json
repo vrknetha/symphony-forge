@@ -34,6 +34,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/slack_platform.py\tA stale loopback endpoint lets another local process impersonate the listener\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 920,
+      "text": "A stale loopback endpoint lets another local process impersonate the listener",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/slack_platform.py\tDisputed keep Windows Codex discovery: another project's nested tools remain eligible\tFORGE-SLACK-WIN-1/INBOX",
       "kind": "bug",
       "path": "src/forge/slack_platform.py",
@@ -117,6 +128,17 @@
       "line": 787,
       "text": "Test: Windows inbox waiting and persistent channel streaming",
       "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_inbox.py\tWindows Codex batch shims misinterpret checkout paths containing shell metacharacters",
+      "kind": "edge",
+      "path": "src/forge/slack_inbox.py",
+      "line": 146,
+      "text": "Windows Codex batch shims misinterpret checkout paths containing shell metacharacters",
+      "from": "review",
       "item": "FORGE-SLACK-WIN-1/INBOX",
       "status": "open",
       "closed_by": null
