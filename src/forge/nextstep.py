@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import (agychat, approval, board, board_facts, close, codex, contextsize, gaps, ideas, machine, migration_warnings,
+from forge import (agychat, approval, ask_tool, board, board_facts, close, codex, contextsize, gaps, ideas, machine, migration_warnings,
                    intake, journey, land, native, owner_choices, read_notes, records, release_notes, repo, review, routing, spotted, stops, story, score, task, time_records, upgrade)
 from forge import dependency_time, recovery, work_queue
 from forge.board_facts import queue_listing as _prs
@@ -1076,14 +1076,16 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
     if state.get("stop") and not state["stop"].get("choice"):
         stop = state["stop"]
         if "question" in stop:
-            return [f"Forge stopped {label}. Ask the human:", stop["question"],
+            shown = stop["question"] if stop.get("predicted_files") else ask_tool.format_stuck_question(stop["question"], item=item, tool=stop.get("tool") or state.get("tool") or "", can_split=not owner_choices.split_fix(state))
+            return [f"Forge stopped {label}. Ask the human:", shown,
                     f'Next: cd {repo.quote(str(path or top))} && forge fix allow-large "<reason>"' if stop.get("predicted_files")
                     else "Next: " + close.REFUSALS["stuck"][1].format(item=item, choices=owner_choices.review_choices(state, stuck=True))]
         return [f"Close stopped {label}: its review reached the round limit with open findings.",
                 review.stop_question(path or top, item, state),
                 "Next: " + close.REFUSALS["hotspot"][1].format(item=item, choices=owner_choices.review_choices(state))]
     if question := owner_choices.worker_question(top, item, pr):
-        return [f"The worker on {label} asked a question. Ask the human:", question,
+        hint = ask_tool.worker_question_instruction(question)
+        return [f"The worker on {label} asked a question. Ask the human:", question, *([hint] if hint else []),
                 "Next: " + close.REFUSALS["question"][1].format(item=item)]
     if not path and status not in ("ready", "merged", "done", "conflict"):  # its checkout is on another machine
         if pr or _commit(top, f"refs/remotes/origin/{state.get('branch', '')}"):

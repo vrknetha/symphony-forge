@@ -515,6 +515,14 @@ machine queues, board JSON fields and the Claude Code pane. Use `forge next` for
 the current next step. Only a person can stop a run, after host confirmation;
 workers never run `forge stop`.
 
+Ask owner decisions (review or cold-read round limits, stuck workers, client sign-off,
+and worker questions with options) with the host's interactive question tool: `ask_question`
+in Antigravity, `AskUserQuestion` in Claude Code, or `request_user_input` in Codex Plan Mode.
+In Codex Default chat, ask in ordinary chat for the owner to type `resolve <target> <choice>`
+(or `resolve <target> switch <claude|codex|antigravity>` to pick another builder) without
+switching modes. Forge verifies the recorded exchange before accepting `--resolve`; owners
+can also run the printed `--resolve` command in their own terminal or reply through `forge-slack`.
+
 `forge board` opens a live page on 127.0.0.1 with a per-run token. The page refreshes by itself.
 `--out <path>` writes JSON to a file. Use `forge board --json` to print the JSON view.
 It adds `team` for the team's summary.

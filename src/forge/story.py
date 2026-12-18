@@ -232,7 +232,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         return 0
     if stopped(record, findings, limit):
         repo.refuse(REFUSALS["read_loop"], target=target, round=record["round"],
-                    question=read_question(_text(doc), old))
+                    question=read_question(_text(doc), old, target=target))
     doc_hash = repo.git("hash-object", "--", str(doc), cwd=top)
     if doc_hash == record.get("read_hash") and read_notes.at_limit(record, findings, limit):
         return _accept_read_limit(top, doc, notes, record, findings, is_story, isolated)

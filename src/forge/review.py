@@ -26,7 +26,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, review_retry, score, spotted
+from forge import ask_tool, autoreview, docskip, machine, noise, proof, read_notes, repo, review_retry, score, spotted
 from forge.review_history import (
     _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
     _open_blocking, _previous as _previous, _reworded_dismissal, _rulings as _rulings,
@@ -389,15 +389,10 @@ def plain(title: str, body: str = "") -> str:
 
 
 def question(name: str, delivers: str, flagged: list[str], who: str, accept: str,
-                  parts: str = "Done when", *, can_split: bool = True) -> str:
+                  parts: str = "Done when", *, can_split: bool = True, target: str = "") -> str:
     """Who decides a stopped read or review loop, then its question, ready to ask as written."""
-    return "\n".join([who, f"{name}: {delivers}" if delivers else name,
-                      *(["It still has these problems:", *flagged] if flagged else []),
-                      "One more round, split or accept?" if can_split else "One more round or accept?",
-                      f"- One more round: repair these cases in its {parts} and run one more round.",
-                      *(["- Split: move these cases into a new story or fix of their own; this one goes on "
-                        "without them."] if can_split else []),
-                      f"- Accept: {accept}"])
+    return ask_tool.format_stop_question(name, delivers, flagged, who, accept, parts,
+                                         can_split=can_split, target=target)
 
 
 def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = "") -> str:
@@ -427,7 +422,7 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
     return question(name, delivers, score.table(rows), who,
                                accept or f"the {len(rows)} findings listed become follow-ups in Known issues with "
                                "your reason. Close saves your choice and returns. The next close "
-                               "still requires passing checks before you can merge.", can_split=can_split)
+                               "still requires passing checks before you can merge.", can_split=can_split, target=item)
 
 
 # --- the instructions ------------------------------------------------------------------

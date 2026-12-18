@@ -95,7 +95,9 @@ $delegation
   existing test it breaks, subject to the file ownership rule above; name each such file and why
   in your handoff.
 - End your final message with any choice you need. Start each paragraph with `Question:` on
-  its own line. Ask one plain question under 300 characters with no other commands. On Codex,
+  its own line. Ask one plain question under 300 characters with no other commands. When the
+  question has choices, list each option on its own `- <option>` line so Forge can prompt the
+  coordinator to ask with the host's question tool. On Codex,
   Claude and Antigravity, Forge records it and stops work and close until the coordinator answers with
   `forge work <item> --note "<answer>"`. A recorded allowance or amendment clears the question
   that names its command. Other blocks stay open.

@@ -20,7 +20,7 @@ from contextlib import contextmanager, suppress
 from graphlib import TopologicalSorter
 from pathlib import Path
 
-from forge import __version__, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
+from forge import __version__, ask_tool, board, checks, close, codex, machine, merge, nextstep, owner_choices, repo, review, score, spotted, stops, story, task, worker
 from forge import land_outcome, land_repair, mainred, round_notes, runner_events
 
 NEEDS_CHOICE = 3
@@ -357,7 +357,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             _save_tool(top, item, state, tool)
         if build_only:
             if question := codex.record(top, item).get("question"):
-                repo.refuse(worker.REFUSALS["question"], item=item, question=question)
+                repo.refuse(worker.REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question))
             if needs_build(top, item, repo.read_state(item, top) or state):
                 raise repo.Refused("The build round did not finish. The worker left no committed work.",
                                    f"forge work {item}")

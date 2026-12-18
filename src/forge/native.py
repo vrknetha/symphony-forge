@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from forge import codex, contextsize, machine, repo, round_notes
+from forge import ask_tool, codex, contextsize, machine, repo, round_notes
 
 UNKNOWN_USAGE = dict.fromkeys(codex.TOKENS)
 
@@ -647,7 +647,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                       run_id=pending["run_id"], outcome=outcome, **UNKNOWN_USAGE)
     receipt = f"Accepted the report for {item}, round {pending['result']['round']}."
     if asked:
-        print(f"{asked}\n{receipt} Next: forge work {item} --note \"<answer>\"")
+        print(f"{ask_tool.format_worker_question(asked)}\n{receipt} Next: forge work {item} --note \"<answer>\"")
         from forge import close
         close.share_wait(top, item, state)
     else:

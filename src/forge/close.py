@@ -23,7 +23,7 @@ from typing import Any, Callable, Literal
 from forge.close_remote import gh as _gh
 from forge.close_remote import blocked_in_ci, push_ready as _push_ready, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
 from forge.pr_block import bounded_body as _bounded_body
-from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, dependency_time, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_cause, review_skip, score, spotted, stops, story, sync, task, time_records
+from forge import __version__, app_baseline, ask_tool, autoreview, checks, codex, db_boundaries, dependency_time, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_cause, review_skip, score, spotted, stops, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 REFUSALS = {
@@ -216,7 +216,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             != repo.git("rev-parse", "HEAD", cwd=top)):
         share_wait(top, item, state, push=True)
     if question:
-        repo.refuse(REFUSALS["question"], item=item, question=question, choices=owner_choices.review_choices(state, stuck=True))
+        repo.refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question), choices=owner_choices.review_choices(state, stuck=True))
     if cfg["test_place"] == "ci" and not cfg["checks"]:
         repo.refuse(REFUSALS["no_checks"])
     branch, default = state["branch"], repo.default_branch(top)
@@ -686,9 +686,9 @@ def _start_follow_up(top: Path, state: dict[str, Any], why: str, done: str) -> s
 
 def check_stop(item: str, state: dict[str, Any], top: Path | None = None) -> None:
     """A recorded choice releases a stop; a clean review does not."""
-    if state.get("stop") and "question" in state["stop"]:
-        if not state["stop"].get("choice"):
-            repo.refuse(REFUSALS["stuck"], item=item, question=state["stop"]["question"], choices=owner_choices.review_choices(state, stuck=True))
+    if (stop := state.get("stop")) and "question" in stop:
+        if not stop.get("choice"):
+            repo.refuse(REFUSALS["stuck"], item=item, question=stop["question"] if stop.get("predicted_files") else ask_tool.format_stuck_question(stop["question"], item=item, tool=stop.get("tool") or state.get("tool") or "", can_split=not owner_choices.split_fix(state)), choices=owner_choices.review_choices(state, stuck=True))
         return
     if state.get("stop") and not state["stop"].get("choice"):
         repo.refuse(REFUSALS["hotspot"], item=item,
@@ -745,7 +745,7 @@ def stuck_stop(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     state["stop"]["wait_id"] = repo.record_event(top, item, "owner wait start", reason="stuck")
     _save(top, item, state, f"{item} is stuck; Forge asks the owner")
     share_wait(top, item, state, push=True)
-    repo.refuse(REFUSALS["stuck"], item=item, question=question, choices=owner_choices.review_choices(state, stuck=True))
+    repo.refuse(REFUSALS["stuck"], item=item, question=ask_tool.format_stuck_question(question, item=item, tool=tool, can_split=not owner_choices.split_fix(state)), choices=owner_choices.review_choices(state, stuck=True))
 
 
 def branch_pr(top: Path, state: dict[str, Any]) -> dict[str, Any] | None:

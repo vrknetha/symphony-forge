@@ -115,6 +115,8 @@ def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
             if evidence := named or proof:
                 _, separator, step = message.partition("\nNext: ")
                 message = evidence[0] + separator + step
+            elif error.entry in (close.REFUSALS["stuck"], close.REFUSALS["hotspot"]):
+                message = ""
         raise
     except subprocess.CalledProcessError as error:
         from forge import cli
@@ -691,7 +693,7 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
 def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
                       remote_checkout: bool = False) -> tuple[str, str, str] | None:
     """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
-    from forge import close, nextstep, owner_choices, review
+    from forge import ask_tool, close, nextstep, owner_choices, review
 
     branch = state.get("branch") or (pr or {}).get("headRefName") or ""
     readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
@@ -703,10 +705,14 @@ def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str,
     for wait in nextstep.person_waits(top, item, readiness_state, stage or "started", pr):
         reason = wait["detail"]
         if wait["reason"] == "review loop":
-            reason = reason or review.stop_question(top, item, readiness_state)
+            stop = readiness_state.get("stop") or {}
+            reason = (ask_tool.format_stuck_question(reason, item=item, tool=stop.get("tool") or readiness_state.get("tool") or "",
+                                                     can_split=not owner_choices.split_fix(readiness_state))
+                      if reason and not stop.get("predicted_files") else reason or review.stop_question(top, item, readiness_state))
             step = on_owner(close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(
                 item=item, choices=owner_choices.review_choices(readiness_state, stuck=bool(wait["detail"]))))
         elif wait["reason"] == "worker question":
+            reason = ask_tool.format_worker_question(reason)
             step = on_owner(close.REFUSALS["question"][1].format(item=item))
         elif wait["reason"] == "merge":
             url = (pr or {}).get("url") or ""
@@ -918,15 +924,20 @@ def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
         for index in range(len(lines) - 1, -1, -1):
             if lines[index] == marker:
                 return "\n".join(lines[index + 1:]).strip() or marker
+    from forge import ask_tool, owner_choices
+
     question = codex.record(top, item).get("question")
     if isinstance(question, str) and question.strip():
-        return question.strip()
+        return ask_tool.format_worker_question(question.strip())
     tree = _worktree(top, item)
     state = repo.read_state(item, tree) or {}
     stop = state.get("stop") or {}
     if stop and not stop.get("choice"):
         if isinstance(stop.get("question"), str) and stop["question"].strip():
-            return stop["question"].strip()
+            return (stop["question"].strip() if stop.get("predicted_files")
+                    else ask_tool.format_stuck_question(stop["question"].strip(), item=item,
+                                                        tool=stop.get("tool") or state.get("tool") or "",
+                                                        can_split=not owner_choices.split_fix(state)))
         from forge import review
 
         if reason := review.stop_question(tree, item, state).strip():
