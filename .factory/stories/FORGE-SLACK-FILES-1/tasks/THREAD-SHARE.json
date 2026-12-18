@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-18T13:20:19.585310+00:00",
+  "branch": "task/FORGE-SLACK-FILES-1-THREAD-SHARE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T12:02:58.131824+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "ended_at": "2026-12-18T13:16:01.803719+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "216605f4-12a5-49d0-9776-f43029f01802"
+    },
+    {
+      "at": "2026-12-18T13:20:19.568164+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
