@@ -23,8 +23,10 @@ def test_1_brief_includes_pre_commit_negative_test_check_within_byte_budget(rend
     template = ROOT / "src/forge/templates/brief.md"
     size = len(template.read_bytes())
     assert size <= 48_000, f"brief.md: {size:,} bytes exceeds the 48,000-byte limit"
-    brief = _flat(_mechanical(rendered_brief))
-    assert NEGATIVE_TEST_CHECK in brief
+    raw_brief = _mechanical(rendered_brief)
+    rendered_size = len(raw_brief.encode("utf-8"))
+    assert rendered_size <= 48_000, f"rendered brief: {rendered_size:,} bytes exceeds the 48,000-byte limit"
+    assert NEGATIVE_TEST_CHECK in _flat(raw_brief)
 
 
 def test_2_repair_review_renders_open_finding_body_once_and_keeps_identity_evidence(env):  # noqa: F811 -- pytest fixture
@@ -90,6 +92,7 @@ def test_3_cold_reads_omit_repeated_notes_and_dispositions_while_keeping_replace
         reader.ok("2. Totals need tax.\n")
         assert reader.continued()
         round2_prompt = reader.prompt()
+        assert round2_prompt.count(notes_marker) == 0
         assert round2_prompt.count(disposition_text) == 1
         assert "Earlier rounds' notes and answers:" not in round2_prompt
         assert "The doc's Notes and decisions:" not in round2_prompt
