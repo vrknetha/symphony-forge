@@ -95,6 +95,19 @@
       "work": 2
     }
   ],
+  "land": {
+    "conflict": "e49af346a127eea79dc688eb0db724a530f4e4f7",
+    "rounds": 0,
+    "stop": {
+      "at": "2026-12-18T13:56:06.872855+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "tests/test_ask_tool.py",
+      "reason": "One more round: normalize whitespace before slicing the worker-question paragraph in tests/test_ask_tool.py and assert it across all generated references",
+      "wait_id": "16ab670a-c300-4452-b7fa-f876bff01f2b",
+      "worker_round": 2
+    }
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "39dab870593b1187e6a9fd852d5bb5d5bbd89488acebd9d71e1a11eee0e48287",
@@ -129,8 +142,8 @@
     },
     "status": "clean"
   },
-  "round": 5,
-  "status": "waiting for checks",
+  "round": 6,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T13:14:11.362955+00:00",
@@ -202,6 +215,11 @@
       "at": "2026-12-18T17:52:11.520694+00:00",
       "repair": "the-default-branch-fails-these-tests-tes-31",
       "step": "default branch release"
+    },
+    {
+      "at": "2026-12-18T18:20:05.155820+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -214,10 +232,10 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "f2107fe2-2f6c-4e5f-a760-b48bd3f86ca6",
-    "head": "53ffd22bcb26e73de85972619ba09db3c38a0924",
+    "close": "b628c60a-4437-42d6-b8a7-9eee3bf833a6",
+    "head": "ee34cf9c0da8761969bd2d3049b211fa6d3fbd6a",
     "keys": {},
-    "round": 4
+    "round": 5
   },
   "touch_ids": [
     "ed9d3ea13e2c0bb509df71af"
