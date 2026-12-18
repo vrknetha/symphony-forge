@@ -327,7 +327,7 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
     if not existing:
         return ""
     started = machine.started_parts(top, main, None)
-    tracked = sorted(set(repo.git("ls-tree", "-r", "--name-only", source, cwd=top).splitlines()))
+    tracked = sorted({path for path in repo.git("ls-tree", "-r", "-z", "--name-only", source, cwd=top).split("\0") if path})
     expanded_fix = _expand_scope(unique_files, tracked)
     if expanded_fix is None:
         return ""

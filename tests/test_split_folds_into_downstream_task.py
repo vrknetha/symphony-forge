@@ -506,3 +506,31 @@ def test_9_wildcard_scope_counts_distinct_tracked_files(intake, monkeypatch, tmp
     assert "SHOP/T2 below For the builders (8/8 code files combined)." in fits.stdout
     published = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
     assert "Update src module within limit" in _detail_entries(published)[2]
+
+    # Non-ASCII filename under a directory scope must not be lost to core.quotePath=true:
+    # 7 ASCII files + Überblick.tsx = 8 existing files; adding 1 new file = 9 (> 8) -> refused.
+    pages_dir = story_wt / "src/pages"
+    pages_dir.mkdir(parents=True, exist_ok=True)
+    for n in range(1, 8):
+        (pages_dir / f"p{n}.tsx").write_text(f"export const P{n} = {n};\n", encoding="utf-8")
+    (pages_dir / "Überblick.tsx").write_text("export const View = 1;\n", encoding="utf-8")
+    pages_doc = (STORY_DOC
+                 .replace("`app.py`", "`other.py`")
+                 .replace("`show.py`", "`src/pages/`")
+                 .rstrip()
+                 + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+    (story_wt / "plans/SHOP.md").write_text(pages_doc, encoding="utf-8")
+    repo.git("add", "src/pages", "plans/SHOP.md", cwd=story_wt)
+    repo.git("commit", "-q", "-m", "Add localized src/pages scope with non-ASCII path", cwd=story_wt)
+    subprocess.run(["git", "push", "-q", "origin", branch], cwd=story_wt, check=True)
+
+    branches_before_pages = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+    pages_over = _back(
+        intake, _offer(intake, "Update pages with non-ASCII sibling"),
+        _fix("Update pages with non-ASCII sibling") + "\nFile: src/pages/p1.tsx\nFile: new_page.tsx",
+    )
+    assert pages_over.returncode == 0, pages_over.stdout + pages_over.stderr
+    branches_after_pages = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+    new_fix_branches = [b for b in (branches_after_pages - branches_before_pages) if b.startswith("fix/")]
+    assert len(new_fix_branches) == 1, new_fix_branches
+    assert "Update pages with non-ASCII sibling" not in repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
