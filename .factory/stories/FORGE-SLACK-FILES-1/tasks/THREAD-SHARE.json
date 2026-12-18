@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-18T13:20:19.585310+00:00",
   "branch": "task/FORGE-SLACK-FILES-1-THREAD-SHARE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T12:02:58.131824+00:00",
@@ -15,7 +16,19 @@
     {
       "at": "2026-12-18T13:20:19.568164+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T13:20:58.410904+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "7cc04040621988776ff70f54748cf9433fec8523",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
