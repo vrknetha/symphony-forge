@@ -207,9 +207,8 @@ or tests. Do not wait for a commit refusal. An existing allowance covers this ch
 A fix's tests go in their own file with the fix's own STORY key, never into a story's test file:
 a test there takes a number the story's own criterion needs.
 
-A fix's new or changed pytest test that the Proof list names must fail on the code before the fix.
-Close runs it there, in a temporary copy of the repo, and refuses when it passes; when it cannot
-start there, close warns and the review judges it.
+A fix's named pytest test must fail before the fix; close runs it in a temp copy and refuses if it
+passes, or warns for review if it cannot start.
 
 You may also update an existing test your intended change breaks, even outside Scope; name each
 such test and why it changed in your handoff, and never weaken a test to hide a defect.
@@ -221,9 +220,11 @@ Use the test-audit skill whenever you write or change a test.
 This round's test mode decides which tests to write and run. Before handback, $test_step
 
 <!-- if automated -->
-Git refuses new always-true test checks and warns if a changed pytest test has no assertion.
-New `skip`, `skipIf`, `xfail`, `test.skip` and environment-gated skips need a reason in the call
-or a nearby `# reason: ...` or `// reason: ...` comment to pass pre-commit.
+Git refuses new always-true checks and warns on assertion-free pytest tests.
+New `skip`, `skipIf`, `xfail`, `test.skip` and env-gated skips need a reason in the call
+or nearby `# reason: ...` / `// reason: ...` comment.
+Before committing, run each new or changed test against pre-change code (or a reverted copy)
+and confirm it fails for the intended reason, then passes with it.
 
 One command-level test per rule is enough.
 
@@ -245,7 +246,6 @@ Report both results without guessing the cause.
 
 Name runtime tests for their Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
-Regression tests must fail without the fix and pass with it.
 Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
 For Vitest filters, the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`.
 

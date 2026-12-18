@@ -881,8 +881,8 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
         if publish:
             checks.push_after_checks(top, branch)
         return
-    if (trial.returncode == 0 and (pr or {}).get("mergeable") != "CONFLICTING"
-            and (pr or {}).get("mergeStateStatus") != "BEHIND"):
+    parent_behind = clean_update and (pm := task._merge_commit(target, parent, top)) and repo.run("git", "merge-base", "--is-ancestor", pm, "HEAD", cwd=top).returncode
+    if not parent_behind and trial.returncode == 0 and (pr or {}).get("mergeable") != "CONFLICTING" and (pr or {}).get("mergeStateStatus") != "BEHIND":
         return
     done = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
                     env={**os.environ, "LC_ALL": "C"})
