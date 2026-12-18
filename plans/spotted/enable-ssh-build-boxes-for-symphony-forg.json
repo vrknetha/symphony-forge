@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/close.py\tRemoving `not clean_update` in commit 9db4fa128 makes `_merge_default` skip merging `origin/main` when `pr` has no `mergeable` or `mergeStateStatus` field, breaking `tests/test_stack_close.py::test_4_parts_follow_their_merged_base[manual-merge-new]`.",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 884,
+      "text": "Removing `not clean_update` in commit 9db4fa128 makes `_merge_default` skip merging `origin/main` when `pr` has no `mergeable` or `mergeStateStatus` field, breaking `tests/test_stack_close.py::test_4_parts_follow_their_merged_base[manual-merge-new]`.",
+      "from": "worker",
+      "item": "enable-ssh-build-boxes-for-symphony-forg",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
