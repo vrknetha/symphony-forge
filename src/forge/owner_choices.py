@@ -71,25 +71,35 @@ def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
     return serious, stopped, changed
 
 
+def code_files(top: Path, files: list[str]) -> list[str]:
+    """Filter repo-relative paths to non-test, non-doc, non-generated code files."""
+    from forge import sync
+
+    if not files:
+        return []
+    unique = sorted({path.replace("\\", "/") for path in files})
+    patterns = [pattern.removeprefix(":(glob)") for pattern in repo.TEST_PATHS]
+    generated = repo.generated_files(top, unique) | set(sync.files(
+        top, repo.config(top), check_syntax=False, ui_paths=unique))
+    lockfiles = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
+                 "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"}
+    return sorted(path for path in unique if not (
+        path.lower().endswith(".md") or path.startswith((".factory/", "plans/")) or path in generated
+        or Path(path).name in lockfiles
+        or any(fnmatchcase(path, pattern) or fnmatchcase(path, pattern.removeprefix("**/"))
+               for pattern in patterns)))
+
+
 def size_choice(top: Path, item: str, state: dict, files: list[str]) -> None:
     """Record the fix scope and any size stop in the first published fix commit."""
-    from forge import githooks, sync
+    from forge import githooks
 
     if not files:
         return
     state["scope"] = files = sorted({path.replace("\\", "/") for path in files})
     if state.get("allow_large"):
         return
-    patterns = [pattern.removeprefix(":(glob)") for pattern in repo.TEST_PATHS]
-    generated = repo.generated_files(top, files) | set(sync.files(
-        top, repo.config(top), check_syntax=False, ui_paths=files))
-    lockfiles = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
-                 "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"}
-    code = sorted(path for path in files if not (
-        path.lower().endswith(".md") or path.startswith((".factory/", "plans/")) or path in generated
-        or Path(path).name in lockfiles
-        or any(fnmatchcase(path, pattern) or fnmatchcase(path, pattern.removeprefix("**/"))
-               for pattern in patterns)))
+    code = code_files(top, files)
     if len(code) <= githooks.LIMIT:
         return
     question = f"Allow this fix to change {len(code)} code files: {', '.join(code)}?"

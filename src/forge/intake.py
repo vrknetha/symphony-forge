@@ -228,9 +228,15 @@ def act(top: Path, fields: dict[str, list[str]], idea: str) -> None:
         return
     before = story.worktrees(top)
     if lane == "fix":
+        from forge import plan_scope
+
+        files = fields.get("File", [])
+        if clubbed := plan_scope.club_into_unstarted_task(top, fields["Why"][0], fields["Done"][0], files):
+            print(clubbed)
+            return
         task.fix_start(argparse.Namespace(why=fields["Why"][0], done=fields["Done"][0],
                                          kind=fields["Kind"][0], slug=None, next="land",
-                                         files=fields.get("File", [])))
+                                         files=files))
     elif lane == "plan":
         key = fields["Key"][0]
         branch = f"story/{key}"

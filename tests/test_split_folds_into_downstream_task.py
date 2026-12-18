@@ -4,12 +4,21 @@ planner guidance to new and upgraded client repos."""
 STORY = "splitting-review-findings-on-a-story-par"
 
 import json
+import re
 import pytest
 
 from test_close import GREEN, STORY_DOC, blocked, env, finding  # noqa: F401 -- env is a pytest fixture
 from test_hotspot_stop import saved, seed
 from test_setup import _fresh_client
+from test_start_sorts_ideas import _back, _fix, _offer, _signed_off, intake, land  # noqa: F401 -- intake and land are pytest fixtures
 from test_upgrade_command import NAME, _repo_adopted_on_the_previous_release, unsynced_up  # noqa: F401 -- unsynced_up is a pytest fixture
+
+
+def _detail_entries(plan_text):
+    builders = plan_text.split("## For the builders", 1)[1]
+    body = builders.split("### Done-when details", 1)[1].split("\n## ", 1)[0]
+    parts = re.split(r"(?m)^(\d+)\.\s+", body.strip())
+    return {int(num): text for num, text in zip(parts[1::2], parts[2::2])}
 
 
 def _client(env, tmp_path):
@@ -42,16 +51,18 @@ def test_1_split_folds_into_eligible_downstream_task_without_new_read_or_approva
     _hit_review_limit(env, where, item)
 
     reason = "Handle basket save edge case in T2"
+    reviews_before_split = len(env.review_calls())
     split = env.close(item, "--resolve", "split", "--reason", reason)
     assert split.returncode == 0, split.stdout + split.stderr
 
     published = env.repo.git("show", "origin/story/SHOP:plans/SHOP.md")
     assert "| T1-FOLLOWUP" not in published, published
     assert published.split("## For the builders", 1)[0] == plan_before.split("## For the builders", 1)[0]
-    builders = published.split("## For the builders", 1)[1]
-    assert "Split findings from T1 folded into T2:" in builders
-    assert "Basket save drops items (app.py:1)" in builders
-    assert "2. Show the saved basket." in builders
+    entries = _detail_entries(published)
+    assert "Split findings from T1 folded into T2:" not in entries[1]
+    assert "Show the saved basket." in entries[2]
+    assert "Split findings from T1 folded into T2:" in entries[2]
+    assert "Basket save drops items (app.py:1)" in entries[2]
 
     state = saved(where, item)
     assert state["stop"].get("follow_up_task") == "SHOP/T2"
@@ -59,12 +70,11 @@ def test_1_split_folds_into_eligible_downstream_task_without_new_read_or_approva
     assert "Follow-up task: SHOP/T2 owns the split findings." in split.stdout
     assert "Follow-up fix:" not in split.stdout
 
-    # The split task resumes cleanly without a new review.
-    before = len(env.review_calls())
+    # Neither split resolution nor resuming triggers a new review.
     resumed = env.close(item)
     assert resumed.returncode == 0, resumed.stdout + resumed.stderr
     assert "Ready:" in resumed.stdout
-    assert len(env.review_calls()) == before
+    assert len(env.review_calls()) == reviews_before_split
 
 
 @pytest.mark.parametrize("case", ["no overlap", "downstream started"])
@@ -121,3 +131,48 @@ def _assert_guidance(repo_path):
         run_guide = " ".join((repo_path / host / "skills/forge/run-reference.md").read_text("utf-8").split())
         assert "folds the findings below `## For the builders` into an eligible unstarted downstream task" in run_guide
         assert "club them together below `## For the builders` when the combined size stays within part limits" in run_guide
+
+
+@pytest.mark.parametrize("case", ["fits part limit", "exceeds part limit"])
+def test_4_small_fix_clubs_into_overlapping_unstarted_story_task(intake, monkeypatch, tmp_path, case):
+    repo, top, _, _, _, land_env = intake
+    _signed_off(intake)
+    if case == "fits part limit":
+        t2_scope = "`app.py`, `b.py`, `c.py`, `d.py`, `e.py`"
+        fix_files = ["app.py", "f.py", "g.py", "h.py"]
+    else:
+        t2_scope = "`app.py`, `b.py`, `c.py`, `d.py`, `e.py`, `f.py`"
+        fix_files = ["app.py", "g.py", "h.py", "i.py"]
+    doc = (STORY_DOC.replace("`show.py`", t2_scope).rstrip()
+           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+    repo.path = top
+    repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
+    with monkeypatch.context() as planning:
+        planning.delenv("CLAUDECODE", raising=False)
+        planning.delenv("CLAUDE_SESSION_ID", raising=False)
+        planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
+        land_env.start_approved_task(doc)
+    plan_before = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+    branches_before = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+
+    reply = _fix("Tighten basket validation") + "".join(f"\nFile: {path}" for path in fix_files)
+    result = _back(intake, _offer(intake, "Tighten basket validation"), reply)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    published = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+    branches_after = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+    new_fix_branches = [b for b in (branches_after - branches_before) if b.startswith("fix/")]
+
+    if case == "fits part limit":
+        assert new_fix_branches == [], f"expected clubbing instead of fix branches: {new_fix_branches}"
+        assert "Clubbed this small fix into unstarted task SHOP/T2 below For the builders (8/8 code files combined)." in result.stdout
+        assert "Next: forge task start SHOP/T2" in result.stdout
+        assert published.split("## For the builders", 1)[0] == plan_before.split("## For the builders", 1)[0]
+        entries = _detail_entries(published)
+        assert "Clubbed small fix for T2:" not in entries[1]
+        assert "Show the saved basket." in entries[2]
+        assert "Clubbed small fix for T2: Tighten basket validation" in entries[2]
+        assert "files: app.py, f.py, g.py, h.py" in entries[2]
+    else:
+        assert len(new_fix_branches) == 1, f"expected separate fix branch when combined size exceeds 8: {new_fix_branches}"
+        assert published == plan_before
