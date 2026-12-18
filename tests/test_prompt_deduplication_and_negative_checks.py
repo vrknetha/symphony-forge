@@ -13,9 +13,8 @@ from test_story import DOC
 
 STORY = "FIX-PROMPT-DEDUPLICATION"
 NEGATIVE_TEST_CHECK = (
-    "Before committing, run each new or changed test against the pre-change code "
-    "(or with your change reverted in a temporary copy) and confirm it fails for the "
-    "intended reason, then passes with it."
+    "Before committing, run each new or changed test against pre-change code "
+    "(or a reverted copy) and confirm it fails for the intended reason, then passes with it."
 )
 
 
