@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_runner_exits_after_observer_and_tidy.py\tStandard: Fake only third-party services at their edge",
+      "kind": "edge",
+      "path": "tests/test_runner_exits_after_observer_and_tidy.py",
+      "line": 88,
+      "text": "Standard: Fake only third-party services at their edge",
+      "from": "review",
+      "item": "the-scheduled-forge-next-forge-next-yml",
+      "status": "done",
+      "closed_by": "raise-timeout-in-test-runner-exits-after"
+    }
+  ]
+}

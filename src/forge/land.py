@@ -183,9 +183,7 @@ def land(args: argparse.Namespace) -> int:
         # The item checkout selects Forge's version. Keep it free for removal during land.
         os.chdir(machine.main_checkout(Path.cwd()))
     words = ["--all"] if getattr(args, "all", False) else list(args.item)
-    for option in ("tool", "note"):
-        if (value := getattr(args, option, None)) is not None:
-            words.append(f"--{option}={value}")
+    words += [f"--{opt}={val}" for opt in ("tool", "note") if (val := getattr(args, opt, None)) is not None]
     with repo.land_fetch_recovery("forge land " + " ".join(map(repo.quote, words))):
         return _land(args)
 
@@ -221,11 +219,12 @@ def _land(args: argparse.Namespace) -> int:
             with using_worktree(top, name):
                 close._worktree(name)  # a teammate's published item gets its checkout; unknown everywhere refuses
         return _land_all(set(args.item), left_out)
-    queued = os.environ.pop(QUEUED, "") == "1"
     item = args.item[0]
-    match = repo.ITEM.fullmatch(item)
-    if not match or not (match["task"] or match["fix"]):
+    if not (match := repo.ITEM.fullmatch(item)):
         repo.refuse(repo.REFUSALS["bad_item"], item=item)
+    if match["key"] and not match["task"]:
+        return stops.resume_story(item, tool=tool, note=getattr(args, "note", None))
+    queued = os.environ.pop(QUEUED, "") == "1"
     if item == merge.ENABLE:
         repo.refuse(merge.REFUSALS["owner_merges"], item=item)
     global _active_lock

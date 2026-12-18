@@ -94,7 +94,11 @@ def test_25_failed_earlier_review_keeps_retry_ordinal_and_unseen_findings_unknow
     if mechanical:
         assert current["findings"] == []
     else:
-        assert current["findings"] == [{"priority": "P1", "title": "Greeting disappears", "file": "app.py"}]
+        assert current["findings"] == [{
+            "priority": "P1", "title": "Greeting disappears", "file": "app.py",
+            "gain": 4, "work": 2, "harm": 1, "disposition": "follow_up",
+            "follow_up_reason": "Named follow-up at the round limit",
+        }]
         assert current["new_findings"] is None and current["repeat_findings"] is None
     published = body(env.gh_calls("pr", "edit")[-1])
     if not mechanical:

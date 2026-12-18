@@ -1,0 +1,107 @@
+{
+  "accounting_since": "2026-12-17T18:34:56.643153+00:00",
+  "base": "5de6dbcbd0cf93f81e2ec1597dd497e43efb8a6c",
+  "branch": "fix/cannot-resume-a-manually-stopped-story-p",
+  "done_when": "Running forge land <STORY> for a manually stopped story clears its manual stop (stops.lift), wakes the background runner so planning/cold-read resumes, refuses unknown or dropped story keys loudly, keeps src/forge/land.py within 1,200 lines, and is proved by a subprocess test covering forge stop <STORY> -> forge next -> forge land <STORY> on new and upgraded repos",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_forge_land_resumes_manually_stopped_story_and_refuses_invalid_targets() in tests/test_land_resumes_stopped_story.py",
+      "file": "tests/test_land_resumes_stopped_story.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 138,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Prove that story planning resumes on upgraded repositories",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/run-reference.md",
+      "file": "src/forge/templates/run-reference.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 612,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Document story resume in the coordinator or builder template",
+      "work": 1
+    },
+    {
+      "area": "test_1_forge_land_resumes_manually_stopped_story_and_refuses_invalid_targets() in tests/test_land_resumes_stopped_story.py",
+      "file": "tests/test_land_resumes_stopped_story.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 101,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Verify manual-stop behavior through the CLI boundary",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7b40bcea3dc14dbddc7df18edb53a84e6b235977fa631c0091990667b88ffa3a",
+    "changed": "e725b6db53762b3ea7fc4a457483d753f80bec4bb8a07cdc43f8890f54f6cc5c",
+    "commit": "d9b73462d136a05e252a130831300579980dd093",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "24c8e95e-5d5d-4c66-b9c8-389210d56605",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "a4860f267756149ad7daa1425a08cd1cb70f21d4177c954f88f8420d3ab3ca99",
+      "proof": "467af14115e1f5b76794db2cda3cf81ca6004a53057ec1926cb8e1bcfeaab727",
+      "requirements": "06d7b52efda8b9f02ed899cd972c7d2e46cc577b3144f6ac3178adf6addd9a6b",
+      "review_level": "P1",
+      "tests_workflows": "4654ade3ba8dc33bcda2f844b418a00fd2a3263f217857b26cf28fa798e191df"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T18:34:56.627105+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T18:43:24.826439+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T18:57:56.855805+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T18:58:00.673455+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T19:04:27.577312+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e9466978-1171-42f0-b265-e3914b03f808",
+    "head": "91a9fbdc6d68f9116e3b1b3b4bbdb850d4e0bc75",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Cannot resume a manually stopped story plan: forge land rejects story keys (issue #661)",
+  "worker": "antigravity"
+}

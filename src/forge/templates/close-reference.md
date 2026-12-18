@@ -27,8 +27,10 @@ A fix gets one full code review and a story part gets up to two.
 Ordinary open findings become named follow-ups at the round limit. After two reviews (two blocked
 reviews for a fix), an open P0 or unmet approved requirement needs the owner's choice unless close
 applies the policy above. Forge asks the owner to choose one more round, split or accept.
-An open P1 finding with a title that starts with `Test:` or `Simpler:` waits for the same choice at the
-review limit. This is one full review for a fix and the configured limit for a story part.
+An open P1 `Test:` or `Simpler:` finding on a fix goes back to the worker after the first blocked
+review. If it stays open after the second blocked review, Forge asks the owner. For a story part,
+these findings need the owner's choice at the configured limit.
+A fix created by splitting review or sign-off findings offers one more round or accept. Forge refuses another split.
 Accept makes the open findings follow-ups in Known issues with the owner's reason.
 
 From the second review round, close checks the previous round's findings and new P0s that
