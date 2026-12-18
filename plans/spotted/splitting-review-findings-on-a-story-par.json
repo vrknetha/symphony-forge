@@ -1,6 +1,39 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Check overlapping test and documentation files when clubbing small fixes\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 231,
+      "text": "Not done: Check overlapping test and documentation files when clubbing small fixes",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Include previously clubbed files when checking the combined part size\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 260,
+      "text": "Not done: Include previously clubbed files when checking the combined part size",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Restrict small-fix clubbing to unstarted tasks in the intended story\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 242,
+      "text": "Not done: Restrict small-fix clubbing to unstarted tasks in the intended story",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/templates/plan-run.md\tNot done: Club new tasks and small fixes with overlapping unstarted story tasks\tsplitting-review-findings-on-a-story-par",
       "kind": "bug",
       "path": "src/forge/templates/plan-run.md",

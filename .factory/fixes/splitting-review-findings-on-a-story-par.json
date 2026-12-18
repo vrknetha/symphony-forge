@@ -21,7 +21,7 @@
       "gain": 4,
       "harm": 3,
       "line": 36,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -34,7 +34,7 @@
       "gain": 3,
       "harm": 3,
       "line": 52,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -66,74 +66,102 @@
       "security": false,
       "title": "Follow-up: Prefer a downstream task whose scope contains the finding's file",
       "work": 2
+    },
+    {
+      "area": "club_into_unstarted_task() in src/forge/plan_scope.py",
+      "file": "src/forge/plan_scope.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 242,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Restrict small-fix clubbing to unstarted tasks in the intended story",
+      "work": 3
+    },
+    {
+      "area": "club_into_unstarted_task() in src/forge/plan_scope.py",
+      "file": "src/forge/plan_scope.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 260,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Include previously clubbed files when checking the combined part size",
+      "work": 3
+    },
+    {
+      "area": "club_into_unstarted_task() in src/forge/plan_scope.py",
+      "file": "src/forge/plan_scope.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 231,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Check overlapping test and documentation files when clubbing small fixes",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "dec14e617c0208c6e07d70f5eb6ec019d69835d08b9115a9e6a074954a22125b",
-    "changed": "9a5ccb86d4901b578bdc92a8800142bcfa45da257fe930943afb9d27491ec2b0",
-    "commit": "9a7fa6a4b8261fe92b630a5dc012273c0709231b",
+    "branch_diff": "7b8737421c733543a8eb2c7cc1daae07c6890bcc5e88f528803de73953510724",
+    "changed": "45fb014f8ed7c9f006242f4a7ab8b31f98cf142aeaf4a5523ff2c76b3bbaec99",
+    "commit": "e2a261dc0f7fc73a522382329f0fac61b598c8dd",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
+      "1": 5,
+      "2": 6,
+      "3": 7
     },
     "findings": [
       {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - A new small fix touches the same files as an unstarted task in the story, and their combined scope fits one part.\nThe amended Done-when explicitly requires checking existing tasks and combining this work. The only new executable selection logic runs inside `choice == \"split\"` in task.py. For ordinary additions, the change adds instructions to the planner, and test_3 only checks that those sentences were copied. It never demonstrates that an existing task receives the new work without another task being created. Implement and exercise the ordinary addition or planning path against an existing overlapping task, including the combined-size condition.",
-        "file": "src/forge/templates/plan-run.md",
-        "gain": 4,
-        "harm": 3,
-        "line": 36,
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - Two active stories have unstarted tasks touching app.py.\nThe selector scans every story in sorted key order and accepts the first overlapping task. Intake supplies no story identity, and the selector uses Why and Done only after choosing the recipient. A fix for SHOP can therefore be committed and pushed into an unrelated earlier story, leaving SHOP without the requested work. Establish the intended story before selecting a task and restrict the search to that story.",
+        "file": "src/forge/plan_scope.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 242,
         "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Club new tasks and small fixes with overlapping unstarted story tasks",
+        "title": "Not done: Restrict small-fix clubbing to unstarted tasks in the intended story",
         "work": 3
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - T1 and T2 cover different Done-when items.\nThe test searches the entire builder section for the folded finding and separately checks that T2's original text still exists. Changing task.py to attach the folded finding to T1's Covers instead would satisfy every assertion while leaving T2's own details unchanged. Check the finding within T2's numbered detail or through T2's worker brief. Also capture the review count before resolving the split, since the current baseline at line 63 excludes any additional review triggered during resolution itself.",
-        "file": "tests/test_split_folds_into_downstream_task.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 52,
-        "priority": "P1",
-        "title": "Test: Verify the split findings reach the receiving task's own builder details",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate\nCase: normal use - A coordinator adds a small fix to an existing story.\nThe change introduces a coordinator step requiring a search for overlapping unstarted tasks before creating separate work. The repository's review rules require changed coordinator or builder steps to have a matching update in `src/forge/templates/skill.md` or `src/forge/templates/brief.md`. Neither is changed. Add the instruction or a direct reference to this decision in the applicable primary template.",
-        "file": "src/forge/templates/run-reference.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 509,
-        "priority": "P1",
-        "title": "Gate: Update the primary coordinator or builder template for the new planning step",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\nRaise: Functional\nCase: normal use - T1 edits app.py and show.py, T2 depends on T1 and edits show.py, and T3 depends on T1 and edits app.py. The finding concerns app.py.\nThe selector compares each candidate with the whole source scope and breaks ties by table order. It consequently assigns the app.py finding to T2 even though T3 already owns that file. Prefer candidates covering the actual finding paths when multiple eligible tasks exist, retaining the existing eligibility rules.\nAdds work: rank eligible tasks by finding-path overlap; F 2 x H 2 = 4; 2 x C 2 = 4",
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - Two small fixes arrive before the receiving task starts.\nThe size calculation reads the original Scope cell, while lines 280\u2013286 publish additional files only in the builder details. After the new test's five-file task receives three additional files, another fix touching app.py and i.py is counted as six files even though the task now requires nine. A fix overlapping only a previously added file is also missed. Keep the receiving task's effective scope current and exercise successive additions through intake.",
         "file": "src/forge/plan_scope.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 219,
-        "priority": "P2",
-        "title": "Follow-up: Prefer a downstream task whose scope contains the finding's file",
+        "gain": 4,
+        "harm": 3,
+        "line": 260,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Include previously clubbed files when checking the combined part size",
+        "work": 3
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A small fix updates the same test file as an unstarted story task.\nThe selector returns immediately when code_files filters out every file, and line 258 also checks overlap against only the filtered code paths. Consequently, a test-only or documentation-only fix creates a separate branch even when its exact files already belong to an unstarted task and it adds zero counted code files. Use the supplied scope for overlap and apply the code-file filter to the size calculation.",
+        "file": "src/forge/plan_scope.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 231,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Check overlapping test and documentation files when clubbing small fixes",
         "work": 2
       }
     ],
-    "id": "d1be9a8a-8eaf-4ba5-bebf-ec23df0ceb79",
-    "last_finding_number": 4,
+    "id": "281c432d-9192-42b7-8597-84fc6fc81928",
+    "last_finding_number": 7,
     "review_inputs": {
-      "cited": "99eb85df38138f6388ff61cbddedcecf2c34d87ed587aa36913295e22aab7a42",
-      "product": "5fea384c48f08ce5e20d51900cc6bbe43df662d14e7f1294f7551d20e1da9b62",
-      "proof": "e54dbd22db4ed0bbd7f780055702a00154ff82b3c1a5dd5b2c31f2d97ed38e8e",
+      "cited": "d4d06821c94469e52b029ba55452e3a650b451a9afce1191d8eb4a96b753bd2d",
+      "product": "7418c71215ec05db1596b0b64afb49afe8fe74b1245f195ed799485311cb796e",
+      "proof": "1210f181428a79d952428232b167ee1815a728c49c006c8ee29181f1332b56f5",
       "requirements": "5a1a42d96dc49f332395a1f9db12b850840bea1dd3d5c291846e7e1499d9d4bf",
       "review_level": "P1",
-      "tests_workflows": "f3482afc2f3e8c3fe3c2db6487c2db62cac1b75f130bc020c0f0b9ee3df2165e"
+      "tests_workflows": "973ee1f4a0264f8040ab6639254a9f3a9650084d158932a7878e74233bbb5ab7"
     },
     "status": "blocked"
   },
@@ -145,7 +173,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -174,8 +202,22 @@
       "at": "2026-12-18T18:01:59.419746+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T18:10:24.380127+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T18:10:24.398367+00:00",
+      "round": 4,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-18T18:10:24.398367+00:00",
+    "file": "src/forge/plan_scope.py",
+    "wait_id": "94e535b9-69ec-4931-8584-5ba94d4c81d2"
+  },
   "stuck": {
     "close": "68bf23d5-ea1b-4a94-a03e-f3b660a04917",
     "head": "4cbe39575c342e44a8d4fe579f9d53f3328374aa",
