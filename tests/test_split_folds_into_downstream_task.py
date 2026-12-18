@@ -207,13 +207,14 @@ def _start_second_story(repo, top, key, scope_text, *, doc_extra=""):
     repo.git("commit", "-q", "-m", f"Start {key}/T1", cwd=t1_wt)
 
 
-@pytest.mark.parametrize("case", ["named story header", "story key in idea", "ambiguous without story"])
+@pytest.mark.parametrize("case", ["named story header", "story key in idea", "ambiguous without story", "other story started"])
 def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intake, monkeypatch, tmp_path, case):
     repo, top, _, _, _, land_env = intake
     _signed_off(intake)
     repo.path = top
     repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
-    doc = (STORY_DOC.replace("`show.py`", "`app.py`").rstrip()
+    shop_t2_scope = "`show.py`" if case == "other story started" else "`app.py`"
+    doc = (STORY_DOC.replace("`show.py`", shop_t2_scope).rstrip()
            + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
     with monkeypatch.context() as planning:
         planning.delenv("CLAUDECODE", raising=False)
@@ -239,7 +240,7 @@ def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intak
     new_fix_branches = [b for b in (branches_after - branches_before) if b.startswith("fix/")]
 
     assert alpha_after == alpha_before
-    if case == "ambiguous without story":
+    if case in ("ambiguous without story", "other story started"):
         assert len(new_fix_branches) == 1, new_fix_branches
         assert shop_after == shop_before
     else:
@@ -261,10 +262,11 @@ def test_6_clubbing_tracks_previously_clubbed_files_across_successive_fixes(inta
         planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
         land_env.start_approved_task(doc)
 
-    # First fix brings T2 from 5 to 8 code files (fits).
+    # First fix includes a route-group path with parentheses and brings T2 from 5 to 8 code files (fits).
+    route_file = "app/(shop)/page.tsx"
     first = _back(
         intake, _offer(intake, "First basket fix"),
-        _fix("First basket fix") + "".join(f"\nFile: {p}" for p in ("app.py", "f.py", "g.py", "h.py")),
+        _fix("First basket fix") + "".join(f"\nFile: {p}" for p in ("app.py", route_file, "g.py", "h.py")),
     )
     assert first.returncode == 0, first.stdout + first.stderr
     assert "SHOP/T2 below For the builders (8/8 code files combined)." in first.stdout
@@ -282,10 +284,10 @@ def test_6_clubbing_tracks_previously_clubbed_files_across_successive_fixes(inta
     published_after_second = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
     assert "Second basket fix" not in published_after_second
 
-    # Third fix touches only f.py (added by the first clubbed fix, not in original Scope) -> still 8/8, clubs into T2.
+    # Third fix touches only the route-group file (added by the first clubbed fix) -> still 8/8, clubs into T2.
     third = _back(
         intake, _offer(intake, "Third basket fix"),
-        _fix("Third basket fix") + "\nFile: f.py",
+        _fix("Third basket fix") + f"\nFile: {route_file}",
     )
     assert third.returncode == 0, third.stdout + third.stderr
     assert "SHOP/T2 below For the builders (8/8 code files combined)." in third.stdout
@@ -293,21 +295,46 @@ def test_6_clubbing_tracks_previously_clubbed_files_across_successive_fixes(inta
     assert "Third basket fix" in _detail_entries(published_after_third)[2]
 
 
-@pytest.mark.parametrize("case", ["test file", "doc file"])
+@pytest.mark.parametrize("case", ["test file", "doc file", "exact literal file"])
 def test_7_clubbing_matches_overlapping_test_and_doc_files(intake, monkeypatch, tmp_path, case):
     repo, top, _, _, _, land_env = intake
     _signed_off(intake)
     repo.path = top
     repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
-    t2_scope = "`app.py`" if case == "test file" else "`app.py`, `docs/guide.md`"
-    target_file = "tests/test_show.py" if case == "test file" else "docs/guide.md"
-    doc = (STORY_DOC.replace("`show.py`", t2_scope).rstrip()
-           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
-    with monkeypatch.context() as planning:
-        planning.delenv("CLAUDECODE", raising=False)
-        planning.delenv("CLAUDE_SESSION_ID", raising=False)
-        planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
-        land_env.start_approved_task(doc)
+    if case == "exact literal file":
+        # Both T1 and T2 are unstarted: config.json must match T2 exactly, not T1's config.js.
+        from pathlib import Path
+        import subprocess
+
+        doc = (STORY_DOC
+               .replace("`app.py`", "`tests/fixtures/config.js`")
+               .replace("`show.py`", "`tests/fixtures/config.json`")
+               .rstrip()
+               + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+        branch = "story/SHOP"
+        story_wt = Path(top).parent / f"{Path(top).name}-story-SHOP"
+        repo.git("worktree", "add", "-q", "-b", branch, str(story_wt), "origin/main", cwd=top)
+        (story_wt / "plans").mkdir(parents=True, exist_ok=True)
+        (story_wt / "plans/SHOP.md").write_text(doc, encoding="utf-8")
+        state_path = story_wt / ".factory/stories/SHOP/story.json"
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path.write_text(json.dumps({"status": "approved", "key": "SHOP"}), encoding="utf-8")
+        repo.git("add", "plans/SHOP.md", ".factory/stories/SHOP/story.json", cwd=story_wt)
+        repo.git("commit", "-q", "-m", "Add SHOP with literal fixture scopes", cwd=story_wt)
+        subprocess.run(["git", "push", "-q", "-u", "origin", branch], cwd=story_wt, check=True)
+        target_file = "tests/fixtures/config.json"
+        expected_code = 0
+    else:
+        t2_scope = "`app.py`" if case == "test file" else "`app.py`, `docs/guide.md`"
+        target_file = "tests/test_show.py" if case == "test file" else "docs/guide.md"
+        doc = (STORY_DOC.replace("`show.py`", t2_scope).rstrip()
+               + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+        with monkeypatch.context() as planning:
+            planning.delenv("CLAUDECODE", raising=False)
+            planning.delenv("CLAUDE_SESSION_ID", raising=False)
+            planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
+            land_env.start_approved_task(doc)
+        expected_code = 1
 
     branches_before = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
     result = _back(
@@ -318,7 +345,7 @@ def test_7_clubbing_matches_overlapping_test_and_doc_files(intake, monkeypatch, 
     branches_after = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
     new_fix_branches = [b for b in (branches_after - branches_before) if b.startswith("fix/")]
     assert new_fix_branches == [], new_fix_branches
-    assert "SHOP/T2 below For the builders (1/8 code files combined)." in result.stdout
+    assert f"SHOP/T2 below For the builders ({expected_code}/8 code files combined)." in result.stdout
     published = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
     entries = _detail_entries(published)
     assert f"Update {target_file}" not in entries[1]

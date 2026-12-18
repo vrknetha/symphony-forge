@@ -224,13 +224,22 @@ def split_target(top: Path, key: str, name: str, existing: dict[str, dict[str, s
 
 
 def _scope_match(a: str, b: str) -> bool:
-    """Prefix overlap including test and documentation paths."""
+    """Exact file match, or directory/wildcard prefix overlap including tests and docs."""
     from forge.task import COORDINATOR_GUIDES
 
     if a == b and a in COORDINATOR_GUIDES:
         return False
-    left, right = (re.split(r"[*?[]", entry, maxsplit=1)[0] for entry in (a, b))
-    return bool(left and right) and (left.startswith(right) or right.startswith(left))
+    a, b = a.replace("\\", "/"), b.replace("\\", "/")
+
+    def _match(pattern: str, other: str) -> bool:
+        if any(ch in pattern for ch in "*?["):
+            prefix = re.split(r"[*?[]", pattern, maxsplit=1)[0]
+            return bool(prefix) and other.startswith(prefix)
+        if pattern.endswith("/"):
+            return other.startswith(pattern)
+        return pattern == other or other.startswith(pattern + "/")
+
+    return _match(a, b) or _match(b, a)
 
 
 def _effective_scope(text: str, tid: str, scope: list[str]) -> list[str]:
@@ -239,8 +248,11 @@ def _effective_scope(text: str, tid: str, scope: list[str]) -> list[str]:
     prefix = f"Clubbed small fix for {tid}:"
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith(prefix) and (match := re.search(r"\(files:\s*([^)]+)\)\s*$", stripped)):
-            found.extend(path.strip().replace("\\", "/") for path in match[1].split(",") if path.strip())
+        if stripped.startswith(prefix) and stripped.endswith(")"):
+            at = stripped.rfind("(files:")
+            if at != -1:
+                listing = stripped[at + len("(files:"): -1]
+                found.extend(path.strip().replace("\\", "/") for path in listing.split(",") if path.strip())
     return sorted(dict.fromkeys(found))
 
 
@@ -262,22 +274,8 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
     for entry in repo.git("ls-tree", "--name-only", main, "--", "plans/", cwd=top).splitlines():
         if entry.startswith("plans/") and entry.endswith(".md"):
             keys.add(entry.removeprefix("plans/").removesuffix(".md"))
-    active_keys = sorted(k for k in keys if story.KEY.fullmatch(k))
-    if story_key:
-        if not story.KEY.fullmatch(story_key) or story_key not in active_keys:
-            return ""
-        candidate_keys = [story_key]
-    else:
-        haystack = f"{idea} {why} {done}"
-        named = [k for k in active_keys
-                 if re.search(rf"(?<![A-Z0-9-]){re.escape(k)}(?![A-Z0-9-])", haystack)]
-        if len(named) > 1:
-            return ""
-        candidate_keys = named or active_keys
-
-    started = machine.started_parts(top, main, None)
-    matches: list[tuple[str, str, str, str, dict[str, str], list[str], list[str]]] = []
-    for key in candidate_keys:
+    open_stories: dict[str, tuple[str, str, str, dict[str, dict[str, str]]]] = {}
+    for key in sorted(k for k in keys if story.KEY.fullmatch(k)):
         rel = f"plans/{key}.md"
         source = story.plan_ref(top, key)
         if story.state_of(top, key, source).get("status") in ("done", "dropped"):
@@ -286,38 +284,48 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
         if not raw:
             continue
         existing = task.rows(task.sections(raw))
-        if not existing:
-            continue
-        for tid, entry in existing.items():
-            item = f"{key}/{tid}"
-            if item in started or task._merged(main, item, top):
-                continue
-            scope = task.cell_list(entry.get("Scope", ""))
-            effective = _effective_scope(raw, tid, scope)
-            tests = task.cell_list(entry.get("Tests", ""))
-            match_scope = sorted(dict.fromkeys([*effective, *tests]))
-            if not match_scope or not any(_scope_match(a, b) for a in match_scope for b in unique_files):
-                continue
-            combined = sorted(set(owner_choices.code_files(top, effective)) | set(fix_code))
-            matches.append((key, tid, source, rel, entry, effective, combined))
+        if existing:
+            open_stories[key] = (source, rel, raw, existing)
+    if not open_stories:
+        return ""
+    if story_key:
+        if story_key not in open_stories:
+            return ""
+        target_key = story_key
+    else:
+        haystack = f"{idea} {why} {done}"
+        named = [k for k in open_stories
+                 if re.search(rf"(?<![A-Z0-9-]){re.escape(k)}(?![A-Z0-9-])", haystack)]
+        if len(named) == 1:
+            target_key = named[0]
+        elif not named and len(open_stories) == 1:
+            target_key = next(iter(open_stories))
+        else:
+            return ""
 
-    if not matches:
-        return ""
-    matched_stories = {match[0] for match in matches}
-    if not story_key and len(matched_stories) > 1:
-        return ""
-    for key, tid, source, rel, entry, _, combined in matches:
+    started = machine.started_parts(top, main, None)
+    source, rel, raw, existing = open_stories[target_key]
+    for tid, entry in existing.items():
+        item = f"{target_key}/{tid}"
+        if item in started or task._merged(main, item, top):
+            continue
+        scope = task.cell_list(entry.get("Scope", ""))
+        effective = _effective_scope(raw, tid, scope)
+        tests = task.cell_list(entry.get("Tests", ""))
+        match_scope = sorted(dict.fromkeys([*effective, *tests]))
+        if not match_scope or not any(_scope_match(a, b) for a in match_scope for b in unique_files):
+            continue
+        combined = sorted(set(owner_choices.code_files(top, effective)) | set(fix_code))
         if len(combined) > PART_FILE_LIMIT:
             continue
-        item = f"{key}/{tid}"
-        folder = story.stories_here(top).get(key)
+        folder = story.stories_here(top).get(target_key)
         if folder is not None and repo.git("status", "--porcelain", cwd=folder):
             return ""
-        branch = f"story/{key}"
+        branch = f"story/{target_key}"
         if folder is None:
             if repo.git("branch", "--list", branch, cwd=top):
                 main_dir = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
-                folder = main_dir.parent / f"{main_dir.name}-story-{key}"
+                folder = main_dir.parent / f"{main_dir.name}-story-{target_key}"
                 repo.git("worktree", "add", "-q", str(folder), branch, cwd=top)
             else:
                 folder = story.add_worktree(top, branch, source)
@@ -331,7 +339,7 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
                 f"Done when: {' '.join(done.split())} (files: {', '.join(unique_files)})")
         updated, changed = add_details(text, [(entry.get("Covers", "") or "1", line)])
         if changed:
-            story.parse(updated, folder, key=key)
+            story.parse(updated, folder, key=target_key)
             path.write_text(updated, encoding="utf-8", newline="\n")
             repo.commit_state(f"Club small fix into {item}", rel, top=folder)
             if repo.run("git", "remote", "get-url", "origin", cwd=folder).returncode == 0:
