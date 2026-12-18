@@ -322,7 +322,9 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
             diff = spec_diff = "(not available)"
         fill.update(round=round_number, diff=diff, spec_diff=spec_diff, next=max(blocks, default=0) + 1)
         dispositions = "\n".join(block for block in blocks.values() if DISPOSITION.search(block))
-        fresh_prompt += "\n" + Template(again).safe_substitute(fill, dispositions="\n".join(blocks.values()) or "None.")
+        open_notes = "\n".join(block for block in blocks.values() if not DISPOSITION.search(block))
+        fresh_prompt += "\n" + Template(again).safe_substitute(fill, dispositions=dispositions or "None.")
+        fresh_prompt += ("\n\nEarlier undispositioned notes:\n" + open_notes) if open_notes else ""
         prompt = fresh_prompt if missing else Template(again).safe_substitute(fill, dispositions=dispositions or "None.")
     session = saved.get("claude")
     if record.get("reader") and record["reader"].split(" ")[0] != reader:
