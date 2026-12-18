@@ -139,7 +139,7 @@
       "gain": 5,
       "harm": 4,
       "line": 141,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 4,
       "security": true,
@@ -152,7 +152,7 @@
       "gain": 5,
       "harm": 4,
       "line": 1003,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 4,
       "security": true,
@@ -175,62 +175,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "79ba319ff80c233c5c256ca0283421e4c166be771ce74707391af0080562ff41",
-    "changed": "d8e98c2bb3cdf5817c5a8380fdb03b732868c2a8d1da69cc7ffecf37d98ef061",
-    "commit": "a6884f1bcb96d92bc1e7f7f833ee0c234d266754",
+    "branch_diff": "52409e5aafbe66019fe575d992f0418ae24b67349acf6f2bb451785f02d47a80",
+    "changed": "bb760c028b4923095d699a16947f5f5f23068a405969d77cf5ce276f12ffaad5",
+    "commit": "ce0b26d13f41a08b19176febb1621945033257c8",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 11,
-      "2": 12,
-      "3": 13
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - starting the Windows listener inside a checkout and delivering to an npm-installed Codex session.\nThe subprocess inherits the listener's working directory and unfiltered PATH. Even when discovery selects the installed codex.cmd, [npm's Windows shim](https://github.com/npm/cmd-shim/blob/main/lib/index.js#L95-L110) invokes Node by name when node.exe is absent beside the shim. [Windows command lookup](https://learn.microsoft.com/en-us/windows/win32/api/processenv/nf-processenv-needcurrentdirectoryforexepathw) normally searches the current directory first. A checkout-local Node executable can therefore run under the listener's account. This is distinct from the previously fixed selection of codex.cmd itself. Launch with a trusted working directory and filtered executable search path, retaining the explicit -C checkout argument. Extend the Windows delivery proof to exercise a shim that resolves its interpreter.\nAdds work: isolate command-shim executable lookup; F 2 x H 3 = 6; 2 x C 2 = 4",
-        "file": "src/forge/slack_inbox.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 141,
-        "priority": "P1",
-        "title": "Installed Codex command shims can still execute checkout-local programs",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a listener started in checkout A serves a bound session in checkout B.\nThe new exclusion checks directory equality against the listener's current directory but checks descendants only against the delivery checkout. An absolute PATH entry for A's node_modules\\.bin therefore passes both checks when delivering to B. A Codex command supplied by A can run with the listener's privileges and receive B's delivery arguments. The previous repair and test cover descendants of the destination checkout and the exact listener directory separately. They leave this cross-project combination exposed. Exclude project-local descendants of the listener's checkout as well and exercise that combination in test_7.\nAdds work: exclude nested tools from the listener checkout; F 2 x H 3 = 6; 2 x C 1 = 2",
-        "file": "src/forge/slack_platform.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 1003,
-        "priority": "P1",
-        "title": "Disputed keep Windows Codex discovery: another project's nested tools remain eligible",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe initial bind supplies spelling_bind, and update_routing subsequently configures that identical spelling. A regression that compares the saved binding's checkout literally during live reload can still pass the Codex assertion. The distinct restart spelling independently covers restoration, but it does not exercise that live comparison. Reload with an equivalent spelling different from both the initial configuration and the supplied binding, then retain the observable binding and queue assertions.\nAdds work: vary the live reload spelling; F 2 x H 2 = 4; 2 x C 1 = 2",
-        "file": "tests/test_slack_windows.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 1121,
-        "priority": "P2",
-        "title": "Follow-up: independently exercise equivalent checkout spellings during live binding reload",
-        "work": 1
-      }
-    ],
-    "id": "f5fb2c1d-3ba0-4ca1-8266-ef1ede46f95d",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "05d76574-358a-4207-8667-c84e4ef36a5b",
     "last_finding_number": 13,
     "review_inputs": {
-      "cited": "b1df641b6c2d9406d447ce4f5f91bc04778dcfdd57858b2d3ba32f6a16b2ca24",
-      "product": "63d3a6e754158e844a15206285fcf5f682745b396f4b226dd9dc1f56ce82fc1b",
-      "proof": "f500df90596e16d8fac3c0cab3169d1d098ed1c6997a8ef7b9dc7f1a49fe00e7",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "5cdacd0861d046c628b04552e78489fbaa368f4d3fd6602c05e32c1137021c52",
+      "proof": "5ceb05b81b5a5bdab150221efcc17f397c40c159d2062b21ad1849f7804c458b",
       "requirements": "fae6ce5d3dda2a464c103f2a014a27c2858e13d72d522c3a0ed383340e2b2620",
       "review_level": "P1",
-      "tests_workflows": "c8928cd944903dc2460d6c4f5c7e1a537af84eb35918cf36f8cc9788f0df53f3"
+      "tests_workflows": "14309cc65d1f2874abadfe7590542343f054d8fbbb97d3eddcafa3ea0f9013df"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -308,6 +273,10 @@
       "at": "2026-12-18T12:22:35.672155+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T12:28:41.780930+00:00",
+      "step": "review"
     }
   ],
   "stop": {
