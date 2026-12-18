@@ -99,4 +99,4 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
             "item cards & anti-noise",
         ):
             assert rule in guide
-        assert len(guide.encode("utf-8")) < 61_500
+        assert len(guide_body.encode("utf-8")) < 61_500
