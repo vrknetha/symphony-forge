@@ -1,0 +1,15 @@
+{
+  "accounting_since": "2026-12-18T11:17:38.585018+00:00",
+  "doc": "plans/FORGE-SLACK-FILES-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-18T11:17:38.571709+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Read Slack text and Markdown file attachments in forge-slack",
+  "touch_tracking": true,
+  "touches": 0
+}
