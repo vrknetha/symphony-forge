@@ -665,7 +665,10 @@ def channel_session(path: Path, channel: str, session: str, *, checkout: str | N
                 continue
             emit({"method": "notifications/claude/channel", "params": {
                 "content": message["text"],
-                "meta": {key: value for key, value in message.items() if key != "text"},
+                "meta": {
+                    key: (value if isinstance(value, str) else json.dumps(value, separators=(",", ":")))
+                    for key, value in message.items() if key != "text"
+                },
             }})
 
     def forward():
