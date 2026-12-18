@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-18T23:47:51.042376+00:00",
+  "branch": "task/FORGE-ASKTOOL-1-ENFORCE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T13:13:51.035209+00:00",
+      "dependency": "FORGE-ASKTOOL-1/CAPTURE",
+      "ended_at": "2026-12-18T23:43:33.812151+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "67b69ce7-f6a6-4ebd-9c17-fe412a2efdff"
+    },
+    {
+      "at": "2026-12-18T13:14:43.464959+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3735b758-343d-46e6-9571-095efeba5cb4"
+    },
+    {
+      "at": "2026-12-18T23:47:51.026204+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
