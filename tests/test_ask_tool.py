@@ -20,13 +20,27 @@ Test-audit:
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from conftest import Repo
+from test_agy_chat_approval import _answer as _agy_answer
+from test_agy_chat_approval import _event as _agy_event
 from test_close import ROOT, STORY_DOC, env  # noqa: F401 -- pytest fixture
 from test_land import land  # noqa: F401 -- pytest fixture
 from test_setup import _fresh_client
-from test_story import new_story, setup as setup_story
+from test_slack_wake import (
+    _open_channel,
+    _send_event,
+    _setup_workspace,
+    _start_listener,
+    _stop_listener,
+    _wait_until,
+)
+from test_story import hook, new_story, setup as setup_story
 from test_stuck_worker_asks import _rounds
 from test_tools_session_hold import Session
 
@@ -328,3 +342,279 @@ def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(land, gh,
             assert token in text, (rel, token)
     for rel in (".claude/skills/forge/run-reference.md", ".codex/skills/forge/run-reference.md"):
         _assert_worker_paragraph(client / rel)
+
+
+def _store_files(repo_path: Path) -> dict[str, dict]:
+    store = repo_path / ".git/forge/resolve-exchanges"
+    if not store.is_dir():
+        return {}
+    return {p.name: json.loads(p.read_text(encoding="utf-8")) for p in sorted(store.glob("*.json"))}
+
+
+def _read_single_new(before: set[str], repo_path: Path) -> tuple[str, dict]:
+    current = _store_files(repo_path)
+    added = sorted(set(current) - before)
+    assert len(added) == 1, f"expected 1 new exchange, got {added}"
+    return added[0], current[added[0]]
+
+
+def test_2_hooks_and_slack_record_only_verified_owner_answers(land, tmp_path, monkeypatch):
+    # Use a real approved task checkout so we verify recording never dirties tracked .factory files.
+    _set_host(monkeypatch, "codex")
+    item, tree = land.start_approved_task(STORY_DOC)
+    _set_host(monkeypatch, "claude")
+    repo = land.repo
+    assert repo.git("status", "--porcelain", cwd=tree) == ""
+    refusal_file = repo.path / ".git/forge/approval-refused.txt"
+    refusal_file.parent.mkdir(parents=True, exist_ok=True)
+    refusal_file.write_text("keep-me\n", encoding="utf-8")
+
+    # 1. Claude Code AskUserQuestion: valid record + rejections.
+    claude_ok = {
+        "hook_event_name": "PostToolUse",
+        "cwd": tree.as_posix(),
+        "session_id": "claude-sess-1",
+        "tool_use_id": "toolu-claude-1",
+        "tool_name": "AskUserQuestion",
+        "tool_input": {
+            "questions": [{
+                "question": "How should Forge handle Save a basket?",
+                "options": [{"label": "One more round"}, {"label": "Split"}, {"label": "Accept"}],
+                "multiSelect": False,
+            }],
+        },
+        "tool_response": {"status": "success", "answers": {"How should Forge handle Save a basket?": "Split"}},
+    }
+    res = hook(repo, claude_ok)
+    assert res.returncode == 0, res.stderr
+    name, rec = _read_single_new(set(), repo.path)
+    assert rec["runtime"] == "claude" and rec["source"] == "tool"
+    assert rec["session"] == "claude-sess-1" and rec["item"] == item
+    assert rec["consumed"] is False and rec["answer"] == "Split"
+    assert rec["options"] == ["One more round", "Split", "Accept"]
+    assert repo.git("status", "--porcelain", cwd=tree) == ""
+
+    # Replay must not overwrite existing marker.
+    replay = dict(claude_ok, tool_response={"status": "success", "answers": {"How should Forge handle Save a basket?": "Accept"}})
+    assert hook(repo, replay).returncode == 0
+    assert _store_files(repo.path)[name]["answer"] == "Split"
+
+    before = set(_store_files(repo.path))
+    bad_claude = [
+        {**claude_ok, "tool_use_id": "bad-turn", "turn_id": "t1"},  # wrong runtime
+        {**claude_ok, "tool_use_id": "bad-agy", "conversationId": "c1"},  # Antigravity-shaped
+        {**claude_ok, "tool_use_id": "bad-hook", "hookEventName": "PreInvocation"},  # Antigravity-shaped
+        {**claude_ok, "tool_use_id": "bad-agent", "agent_id": "sub1"},  # subagent
+        {**claude_ok, "tool_use_id": "bad-nosess", "session_id": ""},  # missing session
+        {**claude_ok, "tool_use_id": ""},  # missing event id
+        {**claude_ok, "tool_use_id": "bad-cancel", "tool_response": {"status": "cancelled", "answers": {"How should Forge handle Save a basket?": "Split"}}},
+        {**claude_ok, "tool_use_id": "bad-skip", "tool_response": {"status": "success", "answers": {"How should Forge handle Save a basket?": "User Skipped"}}},
+        {**claude_ok, "tool_use_id": "bad-blank", "tool_response": {"status": "success", "answers": {"How should Forge handle Save a basket?": "   "}}},
+        {**claude_ok, "tool_use_id": "bad-multi", "tool_input": {"questions": [{**claude_ok["tool_input"]["questions"][0], "multiSelect": True}]}},
+    ]
+    for bad in bad_claude:
+        assert hook(repo, bad).returncode == 0
+    for env_key in ("FORGE_WORKER", "FORGE_RUNNER"):
+        with monkeypatch.context() as mp:
+            mp.setenv(env_key, "1")
+            assert hook(repo, {**claude_ok, "tool_use_id": f"bad-{env_key}"}).returncode == 0
+    assert set(_store_files(repo.path)) == before
+
+    # 2. Codex Plan Mode request_user_input: valid record + wrong runtime/async rejected.
+    codex_ok = {
+        "hook_event_name": "PostToolUse",
+        "cwd": tree.as_posix(),
+        "session_id": "codex-sess-1",
+        "turn_id": "codex-turn-tool-1",
+        "tool_use_id": "toolu-codex-1",
+        "tool_name": "request_user_input",
+        "tool_input": {
+            "questions": [{
+                "id": "resolve_shop_t1",
+                "question": "How should Forge handle Save a basket?",
+                "options": [{"label": "One more round"}, {"label": "Accept"}],
+            }],
+        },
+        "tool_response": {"status": "completed", "answers": {"resolve_shop_t1": {"answers": ["Accept"]}}},
+    }
+    before = set(_store_files(repo.path))
+    no_turn = dict(codex_ok)
+    no_turn.pop("turn_id")
+    assert hook(repo, {**no_turn, "tool_use_id": "codex-noturn"}).returncode == 0
+    assert hook(repo, {**codex_ok, "tool_use_id": "codex-async", "async": True}).returncode == 0
+    assert set(_store_files(repo.path)) == before
+    assert hook(repo, {**codex_ok, "tool_use_id": "toolu-codex-real"}).returncode == 0
+    _, codex_rec = _read_single_new(before, repo.path)
+    assert codex_rec["runtime"] == "codex" and codex_rec["source"] == "tool"
+    assert codex_rec["id"] == "resolve_shop_t1" and codex_rec["answer"] == "Accept"
+
+    # 3. Codex Default-mode UserPromptSubmit typed replies.
+    typed_base = {
+        "hook_event_name": "UserPromptSubmit",
+        "cwd": tree.as_posix(),
+        "session_id": "codex-chat-1",
+        "turn_id": "chat-turn-1",
+    }
+    before = set(_store_files(repo.path))
+    for bad_prompt in (
+        "please resolve SHOP/T1 accept",
+        "ordinary chat message",
+        "resolve SHOP/T1 accept codex",
+        "resolve SHOP/T1 split antigravity",
+    ):
+        r = hook(repo, {**typed_base, "prompt": bad_prompt, "turn_id": f"bad-{hash(bad_prompt)}"})
+        assert r.returncode == 0 and r.stdout == ""
+    for bad in (
+        {**typed_base, "prompt": f"resolve {item} accept", "turn_id": "t-agent", "agent_id": "sub"},
+        {**typed_base, "prompt": f"resolve {item} accept", "turn_id": ""},
+        {**typed_base, "prompt": f"resolve {item} accept", "session_id": ""},
+        {**typed_base, "prompt": f"resolve {item} accept", "turn_id": "t-agy", "conversationId": "c1"},
+    ):
+        assert hook(repo, bad).returncode == 0
+    for env_key in ("FORGE_WORKER", "FORGE_RUNNER"):
+        with monkeypatch.context() as mp:
+            mp.setenv(env_key, "1")
+            assert hook(repo, {**typed_base, "prompt": f"resolve {item} accept", "turn_id": f"t-{env_key}"}).returncode == 0
+    assert set(_store_files(repo.path)) == before
+
+    first = hook(repo, {**typed_base, "prompt": f"  RESOLVE {item.lower()} Accept  "})
+    assert first.returncode == 0 and "Recorded resolve confirmation" in first.stdout
+    typed_name, typed_rec = _read_single_new(before, repo.path)
+    assert typed_rec["runtime"] == "codex" and typed_rec["source"] == "typed"
+    assert typed_rec["target"] == item.lower() and typed_rec["choice"] == "accept" and typed_rec["tool"] == ""
+    assert refusal_file.read_text(encoding="utf-8") == "keep-me\n"
+    assert repo.git("status", "--porcelain", cwd=tree) == ""
+
+    # Replay is silent and does not overwrite.
+    again = hook(repo, {**typed_base, "prompt": f"resolve {item} split"})
+    assert again.returncode == 0 and again.stdout == ""
+    assert _store_files(repo.path)[typed_name]["choice"] == "accept"
+
+    before = set(_store_files(repo.path))
+    sw = hook(repo, {**typed_base, "turn_id": "chat-turn-2", "prompt": f"resolve {item} switch antigravity"})
+    assert sw.returncode == 0 and "antigravity" in sw.stdout
+    _, sw_rec = _read_single_new(before, repo.path)
+    assert sw_rec["choice"] == "switch" and sw_rec["tool"] == "antigravity"
+
+    # 4. Antigravity ask_question via PreInvocation transcript.
+    home = tmp_path / "agy-home"
+    log = home / ".gemini/antigravity-cli/brain/agy-chat/.system_generated/logs/transcript_full.jsonl"
+    log.parent.mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "agy-chat")
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+
+    def _agy_step(idx: int, prompt: str, question: str, options: list[str], choice: str, **q_extra):
+        planner = {
+            "type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE", "content": "",
+            "tool_calls": [{"name": "ask_question", "args": {"questions": [{"question": question, "options": options, **q_extra}]}}],
+        }
+        ev = _agy_event(repo, log, idx, prompt, planner, _agy_answer(choice))
+        ev["conversationId"] = "agy-chat"
+        ev["rootConversationId"] = "agy-chat"
+        ev["cwd"] = tree.as_posix()
+        return ev
+
+    # Multi-select resolve question is rejected and skips _touch.
+    before = set(_store_files(repo.path))
+    multi_ev = _agy_step(0, "review", "How should Forge handle Save a basket?",
+                         ["One more round", "Split", "Accept"], "Split", is_multi_select=True)
+    assert hook(repo, multi_ev).returncode == 0
+    assert set(_store_files(repo.path)) == before
+    assert repo.git("status", "--porcelain", cwd=tree) == ""
+
+    # Valid single-choice resolve question records cleanly and skips _touch.
+    ok_ev = _agy_step(3, "review", "How should Forge handle Save a basket?",
+                      ["One more round", "Split", "Accept"], "Split", is_multi_select=False)
+    assert hook(repo, ok_ev).returncode == 0
+    _, agy_rec = _read_single_new(before, repo.path)
+    assert agy_rec["runtime"] == "antigravity" and agy_rec["source"] == "tool"
+    assert agy_rec["session"] == "agy-chat" and agy_rec["item"] == item and agy_rec["answer"] == "Split"
+    assert repo.git("status", "--porcelain", cwd=tree) == ""
+
+    # Ordinary non-resolve Antigravity question records nothing in resolve-exchanges and calls _touch.
+    before = set(_store_files(repo.path))
+    ord_ev = _agy_step(6, "colour", "Which colour?", ["Blue", "Red"], "Blue")
+    assert hook(repo, ord_ev).returncode == 0
+    assert set(_store_files(repo.path)) == before
+    assert repo.git("status", "--porcelain", cwd=tree) != ""
+
+    # 5. Bounded store pruning: >7 days old removed and capped at 200 entries on write.
+    store = repo.path / ".git/forge/resolve-exchanges"
+    stale_path = store / "stale-entry.json"
+    stale_path.write_text(json.dumps({"at": "2020-01-01T00:00:00+00:00", "consumed": True}), encoding="utf-8")
+    now = datetime.now(timezone.utc)
+    for idx in range(205):
+        ts = (now - timedelta(minutes=300 - idx)).isoformat()
+        (store / f"seed-{idx:03d}.json").write_text(json.dumps({"at": ts, "consumed": True}), encoding="utf-8")
+    _set_host(monkeypatch, "claude")
+    assert hook(repo, {**claude_ok, "tool_use_id": "prune-trigger"}).returncode == 0
+    remaining = list(store.glob("*.json"))
+    assert not stale_path.exists()
+    assert len(remaining) <= 200
+
+    # 6. forge-slack owner replies: accept only not is_bot and sender == config["user_id"] and not is_broadcast.
+    with tempfile.TemporaryDirectory(prefix="at-", dir="/tmp") as temporary:
+        slack_root = Path(temporary)
+        s_home, s_checkout, s_cfg, s_fake = _setup_workspace(slack_root)
+        # Add teammate U3 under [people] in slack.toml so U3 is an authorized human but not the local owner U1.
+        toml_path = s_cfg / "forge" / "slack.toml"
+        toml_path.write_text(
+            toml_path.read_text(encoding="utf-8") + '\n[people]\nteammate = "U3"\n',
+            encoding="utf-8",
+        )
+        os.chmod(toml_path, 0o600)
+        ch_procs: list = []
+        ch_readers: list = []
+        ch_env = {
+            **os.environ,
+            "HOME": str(s_home),
+            "XDG_CONFIG_HOME": str(s_cfg),
+            "PYTHONPATH": os.pathsep.join((str(ROOT / "src"), os.environ.get("PYTHONPATH", ""))),
+        }
+        proc, _out_q, _err, _lock, threads = _start_listener(slack_root, s_home, s_checkout, s_cfg, s_fake)
+        try:
+            _open_channel(s_checkout, ch_env, "main", ch_procs, ch_readers)
+            # Bot message without sender_session -> rejected.
+            _send_event(proc, "101", text="<@U1> resolve fix-1 accept", bot="B2")
+            # Teammate human message -> rejected.
+            _send_event(proc, "102", text="<@U1> resolve fix-1 accept", user="U3")
+            # Broadcast from local owner -> rejected.
+            _send_event(proc, "103", text="forge-all resolve fix-1 accept", user="U1")
+            # Valid local owner message -> recorded.
+            _send_event(proc, "104", text="<@U1> resolve fix-1 accept", user="U1")
+            _wait_until(
+                lambda: len(_store_files(s_checkout)) >= 1,
+                timeout=5.0,
+                message="expected local owner Slack resolve receipt to be recorded",
+            )
+            # Wait via acks.log to confirm all 4 events were processed.
+            acks = slack_root / "acks.log"
+            _wait_until(
+                lambda: acks.is_file() and all(f"env-{eid}" in acks.read_text(encoding="utf-8")
+                                               for eid in ("101", "102", "103", "104")),
+                timeout=5.0,
+                message="expected all Slack test events to be acked",
+            )
+        finally:
+            for ch_proc in ch_procs:
+                if ch_proc.stdin:
+                    ch_proc.stdin.close()
+                if ch_proc.poll() is None:
+                    ch_proc.terminate()
+                ch_proc.wait(timeout=5)
+                for stream in (ch_proc.stdout, ch_proc.stderr):
+                    if stream:
+                        stream.close()
+            for reader in ch_readers:
+                reader.join(timeout=5)
+                assert not reader.is_alive()
+            _stop_listener(proc, threads)
+        slack_recs = list(_store_files(s_checkout).values())
+        assert len(slack_recs) == 1, slack_recs
+        srec = slack_recs[0]
+        assert srec["runtime"] == "slack" and srec["source"] == "slack"
+        assert srec["sender"] == "U1" and srec["event_id"] == "104"
+        assert "resolve fix-1 accept" in srec["text"]

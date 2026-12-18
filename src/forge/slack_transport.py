@@ -15,7 +15,7 @@ from slack_sdk import WebClient
 from slack_sdk.socket_mode import SocketModeClient
 from slack_sdk.socket_mode.response import SocketModeResponse
 
-from forge import slack, slack_files, slack_format, slack_inbox, slack_platform, slack_post
+from forge import ask_tool, slack, slack_files, slack_format, slack_inbox, slack_platform, slack_post
 
 HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
 HUMAN_MENTION = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>")
@@ -838,6 +838,10 @@ def listen(directory: Path, config: dict) -> None:
                 buffer_unarmed=buffer_unarmed,
                 expected_checkout=expected_checkouts.get(name),
             )
+            checkout = expected_checkouts.get(name)
+            if (not is_bot and item_sender == user and not is_broadcast and checkout
+                    and status in ("delivered", "buffered", "queued_unresumed")):
+                ask_tool.record_slack_message(Path(checkout), item_receipt)
             if track_explicit and len(sessions) == 1 and status in (
                 "delivered", "buffered", "overflow",
                 "unregistered_buffered", "unregistered_overflow",

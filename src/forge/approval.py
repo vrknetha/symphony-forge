@@ -20,7 +20,7 @@ from io import StringIO
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, agychat, design, machine, owner_touches, repo, story, task
+from forge import __version__, agychat, ask_tool, design, machine, owner_touches, repo, story, task
 
 REFUSALS = {
     "agy_unproven": ("Forge cannot verify who sent this approval. Nothing was recorded. "
@@ -205,7 +205,10 @@ def hook(args: Any) -> int:
             raise
         last_refusal(top).unlink(missing_ok=True)
     elif not _antigravity_input(payload):
-        _touch(top, payload)
+        if ask_tool.is_resolve_exchange(tool, payload):
+            ask_tool.record_hook_exchange(top, payload, item=_item_here(top))
+        else:
+            _touch(top, payload)
     return 0
 
 
@@ -294,6 +297,20 @@ def _typed(payload: dict[str, Any]) -> int:
         return 0
     line = _typed_line(payload.get("prompt"), payload.get("cwd"))
     if not line:
+        parsed = ask_tool.parse_codex_typed_resolve(payload.get("prompt"))
+        if not parsed:
+            return 0
+        if (os.environ.get("FORGE_RUNNER") == "1" or "agent_id" in payload
+                or "agentId" in payload or _antigravity_input(payload)):
+            return 0
+        cwd = payload.get("cwd")
+        try:
+            top = repo.root(cwd if isinstance(cwd, str) and Path(cwd).is_dir() else None)
+        except repo.Refused:
+            return 0
+        if ask_tool.record_codex_typed_resolve(top, payload, item=_item_here(top)) is not None:
+            tool = f" {parsed['tool']}" if parsed["tool"] else ""
+            print(f"Recorded resolve confirmation: {parsed['target']} {parsed['choice']}{tool}.")
         return 0
     top, key, code = line
     try:
@@ -357,8 +374,17 @@ def _antigravity(payload: dict[str, Any]) -> int:
     except FileExistsError:
         return 0
     if action.ordinary:
-        for number in action.ordinary:
-            _touch(top, {"session_id": action.session, "tool_use_id": f"{action.event}:{number}"})
+        recorded_resolve = False
+        if action.exchanges:
+            recorded_resolve = ask_tool.record_antigravity_exchange(
+                top, action.session, action.event, action.exchanges, item=_item_here(top)
+            ) is not None
+        resolve_like = any(
+            ask_tool.is_resolve_exchange(ask_tool.ANTIGRAVITY_TOOL, ex) for ex in action.exchanges
+        )
+        if not recorded_resolve and not resolve_like:
+            for number in action.ordinary:
+                _touch(top, {"session_id": action.session, "tool_use_id": f"{action.event}:{number}"})
         agy_diagnostic(top).unlink(missing_ok=True)
         return 0
     output = StringIO()
