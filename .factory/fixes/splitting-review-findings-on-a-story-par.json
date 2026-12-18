@@ -12,7 +12,7 @@
   "done_when": "Running split resolution on a story part folds findings into an eligible unstarted downstream task below For the builders without triggering a new cold read or re-approval, falls back to creating a follow-up row only when none is eligible, and ships updated planner guidance to new and upgraded client repos with tests. Also, when adding or planning a new task (or small fix) for a story, check already-available unstarted tasks in that story that touch the same files/scope and club them together below For the builders when combined size stays within part limits, avoiding unnecessary separate PRs and CI runs.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 5,
+  "human_touches": 6,
   "kind": "fix",
   "known": [
     {
@@ -215,7 +215,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -372,12 +372,23 @@
       "at": "2026-12-18T19:12:05.392241+00:00",
       "round": 11,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-18T19:13:37.035347+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 11,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-18T19:12:05.392241+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/plan_scope.py",
-    "wait_id": "268483ac-87fa-42c2-a70a-4c37d8d55574"
+    "reason": "Owner authorized continuing with recommended fixes overnight; fix finding 11 with git ls-tree -z for non-ASCII paths.",
+    "wait_id": "268483ac-87fa-42c2-a70a-4c37d8d55574",
+    "worker_round": 11
   },
   "stuck": {
     "close": "0bddb4fd-b974-4fd0-af94-e2288f31076f",
@@ -392,10 +403,11 @@
     "39777d965a36745492b3a195",
     "67d41f28aafee56f990baf01",
     "735386afbd70ad5c38130846",
-    "ba6bd8a9f9cc1d4ad70b77c9"
+    "ba6bd8a9f9cc1d4ad70b77c9",
+    "bac6292a64e6b6dda83c6b22"
   ],
   "touch_tracking": true,
-  "touches": 5,
+  "touches": 6,
   "why": "Splitting review findings on a story part always creates a separate follow-up task and PR even when an eligible unstarted downstream task already depends on it and overlaps in scope, and planner guidance does not steer small overlapping edits into one part, causing unnecessary extra PRs and CI runs.",
   "worker": "antigravity"
 }
