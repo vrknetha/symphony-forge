@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-18T23:05:59.627832+00:00",
   "branch": "task/FORGE-SLACK-FILES-1-MANIFEST-GUIDES",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T12:02:58.131824+00:00",
@@ -31,7 +32,19 @@
     {
       "at": "2026-12-18T23:05:59.613237+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T23:06:23.921269+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "0ab0858a4d573c4ce1ef3d8db8f6636342e1b89c",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
