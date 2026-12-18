@@ -168,6 +168,8 @@ def config(directory: Path) -> dict:
             merged_project["channel"] = repo_slack["channel"]
         if "alias" not in merged_project and "alias" in repo_slack:
             merged_project["alias"] = repo_slack["alias"]
+        if "name" not in merged_project and "name" in repo_slack:
+            merged_project["name"] = repo_slack["name"]
         merged_project["bots"] = {**repo_bots, **(private_bots or {})}
         proj_people = _merge_people(repo_people, private_people)
         if proj_people or private_people is not None:
@@ -185,6 +187,11 @@ def config(directory: Path) -> dict:
                 not isinstance(alias, str) or not alias or alias.split() != [alias]
                 or ":" in alias):
             raise ValueError("Set alias to a single word without ':' in [projects] in slack.toml.")
+        proj_name = merged_project.get("name")
+        if proj_name is not None and (
+                not isinstance(proj_name, str) or not proj_name.strip()
+                or "\n" in proj_name or "\r" in proj_name):
+            raise ValueError("Set name to a non-empty single-line string in [projects] in slack.toml.")
         names = merged_project.get("names")
         if names is not None and (
                 not isinstance(names, dict)
@@ -746,8 +753,9 @@ def main(argv=None) -> int:
         sanitize_errors=is_setup,
         epilog="""Setup on each laptop:
   1. Run `forge-slack manifest` and create a Slack app from that manifest.
-     Public channels use `message.channels` with `channels:history`.
-     For private channels, add `message.groups` with `groups:history`.
+     Public channels use `message.channels` with `channels:history`, `channels:read`,
+     and `users:read`.
+     For private channels, add `message.groups` with `groups:history` and `groups:read`.
   2. Install the app to your workspace and invite its bot to each project channel.
   3. Generate a Socket Mode app-level token (`xapp-`, scope `connections:write`)
      and copy the bot OAuth token (`xoxb-`).
@@ -838,7 +846,8 @@ def main(argv=None) -> int:
     send_parser.add_argument("message", help="Message text to post")
     send_parser.add_argument(
         "--to",
-        help="Destination: <@USER_ID>, <@USER_ID> <session>:, <name>, @<name>, <name> <session>:, or forge-all",
+        action="append",
+        help="Destination (repeatable or comma-separated): <@USER_ID>, <@USER_ID> <session>:, <name>, @<name>, <name> <session>:, or forge-all",
     )
     send_parser.add_argument(
         "--session",

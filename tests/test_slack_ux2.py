@@ -2327,18 +2327,31 @@ def test_4_active_thread_follow_replies():
             assert r_root["sender"] == "U3"
             assert r_root["via"] == "thread_follow"
 
-            # Unaddressed bot reply in tracked thread t1 wakes NOBODY (no bot loop).
+            # Self-session (B1/U1 main) and unlisted bot replies stay silent, while listed bot B2
+            # wakes main with via="thread_follow" (and leaves ui silent).
             w_a_main = start_wait(env_a, "main")
             push_and_wait(
                 [(events_a, done_a)], "tf-bot-ign",
                 bot_payload("ev-tf-bot-ign", "B1", "From U1 main\n[fyi] automated update", "1700000601.000300", t1),
             )
             push_and_wait(
-                [(events_a, done_a)], "tf-bot-plain",
-                bot_payload("ev-tf-bot-plain", "B2", "plain bot reply in thread", "1700000601.000400", t1),
+                [(events_a, done_a)], "tf-bot-unlisted",
+                bot_payload("ev-tf-bot-unlisted", "B_UNLISTED", "unlisted bot reply in thread", "1700000601.000350", t1),
             )
             assert w_a_main.poll() is None
             assert w_a_ui.poll() is None
+            push_and_wait(
+                [(events_a, done_a)], "tf-bot-plain",
+                bot_payload("ev-tf-bot-plain", "B2", "plain bot reply in thread", "1700000601.000400", t1),
+            )
+            r_bot = json.loads(w_a_main.communicate(timeout=5)[0])
+            assert r_bot["event_id"] == "ev-tf-bot-plain"
+            assert r_bot["sender"] == "U2"
+            assert r_bot["via"] == "thread_follow"
+            assert r_bot["kind"] == "ask"
+            assert "sender_session" not in r_bot
+            assert w_a_ui.poll() is None
+            w_a_main = start_wait(env_a, "main")
 
             # Unaddressed top-level human message (not a thread reply) wakes NOBODY.
             push_and_wait(
