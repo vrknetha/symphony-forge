@@ -130,7 +130,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "scope": [
     "src/forge/review.py",
     "src/forge/review_history.py",
@@ -153,13 +153,18 @@
     {
       "at": "2026-12-18T18:06:36.149946+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T18:06:41.257070+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "0f7cb7049e96331a46d9a51e436d74d0bafed3f8",
+    "close": "57e61e52-5641-4f52-a757-90f51feb16cf",
+    "head": "4e40b6c74084027cd5a01e71737e529d35d44579",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Client repos waste tokens and first-review repair rounds because builder briefs lack a pre-commit negative-test check, repair-review prompts repeat open and settled finding bodies, and fresh and continued cold reads repeat plan notes and dispositions.",
