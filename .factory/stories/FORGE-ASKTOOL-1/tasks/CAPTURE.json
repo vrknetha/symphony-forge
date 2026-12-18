@@ -22,7 +22,7 @@
       "gain": 5,
       "harm": 4,
       "line": 324,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": true,
@@ -97,40 +97,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "277bf8269a0570cdeb7ba8c807127fba5600377f3b2a4c3e2b8e29b0094d27ae",
-    "changed": "3fc238e4ad4e3db3ad81fd538881cd0532490a1215a3b9ec582be8f31e827263",
-    "commit": "7d6fba38866c3a1a85bc5fc1596b85fa3bf2dc38",
+    "branch_diff": "e2b7c166982bd78f385a8fed8c374f826db5a234da69894a5a994ea358150b67",
+    "changed": "974b306f8ad283d7e4f2995e4dbae91f75f7f9ece55e07fe0806f3e635ac4b9f",
+    "commit": "cd4512489bd1094839a653da2f9aa19fd7d5f58a",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security. The new multi-question loop independently looks up each answer without checking that its key identifies exactly one question. Two Codex questions with the same ID but different target text can therefore produce two resolve receipts from one answer. Claude questions sharing the same question text have the same problem. The indexed event markers preserve both receipts, and the existing mismatched-key tests cover only single-question calls. Reject ambiguous answer keys before recording either exchange and add a mixed-call regression case.\nCase: normal use - A coordinator batches two stop decisions and reuses the same question ID, leaving Forge unable to determine which decision the owner answered.",
-        "file": "src/forge/ask_tool.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 447,
-        "priority": "P1",
-        "title": "Reject answers explicitly keyed to a different host question",
-        "work": 2
-      }
-    ],
-    "id": "2534992f-4361-49af-8802-3340aa1d671d",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5d9e90fc-9691-4e34-be97-cef27a56e2d9",
     "last_finding_number": 7,
     "review_inputs": {
-      "cited": "29d5f3bf2bd7b2f54073982a84f2228a5fd9550a0d920701cb323a5c3696268a",
-      "product": "b506f49b8f8b9eb9a8dc8ed853f8582f7df0f6b8f1c10d6fd37a6f6719c92e91",
-      "proof": "d93affb22e2c5261d64a42a8d7c83260bbb15ef7bf682ac717284a42219b2595",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "682d159e819fd9cb340a37d84cac5a5e2c1d65e7fcbcd51a7b6e73bc8a45d256",
+      "proof": "4830c7ca54998da8cd8635ce678c8c220506ff3016cca839dfcb76d189cf9837",
       "requirements": "6bad328860dad97c845fb521fcaf42847d85aaa8aea38284ddc327a362999b9b",
       "review_level": "P1",
-      "tests_workflows": "84c677b4d653eecd0ff449577293286c1b4698609d211d772d87c398df0aa800"
+      "tests_workflows": "58789abc19bae1ff657847c47cf589184639737ca4e4e3b1baa97b5f48ef813e"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-18T13:13:51.035209+00:00",
@@ -234,6 +221,10 @@
       "at": "2026-12-18T23:38:43.648300+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T23:43:29.694080+00:00",
+      "step": "review"
     }
   ],
   "stop": {
