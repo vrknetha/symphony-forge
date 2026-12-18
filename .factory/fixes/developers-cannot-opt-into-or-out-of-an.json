@@ -7,6 +7,55 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_local_boxes_overrides_shared_setting_for_one_clone() in tests/test_local_boxes_override.py",
+      "file": "tests/test_local_boxes_override.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 30,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify the SSH override is confined to one clone",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c25514192b4b87d526e7f9198194d9a3208bec5e89de55263defd4411987757f",
+    "changed": "70ff5d51e9aabf762c0d2153e4101bd2e059a5ae2b6547d589b65f0a1c90b44f",
+    "commit": "c2290849f34773ad28773d30bdfda2562bf8807b",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A developer has two clones of the same repository and enables SSH in only one.\nThe test checks the second clone before writing the first clone's local SSH override on line 37. It would still pass if enabling SSH affected both clones, leaving the promised clone isolation untested. Move the local file write before the second clone's setup attempt so its refusal proves isolation while the override is active.",
+        "file": "tests/test_local_boxes_override.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 30,
+        "priority": "P1",
+        "title": "Test: Verify the SSH override is confined to one clone",
+        "work": 2
+      }
+    ],
+    "id": "a5181aab-993f-4b35-b0ad-0f101c160669",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "865df002c4abc6f9d5a635e5498cfbc57be9b5692b12a4059cbdc77e40b80762",
+      "product": "45442d06ee5b3ad3e26a96db03e386c0d86566656f99c806d7013b120dd77973",
+      "proof": "eafa34cc153d1b529c819f142e4501c6ae86b49c5baa2809d53935ff3f982f59",
+      "requirements": "f36c86e974537253fed961df9f1ba935f32c41e061330eab34acadfce7492d17",
+      "review_level": "P1",
+      "tests_workflows": "fa23d8dcf17b891d634d9e9ad0ac4fa0616cdb5cc25470e76dd2ca759455ce06"
+    },
+    "status": "blocked"
+  },
   "round": 1,
   "scope": [
     "src/forge/box.py",
@@ -14,7 +63,7 @@
     "tests/test_host_setup.py",
     "tests/test_personal_worker_choice.py"
   ],
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-18T17:09:20.533728+00:00",
@@ -24,6 +73,10 @@
       "at": "2026-12-18T17:09:49.962091+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T17:16:36.453257+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
