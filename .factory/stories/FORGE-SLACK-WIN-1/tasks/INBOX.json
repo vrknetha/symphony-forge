@@ -201,53 +201,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1780221055cd5875685a342b70d727f55b688ae53cc38076f96c0cdf4c9283f3",
-    "changed": "2c3feff1deb7ae7a781279ebc982889aed1ce8f3c6c5020cf784f631b222e001",
-    "commit": "9cc7224a4f409ef43c1c5811c30ae06a1359cb0b",
+    "branch_diff": "3399eed004f3b83509a74f2b50cdd4a21486dd7442332acaea46ffeb3e5772ce",
+    "changed": "10dd938ecc4afd8a46a63fc99503a4e02523f1edc5d15b9aafcc99aed193ea96",
+    "commit": "e48c69ba39f53c7ce8d2708212b482f4cd923002",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 14,
-      "2": 15
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a Windows listener terminates unexpectedly and a coordinator reconnects before it restarts.\nThe endpoint is removed only during context-manager cleanup. [Windows process termination](https://learn.microsoft.com/en-us/windows/win32/procthread/terminating-a-process) releases the listener's socket and lock, but can leave its endpoint file behind. The client at line 920 sends the token and request to whoever subsequently owns that port and accepts their replies without verifying listener ownership. Another local account can consequently impersonate the listener and supply fabricated channel messages. Reject stale endpoints by verifying that the listener lock remains held and that the endpoint still identifies the same listener before sending the request. Cover this with a stale-endpoint regression test.\nAdds work: verify listener ownership before transmitting requests; F 1 x H 3 = 3; 2 x C 1 = 2",
-        "file": "src/forge/slack_platform.py",
-        "follow_up": "Split into follow-up task FORGE-SLACK-WIN-1/INBOX-FOLLOWUP",
-        "gain": 5,
-        "harm": 4,
-        "line": 920,
-        "priority": "P1",
-        "title": "A stale loopback endpoint lets another local process impersonate the listener",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - delivering a bound Slack message from a checkout such as C:\\Projects\\R&D through an npm-installed codex.cmd.\nThe new resolver explicitly supports batch shims, but deliver_codex passes the checkout directly in the subprocess argument list. [Python documents that Windows can invoke batch files through the shell without escaping arguments](https://docs.python.org/3.11/library/subprocess.html#security-considerations). [Python 3.11's argument conversion](https://github.com/python/cpython/blob/3.11/Lib/subprocess.py#L560) leaves this whitespace-free path unquoted, and [cmd treats the ampersand as a command separator](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/cmd). The shim receives a truncated checkout and delivery can fail or run an unintended command. Handle batch-file arguments safely and extend test_7 with a checkout containing an ampersand.\nAdds work: preserve literal Windows batch arguments; F 2 x H 2 = 4; 2 x C 2 = 4",
-        "file": "src/forge/slack_inbox.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 146,
-        "priority": "P1",
-        "title": "Windows Codex batch shims misinterpret checkout paths containing shell metacharacters",
-        "work": 2
-      }
-    ],
-    "id": "e317c203-0bf0-48ec-be6a-18b1d3fdf88d",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2cb1c332-f641-48a6-a0ed-39c530d18e56",
     "last_finding_number": 15,
     "review_inputs": {
-      "cited": "5469335ed67e72776ffda413af7fbc1c27427a53bc20521c3e717ed00bf1a311",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "a632f7df18be3ffead719506a0fa1db2f0e8049c619fbee1804a4877ca737856",
       "proof": "480af4c15a967f4d0b4301a0d5fede0e5d6efe55507b94d71e1ef6f4c9926e08",
-      "requirements": "fae6ce5d3dda2a464c103f2a014a27c2858e13d72d522c3a0ed383340e2b2620",
+      "requirements": "1f5ac0d187a4e18888059ffa2ac221a88ed0f4b86706a6d39c744bb7e210e9f3",
       "review_level": "P1",
       "tests_workflows": "9dac9e5ad0bd96a5583b8df2ad3029561dc3374f04d96e3e217c433de6410d8e"
     },
     "status": "clean"
   },
   "round": 7,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -355,6 +329,10 @@
       "at": "2026-12-18T12:40:29.264790+00:00",
       "round": 7,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T12:42:09.910264+00:00",
+      "step": "review"
     }
   ],
   "stop": {
