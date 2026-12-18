@@ -1,8 +1,15 @@
 {
   "accounting_since": "2026-12-18T17:37:45.085272+00:00",
+  "amendments": [
+    {
+      "at": "2026-12-18T17:53:35.545709+00:00",
+      "because": "Owner requested clubbing not only split follow-ups but also new and already-available unstarted tasks touching the same files",
+      "done_when": "Running split resolution on a story part folds findings into an eligible unstarted downstream task below For the builders without triggering a new cold read or re-approval, falls back to creating a follow-up row only when none is eligible, and ships updated planner guidance to new and upgraded client repos with tests."
+    }
+  ],
   "base": "9db4fa12842225e918d5a2194d11cf9e6ac78256",
   "branch": "fix/splitting-review-findings-on-a-story-par",
-  "done_when": "Running split resolution on a story part folds findings into an eligible unstarted downstream task below For the builders without triggering a new cold read or re-approval, falls back to creating a follow-up row only when none is eligible, and ships updated planner guidance to new and upgraded client repos with tests.",
+  "done_when": "Running split resolution on a story part folds findings into an eligible unstarted downstream task below For the builders without triggering a new cold read or re-approval, falls back to creating a follow-up row only when none is eligible, and ships updated planner guidance to new and upgraded client repos with tests. Also, when adding or planning a new task (or small fix) for a story, check already-available unstarted tasks in that story that touch the same files/scope and club them together below For the builders when combined size stays within part limits, avoiding unnecessary separate PRs and CI runs.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "human_touches": 0,
