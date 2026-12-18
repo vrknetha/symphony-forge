@@ -979,42 +979,41 @@ print("ok")
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows PATH/PATHEXT codex discovery exclusion requires Windows")
 def test_7_windows_codex_discovery_excludes_checkout(slack_env):
-    """Windows deliver_codex skips CWD, checkout-local, and nested checkout PATH decoys in favor of installed PATH codex."""
-    checkout = slack_env["repo"]
-    nested_bin = checkout / "node_modules" / ".bin"
-    nested_bin.mkdir(parents=True)
-    other_cwd = slack_env["tmp"] / "listener_cwd"
-    other_cwd.mkdir()
+    """Windows deliver_codex isolates shim cwd/PATH and excludes checkout A/B roots and nested tools."""
+    checkout_b = slack_env["repo"]
+    nested_b = checkout_b / "node_modules" / ".bin"
+    nested_b.mkdir(parents=True)
+    checkout_a = _init_repo(slack_env["tmp"] / "ListenerCheckoutA")
+    sub_a = checkout_a / "sub"
+    sub_a.mkdir()
+    nested_a = checkout_a / "node_modules" / ".bin"
+    nested_a.mkdir(parents=True)
     bin_dir = slack_env["tmp"] / "installed_codex_bin"
     bin_dir.mkdir()
+    node_dir = slack_env["tmp"] / "installed_node_bin"
+    node_dir.mkdir()
 
-    decoy_root_marker = slack_env["tmp"] / "codex_decoy_root.txt"
-    decoy_nested_marker = slack_env["tmp"] / "codex_decoy_nested.txt"
-    decoy_cwd_marker = slack_env["tmp"] / "codex_decoy_cwd.txt"
+    decoy_marker = slack_env["tmp"] / "codex_decoy_ran.txt"
     good_log = slack_env["tmp"] / "codex_installed_ran.txt"
+    decoy_script = f'@echo off\r\necho %~f0 >> "{decoy_marker}"\r\nexit /b 1\r\n'
+    for decoy_dir in (checkout_a, sub_a, nested_a, checkout_b, nested_b):
+        (decoy_dir / "codex.cmd").write_text(decoy_script, encoding="utf-8")
+        (decoy_dir / "codex-node.cmd").write_text(decoy_script, encoding="utf-8")
 
-    (checkout / "codex.cmd").write_text(
-        f'@echo off\r\necho root > "{decoy_root_marker}"\r\nexit /b 1\r\n',
-        encoding="utf-8",
-    )
-    (nested_bin / "codex.cmd").write_text(
-        f'@echo off\r\necho nested > "{decoy_nested_marker}"\r\nexit /b 1\r\n',
-        encoding="utf-8",
-    )
-    (other_cwd / "codex.cmd").write_text(
-        f'@echo off\r\necho cwd > "{decoy_cwd_marker}"\r\nexit /b 1\r\n',
-        encoding="utf-8",
-    )
+    # Installed codex.cmd mimics npm's Windows shim: resolves its interpreter by name via PATH.
     (bin_dir / "codex.cmd").write_text(
-        f'@echo off\r\necho %* >> "{good_log}"\r\necho resumed ok\r\nexit /b 0\r\n',
+        "@echo off\r\ncall codex-node %*\r\nexit /b %ERRORLEVEL%\r\n",
         encoding="utf-8",
     )
-    env = {
+    (node_dir / "codex-node.cmd").write_text(
+        f'@echo off\r\necho CD=%CD% ARGS=%* >> "{good_log}"\r\necho resumed ok\r\nexit /b 0\r\n',
+        encoding="utf-8",
+    )
+    base_env = {
         **slack_env["env"],
-        "PATH": f".;{other_cwd};{checkout};{nested_bin};{bin_dir};{os.environ.get('PATH', '')}",
         "PATHEXT": ".COM;.EXE;.BAT;.CMD",
         "FORGE_TEST_CFG": str(slack_env["config_dir"]),
-        "FORGE_TEST_REPO": str(checkout),
+        "FORGE_TEST_REPO": str(checkout_b),
     }
     code = """
 import os
@@ -1036,26 +1035,39 @@ status = slack_inbox.deliver_codex(
 assert status == "delivered", status
 print("ok")
 """
-    # 1. Running from a separate listener cwd on PATH excludes cwd, checkout root, and nested checkout PATH entries.
-    res_other = _run_python(code, env=env, cwd=other_cwd)
-    assert res_other.returncode == 0, res_other.stderr
-    assert res_other.stdout.strip() == "ok"
-
-    # 2. Running from inside the checkout itself also excludes checkout root and nested checkout PATH entries.
-    repo_env = {
-        **env,
-        "PATH": f".;{checkout};{nested_bin};{bin_dir};{os.environ.get('PATH', '')}",
+    # 1. Listener started inside Checkout A (subdir) delivering to Checkout B excludes A/B roots and nested tools
+    #    for both codex.cmd discovery and the shim's unqualified codex-node interpreter lookup.
+    env_cross = {
+        **base_env,
+        "PATH": (
+            f".;{checkout_a};{sub_a};{nested_a};{checkout_b};{nested_b};"
+            f"{bin_dir};{node_dir};{os.environ.get('PATH', '')}"
+        ),
     }
-    res_repo = _run_python(code, env=repo_env, cwd=checkout)
-    assert res_repo.returncode == 0, res_repo.stderr
-    assert res_repo.stdout.strip() == "ok"
+    res_cross = _run_python(code, env=env_cross, cwd=sub_a)
+    assert res_cross.returncode == 0, res_cross.stderr
+    assert res_cross.stdout.strip() == "ok"
 
-    assert not decoy_root_marker.exists(), "checkout-local codex.cmd was executed"
-    assert not decoy_nested_marker.exists(), "nested checkout PATH codex.cmd was executed"
-    assert not decoy_cwd_marker.exists(), "listener cwd codex.cmd was executed"
-    assert good_log.is_file(), "installed PATH codex.cmd was not executed"
+    # 2. Listener started directly inside Checkout B isolates shim cwd/PATH so codex-node resolves installed node_dir.
+    env_same = {
+        **base_env,
+        "PATH": f".;{checkout_b};{nested_b};{bin_dir};{node_dir};{os.environ.get('PATH', '')}",
+    }
+    res_same = _run_python(code, env=env_same, cwd=checkout_b)
+    assert res_same.returncode == 0, res_same.stderr
+    assert res_same.stdout.strip() == "ok"
+
+    assert not decoy_marker.exists(), (
+        f"untrusted decoy executed: {decoy_marker.read_text(encoding='utf-8') if decoy_marker.exists() else ''}"
+    )
+    assert good_log.is_file(), "installed PATH codex shim + interpreter did not run"
     lines = [ln for ln in good_log.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    assert len(lines) == 2 and all("11111111-1111-4111-8111-111111111111" in ln for ln in lines)
+    assert len(lines) == 2
+    for ln in lines:
+        assert "11111111-1111-4111-8111-111111111111" in ln
+        assert f"-C {checkout_b}" in ln or f'-C "{checkout_b}"' in ln
+        cd_part = ln.split(" ARGS=", 1)[0].removeprefix("CD=").lower()
+        assert str(checkout_a).lower() not in cd_part and str(checkout_b).lower() not in cd_part, ln
 
 
 def test_8_checkout_identity_bind_reload_and_restart(slack_env):

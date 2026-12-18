@@ -979,37 +979,91 @@ def _windows_is_same_or_descendant(candidate: str | Path, root: str | Path) -> b
     return cand_norm == root_norm or cand_norm.startswith(root_norm + "\\")
 
 
+def _git_checkout_root(path: Path) -> Path | None:
+    """Return the enclosing git checkout root for path if one exists."""
+    for candidate in (path, *path.parents):
+        try:
+            if (candidate / ".git").exists():
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
+def _is_windows_system_or_profile_ancestor(path: str | Path) -> bool:
+    """Return True if path is a drive root or an ancestor of a standard Windows tool/profile dir."""
+    norm = _normalize_windows_spelling(path)
+    _, tail = ntpath.splitdrive(norm)
+    if not tail or tail in ("\\", "/"):
+        return True
+    protected: list[Path] = [Path.home()]
+    for var in ("APPDATA", "LOCALAPPDATA", "ProgramFiles", "ProgramFiles(x86)", "SystemRoot"):
+        val = os.environ.get(var)
+        if val:
+            protected.append(Path(val))
+    return any(_windows_is_same_or_descendant(root, path) for root in protected)
+
+
+def _windows_codex_excluder(
+    checkout: str | Path | None = None,
+    extra_checkouts: tuple[str | Path, ...] = (),
+):
+    """Return a predicate identifying untrusted Windows PATH directories for Codex execution."""
+    descendant_roots: list[str | Path] = []
+    for raw_root in (checkout, *extra_checkouts):
+        if raw_root is None:
+            continue
+        descendant_roots.append(raw_root)
+        git_root = _git_checkout_root(Path(raw_root))
+        if git_root is not None:
+            descendant_roots.append(git_root)
+    try:
+        cwd: str | None = os.getcwd()
+    except OSError:
+        cwd = None
+    if cwd is not None:
+        git_root = _git_checkout_root(Path(cwd))
+        if git_root is not None:
+            descendant_roots.append(git_root)
+        elif not _is_windows_system_or_profile_ancestor(cwd):
+            descendant_roots.append(cwd)
+
+    def _excluded(directory: str | Path) -> bool:
+        if cwd is not None and _windows_same_checkout(directory, cwd):
+            return True
+        return any(_windows_is_same_or_descendant(directory, root) for root in descendant_roots)
+
+    return _excluded
+
+
+def _windows_safe_path_dirs(excluded, path_env: str | None = None) -> list[str]:
+    raw_path = os.environ.get("PATH", "") if path_env is None else path_env
+    safe: list[str] = []
+    for raw_entry in raw_path.split(";"):
+        entry = raw_entry.strip().strip('"')
+        if not _is_windows_abs_dir(entry) or excluded(entry):
+            continue
+        safe.append(entry)
+    return safe
+
+
 def _find_windows_executable(
     name: str,
     *,
     exclude_dir: str | Path | None = None,
+    extra_excludes: tuple[str | Path, ...] = (),
     path_env: str | None = None,
     pathext_env: str | None = None,
 ) -> str | None:
     """Find an executable on Windows PATH without searching CWD or checkout descendants."""
-    raw_path = os.environ.get("PATH", "") if path_env is None else path_env
     raw_pathext = os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD") if pathext_env is None else pathext_env
     exts = [
         ext if ext.startswith(".") else f".{ext}"
         for part in raw_pathext.split(";")
         if (ext := part.strip())
     ] or [".COM", ".EXE", ".BAT", ".CMD"]
-    try:
-        cwd: str | None = os.getcwd()
-    except OSError:
-        cwd = None
-
-    def _excluded(directory: str | Path) -> bool:
-        if cwd is not None and _windows_same_checkout(directory, cwd):
-            return True
-        if exclude_dir is not None and _windows_is_same_or_descendant(directory, exclude_dir):
-            return True
-        return False
-
-    for raw_entry in raw_path.split(";"):
-        entry = raw_entry.strip().strip('"')
-        if not _is_windows_abs_dir(entry) or _excluded(entry):
-            continue
+    excluded = _windows_codex_excluder(exclude_dir, extra_excludes)
+    for entry in _windows_safe_path_dirs(excluded, path_env=path_env):
         base = Path(entry)
         for ext in exts:
             for suffix in (ext, ext.lower()) if ext != ext.lower() else (ext,):
@@ -1020,14 +1074,39 @@ def _find_windows_executable(
                     resolved_parent = candidate.resolve().parent
                 except OSError:
                     continue
-                if _excluded(resolved_parent):
+                if excluded(resolved_parent):
                     continue
                 return str(candidate)
     return None
 
 
-def find_codex(checkout: str | Path | None = None) -> str | None:
-    """Locate the codex executable safely without searching CWD or checkout on Windows."""
+def find_codex(
+    checkout: str | Path | None = None,
+    *,
+    extra_checkouts: tuple[str | Path, ...] = (),
+) -> str | None:
+    """Locate the codex executable safely without searching CWD or checkouts on Windows."""
     if os.name != "nt":
         return shutil.which("codex")
-    return _find_windows_executable("codex", exclude_dir=checkout)
+    return _find_windows_executable("codex", exclude_dir=checkout, extra_excludes=extra_checkouts)
+
+
+def codex_subprocess_kwargs(
+    receipt_dir: Path,
+    checkout: str | Path | None = None,
+    *,
+    extra_checkouts: tuple[str | Path, ...] = (),
+) -> dict[str, Any]:
+    """Return trusted cwd and filtered PATH env for running Codex shims on Windows."""
+    if os.name != "nt":
+        return {}
+    excluded = _windows_codex_excluder(checkout, extra_checkouts)
+    safe_dirs = _windows_safe_path_dirs(excluded)
+    env = {
+        k: v for k, v in os.environ.items()
+        if k.upper() not in _TOKEN_ENV_VARS
+        and k.upper() not in ("PATH", "NODEFAULTCURRENTDIRECTORYINEXEPATH")
+    }
+    env["PATH"] = ";".join(safe_dirs)
+    env["NoDefaultCurrentDirectoryInExePath"] = "1"
+    return {"cwd": str(receipt_dir), "env": env}

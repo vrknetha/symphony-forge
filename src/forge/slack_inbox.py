@@ -121,12 +121,13 @@ def _write_codex_receipt(directory: Path, message: dict) -> Path:
     return receipt_path
 
 
-def deliver_codex(directory: Path, session: str, thread: str, message: dict, checkout: str) -> str:
+def deliver_codex(directory: Path, session: str, thread: str, message: dict, checkout: str,
+                  *, extra_checkouts: tuple[str, ...] = ()) -> str:
     try:
         thread = validate_thread_uuid(thread)
     except ValueError:
         return "failed"
-    codex = slack_platform.find_codex(checkout)
+    codex = slack_platform.find_codex(checkout, extra_checkouts=extra_checkouts)
     if not codex:
         return "failed"
     try:
@@ -137,10 +138,14 @@ def deliver_codex(directory: Path, session: str, thread: str, message: dict, che
         f"New Slack message for session {session}. "
         f"Read the JSON receipt in {receipt_path} and remove that file when done."
     )
+    run_kwargs = slack_platform.codex_subprocess_kwargs(
+        receipt_path.parent, checkout, extra_checkouts=extra_checkouts,
+    )
     try:
         result = subprocess.run(
             [codex, "queue", "--thread", thread, "--message", prompt, "--resume", "-C", checkout],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+            **run_kwargs,
         )
     except (OSError, subprocess.SubprocessError):
         slack_platform.unlink_retry(receipt_path)
@@ -690,8 +695,10 @@ class LocalInbox:
             return
         delivered_pending = 0
         queued_unresumed = 0
+        with self._lock:
+            extra = tuple(self._session_checkouts.values())
         for index, item in enumerate(pending):
-            status = deliver_codex(self._directory, key[1], canonical, item, checkout)
+            status = deliver_codex(self._directory, key[1], canonical, item, checkout, extra_checkouts=extra)
             if status == "delivered":
                 delivered_pending += 1
                 self._notify_delivered(item)
@@ -1048,7 +1055,9 @@ class LocalInbox:
                 pass
             return "delivered", None
         thread, checkout = codex_target
-        return deliver_codex(self._directory, session, thread, message, checkout), thread
+        with self._lock:
+            extra = tuple(self._session_checkouts.values())
+        return deliver_codex(self._directory, session, thread, message, checkout, extra_checkouts=extra), thread
 
 
 def _connect(path: Path, request: dict) -> tuple[socket.socket, object, dict]:
