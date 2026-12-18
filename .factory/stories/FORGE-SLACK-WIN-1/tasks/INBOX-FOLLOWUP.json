@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-18T13:20:50.247801+00:00",
+  "branch": "task/FORGE-SLACK-WIN-1-INBOX-FOLLOWUP",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T12:40:05.350328+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX",
+      "ended_at": "2026-12-18T12:43:18.934565+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f05f28d4-4680-48ae-aa8d-0d67c915be80"
+    },
+    {
+      "at": "2026-12-18T12:51:48.645983+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "ended_at": "2026-12-18T13:19:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a99641f5-dcf9-490c-884c-72f9cced21a9"
+    },
+    {
+      "at": "2026-12-18T13:20:50.232214+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
