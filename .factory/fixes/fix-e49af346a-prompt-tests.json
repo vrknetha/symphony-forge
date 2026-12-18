@@ -14,13 +14,26 @@
     "origin": "e49af346a",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T19:51:11.746776+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T19:51:24.541495+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "bba4ed54927fb094a0fb986482c925c469735586",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Commit e49af346a broke four tests on main: fresh_prompt in src/forge/story.py drops undispositioned earlier findings for replacement cold readers (breaking both cases of test_tools_native_reads.py::test_5), and two existing prompt tests still assert pre-deduplication strings from review.py and brief.md."
+  "why": "Commit e49af346a broke four tests on main: fresh_prompt in src/forge/story.py drops undispositioned earlier findings for replacement cold readers (breaking both cases of test_tools_native_reads.py::test_5), and two existing prompt tests still assert pre-deduplication strings from review.py and brief.md.",
+  "worker": "antigravity"
 }
