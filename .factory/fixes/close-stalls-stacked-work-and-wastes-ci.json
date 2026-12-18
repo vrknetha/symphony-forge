@@ -1,0 +1,25 @@
+{
+  "accounting_since": "2026-12-18T16:28:21.921219+00:00",
+  "base": "0a743bc8e7697c13252ff1b8451b65ea953c1852",
+  "branch": "fix/close-stalls-stacked-work-and-wastes-ci",
+  "done_when": "Close declares a clean pull request with green required checks ready without merging main and restarting CI, and pushes the clean review record immediately after review finishes so stacked downstream tasks can start without waiting for CI.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/checks.py",
+    "src/forge/close.py",
+    "tests/test_close_prefers_clean_default_merge.py",
+    "tests/test_close_pushes_record_after_code_ci.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T16:28:21.908189+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Close stalls stacked work and wastes CI by auto-merging main when GitHub already reports a clean mergeable pull request with green checks, and by waiting for in-flight code CI before pushing the clean review record that downstream stacked tasks need to start."
+}
