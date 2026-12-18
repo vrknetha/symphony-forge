@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-18T18:33:55.166413+00:00",
+  "base": "e49af346a127eea79dc688eb0db724a530f4e4f7",
+  "branch": "fix/tests-test-close-waits-for-review-loop-c",
+  "done_when": "tests/test_close_waits_for_review_loop_choice.py::test_5_later_review_instructions_keep_acceptance_and_evidence_dismissals passes alongside tests/test_prompt_deduplication_and_negative_checks.py while keeping settled and accepted findings concise and preserving reopen/identity evidence",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "e49af346a127eea79dc688eb0db724a530f4e4f7",
+    "item": "client-repos-waste-tokens-and-first-revi",
+    "kind": "fix-forward",
+    "origin": "client-repos-waste-tokens-and-first-revi",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T18:33:55.150938+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "tests/test_close_waits_for_review_loop_choice.py::test_5_later_review_instructions_keep_acceptance_and_evidence_dismissals fails on main after prompt deduplication"
+}
