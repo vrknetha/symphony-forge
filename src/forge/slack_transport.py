@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import re
 import signal
-import stat
 import threading
 from threading import Event, Lock, Thread
 import time
@@ -16,7 +15,7 @@ from slack_sdk import WebClient
 from slack_sdk.socket_mode import SocketModeClient
 from slack_sdk.socket_mode.response import SocketModeResponse
 
-from forge import slack, slack_files, slack_format, slack_inbox, slack_post
+from forge import slack, slack_files, slack_format, slack_inbox, slack_platform, slack_post
 
 HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
 HUMAN_MENTION = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>")
@@ -128,11 +127,9 @@ def _cursor_file(directory: Path, user: str) -> Path:
 
 
 def _read_cursors(path: Path) -> dict[str, str]:
-    if not path.exists():
+    if slack_platform.lstat_if_exists(path) is None:
         return {}
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
-        slack_inbox.private(path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+    with slack_platform.open_private_read(path, binary=True) as stream:
         try:
             raw = json.load(stream)
         except ValueError:
@@ -209,11 +206,9 @@ def listen(directory: Path, config: dict) -> None:
         if (parsed := _parse_ts(ts)) is not None
     }
     outstanding_seen: dict[str, dict[str, str]] = {}
-    if delivered_path.exists():
+    if slack_platform.lstat_if_exists(delivered_path) is not None:
         try:
-            fd = os.open(delivered_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-            with os.fdopen(fd, "rb") as stream:
-                slack_inbox.private(delivered_path, os.fstat(stream.fileno()), stat.S_IFREG, 0o600)
+            with slack_platform.open_private_read(delivered_path, binary=True) as stream:
                 raw_delivered = json.load(stream)
         except (OSError, ValueError):
             raw_delivered = {}
@@ -1105,11 +1100,12 @@ def listen(directory: Path, config: dict) -> None:
         def _handle_sigterm(_signum, _frame) -> None:
             stop.set()
 
-        previous_sigterm = None
-        installed_sigterm = False
+        previous_handlers: list[tuple[int, object]] = []
         if threading.current_thread() is threading.main_thread():
-            previous_sigterm = signal.signal(signal.SIGTERM, _handle_sigterm)
-            installed_sigterm = True
+            for sig_name in ("SIGTERM", "SIGBREAK"):
+                sig = getattr(signal, sig_name, None)
+                if sig is not None:
+                    previous_handlers.append((sig, signal.signal(sig, _handle_sigterm)))
         close_error: Exception | None = None
         try:
             client.socket_mode_request_listeners.append(event)
@@ -1131,8 +1127,8 @@ def listen(directory: Path, config: dict) -> None:
         finally:
             local.set_connected(False)
             stop.set()
-            if installed_sigterm:
-                signal.signal(signal.SIGTERM, previous_sigterm)
+            for sig, prev in previous_handlers:
+                signal.signal(sig, prev)
             try:
                 client.close()
             except Exception as err:
