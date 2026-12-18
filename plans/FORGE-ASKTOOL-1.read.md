@@ -1,15 +1,98 @@
 ---
-reader:
-read_at:
-seconds:
-read_hash:
-round:
-passed:
-doc_seen:
-spec_seen:
-notes_seen:
+reader: codex (gpt-6.3-astra)
+read_at: 2026-12-18T12:45:10.202613+00:00
+seconds: 232.96
+read_hash: 5df80d1b849d4c59fb4372f668e2fa26185a734c
+round: 1
+passed: no
+doc_seen: 5df80d1b849d4c59fb4372f668e2fa26185a734c
+spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a2892b-cdad-73d3-ac0b-be894821585a
 session:
 loop_choice:
 loop_reason:
+read_bar: narrow
+run_started_at: 2026-12-18T12:41:17.138101+00:00
+run_ended_at: 2026-12-18T12:45:10.085720+00:00
 ---
+# Cold read notes
+
+Written by `forge read`. Under every blocking finding, write one disposition line, amend the
+doc, then run `forge read <doc>` again until a round has no blocking notes. Notes marked
+`Advisory:` are recorded without requiring a disposition or another round:
+
+- `Disposition: cut` when the edit only removes or narrows plan text;
+- `Disposition: defer` when the item moved to the spec's Out of scope;
+- `Disposition: keep <one-line reason>` otherwise.
+
+If a repair would add a table, column, flow, sign-in or question, defer it or ask the owner.
+
+A finding inside What counts is cut or deferred. Keep one only when it falls outside that boundary
+or is factually wrong or not worth the change, and give as the reason the Leave out line, the
+missing Raise line, the cited fact that disproves it, why it is not worth the change, or the
+human's `Decided:` line.
+
+Only a genuine trade-off goes to the human, as a question with options.
+
+## Round 1
+
+1. Blocking: Slack delivery does not prove that the owner answered.
+   Raise: Security. `plans/FORGE-ASKTOOL-1.md:45,49` treats a missing sender session as evidence of a human reply. `src/forge/slack_transport.py:560–570,579–591` delivers some bot messages under their owner's identity without a sender session. `tests/test_slack_wake.py:787–813` explicitly proves this. The human allowlist at `src/forge/slack_transport.py:102–110` also includes teammates. Require a human event from an authorized decision-maker and test both refusal cases.
+   Case: normal use - A teammate's bot replies “accept” in a tracked thread and Forge accepts it as the owner's choice.
+   Gain 5, Work 2, Harm 4
+
+2. Blocking: A Slack answer can resolve the wrong stop.
+   Raise: Security. `plans/FORGE-ASKTOOL-1.md:49` accepts a choice unless it explicitly names another open item. `src/forge/slack_transport.py:666–674,711–720` routes broadcasts and thread replies to project sessions. A bare “accept” can therefore match several pending stops. Require evidence identifying exactly one stop and refuse ambiguous replies.
+   Case: normal use - Two reviews are waiting and an answer intended for one dismisses the other's findings.
+   Gain 5, Work 3, Harm 4
+
+3. Blocking: The host exchange does not uniquely identify the decision.
+   Raise: Security. `plans/FORGE-ASKTOOL-1.md:47` permits a title mention alone and requires a matching conversation only in Antigravity. `src/forge/review.py:407–418` derives display names from ordinary prose, and `src/forge/git/transport.py:478–483` shares records across worktrees. Two fixes can have identical titles and options. Require a unique match to the pending stop and reject conflicting identifiers or ambiguous matches.
+   Case: normal use - Two coordinators have similarly named fixes open and one consumes the other's answer.
+   Gain 5, Work 3, Harm 4
+
+4. Blocking: The verified switch choice can run a different builder.
+   Raise: Not done. `plans/FORGE-ASKTOOL-1.md:35,47` verifies “Switch to <Other>” against `switch`. `src/forge/close.py:139–140,737–739` allows `--tool` to override that destination. `tests/test_item_builder_choice.py:153–185` exercises the override. Bind verification to the actual destination and prove a different destination is refused.
+   Case: normal use - The owner selects “Switch to Codex” and the coordinator records `--resolve switch --tool antigravity`.
+   Gain 5, Work 2, Harm 3
+
+5. Blocking: Recording the answer can prevent the owner’s split or narrow choice from succeeding.
+   Raise: Functional. `plans/FORGE-ASKTOOL-1.md:43–47` retains `_touch` and consumes the exchange before committing. `src/forge/approval.py:612–622` writes the current item's tracked state without committing it. `src/forge/task.py:102–116` refuses a split or narrow operation when the task or story checkout has uncommitted changes. Record the exchange without dirtying those checkouts and preserve the answer through a refused attempt.
+   Case: normal use - A coordinator asks from the task checkout, receives “Split” and immediately runs the printed command.
+   Gain 5, Work 3, Harm 3
+
+6. Blocking: Mandatory Codex questions contradict the accepted host interaction decision.
+   Raise: Not done. `plans/FORGE-ASKTOOL-1.md:7,26,38` requires the interactive tool for every decision. `docs/decisions/0061-host-native-human-interaction.md:24–31` requires ordinary chat for necessary decisions in Codex Default mode. `src/forge/approval.py:59–67` already distinguishes Plan Mode from typed approval. Reconcile the new requirement with the accepted decision and state which route applies when the host prohibits the tool.
+   Case: normal use - A Codex Default-mode coordinator receives a mandatory review decision and cannot follow both instructions.
+   Gain 5, Work 2, Harm 3
+
+7. Blocking: Not done: Native worker handback omits the question-tool instruction.
+   Raise: Not done. `plans/FORGE-ASKTOOL-1.md:36,65` omits `src/forge/native.py` from the display sites and Scope. `src/forge/native.py:636–652` stores the raw worker question and prints it directly during handback. Apply the formatter to that output and cover a native handback with options.
+   Case: normal use - A native builder returns two choices and the coordinator receives only plain text.
+   Gain 4, Work 2, Harm 3
+
+8. Blocking: Saved stuck questions can instruct the next coordinator to use the wrong host.
+   Raise: Plan gap. `plans/FORGE-ASKTOOL-1.md:35` adds the instruction when creating the stop and repairs only older stops missing the line. `src/forge/close.py:689–691,740–747` saves and reuses the question, and `src/forge/nextstep.py:1076–1081` prints that saved text. Keep the saved question independent of the host and select the tool when displaying it.
+   Case: normal use - Claude creates a stuck stop and a Codex coordinator picks it up later.
+   Gain 4, Work 2, Harm 3
+
+9. Blocking: The required stuck-worker test will fail in PROMPTS.
+   Raise: Plan gap. `plans/FORGE-ASKTOOL-1.md:35,65,75` inserts a line between the choices and next command and requires the existing test to pass. `tests/test_stuck_worker_asks.py:36–40,75–80` compares exactly the last five lines. Add that test file to PROMPTS and update the expected output to include the new instruction.
+   Case: normal use - The first part implements its specified output and fails its required checks.
+   Gain 4, Work 1, Harm 2
+
+10. Blocking: Unproven: item 3: Resolving a stop that existed before upgrade.
+    Raise: Test. `plans/FORGE-ASKTOOL-1.md:56–59` promises support for legacy stops without timestamps. `tests/test_upgrade_to_installed_release.py:887–891,994–999` creates both the fix and its review stop after upgrading. That test passes even if every pre-upgrade stuck stop fails. Carry an outstanding stop without `at` through the existing upgrade test and resolve it afterward.
+    Case: normal use - A client upgrades while an older stuck-worker decision is waiting.
+    Gain 4, Work 2, Harm 3
+
+11. Blocking: Split: VERIFY → record verified answers and enforce resolution.
+    Raise: Plan gap. `plans/FORGE-ASKTOOL-1.md:41–59,66` combines three host integrations, Slack receipt capture, enforcement in three commands, terminal fallback, changes to existing test helpers and client delivery across seven production files and eighteen test files. Recording eligible answers and enforcing their use are independently demonstrable outcomes. Put capture and its contract first, then enforcement and upgrade coverage.
+    Case: normal use - One builder must complete every integration and rewrite existing resolution tests before the verification change can pass independently.
+    Gain 4, Work 2, Harm 3
+
+12. Advisory: The plan adds an unbounded store of questions and answers.
+    Raise: Moving part. `plans/FORGE-ASKTOOL-1.md:43–49,68` declares no new moving parts while introducing two persistent record directories for completed questions, human Slack messages and consumed markers. It specifies no removal rule. `src/forge/approval.py:612–622` currently records only the action identity for ordinary questions. Name the store and limit retained content to what resolution and replay protection need.
+    Gain 3, Work 3, Harm 3
