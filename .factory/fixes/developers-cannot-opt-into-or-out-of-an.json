@@ -43,14 +43,14 @@
     },
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "scope": [
     "src/forge/box.py",
     "src/forge/state/settings.py",
     "tests/test_host_setup.py",
     "tests/test_personal_worker_choice.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-18T17:09:20.533728+00:00",
@@ -73,13 +73,18 @@
     {
       "at": "2026-12-18T17:19:06.457043+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T17:38:01.497738+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "6d52a4c0-ad24-4a5e-9e26-7e1db630b96e",
-    "head": "bbffdb5311de06eff2f548afa39d77a4bd63c8ea",
+    "close": "734efbd0-c6ab-48a9-9d10-9dfc9cc91b51",
+    "head": "d1521c9d6a0632ad944146e133bc94b7c2fa6fa9",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "why": "Developers cannot opt into or out of an SSH build box on their own machine without opening a pull request against shared forge.toml because forge.local.toml currently rejects the boxes key.",
