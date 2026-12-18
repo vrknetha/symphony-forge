@@ -526,7 +526,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         local = f"Local tests: {outcome}.\n\n"
     ci = "not run" if local_tests else "waiting"
     if local_tests or not serious:
-        if screen_run:  # The code's tests finished before review. Its review check needs this push.
+        if screen_run or (not (serious or failed or stacked_waiting) and dependency_time.waiting_to_stack(top, item, f"origin/{default}")):
             _push_ready(top, branch, reviewed=True)
         else:
             checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
@@ -881,7 +881,7 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
         if publish:
             checks.push_after_checks(top, branch)
         return
-    if (not clean_update and trial.returncode == 0 and (pr or {}).get("mergeable") != "CONFLICTING"
+    if (trial.returncode == 0 and (pr or {}).get("mergeable") != "CONFLICTING"
             and (pr or {}).get("mergeStateStatus") != "BEHIND"):
         return
     done = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
