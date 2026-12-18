@@ -1003,7 +1003,7 @@ def doctor(args: argparse.Namespace) -> int:
                    for kind, table in local.get("models", {}).items()
                    for tool, entry in ([("", table)] if "model" in table else table.items())]
         print(f"- Note: {repo.LOCAL} overrides " + ", ".join(
-            [f"{key} = {local[key]}" for key in ("tools", "workers") if key in local]
+            [f"{key} = {local[key]}" for key in ("tools", "workers", "boxes") if key in local]
             + [f"models.{name} ({', '.join(f'{key} {value}' for key, value in entry.items())})"
                for name, entry in entries]) + ".")
     if plan_note: print(f"- Note: {plan_note}")

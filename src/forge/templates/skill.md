@@ -528,6 +528,7 @@ is missing or has the wrong version, Forge gives the host install steps and uses
 The laptop records the findings and checks whether the change can proceed. The owner still approves plans.
 After owner approval of `boxes = "ssh"` in a settings fix whose `--done` names `forge.toml`,
 follow the [SSH setup and shutdown steps](run-reference.md#ssh-build-setup).
+A developer can also set `boxes = "ssh"` or `boxes = "off"` in `forge.local.toml` for one clone only.
 If SSH drops during a plan turn, run `forge read <story>`.
 
 ## The Forge pane
