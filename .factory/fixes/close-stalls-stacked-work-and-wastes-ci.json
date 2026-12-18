@@ -7,19 +7,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/checks.py",
     "src/forge/close.py",
     "tests/test_close_prefers_clean_default_merge.py",
     "tests/test_close_pushes_record_after_code_ci.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T16:28:21.908189+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T16:28:59.803595+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "3f5c875dca33ceb8d792458b3df27d8b41f25c44",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Close stalls stacked work and wastes CI by auto-merging main when GitHub already reports a clean mergeable pull request with green checks, and by waiting for in-flight code CI before pushing the clean review record that downstream stacked tasks need to start."
+  "why": "Close stalls stacked work and wastes CI by auto-merging main when GitHub already reports a clean mergeable pull request with green checks, and by waiting for in-flight code CI before pushing the clean review record that downstream stacked tasks need to start.",
+  "worker": "antigravity"
 }
