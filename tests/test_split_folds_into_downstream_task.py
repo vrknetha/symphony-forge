@@ -232,6 +232,7 @@ def _seed_unstarted_story(repo, top, doc, key="SHOP"):
     "other story started",
     "completed story named",
     "identifier contains completed key",
+    "planning story empty tasks",
 ])
 def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intake, monkeypatch, tmp_path, case):
     repo, top, _, _, _, land_env = intake
@@ -240,6 +241,25 @@ def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intak
     repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
     if case in ("completed story named", "identifier contains completed key"):
         _start_second_story(repo, top, "SHOP", "`app.py`", status="done", start_t1=False)
+    elif case == "planning story empty tasks":
+        empty_doc = (
+            "# Shoppers can save a basket\n\n"
+            "## What changes for you\nShoppers can save a basket.\n\n"
+            "## Why\nShoppers lose their basket.\n\n"
+            "## Done when\n1. A shopper can save a basket.\n\n"
+            "## Tasks\n| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing |\n"
+            "|---|---|---|---|---|---|---|---|\n"
+        )
+        _seed_unstarted_story(repo, top, empty_doc, key="SHOP")
+        # Mark status as planning (not approved yet, still open).
+        from pathlib import Path
+        import subprocess
+        wt = Path(top).parent / f"{Path(top).name}-story-SHOP"
+        state_path = wt / ".factory/stories/SHOP/story.json"
+        state_path.write_text(json.dumps({"status": "planning", "key": "SHOP"}), encoding="utf-8")
+        repo.git("add", ".factory/stories/SHOP/story.json", cwd=wt)
+        repo.git("commit", "-q", "-m", "Mark SHOP planning", cwd=wt)
+        subprocess.run(["git", "push", "-q", "origin", "story/SHOP"], cwd=wt, check=True)
     else:
         shop_t2_scope = "`show.py`" if case == "other story started" else "`app.py`"
         doc = (STORY_DOC.replace("`show.py`", shop_t2_scope).rstrip()
@@ -278,7 +298,7 @@ def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intak
         assert shop_after == shop_before
         assert "Clubbed this small fix into unstarted task ALPHA/T2" in result.stdout
         assert "Clubbed small fix for T2: Update ALPHA validation for SHOP_ID" in _detail_entries(alpha_after)[2]
-    elif case in ("ambiguous without story", "other story started", "completed story named"):
+    elif case in ("ambiguous without story", "other story started", "completed story named", "planning story empty tasks"):
         assert alpha_after == alpha_before
         assert len(new_fix_branches) == 1, new_fix_branches
         assert shop_after == shop_before
@@ -431,3 +451,58 @@ def test_8_split_folds_into_downstream_task_with_clubbed_overlap(intake, monkeyp
     assert "Basket save drops items (app.py:1)" in entries[2]
     assert saved(where, item)["stop"].get("follow_up_task") == "SHOP/T2"
     assert len(land_env.review_calls()) == reviews_before_split
+
+
+def test_9_wildcard_scope_counts_distinct_tracked_files(intake, monkeypatch, tmp_path):
+    from pathlib import Path
+    import subprocess
+
+    repo, top, _, _, _, _ = intake
+    _signed_off(intake)
+    repo.path = top
+    repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
+    # Seed 6 tracked production files matching src/*.py.
+    branch = "story/SHOP"
+    story_wt = Path(top).parent / f"{Path(top).name}-story-SHOP"
+    repo.git("worktree", "add", "-q", "-b", branch, str(story_wt), "origin/main", cwd=top)
+    src_dir = story_wt / "src"
+    src_dir.mkdir(parents=True, exist_ok=True)
+    for n in range(1, 7):
+        (src_dir / f"f{n}.py").write_text(f"VALUE = {n}\n", encoding="utf-8")
+    doc = (STORY_DOC
+           .replace("`app.py`", "`other.py`")
+           .replace("`show.py`", "`src/*.py`")
+           .rstrip()
+           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+    (story_wt / "plans").mkdir(parents=True, exist_ok=True)
+    (story_wt / "plans/SHOP.md").write_text(doc, encoding="utf-8")
+    state_path = story_wt / ".factory/stories/SHOP/story.json"
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state_path.write_text(json.dumps({"status": "approved", "key": "SHOP"}), encoding="utf-8")
+    repo.git("add", "src", "plans/SHOP.md", ".factory/stories/SHOP/story.json", cwd=story_wt)
+    repo.git("commit", "-q", "-m", "Add SHOP with 6 tracked wildcard files", cwd=story_wt)
+    subprocess.run(["git", "push", "-q", "-u", "origin", branch], cwd=story_wt, check=True)
+
+    # 6 tracked files + 4 new files (src/f1.py overlaps) = 10 distinct files (> 8) -> separate fix branch.
+    branches_before = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+    over = _back(
+        intake, _offer(intake, "Update src module over limit"),
+        _fix("Update src module over limit")
+        + "".join(f"\nFile: {p}" for p in ("src/f1.py", "new1.py", "new2.py", "new3.py", "new4.py")),
+    )
+    assert over.returncode == 0, over.stdout + over.stderr
+    branches_after = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+    new_fix_branches = [b for b in (branches_after - branches_before) if b.startswith("fix/")]
+    assert len(new_fix_branches) == 1, new_fix_branches
+    assert "Update src module over limit" not in repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+
+    # 6 tracked files + 2 new files (src/f1.py overlaps) = 8 distinct files (not double-counted as 9) -> clubbed.
+    fits = _back(
+        intake, _offer(intake, "Update src module within limit"),
+        _fix("Update src module within limit")
+        + "".join(f"\nFile: {p}" for p in ("src/f1.py", "new1.py", "new2.py")),
+    )
+    assert fits.returncode == 0, fits.stdout + fits.stderr
+    assert "SHOP/T2 below For the builders (8/8 code files combined)." in fits.stdout
+    published = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+    assert "Update src module within limit" in _detail_entries(published)[2]

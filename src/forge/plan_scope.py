@@ -258,6 +258,24 @@ def _effective_scope(text: str, tid: str, scope: list[str]) -> list[str]:
     return sorted(dict.fromkeys(found))
 
 
+def _expand_scope(entries: list[str], tracked: list[str]) -> list[str] | None:
+    """Resolve literal, directory, and wildcard scope entries to distinct tracked paths.
+    Returns None when a directory or wildcard scope matches no tracked file."""
+    resolved: list[str] = []
+    for entry in entries:
+        norm = entry.replace("\\", "/")
+        is_glob = "*" in norm or "?" in norm
+        is_dir = norm.endswith("/") or any(path.startswith(norm + "/") for path in tracked)
+        if is_glob or is_dir:
+            matched = [path for path in tracked if _scope_match(norm, path)]
+            if not matched:
+                return None
+            resolved.extend(matched)
+        else:
+            resolved.append(norm)
+    return sorted(dict.fromkeys(resolved))
+
+
 def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
                              story_key: str = "", idea: str = "") -> str:
     """Club a small fix into an overlapping unstarted story task below For the builders when combined size fits."""
@@ -283,12 +301,9 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
         source = story.plan_ref(top, key)
         if story.state_of(top, key, source).get("status") in ("done", "dropped"):
             continue
-        raw = story.show(top, source, rel)
-        if not raw:
-            continue
-        existing = task.rows(task.sections(raw))
-        if existing:
-            open_stories[key] = (source, rel, raw, existing)
+        raw = story.show(top, source, rel) or ""
+        existing = task.rows(task.sections(raw)) if raw else {}
+        open_stories[key] = (source, rel, raw, existing)
     if not open_stories:
         return ""
     if story_key:
@@ -308,8 +323,17 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
         else:
             return ""
 
-    started = machine.started_parts(top, main, None)
     source, rel, raw, existing = open_stories[target_key]
+    if not existing:
+        return ""
+    started = machine.started_parts(top, main, None)
+    tracked = sorted(set(repo.git("ls-tree", "-r", "--name-only", source, cwd=top).splitlines()))
+    expanded_fix = _expand_scope(unique_files, tracked)
+    if expanded_fix is None:
+        return ""
+    fix_code = owner_choices.code_files(top, expanded_fix)
+    if len(fix_code) > githooks.LIMIT:
+        return ""
     for tid, entry in existing.items():
         item = f"{target_key}/{tid}"
         if item in started or task._merged(main, item, top):
@@ -320,7 +344,10 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
         match_scope = sorted(dict.fromkeys([*effective, *tests]))
         if not match_scope or not any(_scope_match(a, b) for a in match_scope for b in unique_files):
             continue
-        combined = sorted(set(owner_choices.code_files(top, effective)) | set(fix_code))
+        expanded_effective = _expand_scope(effective, tracked)
+        if expanded_effective is None:
+            continue
+        combined = sorted(set(owner_choices.code_files(top, expanded_effective)) | set(fix_code))
         if len(combined) > PART_FILE_LIMIT:
             continue
         folder = story.stories_here(top).get(target_key)
