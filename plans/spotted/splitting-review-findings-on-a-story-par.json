@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Fold split findings when downstream scope overlaps through a previously clubbed fix\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 219,
+      "text": "Not done: Fold split findings when downstream scope overlaps through a previously clubbed fix",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/plan_scope.py\tNot done: Include previously clubbed files when checking the combined part size\tsplitting-review-findings-on-a-story-par",
       "kind": "bug",
       "path": "src/forge/plan_scope.py",

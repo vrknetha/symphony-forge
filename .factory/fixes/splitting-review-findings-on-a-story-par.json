@@ -118,63 +118,88 @@
       "security": false,
       "title": "Not done: Club fixes only into tasks that overlap their files or scope",
       "work": 2
+    },
+    {
+      "area": "split_target() in src/forge/plan_scope.py",
+      "file": "src/forge/plan_scope.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 219,
+      "outcome": "open",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Not done: Fold split findings when downstream scope overlaps through a previously clubbed fix",
+      "work": 3
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "828216c2936039208c4c9d0a8a456c0a7da11cd2ae74cebd7cebdbfca5c92e30",
-    "changed": "b69601d4e8eb0b0ae6e6cb27ef68e1726eaf69bbb49a0f1f873776a4d4742cc8",
-    "commit": "a18f7bff1a8f899afd1a1ff0bcf9b2693a5b3710",
+    "branch_diff": "16c56ee6cd2a1458733dc40f01c0e3f4c8e398326b14843793db76def0a42bda",
+    "changed": "0e16ce88ebc7f627ecce9c63696c6c2b7ca2a34ce21728ce92a2a0bf475aff23",
+    "commit": "f8215196c39dc92ab1b8f4e69fb1d0e6700eecf8",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 5,
       "2": 6,
-      "3": 8
+      "3": 8,
+      "4": 9
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - SHOP and ALPHA both touch app.py, but SHOP's matching task has started and ALPHA's has not.\nWithout the optional Story header or a recognized key, line 276 searches every story. Lines 293\u2013307 discard started tasks before checking ambiguity, so a SHOP fix can still be committed and pushed into ALPHA. The new ambiguity test covers only two eligible recipients. Establish story identity independently of task eligibility and fall back to a separate fix when the intended story cannot be determined.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - SHOP is complete, ALPHA is the only open story, and both touch app.py. The intake idea explicitly says \u201cTighten basket validation for SHOP\u201d without a Story header.\nLines 297\u2013302 search for named keys only among open stories. SHOP is therefore treated as unnamed, and the single-story fallback selects ALPHA, where the fix can be committed and pushed. Resolve references to known story keys before filtering for eligibility. A named but ineligible story must fall back to a separate fix. The new multi-story test keeps both stories open and misses this case.",
         "file": "src/forge/plan_scope.py",
         "gain": 5,
         "harm": 4,
-        "line": 276,
+        "line": 297,
         "priority": "P1",
         "title": "Not done: Restrict small-fix clubbing to unstarted tasks in the intended story",
         "work": 3
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A client uses route-group paths such as app/(shop)/page.tsx.\nThe new effective-scope regex stops at the first closing parenthesis and requires it to end the line. A previously clubbed fix containing that path therefore loses its entire file list on the next intake. A five-file task that received three more files can accept a ninth, and subsequent fixes overlapping only those additions are missed. Parse the final files annotation without rejecting parentheses inside paths and exercise successive intake with a route-group filename.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - The receiving task has no existing numbered builder detail when its first small fix is clubbed.\nLines 363\u2013367 strip the leading newline and write the first annotation as `2. Clubbed small fix for T2: ...`. Line 251 only recognizes lines starting with `Clubbed small fix for T2:`, so the next intake loses the entire first file list. A task already at eight files can accept a ninth, and fixes touching only those additions are missed. Recognize the numbered first line as well as continuation lines. Test 6 always seeds an existing detail, hiding this failure.",
         "file": "src/forge/plan_scope.py",
         "gain": 4,
         "harm": 3,
-        "line": 242,
+        "line": 251,
         "priority": "P1",
         "required_done_when": true,
         "title": "Not done: Include previously clubbed files when checking the combined part size",
         "work": 2
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - One task owns tests/fixtures/config.js and another owns tests/fixtures/config.json.\nThe new matcher treats either literal filename being a character prefix of the other as overlap. A fix for config.json consequently matches config.js and can be assigned to the earlier task even when the intended task owns the exact file. The same problem affects .ts and .tsx paths. Match literal files exactly and reserve prefix matching for directory or wildcard scopes.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A Next.js task owns `app/[id]/page.tsx` and a later task owns `app/settings/layout.tsx`.\nLines 235\u2013237 interpret the literal route brackets as a wildcard and discard everything from the first bracket onward. Both paths then match the prefix `app/`, so a settings fix can be assigned to the earlier, unrelated task. The same shortcut makes `src/*.py` match TypeScript files and prevents leading-wildcard patterns from matching at all. Preserve literal route paths and evaluate wildcard scopes against the complete pattern. Test 7 covers character-prefix collisions but misses these cases.",
         "file": "src/forge/plan_scope.py",
         "gain": 4,
         "harm": 3,
-        "line": 233,
+        "line": 237,
         "priority": "P1",
         "required_done_when": true,
         "title": "Not done: Club fixes only into tasks that overlap their files or scope",
         "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - T1 owns app.py. Its unstarted dependent T2 owns show.py and has already received a small fix touching both show.py and app.py.\nSplit selection reads only the original Scope cells at lines 192 and 219. It never includes the files recorded by clubbing, although intake recognizes those files as part of T2's effective scope at line 313. Splitting T1 consequently creates a separate follow-up despite an eligible overlapping downstream task. Use the effective scope for split selection on both sides and exercise a split after clubbing.",
+        "file": "src/forge/plan_scope.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 219,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Fold split findings when downstream scope overlaps through a previously clubbed fix",
+        "work": 3
       }
     ],
-    "id": "b2c876c2-3bf1-46fb-ac2a-f757332881de",
-    "last_finding_number": 8,
+    "id": "87430c11-0e8a-4d1b-8a2a-b4585dd50e7e",
+    "last_finding_number": 9,
     "review_inputs": {
-      "cited": "55cbebcc681e12efa595af0578314dd12520f5e1af2ee20542e767c272c28e59",
-      "product": "3d684b45e66f0863c71900184f79be73de864694fc2f0e1b64db079cec45b266",
-      "proof": "cf05a81a1708dc1aae85e5e1cfada10373664f76e12d2b24eacd75b693aa9376",
+      "cited": "3c8a43899ed6b6352ad2244d00b4a9d933722f915c6e0c9356f305bcea5b3362",
+      "product": "2c1db6a53a3bf437478f71d06b6a990b2d8dcae36d51540bb155d21c567a9ae2",
+      "proof": "26e8b27b42e38312cb260113d5d7cd7bda6df58d2cfb603bfaac184e992c18c1",
       "requirements": "5a1a42d96dc49f332395a1f9db12b850840bea1dd3d5c291846e7e1499d9d4bf",
       "review_level": "P1",
-      "tests_workflows": "d31f56d003ed2aecbbd5505b99c6b2750d725994b5361358972d514abddfb7f5"
+      "tests_workflows": "4b29946ccf7183cb17ebf92e29ec9d207af0c6142e220abd94c1ae8aa1ac5f5b"
     },
     "status": "blocked"
   },
@@ -186,7 +211,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -257,16 +282,21 @@
       "at": "2026-12-18T18:19:39.974646+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T18:26:32.067668+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T18:26:32.101182+00:00",
+      "round": 6,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-18T18:19:12.639200+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-18T18:26:32.101182+00:00",
     "file": "src/forge/plan_scope.py",
-    "reason": "Owner authorized recommended choice overnight: require explicit or single-story identity before clubbing, parse (files: ...) without breaking on parentheses in route-group paths, and use exact/directory-boundary scope matching instead of character-prefix matching",
-    "wait_id": "f0004302-66da-4f29-86b1-2848b0ebd10f",
-    "worker_round": 5
+    "wait_id": "933dd593-0a5a-41ed-a180-8b5e413479c3"
   },
   "stuck": {
     "close": "ba90d3eb-fdff-4fba-8a40-c11b2955ac45",
