@@ -503,7 +503,12 @@ no approval rule.
 ## Steering a Codex worker
 
 When the owner narrows or splits a stopped story part, close writes the choice into that part's
-builder details and merges the plan into the task branch. The next worker round gets those details.
+builder details and merges the plan into the task branch. When splitting, Forge folds the findings
+below `## For the builders` into an eligible unstarted downstream task that depends on the part and
+overlaps in Scope without a new cold read or re-approval, and creates a follow-up task row only when
+none is eligible. When adding or planning a new task or small fix for a story, check already-available
+unstarted tasks in that story that touch the same files or Scope and club them together below
+`## For the builders` when the combined size stays within part limits. The next worker round gets those details.
 This plan update keeps the code review when no other reviewed input changed.
 For a fix, follow the printed `forge fix amend` step to update its Done when before more work.
 Narrow stays a choice at a stuck-worker stop. Review-loop stops use more, split or accept.
