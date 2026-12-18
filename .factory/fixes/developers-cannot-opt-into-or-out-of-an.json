@@ -7,19 +7,32 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/box.py",
     "src/forge/state/settings.py",
     "tests/test_host_setup.py",
     "tests/test_personal_worker_choice.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T17:09:20.533728+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T17:09:49.962091+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "5e61e7b4840642b059c592f159308c239f615a1b",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Developers cannot opt into or out of an SSH build box on their own machine without opening a pull request against shared forge.toml because forge.local.toml currently rejects the boxes key."
+  "why": "Developers cannot opt into or out of an SSH build box on their own machine without opening a pull request against shared forge.toml because forge.local.toml currently rejects the boxes key.",
+  "worker": "antigravity"
 }
