@@ -728,6 +728,7 @@ def test_5_redirect_token_isolation_bounceback_and_unsafe_urls(monkeypatch):
         proc.terminate()
 
 
+@pytest.mark.platform
 def test_6_private_binary_write_preserves_crlf_and_prunes_retention(tmp_path):
     script = """
 import os, stat, sys, time
