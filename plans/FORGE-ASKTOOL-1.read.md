@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-18T12:45:10.202613+00:00
-seconds: 232.96
-read_hash: 5df80d1b849d4c59fb4372f668e2fa26185a734c
-round: 1
-passed: no
-doc_seen: 5df80d1b849d4c59fb4372f668e2fa26185a734c
+read_at: 2026-12-18T13:09:45.731061+00:00
+seconds: 83.0
+read_hash: 21089b5444ee05da2157a64569a80b062d6f2f1d
+round: 2
+passed: yes
+doc_seen: 21089b5444ee05da2157a64569a80b062d6f2f1d
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 37147058fc6808d69f3a1784c82f32188787eac0
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a2892b-cdad-73d3-ac0b-be894821585a
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-18T12:41:17.138101+00:00
-run_ended_at: 2026-12-18T12:45:10.085720+00:00
+run_started_at: 2026-12-18T13:08:22.599922+00:00
+run_ended_at: 2026-12-18T13:09:45.589298+00:00
 ---
 # Cold read notes
 
@@ -106,4 +106,41 @@ Only a genuine trade-off goes to the human, as a question with options.
 
 12. Advisory: The plan adds an unbounded store of questions and answers.
     Raise: Moving part. `plans/FORGE-ASKTOOL-1.md:43–49,68` declares no new moving parts while introducing two persistent record directories for completed questions, human Slack messages and consumed markers. It specifies no removal rule. `src/forge/approval.py:612–622` currently records only the action identity for ordinary questions. Name the store and limit retained content to what resolution and replay protection need.
+    Gain 3, Work 3, Harm 3
+
+## Round 2
+
+13. Blocking: An earlier answer can override the owner's corrected choice.
+    Raise: Security. `plans/FORGE-ASKTOOL-1.md:50,59–62` accepts any matching unconsumed answer after the stop began. It does not settle conflicting answers for the same stop. `src/forge/close.py:161–171` dismisses findings when acceptance succeeds. Require the latest eligible answer for that stop to govern and prove an earlier conflicting answer cannot authorize resolution.
+    Case: normal use - The owner initially accepts a review, then requests another round before the coordinator records the choice.
+    Gain 5, Work 3, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+14. Disputed keep 3: Claude Code answers can cross coordinator sessions.
+    Raise: Security. `plans/FORGE-ASKTOOL-1.md:59,100` specifies active session checks for Codex and Antigravity but omits Claude Code. `src/forge/native.py:161–168` already identifies Claude chats through `CLAUDE_CODE_SESSION_ID`. Two Claude sessions viewing the same pending stop satisfy the new unique-item check. Bind Claude exchanges to the active session and prove another session cannot consume them.
+    Case: normal use - A second Claude coordinator records an answer supplied in the first coordinator's chat.
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+15. Blocking: Slack history catch-up can make an old answer appear fresh.
+    Raise: Security. `plans/FORGE-ASKTOOL-1.md:50,54,62` does not specify whether Slack freshness uses message time or capture time. `src/forge/slack_transport.py:757–760,979–985` delivers historical messages through the same route as live messages, with a different event identifier. Use the original Slack timestamp for freshness and the channel and message timestamp for replay identity. Prove a recovered message predating the current stop is refused.
+    Case: normal use - The listener reconnects after a new review stop and retrieves the owner's acceptance of an earlier round.
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+16. Advisory: Checkout identity conflicts with the client sign-off target.
+    Raise: Functional. `plans/FORGE-ASKTOOL-1.md:51–53,59–60` requires the hook's checkout item to match the stop. `src/forge/approval.py:625–632` returns the fix name, while `src/forge/records.py:459–467` identifies the stop as `client-signoff`. `tests/test_proto_signoff.py:125–130` creates that sign-off in a differently named fix. Distinguish the checkout containing the decision from the decision's target and test both hooks from that checkout.
+    Gain 4, Work 3, Harm 3
+
+17. Disputed keep 4: The interactive prompt never offers the non-default builder required by the success test.
+    Raise: Plan gap. `plans/FORGE-ASKTOOL-1.md:42,59,65` requires exact option labels with one switch destination and successful selection of Antigravity. `src/forge/close.py:28,737–739` never selects Antigravity as that destination. The proposed test helper can manufacture an option the owner never sees. Specify how the interactive prompt offers the alternative and test resolution using its actual displayed options.
+    Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+18. Advisory: Worker questions cannot use the promised Codex typed confirmation format.
+    Raise: Not done. `plans/FORGE-ASKTOOL-1.md:7–8,18,43,52` promises a typed confirmation line for worker choices but restricts the parser to six stop-resolution verbs. Worker options can contain arbitrary text and use `forge work --note` at `src/forge/nextstep.py:1085–1087`. Clarify that ordinary worker answers use their displayed labels in chat and reserve the typed resolve syntax for `--resolve` decisions.
+    Gain 3, Work 1, Harm 3
+
+19. Advisory: Formatting worker questions breaks existing checks that compare their original text.
+    Raise: Functional. `plans/FORGE-ASKTOOL-1.md:43` appends instructions to displayed questions while preserving stored text. `src/forge/stops.py:1012–1017` requires an exact match against the original question before attempting a source-backed answer. `src/forge/owner_choices.py:244–248` also matches the original text to calculate waiting time. Preserve both behaviors and test a worker question with options through `forge next`.
     Gain 3, Work 3, Harm 3
