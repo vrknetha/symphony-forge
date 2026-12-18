@@ -300,9 +300,21 @@ def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(land, gh,
         for token in ("ask_question", "AskUserQuestion", "request_user_input",
                       "resolve <target> <choice>", "--resolve", "forge-slack"):
             assert token in text, (path, token)
-    run_ref = (ROOT / ".codex/skills/forge/run-reference.md").read_text(encoding="utf-8")
-    worker_section = " ".join(run_ref.split("When a worker question lists options", 1)[1].split("The answer", 1)[0].split())
-    assert "`resolve <target> <choice>`" in worker_section
+    def _assert_worker_paragraph(path):
+        normalized = " ".join(path.read_text(encoding="utf-8").split())
+        start = "When a worker question lists options"
+        end = " The answer returns to the same conversation"
+        assert start in normalized and end in normalized, path
+        worker_section = normalized.split(start, 1)[1].split(end, 1)[0]
+        assert "The stop rule:" not in worker_section, (path, worker_section)
+        for token in ("ask_question", "AskUserQuestion", "request_user_input", "`resolve <target> <choice>`"):
+            assert token in worker_section, (path, token, worker_section)
+
+    for ref_path in (
+        ROOT / ".claude/skills/forge/run-reference.md",
+        ROOT / ".codex/skills/forge/run-reference.md",
+    ):
+        _assert_worker_paragraph(ref_path)
     brief_tpl = (ROOT / "src/forge/templates/brief.md").read_text(encoding="utf-8")
     assert "`- <option>`" in brief_tpl and "question tool" in brief_tpl
 
@@ -314,3 +326,5 @@ def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(land, gh,
         for token in ("ask_question", "AskUserQuestion", "request_user_input",
                       "resolve <target> <choice>", "--resolve", "forge-slack"):
             assert token in text, (rel, token)
+    for rel in (".claude/skills/forge/run-reference.md", ".codex/skills/forge/run-reference.md"):
+        _assert_worker_paragraph(client / rel)
