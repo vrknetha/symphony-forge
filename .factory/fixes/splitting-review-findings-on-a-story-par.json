@@ -131,28 +131,104 @@
       "security": false,
       "title": "Not done: Fold split findings when downstream scope overlaps through a previously clubbed fix",
       "work": 3
+    },
+    {
+      "area": "club_into_unstarted_task() in src/forge/plan_scope.py",
+      "file": "src/forge/plan_scope.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 290,
+      "outcome": "open",
+      "reason": "",
+      "round": 7,
+      "security": false,
+      "title": "Not done: Establish story identity before excluding stories without task rows",
+      "work": 2
+    },
+    {
+      "area": "club_into_unstarted_task() in src/forge/plan_scope.py",
+      "file": "src/forge/plan_scope.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 323,
+      "outcome": "open",
+      "reason": "",
+      "round": 7,
+      "security": false,
+      "title": "Not done: Count distinct production files covered by directory and wildcard scopes",
+      "work": 3
+    },
+    {
+      "area": "club_into_unstarted_task() in src/forge/plan_scope.py",
+      "file": "src/forge/plan_scope.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 354,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "Avoid directing coordinators to start a task with outstanding dependencies",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "26a753850d1b13ddb558d44dad3f6b1fd828fcbade05f071138cd88f601b5263",
-    "changed": "36e0afd42fd3388729f2fd6f175aa036553b23605db4116285557e59cbcbf3c9",
-    "commit": "49db84fb85457491c08c76e0f5590353f4fe75db",
+    "branch_diff": "70e065b60a72fc093158aca9fa92f6cb99c3591cef7fa0b3e89dacd946bf73f8",
+    "changed": "58d81fa8b5b6c13b27fcc222d8a6fcb9397aa75d75dc7374386d582e1c0a55a9",
+    "commit": "a7e711ecb55b01146d868904b1ac5fc60242a652",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "1e0219ef-320c-4b0e-a5b1-db21fa773d5d",
-    "last_finding_number": 9,
+    "finding_numbers": {
+      "1": 10,
+      "2": 11,
+      "3": 12
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Not done\nCase: normal use - SHOP is still being planned with an empty Tasks table, while ALPHA has an unstarted task touching app.py.\nLine 290 excludes SHOP from open_stories before the single-story fallback at line 306. An unnamed fix touching app.py can consequently be committed and pushed into ALPHA even though two stories are open. Earlier reviews addressed ambiguity between stories with existing tasks. The remaining gap is that task-table population still determines story identity. Count open stories independently of their task rows, then check eligibility within the selected story.",
+        "file": "src/forge/plan_scope.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 290,
+        "priority": "P1",
+        "title": "Not done: Establish story identity before excluding stories without task rows",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - An unstarted task covers src/*.py with six production files, and a fix touches one of those files plus four new production files.\nLine 323 unions literal scope strings with fix filenames. The code_files helper in owner_choices.py filters those strings without expanding directory or wildcard scopes. This example therefore reports six combined entries and accepts the fix even though the combined task covers ten files. Conversely, a wildcard and a matching filename can be counted twice. Resolve nonliteral scopes to distinct files before applying the eight-file limit, or decline automatic clubbing when the size cannot be established. Test 7 exercises wildcard matching but never checks a matching wildcard's combined size.",
+        "file": "src/forge/plan_scope.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 323,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Count distinct production files covered by directory and wildcard scopes",
+        "work": 3
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A small fix is clubbed into T2 while its prerequisite T1 is still being built.\nThe success message always directs the coordinator to run forge task start for the recipient. The selector checks whether T2 has started or merged, but never whether its After dependencies have landed. Tests 4 and 8 create precisely this situation, and test 4 explicitly expects the premature instruction. Give the start instruction only when the task is ready, or state that the fix will be handled when its dependencies are complete.\nAdds work: make the next-step message reflect outstanding dependencies; F 2 x H 2 = 4; 2 x C 1 = 2",
+        "file": "src/forge/plan_scope.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 354,
+        "priority": "P1",
+        "title": "Avoid directing coordinators to start a task with outstanding dependencies",
+        "work": 2
+      }
+    ],
+    "id": "01ef3591-7975-4583-8281-aaf96890a0dc",
+    "last_finding_number": 12,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "b13be70315213bacb1d88785f558df0ba54f3a18529cf86c1cd6e3808d86117d",
-      "proof": "80edd9674e4ace068315c8800bff9e1f8cb1b0729ffe81f6f0f8dddea51d64c9",
+      "cited": "88a96835031f18bede29e53371cdc9fedec9baa29cbb542180f175e140a60342",
+      "product": "fd11749ac38d752bb0ce58b53a3fda32c15b3e38a59b0d8a9b052f1bce02008f",
+      "proof": "77bbfb7a278d418503593e91e6830ba4c07f9a5ceb7a46c6e0930a9be1708b86",
       "requirements": "5a1a42d96dc49f332395a1f9db12b850840bea1dd3d5c291846e7e1499d9d4bf",
       "review_level": "P1",
       "tests_workflows": "39b7c3ab2db38b6fea9e836eb63188140d4aba090c13495c77cad3fd18a4d10a"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 10,
   "scope": [
@@ -162,7 +238,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -289,16 +365,21 @@
       "at": "2026-12-18T19:00:41.962820+00:00",
       "round": 10,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T19:05:26.421527+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T19:05:26.459773+00:00",
+      "round": 10,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-18T18:35:52.033347+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-18T19:05:26.459773+00:00",
     "file": "src/forge/plan_scope.py",
-    "reason": "Owner authorized recommended choice overnight: fix story-key word boundary regex so SHOP_ID and APIs are not mistaken for story keys",
-    "wait_id": "3daaaeb4-752e-4b7d-8b20-1cc6d908611a",
-    "worker_round": 7
+    "wait_id": "a2b53f24-5857-4e66-81ae-f720bdeb9733"
   },
   "stuck": {
     "close": "b16dd9b4-0c63-4201-94ff-cfc5175abb80",
