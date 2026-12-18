@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-18T21:04:44.960480+00:00",
+  "base": "78d872aaaf8c70e151a318ed8107907b1b777b04",
+  "branch": "fix/fix-fresh-prompt-dispositions-slot",
+  "done_when": "Replacement cold-read prompts (fresh_prompt) keep only dispositioned findings inside the dispositions slot (excluding Advisory notes there) while preserving undispositioned earlier findings after the round template, so test_cold_read_blocking_notes.py::test_1, test_tools_native_reads.py::test_5, and test_prompt_deduplication_and_negative_checks.py::test_3 all pass.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "78d872aaaf8c70e151a318ed8107907b1b777b04",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "78d872aaa",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T21:04:44.946084+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Commit 78d872aaa passed all earlier finding blocks into the dispositions slot of fresh_prompt, leaking Advisory notes into the settled-dispositions section and breaking test_cold_read_blocking_notes.py::test_1_only_blocking_notes_need_another_round[unmarked-blocking-init]."
+}
