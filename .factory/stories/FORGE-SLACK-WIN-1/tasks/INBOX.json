@@ -155,8 +155,8 @@
     },
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -208,6 +208,11 @@
     {
       "at": "2026-12-18T12:13:24.240657+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T12:15:21.454234+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -220,12 +225,10 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "82cb7725-38b5-417b-b3db-42d851028201",
-    "head": "a08df8412b1b411ec42ba88a40a9202be3d2c729",
-    "keys": {
-      "the open P0 gate: test_7_windows_codex_discovery_excludes_checkout fails on its second windows run in tests/test_slack_windows.py": 1
-    },
-    "round": 2
+    "close": "6eb2fc82-6748-4fcb-89df-69272e9f1e15",
+    "head": "f9547345abc22933bb1b70909a3fd66e09c58e43",
+    "keys": {},
+    "round": 3
   },
   "touch_ids": [
     "3998dfde72764a092ccf1c35"
