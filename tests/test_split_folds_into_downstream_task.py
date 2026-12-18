@@ -178,7 +178,7 @@ def test_4_small_fix_clubs_into_overlapping_unstarted_story_task(intake, monkeyp
         assert published == plan_before
 
 
-def _start_second_story(repo, top, key, scope_text, *, doc_extra=""):
+def _start_second_story(repo, top, key, scope_text, *, status="approved", start_t1=True, doc_extra=""):
     from pathlib import Path
     import subprocess
 
@@ -192,42 +192,71 @@ def _start_second_story(repo, top, key, scope_text, *, doc_extra=""):
     (wt / f"plans/{key}.md").write_text(doc, encoding="utf-8")
     state_path = wt / f".factory/stories/{key}/story.json"
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_text(json.dumps({"status": "approved", "key": key}), encoding="utf-8")
+    state_path.write_text(json.dumps({"status": status, "key": key}), encoding="utf-8")
     repo.git("add", f"plans/{key}.md", f".factory/stories/{key}/story.json", cwd=wt)
     repo.git("commit", "-q", "-m", f"Add {key} story plan", cwd=wt)
     subprocess.run(["git", "push", "-q", "-u", "origin", branch], cwd=wt, check=True)
-    # Mark T1 started so only T2 is unstarted.
-    t1_branch = f"task/{key}-T1"
-    t1_wt = Path(top).parent / f"{Path(top).name}-task-{key}-T1"
-    repo.git("worktree", "add", "-q", "-b", t1_branch, str(t1_wt), f"origin/{branch}", cwd=top)
-    t1_state = t1_wt / f".factory/stories/{key}/tasks/T1.json"
-    t1_state.parent.mkdir(parents=True, exist_ok=True)
-    t1_state.write_text(json.dumps({"branch": t1_branch, "status": "fixing"}), encoding="utf-8")
-    repo.git("add", f".factory/stories/{key}/tasks/T1.json", cwd=t1_wt)
-    repo.git("commit", "-q", "-m", f"Start {key}/T1", cwd=t1_wt)
+    if start_t1:
+        # Mark T1 started so only T2 is unstarted.
+        t1_branch = f"task/{key}-T1"
+        t1_wt = Path(top).parent / f"{Path(top).name}-task-{key}-T1"
+        repo.git("worktree", "add", "-q", "-b", t1_branch, str(t1_wt), f"origin/{branch}", cwd=top)
+        t1_state = t1_wt / f".factory/stories/{key}/tasks/T1.json"
+        t1_state.parent.mkdir(parents=True, exist_ok=True)
+        t1_state.write_text(json.dumps({"branch": t1_branch, "status": "fixing"}), encoding="utf-8")
+        repo.git("add", f".factory/stories/{key}/tasks/T1.json", cwd=t1_wt)
+        repo.git("commit", "-q", "-m", f"Start {key}/T1", cwd=t1_wt)
 
 
-@pytest.mark.parametrize("case", ["named story header", "story key in idea", "ambiguous without story", "other story started"])
+def _seed_unstarted_story(repo, top, doc, key="SHOP"):
+    from pathlib import Path
+    import subprocess
+
+    branch = f"story/{key}"
+    story_wt = Path(top).parent / f"{Path(top).name}-story-{key}"
+    repo.git("worktree", "add", "-q", "-b", branch, str(story_wt), "origin/main", cwd=top)
+    (story_wt / "plans").mkdir(parents=True, exist_ok=True)
+    (story_wt / f"plans/{key}.md").write_text(doc, encoding="utf-8")
+    state_path = story_wt / f".factory/stories/{key}/story.json"
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state_path.write_text(json.dumps({"status": "approved", "key": key}), encoding="utf-8")
+    repo.git("add", f"plans/{key}.md", f".factory/stories/{key}/story.json", cwd=story_wt)
+    repo.git("commit", "-q", "-m", f"Add {key} with literal scopes", cwd=story_wt)
+    subprocess.run(["git", "push", "-q", "-u", "origin", branch], cwd=story_wt, check=True)
+
+
+@pytest.mark.parametrize("case", [
+    "named story header",
+    "story key in idea",
+    "ambiguous without story",
+    "other story started",
+    "completed story named",
+])
 def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intake, monkeypatch, tmp_path, case):
     repo, top, _, _, _, land_env = intake
     _signed_off(intake)
     repo.path = top
     repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
-    shop_t2_scope = "`show.py`" if case == "other story started" else "`app.py`"
-    doc = (STORY_DOC.replace("`show.py`", shop_t2_scope).rstrip()
-           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
-    with monkeypatch.context() as planning:
-        planning.delenv("CLAUDECODE", raising=False)
-        planning.delenv("CLAUDE_SESSION_ID", raising=False)
-        planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
-        land_env.start_approved_task(doc)
+    if case == "completed story named":
+        _start_second_story(repo, top, "SHOP", "`app.py`", status="done", start_t1=False)
+    else:
+        shop_t2_scope = "`show.py`" if case == "other story started" else "`app.py`"
+        doc = (STORY_DOC.replace("`show.py`", shop_t2_scope).rstrip()
+               + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+        with monkeypatch.context() as planning:
+            planning.delenv("CLAUDECODE", raising=False)
+            planning.delenv("CLAUDE_SESSION_ID", raising=False)
+            planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
+            land_env.start_approved_task(doc)
     _start_second_story(repo, top, "ALPHA", "`app.py`")
 
     alpha_before = repo.git("show", "origin/story/ALPHA:plans/ALPHA.md", cwd=top)
     shop_before = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
     branches_before = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
 
-    idea = "Tighten basket validation for SHOP" if case == "story key in idea" else "Tighten basket validation"
+    idea = ("Tighten basket validation for SHOP"
+            if case in ("story key in idea", "completed story named")
+            else "Tighten basket validation")
     reply = _fix("Tighten basket validation") + "\nFile: app.py"
     if case == "named story header":
         reply += "\nStory: SHOP"
@@ -240,7 +269,7 @@ def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intak
     new_fix_branches = [b for b in (branches_after - branches_before) if b.startswith("fix/")]
 
     assert alpha_after == alpha_before
-    if case in ("ambiguous without story", "other story started"):
+    if case in ("ambiguous without story", "other story started", "completed story named"):
         assert len(new_fix_branches) == 1, new_fix_branches
         assert shop_after == shop_before
     else:
@@ -254,8 +283,10 @@ def test_6_clubbing_tracks_previously_clubbed_files_across_successive_fixes(inta
     _signed_off(intake)
     repo.path = top
     repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
+    # Deliberately omit any pre-existing numbered detail for item 2 so the first clubbed line
+    # is written as `2. Clubbed small fix for T2: ...`.
     doc = (STORY_DOC.replace("`show.py`", "`app.py`, `b.py`, `c.py`, `d.py`, `e.py`").rstrip()
-           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n")
     with monkeypatch.context() as planning:
         planning.delenv("CLAUDECODE", raising=False)
         planning.delenv("CLAUDE_SESSION_ID", raising=False)
@@ -270,6 +301,8 @@ def test_6_clubbing_tracks_previously_clubbed_files_across_successive_fixes(inta
     )
     assert first.returncode == 0, first.stdout + first.stderr
     assert "SHOP/T2 below For the builders (8/8 code files combined)." in first.stdout
+    published_after_first = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+    assert "2. Clubbed small fix for T2: First basket fix" in published_after_first
 
     # Second fix adds i.py -> effective combined size is 9/8 (> 8), so it must start a separate fix branch.
     branches_before_second = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
@@ -295,35 +328,31 @@ def test_6_clubbing_tracks_previously_clubbed_files_across_successive_fixes(inta
     assert "Third basket fix" in _detail_entries(published_after_third)[2]
 
 
-@pytest.mark.parametrize("case", ["test file", "doc file", "exact literal file"])
+@pytest.mark.parametrize("case", [
+    "test file",
+    "doc file",
+    "exact literal file",
+    "next dynamic route",
+    "wildcard extension",
+])
 def test_7_clubbing_matches_overlapping_test_and_doc_files(intake, monkeypatch, tmp_path, case):
     repo, top, _, _, _, land_env = intake
     _signed_off(intake)
     repo.path = top
     repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
-    if case == "exact literal file":
-        # Both T1 and T2 are unstarted: config.json must match T2 exactly, not T1's config.js.
-        from pathlib import Path
-        import subprocess
-
+    unstarted_pairs = {
+        "exact literal file": ("`tests/fixtures/config.js`", "`tests/fixtures/config.json`", "tests/fixtures/config.json", 0),
+        "next dynamic route": ("`app/[id]/page.tsx`", "`app/settings/layout.tsx`", "app/settings/layout.tsx", 1),
+        "wildcard extension": ("`src/*.py`", "`src/a.ts`", "src/a.ts", 1),
+    }
+    if case in unstarted_pairs:
+        t1_scope, t2_scope, target_file, expected_code = unstarted_pairs[case]
         doc = (STORY_DOC
-               .replace("`app.py`", "`tests/fixtures/config.js`")
-               .replace("`show.py`", "`tests/fixtures/config.json`")
+               .replace("`app.py`", t1_scope)
+               .replace("`show.py`", t2_scope)
                .rstrip()
                + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
-        branch = "story/SHOP"
-        story_wt = Path(top).parent / f"{Path(top).name}-story-SHOP"
-        repo.git("worktree", "add", "-q", "-b", branch, str(story_wt), "origin/main", cwd=top)
-        (story_wt / "plans").mkdir(parents=True, exist_ok=True)
-        (story_wt / "plans/SHOP.md").write_text(doc, encoding="utf-8")
-        state_path = story_wt / ".factory/stories/SHOP/story.json"
-        state_path.parent.mkdir(parents=True, exist_ok=True)
-        state_path.write_text(json.dumps({"status": "approved", "key": "SHOP"}), encoding="utf-8")
-        repo.git("add", "plans/SHOP.md", ".factory/stories/SHOP/story.json", cwd=story_wt)
-        repo.git("commit", "-q", "-m", "Add SHOP with literal fixture scopes", cwd=story_wt)
-        subprocess.run(["git", "push", "-q", "-u", "origin", branch], cwd=story_wt, check=True)
-        target_file = "tests/fixtures/config.json"
-        expected_code = 0
+        _seed_unstarted_story(repo, top, doc)
     else:
         t2_scope = "`app.py`" if case == "test file" else "`app.py`, `docs/guide.md`"
         target_file = "tests/test_show.py" if case == "test file" else "docs/guide.md"
@@ -351,3 +380,43 @@ def test_7_clubbing_matches_overlapping_test_and_doc_files(intake, monkeypatch, 
     assert f"Update {target_file}" not in entries[1]
     assert f"Update {target_file}" in entries[2]
     assert f"files: {target_file}" in entries[2]
+
+
+def test_8_split_folds_into_downstream_task_with_clubbed_overlap(intake, monkeypatch, tmp_path):
+    repo, top, _, _, _, land_env = intake
+    _signed_off(intake)
+    repo.path = top
+    repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
+    land_env.checks(GREEN)
+    seed(land_env, "app.py")
+    # T1 owns app.py and T2 owns show.py (disjoint in the original Scope table).
+    doc = (STORY_DOC.rstrip()
+           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+    with monkeypatch.context() as planning:
+        planning.delenv("CLAUDECODE", raising=False)
+        planning.delenv("CLAUDE_SESSION_ID", raising=False)
+        planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
+        item, where = land_env.start_approved_task(doc)
+
+    # Club a small fix touching both show.py and app.py into unstarted T2.
+    clubbed = _back(
+        intake, _offer(intake, "Adjust basket display and save"),
+        _fix("Adjust basket display and save") + "\nFile: show.py\nFile: app.py",
+    )
+    assert clubbed.returncode == 0, clubbed.stdout + clubbed.stderr
+    assert "SHOP/T2 below For the builders (2/8 code files combined)." in clubbed.stdout
+
+    # Now hit the review round limit on T1 and split: T2 overlaps through its clubbed app.py file.
+    _hit_review_limit(land_env, where, item)
+    reviews_before_split = len(land_env.review_calls())
+    split = land_env.close(item, "--resolve", "split", "--reason", "Fold into T2 via clubbed overlap")
+    assert split.returncode == 0, split.stdout + split.stderr
+
+    published = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+    assert "| T1-FOLLOWUP" not in published, published
+    entries = _detail_entries(published)
+    assert "Split findings from T1 folded into T2:" not in entries[1]
+    assert "Split findings from T1 folded into T2:" in entries[2]
+    assert "Basket save drops items (app.py:1)" in entries[2]
+    assert saved(where, item)["stop"].get("follow_up_task") == "SHOP/T2"
+    assert len(land_env.review_calls()) == reviews_before_split

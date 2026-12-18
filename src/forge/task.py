@@ -144,7 +144,7 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple
             "",
         )
         if not followup:
-            folded = plan_scope.split_target(top, key, name, existing)
+            folded = plan_scope.split_target(top, key, name, existing, text)
             followup = folded
     changed = False
     moved_notes = ""

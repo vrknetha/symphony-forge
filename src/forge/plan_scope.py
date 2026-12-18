@@ -185,11 +185,12 @@ def _no_cycle(tasks: dict[str, dict[str, Any]], key: str | None) -> None:
 PART_FILE_LIMIT = 8
 
 
-def split_target(top: Path, key: str, name: str, existing: dict[str, dict[str, str]]) -> str:
-    """First unstarted downstream task that depends on `name` and overlaps its Scope."""
+def split_target(top: Path, key: str, name: str, existing: dict[str, dict[str, str]],
+                 text: str = "") -> str:
+    """First unstarted downstream task that depends on `name` and overlaps its effective Scope."""
     from forge import machine, story, task
 
-    source_scope = task.cell_list(existing[name].get("Scope", ""))
+    source_scope = _effective_scope(text, name, task.cell_list(existing[name].get("Scope", "")))
     if not source_scope:
         return ""
     local = {
@@ -216,7 +217,7 @@ def split_target(top: Path, key: str, name: str, existing: dict[str, dict[str, s
         item = f"{key}/{tid}"
         if item in started or task._merged(main, item, top):
             continue
-        scope = task.cell_list(entry.get("Scope", ""))
+        scope = _effective_scope(text, tid, task.cell_list(entry.get("Scope", "")))
         if not any(task._overlap(a, b) for a in source_scope for b in scope):
             continue
         candidates.append((0 if name in local.get(tid, ()) else 1, index, tid))
@@ -224,7 +225,8 @@ def split_target(top: Path, key: str, name: str, existing: dict[str, dict[str, s
 
 
 def _scope_match(a: str, b: str) -> bool:
-    """Exact file match, or directory/wildcard prefix overlap including tests and docs."""
+    """Exact file match, directory boundary match, or full glob match (preserving literal '['/']')."""
+    from fnmatch import fnmatchcase
     from forge.task import COORDINATOR_GUIDES
 
     if a == b and a in COORDINATOR_GUIDES:
@@ -232,9 +234,9 @@ def _scope_match(a: str, b: str) -> bool:
     a, b = a.replace("\\", "/"), b.replace("\\", "/")
 
     def _match(pattern: str, other: str) -> bool:
-        if any(ch in pattern for ch in "*?["):
-            prefix = re.split(r"[*?[]", pattern, maxsplit=1)[0]
-            return bool(prefix) and other.startswith(prefix)
+        if "*" in pattern or "?" in pattern:
+            escaped = pattern.replace("[", "\x00").replace("]", "[]]").replace("\x00", "[[]")
+            return fnmatchcase(other, escaped)
         if pattern.endswith("/"):
             return other.startswith(pattern)
         return pattern == other or other.startswith(pattern + "/")
@@ -245,10 +247,10 @@ def _scope_match(a: str, b: str) -> bool:
 def _effective_scope(text: str, tid: str, scope: list[str]) -> list[str]:
     """A task's Scope cell plus files from any small fixes already clubbed into it."""
     found = list(scope)
-    prefix = f"Clubbed small fix for {tid}:"
+    marker = re.compile(rf"^(?:\d+\.\s+)?Clubbed small fix for {re.escape(tid)}:")
     for line in text.splitlines():
         stripped = line.strip()
-        if stripped.startswith(prefix) and stripped.endswith(")"):
+        if marker.match(stripped) and stripped.endswith(")"):
             at = stripped.rfind("(files:")
             if at != -1:
                 listing = stripped[at + len("(files:"): -1]
@@ -274,8 +276,9 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
     for entry in repo.git("ls-tree", "--name-only", main, "--", "plans/", cwd=top).splitlines():
         if entry.startswith("plans/") and entry.endswith(".md"):
             keys.add(entry.removeprefix("plans/").removesuffix(".md"))
+    all_keys = sorted(k for k in keys if story.KEY.fullmatch(k))
     open_stories: dict[str, tuple[str, str, str, dict[str, dict[str, str]]]] = {}
-    for key in sorted(k for k in keys if story.KEY.fullmatch(k)):
+    for key in all_keys:
         rel = f"plans/{key}.md"
         source = story.plan_ref(top, key)
         if story.state_of(top, key, source).get("status") in ("done", "dropped"):
@@ -294,9 +297,11 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
         target_key = story_key
     else:
         haystack = f"{idea} {why} {done}"
-        named = [k for k in open_stories
+        named = [k for k in all_keys
                  if re.search(rf"(?<![A-Z0-9-]){re.escape(k)}(?![A-Z0-9-])", haystack)]
         if len(named) == 1:
+            if named[0] not in open_stories:
+                return ""
             target_key = named[0]
         elif not named and len(open_stories) == 1:
             target_key = next(iter(open_stories))
