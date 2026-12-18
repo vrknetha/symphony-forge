@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-18T14:07:01.588124+00:00",
+  "branch": "task/FORGE-SLACK-WIN-1-DELIVERY",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T09:46:44.475453+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/LIFECYCLE",
+      "ended_at": "2026-12-18T14:01:29.020281+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a4fbd408-0deb-4852-88c0-b6ddcb2187dd"
+    },
+    {
+      "at": "2026-12-17T17:13:58.931249+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/BOT-THREAD-FOLLOW",
+      "ended_at": "2026-12-17T18:34:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "be101a60-282c-4e0c-b4f6-019e1d0be044"
+    },
+    {
+      "at": "2026-12-18T14:07:01.571159+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
