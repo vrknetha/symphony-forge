@@ -183,6 +183,8 @@ Check:
      Forge records from the file estimate. Smaller parts are fine. For a part with one outcome,
      weigh the work and give advice when size alone is the concern. Do not suggest splitting small
      edits that touch the same files or depend directly on each other into extra parts and pull requests.
+     When a new task or small fix overlaps an already-available unstarted task in the same story,
+     check whether clubbing them below `## For the builders` keeps the combined size within part limits.
    - A task that covers more than three story "Done when" items gets
      `Split: <task> → <two tasks>`.
    - Flag any one-way step (deleting data, a destructive migration, a new vendor) that isn't

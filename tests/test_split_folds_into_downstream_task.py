@@ -116,5 +116,8 @@ def _assert_guidance(repo_path):
         plan_guide = " ".join((repo_path / host / "skills/forge/plan-reference.md").read_text("utf-8").split())
         assert "When edits are small and touch the same files or depend directly on each other" in plan_guide
         assert "keep them in one part instead of splitting into extra pull requests and CI runs." in plan_guide
+        assert "When adding or planning a new task (or small fix) for a story, check already-available unstarted tasks" in plan_guide
+        assert "club them together below `## For the builders` when the combined size stays within part limits" in plan_guide
         run_guide = " ".join((repo_path / host / "skills/forge/run-reference.md").read_text("utf-8").split())
         assert "folds the findings below `## For the builders` into an eligible unstarted downstream task" in run_guide
+        assert "club them together below `## For the builders` when the combined size stays within part limits" in run_guide

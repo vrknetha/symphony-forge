@@ -156,7 +156,10 @@ recording succeeds; if the repo pins a newer release, install that pinned releas
   when a part is larger than about 400 changed lines, counting additions and removals outside
   tests, Markdown files, docs/, plans/ and .factory/.
   When edits are small and touch the same files or depend directly on each other, keep them in one
-  part instead of splitting into extra pull requests and CI runs.
+  part instead of splitting into extra pull requests and CI runs. When adding or planning a new task
+  (or small fix) for a story, check already-available unstarted tasks in that story that touch the
+  same files or Scope and club them together below `## For the builders` when the combined size stays
+  within part limits (about 4–8 hand-edited production files and about 400 changed lines).
 - Keep each part's builder notes to its goal, files and one test per rule.
 - When a plan adds a new feature to a TypeScript or Python starter app, name its plural,
   singular and fields in the builder notes, and give the worker's first-step command:
