@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T17:37:23.234565+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T17:39:04.265560+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "eb2f935d992a5a868f47b0871050d45c0886897a",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_stack_close.py::test_4_parts_follow_their_merged_base[manual-merge-new]"
+  "why": "The default branch fails these tests: tests/test_stack_close.py::test_4_parts_follow_their_merged_base[manual-merge-new]",
+  "worker": "antigravity"
 }
