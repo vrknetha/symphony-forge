@@ -26,6 +26,9 @@ def test_1_local_boxes_overrides_shared_setting_for_one_clone(repo, monkeypatch,
     host = machine(repo)
     host.sign_in()
 
+    # Opt this clone into SSH via forge.local.toml before checking the other clone.
+    (repo.path / "forge.local.toml").write_text('boxes = "ssh"\n', encoding="utf-8")
+
     # Shared forge.toml is off, so the other clone stays off and names both ways to opt in.
     other_refused = repo.forge("lanes", "--box", "setup", "--host", "devbox", cwd=other)
     assert other_refused.returncode == 1
@@ -34,7 +37,6 @@ def test_1_local_boxes_overrides_shared_setting_for_one_clone(repo, monkeypatch,
     assert host.calls() == []
 
     # Setting boxes = "ssh" in forge.local.toml opts this clone into SSH without editing forge.toml.
-    (repo.path / "forge.local.toml").write_text('boxes = "ssh"\n', encoding="utf-8")
     first = _setup(repo, "--host", "devbox")
     host.trust(str(_clone(host)))
     done = _setup(repo, "--host", "devbox")
