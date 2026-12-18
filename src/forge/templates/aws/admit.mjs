@@ -1,9 +1,9 @@
+import { readFileSync } from 'node:fs';
 import {
   deleteRunner, deleteRunnerByName, generateJitConfig, installationToken, readJob, readRepo,
 } from './github_app.mjs';
 
-const RUNNER_VERSION = '2.339.0';
-const RUNNER_SHA256 = 'f0838d46be1acab720e7d01fdb60ff7b3b5b6c763c3de9d045aadfcbbb4a1599';
+const GUEST_SCRIPT = readFileSync(new URL('./guest.sh', import.meta.url), 'utf8');
 const DEFINITE_EC2_ERRORS = new Set([
   'UnauthorizedOperation', 'AccessDenied', 'AccessDeniedException', 'AuthFailure',
   'InvalidParameterValue', 'InvalidParameterCombination', 'InvalidAMIID.NotFound',
@@ -26,61 +26,18 @@ function isAuthLaunchError(error) {
   return code === 'UnauthorizedOperation' || code === 'AccessDenied' || code === 'AccessDeniedException';
 }
 
-function buildUserData({ region, secretName, tableName }) {
-  return [
-    '#!/usr/bin/env bash',
-    'set -euo pipefail',
+function buildUserData({ region, secretName, tableName, machineRoleId }) {
+  const envLines = [
     `export AWS_REGION=${region}`,
     `export FORGE_SECRET_NAME=${secretName}`,
     `export FORGE_TABLE_NAME=${tableName}`,
-    `RUNNER_VERSION="${RUNNER_VERSION}"`,
-    `RUNNER_SHA256="${RUNNER_SHA256}"`,
-    "trap 'shutdown -P now || true' EXIT",
-    'shutdown -P +175 || true',
-    'apt-get update -qq',
-    'DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io docker-compose-v2 git curl jq ca-certificates',
-    'id -u runner >/dev/null 2>&1 || useradd -m -s /bin/bash runner',
-    'usermod -aG docker runner || true',
-    'RUNNER_HOME="$(getent passwd runner | cut -d: -f6)"',
-    'RUNNER_DIR="${RUNNER_HOME}/actions-runner"',
-    'mkdir -p "${RUNNER_DIR}"',
-    'TARBALL="${RUNNER_DIR}/actions-runner.tar.gz"',
-    'curl -fsSL -o "${TARBALL}" "https://github.com/actions/runner/releases/download/v${RUNNER_VERSION}/actions-runner-linux-x64-${RUNNER_VERSION}.tar.gz"',
-    'echo "${RUNNER_SHA256}  ${TARBALL}" | sha256sum -c -',
-    'tar -xzf "${TARBALL}" -C "${RUNNER_DIR}"',
-    'rm -f "${TARBALL}"',
-    'chown -R runner:runner "${RUNNER_DIR}"',
-    'IMDS_TOKEN="$(curl -fsS -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")"',
-    'ROLE_NAME="$(curl -fsS -H "X-aws-ec2-metadata-token: ${IMDS_TOKEN}" "http://169.254.169.254/latest/meta-data/iam/security-credentials/")"',
-    'CREDS="$(curl -fsS -H "X-aws-ec2-metadata-token: ${IMDS_TOKEN}" "http://169.254.169.254/latest/meta-data/iam/security-credentials/${ROLE_NAME}")"',
-    'AWS_KEY="$(printf \'%s\' "${CREDS}" | jq -r \'.AccessKeyId\')"',
-    'AWS_SECRET="$(printf \'%s\' "${CREDS}" | jq -r \'.SecretAccessKey\')"',
-    'AWS_TOKEN="$(printf \'%s\' "${CREDS}" | jq -r \'.Token\')"',
-    'SECRETS_URL="https://secretsmanager.${AWS_REGION}.amazonaws.com/"',
-    'JIT_CONFIG=""',
-    'for _ in $(seq 1 24); do',
-    '  REPLY="$(printf \'user = "%s:%s"\\n\' "${AWS_KEY}" "${AWS_SECRET}" | curl -fsS --aws-sigv4 "aws:amz:${AWS_REGION}:secretsmanager" -K - \\',
-    '    -H "X-Amz-Target: secretsmanager.GetSecretValue" \\',
-    '    -H "Content-Type: application/x-amz-json-1.1" \\',
-    '    -H "x-amz-security-token: ${AWS_TOKEN}" \\',
-    '    -d "$(jq -cn --arg id "${FORGE_SECRET_NAME}" \'{SecretId:$id}\')" \\',
-    '    "${SECRETS_URL}" || true)"',
-    '  JIT_CONFIG="$(printf \'%s\' "${REPLY}" | jq -r \'.SecretString // empty\' 2>/dev/null || true)"',
-    '  if [ -n "${JIT_CONFIG}" ]; then break; fi',
-    '  sleep 5',
-    'done',
-    '[ -n "${JIT_CONFIG}" ] || exit 1',
-    'cd "${RUNNER_DIR}"',
-    'printf \'%s\' "${JIT_CONFIG}" | su -s /bin/bash runner -c \'exec ./run.sh --jitconfig "$(cat)"\' &',
-    'RUNNER_PID=$!',
-    'printf \'user = "%s:%s"\\n\' "${AWS_KEY}" "${AWS_SECRET}" | curl -fsS --aws-sigv4 "aws:amz:${AWS_REGION}:secretsmanager" -K - \\',
-    '  -H "X-Amz-Target: secretsmanager.DeleteSecret" \\',
-    '  -H "Content-Type: application/x-amz-json-1.1" \\',
-    '  -H "x-amz-security-token: ${AWS_TOKEN}" \\',
-    '  -d "$(jq -cn --arg id "${FORGE_SECRET_NAME}" \'{SecretId:$id,ForceDeleteWithoutRecovery:true}\')" \\',
-    '  "${SECRETS_URL}" >/dev/null || true',
-    'wait "${RUNNER_PID}"',
-  ].join('\n') + '\n';
+    `export FORGE_MACHINE_ROLE_ID=${machineRoleId}`,
+  ].join('\n');
+  const firstNewline = GUEST_SCRIPT.indexOf('\n');
+  if (GUEST_SCRIPT.startsWith('#!') && firstNewline !== -1) {
+    return `${GUEST_SCRIPT.slice(0, firstNewline + 1)}${envLines}\n${GUEST_SCRIPT.slice(firstNewline + 1)}`;
+  }
+  return `#!/usr/bin/env bash\n${envLines}\n${GUEST_SCRIPT}`;
 }
 
 async function scanAll(db, ScanCommand, tableName) {
@@ -175,6 +132,23 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
     }
   }
 
+  async function cleanupPendingRunners() {
+    const failures = [];
+    for (const [slotKey, slot] of slots.entries()) {
+      if (!slot.assignedJobId?.N) {
+        await cleanupRunner(slot);
+        try {
+          await deleteSecretQuietly(secrets, DeleteSecretCommand, slot.secretName?.S);
+        } catch (error) {
+          failures.push(`${slotKey} (${error?.name || 'Error'})`);
+        }
+      }
+    }
+    if (failures.length) {
+      throw Error(`Could not delete pending runner secrets: ${failures.join(', ')}.`);
+    }
+  }
+
   async function releaseUnlaunchedSlot(slotKey, slot) {
     const workKeys = (slot.work?.L ?? []).map((entry) => entry.S).filter(Boolean);
     if (!workKeys.length && slot.jobId?.N) workKeys.push(`work#${slot.jobId.N}`);
@@ -194,7 +168,8 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
     const minutes = Math.max(0, Math.ceil((now - launchTime) / 60));
     await deleteSecretQuietly(secrets, DeleteSecretCommand, slot.secretName?.S);
     await cleanupRunner(slot);
-    const assigned = slot.assignedBranch?.S || (slot.assignedJobId?.N ? slot.branch?.S : '');
+    const sameJob = slot.assignedJobId?.N && slot.assignedJobId.N === slot.jobId?.N;
+    const assigned = slot.assignedBranch?.S || (sameJob ? slot.branch?.S : '');
     const doneBranch = slot.state?.S === 'failed' ? '' : (assigned || '');
     try {
       await db.send(new PutItemCommand({
@@ -448,10 +423,17 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
     }
     if (now - Number(slot.claimedAt?.N || now) >= 120) {
       let ctx;
-      let liveJob;
       try {
         ctx = await ghContext(installationId);
-        if (!ctx.repo.private) continue;
+      } catch {
+        continue;
+      }
+      if (!ctx.repo.private) {
+        await cleanupPendingRunners();
+        continue;
+      }
+      let liveJob;
+      try {
         liveJob = await readJob(ctx.repo.fullName, jobId, ctx.token);
       } catch {
         continue;
@@ -463,8 +445,10 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
           MinCount: 1,
           MaxCount: 1,
           LaunchTemplate: { LaunchTemplateId: launchTemplate, Version: '$Latest' },
-          UserData: Buffer.from(buildUserData({ region, secretName: slot.secretName.S, tableName }), 'utf8')
-            .toString('base64'),
+          UserData: Buffer.from(
+            buildUserData({ region, secretName: slot.secretName.S, tableName, machineRoleId }),
+            'utf8',
+          ).toString('base64'),
           TagSpecifications: [{
             ResourceType: 'instance',
             Tags: [
@@ -515,9 +499,7 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
       continue;
     }
     if (!ctx.repo.private) {
-      for (const [, slot] of slots.entries()) {
-        if (!slot.assignedJobId?.N) await cleanupRunner(slot);
-      }
+      await cleanupPendingRunners();
       break;
     }
     let job;
@@ -595,7 +577,10 @@ export async function admit({ repoId, tableName, machineLimit, launchTemplate, m
         MinCount: 1,
         MaxCount: 1,
         LaunchTemplate: { LaunchTemplateId: launchTemplate, Version: '$Latest' },
-        UserData: Buffer.from(buildUserData({ region, secretName, tableName }), 'utf8').toString('base64'),
+        UserData: Buffer.from(
+          buildUserData({ region, secretName, tableName, machineRoleId }),
+          'utf8',
+        ).toString('base64'),
         TagSpecifications: [{
           ResourceType: 'instance',
           Tags: [

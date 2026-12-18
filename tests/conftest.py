@@ -826,11 +826,12 @@ def fake_clock(repo, tmp_path, monkeypatch, request):
     folder.mkdir()
     offset = folder / "elapsed"
     offset.write_text("0", encoding="utf-8")
-    (folder / "sitecustomize.py").write_text(f'''import os, subprocess, threading, time
+    (folder / "sitecustomize.py").write_text(f'''import os, subprocess, sys, threading, time
 from pathlib import Path
 from types import SimpleNamespace
 subprocess.time = SimpleNamespace(sleep=time.sleep)
 real = time.monotonic
+real_cond_wait = threading.Condition.wait
 offset = Path({offset.as_posix()!r})
 poll_seconds = {getattr(request, "param", None)!r}
 poll_interval = float(os.environ.get("FORGE_CHECKS_POLL", "60"))
@@ -846,7 +847,11 @@ def monotonic():
     return real()
 
 def sleep(seconds):
-    seconds = poll_seconds if poll_seconds is not None and seconds == poll_interval else seconds
+    if poll_seconds is not None and any(
+        abs(seconds - poll_interval * factor) <= max(0.005, poll_interval * 0.05)
+        for factor in (1, 2, 4)
+    ):
+        seconds = max(seconds, poll_seconds)
     current = 0.0
     for _ in range(20):
         try:
@@ -867,8 +872,19 @@ def sleep(seconds):
     else:
         tmp.unlink(missing_ok=True)
 
+def cond_wait(self, timeout=None):
+    if timeout is None or timeout <= 0:
+        return real_cond_wait(self, timeout)
+    if sys._getframe(1).f_code.co_filename.endswith("runner_events.py"):
+        if real_cond_wait(self, min(timeout, 0.02)):
+            return True
+        time.sleep(timeout)
+        return False
+    return real_cond_wait(self, timeout)
+
 time.sleep = sleep
 time.monotonic = monotonic
+threading.Condition.wait = cond_wait
 ''', encoding="utf-8")
     monkeypatch.setenv("PYTHONPATH", str(folder) + os.pathsep + os.environ.get("PYTHONPATH", ""))
 

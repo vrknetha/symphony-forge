@@ -1,4 +1,4 @@
-"""Clients receive setup, migration and advisory PR-size guidance at init or sync."""
+"""Clients receive setup and advisory PR-size guidance at init or adoption, with no migration guide."""
 import os
 import re
 import subprocess
@@ -40,12 +40,14 @@ def test_1_init_and_sync_ship_setup_migration_and_advisory_pr_size(repo, gh, tmp
         assert setup.index("forge sync") < setup.index("forge doctor --fix")
         for installer in ("install-mac.sh", "install-windows.ps1"):
             assert f"https://raw.githubusercontent.com/vrknetha/symphony-forge/main/scripts/{installer}" in setup
-        assert "before running `forge migrate" in skill
-        assert "[migration playbook](migrate-skill.md)" in skill
-        guide = (folder / "migrate-skill.md").read_text(encoding="utf-8")
-        for instruction in ("forge migrate --dry-run", "Go on only after a yes",
-                            "Review it independently", "Audit leftovers after the merge"):
-            assert instruction in guide
+        # Old contract shipped migrate-skill.md and linked to it from SKILL.md.
+        # New contract retires the migration guide and its directions for init and adoption.
+        assert "forge migrate" not in skill
+        assert "migrate-skill.md" not in skill
+        assert not (folder / "migrate-skill.md").exists()
+        settings_ref = (folder / "settings-reference.md").read_text(encoding="utf-8")
+        assert "Initial adoption keeps its new settings until its first pull request merges." in settings_ref
+        assert "Initial migration" not in settings_ref
 
     workflow = (client / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
     step = workflow.split("      - name: Report pull request size\n", 1)[1]
@@ -74,10 +76,9 @@ def test_1_init_and_sync_ship_setup_migration_and_advisory_pr_size(repo, gh, tmp
         assert "Net lines: +1 (2 added, 1 removed)" in summary.read_text(encoding="utf-8")
 
     if case == "new":
-        # The guide must survive packaging, not just exist in an editable checkout.
+        # The retired migration guide must stay out of the packaged wheel as well.
         dist = tmp_path / "dist"
         subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist), str(ROOT)],
                        check=True, capture_output=True, text=True)
         with zipfile.ZipFile(next(dist.glob("*.whl"))) as wheel:
-            packaged = wheel.read("forge/templates/migrate-skill.md").decode("utf-8")
-        assert packaged == guide
+            assert "forge/templates/migrate-skill.md" not in wheel.namelist()

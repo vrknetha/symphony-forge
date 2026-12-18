@@ -70,9 +70,13 @@ def test_34_simpler_rule(env):
 
     prompt = _flat(env.prompt())
     for rule in (
-            "report it as a P2 finding titled `Simpler: <what to cut> → <what replaces it>`",
+            "Check the diff's largest addition against deletion or existing repo code",
+            "report demonstrable, substantial over-engineering with concrete evidence as P1 "
+            "`Simpler: <what to cut> → <what replaces it>` (`Raise: Simplicity`)",
             "make it P1 when the diff adds a new dependency, service, datastore, queue, background "
             "job or abstraction layer that the New moving parts line above doesn't name",
+            "keep minor wrappers, naming preferences and equally valid designs advisory as P2 "
+            "`Simpler:` scored Gain 1 or 2",
             "structure the standards page requires for a concern the diff really has (a provider "
             "for an external service, typed request and response types for an endpoint) is not a "
             "finding",

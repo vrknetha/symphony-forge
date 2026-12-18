@@ -1,0 +1,502 @@
+{
+  "accounting_since": "2026-12-15T03:19:31.436626+00:00",
+  "branch": "task/FORGE-ORPHAN-1-CLEAN",
+  "human_touches": 5,
+  "known": [
+    {
+      "area": "_clear_verified() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 512,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Cleanup can delete files outside the worktree through a restored symlink",
+      "work": 2
+    },
+    {
+      "area": "_reconstruct_to() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 370,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.",
+      "work": 3
+    },
+    {
+      "area": "_blob_oid() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 199,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Saving ignored private files exposes their contents through shared Git storage",
+      "work": 3
+    },
+    {
+      "area": "cleanup_merged_worktree() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 576,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The clean-checkout shortcut can discard tracked edits hidden from Git status",
+      "work": 2
+    },
+    {
+      "area": "_reconstruct_to() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 371,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Documented restore can change bytes that passed recovery verification",
+      "work": 2
+    },
+    {
+      "area": "_finished() in src/forge/doctor.py",
+      "file": "src/forge/doctor.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 187,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "An older merged pull request can override a newer closed-without-merge checkout",
+      "work": 2
+    },
+    {
+      "area": "_tidy_worktree() in src/forge/merge.py",
+      "file": "src/forge/merge.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 568,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Merge cleanup failures omit the recovery instructions and can hide the saved copy",
+      "work": 2
+    },
+    {
+      "area": "test_3_merged_cleanup_saves_verifies_and_retries() in tests/test_orphan_cleanup.py",
+      "file": "tests/test_orphan_cleanup.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 122,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.",
+      "work": 2
+    },
+    {
+      "area": "_scan_worktree() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 264,
+      "outcome": "fixed in round 6",
+      "reason": "",
+      "round": 5,
+      "security": true,
+      "title": "Windows directory junctions let cleanup delete files outside the worktree",
+      "work": 2
+    },
+    {
+      "area": "inspect_worktree() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 219,
+      "outcome": "fixed in round 6",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: clean filters hide local results",
+      "work": 3
+    },
+    {
+      "area": "_checkout_in_use() in src/forge/doctor.py",
+      "file": "src/forge/doctor.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 320,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Merge cleanup ignores live shells and agents throughout its process ancestry",
+      "work": 2
+    },
+    {
+      "area": "_clear_verified() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 709,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "A file deletion error during retry silently stops cleanup for every other item",
+      "work": 2
+    },
+    {
+      "area": "_setup_dirty_advanced() in tests/test_orphan_cleanup.py",
+      "file": "tests/test_orphan_cleanup.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 66,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Gate: the recovery byte-preservation test expects different bytes from its Windows fixture",
+      "work": 1
+    },
+    {
+      "area": "test_3_merged_cleanup_saves_verifies_and_retries() in tests/test_orphan_cleanup.py",
+      "file": "tests/test_orphan_cleanup.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 323,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Standard: Pending-cleanup tests depend on private record fields",
+      "work": 2
+    },
+    {
+      "area": "_reconstruct_to() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 2,
+      "harm": 3,
+      "line": 554,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 5,
+      "security": false,
+      "title": "Follow-up: Restore can turn a verified symbolic link into a regular file",
+      "work": 1
+    },
+    {
+      "area": "cleanup_merged_worktree() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 973,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the two remaining rare edge cases (.GIT uppercase on case-insensitive filesystems and owner-only execute bit under core.fileMode=false) into Known issues so CLEAN merges after green CI and unblocks RESUME and MERGEWAIT.",
+      "round": 7,
+      "security": false,
+      "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: nested Git history is deleted",
+      "work": 2
+    },
+    {
+      "area": "inspect_worktree() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 327,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the two remaining rare edge cases (.GIT uppercase on case-insensitive filesystems and owner-only execute bit under core.fileMode=false) into Known issues so CLEAN merges after green CI and unblocks RESUME and MERGEWAIT.",
+      "round": 7,
+      "security": false,
+      "title": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: executable changes are lost",
+      "work": 2
+    },
+    {
+      "area": "finish_pending() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1127,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "Pending cleanup gives no explanation when a registered checkout contains new work",
+      "work": 2
+    },
+    {
+      "area": "_report() in src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 404,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 1
+    },
+    {
+      "area": "_path_matches_index() in src/forge/worktree_recovery.py",
+      "file": "src/forge/worktree_recovery.py",
+      "gain": 2,
+      "harm": 3,
+      "line": 282,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 7,
+      "security": false,
+      "title": "Follow-up: Batch filtered-file checks during merged-worktree inspection",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "54286a8ee0787e8e6ebc0229486d570a6d545c1008206656b9986fd08b48d0fc",
+    "changed": "d7beb5865d1ef8adbf23c33591d554f54ffeb1d0ce411c2e65ab1e817b0675b6",
+    "commit": "006302fc08c494872db10232682812e4a764d9da",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "94f70044-6b0b-4b2e-a32e-03d393d4f5a7",
+    "last_finding_number": 20,
+    "status": "clean"
+  },
+  "round": 9,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T02:52:54.154305+00:00",
+      "dependency": "FORGE-NOTES-1/CMD",
+      "ended_at": "2026-12-14T03:19:44+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5d0a6c51-3cd0-46dc-a0ba-f34f388edbfa"
+    },
+    {
+      "at": "2026-12-14T03:24:27.246985+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T12:53:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c6f40ea2-e9e9-4852-b893-13d3dc007f63"
+    },
+    {
+      "at": "2026-12-14T14:49:52.125626+00:00",
+      "dependency": "FORGE-AGENTEFF-1/SETUP",
+      "ended_at": "2026-12-14T20:58:11Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "16af5a26-f7a3-42a7-b4e7-8fb7bbbdf2fe"
+    },
+    {
+      "at": "2026-12-14T16:50:22.170987+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "30513cfe-449f-4d85-85b5-8373d06f5fd6"
+    },
+    {
+      "at": "2026-12-14T21:13:44.566503+00:00",
+      "dependency": "FORGE-RETIREMIGRATE-1/GUIDES",
+      "ended_at": "2026-12-14T23:06:02Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "124e61ea-a8b5-48d9-925e-2ea6499ac84a"
+    },
+    {
+      "at": "2026-12-15T01:13:04.207627+00:00",
+      "dependency": "FORGE-DBPR-1/DB-CHECK",
+      "ended_at": "2026-12-15T03:18:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5b1e4ba1-6d16-4bd3-8e47-c87782d5557d"
+    },
+    {
+      "at": "2026-12-15T03:19:31.421346+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T03:21:50.194664+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T04:05:53.773300+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T04:11:07.761125+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T04:56:48.106836+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T04:56:48.108300+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T04:57:41.316530+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T05:03:38.779675+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T05:59:18.200074+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T05:59:18.203099+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T05:59:44.935074+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T06:13:33.995603+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T06:32:14.583360+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T07:15:40.214158+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T07:58:53.052190+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T07:58:53.053486+00:00",
+      "round": 5,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T07:59:45.839741+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 5,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T08:00:52.942839+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T08:35:54.706157+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T10:14:23.891348+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T10:43:27.039297+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T10:43:27.042063+00:00",
+      "round": 7,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T11:12:14.137161+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 7,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T11:20:31.170336+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T11:53:56.722250+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T11:53:56.723839+00:00",
+      "round": 8,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T12:04:04.487889+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 8,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T12:44:05.166547+00:00",
+      "round": 9,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T12:49:17.259815+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-15T11:53:56.723839+00:00",
+    "by": "owner",
+    "choice": "accept",
+    "file": "src/forge/worktree_recovery.py",
+    "reason": "Owner accepted the two remaining rare edge cases (.GIT uppercase on case-insensitive filesystems and owner-only execute bit under core.fileMode=false) into Known issues so CLEAN merges after green CI and unblocks RESUME and MERGEWAIT.",
+    "wait_id": "bced6b7b-2a8a-49f8-a0c0-1906accbe6c7",
+    "worker_round": 8
+  },
+  "stuck": {
+    "close": "271a8981-334d-4ae9-aa10-11ce2366acb6",
+    "head": "88849d7bb9180f2be0b731bff8fa27ba15885769",
+    "keys": {},
+    "round": 8
+  },
+  "touch_ids": [
+    "8e72c8a7811fad1c4c5b2719",
+    "9f97a4b329fe65db84dfb790",
+    "dac0d05da829f32312558cc2",
+    "daff2047a0b46e89c120488c",
+    "f698664053e6de3865a0535f"
+  ],
+  "touch_tracking": true,
+  "touches": 5,
+  "worker": "antigravity"
+}

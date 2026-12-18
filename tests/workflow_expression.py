@@ -15,4 +15,11 @@ def expression(text, **github):
     code = code.replace("needs.docs-check.result", repr(github.get("docs_result", "success")))
     code = code.replace("needs.docs-check.outputs.docs-only", repr(github.get("docs_only", "false")))
     code = code.replace("needs.docs-check.outputs.shared-inputs", repr(github.get("shared_inputs", "false")))
-    return eval(code.replace("&&", " and ").replace("||", " or "), {"fromJSON": json.loads, "false": False})
+    return eval(
+        code.replace("&&", " and ").replace("||", " or "),
+        {
+            "fromJSON": json.loads,
+            "false": False,
+            "startsWith": lambda text, prefix: str(text or "").lower().startswith(str(prefix).lower()),
+        },
+    )

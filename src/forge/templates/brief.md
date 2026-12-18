@@ -28,7 +28,9 @@ only when a person presses Promote in Mainline. Never deploy or promote producti
 
 $review_loop
 
-At the review limit, an open P1 `Test:` finding needs the owner's choice of one more round, split or accept.
+Repair open P1 `Test:` or `Simpler:` findings after a fix's first blocked review.
+If they stay open, the owner decides after the second blocked review or at a story part's limit.
+For a fix split from review or sign-off findings, the owner can choose `more` or `accept`.
 
 Follow an approved `docs/product/CONSTITUTION.md`. Fix blockers in scope.
 From round two, fix past blockers and new P0s in normal use. A round-one repair that breaks the main
@@ -46,10 +48,8 @@ $story_files
 
 Fix and commit merge conflicts from `forge land`. Ask the owner if you need a product decision.
 
-In the Forge source repo, resolve guide body conflicts in `src/forge/templates/skill.md`.
-Body-only edits reach both hosts immediately. If the generated entries conflict or need refreshing,
-run `uv run --frozen forge sync` and stage the refreshed entries before committing.
-If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
+In the Forge source repo, resolve guide conflicts in `src/forge/templates/skill.md`, run
+`uv run --frozen forge sync` if generated entries conflict, and align `docs/guide.md` if it conflicts.
 
 $delegation
 - Edit files only inside this checkout.
@@ -59,7 +59,7 @@ $delegation
   covered by the task (including its Done-when details) names `forge.toml`.
   It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
   passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
-  unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
+  unchanged. Initial adoption keeps its new settings until its first pull request merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
 - Antigravity reviews, cold reads and asks run in a throwaway clone with a full shell.
@@ -188,10 +188,11 @@ Other agent-recorded allowances must match the whole diff.
 
 Every `Not done:` finding blocks a fix, including one about builder details.
 An unmet Done-when item blocks even below the score bar or in a light review.
-If close prints a `forge fix amend` step, wait for the coordinator to update Done when before
-more work. Leave dropping or restoring the fix to the owner and coordinator. A dropped fix
-must be restored before its checkout can be used for another fix. Leave the files Forge kept
-until the owner decides what to do with them.
+If close prints `forge fix amend`, wait for the coordinator to update Done when. For a confirmed
+regression, the coordinator links it with `--regression-of <origin>` and `--escape-kind` on
+`forge fix start` or `fix amend`. Only the owner and coordinator drop or restore a fix (restore
+before reusing its checkout). Confirmed merges save local work under `.git/forge/recovery/<item>/`;
+leave kept files for the owner (see `run-reference.md`).
 
 Never run `forge fix allow-large`. After the owner agrees, the coordinator can record the fix allowance during an open round.
 If the commit hook refuses a fix that exceeds five files, stop and report the refusal in your last message.
@@ -277,6 +278,9 @@ the Proof list instead of the Tests column.
 
 List required pytest files or node IDs in `.forge/always-tests.txt`, one per line.
 They join `always_test` even for broad selections and docs-only changes.
+
+With `.forge/database-tests.toml`, PR and merge queue CI runs only changed database groups in
+sequence against a temporary database, and main runs the full suite.
 
 You may update tests when Done-when deliberately changes behaviour: explain the old and new contract in
 the test and handoff, and never weaken a test to hide a defect. Call a test failure
@@ -562,9 +566,6 @@ text, low contrast or a wrong address. To waive one kind, add `waive: { '<kind>'
 Use only test data in screenshots. In CI-test repos, leave tests outside the round check to pull request CI.
 Review can use screenshots from that run for the reviewed commit. In local-test repos with browser
 tests, run them after your last commit for the review screenshots.
-On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
-A step that reaches Playwright through another file still runs. Pull request checks and close
-keep their configured browser steps.
 The rendered check runs with browser tests in the full test command and nightly full run.
 For Forge's separate browser job, follow this default.
 Keep all browser projects in the nightly full command and outside `fast_test`.

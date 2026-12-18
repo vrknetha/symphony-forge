@@ -597,9 +597,12 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     # worktree: no checkout filters, hooks, index changes or module discovery are needed.
     inputs = {"AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".codex/hooks.json",
               ".codex/config.toml", ".gitattributes", ".gitignore", "package.json", ".nvmrc",
-              ".node-version", "pnpm-lock.yaml", "package-lock.json", "pyproject.toml"}
+              ".node-version", "pnpm-lock.yaml", "package-lock.json", "pyproject.toml",
+              ".forge/database-tests.toml"}
     inputs.update({githooks.ANTIGRAVITY_SKILLS, githooks.ANTIGRAVITY_HOOKS}.intersection(paths))
-    inputs.update({prcheck.CI_SETUP_PATH, fullrun.FALLBACK_PATH}.intersection(paths))
+    inputs.update({prcheck.CI_SETUP_PATH, fullrun.FALLBACK_PATH,
+                   ".claude/skills/forge/migrate-skill.md",
+                   ".codex/skills/forge/migrate-skill.md"}.intersection(paths))
     hooks = githooks.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()

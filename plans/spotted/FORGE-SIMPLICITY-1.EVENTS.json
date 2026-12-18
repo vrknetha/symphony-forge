@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/review.py\tPreserve failed review events for normal closes\tFORGE-SIMPLICITY-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 1088,
+      "text": "Preserve failed review events for normal closes",
+      "from": "blocking",
+      "item": "FORGE-SIMPLICITY-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_simplicity_enforcement.py\tTest: Review events record each finding's scores and final disposition after declines\tFORGE-SIMPLICITY-1/EVENTS",
+      "kind": "bug",
+      "path": "tests/test_simplicity_enforcement.py",
+      "line": 355,
+      "text": "Test: Review events record each finding's scores and final disposition after declines",
+      "from": "blocking",
+      "item": "FORGE-SIMPLICITY-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tTest: New client repositories get the updated review rules, coordinator and builder guides, and event recording at setup/adoption\tFORGE-SIMPLICITY-1/EVENTS",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 872,
+      "text": "Test: New client repositories get the updated review rules, coordinator and builder guides, and event recording at setup/adoption",
+      "from": "blocking",
+      "item": "FORGE-SIMPLICITY-1/EVENTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

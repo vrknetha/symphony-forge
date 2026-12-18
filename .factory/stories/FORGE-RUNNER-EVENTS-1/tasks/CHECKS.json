@@ -1,0 +1,141 @@
+{
+  "accounting_since": "2026-12-15T16:14:17.374056+00:00",
+  "branch": "task/FORGE-RUNNER-EVENTS-1-CHECKS",
+  "chat": {
+    "approval": "cc68fbd3b706a086e84197d6caada15024b1be076597516c2565aa5d2a792a40",
+    "claude": null,
+    "conversation": "01a27a7c-1ca3-7820-9b14-f87e77277ef2",
+    "head": null,
+    "start": "8e0456e83316afe5e84b0bfc5a7eb85910690e8a"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_wait() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 383,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Recheck the pull request and other check results before accepting green",
+      "work": 2
+    },
+    {
+      "area": "Subscription.pause() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 281,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Give the final check at the wait deadline fresh evidence",
+      "work": 2
+    },
+    {
+      "area": "_wait() in src/forge/checks.py",
+      "file": "src/forge/checks.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 415,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: waits longer between requests when nothing changes or GitHub limits requests",
+      "work": 2
+    },
+    {
+      "area": "Subscription.pause() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 275,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Drop obsolete workflow-attempt reads from the wait schedule",
+      "work": 2
+    },
+    {
+      "area": "Subscription._limit() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 101,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Expire saved GitHub throttles when the machine clock resets on reboot",
+      "work": 2
+    },
+    {
+      "area": "test_5_concurrent_waiters_share_updates() in tests/test_github_watch.py",
+      "file": "tests/test_github_watch.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 60,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: make the batching proof tolerate equivalent GraphQL formatting",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "72ea043e044c3bc5bc0cdd6d652466156656e5fbaa44bc5bfa19bd1c0d3604a9",
+    "changed": "f1b7087961d3182909fa8291dc67e51c08a48a0082a6631295b4bec0b3ff123b",
+    "commit": "4975ba3bcac93b3f8223ded76080b4786f743d7f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1e44fefa-bd5d-4012-9226-597959df0e20",
+    "last_finding_number": 6,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-15T16:14:17.361866+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T16:14:41.983460+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:09:54.525941+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T17:09:59.699649+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:37:31.918298+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "c784fb55-e935-4950-bf81-1e0882ca07d5",
+    "head": "1632a546a45cf8a1110f8008bccc924bb008ec71",
+    "keys": {
+      "the open P0 recheck the pull request and other check results before accepting green in src/forge/checks.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

@@ -265,11 +265,15 @@ def _already_merged(env):
 
 def _story_key_and_malformed_item_refused(env):
     head = env.repo.git("rev-parse", "HEAD")
-    for item in ("SHOP", "Not an item!"):
+    expected = {
+        "SHOP": ["There is no story SHOP here.", 'Next: forge story new SHOP "<title>"'],
+        "Not an item!": ["'Not an item!' is not a story key, a KEY/TASK task or a fix name.",
+                         "Next: forge next"],
+    }
+    for item, lines in expected.items():
         done = _land(env, item)
         assert done.returncode == 1
-        assert _refusal(done) == [f"{item!r} is not a story key, a KEY/TASK task or a fix name.",
-                                  "Next: forge next"]
+        assert _refusal(done) == lines
         assert not done.stdout
     assert env.repo.git("rev-parse", "HEAD") == head and not env.repo.git("status", "--porcelain")
 
@@ -493,8 +497,8 @@ def _worktree_not_removed_still_finishes(env):
     env.repo.git("worktree", "lock", str(where))
     done = _land(env)
     assert done.returncode == 0, done.stdout + done.stderr
-    assert f"Merged {ITEM}. Forge could not fully remove its worktree at " in done.stdout
-    assert "; close any program using that folder, then delete the folder " in done.stdout
+    assert f"Merged {ITEM}. Forge couldn't remove " in done.stdout
+    assert "Next: unlock it or close programs using it, then forge doctor --fix" in done.stdout
     assert env.repo.git("rev-parse", "--verify", BRANCH)
 
 

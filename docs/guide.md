@@ -19,7 +19,7 @@ reader while available. A native read uses a separate `reader` subagent.
 Install the release a repo pins (uv brings Python 3.11 or later if you don't have it):
 
 ```
-uv tool install symphony-forge==1.2.63
+uv tool install symphony-forge==1.2.66
 ```
 
 `forge --version` prints the installed version. Each repo pins its release in `forge.toml`, and
@@ -44,7 +44,6 @@ the install line to fix it.
   jobs per remaining run. It does not inspect earlier attempts or older runs.
   Make a matching runner available or correct the setting; run `forge sync` only after changing
   the runner setting. Keep the required checks enabled.
-- **A repo that copied in the old Forge:** `forge migrate` moves it over in one pull request.
 - **Rules for agents:** a repo keeps them in AGENTS.md only, outside Forge's block. Claude Code
   reads AGENTS.md itself, so `forge sync` moves any lines a CLAUDE.md has that AGENTS.md lacks into
   AGENTS.md, in their order, and deletes CLAUDE.md.
@@ -316,9 +315,12 @@ notes at Harm 4 or 5 and notes marked `Not fixed` or `Disputed keep` hold the pl
 ### When a loop stops
 
 A fix gets one full review. A story part uses `task_review_rounds`, two by default. After two reviews, an open P0 or unmet approved requirement stops for your choice, unless your standing policy grants another round for a lower required finding. For a fix, only blocked reviews count toward this stop.
-Forge asks: "One more round, split or accept?" Close, land and work show the same question until you answer.
+A fix with open P1 `Test:` or `Simpler:` findings gets a repair round after the first blocked
+review. Forge asks you to choose after the second blocked review if the findings stay open.
+Close, land and work show the same question until you answer.
 
 One more round gives the worker one more attempt. Split moves the open findings to a follow-up fix.
+If a fix came from a split of review or sign-off findings, you can choose one more round or accept.
 Accept puts them in Known issues as follow-ups with your reason.
 A merge of the default branch or a clean review does not clear an unanswered stop.
 
@@ -671,7 +673,7 @@ subagent role. It uses the explore entry in `forge.toml`; no separate Forge comm
 To ask Codex, Claude or Gemini, run `forge ask "<question>" [--model <model>] [--effort <level>] [--new]`.
 Forge continues the last conversation in the same checkout and model family. Use `--new` to start a fresh conversation.
 Switch model families to start a fresh conversation in the selected family.
-Every ask runs one read-only turn in an agent place and prints the answer.
+Every ask runs one read-only turn immediately on demand without joining the worker queue and prints the answer.
 Without a matching `[models.ask]` entry, Forge uses the selected family's `[models.lite]` settings.
 The model and effort flags apply to one question.
 

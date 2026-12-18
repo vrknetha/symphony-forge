@@ -332,3 +332,36 @@ def _older(version: str, target: str = __version__) -> bool:
     release, installed = (re.match(r"(\d+)\.(\d+)\.(\d+)", v) for v in (version, target))
     return bool(release and installed and
                 tuple(map(int, release.groups())) < tuple(map(int, installed.groups())))
+
+
+def _is_same_or_inside(path: Path, folder: Path) -> bool:
+    norm_path = Path(os.path.normcase(os.path.realpath(path)))
+    norm_folder = Path(os.path.normcase(os.path.realpath(folder)))
+    if norm_path.is_relative_to(norm_folder):
+        return True
+    try:
+        if not folder.exists():
+            return False
+    except OSError:
+        return False
+    real_path = Path(os.path.realpath(path))
+    for candidate in (real_path, *real_path.parents):
+        try:
+            if os.path.samefile(candidate, folder):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def leave_folder(folder: Path, destination: Path) -> bool:
+    """Move the current process to destination if its cwd is equal to or inside folder."""
+    try:
+        cwd = Path.cwd()
+    except OSError:
+        os.chdir(destination)
+        return True
+    if _is_same_or_inside(cwd, folder):
+        os.chdir(destination)
+        return True
+    return False

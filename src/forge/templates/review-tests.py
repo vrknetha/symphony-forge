@@ -88,7 +88,7 @@ def test_files(top: Path, base: str, excludes: list[str], *, head: str = "HEAD")
 def shared_input(name: str) -> bool:
     path = Path(name)
     return (
-        "templates" in path.parts[:-1]
+        "templates" in path.parts[:-1] and not is_forge_guide_template(name)
         or name in {".github/workflows/forge.yml", ".forge/always-tests.txt"}
         or path.name in {
             "forge.toml", "conftest.py", "package.json", "pyproject.toml", "Pipfile",

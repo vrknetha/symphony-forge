@@ -23,7 +23,9 @@ def _check_lines(rows):
 @pytest.mark.parametrize("case", ["disjoint", "disjoint-pytest", "npm", "second-move", "overlap", "strict",
                                  "behind", "template", "forge.toml", ".github/workflows/extra.yml", "uv.lock",
                                  "selected-test", "import", "pytest-no-picker",
-                                 "package.json", "pnpm-lock.yaml", "scripts/test.mjs"])
+                                 "package.json", "pnpm-lock.yaml", "scripts/test.mjs",
+                                 "db-group-overlap", "db-group-disjoint",
+                                 "free-plan-403", "free-plan-403-behind", "rules-403"])
 def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_path, case):
     log = _client(env, tmp_path, False)
     app = "print('hello')\n\n\nKEEP = 0\n"
@@ -32,8 +34,9 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     env.repo.git("clone", "-q", remote, str(other))
     env.commit(other, "app.py", app)
     npm = case in {"npm", "package.json", "pnpm-lock.yaml", "scripts/test.mjs"}
+    db_case = case in {"db-group-overlap", "db-group-disjoint"}
     pytest_picker = case in {"disjoint-pytest", "selected-test", "import"}
-    reuse = case in {"disjoint", "disjoint-pytest", "npm"}
+    reuse = case in {"disjoint", "disjoint-pytest", "npm", "db-group-disjoint", "free-plan-403"}
     npm_script = "import { accessSync } from 'node:fs';\naccessSync('app.py');\n"
     pytest_file = "import app\nimport helper\n\ndef test_app():\n    assert app.KEEP <= helper.VALUE\n"
     if npm or pytest_picker or case == "pytest-no-picker":
@@ -50,6 +53,13 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
         else:
             env.commit(other, "test_app.py", pytest_file)
             env.commit(other, "helper.py", "VALUE = 1\n")
+    if db_case:
+        env.commit(other, ".forge/database-tests.toml", (
+            '[[groups]]\nname = "conversations"\nsource = ["app.py"]\n'
+            'tests = ["tests/test_conversations.py"]\ncommand = "echo conversations"\n\n'
+            '[[groups]]\nname = "billing"\nsource = ["other.py"]\n'
+            'tests = ["tests/test_billing.py"]\ncommand = "echo billing"\n'
+        ))
     env.repo.git("push", "-q", "origin", "main", cwd=other)
     env.repo.git("fetch", "-q", "origin", "main")
     env.repo.git("merge", "-q", "--ff-only", "origin/main")
@@ -66,7 +76,8 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     else:
         env.commit(other, "other.py", "OTHER = 1\n")
     blockers = {
-        "template": ("src/forge/templates/brief.md", "Shared builder instructions\n"),
+        # Client templates/ remain shared inputs; Forge's own src/forge/templates/*.md guides do not.
+        "template": ("site/templates/help.md", "Shared client template\n"),
         "forge.toml": ("forge.toml", (other / "forge.toml").read_text("utf-8") + "\n# New settings\n"),
         ".github/workflows/extra.yml": (".github/workflows/extra.yml", "name: Extra checks\n"),
         "uv.lock": ("uv.lock", "version = 1\n"),
@@ -76,6 +87,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
         "package.json": ("package.json", '{"scripts": {"test": "node scripts/test.mjs"}, "private": true}\n'),
         "pnpm-lock.yaml": ("pnpm-lock.yaml", "lockfileVersion: '9.0'\n"),
         "scripts/test.mjs": ("scripts/test.mjs", npm_script + "accessSync('package.json');\n"),
+        "db-group-overlap": ("tests/test_conversations.py", "def test_delete():\n    assert True\n"),
     }
     if case in blockers:
         env.commit(other, *blockers[case])
@@ -85,7 +97,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
     advanced = env.repo.git("rev-parse", "HEAD", cwd=other)
     if case == "second-move":
         env.commit(other, "pytest.ini", "[pytest]\n")
-    _github_moves_default(env, False, "BEHIND" if case == "behind" else "CLEAN")
+    _github_moves_default(env, False, "BEHIND" if case in {"behind", "free-plan-403-behind"} else "CLEAN")
     code = (env.repo.bin / "gh").read_text("utf-8")
     code = code.replace(
         '    subprocess.run(["git", "merge-base", "--is-ancestor", marker.read_text(), "FETCH_HEAD"],\n'
@@ -125,8 +137,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
             "          and checked == current and not (here / 'second-head-red').exists()):\n"
             "        response_file = here / 'gh-responses.json'\n"
             "        rules = json.loads(response_file.read_text('utf-8'))\n"
-            "        rules.append({'args': ['api', '--paginate', '--jq', '.check_runs[]',\n"
-            f"                       args[-1]], 'stdout': {json.dumps(red)},\n"
+            f"        rules.append({{'args': args, 'stdout': {json.dumps(red)},\n"
             "                      'stderr': '', 'exit': 0})\n"
             "        response_file.write_text(json.dumps(rules), encoding='utf-8')\n"
             "        (here / 'second-head-red').touch()\n"
@@ -134,17 +145,27 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
         remote_line = f"remote = {json.dumps(remote)}\n"
         _install(env.repo.bin, "gh", (env.repo.bin / "gh").read_text("utf-8").replace(
             remote_line, remote_line + hook, 1))
-    env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout=json.dumps([
-        {"type": "required_status_checks",
-         "parameters": {"strict_required_status_checks_policy": case == "strict"}}
-    ]))
+    if case in {"free-plan-403", "free-plan-403-behind"}:
+        upgrade = "Upgrade to GitHub Pro or make this repository public to enable this feature."
+        env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", exit=1,
+                       stderr=f"gh: {upgrade} (HTTP 403)\n",
+                       stdout=json.dumps({"message": upgrade, "status": "403"}))
+    elif case == "rules-403":
+        env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", exit=1,
+                       stderr="gh: Resource not accessible by integration (HTTP 403)\n",
+                       stdout=json.dumps({"message": "Resource not accessible by integration", "status": "403"}))
+    else:
+        env.gh.respond("api", "repos/{owner}/{repo}/rules/branches/main", stdout=json.dumps([
+            {"type": "required_status_checks",
+             "parameters": {"strict_required_status_checks_policy": case == "strict"}}
+        ]))
 
     started = len(env.gh_calls("api"))
     old_checks = f"repos/{{owner}}/{{repo}}/commits/{original}/check-runs?per_page=100"
     if reuse or case in blockers:
         # Only the old head is green. A fresh head has no test result yet.
         env.checks([run("forge-pr-check")])
-        env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", old_checks,
+        env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", "--include", old_checks,
                        stdout=_check_lines(GREEN))
 
     merged = env.repo.forge("merge", item)
@@ -188,7 +209,7 @@ def test_1_merge_reuses_checks_only_for_clean_independent_catch_ups(env, tmp_pat
         assert env.gh_calls("api", path=first_checks)
         assert env.gh_calls("api", path=fresh_checks)
 
-        env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", fresh_checks,
+        env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", "--include", fresh_checks,
                        stdout=_check_lines(GREEN))
         merged = env.repo.forge("merge", item)
         assert merged.returncode == 0, merged.stdout + merged.stderr

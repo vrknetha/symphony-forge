@@ -182,10 +182,10 @@ def test_4_merge_refuses_a_changed_head_and_checks_the_recorded_head(env):
     statuses = env.gh_calls("api", path=statuses_path)
     assert len(check_runs) == before_check_runs + 1
     assert len(statuses) == before_statuses + 1
-    assert ["api", "--paginate", "--jq", ".check_runs[]",
-            check_runs_path] in check_runs
-    assert ["api", "--paginate", "--jq", ".statuses[]",
-            statuses_path] in statuses
+    # The fresh reads must cover all pages on the recorded head. The watcher
+    # can also request HTTP headers for its next conditional read.
+    assert "--paginate" in check_runs[-1] and ".check_runs[]" in check_runs[-1]
+    assert "--paginate" in statuses[-1] and ".statuses[]" in statuses[-1]
     assert not env.gh_calls("pr", "merge")
     env.checks(GREEN)
     env.gh.respond("pr", "merge", stderr="merge queue refused the request\n", exit=1)
@@ -272,8 +272,12 @@ def _check_dirty_merge(
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stderr
     assert len(env.gh_calls("pr", "merge")) == merge_calls
-    assert where.is_dir() and (where / "unsaved.txt").read_text("utf-8") == "keep me\n"
-    assert "uncommitted" in merged.stdout.lower()
+    # Confirmed merges save verified local files under .git/forge/recovery/ before removing the worktree.
+    assert not where.exists(), merged.stdout
+    copies = list((folder / "recovery" / item).glob("saved-*"))
+    assert len(copies) == 1 and str(copies[0]) in merged.stdout, merged.stdout
+    env.repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+    assert env.repo.git("show", "FETCH_HEAD:unsaved.txt") == "keep me"
     assert all("--delete-branch" not in call for call in env.gh_calls("pr", "merge"))
     assert env.repo.git("ls-remote", "--heads", "origin", "fix/tidy-readme") == ""
     calls = [json.loads(line) for line in stub.read_text("utf-8").splitlines()]
@@ -281,7 +285,7 @@ def _check_dirty_merge(
                 if call.get("method") == "thread/archive"]
     assert set(archived) == {"thr-one", "thr-two"}
     assert archived.count("thr-one") == 2 and archived.count("thr-two") == 1
-    assert json.loads(ready.read_text("utf-8"))["pending_archives"] == []
+    assert not ready.exists()
     assert not record.exists() and not draft.exists() and not worktree_guard.exists()
     events = [json.loads(line) for line in (folder / "events.jsonl").read_text("utf-8").splitlines()]
     assert any(event.get("item") == item and event.get("event") == "item finished"
@@ -299,16 +303,7 @@ def _check_dirty_merge(
     assert "start to merge; biggest wait:" in merged.stdout
     next_step = env.repo.forge("next")
     assert next_step.returncode == 0, next_step.stderr
-    # The old report stays quiet once Forge finishes the merge. The queue preview
-    # still lists the merged fix while its worktree has local changes.
-    mentions = [line for line in next_step.stdout.splitlines() if item in line]
-    assert len(mentions) == 1, next_step.stdout
-    assert f"[{item}] · Merged · " in mentions[0], next_step.stdout
-    (env.repo.path / ".git" / "forge" / "ready" / f"{item}.json").unlink()
-    legacy = env.repo.forge("next")
-    safe = re.fullmatch(r"[a-zA-Z0-9_@%+=:,./-]+", str(where))
-    quoted = str(where) if safe else f'"{where}"' if os.name == "nt" else shlex.quote(str(where))
-    assert f"Next: git worktree remove {quoted}" in legacy.stdout.splitlines()
+    assert item not in next_step.stdout, next_step.stdout
 
 
 def _check_later_local_commit(env):
@@ -320,10 +315,12 @@ def _check_later_local_commit(env):
     _merge_at_github(env, local_commit=where)
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stderr
-    assert where.is_dir()
-    assert env.repo.git("status", "--porcelain", cwd=where) == ""
-    assert env.repo.git("log", "-1", "--format=%s", "fix/tidy-readme") == "Keep this local work"
-    assert "local commits" in merged.stdout.lower()
+    # Locally advanced commits past the merged head are saved to a verified bundle before removal.
+    assert not where.exists(), merged.stdout
+    copies = list((env.repo.path / ".git" / "forge" / "recovery" / item).glob("saved-*"))
+    assert len(copies) == 1 and str(copies[0]) in merged.stdout, merged.stdout
+    env.repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/head")
+    assert env.repo.git("log", "-1", "--format=%s", "FETCH_HEAD") == "Keep this local work"
     assert env.repo.git("show", "origin/main:app.py") == "print('hello')"
 
 
@@ -369,8 +366,8 @@ def _check_locked_worktree(env):
     env.repo.git("worktree", "lock", str(where))
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stdout + merged.stderr
-    assert f"Merged {item}. Forge could not fully remove its worktree at " in merged.stdout
-    assert "; close any program using that folder, then delete the folder " in merged.stdout
+    assert f"Merged {item}. Forge couldn't remove " in merged.stdout
+    assert "Next: unlock it or close programs using it, then forge doctor --fix" in merged.stdout
     assert where.is_dir()
     assert env.repo.git("rev-parse", "--verify", "fix/tidy-readme")
     assert f"forge merge {item}" not in env.repo.forge("next").stdout

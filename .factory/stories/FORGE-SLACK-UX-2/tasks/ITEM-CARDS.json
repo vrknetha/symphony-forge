@@ -1,0 +1,138 @@
+{
+  "accounting_since": "2026-12-16T06:22:26.003230+00:00",
+  "branch": "task/FORGE-SLACK-UX-2-ITEM-CARDS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "format_item_meta() in src/forge/slack_format.py",
+      "file": "src/forge/slack_format.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 200,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Messages sent with an item key include its published pull request link from Forge's real local records when available",
+      "work": 2
+    },
+    {
+      "area": "_verified_unblocks.merged_after_shipped() in src/forge/slack_post.py",
+      "file": "src/forge/slack_post.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 552,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: list only verified newly unblocked story parts whose prerequisites (including the shipped item itself) are all merged",
+      "work": 2
+    },
+    {
+      "area": "test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 294,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Existing repositories receive the updates on upgrade while keeping existing configurations working unchanged",
+      "work": 2
+    },
+    {
+      "area": "format_blocks() in src/forge/slack_format.py",
+      "file": "src/forge/slack_format.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 232,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Keep enriched cards within Slack's section text limit",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7aa5260fc275932a301ac2ce14f78ab304387d5350cd1fd34ca39586380ce94b",
+    "changed": "28e1418138455600122bf45376520e5fa3454d1ec7fe4a44adc6ba2e0f6096f0",
+    "commit": "927034f3690f078bcfeb850e87b99420287313dc",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "76a61d67-583d-4c2b-919d-4b31e7fedc9c",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-15T14:04:17.777431+00:00",
+      "dependency": "FORGE-SLACK-UX-2/THREAD-FOLLOW",
+      "ended_at": "2026-12-16T04:41:43.636800+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "774e6353-9abe-497c-8615-590777b7de3a"
+    },
+    {
+      "at": "2026-12-15T14:18:04.213865+00:00",
+      "dependency": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "ended_at": "2026-12-15T22:52:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "dad846dd-9fe4-4c2c-8e03-5ee74a1eeb56"
+    },
+    {
+      "at": "2026-12-15T22:54:37.639570+00:00",
+      "dependency": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "ended_at": "2026-12-16T00:49:42Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "93303e77-c6ee-49bc-b900-dc29aa3033bd"
+    },
+    {
+      "at": "2026-12-16T00:51:15.648882+00:00",
+      "dependency": "FORGE-SLACK-UX-2/SHARED-CHANNEL",
+      "ended_at": "2026-12-16T03:17:07Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1962b25f-219e-4779-94a7-9b1852103da0"
+    },
+    {
+      "at": "2026-12-16T06:22:25.989654+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T06:22:48.902455+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T06:40:48.439344+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T06:40:53.728573+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T06:45:28.226317+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "58d18057-4539-4320-8766-e1af29aab7de",
+    "head": "46efa608a762685f1e093277e54f737b127cbc28",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}
