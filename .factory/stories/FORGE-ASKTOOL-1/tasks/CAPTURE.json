@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 4,
       "line": 477,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 208,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 3,
       "harm": 3,
       "line": 385,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 4,
       "harm": 4,
       "line": 484,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": true,
@@ -74,7 +74,7 @@
       "gain": 3,
       "harm": 3,
       "line": 562,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -97,106 +97,40 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "4ebd9acb4276389958072121f6ccc24bd70f878eb8c266aaea4833e0ba18d3e8",
-    "changed": "b24a385f4efd019e1d6816bf4e49a449df0cf926c9dfae94a43d484a4a09140a",
-    "commit": "06901533180f5b8764893f036077eef945659a16",
+    "branch_diff": "277bf8269a0570cdeb7ba8c807127fba5600377f3b2a4c3e2b8e29b0094d27ae",
+    "changed": "3fc238e4ad4e3db3ad81fd538881cd0532490a1215a3b9ec582be8f31e827263",
+    "commit": "7d6fba38866c3a1a85bc5fc1596b85fa3bf2dc38",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7
+      "1": 2
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security. `record_slack_message` accepts every nonempty message with a sender and event ID. The delivery gate in `slack_transport.py:842` checks ownership and delivery but never checks whether the text is a resolve answer. Ordinary owner conversations, including potentially sensitive text, are consequently copied into the resolve store and can evict genuine answers. Validate the reply against the supported resolve syntax and retain only the information needed for verification. Add negative cases for ordinary prose and bare choices.\nCase: normal use - The owner sends an unrelated instruction to the coordinator over Slack.",
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security. The new multi-question loop independently looks up each answer without checking that its key identifies exactly one question. Two Codex questions with the same ID but different target text can therefore produce two resolve receipts from one answer. Claude questions sharing the same question text have the same problem. The indexed event markers preserve both receipts, and the existing mismatched-key tests cover only single-question calls. Reject ambiguous answer keys before recording either exchange and add a mixed-call regression case.\nCase: normal use - A coordinator batches two stop decisions and reuses the same question ID, leaving Forge unable to determine which decision the owner answered.",
         "file": "src/forge/ask_tool.py",
         "gain": 5,
         "harm": 4,
-        "line": 477,
-        "priority": "P1",
-        "title": "Reject unrelated owner Slack messages before storing resolve receipts",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security. `_single_answer` falls back to the sole answer whenever neither the question ID nor its text matches. A Codex question identified as `resolve_shop_t1` with an answer keyed only to `resolve_shop_t2` therefore produces a receipt claiming the owner answered T1. The stored record discards the conflicting answer key, so subsequent verification cannot detect the mismatch. Require the response key to match the corresponding host question and test rejection of mismatched keys.\nCase: normal use - A hook receives a response associated with a different question than the supplied tool input.",
-        "file": "src/forge/ask_tool.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 324,
+        "line": 447,
         "priority": "P1",
         "title": "Reject answers explicitly keyed to a different host question",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. The predicate at `ask_tool.py:210` accepts a `resolve_` substring or any known label. The new hook dispatch treats that loose match as sufficient to bypass `_touch`, and neither host recorder subsequently requires a complete resolve option set or an answer matching an offered option. An ordinary Accept/Decline question can consequently be retained as a resolve exchange while losing its ordinary touch. Apply a shared eligibility check to the actual question and options in both hook paths, and reject unrelated free-text answers before writing.\nCase: normal use - The owner answers an ordinary question whose options include Accept.",
-        "file": "src/forge/approval.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 208,
-        "priority": "P1",
-        "title": "Validate complete resolve option sets before recording or suppressing ordinary touches",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional. Antigravity collects answered questions individually, but `approval.py:385` suppresses every ordinary touch if any exchange is resolve-like. A call containing a resolve question and an unrelated question therefore loses the ordinary answer's touch. The Claude/Codex dispatch at line 208 likewise handles the entire payload together, while `ask_tool.py:371` rejects every multi-question payload. Classify answered questions individually so ordinary answers retain their existing handling and eligible single-choice answers can be recorded.\nCase: normal use - A coordinator asks a stop decision and a separate owner question in one supported multi-question call.",
-        "file": "src/forge/approval.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 385,
-        "priority": "P1",
-        "title": "Preserve ordinary answers in mixed question-tool calls",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Security. The Slack receipt assigns `at` from the listener's current clock even though the message timestamp is available in `ts`. A delayed delivery of an answer sent before a newer stop is recorded as fresh for that stop. This breaks the specified freshness comparison against `exchange[\"at\"]`. Derive the answer time from the original Slack message timestamp and reject receipts whose answer time cannot be established.\nCase: normal use - A delayed Slack event for an earlier decision reaches the listener after the same target has stopped again.",
-        "file": "src/forge/ask_tool.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 484,
-        "priority": "P1",
-        "title": "Use the Slack answer timestamp for freshness verification",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate. The new platform-marked test hard-codes `/tmp` as the parent passed to `TemporaryDirectory`. On Windows installations without that directory, setup fails before the Slack owner checks run. Use the platform temporary directory or a short directory created by the test fixture.\nCase: normal use - The platform suite runs on a Windows machine without a root-level tmp directory.",
-        "file": "tests/test_ask_tool.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 562,
-        "priority": "P1",
-        "title": "Gate: Make the new platform test use an available temporary directory",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe pruning test adds the expired receipt alongside 205 newer receipts before triggering a write. The count cap alone removes that expired receipt, so the test still passes if seven-day pruning disappears entirely. Its upper-bound assertion also permits deleting every fresh receipt. Check expiry below the cap, then verify that the cap retains the newest valid entries.",
-        "file": "tests/test_ask_tool.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 558,
-        "priority": "P2",
-        "title": "Follow-up: Prove age-based pruning independently of the entry cap",
-        "work": 1
       }
     ],
-    "id": "d13c4134-4a5c-40a8-8295-0e6476010548",
+    "id": "2534992f-4361-49af-8802-3340aa1d671d",
     "last_finding_number": 7,
     "review_inputs": {
-      "cited": "b11b463274b3f20f187a84ac95502fce904becac0a8b2472ef400b83b6d9c782",
-      "product": "757693db8fb5ef39e741c2fc08b87b1412af0e765f47f32d02e13dfbb40f9138",
-      "proof": "69c01ab9bce49ce5004fdc02049a9a272de9211ba51ae2467290be2126622870",
+      "cited": "29d5f3bf2bd7b2f54073982a84f2228a5fd9550a0d920701cb323a5c3696268a",
+      "product": "b506f49b8f8b9eb9a8dc8ed853f8582f7df0f6b8f1c10d6fd37a6f6719c92e91",
+      "proof": "d93affb22e2c5261d64a42a8d7c83260bbb15ef7bf682ac717284a42219b2595",
       "requirements": "6bad328860dad97c845fb521fcaf42847d85aaa8aea38284ddc327a362999b9b",
       "review_level": "P1",
-      "tests_workflows": "f7083807cb8508c980e2c1212607a1414cf11f9d3317a50f416a69e1278d814d"
+      "tests_workflows": "84c677b4d653eecd0ff449577293286c1b4698609d211d772d87c398df0aa800"
     },
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-18T13:13:51.035209+00:00",
@@ -279,8 +213,22 @@
       "at": "2026-12-18T23:18:50.501024+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T23:28:19.922513+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T23:28:19.923891+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-18T23:28:19.923891+00:00",
+    "file": "src/forge/ask_tool.py",
+    "wait_id": "8bbbc69d-0059-4266-8ea7-a14df218992f"
+  },
   "stuck": {
     "close": "2c7b19fd-3281-4939-9ed8-7ee660046658",
     "head": "4a1958031695a7c874e5fe3fa719f9d7a94d0169",
