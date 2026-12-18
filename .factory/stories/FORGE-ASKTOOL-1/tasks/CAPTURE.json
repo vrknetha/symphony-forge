@@ -195,7 +195,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -274,13 +274,22 @@
     {
       "at": "2026-12-18T23:18:37.517898+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T23:18:50.501024+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "e19377e346c47f4a13a6a555f51e69321bf7e946",
-    "keys": {},
-    "round": null
+    "close": "2c7b19fd-3281-4939-9ed8-7ee660046658",
+    "head": "4a1958031695a7c874e5fe3fa719f9d7a94d0169",
+    "keys": {
+      "the open P0 reject answers explicitly keyed to a different host question in src/forge/ask_tool.py": 1,
+      "the open P0 reject unrelated owner slack messages before storing resolve receipts in src/forge/ask_tool.py": 1,
+      "the open P0 use the slack answer timestamp for freshness verification in src/forge/ask_tool.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
