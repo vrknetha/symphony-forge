@@ -154,7 +154,7 @@
     },
     "status": "clean"
   },
-  "round": 8,
+  "round": 9,
   "scope": [
     "src/forge/close.py",
     "src/forge/task.py",
@@ -162,7 +162,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -279,6 +279,11 @@
     {
       "at": "2026-12-18T18:40:42.254921+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T18:49:59.669308+00:00",
+      "round": 9,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -291,10 +296,10 @@
     "worker_round": 7
   },
   "stuck": {
-    "close": "3ca30d71-b7e3-4b4b-9d49-42d4eef2bd40",
-    "head": "07e85a6fde27c37248ac5f91c0a82fa1405ea749",
+    "close": "689ebf4c-9bc9-4cd4-92cc-b765e5634fa7",
+    "head": "86c46e457fb74318b901e00c3bd68b7fc96a6cff",
     "keys": {},
-    "round": 7
+    "round": 8
   },
   "touch_ids": [
     "39777d965a36745492b3a195",
