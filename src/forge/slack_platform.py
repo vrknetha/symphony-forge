@@ -261,7 +261,8 @@ def _inspect_windows_sddl(
 
     owner = sections.get("O", "")
     user_upper = user_sid.upper()
-    allowed_owners = {user_upper, "BA", "S-1-5-32-544"} if is_admin else {user_upper}
+    user_aliases = {user_upper, "LA"} if user_upper.endswith("-500") else {user_upper}
+    allowed_owners = user_aliases | ({"BA", "S-1-5-32-544"} if is_admin else set())
     bad_owner = not owner or owner.upper() not in allowed_owners
 
     bad_trustees: list[str] = []
@@ -284,7 +285,7 @@ def _inspect_windows_sddl(
             elif not aces:
                 dacl_reason = "empty DACL"
             else:
-                allowed_trustees = {user_upper, "SY", "S-1-5-18", "BA", "S-1-5-32-544"}
+                allowed_trustees = user_aliases | {"SY", "S-1-5-18", "BA", "S-1-5-32-544"}
                 allow_count = 0
                 for ace in aces:
                     parts = ace.split(";")

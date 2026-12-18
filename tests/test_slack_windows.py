@@ -163,6 +163,20 @@ assert slack_platform.check_windows_sddl(
 assert slack_platform.check_windows_sddl(
     f"O:BAD:P(A;;FA;;;{sid})(A;;FA;;;BA)", sid, False
 ) is not None
+# Built-in local Administrator (RID -500) is rendered as SDDL alias LA by Windows.
+admin_500 = "S-1-5-21-111-222-333-500"
+assert slack_platform.check_windows_sddl(
+    "O:LAD:P(A;OICI;FA;;;LA)", admin_500, False
+) is None
+assert slack_platform.check_windows_sddl(
+    "O:BAD:P(A;OICI;FA;;;LA)", admin_500, True
+) is None
+assert slack_platform.check_windows_sddl(
+    f"O:{sid}D:P(A;;FA;;;{sid})(A;;FA;;;LA)", sid, False
+) is not None
+assert slack_platform.check_windows_sddl(
+    f"O:LAD:P(A;;FA;;;{sid})", sid, True
+) is not None
 
 bad_cases = [
     f"O:{sid}D:P(A;;FA;;;{sid})(A;;FR;;;WD)",
