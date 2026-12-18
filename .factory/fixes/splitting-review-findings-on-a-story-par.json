@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-18T17:37:45.085272+00:00",
+  "base": "9db4fa12842225e918d5a2194d11cf9e6ac78256",
+  "branch": "fix/splitting-review-findings-on-a-story-par",
+  "done_when": "Running split resolution on a story part folds findings into an eligible unstarted downstream task below For the builders without triggering a new cold read or re-approval, falls back to creating a follow-up row only when none is eligible, and ships updated planner guidance to new and upgraded client repos with tests.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/task.py",
+    "tests/test_review_choice_updates_plan.py",
+    "tests/test_split_keeps_review_findings.py",
+    "tests/test_story_task_split_creates_one_followup.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T17:37:45.008997+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Splitting review findings on a story part always creates a separate follow-up task and PR even when an eligible unstarted downstream task already depends on it and overlaps in scope, and planner guidance does not steer small overlapping edits into one part, causing unnecessary extra PRs and CI runs."
+}
