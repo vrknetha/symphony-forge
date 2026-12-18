@@ -73,7 +73,7 @@
       "gain": 5,
       "harm": 4,
       "line": 242,
-      "outcome": "open",
+      "outcome": "fixed in round 6",
       "reason": "",
       "round": 2,
       "security": false,
@@ -135,38 +135,24 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "49d6d6846e6b6c1ac42c99f36c9aec62bf99c9069bf64e5cc9d7ce4f737b98ef",
-    "changed": "cdf49b7e36cf5f94911b9c3cbd987660bab375e3ab98a87df17a02129163a648",
-    "commit": "6136be3e2a7f667a49163766863bce99470132ba",
+    "branch_diff": "26a753850d1b13ddb558d44dad3f6b1fd828fcbade05f071138cd88f601b5263",
+    "changed": "36e0afd42fd3388729f2fd6f175aa036553b23605db4116285557e59cbcbf3c9",
+    "commit": "49db84fb85457491c08c76e0f5590353f4fe75db",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 5
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - SHOP is complete, ALPHA is open, and the idea says \u201cUpdate ALPHA validation for SHOP_ID\u201d.\nThe expanded search at lines 300\u2013301 counts SHOP inside SHOP_ID as a second story reference because its boundary excludes only uppercase letters, digits and hyphens. The same problem occurs with API inside APIs. Searching completed stories now makes these false matches suppress otherwise unambiguous clubbing into ALPHA, creating an unnecessary separate fix. Match whole words while preserving hyphenated story keys, and extend test 5 with an identifier containing a completed story key.",
-        "file": "src/forge/plan_scope.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 300,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Restrict small-fix clubbing to unstarted tasks in the intended story",
-        "work": 2
-      }
-    ],
-    "id": "018ab45f-0f69-4908-9289-407a19f3ea66",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "1e0219ef-320c-4b0e-a5b1-db21fa773d5d",
     "last_finding_number": 9,
     "review_inputs": {
-      "cited": "0c9915c55d2f4f84b9da00ad31fc5d343c54698c459ff69063e1daa6ba239a74",
-      "product": "3f501fb138e8920a71f9c958ddeaeb67349d01f9f16f0e19aff237384d3a8d39",
-      "proof": "a6ca4bf67aab8d832fdef157bd6d94ab4288a9a53dc4e1b8c9f545513827e8c4",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "b13be70315213bacb1d88785f558df0ba54f3a18529cf86c1cd6e3808d86117d",
+      "proof": "80edd9674e4ace068315c8800bff9e1f8cb1b0729ffe81f6f0f8dddea51d64c9",
       "requirements": "5a1a42d96dc49f332395a1f9db12b850840bea1dd3d5c291846e7e1499d9d4bf",
       "review_level": "P1",
-      "tests_workflows": "001959b9b403c667742714a78294a6634140d3a94bc18be38108d0dec13cc444"
+      "tests_workflows": "39b7c3ab2db38b6fea9e836eb63188140d4aba090c13495c77cad3fd18a4d10a"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 8,
   "scope": [
@@ -176,7 +162,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -289,6 +275,10 @@
       "at": "2026-12-18T18:36:20.306988+00:00",
       "round": 8,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T18:40:42.254921+00:00",
+      "step": "review"
     }
   ],
   "stop": {
