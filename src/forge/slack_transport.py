@@ -107,6 +107,8 @@ def _build_routing_state(
             "people_uids": proj_people_uids,
             "humans": {user_id, *proj_bots.values(), *proj_people_uids},
             "other_bot_owners": {owner for owner in proj_bots.values() if owner != user_id},
+            "deliver": project.get("deliver", "addressed"),
+            "primary": project["sessions"][0],
         }
     eff_bot_user = cfg.get("bot_user_id") or auto_bot_user
     targets = {user_id, eff_bot_user} if eff_bot_user else {user_id}
@@ -426,6 +428,8 @@ def listen(directory: Path, config: dict) -> None:
         if isinstance(p_ch, str) and p_ch and isinstance(p_ts, str) and p_ts:
             p_key = (p_ch, p_ts)
             seen_ts[p_key] = None
+            if pending.get("via") == "channel_all":
+                continue
             state = outcomes.get(p_key)
             if state is None:
                 outcomes[p_key] = {
@@ -505,6 +509,7 @@ def listen(directory: Path, config: dict) -> None:
         via: str | None = None
         is_broadcast = False
         track_explicit = False
+        deliveries: list[tuple[str, str | None, bool, bool, str]] | None = None
         configured = rt["projects"][channel]
         session_checkouts = rt["session_checkouts"]
         project_auth = rt["project_auth"]
@@ -512,6 +517,13 @@ def listen(directory: Path, config: dict) -> None:
         targets = rt["targets"]
         channel_main = rt["channel_main"]
         channel_tokens = rt["channel_tokens"]
+
+        def _ordinary_deliveries(eligible: set[str], tracked_name: str | None, *, owner_of, skip_bot_self: bool):
+            tracked_proj = session_checkouts.get((channel, tracked_name)) if (is_thread_reply and tracked_name) else None
+            return slack_format.ordinary_deliveries(
+                eligible, project_auth, tracked_name=tracked_name, tracked_proj=tracked_proj,
+                owner_of=owner_of, user=user, sender_session=sender_session, skip_bot_self=skip_bot_self,
+            )
 
         def _clear_tracked_if_authorized(authorized: set[str]) -> None:
             tracked = local.tracked_thread_session(channel, thread)
@@ -576,24 +588,27 @@ def listen(directory: Path, config: dict) -> None:
                     else:
                         return
                 else:
-                    if not is_thread_reply or slack_format.starts_with_address(text):
+                    if is_malformed_envelope or slack_format.starts_with_address(text):
                         return
                     parsed_origin = slack_format.extract_unaddressed_bot_origin(text, message.get("blocks"))
                     if parsed_origin is None:
                         return
                     origin_user, sender_session, body = parsed_origin
-                    tracked = local.tracked_thread_session(channel, thread)
-                    tracked_proj = session_checkouts.get((channel, tracked)) if tracked is not None else None
-                    owner = bot_owners.get(tracked_proj) if tracked_proj else None
-                    if tracked is None or owner is None:
+                    eligible = (
+                        {p for p, o in bot_owners.items() if o == origin_user}
+                        if origin_user is not None
+                        else set(bot_owners)
+                    )
+                    if not eligible:
                         return
-                    if origin_user is not None and origin_user != owner:
+                    tracked = local.tracked_thread_session(channel, thread) if is_thread_reply else None
+                    deliveries = _ordinary_deliveries(
+                        eligible, tracked, owner_of=bot_owners.__getitem__, skip_bot_self=True,
+                    )
+                    if not deliveries:
                         return
-                    if owner == user and (sender_session is None or tracked == sender_session):
-                        return
-                    sender = owner
-                    sessions = [tracked]
-                    via = "thread_follow"
+                    sender = deliveries[0][4]
+                    sessions = [d[0] for d in deliveries]
             else:
                 recipients, from_user, sender_session, body = envelope
                 authorized_projects = {p for p, o in bot_owners.items() if o == from_user}
@@ -654,6 +669,9 @@ def listen(directory: Path, config: dict) -> None:
                             _clear_tracked_if_authorized(authorized_projects)
                         return
             sessions = [name for name in sessions if not (sender == user and name == sender_session)]
+            if deliveries is not None:
+                deliveries = [d for d in deliveries if not (d[4] == user and d[0] == sender_session)]
+                sessions = [d[0] for d in deliveries]
             if not sessions:
                 if is_broadcast and _can_mark_ambiguous(authorized_projects):
                     _mark_ambiguous_once()
@@ -714,25 +732,39 @@ def listen(directory: Path, config: dict) -> None:
                         return
                     track_explicit = True
             else:
+                has_mention = any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text))
+                starts_addr = slack_format.starts_with_address(text)
                 tracked = (
                     local.tracked_thread_session(channel, thread)
-                    if is_thread_reply and not text.lstrip().startswith("<@")
+                    if is_thread_reply and not starts_addr
                     else None
                 )
-                if tracked is not None and session_checkouts.get((channel, tracked)) in authorized_projects:
-                    body = text
-                    sessions = [tracked]
-                    via = "thread_follow"
-                elif any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text)):
-                    main_target = channel_main[channel]
-                    if (main_target is None
-                            or session_checkouts.get((channel, main_target)) not in authorized_projects):
-                        return
-                    body = text
-                    sessions = [main_target]
-                    track_explicit = True
-                else:
+                if has_mention:
+                    if tracked is not None and session_checkouts.get((channel, tracked)) in authorized_projects:
+                        body = text
+                        sessions = [tracked]
+                        via = "thread_follow"
+                    else:
+                        main_target = channel_main[channel]
+                        if (main_target is None
+                                or session_checkouts.get((channel, main_target)) not in authorized_projects):
+                            return
+                        body = text
+                        sessions = [main_target]
+                        track_explicit = True
+                elif starts_addr:
                     return
+                else:
+                    body = text
+                    deliveries = _ordinary_deliveries(
+                        authorized_projects, tracked, owner_of=lambda _p: sender, skip_bot_self=False,
+                    )
+                    if not deliveries:
+                        return
+                    sessions = [d[0] for d in deliveries]
+        if deliveries is None:
+            deliveries = [(name, via, not is_broadcast, True, sender) for name in sessions]
+        tracked_reactions = sum(1 for d in deliveries if d[3])
         with lock:
             if event_id in seen or ts_key in seen_ts:
                 return
@@ -743,14 +775,15 @@ def listen(directory: Path, config: dict) -> None:
             seen_ts[ts_key] = None
             if len(seen_ts) > 4096:
                 seen_ts.popitem(last=False)
-            outcomes[ts_key] = {
-                "remaining": len(sessions),
-                "delivered": False,
-                "reacted": False,
-                "warned": False,
-            }
-            if len(outcomes) > 4096:
-                outcomes.popitem(last=False)
+            if tracked_reactions:
+                outcomes[ts_key] = {
+                    "remaining": tracked_reactions,
+                    "delivered": False,
+                    "reacted": False,
+                    "warned": False,
+                }
+                if len(outcomes) > 4096:
+                    outcomes.popitem(last=False)
         if is_broadcast:
             if _can_mark_ambiguous(authorized_projects):
                 local.mark_thread_ambiguous(channel, thread)
@@ -794,10 +827,15 @@ def listen(directory: Path, config: dict) -> None:
             elif attachment_tip is not None:
                 receipt["attachment_tip"] = attachment_tip
             _maybe_reload_config()
-        for name in sessions:
+        for name, item_via, buffer_unarmed, react, item_sender in deliveries:
+            item_receipt = {**receipt, "sender": item_sender}
+            if item_via is not None:
+                item_receipt["via"] = item_via
+            else:
+                item_receipt.pop("via", None)
             status, codex_thread = local.deliver(
-                channel, name, receipt,
-                buffer_unarmed=not is_broadcast,
+                channel, name, item_receipt,
+                buffer_unarmed=buffer_unarmed,
                 expected_checkout=expected_checkouts.get(name),
             )
             if track_explicit and len(sessions) == 1 and status in (
@@ -805,6 +843,8 @@ def listen(directory: Path, config: dict) -> None:
                 "unregistered_buffered", "unregistered_overflow",
             ):
                 local.track_thread(channel, thread, name, explicit=True)
+            if not react:
+                continue
             if status == "delivered":
                 _resolve_delivery(channel, timestamp, delivered=True)
             elif status == "checkout_changed":
