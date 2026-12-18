@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-17T17:47:47.025576+00:00",
   "branch": "task/FORGE-SLACK-WIN-1-INBOX",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "_find_windows_executable() in src/forge/slack_platform.py",
@@ -193,7 +193,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -229,12 +229,23 @@
       "at": "2026-12-17T18:20:33.816040+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-18T12:09:07.244019+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-17T18:20:33.816040+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_slack_windows.py",
-    "wait_id": "68551133-b283-4107-89ec-8cb8e4d5269e"
+    "reason": "One more round: fix PATH ordering in test_7_windows_codex_discovery_excludes_checkout",
+    "wait_id": "68551133-b283-4107-89ec-8cb8e4d5269e",
+    "worker_round": 2
   },
   "stuck": {
     "close": "0fac4ce1-bfbb-40e8-a3ad-606578bd9487",
@@ -247,6 +258,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "3998dfde72764a092ccf1c35"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
