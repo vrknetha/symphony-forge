@@ -26,6 +26,8 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 from conftest import Repo
 from test_agy_chat_approval import _answer as _agy_answer
 from test_agy_chat_approval import _event as _agy_event
@@ -358,6 +360,7 @@ def _read_single_new(before: set[str], repo_path: Path) -> tuple[str, dict]:
     return added[0], current[added[0]]
 
 
+@pytest.mark.platform
 def test_2_hooks_and_slack_record_only_verified_owner_answers(land, tmp_path, monkeypatch):
     # Use a real approved task checkout so we verify recording never dirties tracked .factory files.
     _set_host(monkeypatch, "codex")
