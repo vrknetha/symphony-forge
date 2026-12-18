@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-18T19:51:11.764248+00:00",
+  "base": "5f3c75f283ea35dca61f6c429aef4dc069822e2f",
+  "branch": "fix/fix-e49af346a-prompt-tests",
+  "done_when": "Replacement cold-read prompts (fresh_prompt) keep undispositioned earlier findings once without duplicating plan notes or dispositions, and test_tools_native_reads.py::test_5, test_fix_autoreview_brief_rounds.py::test_1, test_leaninstr_build.py::test_6[end-to-end], and test_prompt_deduplication_and_negative_checks.py all pass.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "e49af346a127eea79dc688eb0db724a530f4e4f7",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "e49af346a",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T19:51:11.746776+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Commit e49af346a broke four tests on main: fresh_prompt in src/forge/story.py drops undispositioned earlier findings for replacement cold readers (breaking both cases of test_tools_native_reads.py::test_5), and two existing prompt tests still assert pre-deduplication strings from review.py and brief.md."
+}
