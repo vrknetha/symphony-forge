@@ -314,7 +314,7 @@ def _models_problem(table: Any) -> str:
 
 
 _SLACK_FORBIDDEN = frozenset({"app_token", "bot_token"})
-_SLACK_KEYS = frozenset({"channel", "alias", "name", "bots", "people"})
+_SLACK_KEYS = frozenset({"channel", "alias", "name", "deliver", "bots", "people"})
 _SLACK_USER_ID = re.compile(r"^[UW][A-Za-z0-9]+$")
 _SLACK_CHANNEL_ID = re.compile(r"^[CG][A-Za-z0-9]+$")
 
@@ -344,7 +344,7 @@ def _slack_problem(table: Any) -> str:
                 "keep Slack tokens in private 0600 ~/.config/forge/slack.toml")
     for key in table:
         if key not in _SLACK_KEYS:
-            return f"slack can't set {key}; allowed keys are channel, alias, name, bots and people"
+            return f"slack can't set {key}; allowed keys are channel, alias, name, deliver, bots and people"
     if "channel" in table:
         channel = table["channel"]
         if not isinstance(channel, str) or not _SLACK_CHANNEL_ID.fullmatch(channel):
@@ -357,6 +357,10 @@ def _slack_problem(table: Any) -> str:
         name = table["name"]
         if not isinstance(name, str) or not name.strip() or "\n" in name or "\r" in name:
             return "slack.name must be a non-empty single-line string"
+    if "deliver" in table:
+        deliver = table["deliver"]
+        if not isinstance(deliver, str) or deliver not in ("addressed", "all"):
+            return 'slack.deliver must be "addressed" or "all"'
     if "bots" in table:
         bots = table["bots"]
         if not isinstance(bots, dict):
