@@ -33,9 +33,16 @@ def _init_repo(path: Path) -> None:
     )
 
 
-def _write_slack_toml(config_root: Path, projects: dict[Path, list[str]], *, user_id: str = "U1") -> Path:
+def _write_slack_toml(
+    config_root: Path,
+    projects: dict[Path, list[str]],
+    *,
+    user_id: str = "U1",
+    bots: dict[str, str] | None = None,
+) -> Path:
     directory = config_root / "forge"
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    bot_map = bots if bots is not None else {"B1": "U1"}
     lines = [
         f'app_token = "xapp-{user_id}"',
         f'bot_token = "xoxb-{user_id}"',
@@ -43,7 +50,7 @@ def _write_slack_toml(config_root: Path, projects: dict[Path, list[str]], *, use
         f'user_id = "{user_id}"',
         "",
         "[bots]",
-        'B1 = "U1"',
+        *[f'{bot_id} = {json.dumps(owner)}' for bot_id, owner in bot_map.items()],
         "",
     ]
     for checkout, sessions in projects.items():
@@ -75,6 +82,7 @@ def _slack_harness(
     *,
     files_info_map: dict[str, dict] | None = None,
     sessions: list[str] | None = None,
+    bots: dict[str, str] | None = None,
     codex_script: str | None = None,
 ):
     """Run an offline forge-slack listener with a local HTTP server routed via sitecustomize."""
@@ -132,7 +140,7 @@ def _slack_harness(
         config_root = root / "config"
         checkout = root / "repo"
         _init_repo(checkout)
-        _write_slack_toml(config_root, {checkout: sessions or ["main"]})
+        _write_slack_toml(config_root, {checkout: sessions or ["main"]}, bots=bots)
 
         fake_bin = root / "bin"
         fake_bin.mkdir()
@@ -889,3 +897,156 @@ def test_7_failed_codex_delivery_does_not_restore_receipt_to_replacement_checkou
         got = json.loads(out)
         assert got["event_id"] == "ev_after_codex"
         assert "attachments" not in got
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="The local inbox uses owner-only Unix sockets")
+def test_8_captionless_file_share_routing_in_tracked_threads(monkeypatch):
+    routes = {
+        ("files.slack.com", "/human_empty.md"): (200, {"Content-Type": "text/markdown"}, b"# From human empty\n"),
+        ("files.slack.com", "/human_none.txt"): (200, {"Content-Type": "text/plain"}, b"from human omitted\n"),
+        ("files.slack.com", "/bot_share.md"): (200, {"Content-Type": "text/markdown"}, b"# From teammate bot\n"),
+        ("files.slack.com", "/ignored.txt"): (200, {"Content-Type": "text/plain"}, b"must not download\n"),
+    }
+    ignored_file = [
+        {"id": "FIGN", "name": "ignored.txt", "mimetype": "text/plain", "url_private_download": "https://files.slack.com/ignored.txt"},
+    ]
+    tracked_thread = "1700000100.000100"
+    ambiguous_thread = "1700000150.000100"
+    with _slack_harness(
+        monkeypatch, routes, sessions=["main", "other"], bots={"B1": "U1", "B2": "U2"},
+    ) as h:
+        # 1. Establish a tracked thread on "main"
+        wait_start = h["start_wait"]("main")
+        h["send_event"]("ev_start", {
+            "type": "message", "channel": "C1", "user": "U1",
+            "text": "<@U1> main: start tracked thread", "ts": tracked_thread,
+        })
+        out, _ = wait_start.communicate(timeout=5)
+        assert wait_start.returncode == 0
+        assert json.loads(out)["event_id"] == "ev_start"
+
+        # Mark a second thread ambiguous via broadcast
+        wait_bcast = h["start_wait"]("main")
+        h["send_event"]("ev_bcast", {
+            "type": "message", "channel": "C1", "user": "U1",
+            "text": "forge-all everyone check this", "ts": ambiguous_thread,
+        })
+        out, _ = wait_bcast.communicate(timeout=5)
+        assert wait_bcast.returncode == 0
+        assert json.loads(out)["event_id"] == "ev_bcast"
+
+        # 2. Negative controls: top-level, untracked, ambiguous, unauthorized, unattributed own-bot,
+        # same-session own-bot echo, and non-file empty text must wake nobody and trigger zero downloads.
+        h["send_event"]("ev_top_level", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
+            "text": "", "ts": "1700000101.000100", "files": ignored_file,
+        })
+        h["send_event"]("ev_untracked", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
+            "text": "", "ts": "1700000102.000100", "thread_ts": "1700000099.000100", "files": ignored_file,
+        })
+        h["send_event"]("ev_ambiguous", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
+            "text": "", "ts": "1700000151.000100", "thread_ts": ambiguous_thread, "files": ignored_file,
+        })
+        h["send_event"]("ev_unauth", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "user": "U_STRANGER",
+            "text": "", "ts": "1700000103.000100", "thread_ts": tracked_thread, "files": ignored_file,
+        })
+        h["send_event"]("ev_own_bot_unattr", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "bot_id": "B1",
+            "text": "", "ts": "1700000104.000100", "thread_ts": tracked_thread, "files": ignored_file,
+        })
+        h["send_event"]("ev_own_bot_same_session", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "bot_id": "B1",
+            "text": "", "ts": "1700000105.000100", "thread_ts": tracked_thread, "files": ignored_file,
+            "blocks": [{"type": "context", "block_id": "forge:U1:main", "elements": []}],
+        })
+        h["send_event"]("ev_plain_empty", {
+            "type": "message", "channel": "C1", "user": "U1",
+            "text": "", "ts": "1700000106.000100", "thread_ts": tracked_thread,
+        })
+
+        # 3. Trusted human captionless file_share with text == ""
+        wait_1 = h["start_wait"]("main")
+        h["send_event"]("ev_human_empty", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
+            "text": "", "ts": "1700000110.000100", "thread_ts": tracked_thread,
+            "files": [
+                {"id": "FH1", "name": "human_empty.md", "mimetype": "text/markdown", "url_private_download": "https://files.slack.com/human_empty.md"},
+            ],
+        })
+        out1, _ = wait_1.communicate(timeout=5)
+        assert wait_1.returncode == 0
+        rec1 = json.loads(out1)
+        assert rec1["event_id"] == "ev_human_empty"
+        assert rec1["via"] == "thread_follow"
+        assert rec1["kind"] == "ask"
+        assert rec1["text"] == ""
+        assert rec1["sender"] == "U1"
+        assert len(rec1["attachments"]) == 1
+        assert rec1["attachments"][0]["status"] == "downloaded"
+        assert Path(rec1["attachments"][0]["path"]).read_bytes() == b"# From human empty\n"
+
+        # 4. Trusted human captionless file_share with omitted text
+        wait_2 = h["start_wait"]("main")
+        h["send_event"]("ev_human_none", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
+            "ts": "1700000111.000100", "thread_ts": tracked_thread,
+            "files": [
+                {"id": "FH2", "name": "human_none.txt", "mimetype": "text/plain", "url_private_download": "https://files.slack.com/human_none.txt"},
+            ],
+        })
+        out2, _ = wait_2.communicate(timeout=5)
+        assert wait_2.returncode == 0
+        rec2 = json.loads(out2)
+        assert rec2["event_id"] == "ev_human_none"
+        assert rec2["via"] == "thread_follow"
+        assert rec2["kind"] == "ask"
+        assert rec2["text"] == ""
+        assert len(rec2["attachments"]) == 1
+        assert rec2["attachments"][0]["status"] == "downloaded"
+        assert Path(rec2["attachments"][0]["path"]).read_bytes() == b"from human omitted\n"
+
+        # 5. Trusted human captionless file_share with empty files -> attachment_tip only
+        wait_3 = h["start_wait"]("main")
+        h["send_event"]("ev_human_empty_files", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "user": "U1",
+            "text": "", "ts": "1700000112.000100", "thread_ts": tracked_thread, "files": [],
+        })
+        out3, _ = wait_3.communicate(timeout=5)
+        assert wait_3.returncode == 0
+        rec3 = json.loads(out3)
+        assert rec3["event_id"] == "ev_human_empty_files"
+        assert rec3["via"] == "thread_follow"
+        assert rec3["kind"] == "ask"
+        assert rec3["text"] == ""
+        assert "attachments" not in rec3
+        assert rec3["attachment_tip"] == EXPECTED_TIP
+
+        # 6. Listed teammate bot captionless file_share in tracked thread
+        wait_4 = h["start_wait"]("main")
+        h["send_event"]("ev_bot_share", {
+            "type": "message", "subtype": "file_share", "channel": "C1", "bot_id": "B2",
+            "ts": "1700000113.000100", "thread_ts": tracked_thread,
+            "files": [
+                {"id": "FBOT1", "name": "bot_share.md", "mimetype": "text/markdown", "url_private_download": "https://files.slack.com/bot_share.md"},
+            ],
+        })
+        out4, _ = wait_4.communicate(timeout=5)
+        assert wait_4.returncode == 0
+        rec4 = json.loads(out4)
+        assert rec4["event_id"] == "ev_bot_share"
+        assert rec4["via"] == "thread_follow"
+        assert rec4["kind"] == "ask"
+        assert rec4["text"] == ""
+        assert rec4["sender"] == "U2"
+        assert len(rec4["attachments"]) == 1
+        assert rec4["attachments"][0]["status"] == "downloaded"
+        assert Path(rec4["attachments"][0]["path"]).read_bytes() == b"# From teammate bot\n"
+
+        # 7. Zero downloads triggered by any ignored captionless event
+        with h["req_lock"]:
+            ignored_hits = [r for r in h["requests"] if r["path"] == "/ignored.txt"]
+        assert ignored_hits == []
