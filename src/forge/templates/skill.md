@@ -115,7 +115,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
-| "Connect on Slack" | Run `forge-slack` (`setup`, `listen --background`, `status`, `stop`): [Slack setup, repo `[slack]`, hot-reload, item cards & anti-noise](run-reference.md#slack-coordinator-setup) |
+| "Connect on Slack" | `forge-slack` (`setup`, `listen --background`, `status`, `stop`): tag replies with `<@USER_ID>` or `--to <name>`, not plain names ([item cards & anti-noise](run-reference.md#slack-coordinator-setup)) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
@@ -305,6 +305,7 @@ Ask one question at a time, recommendation first. Save each answer before the ne
 
 - Put a choice about an item in its plan's Notes or the recorded choice:
   `forge close <item> --resolve <more|split|accept> --reason "<human's choice>"`.
+  For a fix created by splitting review or sign-off findings, use `more` or `accept`.
 - Save a standing rule or direction with `forge decision new <slug>`. Batch decision
   docs into the next fix; do not open one pull request per decision.
   For a large decision, run `forge read <decision-slug>` before acceptance. Amend the decision

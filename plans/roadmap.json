@@ -1203,6 +1203,16 @@
       "key": "FORGE-SLACK-WIN-1",
       "title": "Support forge-slack natively on Windows",
       "order": 147
+    },
+    {
+      "key": "FORGE-SLACK-DELIVERY-1",
+      "title": "Deliver Slack broadcasts and tracked replies",
+      "order": 147
+    },
+    {
+      "key": "FORGE-SLACK-FILES-1",
+      "title": "Read Slack text and Markdown file attachments in forge-slack",
+      "order": 148
     }
   ],
   "epics": [

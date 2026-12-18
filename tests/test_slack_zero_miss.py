@@ -402,9 +402,10 @@ def test_1_mid_message_mentions_wake_main_while_preserving_precedence():
             assert follow_receipt["event_id"] == "follow-ui-mid"
             assert follow_receipt["via"] == "thread_follow"
 
-            # 4. Precedence: leading handoff to <@U2> mentioning <@U1> mid-sentence clears thread tracking
-            #    and does NOT wake main (neither on the handoff nor on a subsequent untagged reply),
-            #    proven by a subsequent explicit wake arriving as main_w's first receipt.
+            # 4. Precedence: leading handoff to <@U2> without mentioning our user or bot ID clears
+            #    thread tracking and does NOT wake main (neither on the handoff nor on a subsequent
+            #    untagged reply), proven by a subsequent explicit wake arriving as main_w's first receipt.
+            #    (Updated contract: when <@U1> or <@UBOT1> IS mentioned later after <@U2>, it now wakes main.)
             t_ho = "1700001005.000100"
             _send_human(prim, "ho-init", text="<@U1> start thread", ts=t_ho, user="U3")
             assert json.loads(main_w.communicate(timeout=5)[0])["event_id"] == "ho-init"
@@ -412,7 +413,7 @@ def test_1_mid_message_mentions_wake_main_while_preserving_precedence():
             main_w = arm_wait(primary_cfg, "main")
             _send_human(
                 prim, "ho-to-u2",
-                text="<@U2> can you take over from <@U1>?",
+                text="<@U2> can you take over from here?",
                 ts="1700001005.000200", user="U3", thread_ts=t_ho,
             )
             _send_human(
